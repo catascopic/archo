@@ -108,22 +108,30 @@ interface Victory : Scored
  * occurrence is about ("when you gain this": Border Village).
  *
  * The trigger window ([dominion.game.respondTo]) asks each player's cards in hand and in play,
- * and the cards the occurrence is about, for the responses they offer right now. The card
- * decides whether it applies: which occurrence, whose, and where the card has to be.
+ * and the cards the occurrence is about, for the response they offer right now. There's one
+ * method per kind of occurrence, each offering nothing by default, so a card overrides only the
+ * ones it cares about. Inside, it decides whether it applies: whose occurrence, and where the
+ * card has to be.
+ *
+ * Each method is about [card], one copy of this card, and the scope's player. It's called again
+ * every time the window asks, so it should reflect the current state: a Moat isn't offered once
+ * you're protected, a Watchtower once the gained card has moved. A card with a choice to make
+ * (Watchtower: trash it, or put it onto your deck) makes it inside its one [Response].
+ *
+ * Adding a kind of occurrence means adding a method here, and a branch in the window that the
+ * compiler insists on.
  */
 interface Trigger {
-    /**
-     * What [card] (one copy of this card) lets this scope's player do about [occurrence] right
-     * now, if anything. Called again every time the window asks, so it should reflect the
-     * current state: a Moat isn't offered once you're protected, a Watchtower once the gained
-     * card has moved.
-     */
-    fun PlayerScope.responsesTo(occurrence: Occurrence, card: CardInstance): List<Response>
+    /** Another player (or this one) has just played an Attack, which hasn't done anything yet. */
+    fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: CardInstance): Response? = null
+
+    /** Someone has just gained a card, which is where it was gained to. */
+    fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? = null
 }
 
 /**
  * A Reaction revealed from hand when another player plays an Attack (Moat, Diplomat). This is
- * a convenience: it writes [Trigger.responsesTo] for you from [canReveal] and [reactToAttack].
+ * a convenience: it writes [Trigger.onAttackPlayed] for you from [canReveal] and [reactToAttack].
  */
 interface AttackReaction : Trigger {
     /** Whether this can be revealed right now. Diplomat needs a hand of 5 or more cards. */
@@ -132,21 +140,20 @@ interface AttackReaction : Trigger {
     /** Called after the player reveals this card. Return true to be unaffected by [attack]. */
     suspend fun PlayerScope.reactToAttack(attack: Play): Boolean
 
-    override fun PlayerScope.responsesTo(occurrence: Occurrence, card: CardInstance): List<Response> {
-        if (occurrence !is Occurrence.AttackPlayed) return emptyList()
+    override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: CardInstance): Response? {
         val attack = occurrence.attack
-        if (player == attack.player || card !in hand || !canReveal(attack)) return emptyList()
+        if (player == attack.player || card !in hand || !canReveal(attack)) return null
         // A Reaction can be revealed again and again (Secret Chamber), so it isn't once only.
-        return listOf(Response(card, oncePerOccurrence = false) {
+        return Response(card, oncePerOccurrence = false) {
             reveal(card)
             if (reactToAttack(attack)) attack.protect(player)
-        })
+        }
     }
 }
 
 /**
  * A Reaction revealed from hand when its owner gains a card (Watchtower). A convenience like
- * [AttackReaction]. Inside, `this` is the gaining player's scope.
+ * [AttackReaction], for [Trigger.onCardGained]. Inside, `this` is the gaining player's scope.
  */
 interface GainReaction : Trigger {
     /**
@@ -158,13 +165,12 @@ interface GainReaction : Trigger {
     /** Called after the player reveals this card. */
     suspend fun PlayerScope.reactToGain(gained: Tracked)
 
-    override fun PlayerScope.responsesTo(occurrence: Occurrence, card: CardInstance): List<Response> {
-        if (occurrence !is Occurrence.CardGained) return emptyList()
+    override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
         // In hand when asked: so a Watchtower gained to the hand can react to its own gain.
-        if (player != occurrence.gainer || card !in hand || !canReveal(occurrence.gained)) return emptyList()
-        return listOf(Response(card, oncePerOccurrence = false) {
+        if (player != occurrence.gainer || card !in hand || !canReveal(occurrence.gained)) return null
+        return Response(card, oncePerOccurrence = false) {
             reveal(card)
             reactToGain(occurrence.gained)
-        })
+        }
     }
 }

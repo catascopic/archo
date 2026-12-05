@@ -80,12 +80,13 @@ object BorderVillage : CardDef("Border Village", 6), Action, Trigger {
         plusActions(2)
     }
 
-    override fun PlayerScope.responsesTo(occurrence: Occurrence, card: CardInstance): List<Response> {
-        if (occurrence !is Occurrence.CardGained || occurrence.gained.card != card || player != occurrence.gainer) return emptyList()
-        return listOf(Response(card, mandatory = true) {
+    /** "When you gain this": only when this very card is the one gained, wherever it is now. */
+    override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
+        if (occurrence.gained.card != card || player != occurrence.gainer) return null
+        return Response(card, mandatory = true) {
             val limit = costOf(BorderVillage)
             gainCard("Gain a card costing less than \$$limit") { costOf(it) < limit }
-        })
+        }
     }
 }
 
@@ -97,10 +98,10 @@ object BorderVillage : CardDef("Border Village", 6), Action, Trigger {
 object RoyalSeal : CardDef("Royal Seal", 5), Treasure, Trigger {
     override val coinValue = 2
 
-    override fun PlayerScope.responsesTo(occurrence: Occurrence, card: CardInstance): List<Response> {
-        if (occurrence !is Occurrence.CardGained || player != occurrence.gainer) return emptyList()
-        if (card !in inPlay || !game.isTrackable(occurrence.gained)) return emptyList()
-        return listOf(Response(card) { putOnDeck(occurrence.gained) })
+    /** "While this is in play, when you gain a card": only from the play area, and only while the card can still be moved. */
+    override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
+        if (player != occurrence.gainer || card !in inPlay || !game.isTrackable(occurrence.gained)) return null
+        return Response(card) { putOnDeck(occurrence.gained) }
     }
 }
 

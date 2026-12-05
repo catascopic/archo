@@ -91,18 +91,27 @@ internal suspend fun Game.respondTo(occurrence: Occurrence) {
     }
 }
 
-/** Every response this player could make right now: from their hand, their play area, and the occurrence's own cards. */
+/**
+ * Every response this player could make right now: one at most from each card in their hand,
+ * their play area, and the occurrence's own cards. This is the one place that looks at which
+ * kind of occurrence it is; cards just override the method for the kinds they care about.
+ */
 private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
     val candidates = LinkedHashSet<CardInstance>().apply {
         addAll(hand)
         addAll(inPlay)
         addAll(occurrence.subjects)
     }
-    return candidates.flatMap { card ->
-        val trigger = card.def as? Trigger ?: return@flatMap emptyList()
+    return candidates.mapNotNull { card ->
+        val trigger = card.def as? Trigger ?: return@mapNotNull null
         // `with(trigger) { … }` makes the trigger's member extensions callable on this scope.
-        with(trigger) { this@responsesTo.responsesTo(occurrence, card) }
-    }.distinctBy { it.source } // one response per card: the player picks responses by card
+        with(trigger) {
+            when (occurrence) {
+                is Occurrence.AttackPlayed -> onAttackPlayed(occurrence, card)
+                is Occurrence.CardGained -> onCardGained(occurrence, card)
+            }
+        }
+    }
 }
 
 private suspend fun PlayerScope.chooseResponse(occurrence: Occurrence, responses: List<Response>): Response? {

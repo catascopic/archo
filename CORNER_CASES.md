@@ -53,8 +53,9 @@ Each has a test; the test name is given where it isn't obvious.
 - **A gained card is tracked from where it was gained to.** If Watchtower moves it, Replace has
   lost track and can't put it on your deck; `gain` returns a `Tracked` taken at the moment of the
   gain. *Replace; Move gained card.* **Ironworks** still gives its bonuses for a card Watchtower
-  trashed: our reading of *Not optional "if you do"*, which says a card trashed by Watchtower was
-  still gained. The Ironworks entry doesn't say so directly.
+  trashed: it was gained (*Not optional "if you do"*), and its types are checked where it is
+  now (*Inherited Estate*: a gained Estate that Watchtower trashed "will just be a Victory card
+  when its types are checked").
 - **Several when-gain abilities on one gain: the player picks the order**, and whichever moves
   the card makes the others lose track. Royal Seal first means Watchtower isn't offered.
   **Border Village + Watchtower, gained onto the deck**: resolve Border Village first, put the
@@ -106,6 +107,13 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 ### Gaining, trashing, discarding
 - **Several trashes or discards from one effect happen at once** (Chapel, Sentry, and Militia
   since 2022); when-trash / when-discard abilities resolve afterwards. We move cards one at a time.
+- **"Instead" gains replace the gain; exchanges come after it** (the "Blue Dog" question).
+  First-edition Trader and Possession are *when-would-gain*: the original card is never gained,
+  so Ironworks, Replace and "if you do" get nothing, not even for the substitute. Current Trader
+  and Changeling *exchange* a card already gained: Ironworks counts the original (checking its
+  types back in the Supply), and the Silver or Changeling wasn't gained at all. *Trader (1V);
+  Trader; Possession; Exchanging.* So `gain` returning `null` must mean "didn't gain", and a
+  when-would-gain window has to run before the card moves.
 - **Several gains from one effect happen one by one**, with when-gain abilities after each.
 - **Cards gained to your hand or deck go there directly**, before any when-gain abilities.
 

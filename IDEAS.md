@@ -65,13 +65,16 @@ Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_C
 
 `Game.respondTo` (game/Triggers.kt) handles two occurrences: an Attack being played and a card
 being gained. Next uses: when-trash, when-discard, start of turn, when-buy. Each is a new
-`Occurrence` case, and the compiler will point at the `when`s that need to handle it.
+`Occurrence` case plus an `on…` method on `Trigger`, and the compiler will point at the `when`s
+that need to handle it.
 
-Any card with an ability that responds implements `Trigger` (card/CardDef.kt) and returns the
-responses it offers right now; the card decides which occurrence, whose, and where it has to be.
-The window asks each player's hand and play area, plus the occurrence's `subjects` (the gained
-card, for "when you gain this"). `AttackReaction` and `GainReaction` are shortcuts that write
-`responsesTo` for "reveal from your hand" Reactions.
+Any card with an ability that responds implements `Trigger` (card/CardDef.kt), which has one
+method per kind of occurrence (`onAttackPlayed`, `onCardGained`), each returning `null` by
+default. A card overrides the ones it cares about and returns the one response it offers right
+now, or `null`; it decides whose occurrence and where it has to be. The window asks each player's
+hand and play area, plus the occurrence's `subjects` (the gained card, for "when you gain this").
+`AttackReaction` and `GainReaction` are shortcuts that write the method for "reveal from your
+hand" Reactions.
 
 The call stack is the stack of what's being resolved. If something needs to *ask* what's being
 resolved (the console showing "reacting to Bot's Militia", a card checking whether an Attack is
