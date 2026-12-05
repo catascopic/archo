@@ -1,11 +1,15 @@
 package dominion.bots
 
+import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
+import dominion.card.GainReaction
 import dominion.card.Treasure
 import dominion.cards.Copper
 import dominion.cards.Curse
 import dominion.cards.Estate
+import dominion.cards.SnowyVillage
+import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Decider
@@ -35,7 +39,9 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { it.def.types.size }) // Courtier: more types, more choices
             Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
             Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
-            Purpose.REACT -> listOfNotNull(options.firstOrNull { it !in revealedSinceLastPlay(game, player) })
+            Purpose.REACT -> listOfNotNull(
+                options.firstOrNull { wantsToReveal(game, player, it, choice.subject) },
+            )
         }
         return fitToLimits(game, preferred, choice)
     }
@@ -48,30 +54,37 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
      */
     override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int {
         if (options == listOf("Yes", "No")) return if (prompt.startsWith("Trash")) 1 else 0
-        val needsActions = needsActions(game, player)
-        return options.indices.maxBy { optionScore(options[it], needsActions) } // the first of any ties
+        val actionScore = actionScore(game, player)
+        return options.indices.maxBy { optionScore(options[it], actionScore) } // the first of any ties
     }
 
     /** The [count] best-sounding options, by the same scores as [chooseOption]. */
     override suspend fun chooseOptions(game: Game, player: PlayerState, prompt: String, options: List<String>, count: Int): List<Int> {
-        val needsActions = needsActions(game, player)
-        return options.indices.sortedByDescending { optionScore(options[it], needsActions) }.take(count) // stable: ties keep card order
+        val actionScore = actionScore(game, player)
+        return options.indices.sortedByDescending { optionScore(options[it], actionScore) }.take(count) // stable: ties keep card order
     }
 
-    private fun optionScore(option: String, needsActions: Boolean) = when {
-        "Action" in option && "+" in option && needsActions -> 6 // Pawn, Nobles: keep playing Actions
+    private fun optionScore(option: String, actionScore: Int) = when {
+        "Action" in option && "+" in option -> actionScore
         "Gold" in option -> 5
         "+$" in option -> 4
         "Card" in option && "+" in option -> 3
-        "Action" in option && "+" in option -> 2
         "Buy" in option -> 1
         else -> 0
     }
 
-    /** True on the bot's own turn when it has no Actions left but still has Action cards to play. */
-    private fun needsActions(game: Game, player: PlayerState): Boolean {
-        val turn = game.currentTurn ?: return false
-        return turn.player == player && turn.actions == 0 && player.hand.any { it.def.isType(CardType.ACTION) }
+    /**
+     * What an option giving +Actions is worth right now: the best choice when the bot is out of
+     * Actions with Action cards still to play (Pawn, Nobles); worthless once +Actions are being
+     * ignored (after Snowy Village); otherwise middling.
+     */
+    private fun actionScore(game: Game, player: PlayerState): Int {
+        val turn = game.currentTurn?.takeIf { it.player == player } ?: return 2
+        return when {
+            turn.adjustBonus(Bonus.ACTIONS, 1) == 0 -> -1
+            turn.actions == 0 && player.hand.any { it.def.isType(CardType.ACTION) } -> 6
+            else -> 2
+        }
     }
 
     /**
@@ -104,12 +117,36 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         return chosen
     }
 
+    /**
+     * Cards that give +Actions first, so there are Actions left for the rest; Snowy Village last
+     * of those, since every +Actions after it is ignored; then everything else. Within each
+     * group, the more expensive card first.
+     */
     private fun playPriority(game: Game, card: CardDef): Int {
-        val givesActions = card in NON_TERMINALS
-        return (if (givesActions) 100 else 0) + game.costOf(card)
+        val group = when {
+            card == SnowyVillage -> 50
+            card in NON_TERMINALS -> 100
+            else -> 0
+        }
+        return group + game.costOf(card)
     }
 
     private fun gainPriority(game: Game, player: PlayerState, card: CardDef) = buyRules.priority(game, player, card)
+
+    /**
+     * An Attack Reaction is revealed once per Attack (Secret Chamber could otherwise be revealed
+     * forever). A Watchtower is worth revealing for a gained [subject] it will want to trash (a
+     * Curse), or one worth drawing next turn (Gold, an Action) that isn't already in hand. Its
+     * next question, "trash it?", then asks [isJunk] again. The engine stops offering it once
+     * the card has moved, so it needs no once-only rule.
+     */
+    private fun wantsToReveal(game: Game, player: PlayerState, reaction: CardInstance, subject: CardInstance?): Boolean {
+        if (reaction.def !is GainReaction) return reaction !in revealedSinceLastPlay(game, player)
+        val gained = subject ?: return false
+        val worthTopDecking = game.zoneOf(gained) != player.hand &&
+            ((gained.def is Treasure && gained.def != Copper) || gained.def is Action)
+        return isJunk(game, player, gained.def) || worthTopDecking
+    }
 
     /** Cards the bot is happy to trash when it has the choice. */
     private fun isJunk(game: Game, player: PlayerState, card: CardDef): Boolean = when (card) {

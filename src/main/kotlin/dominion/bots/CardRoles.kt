@@ -19,6 +19,7 @@ import dominion.cards.Scout
 import dominion.cards.SecretPassage
 import dominion.cards.Sentry
 import dominion.cards.ShantyTown
+import dominion.cards.SnowyVillage
 import dominion.cards.ThroneRoom
 import dominion.cards.Upgrade
 import dominion.cards.Village
@@ -28,11 +29,11 @@ import dominion.cards.WishingWell
 internal val NON_TERMINALS: Set<CardDef> = setOf(
     Village, Festival, Market, Laboratory, Merchant, Cellar, Harbinger, Poacher, Sentry, ThroneRoom,
     ShantyTown, MiningVillage, Lurker, Mill, Upgrade, SecretPassage, WishingWell, Pawn, Minion,
-    GreatHall, Scout,
+    GreatHall, Scout, SnowyVillage,
 )
 
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
-internal val VILLAGES: Set<CardDef> = setOf(Village, Festival, ShantyTown, MiningVillage)
+internal val VILLAGES: Set<CardDef> = setOf(Village, Festival, ShantyTown, MiningVillage, SnowyVillage)
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */
 internal enum class ActionRole {

@@ -79,6 +79,8 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
     Tribute to "The player to your left reveals and discards their top 2. For each different card: Action +2 Actions, Treasure +\$2, Victory +2 Cards.",
 
     DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
+    Watchtower to "Draw until you have 6 cards in hand. When you gain a card, you can reveal this from your hand to trash that card or put it onto your deck.",
+    SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )
 
 fun summaryOf(card: CardDef): String = SUMMARIES[card] ?: "(no summary yet)"

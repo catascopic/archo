@@ -1,18 +1,27 @@
 package dominion.game
 
 import dominion.card.AttackReaction
+import dominion.card.GainReaction
 
 /**
- * Something that happened that players may respond to. For now that's only an Attack being
- * played; "when you gain", "when you trash" and "at the start of your turn" will join it.
+ * Something that happened that players may respond to: an Attack being played, or a card being
+ * gained. "When you trash" and "at the start of your turn" will join them.
  */
 sealed interface Occurrence {
-    /** The player whose response comes first: the one whose turn it is. */
+    /** The player whose response comes first. */
     val firstPlayer: PlayerState
 
     /** [attack] was just played and hasn't done anything yet. Other players may react (Moat). */
     class AttackPlayed(val attack: Play) : Occurrence {
         override val firstPlayer: PlayerState get() = attack.player
+    }
+
+    /**
+     * [gainer] just gained [gained], which is where it was gained to. Only [gainer] can respond
+     * (Watchtower), on anyone's turn: the player doing something resolves the abilities it sets off.
+     */
+    class CardGained(val gainer: PlayerState, val gained: Tracked) : Occurrence {
+        override val firstPlayer: PlayerState get() = gainer
     }
 }
 
@@ -67,12 +76,33 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> = wh
             }
         }
     }
+    is Occurrence.CardGained -> {
+        val gained = occurrence.gained
+        if (player != occurrence.gainer) {
+            emptyList()
+        } else {
+            // A Watchtower gained to the hand is in the hand by now, so it can react to its own gain.
+            hand.filter { card ->
+                val reaction = card.def as? GainReaction
+                reaction != null && with(reaction) { this@responsesTo.canReveal(gained) }
+            }.map { card ->
+                Response(card) {
+                    reveal(card)
+                    val reaction = card.def as GainReaction
+                    with(reaction) { this@responsesTo.reactToGain(gained) }
+                }
+            }
+        }
+    }
 }
 
 private suspend fun PlayerScope.chooseResponse(occurrence: Occurrence, responses: List<Response>): Response? {
-    val prompt = when (occurrence) {
-        is Occurrence.AttackPlayed -> "${occurrence.attack.player} played ${occurrence.attack.card.def}. Reveal a Reaction?"
+    val (prompt, subject) = when (occurrence) {
+        is Occurrence.AttackPlayed ->
+            "${occurrence.attack.player} played ${occurrence.attack.card.def}. Reveal a Reaction?" to occurrence.attack.card
+        is Occurrence.CardGained ->
+            "You gained ${occurrence.gained.card.def}. Reveal a Reaction?" to occurrence.gained.card
     }
-    val card = chooseCard(prompt, responses.map { it.card }, Purpose.REACT, optional = true) ?: return null
+    val card = chooseCard(prompt, responses.map { it.card }, Purpose.REACT, optional = true, subject = subject) ?: return null
     return responses.first { it.card == card }
 }

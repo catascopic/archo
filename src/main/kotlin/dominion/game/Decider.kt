@@ -24,6 +24,11 @@ data class CardChoice(
     val options: List<CardInstance>,
     val min: Int,
     val max: Int,
+    /**
+     * The card the choice is about, if it isn't one of the options: the gained card a Watchtower
+     * would move. Lets a bot judge the choice without reading the prompt.
+     */
+    val subject: CardInstance? = null,
 )
 
 /**

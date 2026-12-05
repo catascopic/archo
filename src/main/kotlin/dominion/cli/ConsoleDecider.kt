@@ -2,6 +2,7 @@ package dominion.cli
 
 import dominion.card.Treasure
 import dominion.cards.Province
+import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Decider
@@ -235,7 +236,8 @@ class ConsoleDecider(
     private fun showStatus(game: Game, player: PlayerState) {
         val turn = game.currentTurn
         if (turn != null && turn.player == player) {
-            line("Actions ${turn.actions} | Buys ${turn.buys} | \$${turn.coins}    ${endOfGameStatus(game)}")
+            val ignored = if (turn.adjustBonus(Bonus.ACTIONS, 1) == 0) " (more +Actions ignored)" else ""
+            line("Actions ${turn.actions}$ignored | Buys ${turn.buys} | \$${turn.coins}    ${endOfGameStatus(game)}")
             if (!player.inPlay.isEmpty()) line("In play: ${grouped(game, player.inPlay)}")
         }
         line("Hand: ${grouped(game, player.hand).ifEmpty { "(empty)" }}")

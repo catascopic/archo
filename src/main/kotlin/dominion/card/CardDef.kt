@@ -4,6 +4,7 @@ import dominion.game.CardInstance
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.ScoringScope
+import dominion.game.Tracked
 
 /** Dominion's card types, in the order they're printed on a card ("Action–Attack"). */
 enum class CardType(private val label: String) {
@@ -45,7 +46,7 @@ abstract class CardDef(
             if (this@CardDef is Action) add(CardType.ACTION)
             if (this@CardDef is Treasure) add(CardType.TREASURE)
             if (this@CardDef is Victory) add(CardType.VICTORY)
-            if (this@CardDef is AttackReaction) add(CardType.REACTION)
+            if (this@CardDef is AttackReaction || this@CardDef is GainReaction) add(CardType.REACTION)
             addAll(extraTypes)
         }
         CardType.entries.filterTo(LinkedHashSet()) { it in found }
@@ -106,4 +107,19 @@ interface AttackReaction {
 
     /** Called after the player reveals this card. Return true to be unaffected by [attack]. */
     suspend fun PlayerScope.reactToAttack(attack: Play): Boolean
+}
+
+/**
+ * A Reaction that can be revealed from hand when its owner gains a card (Watchtower). Inside,
+ * `this` is the gaining player's scope.
+ */
+interface GainReaction {
+    /**
+     * Whether this can be revealed right now. By default, while the gained card is still where
+     * it was gained to: once something has moved it, revealing couldn't do anything.
+     */
+    fun PlayerScope.canReveal(gained: Tracked): Boolean = game.isTrackable(gained)
+
+    /** Called after the player reveals this card. */
+    suspend fun PlayerScope.reactToGain(gained: Tracked)
 }

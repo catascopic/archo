@@ -99,8 +99,9 @@ object Farm : CardDef("Farm", 6), Treasure, Victory {
 
 object Ironworks : CardDef("Ironworks", 4), Action {
     override suspend fun Play.effect() {
-        val gained = gainCard("Gain a card costing up to \$4") { costOf(it) <= 4 } ?: return
-        // A card with several types gets several bonuses (Farm: +$1 and +1 Card).
+        val gained = gainCard("Gain a card costing up to \$4") { costOf(it) <= 4 }?.card ?: return
+        // A card with several types gets several bonuses (Farm: +$1 and +1 Card). They depend only
+        // on what was gained, so they still come if Watchtower has trashed it since.
         if (gained.def.isType(CardType.ACTION)) plusActions(1)
         if (gained.def.isType(CardType.TREASURE)) plusCoins(1)
         if (gained.def.isType(CardType.VICTORY)) plusCards(1)
@@ -226,9 +227,11 @@ object Replace : CardDef("Replace", 5, CardType.ATTACK), Action {
         trash(trashed)
         val limit = costOf(trashed.def) + 2
         val gained = gainCard("Gain a card costing up to $$limit") { costOf(it) <= limit } ?: return
-        // Both can happen: a Farm goes onto your deck *and* gives out Curses.
-        if (gained.def.isType(CardType.ACTION) || gained.def.isType(CardType.TREASURE)) putOnDeck(gained)
-        if (gained.def.isType(CardType.VICTORY)) attack { gain(Curse) }
+        val def = gained.card.def
+        // Both can happen: a Farm goes onto your deck *and* gives out Curses. If a when-gain
+        // ability (Watchtower) moved the card first, Replace has lost track of it and can't move it.
+        if (def.isType(CardType.ACTION) || def.isType(CardType.TREASURE)) putOnDeck(gained)
+        if (def.isType(CardType.VICTORY)) attack { gain(Curse) }
     }
 }
 

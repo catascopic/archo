@@ -32,7 +32,7 @@ Usage:
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
 Random cards come from Base Set and Intrigue. The 1st-edition cards (Feast, Coppersmith,
 Great Hall, Saboteur, Scout, Secret Chamber, Tribute) are only used if you name them.
-Preview cards (Distant Lands) are used if you name them, or at random with --preview.
+Preview cards (Distant Lands, Snowy Village, Watchtower) are used if you name them, or at random with --preview.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
       simple buys money and a mix of Actions, with villages to play them."""

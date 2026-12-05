@@ -47,6 +47,14 @@ Each has a test; the test name is given where it isn't obvious.
 - **When a later player reacts, earlier players get another chance.**
 - **Moat isn't offered again once you're protected**: revealing it would change nothing. This
   also keeps the window from asking forever.
+- **Watchtower reacts to gains on anyone's turn** (a Curse from Witch), **a Watchtower gained to
+  your hand can react to its own gain**, and **a second Watchtower isn't offered** once the first
+  has moved the card. *Watchtower.* (`PreviewTest`)
+- **A gained card is tracked from where it was gained to.** If Watchtower moves it, Replace has
+  lost track and can't put it on your deck; `gain` returns a `Tracked` taken at the moment of the
+  gain. *Replace; Move gained card.* **Ironworks** still gives its bonuses for a card Watchtower
+  trashed: our reading of *Not optional "if you do"*, which says a card trashed by Watchtower was
+  still gained. The Ironworks entry doesn't say so directly.
 
 ### Choices and "if you do"
 *Rules: Resolving effects: Effects contingent on other effects.*
@@ -92,12 +100,10 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 - **Several trashes or discards from one effect happen at once** (Chapel, Sentry, and Militia
   since 2022); when-trash / when-discard abilities resolve afterwards. We move cards one at a time.
 - **Several gains from one effect happen one by one**, with when-gain abilities after each.
-- **A gained card is tracked from where it was gained to.** If Watchtower moves it, Replace or
-  Innovation lose track and can't move or play it. *Card reference: Replace.* **Current gap:** Replace calls
-  `putOnDeck(gained)`, which moves the card from wherever it is *now*, so it would pull the card
-  back from wherever Watchtower put it. Fine while nothing reacts to gains; once something does,
-  `gain` should return a `Tracked` taken at the moment of the gain, and Replace should move that.
 - **Cards gained to your hand or deck go there directly**, before any when-gain abilities.
+- **Watchtower and Inn on the same gain** (or Border Village, Changeling): the player chooses the
+  order of when-gain abilities, and whichever moves the card makes the others lose track.
+  *Lose track rule, examples 1, 3 and 4.* Only Watchtower exists so far, so there's no order to choose.
 
 ### Playing cards in odd ways
 - **Band of Misfits, Overlord, Captain** play a card while leaving it in the Supply. *Common

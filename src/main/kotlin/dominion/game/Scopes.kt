@@ -28,12 +28,25 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
 
     fun draw(count: Int = 1): List<CardInstance> = game.draw(player, count)
 
-    fun gain(card: CardDef, to: Zone = discardPile, placement: Placement = Placement.Top): CardInstance? =
-        game.gain(player, card, to, placement)
+    /**
+     * Gains a [card] from the Supply, then lets when-gain abilities respond (Watchtower).
+     *
+     * Returns the gained card as it was the moment it was gained, or null if there was none to
+     * gain. If a when-gain ability has moved it since, the handle has lost track of it, so an
+     * effect that goes on to move "the gained card" (Replace) correctly does nothing.
+     */
+    suspend fun gain(card: CardDef, to: Zone = discardPile, placement: Placement = Placement.Top): Tracked? =
+        afterGaining(game.gain(player, card, to, placement))
 
-    /** Gains this particular card from wherever it is (the trash, for Lurker). */
-    fun gain(card: CardInstance, to: Zone = discardPile, placement: Placement = Placement.Top): CardInstance? =
-        game.gain(player, card, to, placement)
+    /** Gains this particular card from wherever it is (the trash, for Lurker). See the other [gain]. */
+    suspend fun gain(card: CardInstance, to: Zone = discardPile, placement: Placement = Placement.Top): Tracked? =
+        afterGaining(game.gain(player, card, to, placement))
+
+    private suspend fun afterGaining(gained: CardInstance?): Tracked? {
+        val tracked = game.track(gained ?: return null)
+        game.respondTo(Occurrence.CardGained(player, tracked))
+        return tracked
+    }
 
     fun trash(card: CardInstance): Boolean = game.trash(card)
 
@@ -42,6 +55,9 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
     fun discardAll(cards: Iterable<CardInstance>) = cards.forEach { game.discard(it) }
 
     fun putOnDeck(card: CardInstance): Boolean = game.move(card, deck)
+
+    /** Puts a tracked card on the deck, unless it has moved since it was tracked. */
+    fun putOnDeck(card: Tracked): Boolean = game.move(card, deck)
 
     /** Discards the top card of the deck (shuffling first if needed) and returns it. */
     fun discardFromDeck(): CardInstance? =
@@ -89,13 +105,14 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
         purpose: Purpose,
         min: Int = 0,
         max: Int = Int.MAX_VALUE,
+        subject: CardInstance? = null,
         filter: (CardInstance) -> Boolean = { true },
     ): List<CardInstance> {
         val options = from.filter(filter)
         val most = minOf(max, options.size)
         val least = minOf(min, most)
         if (most == 0) return emptyList()
-        val chosen = player.decider.chooseCards(game, player, CardChoice(prompt, purpose, options, least, most))
+        val chosen = player.decider.chooseCards(game, player, CardChoice(prompt, purpose, options, least, most, subject))
         require(chosen.size in least..most) { "$player chose ${chosen.size} cards for \"$prompt\"; needed $least to $most" }
         require(chosen.toSet().size == chosen.size && options.containsAll(chosen)) {
             "$player chose cards that weren't options for \"$prompt\": $chosen"
@@ -109,8 +126,10 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
         from: Iterable<CardInstance>,
         purpose: Purpose,
         optional: Boolean,
+        subject: CardInstance? = null,
         filter: (CardInstance) -> Boolean = { true },
-    ): CardInstance? = chooseCards(prompt, from, purpose, min = if (optional) 0 else 1, max = 1, filter).singleOrNull()
+    ): CardInstance? =
+        chooseCards(prompt, from, purpose, min = if (optional) 0 else 1, max = 1, subject = subject, filter = filter).singleOrNull()
 
     /** Asks the player to choose a card from the Supply that passes [filter], without gaining it. */
     suspend fun chooseFromSupply(
@@ -130,7 +149,7 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
         placement: Placement = Placement.Top,
         optional: Boolean = false,
         filter: (CardDef) -> Boolean,
-    ): CardInstance? {
+    ): Tracked? {
         val choice = chooseFromSupply(prompt, Purpose.GAIN, optional, filter) ?: return null
         return gain(choice, to, placement)
     }
@@ -196,6 +215,7 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
     private val afterPlayHooks = mutableListOf<suspend (Play) -> Unit>()
     private val costChanges = mutableListOf<(CardDef, Int) -> Int>()
     private val coinValueChanges = mutableListOf<(CardInstance, Int) -> Int>()
+    private val bonusChanges = mutableListOf<(Bonus, Int) -> Int>()
 
     /** Every card played this turn, once per time it was played (Throne Room counts twice). */
     val played: List<CardInstance> get() = playLog
@@ -220,6 +240,18 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
         coinValueChanges += change
     }
 
+    /**
+     * Changes the bonuses cards give for the rest of this turn (Snowy Village: +Actions become 0).
+     * [change] gets each bonus and its amount so far, and returns the new amount. Bonuses already
+     * given aren't touched: effects are immediate, so this only affects later ones.
+     */
+    fun changeBonusesThisTurn(change: (bonus: Bonus, amount: Int) -> Int) {
+        bonusChanges += change
+    }
+
+    /** What +[amount] [bonus] would give right now, after this turn's changes ("+4 Actions" after Snowy Village: 0). */
+    fun adjustBonus(bonus: Bonus, amount: Int): Int = bonusChanges.fold(amount) { soFar, change -> change(bonus, soFar) }
+
     // `fold` threads a value through a list: start with the cost, apply each change in turn.
     internal fun adjustCost(card: CardDef, cost: Int): Int = costChanges.fold(cost) { soFar, change -> change(card, soFar) }
 
@@ -228,15 +260,17 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
 
     /**
      * Every +Cards, +Actions, +Buys and +$ from a card's instructions comes through here, with the
-     * play that gave it. Effects that change bonuses (Snowy Village: "ignore any further
-     * +Actions"; Way of the Chameleon: +Cards and +$ swap) will step in at this one place.
+     * play that gave it, so effects that change bonuses step in at this one place: Snowy Village
+     * through [changeBonusesThisTurn]. (Way of the Chameleon, which turns +Cards into +$, will
+     * need changes that can swap the kind of bonus, not just the amount.)
      */
     internal fun giveBonus(bonus: Bonus, amount: Int, @Suppress("unused") from: Play) {
+        val adjusted = adjustBonus(bonus, amount)
         when (bonus) {
-            Bonus.CARDS -> draw(amount)
-            Bonus.ACTIONS -> actions += amount
-            Bonus.BUYS -> buys += amount
-            Bonus.COINS -> coins += amount
+            Bonus.CARDS -> draw(adjusted)
+            Bonus.ACTIONS -> actions += adjusted
+            Bonus.BUYS -> buys += adjusted
+            Bonus.COINS -> coins += adjusted
         }
     }
 
@@ -362,6 +396,9 @@ class Play internal constructor(
 
     /** See [Turn.changeCostsThisTurn]. */
     fun changeCostsThisTurn(change: (card: CardDef, cost: Int) -> Int) = turn.changeCostsThisTurn(change)
+
+    /** See [Turn.changeBonusesThisTurn]. */
+    fun changeBonusesThisTurn(change: (bonus: Bonus, amount: Int) -> Int) = turn.changeBonusesThisTurn(change)
 
     /** See [Turn.changeCoinValuesThisTurn]. */
     fun changeCoinValuesThisTurn(change: (card: CardInstance, value: Int) -> Int) = turn.changeCoinValuesThisTurn(change)

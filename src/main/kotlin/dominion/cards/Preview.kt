@@ -3,10 +3,15 @@ package dominion.cards
 import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
+import dominion.card.GainReaction
 import dominion.card.Victory
+import dominion.game.Bonus
 import dominion.game.CardInstance
 import dominion.game.Play
+import dominion.game.PlayerScope
+import dominion.game.Purpose
 import dominion.game.ScoringScope
+import dominion.game.Tracked
 
 /*
  * Preview: single cards from expansions we haven't implemented yet, each chosen because it
@@ -26,5 +31,39 @@ object DistantLands : CardDef("Distant Lands", 5, CardType.RESERVE), Action, Vic
     override fun ScoringScope.victoryPoints(card: CardInstance) = if (zoneOf(card) == tavernMat) 4 else 0
 }
 
+/**
+ * Menagerie. Its +4 Actions count, and so do Actions already in the pool, but every +Actions
+ * after it this turn is ignored: from Villages, Pawn, a second Snowy Village, or this one played
+ * again by Throne Room.
+ */
+object SnowyVillage : CardDef("Snowy Village", 3), Action {
+    override suspend fun Play.effect() {
+        plusCards(1)
+        plusActions(4)
+        plusBuys(1)
+        changeBonusesThisTurn { bonus, amount -> if (bonus == Bonus.ACTIONS) 0 else amount }
+    }
+}
+
+/**
+ * Prosperity. The first "when you gain" Reaction: it can be revealed whenever its owner gains a
+ * card, on anyone's turn (a Curse from Witch), to trash the card or put it onto their deck.
+ * Moving the card makes everything else lose track of it, so Replace can't then move it.
+ */
+object Watchtower : CardDef("Watchtower", 3), Action, GainReaction {
+    override suspend fun Play.effect() {
+        // "Draw until", not +Cards: nothing that changes bonuses affects it.
+        while (hand.size < 6 && draw(1).isNotEmpty()) Unit
+    }
+
+    override suspend fun PlayerScope.reactToGain(gained: Tracked) {
+        val trash = chooseCard(
+            "Trash the ${gained.card.def} you gained? (Enter puts it onto your deck instead)",
+            listOf(gained.card), Purpose.TRASH, optional = true,
+        ) != null
+        if (trash) game.trash(gained) else putOnDeck(gained)
+    }
+}
+
 /** Cards from later expansions, one at a time. */
-val PREVIEW: List<CardDef> = listOf(DistantLands)
+val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, Watchtower)

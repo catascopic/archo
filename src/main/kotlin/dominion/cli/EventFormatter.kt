@@ -1,5 +1,7 @@
 package dominion.cli
 
+import dominion.game.CardInstance
+import dominion.game.Deck
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.MoveReason
@@ -21,6 +23,9 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
     private var previous: GameEvent? = null
     private var turnPlayer: PlayerId? = null
 
+    /** The card last gained, until something else is played: everyone saw it, so moving it can be shown. */
+    private var justGained: CardInstance? = null
+
     /** One line for [event], or null if it isn't worth showing. */
     fun describe(event: GameEvent): String? {
         val text = when (event) {
@@ -28,7 +33,10 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
                 turnPlayer = event.player
                 "\n=== Turn ${event.turnNumber}: ${nameOf(event.player)} ==="
             }
-            is GameEvent.Played -> "  ${subject(event.player, "play", "plays")} ${event.card.def}"
+            is GameEvent.Played -> {
+                justGained = null
+                "  ${subject(event.player, "play", "plays")} ${event.card.def}"
+            }
             is GameEvent.Bought -> "  ${subject(event.player, "buy", "buys")} ${event.card}"
             is GameEvent.Revealed -> "  ${subject(event.player, "reveal", "reveals")} ${event.cards.joinToString { it.def.name }}"
             is GameEvent.Shuffled -> "  ${subject(event.player, "shuffle", "shuffles")}"
@@ -42,6 +50,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
         // Trashing from the Supply (Lurker) involves no player's zone: it's the turn player doing it.
         val who = event.to.owner ?: event.from.owner ?: turnPlayer ?: return null
         val card = event.card.def
+        if (event.reason == MoveReason.GAIN) justGained = event.card
         return when (event.reason) {
             // A bought card is gained right after the Bought event: one line is enough.
             MoveReason.GAIN -> when {
@@ -54,8 +63,14 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
             // Discards in clean-up aren't interesting; discards forced by an Attack (Militia) are.
             MoveReason.DISCARD -> if (who == turnPlayer) null else "  ${subject(who, "discard", "discards")} $card"
             MoveReason.PASS -> describePass(event)
-            // Mats are public; anything else put somewhere (back on a deck) may be hidden.
-            MoveReason.PUT -> if (event.to is PlayerMat) "  ${subject(who, "put", "puts")} $card on the ${event.to.name}" else null
+            // Mats are public, and so is a card everyone just saw gained (Watchtower putting it on
+            // a deck). Anything else put somewhere (back on a deck, Courtyard) may be hidden.
+            MoveReason.PUT -> when {
+                event.to is PlayerMat -> "  ${subject(who, "put", "puts")} $card on the ${event.to.name}"
+                // Not from the hand: Artisan putting a card from your hand on your deck keeps which one secret.
+                event.card == justGained && event.to is Deck && event.from !== game.player(who).hand -> "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
+                else -> null
+            }
             MoveReason.DRAW, MoveReason.PLAY -> null
         }
     }
