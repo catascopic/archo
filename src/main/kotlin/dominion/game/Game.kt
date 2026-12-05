@@ -105,8 +105,7 @@ class Game(
         check(!isOver) { "The game is over" }
         turnNumber += 1
         record(GameEvent.TurnStarted(currentPlayer.id, turnNumber))
-        val turn = Turn(this, currentPlayer)
-        currentTurn = turn
+        val turn = beginTurn(currentPlayer)
         try {
             turn.take()
         } finally {
@@ -114,6 +113,9 @@ class Game(
         }
         currentPlayer = playersAfter(currentPlayer).first()
     }
+
+    /** Starts [player]'s turn. Separate from [playTurn] so tests can play cards in a turn of their own. */
+    internal fun beginTurn(player: PlayerState): Turn = Turn(this, player).also { currentTurn = it }
 
     /** Plays turns until the game ends (or [turnLimit] turns, as a guard against stalls). Returns each player's score. */
     suspend fun playToEnd(turnLimit: Int = 1000): Map<PlayerState, Int> {
@@ -133,15 +135,20 @@ class Game(
     // ---- Values other cards can change ----
     //
     // Rules code reads these values through the functions below, never straight off the card.
-    // For now each returns what the card declares; when cost reducers (Bridge, Highway, …) and
-    // value changers (Envious, Coppersmith) arrive, they'll apply their modifiers here.
+    // Each starts from what the card declares, then applies the current turn's changes (Bridge,
+    // Coppersmith). Changes that outlast a turn (Highway in play, Envious) will be added here too.
 
-    /** What [card] costs right now. */
-    fun costOf(card: CardDef): Int = card.printedCost
+    /** What [card] costs right now. Never less than 0. */
+    fun costOf(card: CardDef): Int {
+        val cost = currentTurn?.adjustCost(card, card.printedCost) ?: card.printedCost
+        return maxOf(0, cost)
+    }
 
     /** How much $ playing the Treasure [card] makes right now. */
-    fun coinValueOf(card: CardInstance): Int =
-        (card.def as? Treasure)?.coinValue ?: error("${card.def} isn't a Treasure")
+    fun coinValueOf(card: CardInstance): Int {
+        val printed = (card.def as? Treasure)?.coinValue ?: error("${card.def} isn't a Treasure")
+        return currentTurn?.adjustCoinValue(card, printed) ?: printed
+    }
 
     // ---- Where cards are ----
 
@@ -169,7 +176,7 @@ class Game(
     fun move(
         tracked: Tracked,
         to: Zone,
-        placement: Placement = Placement.TOP,
+        placement: Placement = Placement.Top,
         reason: MoveReason = MoveReason.PUT,
     ): Boolean {
         if (!isTrackable(tracked)) return false
@@ -188,7 +195,7 @@ class Game(
     fun move(
         card: CardInstance,
         to: Zone,
-        placement: Placement = Placement.TOP,
+        placement: Placement = Placement.Top,
         reason: MoveReason = MoveReason.PUT,
     ): Boolean = move(track(card), to, placement, reason)
 
@@ -207,12 +214,22 @@ class Game(
         player: PlayerState,
         def: CardDef,
         to: Zone = player.discard,
-        placement: Placement = Placement.TOP,
+        placement: Placement = Placement.Top,
     ): CardInstance? {
         val card = supply.pileFor(def)?.top ?: return null
-        move(card, to, placement, MoveReason.GAIN)
-        return card
+        return gain(player, card, to, placement)
     }
+
+    /**
+     * Gains a particular card from wherever it is: the Supply, or the trash (Lurker).
+     * Returns the card, or null if it couldn't be moved.
+     */
+    fun gain(
+        player: PlayerState,
+        card: CardInstance,
+        to: Zone = player.discard,
+        placement: Placement = Placement.Top,
+    ): CardInstance? = card.takeIf { move(it, to, placement, MoveReason.GAIN) }
 
     fun trash(tracked: Tracked): Boolean = move(tracked, trash, reason = MoveReason.TRASH)
 
@@ -259,7 +276,7 @@ class Game(
     }
 
     /** Creates a new physical card. Used by setup, and by tests to arrange a scenario. */
-    internal fun createCard(def: CardDef, zone: Zone, placement: Placement = Placement.TOP): CardInstance {
+    internal fun createCard(def: CardDef, zone: Zone, placement: Placement = Placement.Top): CardInstance {
         val card = CardInstance(nextCardId++, def)
         place(card, zone, placement)
         return card
@@ -269,7 +286,7 @@ class Game(
         val count = player.discard.size
         for (card in player.discard) {
             player.discard.remove(card)
-            player.deck.insert(card, Placement.TOP)
+            player.deck.insert(card, Placement.Top)
         }
         shuffleDeck(player)
         record(GameEvent.Shuffled(player.id, count))

@@ -11,7 +11,7 @@ import kotlin.random.Random
 class ScriptedDecider : Decider {
     private sealed interface Step
     private class PickCards(val defs: List<CardDef>) : Step
-    private class PickOption(val index: Int) : Step
+    private class PickOption(val index: Int? = null, val label: String? = null) : Step
     private class Order(val defs: List<CardDef>) : Step
 
     private val steps = ArrayDeque<Step>()
@@ -24,11 +24,16 @@ class ScriptedDecider : Decider {
     fun pickNothing() = pick()
 
     fun yes() {
-        steps += PickOption(0)
+        steps += PickOption(index = 0)
     }
 
     fun no() {
-        steps += PickOption(1)
+        steps += PickOption(index = 1)
+    }
+
+    /** The next option choice: the option with exactly this text, like "+\$2". */
+    fun option(label: String) {
+        steps += PickOption(label = label)
     }
 
     /** The next ordering: [defs] from the one that should end up on top downwards. */
@@ -43,8 +48,11 @@ class ScriptedDecider : Decider {
         return pickMatching(step.defs, choice.options, choice.prompt)
     }
 
-    override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int =
-        next<PickOption>(player, prompt).index
+    override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int {
+        val step = next<PickOption>(player, prompt)
+        return step.index ?: options.indexOf(step.label).takeIf { it >= 0 }
+            ?: throw AssertionError("No option \"${step.label}\" for \"$prompt\": $options")
+    }
 
     override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance> =
         pickMatching(next<Order>(player, prompt).defs, cards, prompt)

@@ -3,7 +3,7 @@ package dominion.game
 import dominion.card.CardDef
 
 /** Why a card moved. Triggers will key off this (and so will the game log). */
-enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PUT }
+enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT }
 
 /**
  * Something that happened. For now this is a plain log, used by tests, the demo and later by

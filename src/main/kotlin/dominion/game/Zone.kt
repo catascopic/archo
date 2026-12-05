@@ -5,7 +5,18 @@ import kotlin.random.Random
 @JvmInline
 value class PlayerId(val index: Int)
 
-enum class Placement { TOP, BOTTOM }
+/**
+ * Where a card goes in a zone. A sealed interface is a closed set of cases, like an enum, except
+ * that a case can carry data ([Under] knows how deep). `when` over it must cover every case.
+ */
+sealed interface Placement {
+    data object Top : Placement
+
+    data object Bottom : Placement
+
+    /** Below [cardsAbove] cards: 0 is the top. For "put it anywhere in your deck" (Secret Passage). */
+    data class Under(val cardsAbove: Int) : Placement
+}
 
 /**
  * A place cards can be: a hand, a deck, the trash, a Supply pile, ….
@@ -42,11 +53,15 @@ open class Zone internal constructor(
      * its own rule; by default nothing loses track.
      */
     internal open fun insert(card: CardInstance, placement: Placement): List<CardInstance> {
-        when (placement) {
-            Placement.TOP -> cards.add(card)
-            Placement.BOTTOM -> cards.add(0, card)
-        }
+        cards.add(indexFor(placement), card)
         return emptyList()
+    }
+
+    /** The list index a card put at [placement] ends up at (the top is the end of the list). */
+    protected fun indexFor(placement: Placement): Int = when (placement) {
+        Placement.Top -> cards.size
+        Placement.Bottom -> 0
+        is Placement.Under -> (cards.size - placement.cardsAbove).coerceIn(0, cards.size)
     }
 
     internal fun remove(card: CardInstance): Boolean = cards.remove(card)
@@ -58,11 +73,12 @@ open class Zone internal constructor(
 
 /**
  * A player's deck. Unlike other zones, covering a card on top of a deck loses track of it: once
- * another card is put on top, effects can no longer find the one underneath.
+ * another card is put on top, effects can no longer find the one underneath. A card slipped into
+ * the middle of the deck covers nothing.
  */
 class Deck internal constructor(owner: PlayerId) : Zone("deck", owner) {
     override fun insert(card: CardInstance, placement: Placement): List<CardInstance> {
-        val covered = if (placement == Placement.TOP) top else null
+        val covered = top?.takeIf { indexFor(placement) == size } // only a card put on top covers one
         super.insert(card, placement)
         return listOfNotNull(covered)
     }

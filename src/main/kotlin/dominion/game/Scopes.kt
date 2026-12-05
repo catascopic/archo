@@ -3,6 +3,7 @@ package dominion.game
 import dominion.card.Action
 import dominion.card.AttackReaction
 import dominion.card.CardDef
+import dominion.card.CardType
 import dominion.card.Playable
 import dominion.card.Treasure
 
@@ -27,7 +28,11 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
 
     fun draw(count: Int = 1): List<CardInstance> = game.draw(player, count)
 
-    fun gain(card: CardDef, to: Zone = discardPile, placement: Placement = Placement.TOP): CardInstance? =
+    fun gain(card: CardDef, to: Zone = discardPile, placement: Placement = Placement.Top): CardInstance? =
+        game.gain(player, card, to, placement)
+
+    /** Gains this particular card from wherever it is (the trash, for Lurker). */
+    fun gain(card: CardInstance, to: Zone = discardPile, placement: Placement = Placement.Top): CardInstance? =
         game.gain(player, card, to, placement)
 
     fun trash(card: CardInstance): Boolean = game.trash(card)
@@ -41,6 +46,14 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
     /** Discards the top card of the deck (shuffling first if needed) and returns it. */
     fun discardFromDeck(): CardInstance? =
         game.moveFromDeck(player, 1, discardPile, MoveReason.DISCARD).singleOrNull()
+
+    /** Trashes the top card of the deck (shuffling first if needed) and returns it (Swindler). */
+    fun trashFromDeck(): CardInstance? =
+        game.moveFromDeck(player, 1, game.trash, MoveReason.TRASH).singleOrNull()
+
+    /** Reveals the top card of the deck into [into], for effects that reveal one at a time (Saboteur). */
+    fun revealNextFromDeck(into: Zone): CardInstance? =
+        game.moveFromDeck(player, 1, into, MoveReason.PUT).singleOrNull()?.also { reveal(it) }
 
     /** Reveals up to [count] cards from the top of the deck, setting them aside while they're handled. */
     fun revealFromDeck(count: Int): Zone =
@@ -99,16 +112,27 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
         filter: (CardInstance) -> Boolean = { true },
     ): CardInstance? = chooseCards(prompt, from, purpose, min = if (optional) 0 else 1, max = 1, filter).singleOrNull()
 
+    /** Asks the player to choose a card from the Supply that passes [filter], without gaining it. */
+    suspend fun chooseFromSupply(
+        prompt: String,
+        purpose: Purpose,
+        optional: Boolean = false,
+        filter: (CardDef) -> Boolean,
+    ): CardDef? {
+        val available = game.supply.piles.mapNotNull { it.top }
+        return chooseCard(prompt, available, purpose, optional) { filter(it.def) }?.def
+    }
+
     /** Asks the player to choose a card from the Supply that passes [filter], and gains it. */
     suspend fun gainCard(
         prompt: String,
         to: Zone = discardPile,
-        placement: Placement = Placement.TOP,
+        placement: Placement = Placement.Top,
+        optional: Boolean = false,
         filter: (CardDef) -> Boolean,
     ): CardInstance? {
-        val available = game.supply.piles.mapNotNull { it.top }
-        val choice = chooseCard(prompt, available, Purpose.GAIN, optional = false) { filter(it.def) } ?: return null
-        return gain(choice.def, to, placement)
+        val choice = chooseFromSupply(prompt, Purpose.GAIN, optional, filter) ?: return null
+        return gain(choice, to, placement)
     }
 
     suspend fun chooseOption(prompt: String, options: List<String>): Int {
@@ -118,6 +142,21 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
     }
 
     suspend fun yesNo(prompt: String): Boolean = chooseOption(prompt, listOf("Yes", "No")) == 0
+
+    /**
+     * "Choose two: …; the choices must be different" (Pawn, Courtier). Asks for [count] different
+     * options one at a time, and returns their indexes in the order the card lists them, which is
+     * the order they happen in.
+     */
+    suspend fun chooseOptions(prompt: String, options: List<String>, count: Int): List<Int> {
+        val remaining = options.indices.toMutableList()
+        val chosen = mutableListOf<Int>()
+        repeat(minOf(count, options.size)) { i ->
+            val pick = if (remaining.size == 1) 0 else chooseOption("$prompt (${i + 1} of $count)", remaining.map { options[it] })
+            chosen += remaining.removeAt(pick)
+        }
+        return chosen.sorted()
+    }
 
     /** Puts [cards] onto the deck in an order the player chooses. */
     suspend fun putOnDeckInOrder(prompt: String, cards: List<CardInstance>) {
@@ -135,15 +174,17 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
     }
 
     /**
-     * Gives this player the chance to reveal Reactions (Moat) against [attack].
-     * Returns true if they end up unaffected.
+     * Gives this player the chance to reveal Reactions (Moat, Diplomat) against [attack], which
+     * has just been played. Returns true if they end up unaffected.
      */
     internal suspend fun isUnaffectedBy(attack: Play): Boolean {
         var unaffected = false
         for (card in hand.filter { it.def is AttackReaction }) {
-            if (card !in hand || !yesNo("${attack.player} played ${attack.card.def}. Reveal ${card.def}?")) continue
-            reveal(card)
             val reaction = card.def as AttackReaction
+            // `with(reaction) { … }` makes the reaction's member extensions callable on this scope.
+            val canReveal = card in hand && with(reaction) { this@PlayerScope.canReveal(attack) }
+            if (!canReveal || !yesNo("${attack.player} played ${attack.card.def}. Reveal ${card.def}?")) continue
+            reveal(card)
             if (with(reaction) { this@PlayerScope.reactToAttack(attack) }) unaffected = true
         }
         return unaffected
@@ -170,6 +211,8 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
 
     private val playLog = mutableListOf<CardInstance>()
     private val afterPlayHooks = mutableListOf<suspend (Play) -> Unit>()
+    private val costChanges = mutableListOf<(CardDef, Int) -> Int>()
+    private val coinValueChanges = mutableListOf<(CardInstance, Int) -> Int>()
 
     /** Every card played this turn, once per time it was played (Throne Room counts twice). */
     val played: List<CardInstance> get() = playLog
@@ -180,6 +223,25 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
     fun afterEachPlay(hook: suspend (Play) -> Unit) {
         afterPlayHooks += hook
     }
+
+    /**
+     * Changes what cards cost for the rest of this turn (Bridge). [change] gets a card and its cost
+     * so far, and returns the new cost. [Game.costOf] applies every change, then rounds up to 0.
+     */
+    fun changeCostsThisTurn(change: (card: CardDef, cost: Int) -> Int) {
+        costChanges += change
+    }
+
+    /** Changes how much $ Treasures make for the rest of this turn (Coppersmith). */
+    fun changeCoinValuesThisTurn(change: (card: CardInstance, value: Int) -> Int) {
+        coinValueChanges += change
+    }
+
+    // `fold` threads a value through a list: start with the cost, apply each change in turn.
+    internal fun adjustCost(card: CardDef, cost: Int): Int = costChanges.fold(cost) { soFar, change -> change(card, soFar) }
+
+    internal fun adjustCoinValue(card: CardInstance, value: Int): Int =
+        coinValueChanges.fold(value) { soFar, change -> change(card, soFar) }
 
     /**
      * Every +Cards, +Actions, +Buys and +$ from a card's instructions comes through here, with the
@@ -207,6 +269,9 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
             val play = Play(this, card, self)
             playLog += card
             game.record(GameEvent.Played(player.id, card))
+            // Reactions happen when an Attack is played, before it does anything. So Moat works
+            // against Minion and Replace even though they only sometimes attack.
+            if (card.def.isType(CardType.ATTACK)) play.offerReactions()
             val instructions = instructionsFor(play)
             play.instructions()
             for (hook in afterPlayHooks.toList()) hook(play)
@@ -293,6 +358,9 @@ class Play internal constructor(
     /** This card as it was when it entered play, for effects that move it later. */
     val thisCard: Tracked get() = self
 
+    /** False once this card has moved since it was played, so "trash this" would do nothing. */
+    val canMoveThis: Boolean get() = game.isTrackable(self)
+
     /** Trashes this card, unless it has already moved since it was played (Stop-Moving rule). */
     fun trashThis(): Boolean = game.trash(self)
 
@@ -306,13 +374,26 @@ class Play internal constructor(
      */
     fun afterEachPlay(hook: suspend (Play) -> Unit) = turn.afterEachPlay(hook)
 
+    /** See [Turn.changeCostsThisTurn]. */
+    fun changeCostsThisTurn(change: (card: CardDef, cost: Int) -> Int) = turn.changeCostsThisTurn(change)
+
+    /** See [Turn.changeCoinValuesThisTurn]. */
+    fun changeCoinValuesThisTurn(change: (card: CardInstance, value: Int) -> Int) = turn.changeCoinValuesThisTurn(change)
+
+    /** Players who revealed a Reaction that makes them unaffected by this play. */
+    private val unaffected = mutableSetOf<PlayerState>()
+
+    internal suspend fun offerReactions() {
+        for (other in others) if (other.isUnaffectedBy(this)) unaffected += other.player
+    }
+
     /**
-     * Applies [effect] to each other player in turn order, except those who reveal a Reaction
-     * that makes them unaffected. Inside [effect], `this` is the victim.
+     * Applies [effect] to each other player in turn order, except those who revealed a Reaction
+     * that made them unaffected when this card was played. Inside [effect], `this` is the victim.
      */
     suspend fun attack(effect: suspend PlayerScope.() -> Unit) {
         for (victim in others) {
-            if (!victim.isUnaffectedBy(this)) victim.effect()
+            if (victim.player !in unaffected) victim.effect()
         }
     }
 }

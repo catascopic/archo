@@ -86,8 +86,11 @@ interface Scored {
 /** A card with the Victory type. */
 interface Victory : Scored
 
-/** A Reaction that can be revealed from hand when another player plays an Attack (Moat). */
+/** A Reaction that can be revealed from hand when another player plays an Attack (Moat, Diplomat). */
 interface AttackReaction {
+    /** Whether this can be revealed right now. Diplomat needs a hand of 5 or more cards. */
+    fun PlayerScope.canReveal(attack: Play): Boolean = true
+
     /** Called after the player reveals this card. Return true to be unaffected by [attack]. */
     suspend fun PlayerScope.reactToAttack(attack: Play): Boolean
 }

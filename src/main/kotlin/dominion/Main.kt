@@ -2,6 +2,7 @@ package dominion
 
 import dominion.bots.SimpleBot
 import dominion.cards.BASE_SET
+import dominion.cards.INTRIGUE
 import dominion.cards.Cellar
 import dominion.cards.Market
 import dominion.cards.Merchant
@@ -23,7 +24,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 
 /**
- * `dominion`              play against the bot on a random Base Set kingdom
+ * `dominion`              play against the bot on a random kingdom from Base Set and Intrigue
  * `dominion --seed 1234`  replay a particular kingdom and shuffle
  * `dominion demo`         watch two bots play
  */
@@ -38,7 +39,7 @@ fun main(args: Array<String>) = runBlocking {
 
 private suspend fun playAgainstBot(seed: Int) {
     val random = Random(seed)
-    val kingdom = BASE_SET.shuffled(random).take(10).sortedWith(compareBy({ it.printedCost }, { it.name }))
+    val kingdom = (BASE_SET + INTRIGUE).shuffled(random).take(10).sortedWith(compareBy({ it.printedCost }, { it.name }))
     val console = ConsoleDecider()
     val game = Game(listOf(Seat("You", console), Seat("Bot", SimpleBot())), kingdom, random)
     val you = game.players.first()

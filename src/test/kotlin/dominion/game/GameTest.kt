@@ -217,7 +217,7 @@ class TrackingTest {
         val alice = game.players[0]
         val handle = game.track(game.createCard(Silver, alice.deck))
 
-        game.gain(alice, Gold, to = alice.deck, placement = Placement.BOTTOM)
+        game.gain(alice, Gold, to = alice.deck, placement = Placement.Bottom)
 
         assertTrue(game.isTrackable(handle))
     }

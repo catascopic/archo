@@ -4,6 +4,7 @@ import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.MoveReason
 import dominion.game.PlayerId
+import dominion.game.SupplyPile
 
 /**
  * Turns the game's event log into lines of text, as one player ([viewer]) would see the game:
@@ -37,14 +38,35 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
     }
 
     private fun describeMove(event: GameEvent.Moved): String? {
-        val who = event.to.owner ?: event.from.owner ?: return null
+        // Trashing from the Supply (Lurker) involves no player's zone: it's the turn player doing it.
+        val who = event.to.owner ?: event.from.owner ?: turnPlayer ?: return null
+        val card = event.card.def
         return when (event.reason) {
             // A bought card is gained right after the Bought event: one line is enough.
-            MoveReason.GAIN -> if (previous is GameEvent.Bought) null else "  ${subject(who, "gain", "gains")} ${event.card.def}"
-            MoveReason.TRASH -> "  ${subject(who, "trash", "trashes")} ${event.card.def}"
+            MoveReason.GAIN -> when {
+                previous is GameEvent.Bought -> null
+                event.from === game.trash -> "  ${subject(who, "gain", "gains")} $card from the trash"
+                else -> "  ${subject(who, "gain", "gains")} $card"
+            }
+            MoveReason.TRASH ->
+                "  ${subject(who, "trash", "trashes")} $card" + if (event.from is SupplyPile) " from the Supply" else ""
             // Discards in clean-up aren't interesting; discards forced by an Attack (Militia) are.
-            MoveReason.DISCARD -> if (who == turnPlayer) null else "  ${subject(who, "discard", "discards")} ${event.card.def}"
+            MoveReason.DISCARD -> if (who == turnPlayer) null else "  ${subject(who, "discard", "discards")} $card"
+            MoveReason.PASS -> describePass(event)
             MoveReason.DRAW, MoveReason.PLAY, MoveReason.PUT -> null
+        }
+    }
+
+    /** A passed card is seen only by the two players involved. */
+    private fun describePass(event: GameEvent.Moved): String? {
+        val from = event.from.owner ?: return null
+        val to = event.to.owner ?: return null
+        val card = event.card.def
+        return when {
+            viewer == null -> "  ${nameOf(from)} passes $card to ${nameOf(to)}"
+            viewer == from -> "  You pass $card to ${nameOf(to)}"
+            viewer == to -> "  ${nameOf(from)} passes you $card"
+            else -> "  ${nameOf(from)} passes a card to ${nameOf(to)}"
         }
     }
 

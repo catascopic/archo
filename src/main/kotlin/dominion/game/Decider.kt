@@ -4,7 +4,15 @@ package dominion.game
  * What a card choice is for. The prompt is for people; this is for bots (and later the UI),
  * so they don't have to parse English to know whether picking a card is good or bad for them.
  */
-enum class Purpose { PLAY, BUY, GAIN, TRASH, DISCARD, TOP_DECK, REVEAL }
+enum class Purpose {
+    PLAY, BUY, GAIN, TRASH, DISCARD, TOP_DECK, REVEAL,
+
+    /** Giving a card to another player (Masquerade). */
+    PASS,
+
+    /** Choosing a card someone else will gain (Swindler). */
+    GIVE,
+}
 
 /** A request to pick between [min] and [max] of [options]. */
 data class CardChoice(

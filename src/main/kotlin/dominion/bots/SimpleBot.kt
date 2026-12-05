@@ -21,6 +21,17 @@ import dominion.cards.Sentry
 import dominion.cards.Silver
 import dominion.cards.ThroneRoom
 import dominion.cards.Village
+import dominion.cards.GreatHall
+import dominion.cards.Lurker
+import dominion.cards.Mill
+import dominion.cards.MiningVillage
+import dominion.cards.Minion
+import dominion.cards.Pawn
+import dominion.cards.Scout
+import dominion.cards.SecretPassage
+import dominion.cards.ShantyTown
+import dominion.cards.Upgrade
+import dominion.cards.WishingWell
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Decider
@@ -34,6 +45,12 @@ import dominion.game.Purpose
  * enough to play whole games while the engine is being built.
  */
 class SimpleBot : Decider {
+    /** Actions the bot plays first because they give +Actions (or, for Throne Room, are usually worth it). */
+    private val nonTerminals = setOf(
+        Village, Festival, Market, Laboratory, Merchant, Cellar, Harbinger, Poacher, Sentry, ThroneRoom,
+        ShantyTown, MiningVillage, Lurker, Mill, Upgrade, SecretPassage, WishingWell, Pawn, Minion,
+        GreatHall, Scout,
+    )
 
     override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
         val options = choice.options
@@ -46,13 +63,32 @@ class SimpleBot : Decider {
             Purpose.TRASH -> options.filter { isJunk(game, it.def) }
             Purpose.DISCARD -> options.filter { it.def.isType(CardType.VICTORY) || it.def == Curse }
             Purpose.TOP_DECK -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
-            Purpose.REVEAL -> emptyList()
+            Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { it.def.types.size }) // Courtier: more types, more choices
+            Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
+            Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
         }
         return fitToLimits(game, preferred, choice)
     }
 
-    /** Always says yes / picks the first option. Good enough for Moat, Library and Vassal. */
-    override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>) = 0
+    /**
+     * Options are text meant for people, so this is the crudest part of the bot. It says yes to
+     * everything except trashing its own cards (Mining Village), and otherwise picks the option
+     * whose wording sounds best. A smarter bot will need options it can understand, the way
+     * [Purpose] describes card choices.
+     */
+    override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int {
+        if (options == listOf("Yes", "No")) return if (prompt.startsWith("Trash")) 1 else 0
+        return options.indices.maxBy { optionScore(options[it]) } // the first of any ties
+    }
+
+    private fun optionScore(option: String) = when {
+        "Gold" in option -> 5
+        "+$" in option -> 4
+        "Card" in option && "+" in option -> 3
+        "Action" in option && "+" in option -> 2
+        "Buy" in option -> 1
+        else -> 0
+    }
 
     override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>) =
         cards.sortedByDescending { game.costOf(it.def) }
@@ -73,7 +109,7 @@ class SimpleBot : Decider {
     }
 
     private fun playPriority(game: Game, card: CardDef): Int {
-        val givesActions = card in setOf(Village, Festival, Market, Laboratory, Merchant, Cellar, Harbinger, Poacher, Sentry, ThroneRoom)
+        val givesActions = card in nonTerminals
         return (if (givesActions) 100 else 0) + game.costOf(card)
     }
 

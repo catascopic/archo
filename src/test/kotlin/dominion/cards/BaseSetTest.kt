@@ -5,7 +5,6 @@ import dominion.card.CardDef
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.Seat
-import dominion.game.Turn
 import dominion.game.Zone
 import dominion.game.put
 import dominion.game.script
@@ -28,7 +27,7 @@ class BaseSetTest {
     private val alice = game.players[0]
     private val bob = game.players[1]
     private val carol = game.players[2]
-    private val turn = Turn(game, alice)
+    private val turn = game.beginTurn(alice)
 
     /** Puts [card] in Alice's hand and plays it, as she would from her Action phase. */
     private fun play(card: CardDef) = runBlocking { turn.play(game.put(alice.hand, card).single()) }
