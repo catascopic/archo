@@ -92,6 +92,24 @@ class ConsoleDecider(
         }
     }
 
+    override suspend fun chooseOptions(game: Game, player: PlayerState, prompt: String, options: List<String>, count: Int): List<Int> {
+        catchUp(game, player)
+        return ask(game, player, render = {
+            line()
+            line("$prompt (pick $count, e.g. \"${(1..count).joinToString(" ")}\")")
+            options.forEachIndexed { i, option -> line("  ${i + 1}) $option") }
+        }) { text ->
+            val picked = tokens(text).map { token ->
+                val n = token.toIntOrNull() ?: bad("Use the numbers, e.g. \"${(1..count).joinToString(" ")}\".")
+                if (n !in 1..options.size) bad("Pick numbers from 1 to ${options.size}.")
+                n - 1
+            }
+            if (picked.toSet().size != picked.size) bad("The choices must be different.")
+            if (picked.size != count) bad("Choose exactly $count.")
+            picked
+        }
+    }
+
     override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance> {
         catchUp(game, player)
         return ask(game, player, render = {
@@ -235,6 +253,10 @@ class ConsoleDecider(
             (player.discard.top?.let { " (${it.def} on top)" } ?: ""))
         line("Score: " + game.players.joinToString { "${if (it == player) "You" else it.name} ${game.score(it)}" })
         line("Your cards: ${grouped(game, game.cardsOf(player))}")
+        for (each in game.players) {
+            if (each.tavernMat.isEmpty()) continue
+            line("${if (each == player) "Your" else "${each.name}'s"} Tavern mat: ${grouped(game, each.tavernMat)}")
+        }
     }
 
     private fun showSupply(game: Game) {

@@ -6,8 +6,10 @@ import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Treasure
 import dominion.card.Victory
+import dominion.game.CardInstance
 import dominion.game.Play
 import dominion.game.PlayerScope
+import dominion.game.ScoringScope
 import dominion.game.Purpose
 
 // The kingdom cards of Dominion (2nd edition), plus Feast from the 1st edition.
@@ -92,7 +94,7 @@ object Festival : CardDef("Festival", 5), Action {
 }
 
 object Gardens : CardDef("Gardens", 4), Victory {
-    override fun victoryPoints(allCards: List<CardDef>) = allCards.size / 10
+    override fun ScoringScope.victoryPoints(card: CardInstance) = cards.size / 10
 }
 
 object Harbinger : CardDef("Harbinger", 3), Action {

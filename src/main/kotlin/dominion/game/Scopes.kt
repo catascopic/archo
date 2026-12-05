@@ -19,6 +19,7 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
     val deck: Deck get() = player.deck
     val discardPile: Zone get() = player.discard
     val inPlay: Zone get() = player.inPlay
+    val tavernMat: Zone get() = player.tavernMat
 
     /** The other players, in turn order starting from the one on this player's left. */
     val others: List<PlayerScope> get() = game.playersAfter(player).map { PlayerScope(game, it) }
@@ -143,16 +144,16 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
     suspend fun yesNo(prompt: String): Boolean = chooseOption(prompt, listOf("Yes", "No")) == 0
 
     /**
-     * "Choose two: …; the choices must be different" (Pawn, Courtier). Asks for [count] different
-     * options one at a time, and returns their indexes in the order the card lists them, which is
-     * the order they happen in.
+     * "Choose two: …; the choices must be different" (Pawn, Courtier). The player picks [count]
+     * different options in one go, since they're chosen before any of them happens. Returns
+     * their indexes in the order the card lists them, which is the order they happen in.
      */
     suspend fun chooseOptions(prompt: String, options: List<String>, count: Int): List<Int> {
-        val remaining = options.indices.toMutableList()
-        val chosen = mutableListOf<Int>()
-        repeat(minOf(count, options.size)) { i ->
-            val pick = if (remaining.size == 1) 0 else chooseOption("$prompt (${i + 1} of $count)", remaining.map { options[it] })
-            chosen += remaining.removeAt(pick)
+        if (count <= 0) return emptyList()
+        if (count >= options.size) return options.indices.toList() // no choice to make
+        val chosen = player.decider.chooseOptions(game, player, prompt, options, count)
+        require(chosen.size == count && chosen.toSet().size == count && chosen.all { it in options.indices }) {
+            "$player chose options $chosen for \"$prompt\"; needed $count different ones of ${options.size}"
         }
         return chosen.sorted()
     }
@@ -345,6 +346,9 @@ class Play internal constructor(
 
     /** Trashes this card, unless it has already moved since it was played (Stop-Moving rule). */
     fun trashThis(): Boolean = game.trash(self)
+
+    /** Moves this card to [to] (a Reserve to the Tavern mat), unless it has already moved since it was played. */
+    fun moveThis(to: Zone): Boolean = game.move(self, to)
 
     suspend fun play(card: CardInstance, times: Int = 1) = turn.play(card, times)
 

@@ -29,7 +29,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
                 else listOfNotNull(options.maxByOrNull { playPriority(game, it.def) })
             Purpose.BUY, Purpose.GAIN ->
                 listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 }.maxByOrNull { gainPriority(game, player, it.def) })
-            Purpose.TRASH -> options.filter { isJunk(game, it.def) }
+            Purpose.TRASH -> options.filter { isJunk(game, player, it.def) }
             Purpose.DISCARD -> options.filter { it.def.isType(CardType.VICTORY) || it.def == Curse }
             Purpose.TOP_DECK -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
             Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { it.def.types.size }) // Courtier: more types, more choices
@@ -50,6 +50,12 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         if (options == listOf("Yes", "No")) return if (prompt.startsWith("Trash")) 1 else 0
         val needsActions = needsActions(game, player)
         return options.indices.maxBy { optionScore(options[it], needsActions) } // the first of any ties
+    }
+
+    /** The [count] best-sounding options, by the same scores as [chooseOption]. */
+    override suspend fun chooseOptions(game: Game, player: PlayerState, prompt: String, options: List<String>, count: Int): List<Int> {
+        val needsActions = needsActions(game, player)
+        return options.indices.sortedByDescending { optionScore(options[it], needsActions) }.take(count) // stable: ties keep card order
     }
 
     private fun optionScore(option: String, needsActions: Boolean) = when {
@@ -105,6 +111,26 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 
     private fun gainPriority(game: Game, player: PlayerState, card: CardDef) = buyRules.priority(game, player, card)
 
-    private fun isJunk(game: Game, card: CardDef): Boolean =
-        card == Curse || card == Copper || (card == Estate && provincesLeft(game) > 4)
+    /** Cards the bot is happy to trash when it has the choice. */
+    private fun isJunk(game: Game, player: PlayerState, card: CardDef): Boolean = when (card) {
+        Curse -> true
+        Estate -> provincesLeft(game) > 4
+        // Copper is only junk once there's better money to replace it. Without this check the bot
+        // trashed every Copper it drew, and since it never buys Copper it could end up with no
+        // money at all and never buy anything again.
+        Copper -> betterMoney(player, game) >= MONEY_TO_KEEP
+        else -> false
+    }
+
+    /** The $ the player's Treasures other than Copper make, as printed (Silver 2, Gold 3, Farm 2). */
+    private fun betterMoney(player: PlayerState, game: Game): Int =
+        game.cardsOf(player).sumOf { card ->
+            val treasure = card.def as? Treasure
+            if (treasure == null || card.def == Copper) 0 else treasure.coinValue
+        }
+
+    private companion object {
+        /** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */
+        const val MONEY_TO_KEEP = 6
+    }
 }

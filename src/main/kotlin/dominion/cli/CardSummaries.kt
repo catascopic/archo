@@ -77,6 +77,8 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
     Scout to "+1 Action. Reveal your top 4 cards: Victory cards go to your hand, the rest back on top in any order.",
     SecretChamber to "Discard any number of cards for +\$1 each. Reacts to Attacks: +2 Cards, then put 2 cards from your hand on your deck.",
     Tribute to "The player to your left reveals and discards their top 2. For each different card: Action +2 Actions, Treasure +\$2, Victory +2 Cards.",
+
+    DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
 )
 
 fun summaryOf(card: CardDef): String = SUMMARIES[card] ?: "(no summary yet)"

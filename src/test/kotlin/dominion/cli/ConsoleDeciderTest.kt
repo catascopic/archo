@@ -132,6 +132,16 @@ class ConsoleDeciderTest {
     }
 
     @Test
+    fun `several options chosen at once`() = runBlocking {
+        val console = console("1 1", "2", "4, 1")
+        val pawn = listOf("+1 Card", "+1 Action", "+1 Buy", "+\$1")
+        assertEquals(listOf(3, 0), console.chooseOptions(game, alice, "Choose two", pawn, 2))
+        assertContains(output, "Choose two (pick 2, e.g. \"1 2\")")
+        assertContains(output, "The choices must be different.")
+        assertContains(output, "Choose exactly 2.")
+    }
+
+    @Test
     fun `ordering cards, top first`() = runBlocking {
         val cards = game.put(alice.hand, Copper, Silver, Gold)
         val console = console("3 1", "")

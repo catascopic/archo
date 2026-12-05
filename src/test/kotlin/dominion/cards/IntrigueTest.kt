@@ -240,8 +240,7 @@ class IntrigueTest {
     @Test
     fun `Pawn's two choices`() {
         game.put(alice.deck, Copper)
-        alice.script.option("+1 Card")
-        alice.script.option("+\$1")
+        alice.script.options("+\$1", "+1 Card") // chosen together, in any order
 
         play(Pawn)
 
@@ -254,8 +253,7 @@ class IntrigueTest {
     fun `Courtier gives one choice per type of the revealed card`() {
         game.put(alice.hand, Mill) // Action and Victory: two choices
         alice.script.pick(Mill)
-        alice.script.option("Gain a Gold")
-        alice.script.option("+\$3")
+        alice.script.options("Gain a Gold", "+\$3")
 
         play(Courtier)
 

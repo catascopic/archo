@@ -13,6 +13,7 @@ class ScriptedDecider : Decider {
     private class PickCards(val defs: List<CardDef>) : Step
     private class PickOption(val index: Int? = null, val label: String? = null) : Step
     private class Order(val defs: List<CardDef>) : Step
+    private class PickOptions(val labels: List<String>) : Step
 
     private val steps = ArrayDeque<Step>()
 
@@ -36,6 +37,11 @@ class ScriptedDecider : Decider {
         steps += PickOption(label = label)
     }
 
+    /** The next choose-several question (Pawn): the options with exactly these texts. */
+    fun options(vararg labels: String) {
+        steps += PickOptions(labels.toList())
+    }
+
     /** The next ordering: [defs] from the one that should end up on top downwards. */
     fun order(vararg defs: CardDef) {
         steps += Order(defs.toList())
@@ -53,6 +59,11 @@ class ScriptedDecider : Decider {
         return step.index ?: options.indexOf(step.label).takeIf { it >= 0 }
             ?: throw AssertionError("No option \"${step.label}\" for \"$prompt\": $options")
     }
+
+    override suspend fun chooseOptions(game: Game, player: PlayerState, prompt: String, options: List<String>, count: Int): List<Int> =
+        next<PickOptions>(player, prompt).labels.map { label ->
+            options.indexOf(label).takeIf { it >= 0 } ?: throw AssertionError("No option \"$label\" for \"$prompt\": $options")
+        }
 
     override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance> =
         pickMatching(next<Order>(player, prompt).defs, cards, prompt)

@@ -8,8 +8,10 @@ import dominion.card.Treasure
 import dominion.card.Victory
 import dominion.game.MoveReason
 import dominion.game.Placement
+import dominion.game.CardInstance
 import dominion.game.Play
 import dominion.game.PlayerScope
+import dominion.game.ScoringScope
 import dominion.game.Purpose
 
 // The kingdom cards of Intrigue (2nd edition), then the six removed in the 2nd edition.
@@ -85,14 +87,14 @@ object Diplomat : CardDef("Diplomat", 4), Action, AttackReaction {
 }
 
 object Duke : CardDef("Duke", 5), Victory {
-    override fun victoryPoints(allCards: List<CardDef>) = allCards.count { it == Duchy }
+    override fun ScoringScope.victoryPoints(card: CardInstance) = count(Duchy)
 }
 
 /** Called Harem in older printings. */
 object Farm : CardDef("Farm", 6), Treasure, Victory {
     override val coinValue = 2
 
-    override fun victoryPoints(allCards: List<CardDef>) = 2
+    override val printedVictoryPoints = 2
 }
 
 object Ironworks : CardDef("Ironworks", 4), Action {
@@ -151,7 +153,7 @@ object Mill : CardDef("Mill", 4), Action, Victory {
         if (discarded.size == 2) plusCoins(2) // with only 1 card in hand, you can discard it but get nothing
     }
 
-    override fun victoryPoints(allCards: List<CardDef>) = 1
+    override val printedVictoryPoints = 1
 }
 
 object MiningVillage : CardDef("Mining Village", 4), Action {
@@ -191,7 +193,7 @@ object Nobles : CardDef("Nobles", 6), Action, Victory {
         }
     }
 
-    override fun victoryPoints(allCards: List<CardDef>) = 2
+    override val printedVictoryPoints = 2
 }
 
 object Patrol : CardDef("Patrol", 5), Action {
@@ -349,7 +351,7 @@ object GreatHall : CardDef("Great Hall", 3), Action, Victory {
         plusActions(1)
     }
 
-    override fun victoryPoints(allCards: List<CardDef>) = 1
+    override val printedVictoryPoints = 1
 }
 
 object Saboteur : CardDef("Saboteur", 5, CardType.ATTACK), Action {

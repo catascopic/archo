@@ -4,6 +4,7 @@ import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.MoveReason
 import dominion.game.PlayerId
+import dominion.game.PlayerMat
 import dominion.game.SupplyPile
 
 /**
@@ -53,7 +54,9 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
             // Discards in clean-up aren't interesting; discards forced by an Attack (Militia) are.
             MoveReason.DISCARD -> if (who == turnPlayer) null else "  ${subject(who, "discard", "discards")} $card"
             MoveReason.PASS -> describePass(event)
-            MoveReason.DRAW, MoveReason.PLAY, MoveReason.PUT -> null
+            // Mats are public; anything else put somewhere (back on a deck) may be hidden.
+            MoveReason.PUT -> if (event.to is PlayerMat) "  ${subject(who, "put", "puts")} $card on the ${event.to.name}" else null
+            MoveReason.DRAW, MoveReason.PLAY -> null
         }
     }
 

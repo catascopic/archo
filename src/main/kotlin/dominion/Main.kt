@@ -5,6 +5,7 @@ import dominion.bots.SimpleBot
 import dominion.card.CardDef
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.CURRENT_KINGDOM_CARDS
+import dominion.cards.PREVIEW
 import dominion.cli.ConsoleDecider
 import dominion.cli.EventFormatter
 import dominion.cli.QuitGame
@@ -26,10 +27,12 @@ Usage:
   dominion --bot simple             choose the bot you play against: big (the default) or simple
   dominion demo                     watch two bots play (takes --cards, --seed and --bot too)
   dominion demo --bot big simple    Alice is Big Money, Bob is simple (the default for demo)
+  dominion --preview                random cards can also be preview cards from later sets
 
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
 Random cards come from Base Set and Intrigue. The 1st-edition cards (Feast, Coppersmith,
 Great Hall, Saboteur, Scout, Secret Chamber, Tribute) are only used if you name them.
+Preview cards (Distant Lands) are used if you name them, or at random with --preview.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
       simple buys money and a mix of Actions, with villages to play them."""
@@ -45,8 +48,15 @@ private enum class BotKind(val title: String, val make: () -> Decider) {
     }
 }
 
-/** What the command line asked for. */
-private class Options(val demo: Boolean, val help: Boolean, val seed: Int?, val cards: List<CardDef>, val bots: List<BotKind>)
+/** What the command line asked for. [pool] is where random kingdom cards come from. */
+private class Options(
+    val demo: Boolean,
+    val help: Boolean,
+    val seed: Int?,
+    val cards: List<CardDef>,
+    val bots: List<BotKind>,
+    val pool: List<CardDef>,
+)
 
 fun main(args: Array<String>) = runBlocking {
     val options = try {
@@ -57,15 +67,16 @@ fun main(args: Array<String>) = runBlocking {
         return@runBlocking // plain `return` would mean returning from main, which a lambda can't do
     }
     val seed = options.seed ?: Random.nextInt(1_000_000)
+    val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
     when {
         options.help -> println(USAGE)
         options.demo -> {
             // No --bot: Big Money against simple. One name: that bot in both seats.
             val alice = options.bots.getOrElse(0) { BotKind.BIG }
             val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.SIMPLE else alice }
-            watchBots(seed, options.cards, alice, bob)
+            watchBots(seed, buildKingdom(options.cards, options.pool, random), random, alice, bob)
         }
-        else -> playAgainstBot(seed, options.cards, options.bots.firstOrNull() ?: BotKind.BIG)
+        else -> playAgainstBot(seed, buildKingdom(options.cards, options.pool, random), random, options.bots.firstOrNull() ?: BotKind.BIG)
     }
 }
 
@@ -75,11 +86,13 @@ private fun parseArgs(args: Array<String>): Options {
     var seed: Int? = null
     val cardWords = mutableListOf<String>()
     val bots = mutableListOf<BotKind>()
+    var preview = false
     var i = 0
     while (i < args.size) {
         when (val arg = args[i]) {
             "demo" -> demo = true
             "--help", "-h" -> help = true
+            "--preview" -> preview = true
             "--seed" -> seed = args.getOrNull(++i)?.toIntOrNull() ?: throw IllegalArgumentException("--seed needs a number.")
             // Everything up to the next --option is card names: PowerShell splits `witch,moat` into two arguments.
             "--cards" -> while (i + 1 < args.size && !args[i + 1].startsWith("--")) cardWords += args[++i]
@@ -93,12 +106,11 @@ private fun parseArgs(args: Array<String>): Options {
         i += 1
     }
     val cards = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
-    return Options(demo, help, seed, cards, bots)
+    val pool = if (preview) CURRENT_KINGDOM_CARDS + PREVIEW else CURRENT_KINGDOM_CARDS
+    return Options(demo, help, seed, cards, bots, pool)
 }
 
-private suspend fun playAgainstBot(seed: Int, chosen: List<CardDef>, bot: BotKind) {
-    val random = Random(seed)
-    val kingdom = buildKingdom(chosen, CURRENT_KINGDOM_CARDS, random)
+private suspend fun playAgainstBot(seed: Int, kingdom: List<CardDef>, random: Random, bot: BotKind) {
     val console = ConsoleDecider()
     val game = Game(listOf(Seat("You", console), Seat("Bot", bot.make())), kingdom, random)
     val you = game.players.first()
@@ -118,9 +130,7 @@ private suspend fun playAgainstBot(seed: Int, chosen: List<CardDef>, bot: BotKin
 }
 
 /** Plays one game between two bots and prints what happened. */
-private suspend fun watchBots(seed: Int, chosen: List<CardDef>, alice: BotKind, bob: BotKind) {
-    val random = Random(seed)
-    val kingdom = buildKingdom(chosen, CURRENT_KINGDOM_CARDS, random)
+private suspend fun watchBots(seed: Int, kingdom: List<CardDef>, random: Random, alice: BotKind, bob: BotKind) {
     println("Alice (${alice.title}) against Bob (${bob.title}), seed $seed")
     println("Kingdom: " + kingdom.joinToString { "${it.name} \$${it.printedCost}" })
     val game = Game(listOf(Seat("Alice", alice.make()), Seat("Bob", bob.make())), kingdom, random)

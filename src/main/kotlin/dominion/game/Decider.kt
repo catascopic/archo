@@ -39,6 +39,12 @@ interface Decider {
     /** Returns the index of the chosen option. */
     suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int
 
+    /**
+     * Returns the indexes of exactly [count] different options, chosen together ("Choose two",
+     * Pawn; "one per type", Courtier). The choices are made before any of them happens.
+     */
+    suspend fun chooseOptions(game: Game, player: PlayerState, prompt: String, options: List<String>, count: Int): List<Int>
+
     /** Returns the same cards, ordered from the one that should end up on top downwards. */
     suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance>
 }

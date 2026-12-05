@@ -85,6 +85,12 @@ class Deck internal constructor(owner: PlayerId) : Zone("deck", owner) {
 }
 
 /**
+ * A player mat (Tavern mat, and later Native Village's or Island's). A separate class so the
+ * display can tell a card put on a mat, which is public, from one put back on a deck.
+ */
+class PlayerMat internal constructor(name: String, owner: PlayerId) : Zone(name, owner)
+
+/**
  * One Supply pile. The pile's [name] is the card it's named after; split and mixed piles
  * (Knights, Castles, …) can hold several different cards, so ask for [top] to see what's
  * available.

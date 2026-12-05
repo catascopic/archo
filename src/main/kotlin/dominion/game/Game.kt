@@ -2,7 +2,6 @@ package dominion.game
 
 import dominion.card.CardDef
 import dominion.card.CardType
-import dominion.card.Scored
 import dominion.card.Treasure
 import dominion.cards.BASIC_CARDS
 import dominion.cards.Copper
@@ -24,6 +23,9 @@ class PlayerState internal constructor(
     val hand = Zone("hand", id)
     val inPlay = Zone("in play", id)
     val discard = Zone("discard pile", id)
+
+    /** Where Reserve cards wait (Adventures). Cards on it are still this player's. */
+    val tavernMat = PlayerMat("Tavern mat", id)
 
     override fun toString() = name
 }
@@ -127,10 +129,7 @@ class Game(
     fun cardsOf(player: PlayerState): List<CardInstance> =
         positions.filterValues { it.zone.owner == player.id }.keys.toList()
 
-    fun score(player: PlayerState): Int {
-        val cards = cardsOf(player).map { it.def }
-        return cards.sumOf { (it as? Scored)?.victoryPoints(cards) ?: 0 }
-    }
+    fun score(player: PlayerState): Int = ScoringScope(this, player).total()
 
     // ---- Values other cards can change ----
     //

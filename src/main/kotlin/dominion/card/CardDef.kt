@@ -1,12 +1,15 @@
 package dominion.card
 
+import dominion.game.CardInstance
 import dominion.game.Play
 import dominion.game.PlayerScope
+import dominion.game.ScoringScope
 
 /** Dominion's card types, in the order they're printed on a card ("Action–Attack"). */
 enum class CardType(private val label: String) {
     ACTION("Action"),
     TREASURE("Treasure"),
+    RESERVE("Reserve"), // before Victory: Distant Lands is "Action–Reserve–Victory"
     VICTORY("Victory"),
     CURSE("Curse"),
     ATTACK("Attack"),
@@ -79,8 +82,18 @@ interface Treasure : Playable {
 
 /** Anything worth VP at the end of the game: Victory cards, but also Curses. */
 interface Scored {
-    /** @param allCards every card the owner has at the end of the game (for Gardens-style cards). */
-    fun victoryPoints(allCards: List<CardDef>): Int
+    /**
+     * The VP printed on the card, for cards worth a fixed amount (Estate: 1, Curse: -1). Cards
+     * whose worth depends on something else override [victoryPoints] instead.
+     */
+    val printedVictoryPoints: Int get() = 0
+
+    /**
+     * What [card], one copy of this card, is worth to the [ScoringScope.player] who has it. Inside,
+     * `this` is the scope: all that player's cards and where they are (Gardens counts them,
+     * Distant Lands checks where it is).
+     */
+    fun ScoringScope.victoryPoints(card: CardInstance): Int = printedVictoryPoints
 }
 
 /** A card with the Victory type. */
