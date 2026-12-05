@@ -13,6 +13,7 @@ import dominion.cards.Library
 import dominion.cards.Lurker
 import dominion.cards.Militia
 import dominion.cards.Province
+import dominion.cards.RoyalSeal
 import dominion.cards.Silver
 import dominion.cards.Smithy
 import dominion.cards.Torturer
@@ -56,6 +57,7 @@ object SimpleBuyRules : BuyRules {
             card == Gold -> 50
             card == Estate && provincesLeft <= 2 -> 20
             card is Action && game.costOf(card) >= 3 && copiesOwned < 2 && fitsDeck(game, player, card) -> 10 + game.costOf(card)
+            card == RoyalSeal -> 11 // a Silver that can put good gains on the deck
             card == Silver -> 10
             else -> 0
         }

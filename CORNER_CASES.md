@@ -55,6 +55,16 @@ Each has a test; the test name is given where it isn't obvious.
   gain. *Replace; Move gained card.* **Ironworks** still gives its bonuses for a card Watchtower
   trashed: our reading of *Not optional "if you do"*, which says a card trashed by Watchtower was
   still gained. The Ironworks entry doesn't say so directly.
+- **Several when-gain abilities on one gain: the player picks the order**, and whichever moves
+  the card makes the others lose track. Royal Seal first means Watchtower isn't offered.
+  **Border Village + Watchtower, gained onto the deck**: resolve Border Village first, put the
+  Smithy it gains onto the deck with Watchtower, and the Border Village is covered, so Watchtower
+  can't move it any more. *Lose track rule, example 4.*
+- **Mandatory triggers must resolve before the window closes** (Border Village's gain), even if
+  the card has been trashed meanwhile; **one-time triggers resolve once per occurrence**, while
+  Reactions in hand can be revealed again. *Watchtower 1; Move gained card.*
+- **A gain inside a window opens its own window**, which finishes before the outer one carries on
+  (the card Border Village gains can be top-decked by Watchtower).
 
 ### Choices and "if you do"
 *Rules: Resolving effects: Effects contingent on other effects.*
@@ -86,9 +96,6 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   Livery or Duplicate and play it with Innovation: it triggers on its own gain. Gain-and-play a
   Goons on when-buy: it triggers on that buy. Border Village gaining a Cargo Ship played via
   Innovation: the Border Village can go on the Cargo Ship.
-- **One-time triggers resolve once per occurrence**; Reactions in hand can be used again.
-- **Mandatory triggers** must all resolve before a window closes; their owner picks the order.
-  When several players have triggers, go in turn order.
 - **Triggers use the facts of the actual occurrence** (Livery checks the cost when the card was
   gained), but **"when X, if Y" checks Y when resolving** (Basilica, Wine Merchant…).
 - **Merchant played during a Silver's after-play abilities** should still trigger on that Silver.
@@ -101,9 +108,6 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   since 2022); when-trash / when-discard abilities resolve afterwards. We move cards one at a time.
 - **Several gains from one effect happen one by one**, with when-gain abilities after each.
 - **Cards gained to your hand or deck go there directly**, before any when-gain abilities.
-- **Watchtower and Inn on the same gain** (or Border Village, Changeling): the player chooses the
-  order of when-gain abilities, and whichever moves the card makes the others lose track.
-  *Lose track rule, examples 1, 3 and 4.* Only Watchtower exists so far, so there's no order to choose.
 
 ### Playing cards in odd ways
 - **Band of Misfits, Overlord, Captain** play a card while leaving it in the Supply. *Common

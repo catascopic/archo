@@ -80,6 +80,8 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 
     DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
     Watchtower to "Draw until you have 6 cards in hand. When you gain a card, you can reveal this from your hand to trash that card or put it onto your deck.",
+    BorderVillage to "+1 Card, +2 Actions. When you gain this, gain a card costing less than it.",
+    RoyalSeal to "\$2. While this is in play, when you gain a card, you may put it onto your deck.",
     SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )
 

@@ -63,9 +63,15 @@ Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_C
 
 ## Trigger windows
 
-`Game.respondTo` (game/Triggers.kt) handles Attack reactions only. Next uses: when-gain,
-when-trash, when-discard, start of turn. Each is a new `Occurrence` case, and the compiler will
-point at the `when`s that need to handle it.
+`Game.respondTo` (game/Triggers.kt) handles two occurrences: an Attack being played and a card
+being gained. Next uses: when-trash, when-discard, start of turn, when-buy. Each is a new
+`Occurrence` case, and the compiler will point at the `when`s that need to handle it.
+
+Any card with an ability that responds implements `Trigger` (card/CardDef.kt) and returns the
+responses it offers right now; the card decides which occurrence, whose, and where it has to be.
+The window asks each player's hand and play area, plus the occurrence's `subjects` (the gained
+card, for "when you gain this"). `AttackReaction` and `GainReaction` are shortcuts that write
+`responsesTo` for "reveal from your hand" Reactions.
 
 The call stack is the stack of what's being resolved. If something needs to *ask* what's being
 resolved (the console showing "reacting to Bot's Militia", a card checking whether an Attack is
@@ -77,15 +83,12 @@ A card that enters play *while an occurrence is still being resolved* can trigge
 occurrence (Innovation + Livery; see CORNER_CASES.md, "Triggers").
 
 The window already re-checks what each player could do on every pass, so this mostly falls out.
-What's still needed:
+Done: cards in play (Royal Seal) and the occurrence's own card (Border Village) as sources,
+once-per-occurrence triggers, mandatory triggers, and the player choosing the order. Still needed:
 
-- **More sources of responses** than cards in hand: cards in play (Goons), abilities set up for
-  the turn (Merchant, Livery), and later Projects, States and so on.
-- **One-time triggers resolve at most once per occurrence.** A Livery's ability triggers once
-  per gain; a Reaction in hand can be used again. The window should remember which one-time
-  triggers it has already resolved.
-- **Mandatory triggers.** The window can't close while one is pending. If a player has several,
-  they choose the order.
+- **More sources of responses**: abilities set up for the turn (Merchant, Livery, Haggler), and
+  later Projects, Landmarks, States and so on. These aren't cards in a zone, so the window will
+  need a list of registered triggers to ask as well (the turn's, the game's).
 - **Facts about the occurrence are fixed when it happens.** Livery checks the gained card's cost
   at the time of the gain, even if the cost changes before Livery resolves. But "when X, if Y"
   checks Y when resolving.

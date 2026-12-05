@@ -1,6 +1,7 @@
 package dominion.bots
 
 import dominion.card.Action
+import dominion.card.AttackReaction
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.GainReaction
@@ -8,6 +9,7 @@ import dominion.card.Treasure
 import dominion.cards.Copper
 import dominion.cards.Curse
 import dominion.cards.Estate
+import dominion.cards.RoyalSeal
 import dominion.cards.SnowyVillage
 import dominion.game.Bonus
 import dominion.game.CardChoice
@@ -40,7 +42,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
             Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
             Purpose.REACT -> listOfNotNull(
-                options.firstOrNull { wantsToReveal(game, player, it, choice.subject) },
+                options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
             )
         }
         return fitToLimits(game, preferred, choice)
@@ -134,18 +136,27 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
     private fun gainPriority(game: Game, player: PlayerState, card: CardDef) = buyRules.priority(game, player, card)
 
     /**
-     * An Attack Reaction is revealed once per Attack (Secret Chamber could otherwise be revealed
-     * forever). A Watchtower is worth revealing for a gained [subject] it will want to trash (a
-     * Curse), or one worth drawing next turn (Gold, an Action) that isn't already in hand. Its
-     * next question, "trash it?", then asks [isJunk] again. The engine stops offering it once
-     * the card has moved, so it needs no once-only rule.
+     * Whether to use [source]'s response to an occurrence about [subject]:
+     *  - an Attack Reaction once per Attack (Secret Chamber could otherwise be revealed forever);
+     *  - the gained card's own ability ("when you gain this": Border Village) always;
+     *  - a Watchtower for a gained card it will want to trash (a Curse), or one worth drawing
+     *    next turn (Gold, an Action). Its next question, "trash it?", asks [isJunk] again;
+     *  - Royal Seal only for a card worth drawing next turn, since it can't trash.
+     * The engine stops offering a response that could no longer move the card, so these need
+     * no once-only rule.
      */
-    private fun wantsToReveal(game: Game, player: PlayerState, reaction: CardInstance, subject: CardInstance?): Boolean {
-        if (reaction.def !is GainReaction) return reaction !in revealedSinceLastPlay(game, player)
+    private fun wantsToRespond(game: Game, player: PlayerState, source: CardInstance, subject: CardInstance?): Boolean {
+        if (source.def is AttackReaction) return source !in revealedSinceLastPlay(game, player)
+        if (source == subject) return true
         val gained = subject ?: return false
         val worthTopDecking = game.zoneOf(gained) != player.hand &&
-            ((gained.def is Treasure && gained.def != Copper) || gained.def is Action)
-        return isJunk(game, player, gained.def) || worthTopDecking
+            ((gained.def is Treasure && gained.def != Copper) || gained.def is Action) &&
+            !isJunk(game, player, gained.def)
+        return when {
+            source.def is GainReaction -> isJunk(game, player, gained.def) || worthTopDecking
+            source.def == RoyalSeal -> worthTopDecking
+            else -> true
+        }
     }
 
     /** Cards the bot is happy to trash when it has the choice. */

@@ -4,12 +4,16 @@ import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.GainReaction
+import dominion.card.Treasure
+import dominion.card.Trigger
 import dominion.card.Victory
 import dominion.game.Bonus
 import dominion.game.CardInstance
+import dominion.game.Occurrence
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
+import dominion.game.Response
 import dominion.game.ScoringScope
 import dominion.game.Tracked
 
@@ -65,5 +69,40 @@ object Watchtower : CardDef("Watchtower", 3), Action, GainReaction {
     }
 }
 
+/**
+ * Hinterlands. Its "when you gain this" ability is on the card being gained, and isn't optional.
+ * It still happens if Watchtower trashed the Border Village first (it was gained all the same),
+ * and with a Watchtower in hand the player picks which resolves first.
+ */
+object BorderVillage : CardDef("Border Village", 6), Action, Trigger {
+    override suspend fun Play.effect() {
+        plusCards(1)
+        plusActions(2)
+    }
+
+    override fun PlayerScope.responsesTo(occurrence: Occurrence, card: CardInstance): List<Response> {
+        if (occurrence !is Occurrence.CardGained || occurrence.gained.card != card || player != occurrence.gainer) return emptyList()
+        return listOf(Response(card, mandatory = true) {
+            val limit = costOf(BorderVillage)
+            gainCard("Gain a card costing less than \$$limit") { costOf(it) < limit }
+        })
+    }
+}
+
+/**
+ * Prosperity. A Treasure whose ability works while it's in play: when you gain a card, you may
+ * put it onto your deck. It competes with Watchtower for the same gained card; whichever moves
+ * it first makes the other lose track.
+ */
+object RoyalSeal : CardDef("Royal Seal", 5), Treasure, Trigger {
+    override val coinValue = 2
+
+    override fun PlayerScope.responsesTo(occurrence: Occurrence, card: CardInstance): List<Response> {
+        if (occurrence !is Occurrence.CardGained || player != occurrence.gainer) return emptyList()
+        if (card !in inPlay || !game.isTrackable(occurrence.gained)) return emptyList()
+        return listOf(Response(card) { putOnDeck(occurrence.gained) })
+    }
+}
+
 /** Cards from later expansions, one at a time. */
-val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, Watchtower)
+val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, Watchtower, BorderVillage, RoyalSeal)

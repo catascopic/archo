@@ -7,6 +7,7 @@ import dominion.cli.EventFormatter
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.PlayerScope
+import dominion.game.Zone
 import dominion.game.Seat
 import dominion.game.put
 import dominion.game.script
@@ -20,7 +21,7 @@ import kotlin.test.assertTrue
 
 /** Preview cards from later expansions. Alice plays them on her turn, as in [BaseSetTest]. */
 class PreviewTest {
-    private val game = scriptedGame(players = 2, kingdom = listOf(Watchtower, Workshop, Artisan, Replace, Witch, Ironworks))
+    private val game = scriptedGame(players = 2, kingdom = listOf(Watchtower, Workshop, Artisan, Replace, Witch, Ironworks, BorderVillage, RoyalSeal, Smithy))
     private val alice = game.players[0]
     private val bob = game.players[1]
     private val turn = game.beginTurn(alice)
@@ -209,6 +210,69 @@ class PreviewTest {
         assertTrue(alice.hand.isEmpty())
     }
 
+    // ---- Border Village and Royal Seal: triggers that aren't in the hand ----
+
+    private fun aliceGains(card: CardDef, to: Zone = alice.discard) = runBlocking { PlayerScope(game, alice).gain(card, to) }
+
+    @Test
+    fun `gaining Border Village gains a cheaper card, without asking first`() {
+        alice.script.pick(Duchy) // the only question: which card costing less than $6
+        aliceGains(BorderVillage)
+        assertEquals(listOf<CardDef>(BorderVillage, Duchy), alice.discard.map { it.def })
+    }
+
+    @Test
+    fun `Border Village's gain happens even if Watchtower trashed it first`() {
+        game.put(alice.hand, Watchtower)
+        alice.script.pick(Watchtower) // both want to resolve: Watchtower first
+        alice.script.pick(BorderVillage) // trash the Border Village
+        alice.script.pick(Silver) // its ability still resolves: gain a cheaper card
+        alice.script.pickNothing() // the Silver's own window: don't reveal Watchtower
+        aliceGains(BorderVillage)
+        assertEquals(listOf<CardDef>(BorderVillage), game.trash.map { it.def })
+        assertEquals(listOf<CardDef>(Silver), alice.discard.map { it.def })
+    }
+
+    @Test
+    fun `a Smithy put on the deck covers the Border Village, so Watchtower loses track of it`() {
+        // The rules' own example (The "lose track" rule, example 4): Border Village gained onto the deck.
+        game.put(alice.hand, Watchtower)
+        alice.script.pick(BorderVillage) // its ability first...
+        alice.script.pick(Smithy) // ...gains a Smithy, and in the Smithy's window...
+        alice.script.pick(Watchtower)
+        alice.script.pickNothing() // ...Watchtower puts the Smithy onto the deck, on top of the Border Village
+        aliceGains(BorderVillage, to = alice.deck) // the script would fail if Watchtower were offered again
+        assertEquals(listOf<CardDef>(BorderVillage, Smithy), alice.deck.map { it.def }, "bottom to top")
+    }
+
+    @Test
+    fun `Royal Seal makes $2 and can put a gained card onto the deck`() {
+        play(RoyalSeal)
+        assertEquals(2, turn.coins)
+        alice.script.pick(RoyalSeal)
+        aliceGains(Gold)
+        assertEquals(Gold, alice.deck.top?.def)
+        alice.script.pickNothing()
+        aliceGains(Silver)
+        assertEquals(Silver, alice.discard.top?.def, "it's optional")
+    }
+
+    @Test
+    fun `Royal Seal and Watchtower compete for the same card`() {
+        game.put(alice.inPlay, RoyalSeal)
+        game.put(alice.hand, Watchtower)
+        alice.script.pick(RoyalSeal) // Royal Seal first: Watchtower then can't find the card, so isn't offered
+        aliceGains(Silver)
+        assertEquals(Silver, alice.deck.top?.def)
+    }
+
+    @Test
+    fun `Royal Seal in the hand does nothing`() {
+        game.put(alice.hand, RoyalSeal)
+        aliceGains(Silver) // the script would fail if asked
+        assertEquals(Silver, alice.discard.top?.def)
+    }
+
     @Test
     fun `the log shows it going to the mat`() {
         play(DistantLands)
@@ -250,9 +314,25 @@ class PreviewBotGameTest {
     }
 
     @Test
-    fun `bots can play games with Snowy Village and Watchtower`() = runBlocking<Unit> {
+    fun `the bot gains a cheaper card with Border Village and uses Royal Seal on good cards`() = runBlocking {
+        val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom = listOf(BorderVillage, RoyalSeal), Random(0))
+        val bot = game.players[0]
+        val scope = PlayerScope(game, bot)
+        val before = game.cardsOf(bot).size
+        scope.gain(BorderVillage)
+        assertEquals(before + 2, game.cardsOf(bot).size, "Border Village and something cheaper")
+
+        game.put(bot.inPlay, RoyalSeal)
+        scope.gain(Gold)
+        assertEquals(Gold, bot.deck.top?.def)
+        scope.gain(Province)
+        assertEquals(Province, bot.discard.top?.def)
+    }
+
+    @Test
+    fun `bots can play games with every preview card`() = runBlocking<Unit> {
         for (seed in 1..10) {
-            val kingdom = listOf(SnowyVillage, Watchtower) + CURRENT_KINGDOM_CARDS.shuffled(Random(seed)).take(8)
+            val kingdom = PREVIEW + CURRENT_KINGDOM_CARDS.shuffled(Random(seed)).take(10 - PREVIEW.size)
             val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom, Random(seed))
             game.playToEnd(turnLimit = 300)
             assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
