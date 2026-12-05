@@ -106,13 +106,14 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
         min: Int = 0,
         max: Int = Int.MAX_VALUE,
         subject: CardInstance? = null,
+        thenGain: ThenGain? = null,
         filter: (CardInstance) -> Boolean = { true },
     ): List<CardInstance> {
         val options = from.filter(filter)
         val most = minOf(max, options.size)
         val least = minOf(min, most)
         if (most == 0) return emptyList()
-        val chosen = player.decider.chooseCards(game, player, CardChoice(prompt, purpose, options, least, most, subject))
+        val chosen = player.decider.chooseCards(game, player, CardChoice(prompt, purpose, options, least, most, subject, thenGain))
         require(chosen.size in least..most) { "$player chose ${chosen.size} cards for \"$prompt\"; needed $least to $most" }
         require(chosen.toSet().size == chosen.size && options.containsAll(chosen)) {
             "$player chose cards that weren't options for \"$prompt\": $chosen"
@@ -127,9 +128,10 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
         purpose: Purpose,
         optional: Boolean,
         subject: CardInstance? = null,
+        thenGain: ThenGain? = null,
         filter: (CardInstance) -> Boolean = { true },
     ): CardInstance? =
-        chooseCards(prompt, from, purpose, min = if (optional) 0 else 1, max = 1, subject = subject, filter = filter).singleOrNull()
+        chooseCards(prompt, from, purpose, min = if (optional) 0 else 1, max = 1, subject, thenGain, filter).singleOrNull()
 
     /** Asks the player to choose a card from the Supply that passes [filter], without gaining it. */
     suspend fun chooseFromSupply(
@@ -156,29 +158,38 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
 
     /**
      * "Gain a card costing up to $[limit]", the most common gain. The prompt and the filter are
-     * both made from [limit], so they can't disagree. [type] narrows it ("a Treasure": Mine);
-     * the prompt mentions [to] if it's the hand, and [optional] if it is ("You may gain").
+     * both made from [limit], so they can't disagree. The prompt mentions [to] if it's the hand,
+     * and [optional] if it is ("You may gain").
      */
-    suspend fun gainCardCostingUpTo(
-        limit: Int,
-        to: Zone = discardPile,
-        type: CardType? = null,
-        optional: Boolean = false,
-    ): Tracked? {
+    suspend fun gainCardCostingUpTo(limit: Int, to: Zone = discardPile, optional: Boolean = false): Tracked? {
         val verb = if (optional) "You may gain" else "Gain"
-        val what = type?.let { if (it.toString().first() in "AEIOU") "an $it" else "a $it" } ?: "a card"
-        val where = if (to === hand) " to your hand" else ""
-        return gainCard("$verb $what$where costing up to \$$limit", to, optional = optional) {
-            (type == null || it.isType(type)) && costOf(it) <= limit
+        return gainCard("$verb a card${toWhere(to)} ${CostRelation.UP_TO.describe(limit)}", to, optional = optional) {
+            costOf(it) <= limit
         }
     }
 
     /**
-     * "Trash a card from your hand", when it isn't optional: the start of Remodel and its kind.
-     * Returns the trashed card, or null with an empty hand.
+     * The gain that follows trashing [trashed] (Remodel, Upgrade, Mine), as [thenGain] describes
+     * it: the same value the player was shown when choosing what to trash, so the two can't differ.
      */
-    suspend fun trashFromHand(): CardInstance? {
-        val card = chooseCard("Trash a card from your hand", hand, Purpose.TRASH, optional = false) ?: return null
+    suspend fun gainCardFor(trashed: CardInstance, thenGain: ThenGain, to: Zone = discardPile): Tracked? {
+        val limit = costOf(trashed.def) + thenGain.costChange
+        val what = thenGain.description ?: "a card"
+        return gainCard("Gain $what${toWhere(to)} ${thenGain.relation.describe(limit)}", to) {
+            thenGain.allows(trashed.def, it, ::costOf)
+        }
+    }
+
+    /** " to your hand" for a gain to the hand, for prompts; nothing for the usual discard pile. */
+    private fun toWhere(to: Zone): String = if (to === hand) " to your hand" else ""
+
+    /**
+     * "Trash a card from your hand", when it isn't optional: the start of Remodel and its kind.
+     * [thenGain] tells the player what the card will turn into. Returns the trashed card, or null
+     * with an empty hand.
+     */
+    suspend fun trashFromHand(thenGain: ThenGain? = null): CardInstance? {
+        val card = chooseCard("Trash a card from your hand", hand, Purpose.TRASH, optional = false, thenGain = thenGain) ?: return null
         trash(card)
         return card
     }

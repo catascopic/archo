@@ -1,5 +1,7 @@
 package dominion.game
 
+import dominion.card.CardDef
+
 /**
  * What a card choice is for. The prompt is for people; this is for bots (and later the UI),
  * so they don't have to parse English to know whether picking a card is good or bad for them.
@@ -29,7 +31,54 @@ data class CardChoice(
      * would move. Lets a bot judge the choice without reading the prompt.
      */
     val subject: CardInstance? = null,
+    /**
+     * What follows choosing a card, for a choice whose card is then replaced by a gain (Remodel:
+     * trash a card, gain one costing up to $2 more). The purpose still says what happens to the
+     * chosen card; this says what it turns into, so a bot can value the trade.
+     */
+    val thenGain: ThenGain? = null,
 )
+
+/**
+ * How a "remodel" gain's cost compares with the trashed card's cost plus the change. The rules
+ * name these three: "up to", "exactly", and "less" (cheaper).
+ */
+enum class CostRelation {
+    UP_TO, EXACTLY, LESS;
+
+    fun allows(cost: Int, limit: Int): Boolean = when (this) {
+        UP_TO -> cost <= limit
+        EXACTLY -> cost == limit
+        LESS -> cost < limit
+    }
+
+    fun describe(limit: Int): String = when (this) {
+        UP_TO -> "costing up to \$$limit"
+        EXACTLY -> "costing exactly \$$limit"
+        LESS -> "costing less than \$$limit"
+    }
+}
+
+/**
+ * The gain of a "remodel" card: trash a card, then gain one whose cost is the trashed card's
+ * plus [costChange] (which can be negative), compared by [relation]. Remodel is `ThenGain(+2)`.
+ *
+ * The cost part is data, because the rules work it out the same way for every remodeler (and it
+ * will be the one place to change when costs get Potions and Debt). Anything else the gained card
+ * must be is [condition], which also sees the trashed card: Mine wants a Treasure, Locusts a card
+ * sharing a type with the trashed one. [description] says the same in words for the prompt
+ * ("a Treasure"), since a lambda can't describe itself.
+ */
+data class ThenGain(
+    val costChange: Int,
+    val relation: CostRelation = CostRelation.UP_TO,
+    val description: String? = null,
+    val condition: (trashed: CardDef, candidate: CardDef) -> Boolean = { _, _ -> true },
+) {
+    /** Whether trashing [trashed] would allow gaining [candidate], with costs as [costOf] gives them now. */
+    fun allows(trashed: CardDef, candidate: CardDef, costOf: (CardDef) -> Int): Boolean =
+        relation.allows(costOf(candidate), costOf(trashed) + costChange) && condition(trashed, candidate)
+}
 
 /**
  * Whoever makes a player's decisions: a bot, a test script, or later a remote client.

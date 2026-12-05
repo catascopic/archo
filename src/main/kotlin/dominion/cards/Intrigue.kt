@@ -13,6 +13,8 @@ import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.ScoringScope
 import dominion.game.Purpose
+import dominion.game.CostRelation
+import dominion.game.ThenGain
 
 // The kingdom cards of Intrigue (2nd edition), then the six removed in the 2nd edition.
 // Same conventions as BaseSet.kt: bold bonuses use plusX, costs are read with costOf().
@@ -223,8 +225,9 @@ object Pawn : CardDef("Pawn", 2), Action {
 
 object Replace : CardDef("Replace", 5, CardType.ATTACK), Action {
     override suspend fun Play.effect() {
-        val trashed = trashFromHand() ?: return
-        val gained = gainCardCostingUpTo(costOf(trashed.def) + 2) ?: return
+        val upgrade = ThenGain(+2)
+        val trashed = trashFromHand(upgrade) ?: return
+        val gained = gainCardFor(trashed, upgrade) ?: return
         val def = gained.card.def
         // Both can happen: a Farm goes onto your deck *and* gives out Curses. If a when-gain
         // ability (Watchtower) moved the card first, Replace has lost track of it and can't move it.
@@ -312,9 +315,9 @@ object Upgrade : CardDef("Upgrade", 5), Action {
     override suspend fun Play.effect() {
         plusCards(1)
         plusActions(1)
-        val trashed = trashFromHand() ?: return
-        val target = costOf(trashed.def) + 1
-        gainCard("Gain a card costing exactly $$target") { costOf(it) == target }
+        val upgrade = ThenGain(+1, CostRelation.EXACTLY)
+        val trashed = trashFromHand(upgrade) ?: return
+        gainCardFor(trashed, upgrade)
     }
 }
 

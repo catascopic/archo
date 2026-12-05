@@ -22,6 +22,7 @@ import dominion.game.GameEvent
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.SupplyPile
+import dominion.game.ThenGain
 
 /**
  * A deliberately simple bot: crude rules of thumb for every choice, and [buyRules] for what to
@@ -41,7 +42,10 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             }
             Purpose.BUY, Purpose.GAIN ->
                 listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 }.maxByOrNull { gainPriority(game, player, it.def) })
-            Purpose.TRASH -> options.filter { isJunk(game, player, it.def) }
+            Purpose.TRASH -> when (val thenGain = choice.thenGain) {
+                null -> options.filter { isJunk(game, player, it.def) }
+                else -> bestTrade(game, player, choice, thenGain)
+            }
             Purpose.DISCARD -> options.filter { it.def.isType(CardType.VICTORY) || it.def == Curse }
             Purpose.TOP_DECK -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
             Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { it.def.types.size }) // Courtier: more types, more choices
@@ -158,6 +162,31 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
     private fun gainPriority(game: Game, player: PlayerState, card: CardDef) = buyRules.priority(game, player, card)
 
     /**
+     * For a trash that turns into a gain (Remodel, Upgrade, Mine): the card whose trade is best,
+     * if any trade helps. When the choice is compulsory, the least bad one, cheapest on a tie.
+     */
+    private fun bestTrade(game: Game, player: PlayerState, choice: CardChoice, thenGain: ThenGain): List<CardInstance> {
+        val best = choice.options.maxWithOrNull(
+            compareBy<CardInstance> { tradeValue(game, player, it.def, thenGain) }.thenByDescending { game.costOf(it.def) },
+        ) ?: return emptyList()
+        val helps = tradeValue(game, player, best.def, thenGain) > 0
+        return if (helps || choice.min > 0) listOf(best) else emptyList()
+    }
+
+    /**
+     * What trading [card] by [thenGain] is worth: the best card it lets the bot gain, minus what
+     * [card] is worth keeping, both by [buyRules]. Junk is worth less than nothing to keep. So late
+     * on, Remodel turns Gold (50) into a Province (100); early, an Estate into a Silver or an Action.
+     */
+    private fun tradeValue(game: Game, player: PlayerState, card: CardDef, thenGain: ThenGain): Int {
+        val gain = game.supply.topCards
+            .filter { thenGain.allows(card, it.def, game::costOf) }
+            .maxOfOrNull { gainPriority(game, player, it.def) } ?: 0
+        val keep = if (isJunk(game, player, card)) JUNK_KEEP_VALUE else gainPriority(game, player, card)
+        return gain - keep
+    }
+
+    /**
      * Whether to use [source]'s response to an occurrence about [subject]:
      *  - an Attack Reaction once per Attack (Secret Chamber could otherwise be revealed forever);
      *  - the gained card's own ability ("when you gain this": Border Village) always;
@@ -202,5 +231,8 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
     private companion object {
         /** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */
         const val MONEY_TO_KEEP = 6
+
+        /** What keeping a junk card is worth in a trade: less than nothing, so trashing it alone helps. */
+        const val JUNK_KEEP_VALUE = -5
     }
 }

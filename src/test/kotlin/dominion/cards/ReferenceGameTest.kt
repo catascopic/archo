@@ -28,7 +28,7 @@ class ReferenceGameTest {
         )
         val scores = game.playToEnd().mapKeys { it.key.name }
 
-        assertEquals(56, game.turnNumber)
-        assertEquals(mapOf("Alice" to 44, "Bob" to 32), scores)
+        assertEquals(50, game.turnNumber)
+        assertEquals(mapOf("Alice" to 39, "Bob" to 36), scores)
     }
 }

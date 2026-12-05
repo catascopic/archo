@@ -11,6 +11,7 @@ import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.ScoringScope
 import dominion.game.Purpose
+import dominion.game.ThenGain
 
 // The kingdom cards of Dominion (2nd edition), plus Feast from the 1st edition.
 //
@@ -156,12 +157,12 @@ object Militia : CardDef("Militia", 4, CardType.ATTACK), Action {
 
 object Mine : CardDef("Mine", 5), Action {
     override suspend fun Play.effect() {
-        val treasure = chooseCard("You may trash a Treasure from your hand", hand, Purpose.TRASH, optional = true) {
-            it.def is Treasure
-        } ?: return
+        val upgrade = ThenGain(+3, description = "a Treasure") { _, gained -> gained.isType(CardType.TREASURE) }
+        val treasure = chooseCard(
+            "You may trash a Treasure from your hand", hand, Purpose.TRASH, optional = true, thenGain = upgrade,
+        ) { it.def is Treasure } ?: return
         trash(treasure)
-        val limit = costOf(treasure.def) + 3
-        gainCardCostingUpTo(limit, to = hand, type = CardType.TREASURE)
+        gainCardFor(treasure, upgrade, to = hand)
     }
 }
 
@@ -198,8 +199,9 @@ object Poacher : CardDef("Poacher", 4), Action {
 
 object Remodel : CardDef("Remodel", 4), Action {
     override suspend fun Play.effect() {
-        val trashed = trashFromHand() ?: return
-        gainCardCostingUpTo(costOf(trashed.def) + 2)
+        val upgrade = ThenGain(+2)
+        val trashed = trashFromHand(upgrade) ?: return
+        gainCardFor(trashed, upgrade)
     }
 }
 

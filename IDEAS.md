@@ -51,6 +51,13 @@ if options are reordered.
    Secret Passage's depth, which card Courtier reveals. Strong Dominion simulators are mostly
    per-card rules like these.
 
+**Started:** card choices can carry `ThenGain` (game/Decider.kt), saying what a trashed card turns
+into (Remodel +2, Upgrade exactly +1, Mine +3 Treasure). The bot values each trade by buy
+priority: the best gain minus what the card is worth keeping. Against Big Money in kingdoms with
+Remodel, Replace and Upgrade, SimpleBot went from 44 to 68 wins out of 200. Known weakness:
+an Action the bot wouldn't buy again (it has two) is worth 0 to keep, so it happily remodels
+its own Remodels and Upgrades into Gold. A real "worth keeping" score would fix that.
+
 Meanwhile `SimpleBot.avoids` lists cards it plays badly and never buys (Lurker, Wishing Well).
 Each step above should let entries come off that list.
 
