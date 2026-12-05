@@ -114,7 +114,7 @@ object Lurker : CardDef("Lurker", 2), Action {
         val options = listOf("Trash an Action card from the Supply", "Gain an Action card from the trash")
         when (chooseOption("Choose one", options)) {
             0 -> {
-                val supplyTops = game.supply.piles.mapNotNull { it.top }
+                val supplyTops = game.supply.topCards
                 chooseCard(options[0], supplyTops, Purpose.TRASH, optional = false) { it.def.isType(CardType.ACTION) }
                     ?.let { trash(it) }
             }
@@ -326,7 +326,7 @@ object WishingWell : CardDef("Wishing Well", 3), Action {
         plusCards(1)
         plusActions(1)
         // You can name any card. Offering the Supply and your own cards covers every useful guess.
-        val names = (game.supply.piles.mapNotNull { it.top?.def } + game.cardsOf(player).map { it.def }).distinct()
+        val names = (game.supply.topCards.map { it.def } + game.cardsOf(player).map { it.def }).distinct()
         val named = names[chooseOption("Name a card", names.map { it.name })]
         for (card in revealFromDeck(1)) {
             if (card.def == named) game.move(card, hand) else putOnDeck(card)

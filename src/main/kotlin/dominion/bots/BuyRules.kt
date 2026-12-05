@@ -3,7 +3,11 @@ package dominion.bots
 import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
+import dominion.cards.Bandit
+import dominion.cards.Bridge
+import dominion.cards.Chapel
 import dominion.cards.CouncilRoom
+import dominion.cards.Courtier
 import dominion.cards.Courtyard
 import dominion.cards.Duchy
 import dominion.cards.Estate
@@ -12,6 +16,7 @@ import dominion.cards.Laboratory
 import dominion.cards.Library
 import dominion.cards.Lurker
 import dominion.cards.Militia
+import dominion.cards.Mine
 import dominion.cards.Province
 import dominion.cards.RoyalSeal
 import dominion.cards.Silver
@@ -92,7 +97,13 @@ object SimpleBuyRules : BuyRules {
  */
 object BigMoneyBuyRules : BuyRules {
     /** Best first. Terminal draw and attacks, mostly: one in a deck of treasure is played nearly every shuffle. */
-    private val whitelist = listOf(Witch, Torturer, CouncilRoom, Library, Laboratory, Smithy, Militia, Courtyard)
+    private val whitelist = listOf(
+        Chapel,
+        Witch, Torturer, CouncilRoom, Bridge, Bandit,
+        Library, Smithy, Militia, Mine, Courtyard, Courtier,
+    )
+    // Farm? Nobles?
+    // Replace? Trading Post?
 
     const val MAX_ACTION_PERCENT = 10
 

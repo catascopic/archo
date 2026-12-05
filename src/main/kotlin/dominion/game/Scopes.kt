@@ -138,7 +138,7 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
         optional: Boolean = false,
         filter: (CardDef) -> Boolean,
     ): CardDef? {
-        val available = game.supply.piles.mapNotNull { it.top }
+        val available = game.supply.topCards
         return chooseCard(prompt, available, purpose, optional) { filter(it.def) }?.def
     }
 
@@ -281,11 +281,25 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
     suspend fun play(card: CardInstance, times: Int = 1) {
         require(card.def is Playable) { "${card.def} can't be played" }
         if (game.zoneOf(card) !== inPlay) game.move(card, inPlay, reason = MoveReason.PLAY)
-        val self = game.track(card)
+        resolve(card, game.track(card), times, leftIn = null)
+    }
+
+    /**
+     * Plays [card] without moving it: "play a card from the Supply, leaving it there" (Band of
+     * Misfits). It never enters play, so it's lost track of from the start: "trash this" (Feast)
+     * fails, Mining Village doesn't offer to, and Clean-up doesn't discard it. It's still a play,
+     * so it counts for Conspirator, and an Attack still lets others react.
+     */
+    suspend fun playLeavingIt(card: CardInstance) {
+        require(card.def is Playable) { "${card.def} can't be played" }
+        resolve(card, game.lostTrackOf(card), times = 1, leftIn = game.zoneOf(card))
+    }
+
+    private suspend fun resolve(card: CardInstance, self: Tracked, times: Int, leftIn: Zone?) {
         repeat(times) {
             val play = Play(this, card, self)
             playLog += card
-            game.record(GameEvent.Played(player.id, card))
+            game.record(GameEvent.Played(player.id, card, leftIn))
             // Reactions happen when an Attack is played, before it does anything. So Moat works
             // against Minion and Replace even though they only sometimes attack.
             if (card.def.isType(CardType.ATTACK)) game.respondTo(Occurrence.AttackPlayed(play))
@@ -326,7 +340,7 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
             if (treasure in hand) play(treasure)
         }
         while (buys > 0) {
-            val available = game.supply.piles.mapNotNull { it.top }
+            val available = game.supply.topCards
             val choice = chooseCard("Buy a card (you have \$$coins)", available, Purpose.BUY, optional = true) {
                 costOf(it.def) <= coins
             } ?: break
@@ -385,6 +399,9 @@ class Play internal constructor(
     fun moveThis(to: Zone): Boolean = game.move(self, to)
 
     suspend fun play(card: CardInstance, times: Int = 1) = turn.play(card, times)
+
+    /** See [Turn.playLeavingIt]. */
+    suspend fun playLeavingIt(card: CardInstance) = turn.playLeavingIt(card)
 
     fun timesPlayed(card: CardDef): Int = turn.timesPlayed(card)
 

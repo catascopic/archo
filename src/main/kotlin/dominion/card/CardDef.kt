@@ -17,7 +17,10 @@ enum class CardType(private val label: String) {
     CURSE("Curse"),
     ATTACK("Attack"),
     REACTION("Reaction"),
-    DURATION("Duration");
+    DURATION("Duration"),
+
+    /** Plays other cards; can't play Commands itself, so it can't loop (Band of Misfits). Last: "Action–Duration–Command". */
+    COMMAND("Command");
 
     override fun toString() = label
 }

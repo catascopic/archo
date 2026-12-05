@@ -35,7 +35,8 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
             }
             is GameEvent.Played -> {
                 justGained = null
-                "  ${subject(event.player, "play", "plays")} ${event.card.def}"
+                "  ${subject(event.player, "play", "plays")} ${event.card.def}" +
+                    if (event.leftIn is SupplyPile) " from the Supply, leaving it there" else ""
             }
             is GameEvent.Bought -> "  ${subject(event.player, "buy", "buys")} ${event.card}"
             is GameEvent.Revealed -> "  ${subject(event.player, "reveal", "reveals")} ${event.cards.joinToString { it.def.name }}"

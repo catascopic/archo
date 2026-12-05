@@ -9,8 +9,10 @@ import dominion.card.Treasure
 import dominion.cards.Copper
 import dominion.cards.Curse
 import dominion.cards.Estate
+import dominion.cards.Lurker
 import dominion.cards.RoyalSeal
 import dominion.cards.SnowyVillage
+import dominion.cards.ThroneRoom
 import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.CardInstance
@@ -19,6 +21,7 @@ import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.PlayerState
 import dominion.game.Purpose
+import dominion.game.SupplyPile
 
 /**
  * A deliberately simple bot: crude rules of thumb for every choice, and [buyRules] for what to
@@ -30,9 +33,12 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
     override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
         val options = choice.options
         val preferred: List<CardInstance> = when (choice.purpose) {
-            Purpose.PLAY ->
-                if (options.all { it.def is Treasure }) options // play all Treasures
-                else listOfNotNull(options.maxByOrNull { playPriority(game, it.def) })
+            Purpose.PLAY -> when {
+                options.all { it.def is Treasure } -> options // play all Treasures
+                options.all { game.zoneOf(it) is SupplyPile } -> // Band of Misfits
+                    listOfNotNull(options.maxByOrNull { supplyPlayPriority(player, it.def) })
+                else -> listOfNotNull(options.maxByOrNull { playPriority(game, it.def) })
+            }
             Purpose.BUY, Purpose.GAIN ->
                 listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 }.maxByOrNull { gainPriority(game, player, it.def) })
             Purpose.TRASH -> options.filter { isJunk(game, player, it.def) }
@@ -131,6 +137,22 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             else -> 0
         }
         return group + game.costOf(card)
+    }
+
+    /**
+     * Which Supply card to play without taking it (Band of Misfits). +Actions only help with an
+     * Action left in hand to spend them on; Throne Room needs one too. Otherwise the more
+     * expensive card, which is usually the stronger one. Lurker is never worth it: the bot can't
+     * tell which of its options helps.
+     */
+    private fun supplyPlayPriority(player: PlayerState, card: CardDef): Int {
+        val actionsInHand = player.hand.any { it.def is Action }
+        return when {
+            card == Lurker -> -100
+            card == ThroneRoom && !actionsInHand -> -50
+            card in NON_TERMINALS && actionsInHand -> 100
+            else -> 0
+        } + card.printedCost
     }
 
     private fun gainPriority(game: Game, player: PlayerState, card: CardDef) = buyRules.priority(game, player, card)

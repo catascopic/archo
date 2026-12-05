@@ -20,7 +20,8 @@ sealed interface GameEvent {
         val reason: MoveReason,
     ) : GameEvent
 
-    data class Played(val player: PlayerId, val card: CardInstance) : GameEvent
+    /** [leftIn] is where the card was played from and stayed (the Supply, for Band of Misfits); null if it was put into play. */
+    data class Played(val player: PlayerId, val card: CardInstance, val leftIn: Zone? = null) : GameEvent
 
     data class Bought(val player: PlayerId, val card: CardDef) : GameEvent
 

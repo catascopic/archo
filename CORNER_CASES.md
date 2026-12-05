@@ -78,6 +78,17 @@ Each has a test; the test name is given where it isn't obvious.
   Farm**: +$1 and +1 Card.
 - **Remodel / Upgrade** with nothing to trash: no gain.
 
+### Playing a card while leaving it
+*Rules: Common effects: Play a card while leaving it; Band of Misfits.* (`BandOfMisfitsTest`)
+
+- **Band of Misfits plays a card from the Supply without moving it.** The card never enters play,
+  so it's lost track of from the start: Feast can't trash itself (but still gains), Mining Village
+  doesn't offer to, and Clean-up doesn't discard it.
+- **It's still a play**: it counts for Conspirator, and others can react to an Attack played this way.
+- **Other abilities can still move it**: Workshop played this way can gain that very Workshop.
+- **Commands can't play Commands**, so Band of Misfits can't play itself or loop. Since 2025 it
+  can't play Durations either. Throne Room + Band of Misfits chooses a card for each play.
+
 ### Counting and values
 - **Conspirator counts plays, not cards**: Throne Room + Conspirator is three plays, and a
   trashed Mining Village still counts. *Conspirator.*
@@ -118,8 +129,8 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 - **Cards gained to your hand or deck go there directly**, before any when-gain abilities.
 
 ### Playing cards in odd ways
-- **Band of Misfits, Overlord, Captain** play a card while leaving it in the Supply. *Common
-  effects: Play a card while leaving it.* It isn't in play, so "trash this" fails.
+- **Captain, Necromancer, Prince** also play cards they leave where they are (see Band of Misfits
+  under Handled); Captain and Prince need Durations first.
 - **Durations stay in play** until their last effect, and so does the throne-room that played
   them. Since 2025, a Duration removed from play stops its later effects.
 - **Prince** sets the card aside and plays it each turn.

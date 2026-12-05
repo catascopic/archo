@@ -105,5 +105,26 @@ object RoyalSeal : CardDef("Royal Seal", 5), Treasure, Trigger {
     }
 }
 
+/**
+ * Dark Ages, current version. Plays a cheaper Action card from the Supply without taking it, so
+ * the card stays on its pile: anything it does to "this" fails (Feast can't trash itself, Mining
+ * Village can't be trashed for $). It's a Command and can't play Commands, so it can't play
+ * itself or loop. Since 2025 it can't play Durations either.
+ */
+object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
+    override suspend fun Play.effect() {
+        val limit = costOf(BandOfMisfits)
+        val choice = chooseCard(
+            "Play an Action card from the Supply costing less than \$$limit (it stays there)",
+            game.supply.topCards,
+            Purpose.PLAY, optional = false,
+        ) {
+            val def = it.def
+            def is Action && !def.isType(CardType.COMMAND) && !def.isType(CardType.DURATION) && costOf(def) < limit
+        } ?: return
+        playLeavingIt(choice)
+    }
+}
+
 /** Cards from later expansions, one at a time. */
-val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, Watchtower, BorderVillage, RoyalSeal)
+val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, Watchtower, BorderVillage, RoyalSeal, BandOfMisfits)

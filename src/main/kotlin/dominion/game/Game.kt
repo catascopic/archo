@@ -31,6 +31,13 @@ class PlayerState internal constructor(
 }
 
 class Supply internal constructor(val piles: List<SupplyPile>) {
+    /**
+     * The card on top of each pile that isn't empty, in Supply order. Only these can be bought,
+     * gained or chosen "from the Supply": the rest of a pile is out of reach (and in a split
+     * pile, like Knights, may be different cards).
+     */
+    val topCards: List<CardInstance> get() = piles.mapNotNull { it.top }
+
     /** The pile you could gain [def] from right now: the one with [def] on top. */
     fun pileFor(def: CardDef): SupplyPile? = piles.firstOrNull { it.top?.def == def }
 
@@ -162,6 +169,14 @@ class Game(
     /** A handle to [card] where it is now, for an effect that may want to move it later. */
     fun track(card: CardInstance): Tracked =
         Tracked(card, positions[card] ?: error("$card is not in any zone"))
+
+    /**
+     * A handle to [card] that has lost track of it from the start: its position is a new one
+     * that [positions] never holds. For a card played where it is (Band of Misfits playing a card
+     * from the Supply): it never entered play, so "this" can't be moved.
+     */
+    internal fun lostTrackOf(card: CardInstance): Tracked =
+        Tracked(card, Position(zoneOf(card) ?: error("$card is not in any zone")))
 
     /** True if [tracked]'s card hasn't moved, been covered on a deck, or been shuffled since. */
     fun isTrackable(tracked: Tracked): Boolean = positions[tracked.card] === tracked.position

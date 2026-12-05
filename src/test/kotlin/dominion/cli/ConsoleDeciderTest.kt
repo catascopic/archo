@@ -109,7 +109,7 @@ class ConsoleDeciderTest {
 
     @Test
     fun `buying shows costs and pile sizes`() {
-        val supplyTops = game.supply.piles.mapNotNull { it.top }
+        val supplyTops = game.supply.topCards
         choose(console("smithy"), CardChoice("Buy a card", Purpose.BUY, supplyTops, 0, 1))
         assertContains(output, "Smithy        \$4  (10 left)")
     }

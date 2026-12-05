@@ -83,6 +83,7 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
     BorderVillage to "+1 Card, +2 Actions. When you gain this, gain a card costing less than it.",
     RoyalSeal to "\$2. While this is in play, when you gain a card, you may put it onto your deck.",
     SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
+    BandOfMisfits to "Play an Action card from the Supply that costs less than this, without taking it (not a Command or Duration).",
 )
 
 fun summaryOf(card: CardDef): String = SUMMARIES[card] ?: "(no summary yet)"
