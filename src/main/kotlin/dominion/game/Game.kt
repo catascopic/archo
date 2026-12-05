@@ -1,0 +1,308 @@
+package dominion.game
+
+import dominion.card.CardDef
+import dominion.card.CardType
+import dominion.card.Scored
+import dominion.card.Treasure
+import dominion.cards.BASIC_CARDS
+import dominion.cards.Copper
+import dominion.cards.Curse
+import dominion.cards.Duchy
+import dominion.cards.Estate
+import dominion.cards.Gold
+import dominion.cards.Province
+import dominion.cards.Silver
+import kotlin.random.Random
+
+/** A player's own zones. Plain data: it doesn't know about the game it's in. */
+class PlayerState internal constructor(
+    val id: PlayerId,
+    val name: String,
+    internal val decider: Decider,
+) {
+    val deck = Deck(id)
+    val hand = Zone("hand", id)
+    val inPlay = Zone("in play", id)
+    val discard = Zone("discard pile", id)
+
+    override fun toString() = name
+}
+
+class Supply internal constructor(val piles: List<SupplyPile>) {
+    /** The pile you could gain [def] from right now: the one with [def] on top. */
+    fun pileFor(def: CardDef): SupplyPile? = piles.firstOrNull { it.top?.def == def }
+
+    fun pileNamed(name: String): SupplyPile? = piles.firstOrNull { it.name == name }
+
+    val emptyPileCount: Int get() = piles.count { it.isEmpty() }
+}
+
+/**
+ * The root of all game state. Everything else is reachable from here, and nothing stores a
+ * reference back to it: behavior that needs the game is handed it.
+ *
+ * Every change to where a card is goes through the primitives below ([move], [draw], [gain],
+ * [trash], [discard]). They are the one place that keeps card tracking (the Stop-Moving rule)
+ * and the event log correct.
+ */
+class Game(
+    seats: List<Seat>,
+    kingdom: List<CardDef>,
+    private val random: Random = Random.Default,
+    startingDeck: List<CardDef> = List(7) { Copper } + List(3) { Estate },
+) {
+    init {
+        require(seats.size in 2..6) { "Dominion is for 2 to 6 players" }
+        require(kingdom.toSet().size == kingdom.size) { "Duplicate kingdom cards: $kingdom" }
+        require(kingdom.none { it in BASIC_CARDS }) { "Basic cards are always in the Supply" }
+    }
+
+    val players: List<PlayerState> = seats.mapIndexed { i, seat -> PlayerState(PlayerId(i), seat.name, seat.decider) }
+    val trash = Zone("trash", owner = null)
+
+    /** Where each card is right now. The only writer is [place]. */
+    private val positions = HashMap<CardInstance, Position>()
+    private var nextCardId = 0
+
+    private val log = mutableListOf<GameEvent>()
+    val events: List<GameEvent> get() = log
+
+    val supply: Supply = buildSupply(kingdom)
+
+    var turnNumber = 0
+        private set
+    var currentPlayer: PlayerState = players.first()
+        private set
+
+    /** The turn being played right now (for its actions, buys and $), or null between turns. */
+    var currentTurn: Turn? = null
+        private set
+
+    init {
+        for (player in players) {
+            startingDeck.forEach { createCard(it, player.deck) }
+            shuffleDeck(player)
+            draw(player, 5)
+        }
+    }
+
+    fun player(id: PlayerId): PlayerState = players[id.index]
+
+    /** The other players, in turn order starting from the one on [player]'s left. */
+    fun playersAfter(player: PlayerState): List<PlayerState> =
+        (1 until players.size).map { players[(player.id.index + it) % players.size] }
+
+    // ---- Turns and the end of the game ----
+
+    /** The game ends when the Provinces run out, or 3 Supply piles do (4 with 5+ players). */
+    val isOver: Boolean
+        get() = supply.pileNamed(Province.name)!!.isEmpty() ||
+            supply.emptyPileCount >= (if (players.size <= 4) 3 else 4)
+
+    suspend fun playTurn() {
+        check(!isOver) { "The game is over" }
+        turnNumber += 1
+        record(GameEvent.TurnStarted(currentPlayer.id, turnNumber))
+        val turn = Turn(this, currentPlayer)
+        currentTurn = turn
+        try {
+            turn.take()
+        } finally {
+            currentTurn = null
+        }
+        currentPlayer = playersAfter(currentPlayer).first()
+    }
+
+    /** Plays turns until the game ends (or [turnLimit] turns, as a guard against stalls). Returns each player's score. */
+    suspend fun playToEnd(turnLimit: Int = 1000): Map<PlayerState, Int> {
+        while (!isOver && turnNumber < turnLimit) playTurn()
+        return players.associateWith(::score)
+    }
+
+    /** Every card [player] has, wherever it is. */
+    fun cardsOf(player: PlayerState): List<CardInstance> =
+        positions.filterValues { it.zone.owner == player.id }.keys.toList()
+
+    fun score(player: PlayerState): Int {
+        val cards = cardsOf(player).map { it.def }
+        return cards.sumOf { (it as? Scored)?.victoryPoints(cards) ?: 0 }
+    }
+
+    // ---- Values other cards can change ----
+    //
+    // Rules code reads these values through the functions below, never straight off the card.
+    // For now each returns what the card declares; when cost reducers (Bridge, Highway, …) and
+    // value changers (Envious, Coppersmith) arrive, they'll apply their modifiers here.
+
+    /** What [card] costs right now. */
+    fun costOf(card: CardDef): Int = card.printedCost
+
+    /** How much $ playing the Treasure [card] makes right now. */
+    fun coinValueOf(card: CardInstance): Int =
+        (card.def as? Treasure)?.coinValue ?: error("${card.def} isn't a Treasure")
+
+    // ---- Where cards are ----
+
+    fun zoneOf(card: CardInstance): Zone? = positions[card]?.zone
+
+    /**
+     * Who has [card] right now. Derived from where it is, never stored: when Masquerade passes a
+     * card to another player, its owner changes with no extra bookkeeping.
+     */
+    fun ownerOf(card: CardInstance): PlayerState? = zoneOf(card)?.owner?.let(::player)
+
+    /** A handle to [card] where it is now, for an effect that may want to move it later. */
+    fun track(card: CardInstance): Tracked =
+        Tracked(card, positions[card] ?: error("$card is not in any zone"))
+
+    /** True if [tracked]'s card hasn't moved, been covered on a deck, or been shuffled since. */
+    fun isTrackable(tracked: Tracked): Boolean = positions[tracked.card] === tracked.position
+
+    // ---- Primitives ----
+
+    /**
+     * Moves a tracked card. Does nothing and returns false if the game has lost track of it
+     * (the Stop-Moving rule).
+     */
+    fun move(
+        tracked: Tracked,
+        to: Zone,
+        placement: Placement = Placement.TOP,
+        reason: MoveReason = MoveReason.PUT,
+    ): Boolean {
+        if (!isTrackable(tracked)) return false
+        val from = tracked.zone
+        check(from.remove(tracked.card)) { "$tracked was tracked but not found in its zone" }
+        place(tracked.card, to, placement)
+        record(GameEvent.Moved(tracked.card, from, to, reason))
+        return true
+    }
+
+    /**
+     * Moves [card] from wherever it is right now. Use this for a card that was just chosen or
+     * revealed. If an effect holds on to a card across other things happening, it should hold a
+     * [Tracked] and use the other overload.
+     */
+    fun move(
+        card: CardInstance,
+        to: Zone,
+        placement: Placement = Placement.TOP,
+        reason: MoveReason = MoveReason.PUT,
+    ): Boolean = move(track(card), to, placement, reason)
+
+    /**
+     * Draws up to [count] cards. When the deck runs out, the discard pile is shuffled to form a
+     * new deck; if both are empty, drawing stops early.
+     */
+    fun draw(player: PlayerState, count: Int = 1): List<CardInstance> =
+        moveFromDeck(player, count, player.hand, MoveReason.DRAW)
+
+    /**
+     * Gains a [def] from the Supply to [to] (the player's discard pile by default).
+     * Returns the gained card, or null if no Supply pile has one available.
+     */
+    fun gain(
+        player: PlayerState,
+        def: CardDef,
+        to: Zone = player.discard,
+        placement: Placement = Placement.TOP,
+    ): CardInstance? {
+        val card = supply.pileFor(def)?.top ?: return null
+        move(card, to, placement, MoveReason.GAIN)
+        return card
+    }
+
+    fun trash(tracked: Tracked): Boolean = move(tracked, trash, reason = MoveReason.TRASH)
+
+    fun trash(card: CardInstance): Boolean = trash(track(card))
+
+    /** Discards a card to the discard pile of whoever has it now. */
+    fun discard(tracked: Tracked): Boolean {
+        val owner = tracked.zone.owner ?: error("Can't discard $tracked: it's not in a player's zone")
+        return move(tracked, player(owner).discard, reason = MoveReason.DISCARD)
+    }
+
+    fun discard(card: CardInstance): Boolean = discard(track(card))
+
+    // ---- Internals ----
+
+    internal fun record(event: GameEvent) {
+        log += event
+    }
+
+    /**
+     * Moves up to [count] cards from the top of [player]'s deck to [to], one at a time. Drawing,
+     * revealing and looking at cards all work this way: when the deck runs out, the discard pile
+     * is shuffled to form a new one (cards already taken aren't included).
+     */
+    internal fun moveFromDeck(player: PlayerState, count: Int, to: Zone, reason: MoveReason): List<CardInstance> {
+        val moved = mutableListOf<CardInstance>()
+        repeat(count) {
+            if (player.deck.isEmpty()) {
+                if (player.discard.isEmpty()) return moved
+                shuffleDiscardIntoDeck(player)
+            }
+            val card = player.deck.top!!
+            move(card, to, reason = reason)
+            moved += card
+        }
+        return moved
+    }
+
+    /** The only code that writes [positions]. */
+    private fun place(card: CardInstance, zone: Zone, placement: Placement) {
+        val covered = zone.insert(card, placement)
+        positions[card] = Position(zone)
+        for (other in covered) positions[other] = Position(zone)
+    }
+
+    /** Creates a new physical card. Used by setup, and by tests to arrange a scenario. */
+    internal fun createCard(def: CardDef, zone: Zone, placement: Placement = Placement.TOP): CardInstance {
+        val card = CardInstance(nextCardId++, def)
+        place(card, zone, placement)
+        return card
+    }
+
+    private fun shuffleDiscardIntoDeck(player: PlayerState) {
+        val count = player.discard.size
+        for (card in player.discard) {
+            player.discard.remove(card)
+            player.deck.insert(card, Placement.TOP)
+        }
+        shuffleDeck(player)
+        record(GameEvent.Shuffled(player.id, count))
+    }
+
+    /** Shuffling loses track of every card in the deck. */
+    private fun shuffleDeck(player: PlayerState) {
+        player.deck.shuffle(random)
+        for (card in player.deck) positions[card] = Position(player.deck)
+    }
+
+    private fun buildSupply(kingdom: List<CardDef>): Supply {
+        val playerCount = players.size
+        val victoryPileSize = if (playerCount == 2) 8 else 12
+        val provincePileSize = when (playerCount) {
+            2 -> 8
+            3, 4 -> 12
+            5 -> 15
+            else -> 18
+        }
+        val sizes = linkedMapOf(
+            Copper to 60 - 7 * playerCount,
+            Silver to 40,
+            Gold to 30,
+            Estate to victoryPileSize,
+            Duchy to victoryPileSize,
+            Province to provincePileSize,
+            Curse to 10 * (playerCount - 1),
+        )
+        for (def in kingdom.sortedWith(compareBy({ it.printedCost }, { it.name }))) {
+            sizes[def] = if (def.isType(CardType.VICTORY)) victoryPileSize else 10
+        }
+        val piles = sizes.map { (def, size) ->
+            SupplyPile(def.name).also { pile -> repeat(size) { createCard(def, pile) } }
+        }
+        return Supply(piles)
+    }
+}

@@ -1,0 +1,152 @@
+package dominion.cli
+
+import dominion.cards.Copper
+import dominion.cards.Estate
+import dominion.cards.Gold
+import dominion.cards.Silver
+import dominion.cards.Smithy
+import dominion.cards.Village
+import dominion.game.CardChoice
+import dominion.game.CardInstance
+import dominion.game.Game
+import dominion.game.PlayerState
+import dominion.game.Purpose
+import dominion.game.put
+import dominion.game.scriptedGame
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class ConsoleDeciderTest {
+    private val game: Game = scriptedGame(kingdom = listOf(Smithy, Village))
+    private val alice: PlayerState = game.players[0]
+    private val output = StringBuilder()
+
+    /** A console that answers with [lines], then fails the test if asked anything more. */
+    private fun console(vararg lines: String): ConsoleDecider {
+        val remaining = ArrayDeque(lines.toList())
+        return ConsoleDecider(
+            readLine = { remaining.removeFirstOrNull() ?: throw AssertionError("Asked for more input than scripted:\n$output") },
+            write = { output.append(it) },
+        )
+    }
+
+    private fun handChoice(min: Int = 0, max: Int = Int.MAX_VALUE, purpose: Purpose = Purpose.DISCARD) =
+        CardChoice("Choose", purpose, alice.hand.toList(), min, minOf(max, alice.hand.size))
+
+    private fun choose(console: ConsoleDecider, choice: CardChoice): List<CardInstance> =
+        runBlocking { console.chooseCards(game, alice, choice) }
+
+    private fun List<CardInstance>.names() = map { it.def.name }
+
+    @Test
+    fun `numbers pick options, sorted Actions first`() {
+        game.put(alice.hand, Copper, Estate, Smithy)
+        val chosen = choose(console("1 3"), handChoice())
+        assertEquals(listOf("Smithy", "Estate"), chosen.names())
+        assertContains(output, "1) Smithy")
+    }
+
+    @Test
+    fun `names and prefixes pick options, and repeating one takes another copy`() {
+        game.put(alice.hand, Copper, Copper, Copper, Estate)
+        val chosen = choose(console("cop, COPPER e"), handChoice())
+        assertEquals(listOf("Copper", "Copper", "Estate"), chosen.names())
+        assertContains(output, "Copper x3")
+    }
+
+    @Test
+    fun `all and Enter`() {
+        game.put(alice.hand, Copper, Estate)
+        assertEquals(2, choose(console("all"), handChoice()).size)
+        assertEquals(0, choose(console(""), handChoice()).size)
+    }
+
+    @Test
+    fun `Enter plays every Treasure`() {
+        game.put(alice.hand, Copper, Silver, Gold)
+        assertEquals(3, choose(console(""), handChoice(purpose = Purpose.PLAY)).size)
+    }
+
+    @Test
+    fun `bad answers are explained and asked again`() {
+        game.put(alice.hand, Copper, Estate, Silver)
+        val chosen = choose(console("9", "e e", "x", "", "s"), handChoice(min = 1, max = 1))
+        assertEquals(listOf("Silver"), chosen.names())
+        assertContains(output, "Pick a number from 1 to 3")
+        assertContains(output, "There is only 1 Estate")
+        assertContains(output, "Nothing here matches \"x\"")
+        assertContains(output, "Choose exactly 1")
+    }
+
+    @Test
+    fun `an ambiguous start of a name is refused`() {
+        game.put(alice.hand, Silver, Smithy)
+        val chosen = choose(console("s", "smi"), handChoice())
+        assertEquals(listOf("Smithy"), chosen.names())
+        assertContains(output, "\"s\" could be Smithy or Silver")
+    }
+
+    @Test
+    fun `choices with only one possible answer aren't asked`() {
+        game.put(alice.hand, Copper, Copper, Estate)
+        assertEquals(3, choose(console(), handChoice(min = 3, max = 3)).size)
+        assertEquals(listOf("Copper"), choose(console(), CardChoice("Trash", Purpose.TRASH, alice.hand.filter { it.def == Copper }, 1, 1)).names())
+    }
+
+    @Test
+    fun `commands show information and then ask again`() {
+        game.put(alice.hand, Copper)
+        choose(console("cards", "supply", "status", "help", "1"), handChoice())
+        assertContains(output, "Smithy (\$4, Action): +3 Cards.")
+        assertContains(output, "Province      \$8  8 left")
+        assertContains(output, "Score: You 0, Bob 0")
+        assertContains(output, "unambiguous start")
+    }
+
+    @Test
+    fun `buying shows costs and pile sizes`() {
+        val supplyTops = game.supply.piles.mapNotNull { it.top }
+        choose(console("smithy"), CardChoice("Buy a card", Purpose.BUY, supplyTops, 0, 1))
+        assertContains(output, "Smithy        \$4  (10 left)")
+    }
+
+    @Test
+    fun `quitting, or input running out, ends the game`() {
+        game.put(alice.hand, Copper, Estate)
+        assertFailsWith<QuitGame> { choose(console("quit"), handChoice()) }
+        assertFailsWith<QuitGame> {
+            choose(ConsoleDecider(readLine = { null }, write = { output.append(it) }), handChoice())
+        }
+    }
+
+    @Test
+    fun `yes or no`() = runBlocking {
+        val console = console("maybe", "Y", "no")
+        assertEquals(0, console.chooseOption(game, alice, "Reveal Moat?", listOf("Yes", "No")))
+        assertEquals(1, console.chooseOption(game, alice, "Reveal Moat?", listOf("Yes", "No")))
+        assertContains(output, "Nothing here matches \"maybe\"")
+    }
+
+    @Test
+    fun `ordering cards, top first`() = runBlocking {
+        val cards = game.put(alice.hand, Copper, Silver, Gold)
+        val console = console("3 1", "")
+        assertEquals(listOf("Gold", "Copper", "Silver"), console.orderCards(game, alice, "Put them back", cards).names())
+        assertEquals(cards, console.orderCards(game, alice, "Put them back", cards))
+    }
+
+    @Test
+    fun `events since the last question are shown first, as this player sees them`() {
+        game.put(alice.deck, Smithy)
+        game.draw(alice)
+        game.put(alice.hand, Copper, Estate)
+        game.gain(game.players[1], Silver)
+        choose(console(""), handChoice())
+        assertTrue("Bob gains Silver" in output, output.toString())
+        assertTrue("Smithy" !in output.toString().substringBefore("Hand:"), "Draws are private:\n$output")
+    }
+}

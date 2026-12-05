@@ -1,0 +1,30 @@
+package dominion.game
+
+import dominion.card.CardDef
+
+/** Why a card moved. Triggers will key off this (and so will the game log). */
+enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PUT }
+
+/**
+ * Something that happened. For now this is a plain log, used by tests, the demo and later by
+ * clients. It's also where triggers ("when you gain…", "when another player plays an Attack…")
+ * will hook in.
+ */
+sealed interface GameEvent {
+    data class TurnStarted(val player: PlayerId, val turnNumber: Int) : GameEvent
+
+    data class Moved(
+        val card: CardInstance,
+        val from: Zone,
+        val to: Zone,
+        val reason: MoveReason,
+    ) : GameEvent
+
+    data class Played(val player: PlayerId, val card: CardInstance) : GameEvent
+
+    data class Bought(val player: PlayerId, val card: CardDef) : GameEvent
+
+    data class Revealed(val player: PlayerId, val cards: List<CardInstance>) : GameEvent
+
+    data class Shuffled(val player: PlayerId, val cardCount: Int) : GameEvent
+}

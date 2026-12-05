@@ -1,0 +1,77 @@
+package dominion.game
+
+import dominion.card.CardDef
+import kotlin.random.Random
+
+/**
+ * A decider that answers from a script, so a test spells out every decision a player makes.
+ * Any decision that isn't scripted fails the test, which also catches cards asking questions
+ * they shouldn't.
+ */
+class ScriptedDecider : Decider {
+    private sealed interface Step
+    private class PickCards(val defs: List<CardDef>) : Step
+    private class PickOption(val index: Int) : Step
+    private class Order(val defs: List<CardDef>) : Step
+
+    private val steps = ArrayDeque<Step>()
+
+    /** The next card choice: pick one option of each of [defs], in that order. */
+    fun pick(vararg defs: CardDef) {
+        steps += PickCards(defs.toList())
+    }
+
+    fun pickNothing() = pick()
+
+    fun yes() {
+        steps += PickOption(0)
+    }
+
+    fun no() {
+        steps += PickOption(1)
+    }
+
+    /** The next ordering: [defs] from the one that should end up on top downwards. */
+    fun order(vararg defs: CardDef) {
+        steps += Order(defs.toList())
+    }
+
+    val isFinished: Boolean get() = steps.isEmpty()
+
+    override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
+        val step = next<PickCards>(player, choice.prompt)
+        return pickMatching(step.defs, choice.options, choice.prompt)
+    }
+
+    override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int =
+        next<PickOption>(player, prompt).index
+
+    override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance> =
+        pickMatching(next<Order>(player, prompt).defs, cards, prompt)
+
+    private inline fun <reified T : Step> next(player: PlayerState, prompt: String): T {
+        val step = steps.removeFirstOrNull() ?: throw AssertionError("$player wasn't scripted to answer \"$prompt\"")
+        return step as? T ?: throw AssertionError("$player was asked \"$prompt\" but the script had $step next")
+    }
+
+    private fun pickMatching(defs: List<CardDef>, options: List<CardInstance>, prompt: String): List<CardInstance> {
+        val remaining = options.toMutableList()
+        return defs.map { def ->
+            val match = remaining.firstOrNull { it.def == def }
+                ?: throw AssertionError("No $def among the options for \"$prompt\": $options")
+            remaining.remove(match)
+            match
+        }
+    }
+}
+
+private val NAMES = listOf("Alice", "Bob", "Carol", "Dave")
+
+/** A game with empty decks and hands and scripted players, so a test can arrange exactly what it needs. */
+fun scriptedGame(players: Int = 2, kingdom: List<CardDef> = emptyList()) =
+    Game(List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList())
+
+val PlayerState.script: ScriptedDecider get() = decider as ScriptedDecider
+
+/** Creates cards in [zone], in order (so for a deck, the last one ends up on top). */
+fun Game.put(zone: Zone, vararg defs: CardDef): List<CardInstance> = defs.map { createCard(it, zone) }
