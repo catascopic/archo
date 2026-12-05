@@ -94,10 +94,12 @@ class Game(
 
     // ---- Turns and the end of the game ----
 
-    /** The game ends when the Provinces run out, or 3 Supply piles do (4 with 5+ players). */
+    /** How many empty Supply piles end the game: 3, or 4 with 5 or more players. */
+    val emptyPilesToEnd: Int get() = if (players.size <= 4) 3 else 4
+
+    /** The game ends when the Provinces run out, or [emptyPilesToEnd] Supply piles do. */
     val isOver: Boolean
-        get() = supply.pileNamed(Province.name)!!.isEmpty() ||
-            supply.emptyPileCount >= (if (players.size <= 4) 3 else 4)
+        get() = supply.pileNamed(Province.name)!!.isEmpty() || supply.emptyPileCount >= emptyPilesToEnd
 
     suspend fun playTurn() {
         check(!isOver) { "The game is over" }

@@ -1,7 +1,7 @@
 package dominion.cli
 
-import dominion.card.CardDef
 import dominion.card.Treasure
+import dominion.cards.Province
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Decider
@@ -213,14 +213,20 @@ class ConsoleDecider(
         return "${def.name.padEnd(13)} \$${game.costOf(def)}  ($left left)"
     }
 
-    /** Your counters on your own turn, then your hand. */
+    /** Your counters on your own turn, how close the game is to ending, then your hand. */
     private fun showStatus(game: Game, player: PlayerState) {
         val turn = game.currentTurn
         if (turn != null && turn.player == player) {
-            line("Actions ${turn.actions} | Buys ${turn.buys} | \$${turn.coins}")
+            line("Actions ${turn.actions} | Buys ${turn.buys} | \$${turn.coins}    ${endOfGameStatus(game)}")
             if (!player.inPlay.isEmpty()) line("In play: ${grouped(game, player.inPlay)}")
         }
         line("Hand: ${grouped(game, player.hand).ifEmpty { "(empty)" }}")
+    }
+
+    /** "Provinces left: 5 | Empty piles: 1/3": the two ways the game can end. */
+    private fun endOfGameStatus(game: Game): String {
+        val provinces = game.supply.pileNamed(Province.name)?.size ?: 0
+        return "Provinces left: $provinces | Empty piles: ${game.supply.emptyPileCount}/${game.emptyPilesToEnd}"
     }
 
     private fun showFullStatus(game: Game, player: PlayerState) {
@@ -258,12 +264,4 @@ class ConsoleDecider(
         line("  status   your deck, discard pile, cards and the score")
         line("  quit     leave the game")
     }
-
-    /** "Smithy, Copper x3, Estate": actions first, then treasures, then the rest, most expensive first. */
-    private fun grouped(game: Game, cards: Iterable<CardInstance>): String =
-        cards.map { it.def }.sortedWith(displayOrder(game)).groupingBy { it }.eachCount().entries
-            .joinToString { (def, count) -> if (count == 1) def.name else "${def.name} x$count" }
-
-    private fun displayOrder(game: Game): Comparator<CardDef> =
-        compareBy({ it.types.first().ordinal }, { -game.costOf(it) }, { it.name })
 }

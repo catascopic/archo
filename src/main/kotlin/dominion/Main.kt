@@ -16,6 +16,7 @@ import dominion.cli.ConsoleDecider
 import dominion.cli.EventFormatter
 import dominion.cli.QuitGame
 import dominion.cli.collapseRepeats
+import dominion.cli.grouped
 import dominion.game.Game
 import dominion.game.Seat
 import kotlinx.coroutines.runBlocking
@@ -44,7 +45,7 @@ private suspend fun playAgainstBot(seed: Int) {
 
     println("Dominion: you against SimpleBot (seed $seed)")
     println("Kingdom: " + kingdom.joinToString { "${it.name} \$${it.printedCost}" })
-    println("Type 'help' at any prompt for how to answer, or 'cards' to see what the cards do.")
+    println("Commands you can type at any prompt: help, cards (what they do), supply, status, quit.")
 
     try {
         game.playToEnd()
@@ -71,7 +72,11 @@ private suspend fun watchBots() {
 
 private fun printScores(game: Game) {
     println("\nGame over after ${game.turnNumber} turns.")
-    for (player in game.players) println("  ${player.name}: ${game.score(player)} VP")
+    for (player in game.players) {
+        val cards = game.cardsOf(player)
+        println("  ${player.name}: ${game.score(player)} VP")
+        println("    ${cards.size} cards: ${grouped(game, cards)}")
+    }
     waitForEnter()
 }
 
