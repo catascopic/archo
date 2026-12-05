@@ -24,7 +24,7 @@ import dominion.game.Purpose
 
 object Artisan : CardDef("Artisan", 6), Action {
     override suspend fun Play.effect() {
-        gainCard("Gain a card to your hand costing up to $5", to = hand) { costOf(it) <= 5 }
+        gainCardCostingUpTo(5, to = hand)
         val toTopDeck = chooseCard("Put a card from your hand onto your deck", hand, Purpose.TOP_DECK, optional = false)
         if (toTopDeck != null) putOnDeck(toTopDeck)
     }
@@ -161,7 +161,7 @@ object Mine : CardDef("Mine", 5), Action {
         } ?: return
         trash(treasure)
         val limit = costOf(treasure.def) + 3
-        gainCard("Gain a Treasure to your hand costing up to $$limit", to = hand) { it is Treasure && costOf(it) <= limit }
+        gainCardCostingUpTo(limit, to = hand, type = CardType.TREASURE)
     }
 }
 
@@ -198,10 +198,8 @@ object Poacher : CardDef("Poacher", 4), Action {
 
 object Remodel : CardDef("Remodel", 4), Action {
     override suspend fun Play.effect() {
-        val trashed = chooseCard("Trash a card from your hand", hand, Purpose.TRASH, optional = false) ?: return
-        trash(trashed)
-        val limit = costOf(trashed.def) + 2
-        gainCard("Gain a card costing up to $$limit") { costOf(it) <= limit }
+        val trashed = trashFromHand() ?: return
+        gainCardCostingUpTo(costOf(trashed.def) + 2)
     }
 }
 
@@ -255,7 +253,7 @@ object Witch : CardDef("Witch", 5, CardType.ATTACK), Action {
 
 object Workshop : CardDef("Workshop", 3), Action {
     override suspend fun Play.effect() {
-        gainCard("Gain a card costing up to $4") { costOf(it) <= 4 }
+        gainCardCostingUpTo(4)
     }
 }
 
@@ -263,7 +261,7 @@ object Workshop : CardDef("Workshop", 3), Action {
 object Feast : CardDef("Feast", 4), Action {
     override suspend fun Play.effect() {
         trashThis() // does nothing the second time under Throne Room: the card has already moved
-        gainCard("Gain a card costing up to $5") { costOf(it) <= 5 }
+        gainCardCostingUpTo(5)
     }
 }
 

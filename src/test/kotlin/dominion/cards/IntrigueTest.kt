@@ -1,37 +1,21 @@
 package dominion.cards
 
 import dominion.bots.SimpleBot
-import dominion.card.CardDef
 import dominion.game.Game
 import dominion.game.Seat
-import dominion.game.Zone
+import dominion.game.CardTest
+import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import dominion.game.scriptedGame
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private fun Zone.defs(): List<CardDef> = map { it.def }
-
 /** Like [BaseSetTest]: a three-player game with empty zones, where Alice plays one card. */
-class IntrigueTest {
-    private val game = scriptedGame(players = 3, kingdom = listOf(Village, Smithy, Mill, Farm))
-    private val alice = game.players[0]
-    private val bob = game.players[1]
-    private val carol = game.players[2]
-    private val turn = game.beginTurn(alice)
-
-    private fun play(card: CardDef) = runBlocking { turn.play(game.put(alice.hand, card).single()) }
-
-    @AfterTest
-    fun everyScriptedAnswerWasUsed() {
-        for (player in game.players) assertTrue(player.script.isFinished, "$player has unused scripted answers")
-    }
+class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 
     // ---- Costs and values that change for a turn ----
 

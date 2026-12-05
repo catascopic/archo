@@ -7,35 +7,23 @@ import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.Seat
 import dominion.game.SupplyPile
+import dominion.game.CardTest
+import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import dominion.game.scriptedGame
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** Band of Misfits plays a card from the Supply, leaving it there. Alice plays it on her turn. */
-class BandOfMisfitsTest {
-    private val game = scriptedGame(
-        players = 2,
-        kingdom = listOf(BandOfMisfits, Smithy, Feast, MiningVillage, Conspirator, Militia, Moat, ThroneRoom, Workshop, Village, Market),
-    )
-    private val alice = game.players[0]
-    private val bob = game.players[1]
-    private val turn = game.beginTurn(alice)
-
-    private fun play(card: CardDef) = runBlocking { turn.play(game.put(alice.hand, card).single()) }
-
+class BandOfMisfitsTest : CardTest(
+    players = 2,
+    kingdom = listOf(BandOfMisfits, Smithy, Feast, MiningVillage, Conspirator, Militia, Moat, ThroneRoom, Workshop, Village, Market),
+) {
     private fun pileSize(card: CardDef) = game.supply.pileNamed(card.name)!!.size
-
-    @AfterTest
-    fun everyScriptedAnswerWasUsed() {
-        for (player in game.players) assertTrue(player.script.isFinished, "$player has unused scripted answers")
-    }
 
     @Test
     fun `it plays a card from the Supply, which stays on its pile`() {
@@ -47,7 +35,7 @@ class BandOfMisfitsTest {
 
         assertEquals(3, alice.hand.size, "Smithy's +3 Cards")
         assertEquals(smithies, pileSize(Smithy), "the Smithy never left its pile")
-        assertEquals(listOf<CardDef>(BandOfMisfits), alice.inPlay.map { it.def }, "so Clean-up won't discard the Smithy")
+        assertEquals(listOf<CardDef>(BandOfMisfits), alice.inPlay.defs(), "so Clean-up won't discard the Smithy")
         assertEquals(1, turn.actions, "Smithy gives no Actions (the test plays Band of Misfits without spending one)")
         val played = game.events.filterIsInstance<GameEvent.Played>().last()
         assertTrue(played.leftIn is SupplyPile)
@@ -75,7 +63,7 @@ class BandOfMisfitsTest {
 
         assertEquals(feasts, pileSize(Feast))
         assertTrue(game.trash.isEmpty(), "it lost track of the Feast from the start")
-        assertEquals(listOf<CardDef>(Market), alice.discard.map { it.def })
+        assertEquals(listOf<CardDef>(Market), alice.discard.defs())
     }
 
     @Test
@@ -97,7 +85,7 @@ class BandOfMisfitsTest {
 
         play(BandOfMisfits)
 
-        assertEquals(listOf<CardDef>(Workshop), alice.discard.map { it.def })
+        assertEquals(listOf<CardDef>(Workshop), alice.discard.defs())
     }
 
     @Test
@@ -112,7 +100,7 @@ class BandOfMisfitsTest {
 
         assertEquals(1 + 2, turn.actions, "Village's +2 Actions")
         assertEquals(4, alice.hand.size, "Village's +1 Card and Smithy's +3")
-        assertEquals(listOf<CardDef>(ThroneRoom, BandOfMisfits), alice.inPlay.map { it.def })
+        assertEquals(listOf<CardDef>(ThroneRoom, BandOfMisfits), alice.inPlay.defs())
     }
 
     @Test
@@ -125,8 +113,8 @@ class BandOfMisfitsTest {
 
         play(BandOfMisfits)
 
-        assertEquals(listOf<CardDef>(Feast), game.trash.map { it.def }, "the Feast from hand was put into play, so it can trash itself once")
-        assertEquals(listOf<CardDef>(Market, Market), alice.discard.map { it.def })
+        assertEquals(listOf<CardDef>(Feast), game.trash.defs(), "the Feast from hand was put into play, so it can trash itself once")
+        assertEquals(listOf<CardDef>(Market, Market), alice.discard.defs())
     }
 
     @Test

@@ -1,6 +1,5 @@
 package dominion.game
 
-import dominion.card.CardDef
 import dominion.cards.Copper
 import dominion.cards.Curse
 import dominion.cards.Duchy
@@ -19,8 +18,6 @@ import kotlin.test.assertTrue
 private fun emptyGame() = scriptedGame()
 
 private fun seats(vararg names: String) = names.map { Seat(it, ScriptedDecider()) }
-
-private fun Zone.defs(): List<CardDef> = map { it.def }
 
 class SetupTest {
     @Test

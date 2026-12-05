@@ -99,7 +99,7 @@ object Farm : CardDef("Farm", 6), Treasure, Victory {
 
 object Ironworks : CardDef("Ironworks", 4), Action {
     override suspend fun Play.effect() {
-        val gained = gainCard("Gain a card costing up to \$4") { costOf(it) <= 4 }?.card ?: return
+        val gained = gainCardCostingUpTo(4)?.card ?: return
         // A card with several types gets several bonuses (Farm: +$1 and +1 Card). They depend only
         // on what was gained, so they still come if Watchtower has trashed it since.
         if (gained.def.isType(CardType.ACTION)) plusActions(1)
@@ -223,10 +223,8 @@ object Pawn : CardDef("Pawn", 2), Action {
 
 object Replace : CardDef("Replace", 5, CardType.ATTACK), Action {
     override suspend fun Play.effect() {
-        val trashed = chooseCard("Trash a card from your hand", hand, Purpose.TRASH, optional = false) ?: return
-        trash(trashed)
-        val limit = costOf(trashed.def) + 2
-        val gained = gainCard("Gain a card costing up to $$limit") { costOf(it) <= limit } ?: return
+        val trashed = trashFromHand() ?: return
+        val gained = gainCardCostingUpTo(costOf(trashed.def) + 2) ?: return
         val def = gained.card.def
         // Both can happen: a Farm goes onto your deck *and* gives out Curses. If a when-gain
         // ability (Watchtower) moved the card first, Replace has lost track of it and can't move it.
@@ -314,8 +312,7 @@ object Upgrade : CardDef("Upgrade", 5), Action {
     override suspend fun Play.effect() {
         plusCards(1)
         plusActions(1)
-        val trashed = chooseCard("Trash a card from your hand", hand, Purpose.TRASH, optional = false) ?: return
-        trash(trashed)
+        val trashed = trashFromHand() ?: return
         val target = costOf(trashed.def) + 1
         gainCard("Gain a card costing exactly $$target") { costOf(it) == target }
     }
@@ -365,8 +362,7 @@ object Saboteur : CardDef("Saboteur", 5, CardType.ATTACK), Action {
                 val card = revealNextFromDeck(into = revealed) ?: break
                 if (costOf(card.def) < 3) continue
                 trash(card)
-                val limit = costOf(card.def) - 2
-                gainCard("You may gain a card costing up to $$limit", optional = true) { costOf(it) <= limit }
+                gainCardCostingUpTo(costOf(card.def) - 2, optional = true)
                 break
             }
             discardAll(revealed)

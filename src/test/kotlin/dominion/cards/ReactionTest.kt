@@ -1,39 +1,23 @@
 package dominion.cards
 
 import dominion.bots.SimpleBot
-import dominion.card.CardDef
 import dominion.game.CardChoice
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.Purpose
 import dominion.game.Seat
-import dominion.game.Zone
+import dominion.game.CardTest
+import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import dominion.game.scriptedGame
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private fun Zone.defs(): List<CardDef> = map { it.def }
-
 /** The trigger window: reacting to an Attack until everyone is done. Alice attacks with Militia. */
-class ReactionTest {
-    private val game = scriptedGame(players = 3)
-    private val alice = game.players[0]
-    private val bob = game.players[1]
-    private val carol = game.players[2]
-    private val turn = game.beginTurn(alice)
-
-    private fun play(card: CardDef) = runBlocking { turn.play(game.put(alice.hand, card).single()) }
-
-    @AfterTest
-    fun everyScriptedAnswerWasUsed() {
-        for (player in game.players) assertTrue(player.script.isFinished, "$player has unused scripted answers")
-    }
+class ReactionTest : CardTest() {
 
     @Test
     fun `a Moat drawn by Diplomat can be revealed to the same Attack`() {
@@ -115,7 +99,7 @@ class BotChoiceTest {
         val bot = game.players[0]
         val choices = listOfNotNull(game.supply.pileFor(WishingWell)?.top, game.supply.pileFor(Silver)?.top)
         val bought = SimpleBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, choices, 0, 1))
-        assertEquals(listOf(Silver), bought.map { it.def })
+        assertEquals(listOf(Silver), bought.defs())
     }
 
     @Test
@@ -127,7 +111,7 @@ class BotChoiceTest {
         )
         game.playToEnd(turnLimit = 300)
         assertTrue(game.isOver)
-        val reveals = game.events.filterIsInstance<GameEvent.Revealed>().flatMap { it.cards }.map { it.def }
+        val reveals = game.events.filterIsInstance<GameEvent.Revealed>().flatMap { it.cards }.defs()
         assertTrue(SecretChamber in reveals, "the bots should have reacted with Secret Chamber at least once")
     }
 }

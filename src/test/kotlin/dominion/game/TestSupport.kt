@@ -1,7 +1,10 @@
 package dominion.game
 
 import dominion.card.CardDef
+import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
+import kotlin.test.AfterTest
+import kotlin.test.assertTrue
 
 /**
  * A decider that answers from a script, so a test spells out every decision a player makes.
@@ -94,3 +97,32 @@ val PlayerState.script: ScriptedDecider get() = decider as ScriptedDecider
 
 /** Creates cards in [zone], in order (so for a deck, the last one ends up on top). */
 fun Game.put(zone: Zone, vararg defs: CardDef): List<CardInstance> = defs.map { createCard(it, zone) }
+
+/** What these cards are, for comparing a zone with a list like `listOf(Copper, Estate)`. */
+fun Iterable<CardInstance>.defs(): List<CardDef> = map { it.def }
+
+/**
+ * The setup most card tests share: a game with empty zones and scripted players, on Alice's
+ * turn. A test arranges the zones, scripts every decision, and calls [play].
+ *
+ * After each test, every scripted answer must have been used. Together with the script failing
+ * on unexpected questions, this catches a card asking too many questions or too few.
+ */
+abstract class CardTest(players: Int = 3, kingdom: List<CardDef> = emptyList()) {
+    protected val game = scriptedGame(players, kingdom)
+    protected val alice: PlayerState get() = game.players[0]
+    protected val bob: PlayerState get() = game.players[1]
+
+    /** Only in games of 3 or more players. */
+    protected val carol: PlayerState get() = game.players[2]
+
+    protected val turn = game.beginTurn(alice)
+
+    /** Puts [card] in Alice's hand and plays it, as she would in her Action phase (without spending an Action). */
+    protected fun play(card: CardDef) = runBlocking { turn.play(game.put(alice.hand, card).single()) }
+
+    @AfterTest
+    fun everyScriptedAnswerWasUsed() {
+        for (player in game.players) assertTrue(player.script.isFinished, "$player has unused scripted answers")
+    }
+}

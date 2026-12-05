@@ -154,6 +154,35 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
         return gain(choice, to, placement)
     }
 
+    /**
+     * "Gain a card costing up to $[limit]", the most common gain. The prompt and the filter are
+     * both made from [limit], so they can't disagree. [type] narrows it ("a Treasure": Mine);
+     * the prompt mentions [to] if it's the hand, and [optional] if it is ("You may gain").
+     */
+    suspend fun gainCardCostingUpTo(
+        limit: Int,
+        to: Zone = discardPile,
+        type: CardType? = null,
+        optional: Boolean = false,
+    ): Tracked? {
+        val verb = if (optional) "You may gain" else "Gain"
+        val what = type?.let { if (it.toString().first() in "AEIOU") "an $it" else "a $it" } ?: "a card"
+        val where = if (to === hand) " to your hand" else ""
+        return gainCard("$verb $what$where costing up to \$$limit", to, optional = optional) {
+            (type == null || it.isType(type)) && costOf(it) <= limit
+        }
+    }
+
+    /**
+     * "Trash a card from your hand", when it isn't optional: the start of Remodel and its kind.
+     * Returns the trashed card, or null with an empty hand.
+     */
+    suspend fun trashFromHand(): CardInstance? {
+        val card = chooseCard("Trash a card from your hand", hand, Purpose.TRASH, optional = false) ?: return null
+        trash(card)
+        return card
+    }
+
     suspend fun chooseOption(prompt: String, options: List<String>): Int {
         val index = player.decider.chooseOption(game, player, prompt, options)
         require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }

@@ -9,34 +9,26 @@ import dominion.game.GameEvent
 import dominion.game.PlayerScope
 import dominion.game.Zone
 import dominion.game.Seat
+import dominion.game.CardTest
+import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import dominion.game.scriptedGame
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Preview cards from later expansions. Alice plays them on her turn, as in [BaseSetTest]. */
-class PreviewTest {
-    private val game = scriptedGame(players = 2, kingdom = listOf(Watchtower, Workshop, Artisan, Replace, Witch, Ironworks, BorderVillage, RoyalSeal, Smithy))
-    private val alice = game.players[0]
-    private val bob = game.players[1]
-    private val turn = game.beginTurn(alice)
-
-    private fun play(card: CardDef) = runBlocking { turn.play(game.put(alice.hand, card).single()) }
-
-    @AfterTest
-    fun everyScriptedAnswerWasUsed() {
-        for (player in game.players) assertTrue(player.script.isFinished, "$player has unused scripted answers")
-    }
+class PreviewTest : CardTest(
+    players = 2,
+    kingdom = listOf(Watchtower, Workshop, Artisan, Replace, Witch, Ironworks, BorderVillage, RoyalSeal, Smithy),
+) {
 
     @Test
     fun `Distant Lands goes to the Tavern mat and is worth 4 there`() {
         play(DistantLands)
-        assertEquals(listOf<CardDef>(DistantLands), alice.tavernMat.map { it.def })
+        assertEquals(listOf<CardDef>(DistantLands), alice.tavernMat.defs())
         assertTrue(alice.inPlay.isEmpty(), "so Clean-up won't discard it")
         assertEquals(4, game.score(alice))
     }
@@ -62,7 +54,7 @@ class PreviewTest {
         alice.script.pick(DistantLands)
         play(ThroneRoom)
         assertEquals(1, alice.tavernMat.size)
-        assertEquals(listOf<CardDef>(ThroneRoom), alice.inPlay.map { it.def })
+        assertEquals(listOf<CardDef>(ThroneRoom), alice.inPlay.defs())
         assertEquals(4, game.score(alice))
     }
 
@@ -141,7 +133,7 @@ class PreviewTest {
         bob.script.pick(Watchtower) // reveal it
         bob.script.pick(Curse) // trash the Curse
         play(Witch)
-        assertEquals(listOf<CardDef>(Curse), game.trash.map { it.def })
+        assertEquals(listOf<CardDef>(Curse), game.trash.defs())
         assertTrue(bob.discard.isEmpty())
     }
 
@@ -164,7 +156,7 @@ class PreviewTest {
         alice.script.pick(Silver)
         alice.script.pickNothing() // don't reveal
         play(Workshop)
-        assertEquals(listOf<CardDef>(Silver), alice.discard.map { it.def })
+        assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
     }
 
     @Test
@@ -185,7 +177,7 @@ class PreviewTest {
         alice.script.pick(Watchtower)
         alice.script.pick(Silver) // but Watchtower trashes it first
         play(Replace)
-        assertEquals(listOf<CardDef>(Estate, Silver), game.trash.map { it.def })
+        assertEquals(listOf<CardDef>(Estate, Silver), game.trash.defs())
         assertTrue(alice.deck.isEmpty(), "Replace couldn't pull the Silver back out of the trash")
     }
 
@@ -197,7 +189,7 @@ class PreviewTest {
         alice.script.pick(Silver)
         play(Ironworks)
         assertEquals(1, turn.coins)
-        assertEquals(listOf<CardDef>(Silver), game.trash.map { it.def })
+        assertEquals(listOf<CardDef>(Silver), game.trash.defs())
     }
 
     @Test
@@ -218,7 +210,7 @@ class PreviewTest {
     fun `gaining Border Village gains a cheaper card, without asking first`() {
         alice.script.pick(Duchy) // the only question: which card costing less than $6
         aliceGains(BorderVillage)
-        assertEquals(listOf<CardDef>(BorderVillage, Duchy), alice.discard.map { it.def })
+        assertEquals(listOf<CardDef>(BorderVillage, Duchy), alice.discard.defs())
     }
 
     @Test
@@ -229,8 +221,8 @@ class PreviewTest {
         alice.script.pick(Silver) // its ability still resolves: gain a cheaper card
         alice.script.pickNothing() // the Silver's own window: don't reveal Watchtower
         aliceGains(BorderVillage)
-        assertEquals(listOf<CardDef>(BorderVillage), game.trash.map { it.def })
-        assertEquals(listOf<CardDef>(Silver), alice.discard.map { it.def })
+        assertEquals(listOf<CardDef>(BorderVillage), game.trash.defs())
+        assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
     }
 
     @Test
@@ -242,7 +234,7 @@ class PreviewTest {
         alice.script.pick(Watchtower)
         alice.script.pickNothing() // ...Watchtower puts the Smithy onto the deck, on top of the Border Village
         aliceGains(BorderVillage, to = alice.deck) // the script would fail if Watchtower were offered again
-        assertEquals(listOf<CardDef>(BorderVillage, Smithy), alice.deck.map { it.def }, "bottom to top")
+        assertEquals(listOf<CardDef>(BorderVillage, Smithy), alice.deck.defs(), "bottom to top")
     }
 
     @Test
@@ -306,7 +298,7 @@ class PreviewBotGameTest {
         val scope = PlayerScope(game, bot)
 
         scope.gain(Curse)
-        assertEquals(listOf<CardDef>(Curse), game.trash.map { it.def })
+        assertEquals(listOf<CardDef>(Curse), game.trash.defs())
         scope.gain(Gold)
         assertEquals(Gold, bot.deck.top?.def)
         scope.gain(Province)
@@ -347,7 +339,7 @@ class PreviewBotGameTest {
             game.playToEnd(turnLimit = 300)
             assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
             for (player in game.players) {
-                val cards = game.cardsOf(player).map { it.def }
+                val cards = game.cardsOf(player).defs()
                 val expected = cards.count { it == Province } * 6 + cards.count { it == Duchy } * 3 +
                     cards.count { it == Estate } - cards.count { it == Curse } +
                     player.tavernMat.count { it.def == DistantLands } * 4 + otherVictoryPoints(game, cards)
