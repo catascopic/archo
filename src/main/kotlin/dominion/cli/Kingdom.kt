@@ -1,0 +1,54 @@
+package dominion.cli
+
+import dominion.card.CardDef
+import kotlin.random.Random
+
+/**
+ * Reads card names typed by a person: "witch, throne room, moat", or the same without commas.
+ *
+ * Case and spaces don't matter, and the start of a name is enough if only one card starts that
+ * way ("throne" for Throne Room). Commas are optional because PowerShell turns `witch,moat` into
+ * two separate arguments, so a name with a space in it has to be recognized from its words.
+ *
+ * @throws IllegalArgumentException for a name that matches no card, or more than one.
+ */
+fun parseCardNames(text: String, cards: List<CardDef>): List<CardDef> {
+    val squashed = cards.associateBy { squash(it.name) }
+    val words = text.split(',', ' ', '\t').filter { it.isNotBlank() }
+    val found = mutableListOf<CardDef>()
+    var i = 0
+    while (i < words.size) {
+        // The longest run of words that spells a full name exactly ("council room"), if any...
+        val exact = (words.size downTo i + 1).firstNotNullOfOrNull { end ->
+            squashed[squash(words.subList(i, end).joinToString(""))]?.let { it to end }
+        }
+        if (exact != null) {
+            found += exact.first
+            i = exact.second
+            continue
+        }
+        // ...otherwise the one card whose name starts with this word.
+        val word = words[i]
+        val matches = squashed.filterKeys { it.startsWith(squash(word)) }.values
+        found += when (matches.size) {
+            1 -> matches.single()
+            0 -> throw IllegalArgumentException("No card called \"$word\".")
+            else -> throw IllegalArgumentException("\"$word\" could be ${matches.joinToString(" or ")}.")
+        }
+        i += 1
+    }
+    return found.distinct()
+}
+
+private fun squash(name: String) = name.lowercase().filter { it.isLetter() }
+
+/**
+ * A kingdom of [size] cards: everything in [chosen], filled up with random cards from [pool].
+ * If [size] or more cards are chosen, they're all used, and [random] isn't touched: so with all
+ * the cards named, a seed replays exactly the same shuffles as a game created with `Random(seed)`.
+ */
+fun buildKingdom(chosen: List<CardDef>, pool: List<CardDef>, random: Random, size: Int = 10): List<CardDef> {
+    val missing = size - chosen.size
+    val fill = if (missing <= 0) emptyList() else (pool - chosen.toSet()).shuffled(random).take(missing)
+    return (chosen + fill).sortedWith(compareBy({ it.printedCost }, { it.name }))
+}

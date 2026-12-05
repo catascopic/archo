@@ -1,37 +1,11 @@
 package dominion.bots
 
-import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Treasure
-import dominion.cards.Cellar
 import dominion.cards.Copper
 import dominion.cards.Curse
-import dominion.cards.Duchy
 import dominion.cards.Estate
-import dominion.cards.Festival
-import dominion.cards.Gold
-import dominion.cards.Harbinger
-import dominion.cards.Laboratory
-import dominion.cards.Market
-import dominion.cards.Merchant
-import dominion.cards.Poacher
-import dominion.cards.Province
-import dominion.cards.Sentry
-import dominion.cards.Silver
-import dominion.cards.ThroneRoom
-import dominion.cards.Village
-import dominion.cards.GreatHall
-import dominion.cards.Lurker
-import dominion.cards.Mill
-import dominion.cards.MiningVillage
-import dominion.cards.Minion
-import dominion.cards.Pawn
-import dominion.cards.Scout
-import dominion.cards.SecretPassage
-import dominion.cards.ShantyTown
-import dominion.cards.Upgrade
-import dominion.cards.WishingWell
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Decider
@@ -41,27 +15,12 @@ import dominion.game.PlayerState
 import dominion.game.Purpose
 
 /**
- * A deliberately simple bot: "Big Money" buying with a couple of copies of each Action, and
- * crude rules of thumb for everything else. It makes legal, mostly sensible choices, which is
- * enough to play whole games while the engine is being built.
+ * A deliberately simple bot: crude rules of thumb for every choice, and [buyRules] for what to
+ * buy or gain. It makes legal, mostly sensible choices, which is enough to play whole games
+ * while the engine is being built. The default rules buy money plus up to two of each Action
+ * the deck has room for; [BigMoneyBot] uses the same bot with stricter rules.
  */
-class SimpleBot : Decider {
-    /** Actions the bot plays first because they give +Actions (or, for Throne Room, are usually worth it). */
-    private val nonTerminals = setOf(
-        Village, Festival, Market, Laboratory, Merchant, Cellar, Harbinger, Poacher, Sentry, ThroneRoom,
-        ShantyTown, MiningVillage, Lurker, Mill, Upgrade, SecretPassage, WishingWell, Pawn, Minion,
-        GreatHall, Scout,
-    )
-
-    /**
-     * Cards this bot plays badly, so it never buys or gains them by choice. (It still plays them
-     * if it ends up with one, from Masquerade say.) A smarter bot would need a shorter list.
-     */
-    private val avoids = setOf(
-        Lurker,      // it can't tell which option helps, so it trashes Supply cards for nothing
-        WishingWell, // it names Gold, whatever is likely to be on top
-    )
-
+class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
     override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
         val options = choice.options
         val preferred: List<CardInstance> = when (choice.purpose) {
@@ -140,27 +99,12 @@ class SimpleBot : Decider {
     }
 
     private fun playPriority(game: Game, card: CardDef): Int {
-        val givesActions = card in nonTerminals
+        val givesActions = card in NON_TERMINALS
         return (if (givesActions) 100 else 0) + game.costOf(card)
     }
 
-    private fun gainPriority(game: Game, player: PlayerState, card: CardDef): Int {
-        val provincesLeft = game.supply.pileNamed(Province.name)?.size ?: 0
-        val copiesOwned = game.cardsOf(player).count { it.def == card }
-        return when {
-            card in avoids -> 0
-            card == Province -> 100
-            card == Duchy && provincesLeft <= 4 -> 60
-            card == Gold -> 50
-            card == Estate && provincesLeft <= 2 -> 20
-            card is Action && game.costOf(card) >= 3 && copiesOwned < 2 -> 10 + game.costOf(card)
-            card == Silver -> 10
-            else -> 0
-        }
-    }
+    private fun gainPriority(game: Game, player: PlayerState, card: CardDef) = buyRules.priority(game, player, card)
 
-    private fun isJunk(game: Game, card: CardDef): Boolean {
-        val provincesLeft = game.supply.pileNamed(Province.name)?.size ?: 0
-        return card == Curse || card == Copper || (card == Estate && provincesLeft > 4)
-    }
+    private fun isJunk(game: Game, card: CardDef): Boolean =
+        card == Curse || card == Copper || (card == Estate && provincesLeft(game) > 4)
 }

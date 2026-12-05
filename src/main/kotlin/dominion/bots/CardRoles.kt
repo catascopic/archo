@@ -1,0 +1,58 @@
+package dominion.bots
+
+import dominion.card.Action
+import dominion.card.CardDef
+import dominion.cards.Cellar
+import dominion.cards.Festival
+import dominion.cards.GreatHall
+import dominion.cards.Harbinger
+import dominion.cards.Laboratory
+import dominion.cards.Lurker
+import dominion.cards.Market
+import dominion.cards.Merchant
+import dominion.cards.Mill
+import dominion.cards.MiningVillage
+import dominion.cards.Minion
+import dominion.cards.Pawn
+import dominion.cards.Poacher
+import dominion.cards.Scout
+import dominion.cards.SecretPassage
+import dominion.cards.Sentry
+import dominion.cards.ShantyTown
+import dominion.cards.ThroneRoom
+import dominion.cards.Upgrade
+import dominion.cards.Village
+import dominion.cards.WishingWell
+
+/** Actions the bots play first because they give +Actions (or, for Throne Room, are usually worth it). */
+internal val NON_TERMINALS: Set<CardDef> = setOf(
+    Village, Festival, Market, Laboratory, Merchant, Cellar, Harbinger, Poacher, Sentry, ThroneRoom,
+    ShantyTown, MiningVillage, Lurker, Mill, Upgrade, SecretPassage, WishingWell, Pawn, Minion,
+    GreatHall, Scout,
+)
+
+/** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
+internal val VILLAGES: Set<CardDef> = setOf(Village, Festival, ShantyTown, MiningVillage)
+
+/** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */
+internal enum class ActionRole {
+    /** Uses up the Action that played it: Smithy, Militia. */
+    TERMINAL,
+
+    /** Replaces the Action that played it: Laboratory, Market. */
+    CANTRIP,
+
+    /** Leaves more Actions than it used: Village. */
+    VILLAGE,
+}
+
+/**
+ * The role of [card], or null if it isn't an Action. Throne Room counts as terminal here: it
+ * needs another Action to play, so each one is another card competing for Actions.
+ */
+internal fun actionRole(card: CardDef): ActionRole? = when {
+    card !is Action -> null
+    card in VILLAGES -> ActionRole.VILLAGE
+    card in NON_TERMINALS && card != ThroneRoom -> ActionRole.CANTRIP
+    else -> ActionRole.TERMINAL
+}
