@@ -1,7 +1,6 @@
 package dominion.game
 
 import dominion.card.Action
-import dominion.card.AttackReaction
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Playable
@@ -173,23 +172,6 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
         discardAll(chooseCards("Discard down to $handSize cards in hand", hand, Purpose.DISCARD, excess, excess))
     }
 
-    /**
-     * Gives this player the chance to reveal Reactions (Moat, Diplomat) against [attack], which
-     * has just been played. Returns true if they end up unaffected.
-     */
-    internal suspend fun isUnaffectedBy(attack: Play): Boolean {
-        var unaffected = false
-        for (card in hand.filter { it.def is AttackReaction }) {
-            val reaction = card.def as AttackReaction
-            // `with(reaction) { … }` makes the reaction's member extensions callable on this scope.
-            val canReveal = card in hand && with(reaction) { this@PlayerScope.canReveal(attack) }
-            if (!canReveal || !yesNo("${attack.player} played ${attack.card.def}. Reveal ${card.def}?")) continue
-            reveal(card)
-            if (with(reaction) { this@PlayerScope.reactToAttack(attack) }) unaffected = true
-        }
-        return unaffected
-    }
-
     override fun toString() = player.name
 }
 
@@ -271,7 +253,7 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
             game.record(GameEvent.Played(player.id, card))
             // Reactions happen when an Attack is played, before it does anything. So Moat works
             // against Minion and Replace even though they only sometimes attack.
-            if (card.def.isType(CardType.ATTACK)) play.offerReactions()
+            if (card.def.isType(CardType.ATTACK)) game.respondTo(Occurrence.AttackPlayed(play))
             val instructions = instructionsFor(play)
             play.instructions()
             for (hook in afterPlayHooks.toList()) hook(play)
@@ -383,8 +365,11 @@ class Play internal constructor(
     /** Players who revealed a Reaction that makes them unaffected by this play. */
     private val unaffected = mutableSetOf<PlayerState>()
 
-    internal suspend fun offerReactions() {
-        for (other in others) if (other.isUnaffectedBy(this)) unaffected += other.player
+    /** True if [player] revealed something (Moat) that makes this Attack not affect them. */
+    fun isUnaffected(player: PlayerState): Boolean = player in unaffected
+
+    internal fun protect(player: PlayerState) {
+        unaffected += player
     }
 
     /**

@@ -36,6 +36,7 @@ import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Decider
 import dominion.game.Game
+import dominion.game.GameEvent
 import dominion.game.PlayerState
 import dominion.game.Purpose
 
@@ -52,6 +53,15 @@ class SimpleBot : Decider {
         GreatHall, Scout,
     )
 
+    /**
+     * Cards this bot plays badly, so it never buys or gains them by choice. (It still plays them
+     * if it ends up with one, from Masquerade say.) A smarter bot would need a shorter list.
+     */
+    private val avoids = setOf(
+        Lurker,      // it can't tell which option helps, so it trashes Supply cards for nothing
+        WishingWell, // it names Gold, whatever is likely to be on top
+    )
+
     override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
         val options = choice.options
         val preferred: List<CardInstance> = when (choice.purpose) {
@@ -66,6 +76,7 @@ class SimpleBot : Decider {
             Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { it.def.types.size }) // Courtier: more types, more choices
             Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
             Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
+            Purpose.REACT -> listOfNotNull(options.firstOrNull { it !in revealedSinceLastPlay(game, player) })
         }
         return fitToLimits(game, preferred, choice)
     }
@@ -78,10 +89,12 @@ class SimpleBot : Decider {
      */
     override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int {
         if (options == listOf("Yes", "No")) return if (prompt.startsWith("Trash")) 1 else 0
-        return options.indices.maxBy { optionScore(options[it]) } // the first of any ties
+        val needsActions = needsActions(game, player)
+        return options.indices.maxBy { optionScore(options[it], needsActions) } // the first of any ties
     }
 
-    private fun optionScore(option: String) = when {
+    private fun optionScore(option: String, needsActions: Boolean) = when {
+        "Action" in option && "+" in option && needsActions -> 6 // Pawn, Nobles: keep playing Actions
         "Gold" in option -> 5
         "+$" in option -> 4
         "Card" in option && "+" in option -> 3
@@ -89,6 +102,24 @@ class SimpleBot : Decider {
         "Buy" in option -> 1
         else -> 0
     }
+
+    /** True on the bot's own turn when it has no Actions left but still has Action cards to play. */
+    private fun needsActions(game: Game, player: PlayerState): Boolean {
+        val turn = game.currentTurn ?: return false
+        return turn.player == player && turn.actions == 0 && player.hand.any { it.def.isType(CardType.ACTION) }
+    }
+
+    /**
+     * The cards this player has revealed since the last card was played. Reacting to an Attack
+     * can go on as long as players like (Secret Chamber can be revealed again and again), so the
+     * bot reveals each Reaction once per Attack.
+     */
+    private fun revealedSinceLastPlay(game: Game, player: PlayerState): Set<CardInstance> =
+        game.events.asReversed()
+            .takeWhile { it !is GameEvent.Played }
+            .filterIsInstance<GameEvent.Revealed>()
+            .filter { it.player == player.id }
+            .flatMapTo(HashSet()) { it.cards }
 
     override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>) =
         cards.sortedByDescending { game.costOf(it.def) }
@@ -117,6 +148,7 @@ class SimpleBot : Decider {
         val provincesLeft = game.supply.pileNamed(Province.name)?.size ?: 0
         val copiesOwned = game.cardsOf(player).count { it.def == card }
         return when {
+            card in avoids -> 0
             card == Province -> 100
             card == Duchy && provincesLeft <= 4 -> 60
             card == Gold -> 50

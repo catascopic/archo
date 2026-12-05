@@ -12,6 +12,9 @@ enum class Purpose {
 
     /** Choosing a card someone else will gain (Swindler). */
     GIVE,
+
+    /** Choosing a Reaction to reveal (Moat, Diplomat), or none to stop reacting. */
+    REACT,
 }
 
 /** A request to pick between [min] and [max] of [options]. */

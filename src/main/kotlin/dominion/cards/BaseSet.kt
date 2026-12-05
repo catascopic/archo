@@ -168,6 +168,9 @@ object Moat : CardDef("Moat", 2), Action, AttackReaction {
         plusCards(2)
     }
 
+    /** Revealing Moat again once you're protected would change nothing, so it isn't offered. */
+    override fun PlayerScope.canReveal(attack: Play) = !attack.isUnaffected(player)
+
     override suspend fun PlayerScope.reactToAttack(attack: Play) = true
 }
 

@@ -1,6 +1,7 @@
-# Ideas and known gaps
+# Ideas
 
-Things we've decided are worth doing, but not yet.
+Things we've decided are worth doing, but not yet. Rules corner cases live in
+[CORNER_CASES.md](CORNER_CASES.md).
 
 ## Bot choices between options
 
@@ -50,18 +51,45 @@ if options are reordered.
    Secret Passage's depth, which card Courtier reveals. Strong Dominion simulators are mostly
    per-card rules like these.
 
+Meanwhile `SimpleBot.avoids` lists cards it plays badly and never buys (Lurker, Wishing Well).
+Each step above should let entries come off that list.
+
 **Later, maybe:** lookahead (copy the game, try each option, score the result). `Game` is the
 single root with no back-references, so copying it is feasible. Only worth it for a strong bot.
 
-## Rules gaps
+## Rules corner cases
 
-- **Reactions can be revealed once per Attack.** The rules arguably allow revealing Diplomat
-  again if your hand is still 5+ afterwards. Revisit when more Reactions arrive.
-- **`gain` should probably return a `Tracked` handle.** Replace puts the gained card on the deck
-  by its current position. Once on-gain triggers exist (Watchtower, Trader), the card may have
-  moved, and Stop-Moving says Replace should then leave it alone.
-- **Cost changes are clamped to $0 once, after all of them apply** (`Game.costOf`). Revisit if
-  anything ever raises costs after a reduction.
-- **Cost and value changes only last a turn** (`Turn.changeCostsThisTurn`). Effects that last
-  longer (Highway while in play, Envious until your next turn) need a modifier registry with
-  lifetimes.
+Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_CASES.md).
+
+## Trigger windows
+
+`Game.respondTo` (game/Triggers.kt) handles Attack reactions only. Next uses: when-gain,
+when-trash, when-discard, start of turn. Each is a new `Occurrence` case, and the compiler will
+point at the `when`s that need to handle it.
+
+The call stack is the stack of what's being resolved. If something needs to *ask* what's being
+resolved (the console showing "reacting to Bot's Militia", a card checking whether an Attack is
+underway), add a `game.resolving` stack that `respondTo` pushes and pops with try/finally.
+
+### Triggers that aren't Reactions
+
+A card that enters play *while an occurrence is still being resolved* can trigger on that same
+occurrence (Innovation + Livery; see CORNER_CASES.md, "Triggers").
+
+The window already re-checks what each player could do on every pass, so this mostly falls out.
+What's still needed:
+
+- **More sources of responses** than cards in hand: cards in play (Goons), abilities set up for
+  the turn (Merchant, Livery), and later Projects, States and so on.
+- **One-time triggers resolve at most once per occurrence.** A Livery's ability triggers once
+  per gain; a Reaction in hand can be used again. The window should remember which one-time
+  triggers it has already resolved.
+- **Mandatory triggers.** The window can't close while one is pending. If a player has several,
+  they choose the order.
+- **Facts about the occurrence are fixed when it happens.** Livery checks the gained card's cost
+  at the time of the gain, even if the cost changes before Livery resolves. But "when X, if Y"
+  checks Y when resolving.
+- **`Turn.afterEachPlay` should become an after-play occurrence.** Today it runs over a snapshot
+  of the hooks (`afterPlayHooks.toList()`), so a Merchant played while a Silver's after-play
+  abilities are resolving would miss that Silver. The rules say it shouldn't. Nothing in Base
+  or Intrigue can do that yet.

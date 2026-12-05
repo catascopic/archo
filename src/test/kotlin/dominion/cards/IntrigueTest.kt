@@ -70,7 +70,7 @@ class IntrigueTest {
     @Test
     fun `Moat is revealed when Minion is played, even if Minion doesn't attack`() {
         game.put(bob.hand, Moat)
-        bob.script.yes()
+        bob.script.pick(Moat)
         alice.script.option("+\$2")
 
         play(Minion)
@@ -99,8 +99,8 @@ class IntrigueTest {
     fun `Diplomat reacts from a hand of 5 by drawing 2 and discarding 3`() {
         game.put(bob.deck, Estate, Estate)
         game.put(bob.hand, Diplomat, Copper, Copper, Copper, Copper)
-        bob.script.yes()
-        bob.script.pick(Estate, Estate, Copper) // Diplomat's discard
+        bob.script.pick(Diplomat)
+        bob.script.pick(Estate, Estate, Copper) // Diplomat's discard; now 4 cards, so it isn't offered again
         bob.script.pick(Copper)                 // then Militia's, down to 3
 
         play(Militia)
@@ -400,9 +400,10 @@ class IntrigueTest {
     fun `Secret Chamber reacts by drawing 2 and putting 2 back`() {
         game.put(bob.deck, Gold, Gold)
         game.put(bob.hand, SecretChamber, Estate, Estate, Copper)
-        bob.script.yes()
+        bob.script.pick(SecretChamber)
         bob.script.pick(Estate, Estate)  // back onto the deck...
         bob.script.order(Estate, Estate) // ...in this order
+        bob.script.pickNothing()         // Secret Chamber could be revealed again; Bob is done
         bob.script.pick(Copper)          // Militia: down to 3 from 4
 
         play(Militia)
