@@ -21,28 +21,28 @@ import dominion.card.CardDef
  * watches. A `when` over a `Lifetime` must cover every case, as for an enum.
  */
 sealed interface Lifetime {
-    /** Until the end of the turn it was set up in, whoever's turn that is (Merchant, Bridge, Treasury). */
-    data object ThisTurn : Lifetime
+	/** Until the end of the turn it was set up in, whoever's turn that is (Merchant, Bridge, Treasury). */
+	data object ThisTurn : Lifetime
 
-    /**
-     * Until its owner's next turn starts, on anyone's turn (Lighthouse, Monkey, Corsair). It ends
-     * before anything else happens in that turn, so it doesn't cover it.
-     */
-    data object UntilNextTurn : Lifetime
+	/**
+	 * Until its owner's next turn starts, on anyone's turn (Lighthouse, Monkey, Corsair). It ends
+	 * before anything else happens in that turn, so it doesn't cover it.
+	 */
+	data object UntilNextTurn : Lifetime
 
-    /**
-     * While [card] stays where it is, across turns (Blockade: while the gained card is set
-     * aside). It doesn't end as its owner's turn starts, and it stops the moment the card moves,
-     * even mid-turn: Watchtower trashing the card Blockade gained ends it at once.
-     */
-    class WhileRemains(val card: Tracked) : Lifetime
+	/**
+	 * While [card] stays where it is, across turns (Blockade: while the gained card is set
+	 * aside). It doesn't end as its owner's turn starts, and it stops the moment the card moves,
+	 * even mid-turn: Watchtower trashing the card Blockade gained ends it at once.
+	 */
+	class WhileRemains(val card: Tracked) : Lifetime
 
-    /**
-     * No time limit. For an ability that happens once, at a moment still to come (Caravan's start
-     * of next turn, Outpost's extra turn), it lasts until it has happened. Later, abilities for
-     * the rest of the game (Champion) will have it too.
-     */
-    data object Unlimited : Lifetime
+	/**
+	 * No time limit. For an ability that happens once, at a moment still to come (Caravan's start
+	 * of next turn, Outpost's extra turn), it lasts until it has happened. Later, abilities for
+	 * the rest of the game (Champion) will have it too.
+	 */
+	data object Unlimited : Lifetime
 }
 
 /**
@@ -83,15 +83,15 @@ data object AttackProtection : Modifier
  * resolve: "you may" is a question inside what it does (Sailor).
  */
 sealed interface Triggered : Behavior {
-    /** Whether it ends as it resolves (Caravan's +1 Card next turn), rather than lasting (Monkey). */
-    val once: Boolean
+	/** Whether it ends as it resolves (Caravan's +1 Card next turn), rather than lasting (Monkey). */
+	val once: Boolean
 
-    /**
-     * What [resolver] must do because [occurrence] set off [ability] (the ability with this
-     * behavior), made with [Ability.response]; or null if it didn't. The resolver isn't always
-     * the owner: it's whoever does what the ability says (Corsair's victim trashes their Silver).
-     */
-    fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response?
+	/**
+	 * What [resolver] must do because [occurrence] set off [ability] (the ability with this
+	 * behavior), made with [Ability.response]; or null if it didn't. The resolver isn't always
+	 * the owner: it's whoever does what the ability says (Corsair's victim trashes their Silver).
+	 */
+	fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response?
 }
 
 /**
@@ -99,15 +99,15 @@ sealed interface Triggered : Behavior {
  * card in that turn, so bonuses work as usual. Once.
  */
 class AtStartOfTurn(private val effect: suspend Play.() -> Unit) : Triggered {
-    override val once = true
+	override val once = true
 
-    override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
-        if (occurrence !is Occurrence.TurnStarting || occurrence.player != ability.owner || resolver != ability.owner) return null
-        return ability.response(game) {
-            game.record(GameEvent.LaterAbilityResolved(ability.owner.id, ability.card))
-            ability.resolveAsPlay(game, effect)
-        }
-    }
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+		if (occurrence !is Occurrence.TurnStarting || occurrence.player != ability.owner || resolver != ability.owner) return null
+		return ability.response(game) {
+			game.record(GameEvent.LaterAbilityResolved(ability.owner.id, ability.card))
+			ability.resolveAsPlay(game, effect)
+		}
+	}
 }
 
 /**
@@ -115,12 +115,12 @@ class AtStartOfTurn(private val effect: suspend Play.() -> Unit) : Triggered {
  * with the same handle to it: so if the card has left play since, "this" can't be moved. Once.
  */
 class AtEndOfBuyPhase(private val effect: suspend Play.() -> Unit) : Triggered {
-    override val once = true
+	override val once = true
 
-    override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
-        if (occurrence !is Occurrence.BuyPhaseEnded || occurrence.player != ability.owner || resolver != ability.owner) return null
-        return ability.response(game) { ability.resolveAsPlay(game, effect) }
-    }
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+		if (occurrence !is Occurrence.BuyPhaseEnded || occurrence.player != ability.owner || resolver != ability.owner) return null
+		return ability.response(game) { ability.resolveAsPlay(game, effect) }
+	}
 }
 
 /**
@@ -129,15 +129,15 @@ class AtEndOfBuyPhase(private val effect: suspend Play.() -> Unit) : Triggered {
  * is an extra turn. Once.
  */
 class AfterTurn(private val taker: PlayerState, private val onlyIf: Game.(taker: PlayerState) -> Boolean) : Triggered {
-    override val once = true
+	override val once = true
 
-    override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
-        // The game ends at the end of a turn, and then nothing set up for between turns happens.
-        // So it doesn't trigger then, and checks again as it resolves: it may have triggered
-        // before another one's extra turn, and the game ended during that turn.
-        if (occurrence !is Occurrence.TurnEnded || resolver != ability.owner || game.isOver) return null
-        return ability.response(game) { if (!game.isOver && game.onlyIf(taker)) game.takeTurn(taker, extra = true) }
-    }
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+		// The game ends at the end of a turn, and then nothing set up for between turns happens.
+		// So it doesn't trigger then, and checks again as it resolves: it may have triggered
+		// before another one's extra turn, and the game ended during that turn.
+		if (occurrence !is Occurrence.TurnEnded || resolver != ability.owner || game.isOver) return null
+		return ability.response(game) { if (!game.isOver && game.onlyIf(taker)) game.takeTurn(taker, extra = true) }
+	}
 }
 
 /**
@@ -147,23 +147,23 @@ class AfterTurn(private val taker: PlayerState, private val onlyIf: Game.(taker:
  * gained to. See [OngoingScope.whenGains].
  */
 class WhenGains(
-    private val gainer: PlayerState,
-    private val onlyIf: PlayerScope.(gained: Tracked) -> Boolean,
-    private val doneBy: PlayerState,
-    private val movesGainedCard: Boolean,
-    private val effect: suspend TriggerScope.(gained: Tracked) -> Unit,
+	private val gainer: PlayerState,
+	private val onlyIf: PlayerScope.(gained: Tracked) -> Boolean,
+	private val doneBy: PlayerState,
+	private val movesGainedCard: Boolean,
+	private val effect: suspend TriggerScope.(gained: Tracked) -> Unit,
 ) : Triggered {
-    override val once = false
+	override val once = false
 
-    override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
-        if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
-        if (!PlayerScope(game, doneBy).onlyIf(occurrence.gained)) return null
-        val needs = if (movesGainedCard) listOf(occurrence.gained) else emptyList()
-        return ability.response(game, needs) {
-            game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
-            TriggerScope(game, doneBy, ability).effect(occurrence.gained)
-        }
-    }
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+		if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
+		if (!PlayerScope(game, doneBy).onlyIf(occurrence.gained)) return null
+		val needs = if (movesGainedCard) listOf(occurrence.gained) else emptyList()
+		return ability.response(game, needs) {
+			game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
+			TriggerScope(game, doneBy, ability).effect(occurrence.gained)
+		}
+	}
 }
 
 /**
@@ -172,21 +172,21 @@ class WhenGains(
  * doesn't pick out don't set the ability off at all. See [OngoingScope.afterPlays].
  */
 class AfterPlays(
-    private val playedBy: PlayerState,
-    private val onlyIf: Play.() -> Boolean,
-    private val effect: suspend Play.() -> Unit,
+	private val playedBy: PlayerState,
+	private val onlyIf: Play.() -> Boolean,
+	private val effect: suspend Play.() -> Unit,
 ) : Triggered {
-    override val once = false
+	override val once = false
 
-    override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
-        if (occurrence !is Occurrence.CardPlayed || resolver != playedBy) return null
-        val play = occurrence.play
-        if (play.player != playedBy || !play.onlyIf()) return null
-        return ability.response(game) {
-            game.record(GameEvent.OngoingAbilityResolved(playedBy.id, ability.card))
-            play.effect()
-        }
-    }
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+		if (occurrence !is Occurrence.CardPlayed || resolver != playedBy) return null
+		val play = occurrence.play
+		if (play.player != playedBy || !play.onlyIf()) return null
+		return ability.response(game) {
+			game.record(GameEvent.OngoingAbilityResolved(playedBy.id, ability.card))
+			play.effect()
+		}
+	}
 }
 
 /**
@@ -210,89 +210,89 @@ class AfterPlays(
  * players, numbers). Tests catch one that doesn't (`assertNothingPointsBack`).
  */
 class Ability internal constructor(
-    val owner: PlayerState,
-    /** Its card, as the play that set it up had it: a later play of it can only move it while it's still there. */
-    internal val source: Tracked,
-    val lifetime: Lifetime,
-    /** What it does while it lasts. */
-    internal val does: Behavior,
-    /**
-     * The number of the turn it was set up in ([TurnState.number]), the only one a
-     * [Lifetime.ThisTurn] ability works in. A number, not the turn itself, so nothing here holds
-     * the game's turns.
-     */
-    private val setUpIn: Int,
+	val owner: PlayerState,
+	/** Its card, as the play that set it up had it: a later play of it can only move it while it's still there. */
+	internal val source: Tracked,
+	val lifetime: Lifetime,
+	/** What it does while it lasts. */
+	internal val does: Behavior,
+	/**
+	 * The number of the turn it was set up in ([TurnState.number]), the only one a
+	 * [Lifetime.ThisTurn] ability works in. A number, not the turn itself, so nothing here holds
+	 * the game's turns.
+	 */
+	private val setUpIn: Int,
 ) {
-    /** The card that set this up. */
-    val card: CardInstance get() = source.card
+	/** The card that set this up. */
+	val card: CardInstance get() = source.card
 
-    /** Cards that must stay where they were for this to go on after the current turn. */
-    private val tiedTo = mutableListOf<Tracked>()
+	/** Cards that must stay where they were for this to go on after the current turn. */
+	private val tiedTo = mutableListOf<Tracked>()
 
-    /** Cards this keeps in play through Clean-up while it has a turn still to come. */
-    private val keeps = mutableListOf<Tracked>()
+	/** Cards this keeps in play through Clean-up while it has a turn still to come. */
+	private val keeps = mutableListOf<Tracked>()
 
-    /** See [keeps]. Read-only from outside: a `List` can't be changed through it. */
-    internal val keepsInPlay: List<Tracked> get() = keeps
+	/** See [keeps]. Read-only from outside: a `List` can't be changed through it. */
+	internal val keepsInPlay: List<Tracked> get() = keeps
 
-    init {
-        // `is` checks the type, and inside the `if` Kotlin knows lifetime is a WhileRemains, so
-        // `.card` needs no cast. This is called a smart cast.
-        if (lifetime is Lifetime.WhileRemains) tiedTo += lifetime.card
-    }
+	init {
+		// `is` checks the type, and inside the `if` Kotlin knows lifetime is a WhileRemains, so
+		// `.card` needs no cast. This is called a smart cast.
+		if (lifetime is Lifetime.WhileRemains) tiedTo += lifetime.card
+	}
 
-    /** Ties this to [handle]'s card as well: once that's lost track of, this ends with the turn. */
-    fun alsoRequire(handle: Tracked) {
-        tiedTo += handle
-    }
+	/** Ties this to [handle]'s card as well: once that's lost track of, this ends with the turn. */
+	fun alsoRequire(handle: Tracked) {
+		tiedTo += handle
+	}
 
-    /** Keeps [handle]'s card in play through Clean-up while this has a turn still to come. */
-    internal fun keepInPlay(handle: Tracked) {
-        keeps += handle
-    }
+	/** Keeps [handle]'s card in play through Clean-up while this has a turn still to come. */
+	internal fun keepInPlay(handle: Tracked) {
+		keeps += handle
+	}
 
-    /**
-     * Whether it works right now. A this-turn ability only works in the turn it was set up in,
-     * and one lasting while a card remains stops the moment that card (or its Duration) is lost
-     * track of. The others work until they're ended, so one whose Duration was lost track of
-     * still works for the rest of the turn.
-     */
-    internal fun isInEffect(game: Game): Boolean = when (lifetime) {
-        Lifetime.ThisTurn -> game.currentTurnNumber == setUpIn
-        is Lifetime.WhileRemains -> tiedTo.all(game::isTrackable)
-        Lifetime.UntilNextTurn, Lifetime.Unlimited -> true
-    }
+	/**
+	 * Whether it works right now. A this-turn ability only works in the turn it was set up in,
+	 * and one lasting while a card remains stops the moment that card (or its Duration) is lost
+	 * track of. The others work until they're ended, so one whose Duration was lost track of
+	 * still works for the rest of the turn.
+	 */
+	internal fun isInEffect(game: Game): Boolean = when (lifetime) {
+		Lifetime.ThisTurn -> game.currentTurnNumber == setUpIn
+		is Lifetime.WhileRemains -> tiedTo.all(game::isTrackable)
+		Lifetime.UntilNextTurn, Lifetime.Unlimited -> true
+	}
 
-    /** Whether it goes on after this turn: it isn't for this turn only, and nothing it's tied to has been lost track of. */
-    internal fun outlastsThisTurn(game: Game): Boolean = lifetime != Lifetime.ThisTurn && tiedTo.all(game::isTrackable)
+	/** Whether it goes on after this turn: it isn't for this turn only, and nothing it's tied to has been lost track of. */
+	internal fun outlastsThisTurn(game: Game): Boolean = lifetime != Lifetime.ThisTurn && tiedTo.all(game::isTrackable)
 
-    /**
-     * Whether resolving it before or after a copy's makes no difference: it goes on after
-     * resolving, or it keeps nothing in play. A Duration's own later ability does keep it there,
-     * so which of two resolves first decides which card stays (two Outposts).
-     */
-    internal val orderCantMatter: Boolean get() = (does as? Triggered)?.once != true || keeps.isEmpty()
+	/**
+	 * Whether resolving it before or after a copy's makes no difference: it goes on after
+	 * resolving, or it keeps nothing in play. A Duration's own later ability does keep it there,
+	 * so which of two resolves first decides which card stays (two Outposts).
+	 */
+	internal val orderCantMatter: Boolean get() = (does as? Triggered)?.once != true || keeps.isEmpty()
 
-    /** What [resolver] must do because [occurrence] set this off, or null if it didn't (or this isn't [Triggered]). */
-    internal fun responseTo(occurrence: Occurrence, resolver: PlayerState, game: Game): Response? =
-        (does as? Triggered)?.responseTo(this, occurrence, resolver, game)
+	/** What [resolver] must do because [occurrence] set this off, or null if it didn't (or this isn't [Triggered]). */
+	internal fun responseTo(occurrence: Occurrence, resolver: PlayerState, game: Game): Response? =
+		(does as? Triggered)?.responseTo(this, occurrence, resolver, game)
 
-    /**
-     * A response that does [resolve] for this ability, ending it first if it happens once. Ending
-     * it first means nothing it sets off can set it off again. See [Response.needs] for [needs].
-     */
-    internal fun response(game: Game, needs: List<Tracked> = emptyList(), resolve: suspend () -> Unit) =
-        Response(card, mandatory = true, needs = needs, ability = this) {
-            if ((does as? Triggered)?.once == true) game.abilities.remove(this)
-            resolve()
-        }
+	/**
+	 * A response that does [resolve] for this ability, ending it first if it happens once. Ending
+	 * it first means nothing it sets off can set it off again. See [Response.needs] for [needs].
+	 */
+	internal fun response(game: Game, needs: List<Tracked> = emptyList(), resolve: suspend () -> Unit) =
+		Response(card, mandatory = true, needs = needs, ability = this) {
+			if ((does as? Triggered)?.once == true) game.abilities.remove(this)
+			resolve()
+		}
 
-    /** Runs [effect] as a play of this ability's card, in its owner's turn. */
-    internal suspend fun resolveAsPlay(game: Game, effect: suspend Play.() -> Unit) {
-        val turn = game.currentTurn?.takeIf { it.player == owner } ?: error("$card's ability resolved outside $owner's turn")
-        // A value of a function type with a receiver is called like an extension function.
-        Play(turn, card, source).effect()
-    }
+	/** Runs [effect] as a play of this ability's card, in its owner's turn. */
+	internal suspend fun resolveAsPlay(game: Game, effect: suspend Play.() -> Unit) {
+		val turn = game.currentTurn?.takeIf { it.player == owner } ?: error("$card's ability resolved outside $owner's turn")
+		// A value of a function type with a receiver is called like an extension function.
+		Play(turn, card, source).effect()
+	}
 }
 
 /**
@@ -305,53 +305,53 @@ class Ability internal constructor(
  * where cards are is handed it. That includes the code inside each ability: see [Ability].
  */
 class Abilities internal constructor() {
-    private val all = mutableListOf<Ability>()
+	private val all = mutableListOf<Ability>()
 
-    internal fun add(ability: Ability) {
-        all += ability
-    }
+	internal fun add(ability: Ability) {
+		all += ability
+	}
 
-    /** Ends [ability] now: it happened once, or ended itself ("once this turn": Sailor). */
-    internal fun remove(ability: Ability) {
-        all.remove(ability)
-    }
+	/** Ends [ability] now: it happened once, or ended itself ("once this turn": Sailor). */
+	internal fun remove(ability: Ability) {
+		all.remove(ability)
+	}
 
-    /** Every ability working right now, oldest first. */
-    internal fun inEffect(game: Game): List<Ability> = all.filter { it.isInEffect(game) }
+	/** Every ability working right now, oldest first. */
+	internal fun inEffect(game: Game): List<Ability> = all.filter { it.isInEffect(game) }
 
-    /**
-     * Whether [ability] hasn't ended, working right now or not. An `operator fun contains` is
-     * what `ability in abilities` calls.
-     */
-    internal operator fun contains(ability: Ability): Boolean = ability in all
+	/**
+	 * Whether [ability] hasn't ended, working right now or not. An `operator fun contains` is
+	 * what `ability in abilities` calls.
+	 */
+	internal operator fun contains(ability: Ability): Boolean = ability in all
 
-    /** Whether there are none at all, working or not. */
-    internal fun isEmpty(): Boolean = all.isEmpty()
+	/** Whether there are none at all, working or not. */
+	internal fun isEmpty(): Boolean = all.isEmpty()
 
-    /** At the very start of [player]'s turn, before anything else: what they set up until then ends. */
-    internal fun endAtStartOfTurn(player: PlayerState) {
-        all.removeAll { it.owner == player && it.lifetime == Lifetime.UntilNextTurn }
-    }
+	/** At the very start of [player]'s turn, before anything else: what they set up until then ends. */
+	internal fun endAtStartOfTurn(player: PlayerState) {
+		all.removeAll { it.owner == player && it.lifetime == Lifetime.UntilNextTurn }
+	}
 
-    /**
-     * At the very end of a turn: what was for this turn ends, and so does whatever was tied to a
-     * card that's been lost track of. Everyone's, not just the turn player's.
-     */
-    internal fun endOfTurn(game: Game) {
-        all.removeAll { !it.outlastsThisTurn(game) }
-    }
+	/**
+	 * At the very end of a turn: what was for this turn ends, and so does whatever was tied to a
+	 * card that's been lost track of. Everyone's, not just the turn player's.
+	 */
+	internal fun endOfTurn(game: Game) {
+		all.removeAll { !it.outlastsThisTurn(game) }
+	}
 
-    /**
-     * The cards in [player]'s play area that stay there through Clean-up: those that abilities with
-     * a turn still to come keep there (Durations, and throne-rooms that played them). Only while
-     * the card is still where it was when it was played: one that left play and came back is a
-     * new play, and isn't kept by the old one's abilities.
-     */
-    internal fun keptInPlay(game: Game, player: PlayerState): Set<CardInstance> =
-        all.filter { it.outlastsThisTurn(game) }
-            .flatMap { it.keepsInPlay }
-            .filter { game.isTrackable(it) && it.zone === player.inPlay }
-            .mapTo(HashSet()) { it.card }
+	/**
+	 * The cards in [player]'s play area that stay there through Clean-up: those that abilities with
+	 * a turn still to come keep there (Durations, and throne-rooms that played them). Only while
+	 * the card is still where it was when it was played: one that left play and came back is a
+	 * new play, and isn't kept by the old one's abilities.
+	 */
+	internal fun keptInPlay(game: Game, player: PlayerState): Set<CardInstance> =
+		all.filter { it.outlastsThisTurn(game) }
+			.flatMap { it.keepsInPlay }
+			.filter { game.isTrackable(it) && it.zone === player.inPlay }
+			.mapTo(HashSet()) { it.card }
 }
 
 /**
@@ -362,7 +362,7 @@ class Abilities internal constructor() {
  * says to use it there: `modifiers<CostChange>()` checks for CostChange.
  */
 internal inline fun <reified T : Modifier> Game.modifiers(owner: PlayerState? = null): List<T> =
-    abilities.inEffect(this).filter { owner == null || it.owner == owner }.mapNotNull { it.does as? T }
+	abilities.inEffect(this).filter { owner == null || it.owner == owner }.mapNotNull { it.does as? T }
 
 /** Whether an ability makes [player] unaffected by other players' Attacks right now (Lighthouse). */
 internal fun Game.isProtectedFromAttacks(player: PlayerState): Boolean = modifiers<AttackProtection>(player).isNotEmpty()

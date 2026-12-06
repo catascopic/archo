@@ -44,120 +44,120 @@ Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
 
 /** The bots that can be named with --bot. */
 private enum class BotKind(val title: String, val make: () -> Decider) {
-    BIG("Big Money bot", ::BigMoneyBot),
-    SIMPLE("SimpleBot", { SimpleBot() });
+	BIG("Big Money bot", ::BigMoneyBot),
+	SIMPLE("SimpleBot", { SimpleBot() });
 
-    companion object {
-        fun named(word: String): BotKind = entries.firstOrNull { it.name.equals(word, ignoreCase = true) }
-            ?: throw IllegalArgumentException("No bot called \"$word\". Try big or simple.")
-    }
+	companion object {
+		fun named(word: String): BotKind = entries.firstOrNull { it.name.equals(word, ignoreCase = true) }
+			?: throw IllegalArgumentException("No bot called \"$word\". Try big or simple.")
+	}
 }
 
 /** What the command line asked for. [pool] is where random kingdom cards come from. */
 private class Options(
-    val demo: Boolean,
-    val help: Boolean,
-    val seed: Int?,
-    val cards: List<CardDef>,
-    val bots: List<BotKind>,
-    val pool: List<CardDef>,
+	val demo: Boolean,
+	val help: Boolean,
+	val seed: Int?,
+	val cards: List<CardDef>,
+	val bots: List<BotKind>,
+	val pool: List<CardDef>,
 )
 
 fun main(args: Array<String>) = runBlocking {
-    val options = try {
-        parseArgs(args)
-    } catch (e: IllegalArgumentException) {
-        println(e.message)
-        println(USAGE)
-        return@runBlocking // plain `return` would mean returning from main, which a lambda can't do
-    }
-    val seed = options.seed ?: Random.nextInt(1_000_000)
-    val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
-    when {
-        options.help -> println(USAGE)
-        options.demo -> {
-            // No --bot: Big Money against simple. One name: that bot in both seats.
-            val alice = options.bots.getOrElse(0) { BotKind.BIG }
-            val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.SIMPLE else alice }
-            watchBots(seed, buildKingdom(options.cards, options.pool, random), random, alice, bob)
-        }
-        else -> playAgainstBot(seed, buildKingdom(options.cards, options.pool, random), random, options.bots.firstOrNull() ?: BotKind.BIG)
-    }
+	val options = try {
+		parseArgs(args)
+	} catch (e: IllegalArgumentException) {
+		println(e.message)
+		println(USAGE)
+		return@runBlocking // plain `return` would mean returning from main, which a lambda can't do
+	}
+	val seed = options.seed ?: Random.nextInt(1_000_000)
+	val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
+	when {
+		options.help -> println(USAGE)
+		options.demo -> {
+			// No --bot: Big Money against simple. One name: that bot in both seats.
+			val alice = options.bots.getOrElse(0) { BotKind.BIG }
+			val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.SIMPLE else alice }
+			watchBots(seed, buildKingdom(options.cards, options.pool, random), random, alice, bob)
+		}
+		else -> playAgainstBot(seed, buildKingdom(options.cards, options.pool, random), random, options.bots.firstOrNull() ?: BotKind.BIG)
+	}
 }
 
 private fun parseArgs(args: Array<String>): Options {
-    var demo = false
-    var help = false
-    var seed: Int? = null
-    val cardWords = mutableListOf<String>()
-    val bots = mutableListOf<BotKind>()
-    var preview = false
-    var i = 0
-    while (i < args.size) {
-        when (val arg = args[i]) {
-            "demo" -> demo = true
-            "--help", "-h" -> help = true
-            "--preview" -> preview = true
-            "--seed" -> seed = args.getOrNull(++i)?.toIntOrNull() ?: throw IllegalArgumentException("--seed needs a number.")
-            // Everything up to the next --option is card names: PowerShell splits `witch,moat` into two arguments.
-            "--cards" -> while (i + 1 < args.size && !args[i + 1].startsWith("--")) cardWords += args[++i]
-            "--bot" -> {
-                val before = bots.size
-                while (i + 1 < args.size && !args[i + 1].startsWith("--")) bots += BotKind.named(args[++i])
-                if (bots.size == before) throw IllegalArgumentException("--bot needs a name: big or simple.")
-            }
-            else -> throw IllegalArgumentException("Unknown option \"$arg\".")
-        }
-        i += 1
-    }
-    val cards = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
-    val pool = if (preview) CURRENT_KINGDOM_CARDS + PREVIEW + PROSPERITY else CURRENT_KINGDOM_CARDS
-    return Options(demo, help, seed, cards, bots, pool)
+	var demo = false
+	var help = false
+	var seed: Int? = null
+	val cardWords = mutableListOf<String>()
+	val bots = mutableListOf<BotKind>()
+	var preview = false
+	var i = 0
+	while (i < args.size) {
+		when (val arg = args[i]) {
+			"demo" -> demo = true
+			"--help", "-h" -> help = true
+			"--preview" -> preview = true
+			"--seed" -> seed = args.getOrNull(++i)?.toIntOrNull() ?: throw IllegalArgumentException("--seed needs a number.")
+			// Everything up to the next --option is card names: PowerShell splits `witch,moat` into two arguments.
+			"--cards" -> while (i + 1 < args.size && !args[i + 1].startsWith("--")) cardWords += args[++i]
+			"--bot" -> {
+				val before = bots.size
+				while (i + 1 < args.size && !args[i + 1].startsWith("--")) bots += BotKind.named(args[++i])
+				if (bots.size == before) throw IllegalArgumentException("--bot needs a name: big or simple.")
+			}
+			else -> throw IllegalArgumentException("Unknown option \"$arg\".")
+		}
+		i += 1
+	}
+	val cards = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
+	val pool = if (preview) CURRENT_KINGDOM_CARDS + PREVIEW + PROSPERITY else CURRENT_KINGDOM_CARDS
+	return Options(demo, help, seed, cards, bots, pool)
 }
 
 private suspend fun playAgainstBot(seed: Int, kingdom: List<CardDef>, random: Random, bot: BotKind) {
-    val console = ConsoleDecider()
-    val game = Game(listOf(Seat("You", console), Seat("Bot", bot.make())), kingdom, random)
-    val you = game.players.first()
+	val console = ConsoleDecider()
+	val game = Game(listOf(Seat("You", console), Seat("Bot", bot.make())), kingdom, random)
+	val you = game.players.first()
 
-    println("Dominion: you against the ${bot.title} (seed $seed)")
-    println("Kingdom: " + kingdom.joinToString { "${it.name} \$${it.printedCost}" })
-    println("Commands you can type at any prompt: help, cards (what they do), supply, status, quit.")
+	println("Dominion: you against the ${bot.title} (seed $seed)")
+	println("Kingdom: " + kingdom.joinToString { "${it.name} \$${it.printedCost}" })
+	println("Commands you can type at any prompt: help, cards (what they do), supply, status, quit.")
 
-    try {
-        game.playToEnd()
-    } catch (e: QuitGame) {
-        println("\n${e.message}.")
-        return
-    }
-    console.catchUp(game, you)
-    printScores(game)
+	try {
+		game.playToEnd()
+	} catch (e: QuitGame) {
+		println("\n${e.message}.")
+		return
+	}
+	console.catchUp(game, you)
+	printScores(game)
 }
 
 /** Plays one game between two bots and prints what happened. */
 private suspend fun watchBots(seed: Int, kingdom: List<CardDef>, random: Random, alice: BotKind, bob: BotKind) {
-    println("Alice (${alice.title}) against Bob (${bob.title}), seed $seed")
-    println("Kingdom: " + kingdom.joinToString { "${it.name} \$${it.printedCost}" })
-    val game = Game(listOf(Seat("Alice", alice.make()), Seat("Bob", bob.make())), kingdom, random)
-    game.playToEnd()
-    val log = EventFormatter(game)
-    collapseRepeats(game.events.mapNotNull(log::describe)).forEach(::println)
-    printScores(game)
+	println("Alice (${alice.title}) against Bob (${bob.title}), seed $seed")
+	println("Kingdom: " + kingdom.joinToString { "${it.name} \$${it.printedCost}" })
+	val game = Game(listOf(Seat("Alice", alice.make()), Seat("Bob", bob.make())), kingdom, random)
+	game.playToEnd()
+	val log = EventFormatter(game)
+	collapseRepeats(game.events.mapNotNull(log::describe)).forEach(::println)
+	printScores(game)
 }
 
 private fun printScores(game: Game) {
-    println("\nGame over after ${game.turnNumber} turns.")
-    for (player in game.players) {
-        val cards = game.cardsOf(player)
-        println("  ${player.name}: ${game.score(player)} VP")
-        println("    ${cards.size} cards: ${grouped(game, cards)}")
-    }
-    waitForEnter()
+	println("\nGame over after ${game.turnNumber} turns.")
+	for (player in game.players) {
+		val cards = game.cardsOf(player)
+		println("  ${player.name}: ${game.score(player)} VP")
+		println("    ${cards.size} cards: ${grouped(game, cards)}")
+	}
+	waitForEnter()
 }
 
 /** Keeps the window open when the game was started by double-clicking the .bat file. */
 private fun waitForEnter() {
-    print("\nPress Enter to exit.")
-    System.out.flush()
-    readlnOrNull() // null if input has ended (piped input), which is fine: nothing to wait for
+	print("\nPress Enter to exit.")
+	System.out.flush()
+	readlnOrNull() // null if input has ended (piped input), which is fine: nothing to wait for
 }

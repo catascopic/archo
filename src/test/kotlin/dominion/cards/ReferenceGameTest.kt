@@ -19,16 +19,16 @@ import kotlin.test.assertEquals
  * To watch it: dominion demo --bot simple --seed 42 --cards cellar moat merchant village militia remodel smithy throne market witch
  */
 class ReferenceGameTest {
-    @Test
-    fun `the reference game ends the same way`() = runBlocking {
-        val game = Game(
-            listOf(Seat("Alice", SimpleBot()), Seat("Bob", SimpleBot())),
-            kingdom = listOf(Cellar, Moat, Merchant, Village, Militia, Remodel, Smithy, ThroneRoom, Market, Witch),
-            random = Random(42),
-        )
-        val scores = game.playToEnd().mapKeys { it.key.name }
+	@Test
+	fun `the reference game ends the same way`() = runBlocking {
+		val game = Game(
+			listOf(Seat("Alice", SimpleBot()), Seat("Bob", SimpleBot())),
+			kingdom = listOf(Cellar, Moat, Merchant, Village, Militia, Remodel, Smithy, ThroneRoom, Market, Witch),
+			random = Random(42),
+		)
+		val scores = game.playToEnd().mapKeys { it.key.name }
 
-        assertEquals(51, game.turnNumber)
-        assertEquals(mapOf("Alice" to 43, "Bob" to 25), scores)
-    }
+		assertEquals(51, game.turnNumber)
+		assertEquals(mapOf("Alice" to 43, "Bob" to 25), scores)
+	}
 }

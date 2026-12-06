@@ -11,19 +11,19 @@ import dominion.game.Tracked
 
 /** Dominion's card types, in the order they're printed on a card ("Action–Attack"). */
 enum class CardType(private val label: String) {
-    ACTION("Action"),
-    TREASURE("Treasure"),
-    RESERVE("Reserve"), // before Victory: Distant Lands is "Action–Reserve–Victory"
-    VICTORY("Victory"),
-    CURSE("Curse"),
-    ATTACK("Attack"),
-    DURATION("Duration"), // before Reaction: Pirate is "Action–Duration–Reaction"
-    REACTION("Reaction"),
+	ACTION("Action"),
+	TREASURE("Treasure"),
+	RESERVE("Reserve"), // before Victory: Distant Lands is "Action–Reserve–Victory"
+	VICTORY("Victory"),
+	CURSE("Curse"),
+	ATTACK("Attack"),
+	DURATION("Duration"), // before Reaction: Pirate is "Action–Duration–Reaction"
+	REACTION("Reaction"),
 
-    /** Plays other cards; can't play Commands itself, so it can't loop (Band of Misfits). Last: "Action–Duration–Command". */
-    COMMAND("Command");
+	/** Plays other cards; can't play Commands itself, so it can't loop (Band of Misfits). Last: "Action–Duration–Command". */
+	COMMAND("Command");
 
-    override fun toString() = label
+	override fun toString() = label
 }
 
 /**
@@ -39,54 +39,54 @@ enum class CardType(private val label: String) {
  * descriptive [extraTypes] (Attack, Curse, …), so the two can never disagree.
  */
 abstract class CardDef(
-    val name: String,
-    /**
-     * The cost printed on the card. Rules code should ask `game.costOf(card)` instead, which
-     * applies cost changes (Bridge, Highway, …); this is only its starting point.
-     */
-    val printedCost: Int,
-    vararg extraTypes: CardType,
+	val name: String,
+	/**
+	 * The cost printed on the card. Rules code should ask `game.costOf(card)` instead, which
+	 * applies cost changes (Bridge, Highway, …); this is only its starting point.
+	 */
+	val printedCost: Int,
+	vararg extraTypes: CardType,
 ) {
-    val types: Set<CardType> by lazy {
-        val found = buildSet {
-            if (this@CardDef is Action) add(CardType.ACTION)
-            if (this@CardDef is Treasure) add(CardType.TREASURE)
-            if (this@CardDef is Victory) add(CardType.VICTORY)
-            if (this@CardDef is AttackReaction || this@CardDef is GainReaction) add(CardType.REACTION)
-            addAll(extraTypes)
-        }
-        CardType.entries.filterTo(LinkedHashSet()) { it in found }
-    }
+	val types: Set<CardType> by lazy {
+		val found = buildSet {
+			if (this@CardDef is Action) add(CardType.ACTION)
+			if (this@CardDef is Treasure) add(CardType.TREASURE)
+			if (this@CardDef is Victory) add(CardType.VICTORY)
+			if (this@CardDef is AttackReaction || this@CardDef is GainReaction) add(CardType.REACTION)
+			addAll(extraTypes)
+		}
+		CardType.entries.filterTo(LinkedHashSet()) { it in found }
+	}
 
-    /**
-     * Whether this card has [type] as printed. In a game, ask the game instead
-     * (`game.isType(card, type)`, or `card.isTreasure` in card code): what's in the kingdom can
-     * add types (Charlatan makes Curses Treasures).
-     */
-    fun isType(type: CardType) = type in types
+	/**
+	 * Whether this card has [type] as printed. In a game, ask the game instead
+	 * (`game.isType(card, type)`, or `card.isTreasure` in card code): what's in the kingdom can
+	 * add types (Charlatan makes Curses Treasures).
+	 */
+	fun isType(type: CardType) = type in types
 
-    /**
-     * What this card changes for the whole game when it's in the kingdom ("In games using this":
-     * Charlatan). The game collects these when it's set up.
-     */
-    open val inGamesUsingThis: List<GameRule> get() = emptyList()
+	/**
+	 * What this card changes for the whole game when it's in the kingdom ("In games using this":
+	 * Charlatan). The game collects these when it's set up.
+	 */
+	open val inGamesUsingThis: List<GameRule> get() = emptyList()
 
-    /**
-     * What this card costs before anything else changes it: the printed cost, unless the card's
-     * own text changes it (Peddler: less in a Buy phase). Inside, `this` answers questions about
-     * the game. Rules code asks `game.costOf(card)`, which starts here, then applies the changes
-     * in effect (Bridge), then rounds up to 0.
-     */
-    open fun CardQueries.ownCost(): Int = printedCost
+	/**
+	 * What this card costs before anything else changes it: the printed cost, unless the card's
+	 * own text changes it (Peddler: less in a Buy phase). Inside, `this` answers questions about
+	 * the game. Rules code asks `game.costOf(card)`, which starts here, then applies the changes
+	 * in effect (Bridge), then rounds up to 0.
+	 */
+	open fun CardQueries.ownCost(): Int = printedCost
 
-    /**
-     * Whether the scope's player may buy this right now, cost aside (Grand Market: not with a
-     * Copper in play). Gaining it some other way is still allowed. Rules code asks
-     * `game.canBuy(player, card)`.
-     */
-    open fun PlayerScope.mayBuyThis(): Boolean = true
+	/**
+	 * Whether the scope's player may buy this right now, cost aside (Grand Market: not with a
+	 * Copper in play). Gaining it some other way is still allowed. Rules code asks
+	 * `game.canBuy(player, card)`.
+	 */
+	open fun PlayerScope.mayBuyThis(): Boolean = true
 
-    override fun toString() = name
+	override fun toString() = name
 }
 
 /**
@@ -95,51 +95,51 @@ abstract class CardDef(
  * (a Bane pile for Young Witch, Boons for Druid).
  */
 sealed interface GameRule {
-    /**
-     * [card] is also a Treasure that makes [coins] when played (Charlatan: Curses make $1). It
-     * keeps its other types and abilities; playing it just makes its $.
-     */
-    data class AlsoTreasure(val card: CardDef, val coins: Int) : GameRule
+	/**
+	 * [card] is also a Treasure that makes [coins] when played (Charlatan: Curses make $1). It
+	 * keeps its other types and abilities; playing it just makes its $.
+	 */
+	data class AlsoTreasure(val card: CardDef, val coins: Int) : GameRule
 }
 
 /** A card that does something when played: Actions and Treasures. */
 interface Playable {
-    /**
-     * What happens when this card is played. Inside, `this` is the [Play]: everything the card
-     * can do (`plusCards(3)`, `gain(Silver)`, `attack { … }`, …) is available without a prefix.
-     */
-    suspend fun Play.effect()
+	/**
+	 * What happens when this card is played. Inside, `this` is the [Play]: everything the card
+	 * can do (`plusCards(3)`, `gain(Silver)`, `attack { … }`, …) is available without a prefix.
+	 */
+	suspend fun Play.effect()
 }
 
 interface Action : Playable
 
 interface Treasure : Playable {
-    /**
-     * The $ value printed on the card. It's declared rather than written into [effect] so that
-     * other cards can change it (Envious: "Silver and Gold make $1 this turn"; Coppersmith).
-     */
-    val coinValue: Int
+	/**
+	 * The $ value printed on the card. It's declared rather than written into [effect] so that
+	 * other cards can change it (Envious: "Silver and Gold make $1 this turn"; Coppersmith).
+	 */
+	val coinValue: Int
 
-    /** What most Treasures do. Treasures with more to them (Bank, Venture) override this. */
-    override suspend fun Play.effect() {
-        produceCoins()
-    }
+	/** What most Treasures do. Treasures with more to them (Bank, Venture) override this. */
+	override suspend fun Play.effect() {
+		produceCoins()
+	}
 }
 
 /** Anything worth VP at the end of the game: Victory cards, but also Curses. */
 interface Scored {
-    /**
-     * The VP printed on the card, for cards worth a fixed amount (Estate: 1, Curse: -1). Cards
-     * whose worth depends on something else override [victoryPointValue] instead.
-     */
-    val victoryPointValue: Int get() = 0
+	/**
+	 * The VP printed on the card, for cards worth a fixed amount (Estate: 1, Curse: -1). Cards
+	 * whose worth depends on something else override [victoryPointValue] instead.
+	 */
+	val victoryPointValue: Int get() = 0
 
-    /**
-     * What [card], one copy of this card, is worth to the [ScoringScope.player] who has it. Inside,
-     * `this` is the scope: all that player's cards and where they are (Gardens counts them,
-     * Distant Lands checks where it is).
-     */
-    fun ScoringScope.victoryPoints(card: CardInstance): Int = victoryPointValue
+	/**
+	 * What [card], one copy of this card, is worth to the [ScoringScope.player] who has it. Inside,
+	 * `this` is the scope: all that player's cards and where they are (Gardens counts them,
+	 * Distant Lands checks where it is).
+	 */
+	fun ScoringScope.victoryPoints(card: CardInstance): Int = victoryPointValue
 }
 
 /** A card with the Victory type. */
@@ -171,29 +171,29 @@ interface Victory : Scored
  * compiler insists on.
  */
 interface Trigger {
-    /** Another player (or this one) has just played an Attack, which hasn't done anything yet. */
-    fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: CardInstance): Response? = null
+	/** Another player (or this one) has just played an Attack, which hasn't done anything yet. */
+	fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: CardInstance): Response? = null
 
-    /** Someone has just gained a card, which is where it was gained to. */
-    fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? = null
+	/** Someone has just gained a card, which is where it was gained to. */
+	fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? = null
 
-    /**
-     * Someone has just trashed a card (Fortress: "when you trash this"; Market Square: "when one
-     * of your cards is trashed"). If one effect trashed several, they're all in the trash by now.
-     */
-    fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: CardInstance): Response? = null
+	/**
+	 * Someone has just trashed a card (Fortress: "when you trash this"; Market Square: "when one
+	 * of your cards is trashed"). If one effect trashed several, they're all in the trash by now.
+	 */
+	fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: CardInstance): Response? = null
 
-    /**
-     * Someone has just discarded a card (Tunnel: "when you discard this"; Alchemist: "when you
-     * discard this from play"). If one effect discarded several, they're all discarded by now.
-     */
-    fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: CardInstance): Response? = null
+	/**
+	 * Someone has just discarded a card (Tunnel: "when you discard this"; Alchemist: "when you
+	 * discard this from play"). If one effect discarded several, they're all discarded by now.
+	 */
+	fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: CardInstance): Response? = null
 
-    /**
-     * A turn is starting. (Durations don't need this: what they set up is asked for separately.
-     * It's for cards that do something at the start of every turn while somewhere.)
-     */
-    fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: CardInstance): Response? = null
+	/**
+	 * A turn is starting. (Durations don't need this: what they set up is asked for separately.
+	 * It's for cards that do something at the start of every turn while somewhere.)
+	 */
+	fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: CardInstance): Response? = null
 }
 
 /**
@@ -201,21 +201,21 @@ interface Trigger {
  * a convenience: it writes [Trigger.onAttackPlayed] for you from [canReveal] and [reactToAttack].
  */
 interface AttackReaction : Trigger {
-    /** Whether this can be revealed right now. Diplomat needs a hand of 5 or more cards. */
-    fun PlayerScope.canReveal(attack: Play): Boolean = true
+	/** Whether this can be revealed right now. Diplomat needs a hand of 5 or more cards. */
+	fun PlayerScope.canReveal(attack: Play): Boolean = true
 
-    /** Called after the player reveals this card. Return true to be unaffected by [attack]. */
-    suspend fun PlayerScope.reactToAttack(attack: Play): Boolean
+	/** Called after the player reveals this card. Return true to be unaffected by [attack]. */
+	suspend fun PlayerScope.reactToAttack(attack: Play): Boolean
 
-    override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: CardInstance): Response? {
-        val attack = occurrence.attack
-        if (player == attack.player || card !in hand || !canReveal(attack)) return null
-        // A Reaction can be revealed again and again (Secret Chamber), so it isn't once only.
-        return Response(card, oncePerOccurrence = false) {
-            reveal(card)
-            if (reactToAttack(attack)) attack.protect(player)
-        }
-    }
+	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: CardInstance): Response? {
+		val attack = occurrence.attack
+		if (player == attack.player || card !in hand || !canReveal(attack)) return null
+		// A Reaction can be revealed again and again (Secret Chamber), so it isn't once only.
+		return Response(card, oncePerOccurrence = false) {
+			reveal(card)
+			if (reactToAttack(attack)) attack.protect(player)
+		}
+	}
 }
 
 /**
@@ -223,23 +223,23 @@ interface AttackReaction : Trigger {
  * [AttackReaction], for [Trigger.onCardGained]. Inside, `this` is the gaining player's scope.
  */
 interface GainReaction : Trigger {
-    /**
-     * Whether this can be revealed right now. By default, while the gained card is still where
-     * it was gained to: once something has moved it, revealing couldn't do anything.
-     */
-    fun PlayerScope.canReveal(gained: Tracked): Boolean = game.isTrackable(gained)
+	/**
+	 * Whether this can be revealed right now. By default, while the gained card is still where
+	 * it was gained to: once something has moved it, revealing couldn't do anything.
+	 */
+	fun PlayerScope.canReveal(gained: Tracked): Boolean = game.isTrackable(gained)
 
-    /** Called after the player reveals this card. */
-    suspend fun PlayerScope.reactToGain(gained: Tracked)
+	/** Called after the player reveals this card. */
+	suspend fun PlayerScope.reactToGain(gained: Tracked)
 
-    override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
-        // In hand when asked: so a Watchtower gained to the hand can react to its own gain.
-        if (player != occurrence.gainer || card !in hand || !canReveal(occurrence.gained)) return null
-        return Response(card, oncePerOccurrence = false) {
-            reveal(card)
-            reactToGain(occurrence.gained)
-        }
-    }
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
+		// In hand when asked: so a Watchtower gained to the hand can react to its own gain.
+		if (player != occurrence.gainer || card !in hand || !canReveal(occurrence.gained)) return null
+		return Response(card, oncePerOccurrence = false) {
+			reveal(card)
+			reactToGain(occurrence.gained)
+		}
+	}
 }
 
 /**
@@ -251,22 +251,22 @@ interface GainReaction : Trigger {
  * trashed it first), unless it moves the card itself ([movesThis]).
  */
 interface WhenGainThis : Trigger {
-    /**
-     * Whether the ability moves this card ("put it into your hand": Villa). Then once something
-     * else has moved it, the ability can't do anything, so it isn't offered. An interface can't
-     * hold a value, so this is a getter with a default; a card changes it with
-     * `override val movesThis = true`.
-     */
-    val movesThis: Boolean get() = false
+	/**
+	 * Whether the ability moves this card ("put it into your hand": Villa). Then once something
+	 * else has moved it, the ability can't do anything, so it isn't offered. An interface can't
+	 * hold a value, so this is a getter with a default; a card changes it with
+	 * `override val movesThis = true`.
+	 */
+	val movesThis: Boolean get() = false
 
-    /** The ability. Inside, `this` is the gaining player's scope, and [card] is this card. */
-    suspend fun PlayerScope.whenGainThis(card: Tracked)
+	/** The ability. Inside, `this` is the gaining player's scope, and [card] is this card. */
+	suspend fun PlayerScope.whenGainThis(card: Tracked)
 
-    override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
-        if (occurrence.gained.card != card || player != occurrence.gainer) return null
-        val gained = occurrence.gained
-        return Response(card, mandatory = true, needs = if (movesThis) listOf(gained) else emptyList()) {
-            whenGainThis(gained)
-        }
-    }
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
+		if (occurrence.gained.card != card || player != occurrence.gainer) return null
+		val gained = occurrence.gained
+		return Response(card, mandatory = true, needs = if (movesThis) listOf(gained) else emptyList()) {
+			whenGainThis(gained)
+		}
+	}
 }

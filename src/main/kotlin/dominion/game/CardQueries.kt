@@ -23,31 +23,31 @@ import dominion.card.CardType
  * Treasure.
  */
 interface CardQueries {
-    val game: Game
+	val game: Game
 
-    val CardInstance.isAction: Boolean get() = isType(CardType.ACTION)
-    val CardInstance.isTreasure: Boolean get() = isType(CardType.TREASURE)
-    val CardInstance.isVictory: Boolean get() = isType(CardType.VICTORY)
-    val CardInstance.isCurse: Boolean get() = isType(CardType.CURSE)
-    val CardInstance.isAttack: Boolean get() = isType(CardType.ATTACK)
-    val CardInstance.isDuration: Boolean get() = isType(CardType.DURATION)
-    val CardInstance.isReaction: Boolean get() = isType(CardType.REACTION)
-    val CardInstance.isCommand: Boolean get() = isType(CardType.COMMAND)
+	val CardInstance.isAction: Boolean get() = isType(CardType.ACTION)
+	val CardInstance.isTreasure: Boolean get() = isType(CardType.TREASURE)
+	val CardInstance.isVictory: Boolean get() = isType(CardType.VICTORY)
+	val CardInstance.isCurse: Boolean get() = isType(CardType.CURSE)
+	val CardInstance.isAttack: Boolean get() = isType(CardType.ATTACK)
+	val CardInstance.isDuration: Boolean get() = isType(CardType.DURATION)
+	val CardInstance.isReaction: Boolean get() = isType(CardType.REACTION)
+	val CardInstance.isCommand: Boolean get() = isType(CardType.COMMAND)
 
-    /** The one place a card in the game is asked its types: what the game says they are now. */
-    fun CardInstance.isType(type: CardType): Boolean = game.isType(this, type)
+	/** The one place a card in the game is asked its types: what the game says they are now. */
+	fun CardInstance.isType(type: CardType): Boolean = game.isType(this, type)
 
-    /** All its types in this game, for counting them (Courtier). */
-    val CardInstance.types: Set<CardType> get() = game.typesOf(this)
+	/** All its types in this game, for counting them (Courtier). */
+	val CardInstance.types: Set<CardType> get() = game.typesOf(this)
 
-    val CardDef.isAction: Boolean get() = game.isType(this, CardType.ACTION)
-    val CardDef.isTreasure: Boolean get() = game.isType(this, CardType.TREASURE)
-    val CardDef.isVictory: Boolean get() = game.isType(this, CardType.VICTORY)
-    val CardDef.isCurse: Boolean get() = game.isType(this, CardType.CURSE)
-    val CardDef.isAttack: Boolean get() = game.isType(this, CardType.ATTACK)
-    val CardDef.isDuration: Boolean get() = game.isType(this, CardType.DURATION)
-    val CardDef.isReaction: Boolean get() = game.isType(this, CardType.REACTION)
-    val CardDef.isCommand: Boolean get() = game.isType(this, CardType.COMMAND)
+	val CardDef.isAction: Boolean get() = game.isType(this, CardType.ACTION)
+	val CardDef.isTreasure: Boolean get() = game.isType(this, CardType.TREASURE)
+	val CardDef.isVictory: Boolean get() = game.isType(this, CardType.VICTORY)
+	val CardDef.isCurse: Boolean get() = game.isType(this, CardType.CURSE)
+	val CardDef.isAttack: Boolean get() = game.isType(this, CardType.ATTACK)
+	val CardDef.isDuration: Boolean get() = game.isType(this, CardType.DURATION)
+	val CardDef.isReaction: Boolean get() = game.isType(this, CardType.REACTION)
+	val CardDef.isCommand: Boolean get() = game.isType(this, CardType.COMMAND)
 }
 
 /** [CardQueries] with nothing else around them, for engine code that hands them on (a cost change). */

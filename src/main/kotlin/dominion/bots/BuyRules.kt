@@ -47,8 +47,8 @@ import dominion.game.PlayerState
  * only which card to buy or gain (and, for Masquerade, which card it minds losing least).
  */
 interface BuyRules {
-    /** How much [player] wants [card] right now: 0 or less means not at all, higher means more. */
-    fun priority(game: Game, player: PlayerState, card: CardDef): Int
+	/** How much [player] wants [card] right now: 0 or less means not at all, higher means more. */
+	fun priority(game: Game, player: PlayerState, card: CardDef): Int
 }
 
 internal fun provincesLeft(game: Game) = game.supply.pileNamed(Province.name)?.size ?: 0
@@ -61,7 +61,7 @@ internal fun provincesLeft(game: Game) = game.supply.pileNamed(Province.name)?.s
  * the deck makes $3 again.
  */
 internal fun needsCopper(game: Game, player: PlayerState): Boolean =
-    game.cardsOf(player).sumOf { game.baseCoinValueOf(it.def) ?: 0 } < MONEY_WITHOUT_COPPER
+	game.cardsOf(player).sumOf { game.baseCoinValueOf(it.def) ?: 0 } < MONEY_WITHOUT_COPPER
 
 /** See [needsCopper]. */
 internal const val MONEY_WITHOUT_COPPER = 3
@@ -71,68 +71,68 @@ internal const val MONEY_WITHOUT_COPPER = 3
  * room for (see [fitsDeck]).
  */
 object SimpleBuyRules : BuyRules {
-    /**
-     * Cards this bot plays badly, so it never buys or gains them by choice. (It still plays them
-     * if it ends up with one, from Masquerade say.) A smarter bot would need a shorter list.
-     */
-    private val avoids = setOf(
-        Lurker,      // it can't tell which option helps, so it trashes Supply cards for nothing
-        WishingWell, // it names Gold, whatever is likely to be on top
-        TreasureMap, // it only works with two in hand at once
-        Lookout,     // it must trash a card each time, and once the junk is gone it trashes Golds and Provinces
-    )
+	/**
+	 * Cards this bot plays badly, so it never buys or gains them by choice. (It still plays them
+	 * if it ends up with one, from Masquerade say.) A smarter bot would need a shorter list.
+	 */
+	private val avoids = setOf(
+		Lurker,      // it can't tell which option helps, so it trashes Supply cards for nothing
+		WishingWell, // it names Gold, whatever is likely to be on top
+		TreasureMap, // it only works with two in hand at once
+		Lookout,     // it must trash a card each time, and once the junk is gone it trashes Golds and Provinces
+	)
 
-    override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
-        val provincesLeft = provincesLeft(game)
-        val copiesOwned = game.cardsOf(player).count { it.def == card }
-        return when {
-            card in avoids -> 0
-            card == Province -> 100
-            card == Duchy && provincesLeft <= 4 -> 60
-            card == Bank -> 55 // only at $7, where it usually beats Gold in a deck of money
-            card == Gold -> 50
-            card == Estate && provincesLeft <= 2 -> 20
-            card == Mint && mintWouldTrashMoney(game, player) -> 0
-            game.isType(card, CardType.ACTION) && game.costOf(card) >= 3 && copiesOwned < 2 && fitsDeck(game, player, card) -> 10 + game.costOf(card)
-            card == Venture -> 12 // a Silver that finds another Treasure
-            card == RoyalSeal -> 11 // a Silver that can put good gains on the deck
-            card == Tiara || card == CrystalBall -> 11
-            card == Silver -> 10
-            card == Copper && needsCopper(game, player) -> 1
-            else -> 0
-        }
-    }
+	override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
+		val provincesLeft = provincesLeft(game)
+		val copiesOwned = game.cardsOf(player).count { it.def == card }
+		return when {
+			card in avoids -> 0
+			card == Province -> 100
+			card == Duchy && provincesLeft <= 4 -> 60
+			card == Bank -> 55 // only at $7, where it usually beats Gold in a deck of money
+			card == Gold -> 50
+			card == Estate && provincesLeft <= 2 -> 20
+			card == Mint && mintWouldTrashMoney(game, player) -> 0
+			game.isType(card, CardType.ACTION) && game.costOf(card) >= 3 && copiesOwned < 2 && fitsDeck(game, player, card) -> 10 + game.costOf(card)
+			card == Venture -> 12 // a Silver that finds another Treasure
+			card == RoyalSeal -> 11 // a Silver that can put good gains on the deck
+			card == Tiara || card == CrystalBall -> 11
+			card == Silver -> 10
+			card == Copper && needsCopper(game, player) -> 1
+			else -> 0
+		}
+	}
 
-    /**
-     * Whether gaining a Mint now would trash money worth keeping. It trashes the Treasures in
-     * play (not Durations), which is what you want only when they're all Coppers (or Curses,
-     * with Charlatan).
-     */
-    private fun mintWouldTrashMoney(game: Game, player: PlayerState): Boolean =
-        player.inPlay.any {
-            game.isType(it, CardType.TREASURE) && it.def != Copper && it.def != Curse && !game.isType(it, CardType.DURATION)
-        }
+	/**
+	 * Whether gaining a Mint now would trash money worth keeping. It trashes the Treasures in
+	 * play (not Durations), which is what you want only when they're all Coppers (or Curses,
+	 * with Charlatan).
+	 */
+	private fun mintWouldTrashMoney(game: Game, player: PlayerState): Boolean =
+		player.inPlay.any {
+			game.isType(it, CardType.TREASURE) && it.def != Copper && it.def != Curse && !game.isType(it, CardType.DURATION)
+		}
 
-    /**
-     * Whether the deck has room for another of this Action, so the bot doesn't keep drawing
-     * Actions it has no Actions left to play:
-     *  - cantrips (Laboratory) always fit;
-     *  - a terminal (Smithy) fits while there's one per 10 cards, counting the new one, plus one
-     *    per village;
-     *  - a village fits only while there are more terminals than villages to play them with.
-     */
-    private fun fitsDeck(game: Game, player: PlayerState, card: CardDef): Boolean {
-        val cards = game.cardsOf(player)
-        val roles = cards.mapNotNull { actionRole(it.def) }
-        val terminals = roles.count { it == ActionRole.TERMINAL }
-        val villages = roles.count { it == ActionRole.VILLAGE }
-        return when (actionRole(card)) {
-            ActionRole.CANTRIP -> true
-            ActionRole.TERMINAL -> terminals + 1 <= villages + (cards.size + 1) / 10
-            ActionRole.VILLAGE -> villages < terminals
-            null -> false
-        }
-    }
+	/**
+	 * Whether the deck has room for another of this Action, so the bot doesn't keep drawing
+	 * Actions it has no Actions left to play:
+	 *  - cantrips (Laboratory) always fit;
+	 *  - a terminal (Smithy) fits while there's one per 10 cards, counting the new one, plus one
+	 *    per village;
+	 *  - a village fits only while there are more terminals than villages to play them with.
+	 */
+	private fun fitsDeck(game: Game, player: PlayerState, card: CardDef): Boolean {
+		val cards = game.cardsOf(player)
+		val roles = cards.mapNotNull { actionRole(it.def) }
+		val terminals = roles.count { it == ActionRole.TERMINAL }
+		val villages = roles.count { it == ActionRole.VILLAGE }
+		return when (actionRole(card)) {
+			ActionRole.CANTRIP -> true
+			ActionRole.TERMINAL -> terminals + 1 <= villages + (cards.size + 1) / 10
+			ActionRole.VILLAGE -> villages < terminals
+			null -> false
+		}
+	}
 }
 
 /**
@@ -141,40 +141,40 @@ object SimpleBuyRules : BuyRules {
  * one, if it would keep Actions to at most [MAX_ACTION_PERCENT]% of the deck.
  */
 object BigMoneyBuyRules : BuyRules {
-    /** Best first. Terminal draw and attacks, mostly: one in a deck of treasure is played nearly every shuffle. */
-    private val whitelist = listOf(
-        Chapel, Wharf, Outpost,
-        Witch, Torturer, CouncilRoom, Bridge, Bandit,
-        SeaWitch, Corsair, MerchantShip, Pirate,
-        Library, Smithy, Militia, Cutpurse,
-        Mine, Courtyard, Courtier,
-    )
-    // Farm? Nobles?
-    // Replace? Trading Post?
+	/** Best first. Terminal draw and attacks, mostly: one in a deck of treasure is played nearly every shuffle. */
+	private val whitelist = listOf(
+		Chapel, Wharf, Outpost,
+		Witch, Torturer, CouncilRoom, Bridge, Bandit,
+		SeaWitch, Corsair, MerchantShip, Pirate,
+		Library, Smithy, Militia, Cutpurse,
+		Mine, Courtyard, Courtier,
+	)
+	// Farm? Nobles?
+	// Replace? Trading Post?
 
-    const val MAX_ACTION_PERCENT = 10
+	const val MAX_ACTION_PERCENT = 10
 
-    override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
-        val provincesLeft = provincesLeft(game)
-        return when {
-            card == Province -> 100
-            card == Duchy && provincesLeft <= 4 -> 60
-            card == Bank -> 55
-            card == Gold -> 50
-            card == Duchy && provincesLeft <= 5 -> 40
-            card == Estate && provincesLeft <= 2 -> 30
-            card in whitelist && roomForAnotherAction(game, player) -> 20 + (whitelist.size - whitelist.indexOf(card))
-            card == Venture -> 12
-            card == Silver -> 10
-            card == Copper && needsCopper(game, player) -> 1
-            else -> 0 // never Curse or anything else, nor Copper unless the deck has almost no money
-        }
-    }
+	override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
+		val provincesLeft = provincesLeft(game)
+		return when {
+			card == Province -> 100
+			card == Duchy && provincesLeft <= 4 -> 60
+			card == Bank -> 55
+			card == Gold -> 50
+			card == Duchy && provincesLeft <= 5 -> 40
+			card == Estate && provincesLeft <= 2 -> 30
+			card in whitelist && roomForAnotherAction(game, player) -> 20 + (whitelist.size - whitelist.indexOf(card))
+			card == Venture -> 12
+			card == Silver -> 10
+			card == Copper && needsCopper(game, player) -> 1
+			else -> 0 // never Curse or anything else, nor Copper unless the deck has almost no money
+		}
+	}
 
-    /** Counting the card about to be gained: so in the 10-card starting deck the first one is allowed (1 of 11). */
-    private fun roomForAnotherAction(game: Game, player: PlayerState): Boolean {
-        val cards = game.cardsOf(player)
-        val actions = cards.count { game.isType(it, CardType.ACTION) }
-        return (actions + 1) * 100 <= MAX_ACTION_PERCENT * (cards.size + 1)
-    }
+	/** Counting the card about to be gained: so in the 10-card starting deck the first one is allowed (1 of 11). */
+	private fun roomForAnotherAction(game: Game, player: PlayerState): Boolean {
+		val cards = game.cardsOf(player)
+		val actions = cards.count { game.isType(it, CardType.ACTION) }
+		return (actions + 1) * 100 <= MAX_ACTION_PERCENT * (cards.size + 1)
+	}
 }

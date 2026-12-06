@@ -47,11 +47,11 @@ import dominion.cards.WorkersVillage
 
 /** Actions the bots play first because they give +Actions (or, for Throne Room and King's Court, are usually worth it). */
 internal val NON_TERMINALS: Set<CardDef> = setOf(
-    Village, Festival, Market, Laboratory, Merchant, Cellar, Harbinger, Poacher, Sentry, ThroneRoom,
-    ShantyTown, MiningVillage, Lurker, Mill, Upgrade, SecretPassage, WishingWell, Pawn, Minion,
-    GreatHall, Scout, SnowyVillage, Spy, BorderVillage, Caravan, Haven,
-    Bazaar, FishingVillage, NativeVillage, Lighthouse, Lookout, PearlDiver, Sailor, SeaChart, TidePools, Treasury, Warehouse,
-    Peddler, GrandMarket, WorkersVillage, City, KingsCourt,
+	Village, Festival, Market, Laboratory, Merchant, Cellar, Harbinger, Poacher, Sentry, ThroneRoom,
+	ShantyTown, MiningVillage, Lurker, Mill, Upgrade, SecretPassage, WishingWell, Pawn, Minion,
+	GreatHall, Scout, SnowyVillage, Spy, BorderVillage, Caravan, Haven,
+	Bazaar, FishingVillage, NativeVillage, Lighthouse, Lookout, PearlDiver, Sailor, SeaChart, TidePools, Treasury, Warehouse,
+	Peddler, GrandMarket, WorkersVillage, City, KingsCourt,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
@@ -59,20 +59,20 @@ internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt)
 
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
 internal val VILLAGES: Set<CardDef> = setOf(
-    Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
-    WorkersVillage, City,
+	Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
+	WorkersVillage, City,
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */
 internal enum class ActionRole {
-    /** Uses up the Action that played it: Smithy, Militia. */
-    TERMINAL,
+	/** Uses up the Action that played it: Smithy, Militia. */
+	TERMINAL,
 
-    /** Replaces the Action that played it: Laboratory, Market. */
-    CANTRIP,
+	/** Replaces the Action that played it: Laboratory, Market. */
+	CANTRIP,
 
-    /** Leaves more Actions than it used: Village. */
-    VILLAGE,
+	/** Leaves more Actions than it used: Village. */
+	VILLAGE,
 }
 
 /**
@@ -80,8 +80,8 @@ internal enum class ActionRole {
  * needs another Action to play, so each one is another card competing for Actions.
  */
 internal fun actionRole(card: CardDef): ActionRole? = when {
-    card !is Action -> null
-    card in VILLAGES -> ActionRole.VILLAGE
-    card in NON_TERMINALS && card !in THRONE_ROOMS -> ActionRole.CANTRIP
-    else -> ActionRole.TERMINAL
+	card !is Action -> null
+	card in VILLAGES -> ActionRole.VILLAGE
+	card in NON_TERMINALS && card !in THRONE_ROOMS -> ActionRole.CANTRIP
+	else -> ActionRole.TERMINAL
 }

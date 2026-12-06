@@ -12,23 +12,23 @@ import dominion.card.Scored
  * "in your deck" for scoring, wherever it is: [cards] includes mats and set-aside cards.
  */
 class ScoringScope internal constructor(val game: Game, val player: PlayerState) {
-    /** Every card [player] has, wherever it is. */
-    val cards: List<CardInstance> = game.cardsOf(player)
+	/** Every card [player] has, wherever it is. */
+	val cards: List<CardInstance> = game.cardsOf(player)
 
-    /** How many copies of each card: the multiset view of [cards]. */
-    private val counts: Map<CardDef, Int> = cards.groupingBy { it.def }.eachCount()
+	/** How many copies of each card: the multiset view of [cards]. */
+	private val counts: Map<CardDef, Int> = cards.groupingBy { it.def }.eachCount()
 
-    /** How many copies of [def] [player] has (Duke counts Duchies). */
-    fun count(def: CardDef): Int = counts[def] ?: 0
+	/** How many copies of [def] [player] has (Duke counts Duchies). */
+	fun count(def: CardDef): Int = counts[def] ?: 0
 
-    val tavernMat: Zone get() = player.tavernMat
+	val tavernMat: Zone get() = player.tavernMat
 
-    /** Where [card] is at the end of the game. */
-    fun zoneOf(card: CardInstance): Zone? = game.zoneOf(card)
+	/** Where [card] is at the end of the game. */
+	fun zoneOf(card: CardInstance): Zone? = game.zoneOf(card)
 
-    /** [player]'s total: the VP of every Scored card they have. */
-    internal fun total(): Int = cards.sumOf { card ->
-        val scored = card.def as? Scored ?: return@sumOf 0
-        with(scored) { victoryPoints(card) } // victoryPoints is an extension on ScoringScope, which `this` is
-    }
+	/** [player]'s total: the VP of every Scored card they have. */
+	internal fun total(): Int = cards.sumOf { card ->
+		val scored = card.def as? Scored ?: return@sumOf 0
+		with(scored) { victoryPoints(card) } // victoryPoints is an extension on ScoringScope, which `this` is
+	}
 }

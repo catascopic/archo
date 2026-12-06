@@ -25,106 +25,106 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class BigMoneyBotTest {
-    private val game = Game(
-        listOf(Seat("A", BigMoneyBot()), Seat("B", BigMoneyBot())),
-        kingdom = listOf(Smithy, Witch, Village, Market),
-        random = Random(0),
-    )
-    private val bot = game.players[0]
+	private val game = Game(
+		listOf(Seat("A", BigMoneyBot()), Seat("B", BigMoneyBot())),
+		kingdom = listOf(Smithy, Witch, Village, Market),
+		random = Random(0),
+	)
+	private val bot = game.players[0]
 
-    /** What the bot buys when it could afford any of [cards]. */
-    private fun buys(vararg cards: CardDef): CardDef? = runBlocking {
-        val options = cards.map { game.supply.pileFor(it)!!.top!! }
-        BigMoneyBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).singleOrNull()?.def
-    }
+	/** What the bot buys when it could afford any of [cards]. */
+	private fun buys(vararg cards: CardDef): CardDef? = runBlocking {
+		val options = cards.map { game.supply.pileFor(it)!!.top!! }
+		BigMoneyBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).singleOrNull()?.def
+	}
 
-    private fun leaveProvinces(count: Int) {
-        val pile = game.supply.pileNamed(Province.name)!!
-        while (pile.size > count) game.trash(pile.top!!)
-    }
+	private fun leaveProvinces(count: Int) {
+		val pile = game.supply.pileNamed(Province.name)!!
+		while (pile.size > count) game.trash(pile.top!!)
+	}
 
-    @Test
-    fun `Silver when Gold is out of reach, and never Copper`() {
-        assertEquals(Silver, buys(Copper, Silver, Village, Market))
-        assertEquals(null, buys(Copper))
-    }
+	@Test
+	fun `Silver when Gold is out of reach, and never Copper`() {
+		assertEquals(Silver, buys(Copper, Silver, Village, Market))
+		assertEquals(null, buys(Copper))
+	}
 
-    @Test
-    fun `Gold beats any Action, Province beats Gold`() {
-        assertEquals(Gold, buys(Silver, Witch, Gold))
-        assertEquals(Province, buys(Gold, Province))
-    }
+	@Test
+	fun `Gold beats any Action, Province beats Gold`() {
+		assertEquals(Gold, buys(Silver, Witch, Gold))
+		assertEquals(Province, buys(Gold, Province))
+	}
 
-    @Test
-    fun `one listed Action in the starting deck, best first`() {
-        assertEquals(Witch, buys(Silver, Smithy, Witch))
-        assertEquals(Smithy, buys(Silver, Smithy, Village), "Village isn't on the list")
-    }
+	@Test
+	fun `one listed Action in the starting deck, best first`() {
+		assertEquals(Witch, buys(Silver, Smithy, Witch))
+		assertEquals(Smithy, buys(Silver, Smithy, Village), "Village isn't on the list")
+	}
 
-    @Test
-    fun `a second Action has to wait until it would be 10 percent of the deck`() {
-        game.put(bot.discard, Smithy)
-        assertEquals(Silver, buys(Silver, Smithy), "2 Actions in 12 cards is too many")
-        game.put(bot.discard, *Array(7) { Silver })
-        assertEquals(Silver, buys(Silver, Smithy), "2 Actions in 19 cards is still too many")
-        game.put(bot.discard, Silver)
-        assertEquals(Smithy, buys(Silver, Smithy), "2 in 20 is 10%")
-    }
+	@Test
+	fun `a second Action has to wait until it would be 10 percent of the deck`() {
+		game.put(bot.discard, Smithy)
+		assertEquals(Silver, buys(Silver, Smithy), "2 Actions in 12 cards is too many")
+		game.put(bot.discard, *Array(7) { Silver })
+		assertEquals(Silver, buys(Silver, Smithy), "2 Actions in 19 cards is still too many")
+		game.put(bot.discard, Silver)
+		assertEquals(Smithy, buys(Silver, Smithy), "2 in 20 is 10%")
+	}
 
-    @Test
-    fun `Victory cards as the Provinces run out`() {
-        leaveProvinces(5)
-        assertEquals(Duchy, buys(Silver, Duchy, Smithy))
-        assertEquals(Gold, buys(Gold, Duchy))
-        leaveProvinces(4)
-        assertEquals(Duchy, buys(Gold, Duchy))
-        leaveProvinces(2)
-        assertEquals(Estate, buys(Silver, Estate))
-    }
+	@Test
+	fun `Victory cards as the Provinces run out`() {
+		leaveProvinces(5)
+		assertEquals(Duchy, buys(Silver, Duchy, Smithy))
+		assertEquals(Gold, buys(Gold, Duchy))
+		leaveProvinces(4)
+		assertEquals(Duchy, buys(Gold, Duchy))
+		leaveProvinces(2)
+		assertEquals(Estate, buys(Silver, Estate))
+	}
 
-    @Test
-    fun `SimpleBot still uses its own rules`() = runBlocking {
-        val options = listOf(Silver, Smithy).map { game.supply.pileFor(it)!!.top!! }
-        val bought = SimpleBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1))
-        assertEquals(listOf(Smithy), bought.map { it.def })
-    }
+	@Test
+	fun `SimpleBot still uses its own rules`() = runBlocking {
+		val options = listOf(Silver, Smithy).map { game.supply.pileFor(it)!!.top!! }
+		val bought = SimpleBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1))
+		assertEquals(listOf(Smithy), bought.map { it.def })
+	}
 }
 
 class SimpleBuyRulesTest {
-    private val game = Game(
-        listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())),
-        kingdom = listOf(Smithy, Witch, Village, Market),
-        random = Random(0),
-    )
-    private val bot = game.players[0]
+	private val game = Game(
+		listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())),
+		kingdom = listOf(Smithy, Witch, Village, Market),
+		random = Random(0),
+	)
+	private val bot = game.players[0]
 
-    private fun buys(vararg cards: CardDef): CardDef? = runBlocking {
-        val options = cards.map { game.supply.pileFor(it)!!.top!! }
-        SimpleBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).singleOrNull()?.def
-    }
+	private fun buys(vararg cards: CardDef): CardDef? = runBlocking {
+		val options = cards.map { game.supply.pileFor(it)!!.top!! }
+		SimpleBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).singleOrNull()?.def
+	}
 
-    @Test
-    fun `a village only once there's a terminal for it to play`() {
-        assertEquals(Silver, buys(Silver, Village))
-        game.put(bot.discard, Smithy)
-        assertEquals(Village, buys(Silver, Village))
-    }
+	@Test
+	fun `a village only once there's a terminal for it to play`() {
+		assertEquals(Silver, buys(Silver, Village))
+		game.put(bot.discard, Smithy)
+		assertEquals(Village, buys(Silver, Village))
+	}
 
-    @Test
-    fun `a second terminal needs a village or a bigger deck`() {
-        game.put(bot.discard, Smithy)
-        assertEquals(Silver, buys(Silver, Witch))
-        game.put(bot.discard, Village)
-        assertEquals(Witch, buys(Silver, Witch))
-    }
+	@Test
+	fun `a second terminal needs a village or a bigger deck`() {
+		game.put(bot.discard, Smithy)
+		assertEquals(Silver, buys(Silver, Witch))
+		game.put(bot.discard, Village)
+		assertEquals(Witch, buys(Silver, Witch))
+	}
 
-    @Test
-    fun `cantrips always fit, two of each`() {
-        game.put(bot.discard, Smithy, Market)
-        assertEquals(Market, buys(Silver, Market))
-        game.put(bot.discard, Market)
-        assertEquals(Silver, buys(Silver, Market))
-    }
+	@Test
+	fun `cantrips always fit, two of each`() {
+		game.put(bot.discard, Smithy, Market)
+		assertEquals(Market, buys(Silver, Market))
+		game.put(bot.discard, Market)
+		assertEquals(Silver, buys(Silver, Market))
+	}
 }
 
 /**
@@ -132,27 +132,27 @@ class SimpleBuyRulesTest {
  * go first. The bots don't use randomness, so this always gives the same result.
  */
 class BotComparisonTest {
-    private fun play(seed: Int, first: Pair<String, Decider>, second: Pair<String, Decider>): String? = runBlocking {
-        val random = Random(seed)
-        val kingdom = CURRENT_KINGDOM_CARDS.shuffled(random).take(10)
-        val game = Game(listOf(Seat(first.first, first.second), Seat(second.first, second.second)), kingdom, random)
-        val scores = game.playToEnd(turnLimit = 300).mapKeys { it.key.name }
-        val best = scores.values.max()
-        scores.filterValues { it == best }.keys.singleOrNull() // null for a tie
-    }
+	private fun play(seed: Int, first: Pair<String, Decider>, second: Pair<String, Decider>): String? = runBlocking {
+		val random = Random(seed)
+		val kingdom = CURRENT_KINGDOM_CARDS.shuffled(random).take(10)
+		val game = Game(listOf(Seat(first.first, first.second), Seat(second.first, second.second)), kingdom, random)
+		val scores = game.playToEnd(turnLimit = 300).mapKeys { it.key.name }
+		val best = scores.values.max()
+		scores.filterValues { it == best }.keys.singleOrNull() // null for a tie
+	}
 
-    @Test
-    fun `Big Money beats SimpleBot most of the time`() {
-        val games = 100
-        val winners = (1..games / 2).flatMap { seed ->
-            listOf(
-                play(seed, "big" to BigMoneyBot(), "simple" to SimpleBot()),
-                play(seed, "simple" to SimpleBot(), "big" to BigMoneyBot()),
-            )
-        }
-        val big = winners.count { it == "big" }
-        val simple = winners.count { it == "simple" }
-        println("Big Money won $big, SimpleBot won $simple, ${games - big - simple} ties")
-        assertTrue(big > simple, "Big Money won $big, SimpleBot won $simple")
-    }
+	@Test
+	fun `Big Money beats SimpleBot most of the time`() {
+		val games = 100
+		val winners = (1..games / 2).flatMap { seed ->
+			listOf(
+				play(seed, "big" to BigMoneyBot(), "simple" to SimpleBot()),
+				play(seed, "simple" to SimpleBot(), "big" to BigMoneyBot()),
+			)
+		}
+		val big = winners.count { it == "big" }
+		val simple = winners.count { it == "simple" }
+		println("Big Money won $big, SimpleBot won $simple, ${games - big - simple} ties")
+		assertTrue(big > simple, "Big Money won $big, SimpleBot won $simple")
+	}
 }

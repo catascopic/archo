@@ -9,11 +9,11 @@ import dominion.card.CardDef
  * Where a card is, and whether effects can still find it, is kept by [Game], not here.
  */
 class CardInstance internal constructor(
-    /** Unique within a game; stable for logs and clients. */
-    val id: Int,
-    val def: CardDef,
+	/** Unique within a game; stable for logs and clients. */
+	val id: Int,
+	val def: CardDef,
 ) {
-    override fun toString() = "${def.name}#$id"
+	override fun toString() = "${def.name}#$id"
 }
 
 /**
@@ -29,10 +29,10 @@ class Position internal constructor(val zone: Zone)
  * if the card hasn't lost track since. This is Dominion's Stop-Moving rule.
  */
 class Tracked internal constructor(
-    val card: CardInstance,
-    internal val position: Position,
+	val card: CardInstance,
+	internal val position: Position,
 ) {
-    val zone: Zone get() = position.zone
+	val zone: Zone get() = position.zone
 
-    override fun toString() = "$card in $zone"
+	override fun toString() = "$card in $zone"
 }

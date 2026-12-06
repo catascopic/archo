@@ -7,63 +7,63 @@ import dominion.card.CardDef
  * so they don't have to parse English to know whether picking a card is good or bad for them.
  */
 enum class Purpose {
-    PLAY, BUY, GAIN, TRASH, DISCARD, TOP_DECK, REVEAL,
+	PLAY, BUY, GAIN, TRASH, DISCARD, TOP_DECK, REVEAL,
 
-    /** Giving a card to another player (Masquerade). */
-    PASS,
+	/** Giving a card to another player (Masquerade). */
+	PASS,
 
-    /** Choosing a card someone else will gain (Swindler). */
-    GIVE,
+	/** Choosing a card someone else will gain (Swindler). */
+	GIVE,
 
-    /** Choosing a Reaction to reveal (Moat, Diplomat), or none to stop reacting. */
-    REACT,
+	/** Choosing a Reaction to reveal (Moat, Diplomat), or none to stop reacting. */
+	REACT,
 
-    /** Setting a card aside to get it back later (Haven: into your hand next turn). Best is one that's no use now. */
-    SET_ASIDE,
+	/** Setting a card aside to get it back later (Haven: into your hand next turn). Best is one that's no use now. */
+	SET_ASIDE,
 
-    /**
-     * Putting a card where it stays for the rest of the game, still yours but out of your deck
-     * (Island). Best is a Victory card: it keeps its VP and stops taking up room in your hand.
-     */
-    REMOVE_FROM_DECK,
+	/**
+	 * Putting a card where it stays for the rest of the game, still yours but out of your deck
+	 * (Island). Best is a Victory card: it keeps its VP and stops taking up room in your hand.
+	 */
+	REMOVE_FROM_DECK,
 
-    /**
-     * Returning a card from your hand to the Supply (Ambassador): it leaves your deck, and
-     * others may gain copies. Best is junk.
-     */
-    RETURN_TO_SUPPLY,
+	/**
+	 * Returning a card from your hand to the Supply (Ambassador): it leaves your deck, and
+	 * others may gain copies. Best is junk.
+	 */
+	RETURN_TO_SUPPLY,
 
-    /** Trashing another player's card (Pirate Ship). Best is their most valuable. */
-    TRASH_FOR_OPPONENT,
+	/** Trashing another player's card (Pirate Ship). Best is their most valuable. */
+	TRASH_FOR_OPPONENT,
 
-    /** Discarding another player's card (Spy), or choosing none to leave it. Best is a good one. */
-    DISCARD_FOR_OPPONENT,
+	/** Discarding another player's card (Spy), or choosing none to leave it. Best is a good one. */
+	DISCARD_FOR_OPPONENT,
 }
 
 /** A request to pick between [min] and [max] of [options]. */
 data class CardChoice(
-    val prompt: String,
-    val purpose: Purpose,
-    val options: List<CardInstance>,
-    val min: Int,
-    val max: Int,
-    /**
-     * The card the choice is about, if it isn't one of the options: the gained card a Watchtower
-     * would move. Lets a bot judge the choice without reading the prompt.
-     */
-    val subject: CardInstance? = null,
-    /**
-     * What follows choosing a card, for a choice whose card is then replaced by a gain (Remodel:
-     * trash a card, gain one costing up to $2 more). The purpose still says what happens to the
-     * chosen card; this says what it turns into, so a bot can value the trade.
-     */
-    val thenGain: ThenGain? = null,
-    /**
-     * Whether choosing nothing is also allowed, although [min] is above 0: "you may discard 2
-     * cards" is 0 or 2, which a range can't say (Mill). Only set when it matters, so it implies
-     * `min > 0`; a choice with `min == 0` already allows nothing.
-     */
-    val optional: Boolean = false,
+	val prompt: String,
+	val purpose: Purpose,
+	val options: List<CardInstance>,
+	val min: Int,
+	val max: Int,
+	/**
+	 * The card the choice is about, if it isn't one of the options: the gained card a Watchtower
+	 * would move. Lets a bot judge the choice without reading the prompt.
+	 */
+	val subject: CardInstance? = null,
+	/**
+	 * What follows choosing a card, for a choice whose card is then replaced by a gain (Remodel:
+	 * trash a card, gain one costing up to $2 more). The purpose still says what happens to the
+	 * chosen card; this says what it turns into, so a bot can value the trade.
+	 */
+	val thenGain: ThenGain? = null,
+	/**
+	 * Whether choosing nothing is also allowed, although [min] is above 0: "you may discard 2
+	 * cards" is 0 or 2, which a range can't say (Mill). Only set when it matters, so it implies
+	 * `min > 0`; a choice with `min == 0` already allows nothing.
+	 */
+	val optional: Boolean = false,
 )
 
 /**
@@ -79,11 +79,11 @@ data class Option(val label: String, val value: Any?)
  * judge the choice without reading the prompt.
  */
 data class OptionChoice(
-    val prompt: String,
-    val options: List<Option>,
-    val subject: CardInstance? = null,
+	val prompt: String,
+	val options: List<Option>,
+	val subject: CardInstance? = null,
 ) {
-    val labels: List<String> get() = options.map { it.label }
+	val labels: List<String> get() = options.map { it.label }
 }
 
 /**
@@ -91,19 +91,19 @@ data class OptionChoice(
  * name these three: "up to", "exactly", and "less" (cheaper).
  */
 enum class CostRelation {
-    UP_TO, EXACTLY, LESS;
+	UP_TO, EXACTLY, LESS;
 
-    fun allows(cost: Int, limit: Int): Boolean = when (this) {
-        UP_TO -> cost <= limit
-        EXACTLY -> cost == limit
-        LESS -> cost < limit
-    }
+	fun allows(cost: Int, limit: Int): Boolean = when (this) {
+		UP_TO -> cost <= limit
+		EXACTLY -> cost == limit
+		LESS -> cost < limit
+	}
 
-    fun describe(limit: Int): String = when (this) {
-        UP_TO -> "costing up to \$$limit"
-        EXACTLY -> "costing exactly \$$limit"
-        LESS -> "costing less than \$$limit"
-    }
+	fun describe(limit: Int): String = when (this) {
+		UP_TO -> "costing up to \$$limit"
+		EXACTLY -> "costing exactly \$$limit"
+		LESS -> "costing less than \$$limit"
+	}
 }
 
 /**
@@ -117,14 +117,14 @@ enum class CostRelation {
  * ("a Treasure"), since a lambda can't describe itself.
  */
 data class ThenGain(
-    val costChange: Int,
-    val relation: CostRelation = CostRelation.UP_TO,
-    val description: String? = null,
-    val condition: (trashed: CardDef, candidate: CardDef) -> Boolean = { _, _ -> true },
+	val costChange: Int,
+	val relation: CostRelation = CostRelation.UP_TO,
+	val description: String? = null,
+	val condition: (trashed: CardDef, candidate: CardDef) -> Boolean = { _, _ -> true },
 ) {
-    /** Whether trashing [trashed] would allow gaining [candidate], with costs as [costOf] gives them now. */
-    fun allows(trashed: CardDef, candidate: CardDef, costOf: (CardDef) -> Int): Boolean =
-        relation.allows(costOf(candidate), costOf(trashed) + costChange) && condition(trashed, candidate)
+	/** Whether trashing [trashed] would allow gaining [candidate], with costs as [costOf] gives them now. */
+	fun allows(trashed: CardDef, candidate: CardDef, costOf: (CardDef) -> Int): Boolean =
+		relation.allows(costOf(candidate), costOf(trashed) + costChange) && condition(trashed, candidate)
 }
 
 /**
@@ -135,19 +135,19 @@ data class ThenGain(
  * decider can't make an illegal choice.
  */
 interface Decider {
-    suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance>
+	suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance>
 
-    /** Returns the index of the chosen option. */
-    suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Int
+	/** Returns the index of the chosen option. */
+	suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Int
 
-    /**
-     * Returns the indexes of exactly [count] different options, chosen together ("Choose two",
-     * Pawn; "one per type", Courtier). The choices are made before any of them happens.
-     */
-    suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int>
+	/**
+	 * Returns the indexes of exactly [count] different options, chosen together ("Choose two",
+	 * Pawn; "one per type", Courtier). The choices are made before any of them happens.
+	 */
+	suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int>
 
-    /** Returns the same cards, ordered from the one that should end up on top downwards. */
-    suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance>
+	/** Returns the same cards, ordered from the one that should end up on top downwards. */
+	suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance>
 }
 
 /** A player joining a game: a name and who makes their decisions. */

@@ -10,12 +10,12 @@ value class PlayerId(val index: Int)
  * that a case can carry data ([Under] knows how deep). `when` over it must cover every case.
  */
 sealed interface Placement {
-    data object Top : Placement
+	data object Top : Placement
 
-    data object Bottom : Placement
+	data object Bottom : Placement
 
-    /** Below [cardsAbove] cards: 0 is the top. For "put it anywhere in your deck" (Secret Passage). */
-    data class Under(val cardsAbove: Int) : Placement
+	/** Below [cardsAbove] cards: 0 is the top. For "put it anywhere in your deck" (Secret Passage). */
+	data class Under(val cardsAbove: Int) : Placement
 }
 
 /**
@@ -29,49 +29,49 @@ sealed interface Placement {
  * the display stable.
  */
 open class Zone internal constructor(
-    val name: String,
-    /** The player this zone belongs to, or null for shared zones (trash, Supply). Never changes. */
-    val owner: PlayerId?,
+	val name: String,
+	/** The player this zone belongs to, or null for shared zones (trash, Supply). Never changes. */
+	val owner: PlayerId?,
 ) : Iterable<CardInstance> {
 
-    protected val cards = ArrayList<CardInstance>()
+	protected val cards = ArrayList<CardInstance>()
 
-    val size: Int get() = cards.size
+	val size: Int get() = cards.size
 
-    fun isEmpty() = cards.isEmpty()
+	fun isEmpty() = cards.isEmpty()
 
-    operator fun contains(card: CardInstance) = card in cards
+	operator fun contains(card: CardInstance) = card in cards
 
-    /** The top card, or null if the zone is empty. */
-    val top: CardInstance? get() = cards.lastOrNull()
+	/** The top card, or null if the zone is empty. */
+	val top: CardInstance? get() = cards.lastOrNull()
 
-    /** The bottom card (Pearl Diver), or null if the zone is empty. With one card, it's also the top. */
-    val bottom: CardInstance? get() = cards.firstOrNull()
+	/** The bottom card (Pearl Diver), or null if the zone is empty. With one card, it's also the top. */
+	val bottom: CardInstance? get() = cards.firstOrNull()
 
-    /** Iterates over a snapshot, so the zone can change while a caller is looping over it. */
-    override fun iterator(): Iterator<CardInstance> = cards.toList().iterator()
+	/** Iterates over a snapshot, so the zone can change while a caller is looping over it. */
+	override fun iterator(): Iterator<CardInstance> = cards.toList().iterator()
 
-    /**
-     * Adds [card] and returns the cards that lose track because of it. Each kind of zone decides
-     * its own rule; by default nothing loses track.
-     */
-    internal open fun insert(card: CardInstance, placement: Placement): List<CardInstance> {
-        cards.add(indexFor(placement), card)
-        return emptyList()
-    }
+	/**
+	 * Adds [card] and returns the cards that lose track because of it. Each kind of zone decides
+	 * its own rule; by default nothing loses track.
+	 */
+	internal open fun insert(card: CardInstance, placement: Placement): List<CardInstance> {
+		cards.add(indexFor(placement), card)
+		return emptyList()
+	}
 
-    /** The list index a card put at [placement] ends up at (the top is the end of the list). */
-    protected fun indexFor(placement: Placement): Int = when (placement) {
-        Placement.Top -> cards.size
-        Placement.Bottom -> 0
-        is Placement.Under -> (cards.size - placement.cardsAbove).coerceIn(0, cards.size)
-    }
+	/** The list index a card put at [placement] ends up at (the top is the end of the list). */
+	protected fun indexFor(placement: Placement): Int = when (placement) {
+		Placement.Top -> cards.size
+		Placement.Bottom -> 0
+		is Placement.Under -> (cards.size - placement.cardsAbove).coerceIn(0, cards.size)
+	}
 
-    internal fun remove(card: CardInstance): Boolean = cards.remove(card)
+	internal fun remove(card: CardInstance): Boolean = cards.remove(card)
 
-    internal fun shuffle(random: Random) = cards.shuffle(random)
+	internal fun shuffle(random: Random) = cards.shuffle(random)
 
-    override fun toString() = if (owner == null) name else "$name (player ${owner.index})"
+	override fun toString() = if (owner == null) name else "$name (player ${owner.index})"
 }
 
 /**
@@ -80,11 +80,11 @@ open class Zone internal constructor(
  * the middle of the deck covers nothing.
  */
 class Deck internal constructor(owner: PlayerId) : Zone("deck", owner) {
-    override fun insert(card: CardInstance, placement: Placement): List<CardInstance> {
-        val covered = top?.takeIf { indexFor(placement) == size } // only a card put on top covers one
-        super.insert(card, placement)
-        return listOfNotNull(covered)
-    }
+	override fun insert(card: CardInstance, placement: Placement): List<CardInstance> {
+		val covered = top?.takeIf { indexFor(placement) == size } // only a card put on top covers one
+		super.insert(card, placement)
+		return listOfNotNull(covered)
+	}
 }
 
 /**

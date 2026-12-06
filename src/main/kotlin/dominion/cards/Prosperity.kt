@@ -36,12 +36,12 @@ import dominion.game.Tracked
  * it (Mine in hand, Bandit when revealed, Mint in play). It's still a Curse worth -1 VP.
  */
 object Charlatan : CardDef("Charlatan", 5, CardType.ATTACK), Action {
-    override suspend fun Play.effect() {
-        plusCoins(3)
-        attack { gain(Curse) }
-    }
+	override suspend fun Play.effect() {
+		plusCoins(3)
+		attack { gain(Curse) }
+	}
 
-    override val inGamesUsingThis = listOf(GameRule.AlsoTreasure(Curse, coins = 1))
+	override val inGamesUsingThis = listOf(GameRule.AlsoTreasure(Curse, coins = 1))
 }
 
 /**
@@ -52,19 +52,19 @@ object Charlatan : CardDef("Charlatan", 5, CardType.ATTACK), Action {
  */
 object Mint : CardDef("Mint", 5), Action, WhenGainThis {
 
-    override suspend fun Play.effect() {
-        val treasure = chooseCard(
-            "You may reveal a Treasure to gain a copy of it",
-            hand, Purpose.GAIN, optional = true) {
-            it.isTreasure
-        } ?: return
-        reveal(treasure)
-        gain(treasure.def)
-    }
+	override suspend fun Play.effect() {
+		val treasure = chooseCard(
+			"You may reveal a Treasure to gain a copy of it",
+			hand, Purpose.GAIN, optional = true) {
+			it.isTreasure
+		} ?: return
+		reveal(treasure)
+		gain(treasure.def)
+	}
 
-    override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-        trashAll(inPlay.filter { it.isTreasure && !it.isDuration })
-    }
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		trashAll(inPlay.filter { it.isTreasure && !it.isDuration })
+	}
 }
 
 /**
@@ -73,20 +73,20 @@ object Mint : CardDef("Mint", 5), Action, WhenGainThis {
  * card makes everything else lose track of it, so Replace can't then move it.
  */
 object Watchtower : CardDef("Watchtower", 3), Action, GainReaction {
-    override suspend fun Play.effect() {
-        // "Draw until", not +Cards: nothing that changes bonuses affects it.
-        while (hand.size < 6) {
-            if (draw(1).isEmpty()) break // nothing left to draw
-        }
-    }
+	override suspend fun Play.effect() {
+		// "Draw until", not +Cards: nothing that changes bonuses affects it.
+		while (hand.size < 6) {
+			if (draw(1).isEmpty()) break // nothing left to draw
+		}
+	}
 
-    override suspend fun PlayerScope.reactToGain(gained: Tracked) {
-        val trashIt = chooseCard(
-            "Trash the ${gained.card.def} you gained? (Enter puts it onto your deck instead)",
-            listOf(gained.card), Purpose.TRASH, optional = true,
-        ) != null
-        if (trashIt) trash(gained) else putOnDeck(gained)
-    }
+	override suspend fun PlayerScope.reactToGain(gained: Tracked) {
+		val trashIt = chooseCard(
+			"Trash the ${gained.card.def} you gained? (Enter puts it onto your deck instead)",
+			listOf(gained.card), Purpose.TRASH, optional = true,
+		) != null
+		if (trashIt) trash(gained) else putOnDeck(gained)
+	}
 }
 
 /**
@@ -95,33 +95,33 @@ object Watchtower : CardDef("Watchtower", 3), Action, GainReaction {
  * its +Actions are no use there, but Treasures it draws can still be played.
  */
 object CrystalBall : CardDef("Crystal Ball", 5), Treasure {
-    override val coinValue = 1
+	override val coinValue = 1
 
-    override suspend fun Play.effect() {
-        produceCoins()
-        // Set aside while you decide (Rules § III, "Revealing or looking at cards").
-        val top = lookAtTopOfDeck() ?: return
-        val canPlay = top.isAction || top.isTreasure
-        val choices = Choice.entries.filter { it != Choice.PLAY || canPlay }
-        when (choose(
-            "You look at your top card, ${top.def}: what do you do with it?",
-            choices, subject = top)) {
-            Choice.PLAY -> play(top)
-            Choice.TRASH -> trash(top)
-            Choice.DISCARD -> discard(top)
-            Choice.PUT_BACK -> putOnDeck(top)
-        }
-    }
+	override suspend fun Play.effect() {
+		produceCoins()
+		// Set aside while you decide (Rules § III, "Revealing or looking at cards").
+		val top = lookAtTopOfDeck() ?: return
+		val canPlay = top.isAction || top.isTreasure
+		val choices = Choice.entries.filter { it != Choice.PLAY || canPlay }
+		when (choose(
+			"You look at your top card, ${top.def}: what do you do with it?",
+			choices, subject = top)) {
+			Choice.PLAY -> play(top)
+			Choice.TRASH -> trash(top)
+			Choice.DISCARD -> discard(top)
+			Choice.PUT_BACK -> putOnDeck(top)
+		}
+	}
 
-    /** What Crystal Ball can do with the card. Each constant carries the words shown for it. */
-    enum class Choice(private val label: String) {
-        PLAY("Play it"),
-        TRASH("Trash it"),
-        DISCARD("Discard it"),
-        PUT_BACK("Put it back");
+	/** What Crystal Ball can do with the card. Each constant carries the words shown for it. */
+	enum class Choice(private val label: String) {
+		PLAY("Play it"),
+		TRASH("Trash it"),
+		DISCARD("Discard it"),
+		PUT_BACK("Put it back");
 
-        override fun toString() = label
-    }
+		override fun toString() = label
+	}
 }
 
 /**
@@ -130,34 +130,34 @@ object CrystalBall : CardDef("Crystal Ball", 5), Treasure {
  * Treasure can go onto the deck too.
  */
 object Tiara : CardDef("Tiara", 4), Treasure {
-    override val coinValue = 0 // it makes no $ of its own
+	override val coinValue = 0 // it makes no $ of its own
 
-    override suspend fun Play.effect() {
-        plusBuys(1)
-        thisTurn {
-            whenGains(player, movesGainedCard = true) { gained ->
-                val onDeck = chooseCard(
-                    "You may put the ${gained.card.def} you gained onto your deck",
-                    listOf(gained.card), Purpose.TOP_DECK, optional = true,
-                )
-                if (onDeck != null) putOnDeck(gained)
-            }
-        }
-        val treasure = chooseCard("You may play a Treasure from your hand twice", hand, Purpose.PLAY, optional = true) {
-            it.isTreasure
-        } ?: return
-        playAsThroneRoom(treasure, times = 2)
-    }
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		thisTurn {
+			whenGains(player, movesGainedCard = true) { gained ->
+				val onDeck = chooseCard(
+					"You may put the ${gained.card.def} you gained onto your deck",
+					listOf(gained.card), Purpose.TOP_DECK, optional = true,
+				)
+				if (onDeck != null) putOnDeck(gained)
+			}
+		}
+		val treasure = chooseCard("You may play a Treasure from your hand twice", hand, Purpose.PLAY, optional = true) {
+			it.isTreasure
+		} ?: return
+		playAsThroneRoom(treasure, times = 2)
+	}
 }
 
 /** $1, and for the rest of this turn Actions cost $2 less, wherever they are. Two Quarries: $4 less. */
 object Quarry : CardDef("Quarry", 4), Treasure {
-    override val coinValue = 1
+	override val coinValue = 1
 
-    override suspend fun Play.effect() {
-        produceCoins()
-        thisTurn { changeCosts { card, cost -> if (card.isAction) cost - 2 else cost } }
-    }
+	override suspend fun Play.effect() {
+		produceCoins()
+		thisTurn { changeCosts { card, cost -> if (card.isAction) cost - 2 else cost } }
+	}
 }
 
 /**
@@ -166,11 +166,11 @@ object Quarry : CardDef("Quarry", 4), Treasure {
  * Curses. Played twice (Tiara), it counts each time.
  */
 object Bank : CardDef("Bank", 7), Treasure {
-    override val coinValue = 0 // what it makes is worked out as it's played
+	override val coinValue = 0 // what it makes is worked out as it's played
 
-    override suspend fun Play.effect() {
-        plusCoins(inPlay.count { it.isTreasure })
-    }
+	override suspend fun Play.effect() {
+		plusCoins(inPlay.count { it.isTreasure })
+	}
 }
 
 /**
@@ -179,16 +179,16 @@ object Bank : CardDef("Bank", 7), Treasure {
  * time it costs $8.
  */
 object Peddler : CardDef("Peddler", 8), Action {
-    override suspend fun Play.effect() {
-        plusCards(1)
-        plusActions(1)
-        plusCoins(1)
-    }
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		plusCoins(1)
+	}
 
-    override fun CardQueries.ownCost(): Int {
-        val turn = game.currentTurn?.takeIf { it.phase == Phase.BUY } ?: return printedCost
-        return printedCost - 2 * turn.player.inPlay.count { it.isAction }
-    }
+	override fun CardQueries.ownCost(): Int {
+		val turn = game.currentTurn?.takeIf { it.phase == Phase.BUY } ?: return printedCost
+		return printedCost - 2 * turn.player.inPlay.count { it.isAction }
+	}
 }
 
 /**
@@ -196,37 +196,37 @@ object Peddler : CardDef("Peddler", 8), Action {
  * can still be gained other ways. A Copper that has left play (Mint trashed it) doesn't count.
  */
 object GrandMarket : CardDef("Grand Market", 6), Action {
-    override suspend fun Play.effect() {
-        plusCards(1)
-        plusActions(1)
-        plusBuys(1)
-        plusCoins(2)
-    }
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		plusBuys(1)
+		plusCoins(2)
+	}
 
-    override fun PlayerScope.mayBuyThis(): Boolean = inPlay.none { it.def == Copper }
+	override fun PlayerScope.mayBuyThis(): Boolean = inPlay.none { it.def == Copper }
 }
 
 /** $1. You may discard a Treasure from your hand; if you do, gain a card costing up to $4. */
 object Anvil : CardDef("Anvil", 3), Treasure {
-    override val coinValue = 1
+	override val coinValue = 1
 
-    override suspend fun Play.effect() {
-        produceCoins()
-        val treasure = chooseCard(
-            "You may discard a Treasure to gain a card costing up to \$4",
-            hand, Purpose.DISCARD, optional = true) { it.isTreasure } ?: return
-        // "Discard to gain" means "if you do": only a discard that happened gains.
-        if (discard(treasure)) gainCardCostingUpTo(4)
-    }
+	override suspend fun Play.effect() {
+		produceCoins()
+		val treasure = chooseCard(
+			"You may discard a Treasure to gain a card costing up to \$4",
+			hand, Purpose.DISCARD, optional = true) { it.isTreasure } ?: return
+		// "Discard to gain" means "if you do": only a discard that happened gains.
+		if (discard(treasure)) gainCardCostingUpTo(4)
+	}
 }
 
 /** +1 Card, +2 Actions, +1 Buy. */
 object WorkersVillage : CardDef("Worker's Village", 4), Action {
-    override suspend fun Play.effect() {
-        plusCards(1)
-        plusActions(2)
-        plusBuys(1)
-    }
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(2)
+		plusBuys(1)
+	}
 }
 
 /**
@@ -235,22 +235,22 @@ object WorkersVillage : CardDef("Worker's Village", 4), Action {
  * plays itself, but only on your own turn; it's still an Attack, so the others may react to it.
  */
 object Clerk : CardDef("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, Trigger {
-    override suspend fun Play.effect() {
-        plusCoins(2)
-        attack {
-            if (hand.size < 5) return@attack
-            chooseCard("Put a card from your hand onto your deck",
-                hand, Purpose.TOP_DECK, optional = false
-            )?.let { putOnDeck(it) }
-        }
-    }
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		attack {
+			if (hand.size < 5) return@attack
+			chooseCard("Put a card from your hand onto your deck",
+				hand, Purpose.TOP_DECK, optional = false
+			)?.let { putOnDeck(it) }
+		}
+	}
 
-    /** Each Clerk in hand is its own offer, so several can be played, before or after Durations. */
-    override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: CardInstance): Response? {
-        if (occurrence.player != player || card !in hand) return null
-        val inHand = game.track(card)
-        return Response(card, needs = listOf(inHand)) { playNow(inHand) }
-    }
+	/** Each Clerk in hand is its own offer, so several can be played, before or after Durations. */
+	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: CardInstance): Response? {
+		if (occurrence.player != player || card !in hand) return null
+		val inHand = game.track(card)
+		return Response(card, needs = listOf(inHand)) { playNow(inHand) }
+	}
 }
 
 /**
@@ -258,24 +258,24 @@ object Clerk : CardDef("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, 
  * two or more, +1 Buy and +$1 too. Piles that empty later in the turn don't change what it gave.
  */
 object City : CardDef("City", 5), Action {
-    override suspend fun Play.effect() {
-        val emptyPiles = game.supply.emptyPileCount
-        plusCards(1)
-        plusActions(2)
-        if (emptyPiles >= 1) plusCards(1)
-        if (emptyPiles >= 2) {
-            plusBuys(1)
-            plusCoins(1)
-        }
-    }
+	override suspend fun Play.effect() {
+		val emptyPiles = game.supply.emptyPileCount
+		plusCards(1)
+		plusActions(2)
+		if (emptyPiles >= 1) plusCards(1)
+		if (emptyPiles >= 2) {
+			plusBuys(1)
+			plusCoins(1)
+		}
+	}
 }
 
 /** Reveal your hand, then +1 Card per Treasure in it. */
 object Magnate : CardDef("Magnate", 5), Action {
-    override suspend fun Play.effect() {
-        revealHand()
-        plusCards(hand.count { it.isTreasure })
-    }
+	override suspend fun Play.effect() {
+		revealHand()
+		plusCards(hand.count { it.isTreasure })
+	}
 }
 
 /**
@@ -283,14 +283,14 @@ object Magnate : CardDef("Magnate", 5), Action {
  * them, and puts the rest back in the order they choose.
  */
 object Rabble : CardDef("Rabble", 5, CardType.ATTACK), Action {
-    override suspend fun Play.effect() {
-        plusCards(3)
-        attack {
-            val revealed = revealFromDeck(3)
-            discardAll(revealed.filter { it.isAction || it.isTreasure })
-            putOnDeckInOrder("Put the rest back in any order", revealed.toList())
-        }
-    }
+	override suspend fun Play.effect() {
+		plusCards(3)
+		attack {
+			val revealed = revealFromDeck(3)
+			discardAll(revealed.filter { it.isAction || it.isTreasure })
+			putOnDeckInOrder("Put the rest back in any order", revealed.toList())
+		}
+	}
 }
 
 /**
@@ -299,28 +299,28 @@ object Rabble : CardDef("Rabble", 5, CardType.ATTACK), Action {
  * stop it.
  */
 object Vault : CardDef("Vault", 5), Action {
-    override suspend fun Play.effect() {
-        plusCards(2)
-        val discarded = discardFromHand(
-            0, ANY_NUMBER,
-            prompt = "Discard any number of cards for +\$1 each")
-        plusCoins(discarded.size)
-        for (other in others) {
-            val theirs = other.discardFromHand(
-                2, optional = true,
-                prompt = "You may discard 2 cards to draw a card")
-            if (theirs.size == 2) other.draw(1)
-        }
-    }
+	override suspend fun Play.effect() {
+		plusCards(2)
+		val discarded = discardFromHand(
+			0, ANY_NUMBER,
+			prompt = "Discard any number of cards for +\$1 each")
+		plusCoins(discarded.size)
+		for (other in others) {
+			val theirs = other.discardFromHand(
+				2, optional = true,
+				prompt = "You may discard 2 cards to draw a card")
+			if (theirs.size == 2) other.draw(1)
+		}
+	}
 }
 
 /** Trash a card from your hand, and gain a card costing up to $3 more than it. */
 object Expand : CardDef("Expand", 7), Action {
-    override suspend fun Play.effect() {
-        val upgrade = ThenGain(+3)
-        val trashed = trashFromHand(upgrade) ?: return
-        gainCardFor(trashed, upgrade)
-    }
+	override suspend fun Play.effect() {
+		val upgrade = ThenGain(+3)
+		val trashed = trashFromHand(upgrade) ?: return
+		gainCardFor(trashed, upgrade)
+	}
 }
 
 /**
@@ -329,29 +329,29 @@ object Expand : CardDef("Expand", 7), Action {
  * costing $0. If nothing costs exactly that, nothing is gained.
  */
 object Forge : CardDef("Forge", 7), Action {
-    override suspend fun Play.effect() {
-        val trashed = trashFromHand(
-            0, ANY_NUMBER,
-            prompt = "Trash any number of cards from your hand")
-        val total = trashed.sumOf { costOf(it.def) }
-        gainCard("Gain a card costing exactly \$$total") { costOf(it) == total }
-    }
+	override suspend fun Play.effect() {
+		val trashed = trashFromHand(
+			0, ANY_NUMBER,
+			prompt = "Trash any number of cards from your hand")
+		val total = trashed.sumOf { costOf(it.def) }
+		gainCard("Gain a card costing exactly \$$total") { costOf(it) == total }
+	}
 }
 
 /** You may play an Action card from your hand three times. */
 object KingsCourt : CardDef("King's Court", 7), Action {
-    override suspend fun Play.effect() {
-        val action = chooseCard(
-            "You may play an Action card from your hand three times",
-            hand, Purpose.PLAY, optional = true) { it.isAction } ?: return
-        playAsThroneRoom(action, times = 3)
-    }
+	override suspend fun Play.effect() {
+		val action = chooseCard(
+			"You may play an Action card from your hand three times",
+			hand, Purpose.PLAY, optional = true) { it.isAction } ?: return
+		playAsThroneRoom(action, times = 3)
+	}
 }
 
 /** The Prosperity cards we have so far. */
 val PROSPERITY: List<CardDef> = listOf(
-    Anvil, Watchtower, Clerk, Quarry, Tiara, WorkersVillage, Charlatan, City, CrystalBall, Magnate, Mint, Rabble, Vault,
-    GrandMarket, Bank, Expand, Forge, KingsCourt, Peddler,
+	Anvil, Watchtower, Clerk, Quarry, Tiara, WorkersVillage, Charlatan, City, CrystalBall, Magnate, Mint, Rabble, Vault,
+	GrandMarket, Bank, Expand, Forge, KingsCourt, Peddler,
 )
 
 // ---- 1st edition only ----
@@ -363,13 +363,13 @@ val PROSPERITY: List<CardDef> = listOf(
  * the card first leaves the other with nothing to do, so it isn't offered.
  */
 object RoyalSeal : CardDef("Royal Seal", 5), Treasure, Trigger {
-    override val coinValue = 2
+	override val coinValue = 2
 
-    override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
-        if (player != occurrence.gainer || card !in inPlay) return null
-        val gained = occurrence.gained
-        return Response(card, needs = listOf(gained)) { putOnDeck(gained) }
-    }
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
+		if (player != occurrence.gainer || card !in inPlay) return null
+		val gained = occurrence.gained
+		return Response(card, needs = listOf(gained)) { putOnDeck(gained) }
+	}
 }
 
 /**
@@ -377,14 +377,14 @@ object RoyalSeal : CardDef("Royal Seal", 5), Treasure, Trigger {
  * Treasure (in that order). If the deck and discard pile run out first, nothing is played.
  */
 object Venture : CardDef("Venture", 5), Treasure {
-    override val coinValue = 1
+	override val coinValue = 1
 
-    override suspend fun Play.effect() {
-        produceCoins()
-        val dig = digFor { it.isTreasure }
-        discardAll(dig.others)
-        for (treasure in dig.found) play(treasure)
-    }
+	override suspend fun Play.effect() {
+		produceCoins()
+		val dig = digFor { it.isTreasure }
+		discardAll(dig.others)
+		for (treasure in dig.found) play(treasure)
+	}
 }
 
 /**
@@ -392,20 +392,20 @@ object Venture : CardDef("Venture", 5), Treasure {
  * discard the others (in that order).
  */
 object Loan : CardDef("Loan", 3), Treasure {
-    override val coinValue = 1
+	override val coinValue = 1
 
-    override suspend fun Play.effect() {
-        produceCoins()
-        val dig = digFor { it.isTreasure }
-        for (treasure in dig.found) {
-            val trashIt = chooseCard(
-                "Trash the ${treasure.def}? (Enter discards it)",
-                listOf(treasure), Purpose.TRASH, optional = true,
-            ) != null
-            if (trashIt) trash(treasure) else discard(treasure)
-        }
-        discardAll(dig.others)
-    }
+	override suspend fun Play.effect() {
+		produceCoins()
+		val dig = digFor { it.isTreasure }
+		for (treasure in dig.found) {
+			val trashIt = chooseCard(
+				"Trash the ${treasure.def}? (Enter discards it)",
+				listOf(treasure), Purpose.TRASH, optional = true,
+			) != null
+			if (trashIt) trash(treasure) else discard(treasure)
+		}
+		discardAll(dig.others)
+	}
 }
 
 /** The Prosperity cards the 2nd edition (2022) removed. */

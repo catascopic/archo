@@ -17,62 +17,62 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class KingdomTest {
-    private fun parse(text: String) = parseCardNames(text, ALL_KINGDOM_CARDS)
+	private fun parse(text: String) = parseCardNames(text, ALL_KINGDOM_CARDS)
 
-    @Test
-    fun `names with commas, any case`() {
-        assertEquals(listOf(Witch, ThroneRoom, Moat), parse("witch, Throne Room,MOAT"))
-    }
+	@Test
+	fun `names with commas, any case`() {
+		assertEquals(listOf(Witch, ThroneRoom, Moat), parse("witch, Throne Room,MOAT"))
+	}
 
-    @Test
-    fun `names without commas, as PowerShell passes them`() {
-        assertEquals(listOf(ThroneRoom, Witch, CouncilRoom), parse("throne room witch council room"))
-    }
+	@Test
+	fun `names without commas, as PowerShell passes them`() {
+		assertEquals(listOf(ThroneRoom, Witch, CouncilRoom), parse("throne room witch council room"))
+	}
 
-    @Test
-    fun `the start of a name is enough, but a full name wins`() {
-        assertEquals(listOf(ThroneRoom, MiningVillage), parse("throne, mining"))
-        assertEquals(listOf(Mine), parse("mine"), "Mine, not Mining Village")
-    }
+	@Test
+	fun `the start of a name is enough, but a full name wins`() {
+		assertEquals(listOf(ThroneRoom, MiningVillage), parse("throne, mining"))
+		assertEquals(listOf(Mine), parse("mine"), "Mine, not Mining Village")
+	}
 
-    @Test
-    fun `1st-edition cards can be named`() {
-        assertEquals(listOf(Feast), parse("feast"))
-    }
+	@Test
+	fun `1st-edition cards can be named`() {
+		assertEquals(listOf(Feast), parse("feast"))
+	}
 
-    @Test
-    fun `unknown and ambiguous names are explained`() {
-        assertContains(assertFailsWith<IllegalArgumentException> { parse("witch, wizard") }.message!!, "No card called \"wizard\"")
-        val ambiguous = assertFailsWith<IllegalArgumentException> { parse("secret") }.message!!
-        assertContains(ambiguous, "Secret Passage")
-        assertContains(ambiguous, "Secret Chamber")
-    }
+	@Test
+	fun `unknown and ambiguous names are explained`() {
+		assertContains(assertFailsWith<IllegalArgumentException> { parse("witch, wizard") }.message!!, "No card called \"wizard\"")
+		val ambiguous = assertFailsWith<IllegalArgumentException> { parse("secret") }.message!!
+		assertContains(ambiguous, "Secret Passage")
+		assertContains(ambiguous, "Secret Chamber")
+	}
 
-    @Test
-    fun `nothing named means no cards`() {
-        assertEquals(emptyList(), parse(""))
-    }
+	@Test
+	fun `nothing named means no cards`() {
+		assertEquals(emptyList(), parse(""))
+	}
 
-    @Test
-    fun `a kingdom has the chosen cards plus random ones up to 10`() {
-        val kingdom = buildKingdom(listOf(Witch, Feast), CURRENT_KINGDOM_CARDS, Random(1))
-        assertEquals(10, kingdom.size)
-        assertTrue(Witch in kingdom && Feast in kingdom)
-        assertEquals(10, kingdom.toSet().size, "no duplicates")
-    }
+	@Test
+	fun `a kingdom has the chosen cards plus random ones up to 10`() {
+		val kingdom = buildKingdom(listOf(Witch, Feast), CURRENT_KINGDOM_CARDS, Random(1))
+		assertEquals(10, kingdom.size)
+		assertTrue(Witch in kingdom && Feast in kingdom)
+		assertEquals(10, kingdom.toSet().size, "no duplicates")
+	}
 
-    @Test
-    fun `naming all 10 cards leaves the random numbers untouched`() {
-        val random = Random(42)
-        buildKingdom(CURRENT_KINGDOM_CARDS.take(10), CURRENT_KINGDOM_CARDS, random)
-        assertEquals(Random(42).nextInt(), random.nextInt(), "so a seed replays the same shuffles")
-    }
+	@Test
+	fun `naming all 10 cards leaves the random numbers untouched`() {
+		val random = Random(42)
+		buildKingdom(CURRENT_KINGDOM_CARDS.take(10), CURRENT_KINGDOM_CARDS, random)
+		assertEquals(Random(42).nextInt(), random.nextInt(), "so a seed replays the same shuffles")
+	}
 
-    @Test
-    fun `the same seed gives the same kingdom`() {
-        assertEquals(
-            buildKingdom(listOf(Moat), CURRENT_KINGDOM_CARDS, Random(7)),
-            buildKingdom(listOf(Moat), CURRENT_KINGDOM_CARDS, Random(7)),
-        )
-    }
+	@Test
+	fun `the same seed gives the same kingdom`() {
+		assertEquals(
+			buildKingdom(listOf(Moat), CURRENT_KINGDOM_CARDS, Random(7)),
+			buildKingdom(listOf(Moat), CURRENT_KINGDOM_CARDS, Random(7)),
+		)
+	}
 }
