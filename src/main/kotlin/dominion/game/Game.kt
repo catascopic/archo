@@ -27,6 +27,12 @@ class PlayerState internal constructor(
     /** Where Reserve cards wait (Adventures). Cards on it are still this player's. */
     val tavernMat = PlayerMat("Tavern mat", id)
 
+    /** Where Island puts itself and another card for the rest of the game. Public. */
+    val islandMat = PlayerMat("Island mat", id)
+
+    /** Where Native Village sets cards aside face down until it takes them all back. */
+    val nativeVillageMat = FaceDownMat("Native Village mat", id)
+
     override fun toString() = name
 }
 

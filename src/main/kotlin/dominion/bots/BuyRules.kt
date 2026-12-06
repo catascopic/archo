@@ -18,6 +18,7 @@ import dominion.cards.Lurker
 import dominion.cards.Militia
 import dominion.cards.Mine
 import dominion.cards.Province
+import dominion.cards.TreasureMap
 import dominion.cards.RoyalSeal
 import dominion.cards.Silver
 import dominion.cards.Smithy
@@ -50,6 +51,7 @@ object SimpleBuyRules : BuyRules {
     private val avoids = setOf(
         Lurker,      // it can't tell which option helps, so it trashes Supply cards for nothing
         WishingWell, // it names Gold, whatever is likely to be on top
+        TreasureMap, // it only works with two in hand at once
     )
 
     override fun priority(game: Game, player: PlayerState, card: CardDef): Int {

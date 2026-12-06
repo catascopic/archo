@@ -2,6 +2,7 @@ package dominion.cli
 
 import dominion.game.CardInstance
 import dominion.game.Deck
+import dominion.game.FaceDownMat
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.MoveReason
@@ -71,11 +72,20 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
                 event.to is PlayerMat -> "  ${subject(who, "put", "puts")} $card on the ${event.to.name}"
                 // Not from the hand: Artisan putting a card from your hand on your deck keeps which one secret.
                 event.card == justGained && event.to is Deck && event.from !== game.player(who).hand -> "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
+                // Taking cards back from a face-down mat: everyone sees how many, only the owner which.
+                event.from is FaceDownMat && event.to === game.player(who).hand ->
+                    if (who == viewer) "  You put $card from your ${event.from.name} into your hand"
+                    else "  ${subject(who, "put", "puts")} a card from their ${event.from.name} into their hand"
                 else -> null
             }
             // Face down: only the player who set it aside sees which card it is.
-            MoveReason.SET_ASIDE ->
-                if (who == viewer) "  You set aside $card" else "  ${subject(who, "set", "sets")} aside a card"
+            MoveReason.SET_ASIDE -> when {
+                event.to is FaceDownMat ->
+                    if (who == viewer) "  You put $card on your ${event.to.name}"
+                    else "  ${subject(who, "put", "puts")} a card on their ${event.to.name}"
+                who == viewer -> "  You set aside $card"
+                else -> "  ${subject(who, "set", "sets")} aside a card"
+            }
             MoveReason.DRAW, MoveReason.PLAY -> null
         }
     }

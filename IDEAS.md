@@ -7,7 +7,7 @@ Things we've decided are worth doing, but not yet. Rules corner cases live in
 
 **Problem.** An option (Steward's "+2 Cards / +$2 / trash 2") is only a string. `SimpleBot` guesses
 from the wording ("Gold" beats "+$" beats "+Cards"…) and refuses yes/no questions that start
-with "Trash". Card code matches answers by index (`0 -> …`, `else -> …`), which breaks silently
+with "Trash". Native Village's choice is matched by its exact wording. Card code matches answers by index (`0 -> …`, `else -> …`), which breaks silently
 if options are reordered.
 
 **Plan, in this order:**

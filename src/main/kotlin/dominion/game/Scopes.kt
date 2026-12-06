@@ -59,6 +59,17 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
     /** Puts a tracked card on the deck, unless it has moved since it was tracked. */
     fun putOnDeck(card: Tracked): Boolean = game.move(card, deck)
 
+    /**
+     * Discards [count] cards from the hand, as the player chooses (all of them if there are
+     * fewer). Returns the discarded cards.
+     */
+    suspend fun discardFromHand(count: Int): List<CardInstance> =
+        chooseCards("Discard $count cards", hand, Purpose.DISCARD, count, count).also { discardAll(it) }
+
+    /** Sets the top card of the deck aside in [to] (shuffling first if needed), unseen: Native Village. */
+    fun setAsideFromDeck(to: Zone): CardInstance? =
+        game.moveFromDeck(player, 1, to, MoveReason.SET_ASIDE).singleOrNull()
+
     /** Discards the top card of the deck (shuffling first if needed) and returns it. */
     fun discardFromDeck(): CardInstance? =
         game.moveFromDeck(player, 1, discardPile, MoveReason.DISCARD).singleOrNull()
@@ -466,6 +477,12 @@ class Play internal constructor(
 
     /** "+$N". */
     fun plusCoins(amount: Int) = turn.giveBonus(Bonus.COINS, amount, this)
+
+    /**
+     * This Treasure produces its coin value: the printed one, after this turn's changes to what
+     * it makes (Coppersmith). Not the same as [plusCoins], which those changes don't touch.
+     */
+    fun produceCoins() = plusCoins(game.coinValueOf(card))
 
     /** This card as it was when it entered play, for effects that move it later. */
     val thisCard: Tracked get() = self

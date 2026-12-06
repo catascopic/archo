@@ -82,7 +82,7 @@ interface Treasure : Playable {
 
     /** What most Treasures do. Treasures with more to them (Bank, Venture) override this. */
     override suspend fun Play.effect() {
-        plusCoins(game.coinValueOf(card))
+        produceCoins()
     }
 }
 

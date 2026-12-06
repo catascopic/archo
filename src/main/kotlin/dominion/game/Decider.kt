@@ -20,6 +20,12 @@ enum class Purpose {
 
     /** Setting a card aside to get it back later (Haven: into your hand next turn). Best is one that's no use now. */
     SET_ASIDE,
+
+    /**
+     * Putting a card where it stays for the rest of the game, still yours but out of your deck
+     * (Island). Best is a Victory card: it keeps its VP and stops taking up room in your hand.
+     */
+    REMOVE_FROM_DECK,
 }
 
 /** A request to pick between [min] and [max] of [options]. */

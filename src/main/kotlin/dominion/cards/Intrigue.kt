@@ -83,7 +83,7 @@ object Diplomat : CardDef("Diplomat", 4), Action, AttackReaction {
 
     override suspend fun PlayerScope.reactToAttack(attack: Play): Boolean {
         draw(2)
-        discardAll(chooseCards("Discard 3 cards", hand, Purpose.DISCARD, 3, 3))
+        discardFromHand(3)
         return false // Diplomat doesn't protect you from the Attack
     }
 }
@@ -296,7 +296,7 @@ object Torturer : CardDef("Torturer", 5, CardType.ATTACK), Action {
         attack {
             // Either option can be picked, even one that can't be done (discarding from an empty hand).
             when (chooseOption("Choose one", listOf("Discard 2 cards", "Gain a Curse to your hand"))) {
-                0 -> discardAll(chooseCards("Discard 2 cards", hand, Purpose.DISCARD, 2, 2))
+                0 -> discardFromHand(2)
                 else -> gain(Curse, to = hand)
             }
         }

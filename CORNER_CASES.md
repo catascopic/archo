@@ -26,6 +26,10 @@ Each has a test; the test name is given where it isn't obvious.
   doesn't** (2019 errata). **Shuffling** loses track. **Moving a card away and back** still loses
   track. (`TrackingTest`)
 - **Putting a card into the middle or bottom of a deck** covers nothing (Secret Passage).
+- **Throne Room + Treasure Map gains Golds once**, even with more Treasure Maps in hand: the
+  second play can't trash itself, so it didn't trash "those two". *Treasure Map.* (`SeasideTest`)
+- **Island played again by Throne Room, or from the Supply by Band of Misfits**, can't move
+  itself but still puts a card from the hand on the mat. *Island.*
 
 ### Moving cards
 - **Revealed or looked-at cards are set aside**, not left on the deck, and aren't included if
@@ -34,6 +38,10 @@ Each has a test; the test name is given where it isn't obvious.
 - **Masquerade's passing isn't gaining.** Everyone chooses before any card moves, players with
   empty hands are skipped, and the card's owner changes with its zone. *Masquerade.*
 - **Discarding goes to the discard pile of whoever has the card now**, not who started with it.
+- **Lookout with fewer than 3 cards** does what it can, in order: with 2, trash one and discard
+  the other; with 1, trash it. *Lookout.*
+- **Cards on mats are still yours**: Island's (and the card it took) score, and so do Native
+  Village's face-down cards.
 
 ### Reactions and timing
 *Rules: Reaction cards: Resolving reactions and timing.*
@@ -102,8 +110,9 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   Throne Room on Caravan draws just 1 card next turn, and Band of Misfits can't play Durations.
 - **Several start-of-turn abilities: the player picks the order**, except when they're all from one
   card (Throne Room + Caravan), where it can't matter.
-- **A Duration that sets nothing up is discarded the same turn** (Haven with an empty hand).
-  *Failing to set up later abilities.*
+- **A Duration that sets nothing up is discarded the same turn** (Haven or Tactician with an
+  empty hand). So Throne Room + Tactician gives its bonus once: the second play has nothing to
+  discard. *Failing to set up later abilities; Tactician.*
 - **Cards a Duration sets aside are still yours but not in play** (they count for scoring), and
   Haven's are face down: only their owner sees them. **If its ability is stopped, they stay set
   aside for the rest of the game**: with Band of Misfits → Throne Room → Haven, only the
@@ -193,5 +202,7 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 
 ### Information
 - **Secret Passage's position is public**, but the game log doesn't show it.
+- **Native Village's mat is face down**: the log and the console show its owner which cards,
+  everyone else how many. (Handled; listed here with the other private-information cases.)
 - **Passed cards (Masquerade) are seen only by the two players involved.** The log handles this;
   future clients must too.

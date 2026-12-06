@@ -6,6 +6,7 @@ import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Decider
+import dominion.game.FaceDownMat
 import dominion.game.FaceDownZone
 import dominion.game.Game
 import dominion.game.PlayerState
@@ -242,8 +243,10 @@ class ConsoleDecider(
             if (!player.inPlay.isEmpty()) line("In play: ${grouped(game, player.inPlay)}")
         }
         line("Hand: ${grouped(game, player.hand).ifEmpty { "(empty)" }}")
-        val setAside = game.cardsOf(player).filter { game.zoneOf(it) is FaceDownZone }
+        // Face-down mats get their own line in the full status.
+        val setAside = game.cardsOf(player).filter { game.zoneOf(it).let { zone -> zone is FaceDownZone && zone !is FaceDownMat } }
         if (setAside.isNotEmpty()) line("Set aside face down: ${grouped(game, setAside)}")
+        if (!player.nativeVillageMat.isEmpty()) line("Native Village mat: ${grouped(game, player.nativeVillageMat)}")
     }
 
     /** "Provinces left: 5 | Empty piles: 1/3": the two ways the game can end. */
@@ -259,8 +262,15 @@ class ConsoleDecider(
         line("Score: " + game.players.joinToString { "${if (it == player) "You" else it.name} ${game.score(it)}" })
         line("Your cards: ${grouped(game, game.cardsOf(player))}")
         for (each in game.players) {
-            if (each.tavernMat.isEmpty()) continue
-            line("${if (each == player) "Your" else "${each.name}'s"} Tavern mat: ${grouped(game, each.tavernMat)}")
+            val whose = if (each == player) "Your" else "${each.name}'s"
+            for (mat in listOf(each.tavernMat, each.islandMat)) {
+                if (!mat.isEmpty()) line("$whose ${mat.name}: ${grouped(game, mat)}")
+            }
+            // Face down: only its owner sees what's there.
+            val village = each.nativeVillageMat
+            if (!village.isEmpty()) {
+                line("$whose ${village.name}: " + if (each == player) grouped(game, village) else "${village.size} card(s)")
+            }
         }
     }
 

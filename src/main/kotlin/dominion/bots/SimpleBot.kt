@@ -13,6 +13,7 @@ import dominion.cards.Lurker
 import dominion.cards.RoyalSeal
 import dominion.cards.SnowyVillage
 import dominion.cards.ThroneRoom
+import dominion.cards.TreasureMap
 import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.CardInstance
@@ -38,7 +39,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
                 options.all { it.def is Treasure } -> options // play all Treasures
                 options.all { game.zoneOf(it) is SupplyPile } -> // Band of Misfits
                     listOfNotNull(options.maxByOrNull { supplyPlayPriority(player, it.def) })
-                else -> listOfNotNull(options.maxByOrNull { playPriority(game, it.def) })
+                else -> listOfNotNull(options.filter { worthPlaying(player, it.def) }.maxByOrNull { playPriority(game, it.def) })
             }
             Purpose.BUY, Purpose.GAIN ->
                 listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 }.maxByOrNull { gainPriority(game, player, it.def) })
@@ -52,6 +53,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
             Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
             Purpose.SET_ASIDE -> listOfNotNull(options.maxByOrNull { setAsidePriority(game, player, it.def) })
+            Purpose.REMOVE_FROM_DECK -> listOfNotNull(options.maxByOrNull { removePriority(game, player, it.def) })
             Purpose.REACT -> listOfNotNull(
                 options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
             )
@@ -68,16 +70,18 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
     override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int {
         if (options == listOf("Yes", "No")) return if (prompt.startsWith("Trash")) 1 else 0
         val actionScore = actionScore(game, player)
-        return options.indices.maxBy { optionScore(options[it], actionScore) } // the first of any ties
+        return options.indices.maxBy { optionScore(options[it], actionScore, player) } // the first of any ties
     }
 
     /** The [count] best-sounding options, by the same scores as [chooseOption]. */
     override suspend fun chooseOptions(game: Game, player: PlayerState, prompt: String, options: List<String>, count: Int): List<Int> {
         val actionScore = actionScore(game, player)
-        return options.indices.sortedByDescending { optionScore(options[it], actionScore) }.take(count) // stable: ties keep card order
+        return options.indices.sortedByDescending { optionScore(options[it], actionScore, player) }.take(count) // stable: ties keep card order
     }
 
-    private fun optionScore(option: String, actionScore: Int) = when {
+    private fun optionScore(option: String, actionScore: Int, player: PlayerState) = when {
+        // Native Village: take the mat's cards back once there are a few, else keep stashing.
+        "Native Village mat into your hand" in option -> if (player.nativeVillageMat.size >= 3) 7 else -1
         "Action" in option && "+" in option -> actionScore
         "Gold" in option -> 5
         "+$" in option -> 4
@@ -160,7 +164,22 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         } + card.printedCost
     }
 
+    /** Treasure Map does nothing useful without a second one in hand. */
+    private fun worthPlaying(player: PlayerState, card: CardDef): Boolean =
+        card != TreasureMap || player.hand.count { it.def == TreasureMap } >= 2
+
     private fun gainPriority(game: Game, player: PlayerState, card: CardDef) = buyRules.priority(game, player, card)
+
+    /**
+     * What to take out of the deck for good, keeping it (Island): a Victory card first, since it
+     * keeps its VP; then a Curse; then other junk; otherwise the cheapest card.
+     */
+    private fun removePriority(game: Game, player: PlayerState, card: CardDef): Int = when {
+        card.isType(CardType.VICTORY) && card !is Action -> 300
+        card == Curse -> 200
+        isJunk(game, player, card) -> 100
+        else -> -game.costOf(card)
+    }
 
     /**
      * What to set aside for next turn (Haven). Best is an Action there's no Action left to play
