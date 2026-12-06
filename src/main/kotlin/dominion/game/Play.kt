@@ -198,9 +198,13 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 
     /**
      * Changes what cards cost (Bridge). [change] gets a card and its cost so far, and returns the
-     * new cost. [Game.costOf] applies every change, then rounds up to 0.
+     * new cost. [Game.costOf] applies every change, then rounds up to 0. Inside, `this` can
+     * answer questions about the card, from the game it's in: `card.isAction` (Quarry).
+     *
+     * `CardQueries.(card: CardDef, cost: Int) -> Int` is a function type with a receiver: the
+     * lambda runs as if it were a member of a [CardQueries], so `isAction` needs no prefix.
      */
-    fun changeCosts(change: (card: CardDef, cost: Int) -> Int) = setUp(CostChange(change))
+    fun changeCosts(change: CardQueries.(card: CardDef, cost: Int) -> Int) = setUp(CostChange(change))
 
     /** Changes how much $ Treasures make (Coppersmith), given the $ so far. */
     fun changeCoinValues(change: (card: CardInstance, value: Int) -> Int) = setUp(CoinValueChange(change))

@@ -10,6 +10,7 @@ import dominion.game.FaceDownMat
 import dominion.game.FaceDownZone
 import dominion.game.FaceUpZone
 import dominion.game.Game
+import dominion.game.OptionChoice
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.SupplyPile
@@ -75,8 +76,10 @@ class ConsoleDecider(
         }) { text -> parseCards(text, groups, choice, playAllByDefault) }
     }
 
-    override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int {
+    override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Int {
         catchUp(game, player)
+        val prompt = choice.prompt
+        val options = choice.labels
         val isYesNo = options == listOf("Yes", "No")
         return ask(game, player, render = {
             line()
@@ -96,8 +99,10 @@ class ConsoleDecider(
         }
     }
 
-    override suspend fun chooseOptions(game: Game, player: PlayerState, prompt: String, options: List<String>, count: Int): List<Int> {
+    override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int> {
         catchUp(game, player)
+        val prompt = choice.prompt
+        val options = choice.labels
         return ask(game, player, render = {
             line()
             line("$prompt (pick $count, e.g. \"${(1..count).joinToString(" ")}\")")

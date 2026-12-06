@@ -57,15 +57,16 @@ class ScriptedDecider : Decider {
         return pickMatching(step.defs, choice.options, choice.prompt)
     }
 
-    override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int {
-        val step = next<PickOption>(player, prompt)
-        return step.index ?: options.indexOf(step.label).takeIf { it >= 0 }
-            ?: throw AssertionError("No option \"${step.label}\" for \"$prompt\": $options")
+    override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Int {
+        val step = next<PickOption>(player, choice.prompt)
+        return step.index ?: choice.labels.indexOf(step.label).takeIf { it >= 0 }
+            ?: throw AssertionError("No option \"${step.label}\" for \"${choice.prompt}\": ${choice.labels}")
     }
 
-    override suspend fun chooseOptions(game: Game, player: PlayerState, prompt: String, options: List<String>, count: Int): List<Int> =
-        next<PickOptions>(player, prompt).labels.map { label ->
-            options.indexOf(label).takeIf { it >= 0 } ?: throw AssertionError("No option \"$label\" for \"$prompt\": $options")
+    override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int> =
+        next<PickOptions>(player, choice.prompt).labels.map { label ->
+            choice.labels.indexOf(label).takeIf { it >= 0 }
+                ?: throw AssertionError("No option \"$label\" for \"${choice.prompt}\": ${choice.labels}")
         }
 
     override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance> =

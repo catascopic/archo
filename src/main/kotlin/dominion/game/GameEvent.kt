@@ -14,11 +14,18 @@ sealed interface GameEvent {
     /** [extra]: an extra turn (Outpost's), which doesn't count for the tie-breaker. */
     data class TurnStarted(val player: PlayerId, val turnNumber: Int, val extra: Boolean = false) : GameEvent
 
+    /**
+     * [card] moved from [from] to [to]. Where in a deck is public, though which card often isn't:
+     * [fromBottom] says it was taken from under the rest of a deck (Pearl Diver), and [placement]
+     * where in [to] it went.
+     */
     data class Moved(
         val card: CardInstance,
         val from: Zone,
         val to: Zone,
         val reason: MoveReason,
+        val placement: Placement = Placement.Top,
+        val fromBottom: Boolean = false,
     ) : GameEvent
 
     /** [leftIn] is where the card was played from and stayed (the Supply, for Band of Misfits); null if it was put into play. */

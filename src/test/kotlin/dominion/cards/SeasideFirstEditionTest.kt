@@ -4,9 +4,12 @@ import dominion.bots.SimpleBot
 import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.CardChoice
+import dominion.game.CardInstance
 import dominion.game.CardTest
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.Option
+import dominion.game.OptionChoice
 import dominion.game.Purpose
 import dominion.game.Seat
 import dominion.game.defs
@@ -168,12 +171,25 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
     @Test
     fun `Pearl Diver can put the bottom card of the deck on top`() {
         game.put(alice.deck, Gold, Copper, Copper, Copper)
-        alice.script.yes()
+        alice.script.option("Put it on top")
         play(PearlDiver)
         assertEquals(2, turn.actions)
         assertEquals(1, alice.hand.size)
         assertEquals(listOf<CardDef>(Copper, Copper, Gold), alice.deck.defs())
-        assertTrue("  You put the bottom card of your deck on top" in log(), log().toString())
+        assertTrue("  You look at the bottom card of your deck, Gold" in log(), log().toString())
+        assertTrue("  You put it on top of your deck" in log(), log().toString())
+    }
+
+    @Test
+    fun `Pearl Diver's card is set aside while its player decides, then can go back on the bottom`() {
+        game.put(alice.deck, Gold, Copper, Copper, Copper)
+        alice.script.option("Put it back on the bottom")
+        play(PearlDiver)
+        assertEquals(listOf<CardDef>(Gold, Copper, Copper), alice.deck.defs())
+        val moves = game.events.filterIsInstance<GameEvent.Moved>().filter { it.card.def == Gold }
+        assertEquals(listOf(alice.deck, moves[0].to), moves.map { it.from })
+        assertTrue(moves[0].to != alice.deck)
+        assertTrue("  You put it back on the bottom" in log(), log().toString())
     }
 
     @Test
@@ -187,7 +203,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
     fun `with an empty deck, Pearl Diver shuffles the discard pile to look at the bottom`() {
         game.put(alice.deck, Copper)
         game.put(alice.discard, Gold, Silver)
-        alice.script.no()
+        alice.script.option("Put it back on the bottom")
         play(PearlDiver)
         assertEquals(2, alice.deck.size)
         assertTrue(alice.discard.isEmpty())
@@ -291,40 +307,42 @@ class SeasideFirstEditionBotTest {
         SimpleBot().chooseCards(game, bot, CardChoice("?", purpose, cards, min, max)).defs()
     }
 
-    private fun option(prompt: String, options: List<String>) = runBlocking { SimpleBot().chooseOption(game, bot, prompt, options) }
+    /** The index of the option the bot picks of [options], each shown as its `toString()`. */
+    private fun <T> option(options: List<T>, subject: CardInstance? = null) = runBlocking {
+        SimpleBot().chooseOption(game, bot, OptionChoice("?", options.map { Option(it.toString(), it) }, subject))
+    }
 
     @Test
     fun `with Ambassador the bot returns its worst junk, or its cheapest card if it has none`() {
-        assertEquals(listOf<CardDef>(Curse), choose(Purpose.RETURN, listOf(Copper, Estate, Curse)))
-        assertEquals(listOf<CardDef>(Silver), choose(Purpose.RETURN, listOf(Gold, Silver)))
-        assertEquals(listOf<CardDef>(), choose(Purpose.RETURN, listOf(Gold), min = 0, max = 2))
+        assertEquals(listOf<CardDef>(Curse), choose(Purpose.RETURN_TO_SUPPLY, listOf(Copper, Estate, Curse)))
+        assertEquals(listOf<CardDef>(Silver), choose(Purpose.RETURN_TO_SUPPLY, listOf(Gold, Silver)))
+        assertEquals(listOf<CardDef>(), choose(Purpose.RETURN_TO_SUPPLY, listOf(Gold), min = 0, max = 2))
     }
 
     @Test
     fun `with Pirate Ship the bot trashes the other player's best Treasure`() {
-        assertEquals(listOf<CardDef>(Gold), choose(Purpose.TRASH_THEIRS, listOf(Copper, Gold)))
+        assertEquals(listOf<CardDef>(Gold), choose(Purpose.TRASH_FOR_OPPONENT, listOf(Copper, Gold)))
     }
 
     @Test
     fun `the bot raids with Pirate Ship until it has 3 tokens`() {
-        val options = listOf("+\$0", "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose")
-        assertEquals(1, option("Choose one", options))
+        val choices = PirateShip.Choice.entries
+        assertEquals(PirateShip.Choice.RAID, choices[option(choices)])
         bot.pirateShipTokens = 3
-        assertEquals(0, option("Choose one", listOf("+\$3", options[1])))
+        assertEquals(PirateShip.Choice.COINS, choices[option(choices)])
     }
 
     @Test
     fun `the bot Embargoes the Curse pile`() {
-        val piles = game.supply.piles.map { it.name }
-        assertEquals(piles.indexOf("Curse"), option("Add an Embargo token to a Supply pile", piles))
+        val piles = game.supply.piles
+        assertEquals(piles.indexOfFirst { it.name == "Curse" }, option(piles))
     }
 
     @Test
     fun `with Pearl Diver the bot moves only a card worth drawing to the top`() {
-        game.put(bot.deck, Estate, Copper)
-        assertEquals(1, option("Put the bottom card of your deck, Estate, on top?", listOf("Yes", "No")))
-        for (card in bot.deck) game.discard(card)
-        game.put(bot.deck, Gold, Copper)
-        assertEquals(0, option("Put the bottom card of your deck, Gold, on top?", listOf("Yes", "No")))
+        val choices = PearlDiver.Choice.entries
+        val (estate, gold) = game.put(game.players[1].hand, Estate, Gold)
+        assertEquals(PearlDiver.Choice.BOTTOM, choices[option(choices, subject = estate)])
+        assertEquals(PearlDiver.Choice.TOP, choices[option(choices, subject = gold)])
     }
 }

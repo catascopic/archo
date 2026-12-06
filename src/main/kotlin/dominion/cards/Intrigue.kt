@@ -58,17 +58,25 @@ object Courtier : CardDef("Courtier", 5), Action {
             "Reveal a card from your hand",
             hand, Purpose.REVEAL, optional = false) ?: return
         reveal(revealed)
-        val options = listOf("+1 Action", "+1 Buy", "+\$3", "Gain a Gold")
-        for (pick in chooseOptions(
+        for (pick in chooseSeveral(
             "Choose one per type of ${revealed.def}",
-            options, revealed.types.size)) {
+            Choice.entries, revealed.types.size)) {
             when (pick) {
-                0 -> plusActions(1)
-                1 -> plusBuys(1)
-                2 -> plusCoins(3)
-                else -> gain(Gold)
+                Choice.ACTION -> plusActions(1)
+                Choice.BUY -> plusBuys(1)
+                Choice.COINS -> plusCoins(3)
+                Choice.GOLD -> gain(Gold)
             }
         }
+    }
+
+    enum class Choice(private val label: String) {
+        ACTION("+1 Action"),
+        BUY("+1 Buy"),
+        COINS("+\$3"),
+        GOLD("Gain a Gold");
+
+        override fun toString() = label
     }
 }
 
@@ -122,20 +130,23 @@ object Ironworks : CardDef("Ironworks", 4), Action {
 object Lurker : CardDef("Lurker", 2), Action {
     override suspend fun Play.effect() {
         plusActions(1)
-        val options = listOf(
-            "Trash an Action card from the Supply",
-            "Gain an Action card from the trash"
-        )
-        when (chooseOption("Choose one", options)) {
-            0 -> chooseCard(
-                options[0], game.supply.topCards, Purpose.TRASH, optional = false,
+        when (val choice = choose("Choose one", Choice.entries)) {
+            Choice.TRASH -> chooseCard(
+                choice.toString(), game.supply.topCards, Purpose.TRASH, optional = false,
                 filter = { it.isAction }
             )?.let { trash(it) }
-            else -> chooseCard(
-                options[1], game.trash, Purpose.GAIN, optional = false,
+            Choice.GAIN -> chooseCard(
+                choice.toString(), game.trash, Purpose.GAIN, optional = false,
                 filter = { it.isAction }
             )?.let { gain(it) }
         }
+    }
+
+    enum class Choice(private val label: String) {
+        TRASH("Trash an Action card from the Supply"),
+        GAIN("Gain an Action card from the trash");
+
+        override fun toString() = label
     }
 }
 
@@ -185,13 +196,9 @@ object MiningVillage : CardDef("Mining Village", 4), Action {
 object Minion : CardDef("Minion", 5, CardType.ATTACK), Action {
     override suspend fun Play.effect() {
         plusActions(1)
-        val options = listOf(
-            "+\$2",
-            "Discard your hand, +4 Cards; others with 5+ cards in hand discard theirs and draw 4"
-        )
-        when (chooseOption("Choose one", options)) {
-            0 -> plusCoins(2)
-            else -> {
+        when (choose("Choose one", Choice.entries)) {
+            Choice.COINS -> plusCoins(2)
+            Choice.ATTACK -> {
                 discardAll(hand)
                 plusCards(4)
                 attack {
@@ -203,17 +210,31 @@ object Minion : CardDef("Minion", 5, CardType.ATTACK), Action {
             }
         }
     }
+
+    enum class Choice(private val label: String) {
+        COINS("+\$2"),
+        ATTACK("Discard your hand, +4 Cards; others with 5+ cards in hand discard theirs and draw 4");
+
+        override fun toString() = label
+    }
 }
 
 object Nobles : CardDef("Nobles", 6), Action, Victory {
     override suspend fun Play.effect() {
-        when (chooseOption("Choose one", listOf("+3 Cards", "+2 Actions"))) {
-            0 -> plusCards(3)
-            else -> plusActions(2)
+        when (choose("Choose one", Choice.entries)) {
+            Choice.CARDS -> plusCards(3)
+            Choice.ACTIONS -> plusActions(2)
         }
     }
 
     override val victoryPointValue = 2
+
+    enum class Choice(private val label: String) {
+        CARDS("+3 Cards"),
+        ACTIONS("+2 Actions");
+
+        override fun toString() = label
+    }
 }
 
 object Patrol : CardDef("Patrol", 5), Action {
@@ -229,18 +250,23 @@ object Patrol : CardDef("Patrol", 5), Action {
 
 object Pawn : CardDef("Pawn", 2), Action {
     override suspend fun Play.effect() {
-        for (pick in chooseOptions("Choose two", listOf(
-            "+1 Card",
-            "+1 Action",
-            "+1 Buy",
-            "+\$1"), 2)) {
+        for (pick in chooseSeveral("Choose two", Choice.entries, 2)) {
             when (pick) {
-                0 -> plusCards(1)
-                1 -> plusActions(1)
-                2 -> plusBuys(1)
-                else -> plusCoins(1)
+                Choice.CARD -> plusCards(1)
+                Choice.ACTION -> plusActions(1)
+                Choice.BUY -> plusBuys(1)
+                Choice.COIN -> plusCoins(1)
             }
         }
+    }
+
+    enum class Choice(private val label: String) {
+        CARD("+1 Card"),
+        ACTION("+1 Action"),
+        BUY("+1 Buy"),
+        COIN("+\$1");
+
+        override fun toString() = label
     }
 }
 
@@ -278,11 +304,19 @@ object ShantyTown : CardDef("Shanty Town", 3), Action {
 
 object Steward : CardDef("Steward", 3), Action {
     override suspend fun Play.effect() {
-        when (chooseOption("Choose one", listOf("+2 Cards", "+\$2", "Trash 2 cards from your hand"))) {
-            0 -> plusCards(2)
-            1 -> plusCoins(2)
-            else -> trashFromHand(2, 2)
+        when (choose("Choose one", Choice.entries)) {
+            Choice.CARDS -> plusCards(2)
+            Choice.COINS -> plusCoins(2)
+            Choice.TRASH -> trashFromHand(2, 2)
         }
+    }
+
+    enum class Choice(private val label: String) {
+        CARDS("+2 Cards"),
+        COINS("+\$2"),
+        TRASH("Trash 2 cards from your hand");
+
+        override fun toString() = label
     }
 }
 
@@ -294,7 +328,9 @@ object Swindler : CardDef("Swindler", 3, CardType.ATTACK), Action {
         attack {
             val trashed = trashFromDeck() ?: return@attack // `return@attack` leaves just this lambda
             val cost = costOf(trashed.def)
-            val replacement = swindler.chooseFromSupply("Choose a card costing $$cost for $player to gain", Purpose.GIVE) {
+            val replacement = swindler.chooseFromSupply(
+                "Choose a card costing $$cost for $player to gain",
+                Purpose.GIVE) {
                 costOf(it) == cost
             } ?: return@attack
             gain(replacement)
@@ -307,11 +343,18 @@ object Torturer : CardDef("Torturer", 5, CardType.ATTACK), Action {
         plusCards(3)
         attack {
             // Either option can be picked, even one that can't be done (discarding from an empty hand).
-            when (chooseOption("Choose one", listOf("Discard 2 cards", "Gain a Curse to your hand"))) {
-                0 -> discardFromHand(2)
-                else -> gain(Curse, to = hand)
+            when (choose("Choose one", Choice.entries)) {
+                Choice.DISCARD -> discardFromHand(2)
+                Choice.CURSE -> gain(Curse, to = hand)
             }
         }
+    }
+
+    enum class Choice(private val label: String) {
+        DISCARD("Discard 2 cards"),
+        CURSE("Gain a Curse to your hand");
+
+        override fun toString() = label
     }
 }
 
@@ -338,7 +381,7 @@ object WishingWell : CardDef("Wishing Well", 3), Action {
         plusActions(1)
         // You can name any card. Offering the Supply and your own cards covers every useful guess.
         val names = (game.supply.topCards.map { it.def } + game.cardsOf(player).map { it.def }).distinct()
-        val named = names[chooseOption("Name a card", names.map { it.name })]
+        val named = choose("Name a card", names)
         for (card in revealFromDeck(1)) {
             if (card.def == named) game.move(card, hand) else putOnDeck(card)
         }

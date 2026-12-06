@@ -300,13 +300,15 @@ class ProsperityBotGameTest {
         val prosperity = PROSPERITY + PROSPERITY_FIRST_EDITION
         var cursesPlayed = 0
         for (seed in 1..10) {
-            val kingdom = prosperity + CURRENT_KINGDOM_CARDS.shuffled(Random(seed)).take(10 - prosperity.size)
+            // Half the kingdom from Prosperity, taking turns through the list so every card comes up.
+            val ours = List(5) { prosperity[(seed * 5 + it) % prosperity.size] }.distinct()
+            val kingdom = ours + CURRENT_KINGDOM_CARDS.shuffled(Random(seed)).take(10 - ours.size)
             val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom, Random(seed))
             game.playToEnd(turnLimit = 300)
             assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
             cursesPlayed += game.events.count { it is GameEvent.Played && it.card.def == Curse }
         }
-        assertTrue(cursesPlayed > 0, "with Charlatan in every game, the bots should play some Curses for \$1")
+        assertTrue(cursesPlayed > 0, "with Charlatan in some games, the bots should play some Curses for \$1")
     }
 
     @Test
@@ -397,6 +399,13 @@ class CharlatanTest : CardTest(
         game.put(alice.inPlay, Curse, Copper)
         alice.gains(Mint)
         assertEquals(listOf<CardDef>(Curse, Copper), game.trash.defs())
+    }
+
+    @Test
+    fun `Bank counts Curses in play as Treasures`() {
+        game.put(alice.inPlay, Curse, Curse)
+        play(Bank)
+        assertEquals(3, turn.coins)
     }
 
     @Test

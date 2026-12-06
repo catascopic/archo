@@ -1,6 +1,7 @@
 package dominion.card
 
 import dominion.game.CardInstance
+import dominion.game.CardQueries
 import dominion.game.Occurrence
 import dominion.game.Play
 import dominion.game.PlayerScope
@@ -69,6 +70,21 @@ abstract class CardDef(
      * Charlatan). The game collects these when it's set up.
      */
     open val inGamesUsingThis: List<GameRule> get() = emptyList()
+
+    /**
+     * What this card costs before anything else changes it: the printed cost, unless the card's
+     * own text changes it (Peddler: less in a Buy phase). Inside, `this` answers questions about
+     * the game. Rules code asks `game.costOf(card)`, which starts here, then applies the changes
+     * in effect (Bridge), then rounds up to 0.
+     */
+    open fun CardQueries.ownCost(): Int = printedCost
+
+    /**
+     * Whether the scope's player may buy this right now, cost aside (Grand Market: not with a
+     * Copper in play). Gaining it some other way is still allowed. Rules code asks
+     * `game.canBuy(player, card)`.
+     */
+    open fun PlayerScope.mayBuyThis(): Boolean = true
 
     override fun toString() = name
 }

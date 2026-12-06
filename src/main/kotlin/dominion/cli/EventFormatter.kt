@@ -8,6 +8,7 @@ import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.MoveReason
 import dominion.game.PlayerId
+import dominion.game.Placement
 import dominion.game.PlayerMat
 import dominion.game.SupplyPile
 
@@ -27,6 +28,9 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 
     /** The card last gained, until something else is played: everyone saw it, so moving it can be shown. */
     private var justGained: CardInstance? = null
+
+    /** The card last taken from the bottom of a deck (Pearl Diver), so where it goes next can be shown. */
+    private var lookedAtFromBottom: CardInstance? = null
 
     /** One line for [event], or null if it isn't worth showing. */
     fun describe(event: GameEvent): String? {
@@ -66,6 +70,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
         val who = event.to.owner ?: event.from.owner ?: turnPlayer ?: return null
         val card = event.card.def
         if (event.reason == MoveReason.GAIN) justGained = event.card
+        if (event.fromBottom) lookedAtFromBottom = event.card
         return when (event.reason) {
             // A bought card is gained right after the Bought event: one line is enough. (Not a
             // Curse an Embargo token gives first.)
@@ -87,9 +92,14 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
                 event.to is PlayerMat -> "  ${subject(who, "put", "puts")} $card on the ${event.to.name}"
                 // Not from the hand: Artisan putting a card from your hand on your deck keeps which one secret.
                 event.card == justGained && event.to is Deck && event.from !== game.player(who).hand -> "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
-                // Everyone sees a card go from the bottom to the top, but not which (Pearl Diver).
-                event.from is Deck && event.to === event.from ->
-                    "  ${subject(who, "put", "puts")} the bottom card of ${possessive(who)} deck on top"
+                // Everyone sees a card taken from the bottom of a deck and where it goes, but only
+                // its owner sees which (Pearl Diver).
+                event.from is Deck && event.fromBottom ->
+                    if (who == viewer) "  You look at the bottom card of your deck, $card"
+                    else "  ${subject(who, "look", "looks")} at the bottom card of their deck"
+                event.card == lookedAtFromBottom && event.to is Deck ->
+                    if (event.placement == Placement.Bottom) "  ${subject(who, "put", "puts")} it back on the bottom"
+                    else "  ${subject(who, "put", "puts")} it on top of ${possessive(who)} deck"
                 // From play, as everyone saw it (Treasury).
                 event.from === game.player(who).inPlay && event.to is Deck ->
                     "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"

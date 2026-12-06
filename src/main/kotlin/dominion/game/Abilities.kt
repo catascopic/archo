@@ -59,7 +59,7 @@ sealed interface Behavior
 sealed interface Modifier : Behavior
 
 /** Cards cost what [change] says, given the cost so far (Bridge: $1 less). For everyone. See [Game.costOf]. */
-class CostChange(val change: (card: CardDef, cost: Int) -> Int) : Modifier
+class CostChange(val change: CardQueries.(card: CardDef, cost: Int) -> Int) : Modifier
 
 /** Treasures make what [change] says, given the $ so far (Coppersmith). See [Game.coinValueOf]. */
 class CoinValueChange(val change: (card: CardInstance, value: Int) -> Int) : Modifier

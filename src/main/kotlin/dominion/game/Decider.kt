@@ -31,13 +31,13 @@ enum class Purpose {
      * Returning a card from your hand to the Supply (Ambassador): it leaves your deck, and
      * others may gain copies. Best is junk.
      */
-    RETURN,
+    RETURN_TO_SUPPLY,
 
     /** Trashing another player's card (Pirate Ship). Best is their most valuable. */
-    TRASH_THEIRS,
+    TRASH_FOR_OPPONENT,
 
     /** Discarding another player's card (Spy), or choosing none to leave it. Best is a good one. */
-    DISCARD_THEIRS,
+    DISCARD_FOR_OPPONENT,
 }
 
 /** A request to pick between [min] and [max] of [options]. */
@@ -65,6 +65,26 @@ data class CardChoice(
      */
     val optional: Boolean = false,
 )
+
+/**
+ * One option in an [OptionChoice]: what it says ([label], for people) and the [value] the card
+ * code chose it by, for code (an enum constant such as `CrystalBall.Choice.TRASH`, a card, a
+ * Supply pile). A bot compares values, so changing an option's wording can't change what it does.
+ */
+data class Option(val label: String, val value: Any?)
+
+/**
+ * A request to pick one of [options], or several with [Decider.chooseOptions]. [subject] is the
+ * card the choice is about, if there is one (the card Crystal Ball is looking at), so a bot can
+ * judge the choice without reading the prompt.
+ */
+data class OptionChoice(
+    val prompt: String,
+    val options: List<Option>,
+    val subject: CardInstance? = null,
+) {
+    val labels: List<String> get() = options.map { it.label }
+}
 
 /**
  * How a "remodel" gain's cost compares with the trashed card's cost plus the change. The rules
@@ -118,13 +138,13 @@ interface Decider {
     suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance>
 
     /** Returns the index of the chosen option. */
-    suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int
+    suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Int
 
     /**
      * Returns the indexes of exactly [count] different options, chosen together ("Choose two",
      * Pawn; "one per type", Courtier). The choices are made before any of them happens.
      */
-    suspend fun chooseOptions(game: Game, player: PlayerState, prompt: String, options: List<String>, count: Int): List<Int>
+    suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int>
 
     /** Returns the same cards, ordered from the one that should end up on top downwards. */
     suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance>

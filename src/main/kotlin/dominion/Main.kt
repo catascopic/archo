@@ -32,10 +32,11 @@ Usage:
 
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
 Random cards come from Base Set, Intrigue and Seaside. The 1st-edition cards (Base set's six,
-Coppersmith, Great Hall, Saboteur, Scout, Secret Chamber, Tribute, Seaside's eight, Royal Seal)
-are only used if you name them. Preview cards (Distant Lands, Snowy Village, Border Village,
-Band of Misfits, Tunnel) and the Prosperity cards so far (Watchtower, Charlatan, Mint) are used
-if you name them, or at random with --preview.
+Coppersmith, Great Hall, Saboteur, Scout, Secret Chamber, Tribute, Seaside's eight, Royal Seal,
+Venture, Loan) are only used if you name them. Preview cards (Distant Lands, Snowy Village,
+Border Village, Band of Misfits, Tunnel) and the Prosperity cards so far (Watchtower, Quarry,
+Tiara, Charlatan, Crystal Ball, Mint, Grand Market, Bank, Peddler) are used if you name them, or
+at random with --preview.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
       simple buys money and a mix of Actions, with villages to play them."""

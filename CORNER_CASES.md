@@ -40,7 +40,10 @@ Each has a test; the test name is given where it isn't obvious.
 ### Moving cards
 - **Revealed or looked-at cards are set aside**, not left on the deck, and aren't included if
   you have to shuffle partway through. *Rules: Revealing or looking at cards.* (Library, Patrol,
-  Sentry, Bandit)
+  Sentry, Bandit). That includes a single card looked at while you decide: Crystal Ball's top
+  card, put back if you don't play, trash or discard it, and Pearl Diver's bottom card, which
+  goes on top or back on the bottom. *Crystal Ball.* (`ProsperityTreasuresTest`,
+  `SeasideFirstEditionTest`)
 - **Revealing your hand reveals it even when it's empty** (Bureaucrat, Cutpurse, Shanty Town):
   what it shows is what isn't there. The log says "reveals an empty hand". (`SeasideTest`)
 - **Masquerade's passing isn't gaining.** Everyone chooses before any card moves, players with
@@ -54,7 +57,8 @@ Each has a test; the test name is given where it isn't obvious.
   one (Ambassador). Returning none still gives the others a copy; one who revealed Moat gets
   none. *Ambassador.*
 - **Looking at the bottom of an empty deck shuffles first**, as drawing would; with one card in
-  the deck, the bottom card is the top, so there's nothing to ask (Pearl Diver).
+  the deck, the bottom card is the top, so there's nothing to ask (Pearl Diver). Everyone sees
+  the bottom card taken and where it goes; only its owner sees which card it is.
 - **Digging reveals one card at a time** (`PlayerScope.digFor`: Adventurer, Saboteur), so it
   shuffles only when the deck runs out, without the cards already revealed; with deck and
   discard pile both empty it stops with what it found. *Dig for cards; Adventurer.* (`BaseSetFirstEditionTest`)
@@ -270,6 +274,31 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   trashes it when revealed, gaining Mint trashes it from play, and Courtier gives two choices
   for it. It's still worth -1 VP. Without Charlatan, none of that. Charlatan's +$3 comes even
   when no Curses are left. *Charlatan.* (`CharlatanTest`, `ProsperityTest`)
+- **Bank counts the Treasures in play as it's played**, counting itself, so it's best played
+  last; a Bank played twice (Tiara) counts each time, and with Charlatan, Curses count.
+  **Quarry's cost change is this turn's and cumulative** (Tiara + Quarry: Actions cost $4 less),
+  only for Actions, and never below $0. *Bank; Quarry.* (`ProsperityTreasuresTest`)
+
+- **Peddler's cost drops only in a Buy phase**: $2 less per Action card the player whose Buy
+  phase it is has in play (not other players'), for everyone, never below $0; at other times
+  it's $8, whatever is in play. Other reductions add to it (Bridge). *Peddler.*
+- **Grand Market can't be bought with a Copper in play**, only your own Coppers count, and it
+  isn't offered to buy then. It can still be gained other ways, and a Copper that left play
+  (Mint trashed it) no longer counts. *Grand Market.* (`ProsperityCostsTest`)
+
+### Treasures that do things
+- **An Action played in the Buy phase** (Crystal Ball) uses no Action, and Treasures it draws
+  can still be played. *Actions in your Buy phase; Play an Action card.* Crystal Ball offers to
+  play the card only if it's an Action or a Treasure.
+- **Tiara plays a Treasure twice as a throne-room does**: with a Duration Treasure (Astrolabe)
+  it stays in play too, and Merchant gives +$1 only for the first play of the Silver. Its "gains
+  may go onto your deck" comes first, so it also covers what that Treasure gains. Several of
+  those abilities (Tiara + Tiara) each ask about a gain until one has moved the card.
+  *Tiara; Play a card multiple times.* (`ProsperityTreasuresTest`)
+- **Venture and Loan dig for a Treasure** (one card at a time; no Treasure, nothing to play) and
+  deal with the others in the card's order: Venture discards them first, so a discarded
+  Tunnel's Gold comes before the Treasure is played; Loan trashes or discards the Treasure first.
+  *Venture; Loan; "Dig for" cards.* (`ProsperityTreasuresTest`)
 
 ## Expected
 

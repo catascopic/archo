@@ -8,6 +8,8 @@ import dominion.game.CardTest
 import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.Option
+import dominion.game.OptionChoice
 import dominion.game.PlayerScope
 import dominion.game.PlayerState
 import dominion.game.Purpose
@@ -896,13 +898,10 @@ class SeasideBotTest {
 
     @Test
     fun `the bot stashes with Native Village until the mat has 3 cards`() = runBlocking {
-        val options = listOf(
-            "Put your top card face down on your Native Village mat",
-            "Put the 0 card(s) on your Native Village mat into your hand",
-        )
-        assertEquals(0, SimpleBot().chooseOption(game, bot, "Choose one", options))
+        val choice = OptionChoice("Choose one", NativeVillage.Choice.entries.map { Option(it.name, it) })
+        assertEquals(0, SimpleBot().chooseOption(game, bot, choice))
         game.put(bot.nativeVillageMat, Silver, Silver, Gold)
-        assertEquals(1, SimpleBot().chooseOption(game, bot, "Choose one", options))
+        assertEquals(1, SimpleBot().chooseOption(game, bot, choice))
     }
 
     @Test

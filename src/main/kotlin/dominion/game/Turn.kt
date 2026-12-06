@@ -230,7 +230,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
         while (buys > 0) {
             val available = game.supply.topCards
             val choice = you.chooseCard("Buy a card (you have \$$coins)", available, Purpose.BUY, optional = true) {
-                game.costOf(it.def) <= coins
+                game.costOf(it.def) <= coins && game.canBuy(player, it.def)
             } ?: break
             state.buys -= 1
             state.coins -= game.costOf(choice.def)

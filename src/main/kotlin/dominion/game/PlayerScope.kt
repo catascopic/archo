@@ -121,18 +121,20 @@ open class PlayerScope internal constructor(override val game: Game, val player:
      * one place, so nothing is asked.
      */
     suspend fun putAnywhereInDeck(card: CardInstance): Boolean {
-        val cardsAbove = if (deck.isEmpty()) 0 else chooseOption("Where in your deck should ${card.def} go?", placesInDeck())
+        val places = (0..deck.size).toList() // how many cards go above it
+        val cardsAbove = if (deck.isEmpty()) 0 else choose("Where in your deck should ${card.def} go?", places, card) { placeInDeck(it) }
         return game.move(card, deck, Placement.Under(cardsAbove))
     }
 
-    /** A name for each place in the deck, from the top: option i is under i cards. */
-    private fun placesInDeck(): List<String> = (0..deck.size).map { cardsAbove ->
-        when (cardsAbove) {
-            0 -> "On top"
-            deck.size -> "On the bottom"
-            1 -> "Under the top card"
-            else -> "Under the top $cardsAbove cards"
-        }
+    /** Puts [card] on the bottom of the deck (Pearl Diver, putting back the card it looked at). */
+    fun putOnBottomOfDeck(card: CardInstance): Boolean = game.move(card, deck, Placement.Bottom)
+
+    /** A name for the place in the deck under [cardsAbove] cards. */
+    private fun placeInDeck(cardsAbove: Int): String = when (cardsAbove) {
+        0 -> "On top"
+        deck.size -> "On the bottom"
+        1 -> "Under the top card"
+        else -> "Under the top $cardsAbove cards"
     }
 
     /** Returns [card] to the Supply pile it belongs to (Ambassador). False if it has none. */
@@ -141,8 +143,17 @@ open class PlayerScope internal constructor(override val game: Game, val player:
     /** Whether a copy of [def] could go back to the Supply: it has a pile there, even an empty one. */
     fun canReturnToSupply(def: CardDef): Boolean = game.supply.homePileOf(def) != null
 
-    /** Looks at the bottom card of the deck without moving it (Pearl Diver). See [Game.bottomOfDeck]. */
-    fun lookAtBottomOfDeck(): CardInstance? = game.bottomOfDeck(player)
+    /**
+     * Takes the bottom card of the deck to look at privately (Pearl Diver), shuffling the discard
+     * pile to form a deck first if it's empty. Like any card being looked at, it's set aside
+     * meanwhile (Rules § III, "Revealing or looking at cards"): it isn't in the deck until card
+     * code puts it somewhere, usually back.
+     */
+    fun lookAtBottomOfDeck(): CardInstance? =
+        game.bottomOfDeck(player)?.also { game.move(it, newSetAsideZone("looking at"), reason = MoveReason.PUT) }
+
+    /** Takes the top card of the deck to look at privately (Crystal Ball). See [lookAtFromDeck]. */
+    fun lookAtTopOfDeck(): CardInstance? = lookAtFromDeck(1).singleOrNull()
 
     /** Puts an Embargo token on [pile] (Embargo). See [Supply.embargoTokensOn]. */
     fun addEmbargoToken(pile: SupplyPile) {
@@ -349,12 +360,14 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
     /**
      * "Gain a card costing up to $[limit]", the most common gain. The prompt and the filter are
-     * both made from [limit], so they can't disagree. The prompt mentions [to] if it's the hand,
+     * both made from [limit], so they can't disagree. The prompt mentions [dest] if it's the hand,
      * and [optional] if it is ("You may gain").
      */
-    suspend fun gainCardCostingUpTo(limit: Int, to: Zone = discardPile, optional: Boolean = false): Tracked? {
+    suspend fun gainCardCostingUpTo(limit: Int, dest: Zone = discardPile, optional: Boolean = false): Tracked? {
         val verb = if (optional) "You may gain" else "Gain"
-        return gainCard("$verb a card${toWhere(to)} ${CostRelation.UP_TO.describe(limit)}", to, optional = optional) {
+        return gainCard(
+            "$verb a card${toWhere(dest)} ${CostRelation.UP_TO.describe(limit)}",
+            dest, optional = optional) {
             costOf(it) <= limit
         }
     }
@@ -411,27 +424,48 @@ open class PlayerScope internal constructor(override val game: Game, val player:
         return (if (mayChooseNone) "You may ${verb.lowercase()} " else "$verb ") + what + " from your hand"
     }
 
-    suspend fun chooseOption(prompt: String, options: List<String>): Int {
-        val index = player.decider.chooseOption(game, player, prompt, options)
+    /**
+     * Asks this player to choose one of [options], and returns it. The options can be anything:
+     * usually the constants of a card's own `Choice` enum, but also cards or Supply piles. Each is
+     * shown as its [label], which by default is its `toString()`. [subject] is the card the
+     * choice is about, if any, so a bot can judge it (Crystal Ball's top card).
+     */
+    suspend fun <T> choose(
+        prompt: String,
+        options: List<T>,
+        subject: CardInstance? = null,
+        label: (T) -> String = { it.toString() },
+    ): T {
+        require(options.isNotEmpty()) { "Nothing to choose from for \"$prompt\"" }
+        val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject)
+        val index = player.decider.chooseOption(game, player, choice)
         require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }
-        return index
+        return options[index]
     }
 
-    suspend fun yesNo(prompt: String): Boolean = chooseOption(prompt, listOf("Yes", "No")) == 0
+    suspend fun yesNo(prompt: String, subject: CardInstance? = null): Boolean =
+        choose(prompt, listOf(true, false), subject) { if (it) "Yes" else "No" }
 
     /**
      * "Choose two: …; the choices must be different" (Pawn, Courtier). The player picks [count]
-     * different options in one go, since they're chosen before any of them happens. Returns
-     * their indexes in the order the card lists them, which is the order they happen in.
+     * different options in one go, since they're chosen before any of them happens. Returns them
+     * in the order [options] lists them, which is the order they happen in. If there are only
+     * [count] options or fewer, there's nothing to choose, so all of them are returned unasked.
      */
-    suspend fun chooseOptions(prompt: String, options: List<String>, count: Int): List<Int> {
+    suspend fun <T> chooseSeveral(
+        prompt: String,
+        options: List<T>,
+        count: Int,
+        label: (T) -> String = { it.toString() },
+    ): List<T> {
         if (count <= 0) return emptyList()
-        if (count >= options.size) return options.indices.toList() // no choice to make
-        val chosen = player.decider.chooseOptions(game, player, prompt, options, count)
+        if (count >= options.size) return options // no choice to make
+        val choice = OptionChoice(prompt, options.map { Option(label(it), it) })
+        val chosen = player.decider.chooseOptions(game, player, choice, count)
         require(chosen.size == count && chosen.toSet().size == count && chosen.all { it in options.indices }) {
             "$player chose options $chosen for \"$prompt\"; needed $count different ones of ${options.size}"
         }
-        return chosen.sorted()
+        return chosen.sorted().map { options[it] }
     }
 
     /** Puts [cards] onto the deck in an order the player chooses. */

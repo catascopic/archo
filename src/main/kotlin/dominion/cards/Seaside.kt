@@ -49,7 +49,7 @@ object Astrolabe : CardDef("Astrolabe", 3, CardType.DURATION), Treasure {
  */
 object Blockade : CardDef("Blockade", 4, CardType.ATTACK, CardType.DURATION), Action {
     override suspend fun Play.effect() {
-        val gained = gainCardCostingUpTo(4, to = newFaceUpZone("set aside with Blockade")) ?: return
+        val gained = gainCardCostingUpTo(4, dest = newFaceUpZone("set aside with Blockade")) ?: return
         atStartOfNextTurn { game.move(gained, hand) }.alsoRequire(gained)
         attack {
             val victim = player
@@ -220,15 +220,20 @@ object NativeVillage : CardDef("Native Village", 2), Action {
     override suspend fun Play.effect() {
         plusActions(2)
         val mat = player.nativeVillageMat
-        val options = listOf(
-            "Put your top card face down on your Native Village mat",
-            "Put the ${mat.size} card(s) on your Native Village mat into your hand",
-        )
-        when (chooseOption("Choose one", options)) {
-            0 -> setAsideFromDeck(mat)
-            else -> for (card in mat) game.move(card, hand)
+        // The words depend on the mat, so they're given here rather than in the enum.
+        val choice = choose("Choose one", Choice.entries) {
+            when (it) {
+                Choice.STASH -> "Put your top card face down on your Native Village mat"
+                Choice.TAKE -> "Put the ${mat.size} card(s) on your Native Village mat into your hand"
+            }
+        }
+        when (choice) {
+            Choice.STASH -> setAsideFromDeck(mat)
+            Choice.TAKE -> for (card in mat) game.move(card, hand)
         }
     }
+
+    enum class Choice { STASH, TAKE }
 }
 
 /**
@@ -435,9 +440,9 @@ val SEASIDE: List<CardDef> = listOf(
  */
 object Ambassador : CardDef("Ambassador", 3, CardType.ATTACK), Action {
     override suspend fun Play.effect() {
-        val revealed = chooseCard("Reveal a card from your hand", hand, Purpose.RETURN, optional = false) ?: return
+        val revealed = chooseCard("Reveal a card from your hand", hand, Purpose.RETURN_TO_SUPPLY, optional = false) ?: return
         reveal(revealed)
-        val returning = chooseCards("Return up to 2 copies of ${revealed.def} from your hand to the Supply", hand, Purpose.RETURN, max = 2) {
+        val returning = chooseCards("Return up to 2 copies of ${revealed.def} from your hand to the Supply", hand, Purpose.RETURN_TO_SUPPLY, max = 2) {
             it.def == revealed.def && canReturnToSupply(it.def)
         }
         returning.forEach { returnToSupply(it) }
@@ -454,8 +459,7 @@ object Embargo : CardDef("Embargo", 2), Action {
     override suspend fun Play.effect() {
         plusCoins(2)
         if (!trashThis()) return
-        val piles = game.supply.piles
-        addEmbargoToken(piles[chooseOption("Add an Embargo token to a Supply pile", piles.map { it.name })])
+        addEmbargoToken(choose("Add an Embargo token to a Supply pile", game.supply.piles) { it.name })
     }
 }
 
@@ -497,26 +501,46 @@ object Navigator : CardDef("Navigator", 4), Action {
         plusCoins(2)
         val looking = lookAtFromDeck(5)
         if (looking.isEmpty()) return
-        val options = listOf("Put them back in any order", "Discard them all")
         val cards = looking.joinToString { it.def.name }
-        if (chooseOption("You look at $cards", options) == 0) {
-            putOnDeckInOrder("Put them back in any order", looking.toList())
-        } else {
-            discardAll(looking)
+        when (choose("You look at $cards", Choice.entries)) {
+            Choice.PUT_BACK -> putOnDeckInOrder("Put them back in any order", looking.toList())
+            Choice.DISCARD -> discardAll(looking)
         }
+    }
+
+    enum class Choice(private val label: String) {
+        PUT_BACK("Put them back in any order"),
+        DISCARD("Discard them all");
+
+        override fun toString() = label
     }
 }
 
 /**
- * +1 Card, +1 Action. Looks at the bottom card of your deck and may put it on top. With an empty
- * deck, the discard pile is shuffled first; with one card, it's already on top, so nothing is asked.
+ * +1 Card, +1 Action. Looks at the bottom card of your deck and may put it on top; otherwise it
+ * goes back on the bottom. It's set aside while you look. With an empty deck, the discard pile is
+ * shuffled first; if it was the only card, top and bottom are the same place, so nothing is asked.
  */
 object PearlDiver : CardDef("Pearl Diver", 2), Action {
     override suspend fun Play.effect() {
         plusCards(1)
         plusActions(1)
         val bottom = lookAtBottomOfDeck() ?: return
-        if (bottom != deck.top && yesNo("Put the bottom card of your deck, ${bottom.def}, on top?")) putOnDeck(bottom)
+        if (deck.isEmpty()) {
+            putOnDeck(bottom)
+            return
+        }
+        when (choose("You look at the bottom card of your deck, ${bottom.def}", Choice.entries, subject = bottom)) {
+            Choice.TOP -> putOnDeck(bottom)
+            Choice.BOTTOM -> putOnBottomOfDeck(bottom)
+        }
+    }
+
+    enum class Choice(private val label: String) {
+        TOP("Put it on top"),
+        BOTTOM("Put it back on the bottom");
+
+        override fun toString() = label
     }
 }
 
@@ -529,8 +553,13 @@ object PearlDiver : CardDef("Pearl Diver", 2), Action {
 object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
     override suspend fun Play.effect() {
         val tokens = player.pirateShipTokens
-        val options = listOf("+\$$tokens", "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose")
-        if (chooseOption("Choose one", options) == 0) {
+        val choice = choose("Choose one", Choice.entries) {
+            when (it) {
+                Choice.COINS -> "+\$$tokens"
+                Choice.RAID -> "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose"
+            }
+        }
+        if (choice == Choice.COINS) {
             plusCoins(tokens)
             return
         }
@@ -539,7 +568,7 @@ object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
         var anyTrashed = false
         attack {
             val revealed = revealFromDeck(2)
-            val target = captain.chooseCard("Trash one of $player's revealed Treasures", revealed, Purpose.TRASH_THEIRS, optional = false) {
+            val target = captain.chooseCard("Trash one of $player's revealed Treasures", revealed, Purpose.TRASH_FOR_OPPONENT, optional = false) {
                 it.isTreasure
             }
             if (target != null && trash(target)) anyTrashed = true
@@ -547,6 +576,8 @@ object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
         }
         if (anyTrashed) addPirateShipToken()
     }
+
+    enum class Choice { COINS, RAID }
 }
 
 /**

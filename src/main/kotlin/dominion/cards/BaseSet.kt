@@ -4,7 +4,6 @@ import dominion.card.Action
 import dominion.card.AttackReaction
 import dominion.card.CardDef
 import dominion.card.CardType
-import dominion.card.Treasure
 import dominion.card.Victory
 import dominion.game.ANY_NUMBER
 import dominion.game.CardInstance
@@ -28,8 +27,10 @@ import dominion.game.ThenGain
 
 object Artisan : CardDef("Artisan", 6), Action {
     override suspend fun Play.effect() {
-        gainCardCostingUpTo(5, to = hand)
-        val toTopDeck = chooseCard("Put a card from your hand onto your deck", hand, Purpose.TOP_DECK, optional = false)
+        gainCardCostingUpTo(5, dest = hand)
+        val toTopDeck = chooseCard(
+            "Put a card from your hand onto your deck",
+            hand, Purpose.TOP_DECK, optional = false)
         if (toTopDeck != null) putOnDeck(toTopDeck)
     }
 }
@@ -329,14 +330,16 @@ object Spy : CardDef("Spy", 4, CardType.ATTACK), Action {
         // Inside attack { }, `this` is the victim, so keep a name for the player choosing.
         val spy: PlayerScope = this
         revealTopFor(spy, Purpose.DISCARD)
-        attack { revealTopFor(spy, Purpose.DISCARD_THEIRS) }
+        attack { revealTopFor(spy, Purpose.DISCARD_FOR_OPPONENT) }
     }
 
     /** This player reveals their top card, and [spy] decides whether they discard it or put it back. */
     private suspend fun PlayerScope.revealTopFor(spy: PlayerScope, purpose: Purpose) {
         val revealed = revealFromDeck(1)
         val whose = if (spy.player == player) "your" else "$player's"
-        val toDiscard = spy.chooseCard("Discard $whose revealed card? (Enter puts it back)", revealed, purpose, optional = true)
+        val toDiscard = spy.chooseCard(
+            "Discard $whose revealed card? (Enter puts it back)",
+            revealed, purpose, optional = true)
         if (toDiscard != null) discard(toDiscard)
         for (card in revealed.toList()) putOnDeck(card)
     }
@@ -357,14 +360,18 @@ object Thief : CardDef("Thief", 4, CardType.ATTACK), Action {
         attack {
             val revealed = revealFromDeck(2)
             revealedBy += this to revealed
-            val target = thief.chooseCard("Trash one of $player's revealed Treasures", revealed, Purpose.TRASH_THEIRS, optional = false) {
+            val target = thief.chooseCard(
+                "Trash one of $player's revealed Treasures",
+                revealed, Purpose.TRASH_FOR_OPPONENT, optional = false) {
                 it.isTreasure
             }
             if (target != null && trash(target)) trashed += target
         }
         // Only those still in the trash: a when-trash ability may have moved one.
         val inTrash = trashed.filter { game.zoneOf(it) === game.trash }
-        for (card in chooseCards("Gain any of the trashed Treasures", inTrash, Purpose.GAIN)) gain(card)
+        for (card in chooseCards(
+            "Gain any of the trashed Treasures",
+            inTrash, Purpose.GAIN)) gain(card)
         for ((victim, revealed) in revealedBy) victim.discardAll(revealed)
     }
 }

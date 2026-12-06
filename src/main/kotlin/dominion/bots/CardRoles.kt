@@ -8,6 +8,7 @@ import dominion.cards.Caravan
 import dominion.cards.Cellar
 import dominion.cards.Festival
 import dominion.cards.FishingVillage
+import dominion.cards.GrandMarket
 import dominion.cards.GreatHall
 import dominion.cards.Harbinger
 import dominion.cards.Haven
@@ -24,6 +25,7 @@ import dominion.cards.NativeVillage
 import dominion.cards.Pawn
 import dominion.cards.Poacher
 import dominion.cards.PearlDiver
+import dominion.cards.Peddler
 import dominion.cards.Sailor
 import dominion.cards.Treasury
 import dominion.cards.Scout
@@ -46,6 +48,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
     ShantyTown, MiningVillage, Lurker, Mill, Upgrade, SecretPassage, WishingWell, Pawn, Minion,
     GreatHall, Scout, SnowyVillage, Spy, BorderVillage, Caravan, Haven,
     Bazaar, FishingVillage, NativeVillage, Lighthouse, Lookout, PearlDiver, Sailor, SeaChart, TidePools, Treasury, Warehouse,
+    Peddler, GrandMarket,
 )
 
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */

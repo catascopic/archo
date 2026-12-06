@@ -49,3 +49,6 @@ interface CardQueries {
     val CardDef.isReaction: Boolean get() = game.isType(this, CardType.REACTION)
     val CardDef.isCommand: Boolean get() = game.isType(this, CardType.COMMAND)
 }
+
+/** [CardQueries] with nothing else around them, for engine code that hands them on (a cost change). */
+internal class GameQueries(override val game: Game) : CardQueries

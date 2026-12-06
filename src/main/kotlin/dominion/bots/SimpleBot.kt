@@ -4,11 +4,16 @@ import dominion.card.AttackReaction
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.GainReaction
+import dominion.cards.Bank
 import dominion.cards.Copper
+import dominion.cards.CrystalBall
 import dominion.cards.Curse
 import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Lurker
+import dominion.cards.NativeVillage
+import dominion.cards.PearlDiver
+import dominion.cards.PirateShip
 import dominion.cards.RoyalSeal
 import dominion.cards.Silver
 import dominion.cards.SnowyVillage
@@ -21,6 +26,8 @@ import dominion.game.CardInstance
 import dominion.game.Decider
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.Option
+import dominion.game.OptionChoice
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.SupplyPile
@@ -37,6 +44,9 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         val options = choice.options
         val preferred: List<CardInstance> = when (choice.purpose) {
             Purpose.PLAY -> when {
+                // One Treasure to play twice (Tiara): the one that makes the most.
+                choice.max == 1 && options.all { game.isType(it, CardType.TREASURE) } ->
+                    listOfNotNull(options.maxByOrNull { game.baseCoinValueOf(it.def) ?: 0 })
                 options.all { game.isType(it, CardType.TREASURE) } -> options.sortedBy { treasureOrder(it.def) } // all of them
                 options.all { game.zoneOf(it) is SupplyPile } -> // Band of Misfits
                     listOfNotNull(options.maxByOrNull { supplyPlayPriority(game, player, it.def) })
@@ -52,7 +62,11 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
                 else -> bestTrade(game, player, choice, thenGain)
             }
             Purpose.DISCARD -> options.filter { game.isType(it, CardType.VICTORY) || it.def == Curse }
-            Purpose.TOP_DECK -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
+            // When it may put none back (Harbinger, Tiara's gains), only a card worth drawing next turn.
+            Purpose.TOP_DECK -> {
+                val worthIt = if (choice.min == 0) options.filter { worthTopDecking(game, player, it) } else options
+                listOfNotNull(worthIt.maxByOrNull { game.costOf(it.def) })
+            }
             Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { game.typesOf(it).size }) // Courtier: more types, more choices
             Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
             Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
@@ -60,10 +74,10 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             Purpose.REMOVE_FROM_DECK -> listOfNotNull(options.maxByOrNull { removePriority(game, player, it.def) })
             // Ambassador: junk only, the worst first. With nothing to spare it must still reveal
             // one, and [fitToLimits] picks the cheapest.
-            Purpose.RETURN -> options.filter { isJunk(game, player, it.def) }.sortedByDescending { returnPriority(it.def) }
-            Purpose.TRASH_THEIRS -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
+            Purpose.RETURN_TO_SUPPLY -> options.filter { isJunk(game, player, it.def) }.sortedByDescending { returnPriority(it.def) }
+            Purpose.TRASH_FOR_OPPONENT -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
             // Spy: they lose a card worth drawing; junk stays on top for them to draw.
-            Purpose.DISCARD_THEIRS -> options.filterNot { game.isType(it, CardType.VICTORY) || it.def == Curse || it.def == Copper }
+            Purpose.DISCARD_FOR_OPPONENT -> options.filterNot { game.isType(it, CardType.VICTORY) || it.def == Curse || it.def == Copper }
             Purpose.REACT -> listOfNotNull(
                 options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
             )
@@ -72,36 +86,54 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
     }
 
     /**
-     * Options are text meant for people, so this is the crudest part of the bot. It says yes to
-     * everything except trashing its own cards (Mining Village), and otherwise picks the option
-     * whose wording sounds best. A smarter bot will need options it can understand, the way
-     * [Purpose] describes card choices.
+     * Each option carries the value the card chose it by, so for the cards the bot knows, it
+     * compares values: `CrystalBall.Choice.TRASH`, a Supply pile. For the rest it picks the option
+     * whose wording sounds best ([optionScore]), the crudest part of the bot. It says yes to
+     * everything except trashing its own cards (Mining Village).
      */
-    override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int {
+    override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Int {
+        val values = choice.options.map { it.value }
+        val subject = choice.subject
+        if (values == listOf(true, false)) return if (choice.prompt.startsWith("Trash")) 1 else 0
         // Pearl Diver: only a card worth drawing goes from the bottom to the top.
-        if (prompt.startsWith("Put the bottom card of your deck")) {
-            val bottom = player.deck.bottom?.def ?: return 1
-            return if (game.isType(bottom, CardType.ACTION) || game.isType(bottom, CardType.TREASURE) && bottom != Copper && bottom != Curse) 0 else 1
+        if (PearlDiver.Choice.TOP in values && subject != null) {
+            val worthDrawing = game.isType(subject, CardType.ACTION) ||
+                game.isType(subject, CardType.TREASURE) && subject.def != Copper && subject.def != Curse
+            return values.indexOf(if (worthDrawing) PearlDiver.Choice.TOP else PearlDiver.Choice.BOTTOM)
         }
-        if (options == listOf("Yes", "No")) return if (prompt.startsWith("Trash")) 1 else 0
+        // Crystal Ball: trash junk, play what can be played, discard Victory cards, else put it back.
+        if (CrystalBall.Choice.TRASH in values && subject != null) {
+            val pick = when {
+                isJunk(game, player, subject.def) -> CrystalBall.Choice.TRASH
+                CrystalBall.Choice.PLAY in values -> CrystalBall.Choice.PLAY
+                game.isType(subject, CardType.VICTORY) -> CrystalBall.Choice.DISCARD
+                else -> CrystalBall.Choice.PUT_BACK
+            }
+            return values.indexOf(pick)
+        }
         // Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
         // know what the others want.
-        if (prompt.startsWith("Add an Embargo token")) return options.indexOf(Curse.name).coerceAtLeast(0)
+        if (values.all { it is SupplyPile }) return values.indexOfFirst { (it as SupplyPile).name == Curse.name }.coerceAtLeast(0)
         val actionScore = actionScore(game, player)
-        return options.indices.maxBy { optionScore(options[it], actionScore, player) } // the first of any ties
+        return values.indices.maxBy { optionScore(choice.options[it], actionScore, player) } // the first of any ties
     }
 
     /** The [count] best-sounding options, by the same scores as [chooseOption]. */
-    override suspend fun chooseOptions(game: Game, player: PlayerState, prompt: String, options: List<String>, count: Int): List<Int> {
+    override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int> {
         val actionScore = actionScore(game, player)
-        return options.indices.sortedByDescending { optionScore(options[it], actionScore, player) }.take(count) // stable: ties keep card order
+        return choice.options.indices.sortedByDescending { optionScore(choice.options[it], actionScore, player) }.take(count) // stable: ties keep card order
     }
 
-    private fun optionScore(option: String, actionScore: Int, player: PlayerState) = when {
+    private fun optionScore(option: Option, actionScore: Int, player: PlayerState): Int {
         // Native Village: take the mat's cards back once there are a few, else keep stashing.
-        "Native Village mat into your hand" in option -> if (player.nativeVillageMat.size >= 3) 7 else -1
+        if (option.value == NativeVillage.Choice.TAKE) return if (player.nativeVillageMat.size >= 3) 7 else -1
         // Pirate Ship: raid until the mat makes $3, then take the money.
-        option.startsWith("Raid") -> if (player.pirateShipTokens < 3) 5 else -1
+        if (option.value == PirateShip.Choice.RAID) return if (player.pirateShipTokens < 3) 5 else -1
+        return labelScore(option.label, actionScore)
+    }
+
+    /** How good an option sounds, from its wording ("+2 Actions", "Gain a Gold"). */
+    private fun labelScore(option: String, actionScore: Int) = when {
         "Action" in option && "+" in option -> actionScore
         "Gold" in option -> 5
         "+$" in option -> 4
@@ -196,13 +228,13 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
      *    what they find can then be played too.
      *  - Then Silver, then the rest of the plain money (Copper and Gold, in hand order): under
      *    Corsair the first Silver or Gold played is trashed, and a Silver is the cheaper loss.
-     *  - Treasures that count what was played before them (Bank, Fortune) will go last, at 4,
-     *    once they exist.
+     *  - Treasures that count what was played before them (Bank; later Fortune) last.
      * A heuristic for now: see "Revisit: playing around Corsair" in IDEAS.md.
      */
     private fun treasureOrder(card: CardDef): Int = when (card) {
         Silver -> 1
         Copper, Gold -> 2
+        Bank -> 4
         else -> 0
     }
 
@@ -280,15 +312,18 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         if (source.def is AttackReaction) return source !in revealedSinceLastPlay(game, player)
         if (source == subject || source.def == Tunnel) return true
         val gained = subject ?: return false
-        val worthTopDecking = game.zoneOf(gained) != player.hand &&
-            ((game.isType(gained, CardType.TREASURE) && gained.def != Copper) || game.isType(gained, CardType.ACTION)) &&
-            !isJunk(game, player, gained.def)
         return when {
-            source.def is GainReaction -> isJunk(game, player, gained.def) || worthTopDecking
-            source.def == RoyalSeal -> worthTopDecking
+            source.def is GainReaction -> isJunk(game, player, gained.def) || worthTopDecking(game, player, gained)
+            source.def == RoyalSeal -> worthTopDecking(game, player, gained)
             else -> true
         }
     }
+
+    /** Whether [card] is worth drawing next turn, rather than where it is: an Action or real money, not in hand. */
+    private fun worthTopDecking(game: Game, player: PlayerState, card: CardInstance): Boolean =
+        game.zoneOf(card) != player.hand &&
+            ((game.isType(card, CardType.TREASURE) && card.def != Copper) || game.isType(card, CardType.ACTION)) &&
+            !isJunk(game, player, card.def)
 
     /** Which junk to return to the Supply first: what hurts most to keep, and to be given. */
     private fun returnPriority(card: CardDef): Int = when (card) {

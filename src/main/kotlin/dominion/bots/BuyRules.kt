@@ -3,6 +3,7 @@ package dominion.bots
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.cards.Bandit
+import dominion.cards.Bank
 import dominion.cards.Bridge
 import dominion.cards.Chapel
 import dominion.cards.Copper
@@ -10,6 +11,7 @@ import dominion.cards.Corsair
 import dominion.cards.CouncilRoom
 import dominion.cards.Courtier
 import dominion.cards.Courtyard
+import dominion.cards.CrystalBall
 import dominion.cards.Curse
 import dominion.cards.Cutpurse
 import dominion.cards.Duchy
@@ -31,7 +33,9 @@ import dominion.cards.RoyalSeal
 import dominion.cards.SeaWitch
 import dominion.cards.Silver
 import dominion.cards.Smithy
+import dominion.cards.Tiara
 import dominion.cards.Torturer
+import dominion.cards.Venture
 import dominion.cards.Wharf
 import dominion.cards.Witch
 import dominion.cards.WishingWell
@@ -85,11 +89,14 @@ object SimpleBuyRules : BuyRules {
             card in avoids -> 0
             card == Province -> 100
             card == Duchy && provincesLeft <= 4 -> 60
+            card == Bank -> 55 // only at $7, where it usually beats Gold in a deck of money
             card == Gold -> 50
             card == Estate && provincesLeft <= 2 -> 20
             card == Mint && mintWouldTrashMoney(game, player) -> 0
             game.isType(card, CardType.ACTION) && game.costOf(card) >= 3 && copiesOwned < 2 && fitsDeck(game, player, card) -> 10 + game.costOf(card)
+            card == Venture -> 12 // a Silver that finds another Treasure
             card == RoyalSeal -> 11 // a Silver that can put good gains on the deck
+            card == Tiara || card == CrystalBall -> 11
             card == Silver -> 10
             card == Copper && needsCopper(game, player) -> 1
             else -> 0
@@ -152,10 +159,12 @@ object BigMoneyBuyRules : BuyRules {
         return when {
             card == Province -> 100
             card == Duchy && provincesLeft <= 4 -> 60
+            card == Bank -> 55
             card == Gold -> 50
             card == Duchy && provincesLeft <= 5 -> 40
             card == Estate && provincesLeft <= 2 -> 30
             card in whitelist && roomForAnotherAction(game, player) -> 20 + (whitelist.size - whitelist.indexOf(card))
+            card == Venture -> 12
             card == Silver -> 10
             card == Copper && needsCopper(game, player) -> 1
             else -> 0 // never Curse or anything else, nor Copper unless the deck has almost no money

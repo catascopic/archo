@@ -3,12 +3,15 @@ package dominion.cli
 import dominion.cards.Copper
 import dominion.cards.Estate
 import dominion.cards.Gold
+import dominion.cards.Pawn
 import dominion.cards.Silver
 import dominion.cards.Smithy
 import dominion.cards.Village
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Game
+import dominion.game.Option
+import dominion.game.OptionChoice
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.put
@@ -137,16 +140,17 @@ class ConsoleDeciderTest {
     @Test
     fun `yes or no`() = runBlocking {
         val console = console("maybe", "Y", "no")
-        assertEquals(0, console.chooseOption(game, alice, "Reveal Moat?", listOf("Yes", "No")))
-        assertEquals(1, console.chooseOption(game, alice, "Reveal Moat?", listOf("Yes", "No")))
+        val yesNo = OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))
+        assertEquals(0, console.chooseOption(game, alice, yesNo))
+        assertEquals(1, console.chooseOption(game, alice, yesNo))
         assertContains(output, "Nothing here matches \"maybe\"")
     }
 
     @Test
     fun `several options chosen at once`() = runBlocking {
         val console = console("1 1", "2", "4, 1")
-        val pawn = listOf("+1 Card", "+1 Action", "+1 Buy", "+\$1")
-        assertEquals(listOf(3, 0), console.chooseOptions(game, alice, "Choose two", pawn, 2))
+        val pawn = OptionChoice("Choose two", Pawn.Choice.entries.map { Option(it.toString(), it) })
+        assertEquals(listOf(3, 0), console.chooseOptions(game, alice, pawn, 2))
         assertContains(output, "Choose two (pick 2, e.g. \"1 2\")")
         assertContains(output, "The choices must be different.")
         assertContains(output, "Choose exactly 2.")

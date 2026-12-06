@@ -5,27 +5,19 @@ Things we've decided are worth doing, but not yet. Rules corner cases live in
 
 ## Bot choices between options
 
-**Problem.** An option (Steward's "+2 Cards / +$2 / trash 2") is only a string. `SimpleBot` guesses
-from the wording ("Gold" beats "+$" beats "+Cards"…) and refuses yes/no questions that start
-with "Trash". Native Village's choice is matched by its exact wording. Card code matches answers by index (`0 -> …`, `else -> …`), which breaks silently
-if options are reordered.
+**Problem.** An option (Steward's "+2 Cards / +$2 / trash 2") says nothing about what it does.
+`SimpleBot` guesses from the wording ("Gold" beats "+$" beats "+Cards"…) and refuses yes/no
+questions that start with "Trash".
 
 **Plan, in this order:**
 
-1. **Typed choices in card code.** Cards choose between enum values, not strings:
-
-   ```kotlin
-   enum class StewardChoice { CARDS, COINS, TRASH }
-
-   when (choose("Choose one", StewardChoice.entries)) {
-       StewardChoice.CARDS -> plusCards(2)
-       StewardChoice.COINS -> plusCoins(2)
-       StewardChoice.TRASH -> …
-   }
-   ```
-
-   The `when` is exhaustive, so there are no index-based branches. The `Decider` still answers
-   with an index. A generic `choose<T>` on `PlayerScope` turns that index back into the typed value.
+1. **Typed choices in card code. Done.** Each card with options has its own nested
+   `enum class Choice` (`Steward.Choice.CARDS`), and `PlayerScope.choose` / `chooseSeveral`
+   return the chosen value, so the card's `when` is exhaustive and nothing is matched by index
+   or wording. Cards and Supply piles can be options too (Wishing Well, Embargo). The `Decider`
+   gets an `OptionChoice`: each option's label and value, and a `subject` card (Crystal Ball's
+   top card). It still answers with an index. `SimpleBot` compares values for the cards it knows
+   (Crystal Ball, Pearl Diver, Native Village, Pirate Ship, Embargo); the rest still go by wording.
 
 2. **Options describe what they do.** Each option declares its outcomes in Dominion's own terms,
    the way `Purpose` describes card choices:
@@ -268,30 +260,28 @@ Still needed:
 Started in cards/Prosperity.kt with the cards that needed the engine to change first: Mint (its
 when-gain ability happens even after the Mint has been moved), Watchtower, and Royal Seal (1st
 edition) for the trigger window; Charlatan for types that depend on the game (see "The game
-decides a card's types" above). Prosperity stays out of random kingdoms
-(`CURRENT_KINGDOM_CARDS`) until it's done, since its kingdoms may need Platinum and Colony.
-What the rest needs, hardest first:
+decides a card's types" above). Then the Treasures that do things when played: Crystal Ball
+(plays an Action in the Buy phase), Tiara (plays a Treasure twice, as a throne-room), Quarry
+(a cost change that asks the card's types: `changeCosts` lambdas get `CardQueries` as their
+receiver), Bank, and the 1st edition's Venture and Loan. Then cards with their own cost or buy
+rule: Peddler overrides `CardDef.ownCost`, where `Game.costOf` starts before applying changes,
+and Grand Market overrides `CardDef.mayBuyThis`, which `Game.canBuy` asks and `Turn.buyPhase`
+uses to filter what's offered (so bots never see what they can't buy). The bots play every
+Treasure before buying, Coppers included, so they rarely get to buy Grand Market: choosing the
+buy before playing Treasures (see "playing around Corsair") would fix that.
 
-- **Treasures that do things.** `Turn.buyPhase` already plays Treasures one at a time and asks
-  again, so a Treasure that draws or gains is fine. New: Crystal Ball can play an Action in the
-  Buy phase (check that `Turn.play` and the bonuses don't assume the Action phase); Tiara plays a
-  Treasure twice (`playAsThroneRoom` for a Treasure) and sets up "gains may go onto your deck
-  this turn"; Venture (1st edition) plays a Treasure from the deck. Bank counts the Treasures in
-  play when played, so the bot should play it last (see "playing around Corsair" above).
-- **Costs and buy rules that belong to one card.** Peddler costs $2 less per Action you have in
-  play, but only in your Buy phase: a cost that depends on the game, with no ability to hang it
-  on. Grand Market can't be bought while you have a Copper in play, and Contraband stops the
-  named card being bought this turn. So buying needs a "can this be bought" check besides cost,
-  used by `Turn.buyPhase` and the bots. (Quarry is easy now: in 2022 it's a `thisTurn {
-  changeCosts }` set up by playing it.)
+Prosperity stays out of random kingdoms (`CURRENT_KINGDOM_CARDS`) until it's done, since its
+kingdoms may need Platinum and Colony. What the rest needs, hardest first:
+
 - **When-buy as an occurrence.** Already planned above (Trigger windows). Prosperity's 1st
   edition has Talisman and Goons (while in play, when you buy), and Hoard: 1st edition is
   when-buy while in play; 2022 is a this-turn ability on gaining a Victory card *you bought*,
   so `Occurrence.CardGained` needs to say whether the gain came from a buy.
-- **Naming a card.** Wishing Well names with `chooseOption` over a list of strings. War Chest and
+- **Naming a card.** Wishing Well names with `choose` over the cards it offers. War Chest and
   Contraband have the player to your left name a card, which then can't be gained (War Chest,
   all the names this turn) or bought (Contraband) this turn. A general "name a card" choice,
-  with a `Purpose` saying why, lets the bot block the card the player most wants.
+  with a `Purpose` saying why, lets the bot block the card the player most wants. Contraband's
+  restriction is a this-turn `Modifier` that `Game.canBuy` reads alongside `mayBuyThis`.
 - **Platinum and Colony.** Setup: whether to use them is random, in proportion to the Prosperity
   cards in the kingdom (one way: whether one kingdom card picked at random is from Prosperity);
   12 Platinum, and 12 Colonies (8 with two players). Ending: `Game.isOver` checks

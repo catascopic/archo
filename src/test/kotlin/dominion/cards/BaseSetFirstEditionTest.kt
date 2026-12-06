@@ -199,8 +199,8 @@ class BaseSetFirstEditionBotTest {
     fun `with Spy the bot discards its own junk and the other player's good cards`() {
         assertEquals(listOf<CardDef>(Estate), choose(Purpose.DISCARD, listOf(Estate)))
         assertEquals(listOf<CardDef>(), choose(Purpose.DISCARD, listOf(Gold)))
-        assertEquals(listOf<CardDef>(Gold), choose(Purpose.DISCARD_THEIRS, listOf(Gold)))
-        assertEquals(listOf<CardDef>(), choose(Purpose.DISCARD_THEIRS, listOf(Copper)))
+        assertEquals(listOf<CardDef>(Gold), choose(Purpose.DISCARD_FOR_OPPONENT, listOf(Gold)))
+        assertEquals(listOf<CardDef>(), choose(Purpose.DISCARD_FOR_OPPONENT, listOf(Copper)))
     }
 
     @Test

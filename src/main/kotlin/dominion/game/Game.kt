@@ -267,9 +267,19 @@ class Game(
     /** What [card] costs right now. Never less than 0. */
     fun costOf(card: CardDef): Int {
         // `fold` threads a value through a list: start with the printed cost, apply each change in turn.
-        val cost = modifiers<CostChange>().fold(card.printedCost) { soFar, modifier -> modifier.change(card, soFar) }
+        // Made fresh each time, not kept: the game holds nothing that points back at it.
+        val queries = GameQueries(this)
+        // `with(card) { … }` makes the card's member extensions (`ownCost`) callable on `queries`.
+        val own = with(card) { queries.ownCost() }
+        val cost = modifiers<CostChange>().fold(own) { soFar, modifier -> modifier.change(queries, card, soFar) }
         return maxOf(0, cost)
     }
+
+    /**
+     * Whether [player] may buy [card] right now, cost aside: what the card says (Grand Market).
+     * Later, this turn's restrictions too (Contraband).
+     */
+    fun canBuy(player: PlayerState, card: CardDef): Boolean = with(card) { PlayerScope(this@Game, player).mayBuyThis() }
 
     /** How much $ playing the Treasure [card] makes right now. */
     fun coinValueOf(card: CardInstance): Int {
@@ -480,9 +490,10 @@ class Game(
     private fun relocate(tracked: Tracked, to: Zone, placement: Placement, reason: MoveReason): Boolean {
         if (!isTrackable(tracked)) return false
         val from = tracked.zone
+        val fromBottom = from is Deck && from.size > 1 && from.bottom == tracked.card
         check(from.remove(tracked.card)) { "$tracked was tracked but not found in its zone" }
         place(tracked.card, to, placement)
-        record(GameEvent.Moved(tracked.card, from, to, reason))
+        record(GameEvent.Moved(tracked.card, from, to, reason, placement, fromBottom))
         return true
     }
 
