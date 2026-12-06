@@ -26,6 +26,15 @@ enum class Purpose {
      * (Island). Best is a Victory card: it keeps its VP and stops taking up room in your hand.
      */
     REMOVE_FROM_DECK,
+
+    /**
+     * Returning a card from your hand to the Supply (Ambassador): it leaves your deck, and
+     * others may gain copies. Best is junk.
+     */
+    RETURN,
+
+    /** Trashing another player's card (Pirate Ship). Best is their most valuable. */
+    TRASH_THEIRS,
 }
 
 /** A request to pick between [min] and [max] of [options]. */

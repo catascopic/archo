@@ -18,7 +18,8 @@ import dominion.game.Response
 // atStartOfNextTurn, takeExtraTurn or untilNextTurn { }; the engine keeps the card in play until
 // they've happened or ended.
 //
-// The cards the 2nd edition removed (Ambassador, Embargo, Pirate Ship, …) aren't here either.
+//
+// Then the eight cards the 2nd edition removed, in their last printed versions.
 
 object Astrolabe : CardDef("Astrolabe", 3, CardType.DURATION), Treasure {
     override val coinValue = 1
@@ -421,3 +422,143 @@ val SEASIDE: List<CardDef> = listOf(
     Blockade, Caravan, Cutpurse, Island, Sailor, Salvager, TidePools, TreasureMap,
     Bazaar, Corsair, MerchantShip, Outpost, Pirate, SeaWitch, Tactician, Treasury, Wharf,
 )
+
+// ---- 1st edition only ----
+
+/**
+ * Reveals a card from your hand and returns up to 2 copies of it from your hand to its Supply
+ * pile (the revealed one can be one of them), then each other player gains a copy from that
+ * pile, in turn order, even if you returned none. Reactions (Moat) come before the reveal. A card
+ * with no Supply pile can be revealed, but nothing goes back and nobody gains.
+ */
+object Ambassador : CardDef("Ambassador", 3, CardType.ATTACK), Action {
+    override suspend fun Play.effect() {
+        val revealed = chooseCard("Reveal a card from your hand", hand, Purpose.RETURN, optional = false) ?: return
+        reveal(revealed)
+        val returning = chooseCards("Return up to 2 copies of ${revealed.def} from your hand to the Supply", hand, Purpose.RETURN, max = 2) {
+            it.def == revealed.def && canReturnToSupply(it.def)
+        }
+        returning.forEach { returnToSupply(it) }
+        attack { gain(revealed.def) }
+    }
+}
+
+/**
+ * +$2, and if it trashed itself, an Embargo token on any Supply pile, even an empty one (2019
+ * version). So played without entering play (Band of Misfits), or a second time by Throne Room,
+ * it gives +$2 and no token. See [dominion.game.Supply.embargoTokensOn] for what the tokens do.
+ */
+object Embargo : CardDef("Embargo", 2), Action {
+    override suspend fun Play.effect() {
+        plusCoins(2)
+        if (!trashThis()) return
+        val piles = game.supply.piles
+        addEmbargoToken(piles[chooseOption("Add an Embargo token to a Supply pile", piles.map { it.name })])
+    }
+}
+
+/** Revealing a Province from your hand gains a Gold to your hand; otherwise a Silver to your hand. */
+object Explorer : CardDef("Explorer", 5), Action {
+    override suspend fun Play.effect() {
+        val province = chooseCard("You may reveal a Province from your hand", hand, Purpose.REVEAL, optional = true) { it.def == Province }
+        if (province != null) {
+            reveal(province)
+            gain(Gold, to = hand)
+        } else {
+            gain(Silver, to = hand)
+        }
+    }
+}
+
+/**
+ * +2 Cards. Each other player with 4 or more cards in hand puts cards from it onto their deck
+ * until they have 3. They choose which, and the order.
+ */
+object GhostShip : CardDef("Ghost Ship", 5, CardType.ATTACK), Action {
+    override suspend fun Play.effect() {
+        plusCards(2)
+        attack {
+            val excess = hand.size - 3
+            if (excess <= 0) return@attack
+            val chosen = chooseCards("Put $excess cards from your hand onto your deck", hand, Purpose.TOP_DECK, min = excess, max = excess)
+            putOnDeckInOrder("Put them onto your deck in any order", chosen)
+        }
+    }
+}
+
+/**
+ * +$2. Looks at the top 5 cards of your deck (shuffling if needed, as for drawing), then either
+ * discards all of them or puts them back in any order. Fewer than 5 if that's all there is.
+ */
+object Navigator : CardDef("Navigator", 4), Action {
+    override suspend fun Play.effect() {
+        plusCoins(2)
+        val looking = lookAtFromDeck(5)
+        if (looking.isEmpty()) return
+        val options = listOf("Put them back in any order", "Discard them all")
+        val cards = looking.joinToString { it.def.name }
+        if (chooseOption("You look at $cards", options) == 0) {
+            putOnDeckInOrder("Put them back in any order", looking.toList())
+        } else {
+            discardAll(looking)
+        }
+    }
+}
+
+/**
+ * +1 Card, +1 Action. Looks at the bottom card of your deck and may put it on top. With an empty
+ * deck, the discard pile is shuffled first; with one card, it's already on top, so nothing is asked.
+ */
+object PearlDiver : CardDef("Pearl Diver", 2), Action {
+    override suspend fun Play.effect() {
+        plusCards(1)
+        plusActions(1)
+        val bottom = lookAtBottomOfDeck() ?: return
+        if (bottom != deck.top && yesNo("Put the bottom card of your deck, ${bottom.def}, on top?")) putOnDeck(bottom)
+    }
+}
+
+/**
+ * Choose one: +$1 per Coin token on your Pirate Ship mat; or each other player reveals their top
+ * 2 cards, trashes one of those Treasures that *you* choose, and discards the rest, and then if
+ * anyone trashed one you add one token (just one, however many did). Reactions come before the
+ * choice. The +$ is counted when chosen, so Throne Room's second play sees a token the first added.
+ */
+object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
+    override suspend fun Play.effect() {
+        val tokens = player.pirateShipTokens
+        val options = listOf("+\$$tokens", "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose")
+        if (chooseOption("Choose one", options) == 0) {
+            plusCoins(tokens)
+            return
+        }
+        // Inside attack { }, `this` is the victim, so keep a name for the player choosing.
+        val captain: PlayerScope = this
+        var anyTrashed = false
+        attack {
+            val revealed = revealFromDeck(2)
+            val target = captain.chooseCard("Trash one of $player's revealed Treasures", revealed, Purpose.TRASH_THEIRS, optional = false) {
+                it.isTreasure
+            }
+            if (target != null && trash(target)) anyTrashed = true
+            discardAll(revealed)
+        }
+        if (anyTrashed) addPirateShipToken()
+    }
+}
+
+/**
+ * Each other player discards their top card, then gains a Curse onto their deck. They discard
+ * even when the Curses have run out.
+ */
+object SeaHag : CardDef("Sea Hag", 4, CardType.ATTACK), Action {
+    override suspend fun Play.effect() {
+        attack {
+            discardFromDeck()
+            gain(Curse, to = deck)
+        }
+    }
+}
+
+/** The Seaside cards the 2nd edition (2022) removed. */
+val SEASIDE_FIRST_EDITION: List<CardDef> = listOf(Ambassador, Embargo, Explorer, GhostShip, Navigator, PearlDiver, PirateShip, SeaHag)

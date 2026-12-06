@@ -5,6 +5,7 @@ import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Playable
 import dominion.card.Treasure
+import dominion.cards.Curse
 
 /**
  * Everything that can be done to or by one player: their zones, the primitives applied to
@@ -57,6 +58,27 @@ open class PlayerScope internal constructor(override val game: Game, val player:
     fun discardAll(cards: Iterable<CardInstance>) = cards.forEach { game.discard(it) }
 
     fun putOnDeck(card: CardInstance): Boolean = game.move(card, deck)
+
+    /** Returns [card] to the Supply pile it belongs to (Ambassador). False if it has none. */
+    fun returnToSupply(card: CardInstance): Boolean = game.returnToSupply(card)
+
+    /** Whether a copy of [def] could go back to the Supply: it has a pile there, even an empty one. */
+    fun canReturnToSupply(def: CardDef): Boolean = game.supply.homePileOf(def) != null
+
+    /** Looks at the bottom card of the deck without moving it (Pearl Diver). See [Game.bottomOfDeck]. */
+    fun lookAtBottomOfDeck(): CardInstance? = game.bottomOfDeck(player)
+
+    /** Puts an Embargo token on [pile] (Embargo). See [Supply.embargoTokensOn]. */
+    fun addEmbargoToken(pile: SupplyPile) {
+        val total = game.supply.addEmbargoToken(pile)
+        game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, total))
+    }
+
+    /** Puts a Coin token on this player's Pirate Ship mat. */
+    fun addPirateShipToken() {
+        player.pirateShipTokens += 1
+        game.record(GameEvent.PirateShipTokenAdded(player.id, player.pirateShipTokens))
+    }
 
     /** Puts a tracked card on the deck, unless it has moved since it was tracked. */
     fun putOnDeck(card: Tracked): Boolean = game.move(card, deck)
@@ -477,9 +499,22 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
             buys -= 1
             coins -= costOf(choice.def)
             game.record(GameEvent.Bought(player.id, choice.def))
+            whenBuying(choice)
             gain(choice.def)
         }
         game.respondTo(Occurrence.BuyPhaseEnded(player))
+    }
+
+    /**
+     * When-buy abilities, which happen after a card is bought and before it's gained. The only
+     * ones so far are Embargo tokens on [bought]'s pile: a Curse each, so buying the last Curse
+     * from an Embargoed Curse pile gains it from the token, and the buy then gains nothing.
+     * A when-buy occurrence with a window will be needed when cards have when-buy abilities
+     * (Haggler, Hoard) and the player orders them with the tokens'.
+     */
+    private suspend fun whenBuying(bought: CardInstance) {
+        val pile = game.zoneOf(bought) as? SupplyPile ?: return
+        repeat(game.supply.embargoTokensOn(pile)) { gain(Curse) }
     }
 
     /** How many cards Clean-up draws: 5, unless something changed it this turn (Outpost: 3). */

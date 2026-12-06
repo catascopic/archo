@@ -43,6 +43,10 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
             is GameEvent.LaterAbilityResolved -> "  ${subject(event.player, "resolve", "resolves")} ${event.card.def} from last turn"
             is GameEvent.OngoingAbilityResolved -> "  ${subject(event.player, "resolve", "resolves")} ${event.card.def}"
             is GameEvent.Bought -> "  ${subject(event.player, "buy", "buys")} ${event.card}"
+            is GameEvent.EmbargoTokenAdded ->
+                "  ${subject(event.player, "put", "puts")} an Embargo token on the ${event.pile} pile (${event.total} there now)"
+            is GameEvent.PirateShipTokenAdded ->
+                "  ${subject(event.player, "add", "adds")} a Coin token to ${possessive(event.player)} Pirate Ship mat (${event.total} now)"
             is GameEvent.Revealed -> "  ${subject(event.player, "reveal", "reveals")} ${event.cards.joinToString { it.def.name }}"
             is GameEvent.Shuffled -> "  ${subject(event.player, "shuffle", "shuffles")}"
             is GameEvent.Moved -> describeMove(event)
@@ -57,9 +61,10 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
         val card = event.card.def
         if (event.reason == MoveReason.GAIN) justGained = event.card
         return when (event.reason) {
-            // A bought card is gained right after the Bought event: one line is enough.
+            // A bought card is gained right after the Bought event: one line is enough. (Not a
+            // Curse an Embargo token gives first.)
             MoveReason.GAIN -> when {
-                previous is GameEvent.Bought -> null
+                (previous as? GameEvent.Bought)?.card == card -> null
                 event.from === game.trash -> "  ${subject(who, "gain", "gains")} $card from the trash"
                 event.to is FaceUpZone -> "  ${subject(who, "gain", "gains")} $card, setting it aside"
                 else -> "  ${subject(who, "gain", "gains")} $card"
@@ -69,12 +74,16 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
             // Discards in clean-up aren't interesting; discards forced by an Attack (Militia) are.
             MoveReason.DISCARD -> if (who == turnPlayer) null else "  ${subject(who, "discard", "discards")} $card"
             MoveReason.PASS -> describePass(event)
+            MoveReason.RETURN -> "  ${subject(who, "return", "returns")} $card to the Supply"
             // Mats are public, and so is a card everyone just saw gained (Watchtower putting it on
             // a deck). Anything else put somewhere (back on a deck, Courtyard) may be hidden.
             MoveReason.PUT -> when {
                 event.to is PlayerMat -> "  ${subject(who, "put", "puts")} $card on the ${event.to.name}"
                 // Not from the hand: Artisan putting a card from your hand on your deck keeps which one secret.
                 event.card == justGained && event.to is Deck && event.from !== game.player(who).hand -> "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
+                // Everyone sees a card go from the bottom to the top, but not which (Pearl Diver).
+                event.from is Deck && event.to === event.from ->
+                    "  ${subject(who, "put", "puts")} the bottom card of ${possessive(who)} deck on top"
                 // From play, as everyone saw it (Treasury).
                 event.from === game.player(who).inPlay && event.to is Deck ->
                     "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
@@ -112,6 +121,8 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
     }
 
     private fun nameOf(player: PlayerId) = if (player == viewer) "You" else game.player(player).name
+
+    private fun possessive(player: PlayerId) = if (player == viewer) "your" else "their"
 
     /** "You play" or "Bot plays". */
     private fun subject(player: PlayerId, youVerb: String, theyVerb: String) =

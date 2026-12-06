@@ -30,6 +30,8 @@ Each has a test; the test name is given where it isn't obvious.
   second play can't trash itself, so it didn't trash "those two". *Treasure Map.* (`SeasideTest`)
 - **Island played again by Throne Room, or from the Supply by Band of Misfits**, can't move
   itself but still puts a card from the hand on the mat. *Island.*
+- **Throne Room + Embargo** gives +$4 but one token: the second play can't trash itself, and the
+  token needs "if you did" (2019 version). *Embargo.* (`SeasideFirstEditionTest`)
 
 ### Moving cards
 - **Revealed or looked-at cards are set aside**, not left on the deck, and aren't included if
@@ -42,6 +44,13 @@ Each has a test; the test name is given where it isn't obvious.
   the other; with 1, trash it. *Lookout.*
 - **Cards on mats are still yours**: Island's (and the card it took) score, and so do Native
   Village's face-down cards.
+- **Returning a card to the Supply puts it on top of the pile it belongs to**, even an empty
+  one (Ambassador). Returning none still gives the others a copy; one who revealed Moat gets
+  none. *Ambassador.*
+- **Looking at the bottom of an empty deck shuffles first**, as drawing would; with one card in
+  the deck, the bottom card is the top, so there's nothing to ask (Pearl Diver).
+- **Sea Hag's victims discard their top card even with no Curses left**, and an empty deck still
+  gets the Curse. Ghost Ship's victims choose what goes back, and in what order.
 
 ### Reactions and timing
 *Rules: Reaction cards: Resolving reactions and timing.*
@@ -64,6 +73,10 @@ Each has a test; the test name is given where it isn't obvious.
   trashed: it was gained (*Not optional "if you do"*), and its types are checked where it is
   now (*Inherited Estate*: a gained Estate that Watchtower trashed "will just be a Victory card
   when its types are checked").
+- **When-buy comes between buying and gaining**: an Embargo token's Curse is gained before the
+  bought card, so buying the last Curse from an Embargoed Curse pile gains it from the token and
+  the buy gains nothing. Gaining from an Embargoed pile without buying gives no Curse.
+  *Embargo.*
 - **Several when-gain abilities on one gain: the player picks the order**, and whichever moves
   the card makes the others lose track. Royal Seal first means Watchtower isn't offered.
   **Border Village + Watchtower, gained onto the deck**: resolve Border Village first, put the
@@ -180,6 +193,10 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Merchant and Coppersmith only affect Treasures played after them.** Throne Room + Merchant
   gives +$2 on the first Silver.
 - **Bridge is cumulative** (Throne Room + Bridge is -$2), and **costs never go below $0**.
+- **Pirate Ship's +$ is counted when it's chosen**: Throne Room + Pirate Ship can raid, then
+  take +$1 for the token it just added. A raid adds one token however many players trashed a
+  Treasure, and the player of Pirate Ship chooses which Treasure each victim trashes.
+  *Pirate Ship.*
 - **Smugglers looks at the right-hand player's last turn**, at every card they gained in it, not
   just bought, and at what those cards cost now (two Bridges let it take a Province). Cards
   they gained on your turn don't count, and if they've had no turn there's nothing to take.
@@ -193,6 +210,9 @@ Not handled yet. Each will need care when the cards that cause it arrive.
 *Rules: Advanced timing rules: More concurrent abilities can trigger; Common effects: Triggered
 ability. Design notes: IDEAS.md, "Trigger windows".*
 
+- **Embargo tokens are separate when-buy abilities** (since 2017), so with a card's own
+  when-buy ability (Haggler, Noble Brigand) the player picks the order. Today the tokens'
+  Curses just come first: nothing else acts on buying yet. *Embargo; Gain on when-buy.*
 - **A card that enters play while something is being resolved can trigger on it.** Gain a
   Livery or Duplicate and play it with Innovation: it triggers on its own gain. Gain-and-play a
   Goons on when-buy: it triggers on that buy. Border Village gaining a Cargo Ship played via

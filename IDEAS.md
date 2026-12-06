@@ -59,7 +59,11 @@ an Action the bot wouldn't buy again (it has two) is worth 0 to keep, so it happ
 its own Remodels and Upgrades into Gold. A real "worth keeping" score would fix that.
 
 Meanwhile `SimpleBuyRules.avoids` lists cards it plays badly and never buys (Lurker, Wishing Well,
-Treasure Map, Lookout). Lookout is the forced-trash problem: with no junk among the 3 cards it
+Treasure Map, Lookout). Some first-edition Seaside choices are matched by their wording, as
+Native Village's is: Embargo always goes on the Curse pile, Pirate Ship raids until the mat
+has 3 tokens, Pearl Diver moves only an Action or a non-Copper Treasure to the top, and Navigator
+never discards (option 0 by default). SimpleBuyRules never buys cards under $3, so it never buys
+Embargo or Pearl Diver at all. Lookout is the forced-trash problem: with no junk among the 3 cards it
 looks at, the bot trashes the cheapest, and in one test game both bots trashed their decks down
 to a few cards and the game never ended.
 A safety net for decks like that: both buy rules want Copper (at the lowest priority) while the
@@ -80,6 +84,11 @@ having been played (after-play), a card being gained, a turn starting, a Buy pha
 (Treasury) and a turn ending. Next uses: when-trash, when-discard, when-buy. Each is a new
 `Occurrence` case plus an `on…` method on `Trigger`, and the compiler will point at the `when`s
 that need to handle it.
+
+Not yet an occurrence: when-buy. Buying calls `Turn.whenBuying` between the purchase and the
+gain, which gives Embargo tokens' Curses. When a card with a when-buy ability arrives (Haggler,
+Hoard), that becomes an `Occurrence`, and the tokens become responses; `Response.source` is a
+card today, so a token will need some other way to be shown and picked.
 
 Any card with an ability that responds implements `Trigger` (card/CardDef.kt), which has one
 method per kind of occurrence (`onAttackPlayed`, `onCardGained`), each returning `null` by

@@ -106,6 +106,15 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
     Warehouse to "+3 Cards, +1 Action. Discard 3 cards.",
     Wharf to "+2 Cards, +1 Buy, now and again at the start of your next turn.",
 
+    Ambassador to "Reveal a card from your hand. Return up to 2 copies of it from your hand to the Supply; then each other player gains a copy.",
+    Embargo to "+\$2. Trash this; if you did, put an Embargo token on a Supply pile. Whoever buys a card from that pile gains a Curse per token.",
+    Explorer to "Reveal a Province from your hand to gain a Gold to your hand; otherwise gain a Silver to your hand.",
+    GhostShip to "+2 Cards. Each other player with 4 or more cards in hand puts cards from it onto their deck until they have 3.",
+    Navigator to "+\$2. Look at your top 5 cards; discard them all, or put them back in any order.",
+    PearlDiver to "+1 Card, +1 Action. Look at the bottom card of your deck; you may put it on top.",
+    PirateShip to "Either +\$1 per token on your Pirate Ship mat, or the others reveal their top 2 cards and trash a Treasure you choose; if any did, add a token.",
+    SeaHag to "Each other player discards their top card, then gains a Curse onto their deck.",
+
     DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
     Watchtower to "Draw until you have 6 cards in hand. When you gain a card, you can reveal this from your hand to trash that card or put it onto your deck.",
     BorderVillage to "+1 Card, +2 Actions. When you gain this, gain a card costing less than it.",

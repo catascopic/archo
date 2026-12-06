@@ -54,6 +54,10 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
             Purpose.SET_ASIDE -> listOfNotNull(options.maxByOrNull { setAsidePriority(game, player, it.def) })
             Purpose.REMOVE_FROM_DECK -> listOfNotNull(options.maxByOrNull { removePriority(game, player, it.def) })
+            // Ambassador: junk only, the worst first. With nothing to spare it must still reveal
+            // one, and [fitToLimits] picks the cheapest.
+            Purpose.RETURN -> options.filter { isJunk(game, player, it.def) }.sortedByDescending { returnPriority(it.def) }
+            Purpose.TRASH_THEIRS -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
             Purpose.REACT -> listOfNotNull(
                 options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
             )
@@ -68,7 +72,15 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
      * [Purpose] describes card choices.
      */
     override suspend fun chooseOption(game: Game, player: PlayerState, prompt: String, options: List<String>): Int {
+        // Pearl Diver: only a card worth drawing goes from the bottom to the top.
+        if (prompt.startsWith("Put the bottom card of your deck")) {
+            val bottom = player.deck.bottom?.def ?: return 1
+            return if (bottom is Action || bottom is Treasure && bottom != Copper) 0 else 1
+        }
         if (options == listOf("Yes", "No")) return if (prompt.startsWith("Trash")) 1 else 0
+        // Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
+        // know what the others want.
+        if (prompt.startsWith("Add an Embargo token")) return options.indexOf(Curse.name).coerceAtLeast(0)
         val actionScore = actionScore(game, player)
         return options.indices.maxBy { optionScore(options[it], actionScore, player) } // the first of any ties
     }
@@ -82,6 +94,8 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
     private fun optionScore(option: String, actionScore: Int, player: PlayerState) = when {
         // Native Village: take the mat's cards back once there are a few, else keep stashing.
         "Native Village mat into your hand" in option -> if (player.nativeVillageMat.size >= 3) 7 else -1
+        // Pirate Ship: raid until the mat makes $3, then take the money.
+        option.startsWith("Raid") -> if (player.pirateShipTokens < 3) 5 else -1
         "Action" in option && "+" in option -> actionScore
         "Gold" in option -> 5
         "+$" in option -> 4
@@ -244,6 +258,13 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             source.def == RoyalSeal -> worthTopDecking
             else -> true
         }
+    }
+
+    /** Which junk to return to the Supply first: what hurts most to keep, and to be given. */
+    private fun returnPriority(card: CardDef): Int = when (card) {
+        Curse -> 3
+        Estate -> 2
+        else -> 1
     }
 
     /** Cards the bot is happy to trash when it has the choice. */

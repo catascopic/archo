@@ -45,6 +45,9 @@ open class Zone internal constructor(
     /** The top card, or null if the zone is empty. */
     val top: CardInstance? get() = cards.lastOrNull()
 
+    /** The bottom card (Pearl Diver), or null if the zone is empty. With one card, it's also the top. */
+    val bottom: CardInstance? get() = cards.firstOrNull()
+
     /** Iterates over a snapshot, so the zone can change while a caller is looping over it. */
     override fun iterator(): Iterator<CardInstance> = cards.toList().iterator()
 

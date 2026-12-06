@@ -3,7 +3,7 @@ package dominion.game
 import dominion.card.CardDef
 
 /** Why a card moved. Triggers will key off this (and so will the game log). */
-enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE }
+enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE, RETURN }
 
 /**
  * Something that happened. For now this is a plain log, used by tests, the demo and later by
@@ -34,6 +34,12 @@ sealed interface GameEvent {
     data class OngoingAbilityResolved(val player: PlayerId, val card: CardInstance) : GameEvent
 
     data class Bought(val player: PlayerId, val card: CardDef) : GameEvent
+
+    /** [player] put an Embargo token on the Supply pile named [pile], which now has [total]. */
+    data class EmbargoTokenAdded(val player: PlayerId, val pile: String, val total: Int) : GameEvent
+
+    /** [player] put a Coin token on their Pirate Ship mat, which now has [total]. */
+    data class PirateShipTokenAdded(val player: PlayerId, val total: Int) : GameEvent
 
     data class Revealed(val player: PlayerId, val cards: List<CardInstance>) : GameEvent
 

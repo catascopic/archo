@@ -33,6 +33,10 @@ class PlayerState internal constructor(
     /** Where Native Village sets cards aside face down until it takes them all back. */
     val nativeVillageMat = FaceDownMat("Native Village mat", id)
 
+    /** The Coin tokens on this player's Pirate Ship mat: only Pirate Ship uses them, and they're never spent. */
+    var pirateShipTokens = 0
+        internal set
+
     override fun toString() = name
 }
 
@@ -48,6 +52,23 @@ class Supply internal constructor(val piles: List<SupplyPile>) {
     fun pileFor(def: CardDef): SupplyPile? = piles.firstOrNull { it.top?.def == def }
 
     fun pileNamed(name: String): SupplyPile? = piles.firstOrNull { it.name == name }
+
+    /**
+     * The pile a copy of [def] belongs to, for returning one (Ambassador): the pile named after
+     * it, even if it's empty. Null for cards that aren't from the Supply. Split piles (Knights)
+     * will need each card to remember the pile it started in instead.
+     */
+    fun homePileOf(def: CardDef): SupplyPile? = pileNamed(def.name)
+
+    private val embargoTokens = HashMap<SupplyPile, Int>()
+
+    /**
+     * The Embargo tokens on [pile]. They stay all game, and each one is a separate when-buy
+     * ability: whoever buys a card from the pile gains a Curse per token.
+     */
+    fun embargoTokensOn(pile: SupplyPile): Int = embargoTokens[pile] ?: 0
+
+    internal fun addEmbargoToken(pile: SupplyPile): Int = (embargoTokensOn(pile) + 1).also { embargoTokens[pile] = it }
 
     val emptyPileCount: Int get() = piles.count { it.isEmpty() }
 }
@@ -304,6 +325,21 @@ class Game(
     ): CardInstance? = card.takeIf { move(it, to, placement, MoveReason.GAIN) }
 
     fun trash(tracked: Tracked): Boolean = move(tracked, trash, reason = MoveReason.TRASH)
+
+    /** Puts [card] back on top of the Supply pile it belongs to. False if it has none, or can't be moved. */
+    fun returnToSupply(card: CardInstance): Boolean {
+        val pile = supply.homePileOf(card.def) ?: return false
+        return move(card, pile, reason = MoveReason.RETURN)
+    }
+
+    /**
+     * The bottom card of [player]'s deck, which stays where it is (Pearl Diver). If the deck is
+     * empty, the discard pile is shuffled to form one first, as for drawing. Null if both are empty.
+     */
+    internal fun bottomOfDeck(player: PlayerState): CardInstance? {
+        if (player.deck.isEmpty() && !player.discard.isEmpty()) shuffleDiscardIntoDeck(player)
+        return player.deck.bottom
+    }
 
     fun trash(card: CardInstance): Boolean = trash(track(card))
 

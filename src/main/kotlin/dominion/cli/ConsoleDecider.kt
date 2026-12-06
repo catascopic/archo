@@ -277,6 +277,7 @@ class ConsoleDecider(
             if (!village.isEmpty()) {
                 line("$whose ${village.name}: " + if (each == player) grouped(game, village) else "${village.size} card(s)")
             }
+            if (each.pirateShipTokens > 0) line("$whose Pirate Ship mat: ${each.pirateShipTokens} Coin token(s)")
         }
     }
 
@@ -284,7 +285,9 @@ class ConsoleDecider(
         line()
         for (pile in game.supply.piles) {
             val top = pile.top
-            line(if (top == null) "  ${pile.name.padEnd(13)} (empty)" else "  ${pile.name.padEnd(13)} \$${game.costOf(top.def)}  ${pile.size} left")
+            val embargoes = game.supply.embargoTokensOn(pile)
+            val tokens = if (embargoes > 0) "  ($embargoes Embargo token${if (embargoes > 1) "s" else ""})" else ""
+            line((if (top == null) "  ${pile.name.padEnd(13)} (empty)" else "  ${pile.name.padEnd(13)} \$${game.costOf(top.def)}  ${pile.size} left") + tokens)
         }
     }
 
