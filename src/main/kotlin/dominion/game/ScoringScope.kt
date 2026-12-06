@@ -26,8 +26,8 @@ class ScoringScope internal constructor(val game: Game, val player: PlayerState)
 	/** Where [card] is at the end of the game. */
 	fun zoneOf(card: CardInstance): Zone? = game.zoneOf(card)
 
-	/** [player]'s total: the VP of every Scored card they have. */
-	internal fun total(): Int = cards.sumOf { card ->
+	/** [player]'s total: the VP of every Scored card they have, plus their VP tokens. */
+	internal fun total(): Int = player.vpTokens + cards.sumOf { card ->
 		val scored = card.def as? Scored ?: return@sumOf 0
 		with(scored) { victoryPoints(card) } // victoryPoints is an extension on ScoringScope, which `this` is
 	}

@@ -38,6 +38,9 @@ enum class Purpose {
 
 	/** Discarding another player's card (Spy), or choosing none to leave it. Best is a good one. */
 	DISCARD_FOR_OPPONENT,
+
+	/** Putting cards into your hand from somewhere else, such as Coppers from your discard pile (Counting House). */
+	TAKE_INTO_HAND,
 }
 
 /** A request to pick between [min] and [max] of [options]. */

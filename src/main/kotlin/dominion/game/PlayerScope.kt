@@ -167,6 +167,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		game.record(GameEvent.PirateShipTokenAdded(player.id, player.pirateShipTokens))
 	}
 
+	/**
+	 * "+N VP": takes N Victory point tokens (Monument, Bishop). They count towards the score at
+	 * the end of the game, and nothing takes them away.
+	 */
+	fun plusVp(amount: Int) {
+		if (amount <= 0) return
+		player.vpTokens += amount
+		game.record(GameEvent.VpTokensTaken(player.id, amount, player.vpTokens))
+	}
+
 	/** Puts a tracked card on the deck, unless it has moved since it was tracked. */
 	fun putOnDeck(card: Tracked): Boolean = game.move(card, deck)
 

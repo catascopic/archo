@@ -11,6 +11,7 @@ import dominion.cards.CrystalBall
 import dominion.cards.Curse
 import dominion.cards.Estate
 import dominion.cards.Gold
+import dominion.cards.Investment
 import dominion.cards.Lurker
 import dominion.cards.NativeVillage
 import dominion.cards.PearlDiver
@@ -78,6 +79,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 			Purpose.TRASH_FOR_OPPONENT -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
 			// Spy: they lose a card worth drawing; junk stays on top for them to draw.
 			Purpose.DISCARD_FOR_OPPONENT -> options.filterNot { game.isType(it, CardType.VICTORY) || it.def == Curse || it.def == Copper }
+			Purpose.TAKE_INTO_HAND -> options // Counting House: every Copper
 			Purpose.REACT -> listOfNotNull(
 				options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
 			)
@@ -110,6 +112,12 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 				else -> CrystalBall.Choice.PUT_BACK
 			}
 			return values.indexOf(pick)
+		}
+		// Investment: cash it in for VP once that's worth losing a Treasure for, or near the end.
+		if (Investment.Choice.VP in values) {
+			val vp = player.hand.filter { game.isType(it, CardType.TREASURE) }.distinctBy { it.def.name }.size
+			val cashIn = vp >= 3 || vp >= 1 && provincesLeft(game) <= 3
+			return values.indexOf(if (cashIn) Investment.Choice.VP else Investment.Choice.COINS)
 		}
 		// Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
 		// know what the others want.

@@ -48,6 +48,9 @@ sealed interface GameEvent {
 	/** [player] put a Coin token on their Pirate Ship mat, which now has [total]. */
 	data class PirateShipTokenAdded(val player: PlayerId, val total: Int) : GameEvent
 
+	/** [player] took [amount] VP tokens, and now has [total]. */
+	data class VpTokensTaken(val player: PlayerId, val amount: Int, val total: Int) : GameEvent
+
 	/**
 	 * [player] revealed [cards]. [wholeHand]: they revealed their hand, so [cards] is all of it,
 	 * and may be empty (Bureaucrat's victim with no Victory card, Shanty Town).

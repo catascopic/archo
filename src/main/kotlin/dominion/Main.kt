@@ -165,7 +165,8 @@ private fun printScores(game: Game) {
 	println("\nGame over after ${game.turnNumber} turns.")
 	for (player in game.players) {
 		val cards = game.cardsOf(player)
-		println("  ${player.name}: ${game.score(player)} VP")
+		val tokens = if (player.vpTokens > 0) " (${player.vpTokens} from VP tokens)" else ""
+		println("  ${player.name}: ${game.score(player)} VP$tokens")
 		println("    ${cards.size} cards: ${grouped(game, cards)}")
 	}
 	waitForEnter()

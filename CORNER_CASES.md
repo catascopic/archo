@@ -136,6 +136,12 @@ Each has a test; the test name is given where it isn't obvious.
 - **Forge** totals the trashed cards' costs as they are once trashed (Bridge lowers them), and
   must gain a card costing exactly that: trashing nothing gains a $0 card; if nothing costs the
   total, nothing is gained. *Forge.*
+- **Investment**: you trash a card from your hand first (if you have one), and choose an option
+  even with nothing to trash. Its VP come only from trashing itself, so played twice (Tiara) it
+  trashes two cards from hand but pays VP once; the hand is revealed after the first trash, and
+  two Coppers count as one name. *Investment; Do X to.* (`ProsperityVpTest`)
+- **Mountebank**: a victim who doesn't discard a Curse gains a Curse, then a Copper, each even
+  if the other pile is empty. *Mountebank.* (`ProsperityVpTest`)
 
 ### Trashing and discarding
 *Rules: Basic timing rules: When-trash abilities, When-discard abilities; Clean-up phase.*
@@ -292,6 +298,15 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   last; a Bank played twice (Tiara) counts each time, and with Charlatan, Curses count.
   **Quarry's cost change is this turn's and cumulative** (Tiara + Quarry: Actions cost $4 less),
   only for Actions, and never below $0. *Bank; Quarry.* (`ProsperityTreasuresTest`)
+- **Bishop** gives +$1 and +1 VP even with nothing to trash, then +1 VP per $2 of the trashed
+  card's cost, rounded down, as it costs once trashed (after Bridge, Gold gives 2, not 3). The
+  others may trash a card but get no VP, and it isn't an Attack. *Bishop.* (`ProsperityVpTest`)
+- **Collection's +1 VP is for each Action you gain this turn**, bought or not; each Collection
+  played (or each play of one, with Tiara) adds another. Other players' gains don't count.
+  *Collection.* (`ProsperityVpTest`)
+- **VP tokens** are kept per player and added to the score at the end. *Victory point tokens.*
+- **Counting House takes only cards named Copper**: with Charlatan, Curses are Treasures but
+  not Coppers. *Counting House.* (`ProsperityVpTest`)
 
 - **Peddler's cost drops only in a Buy phase**: $2 less per Action card the player whose Buy
   phase it is has in play (not other players'), for everyone, never below $0; at other times

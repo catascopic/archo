@@ -2,6 +2,7 @@ package dominion.cli
 
 import dominion.card.CardDef
 import dominion.cards.*
+import dominion.cards.Collection // named outright: otherwise Kotlin's own Collection interface wins over the * import
 
 /**
  * Short reminders of what each card does, for the console's `cards` command. They're summaries
@@ -126,6 +127,12 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Tiara to "+1 Buy. This turn, cards you gain can go onto your deck. You can play a Treasure from your hand twice.",
 	Quarry to "+\$1. This turn, Actions cost \$2 less.",
 	Bank to "+\$1 for each Treasure you have in play, counting this.",
+	Monument to "+\$2 and +1 VP.",
+	Bishop to "+\$1, +1 VP. Trash a card from your hand for +1 VP per \$2 it costs. The others may each trash a card from their hands.",
+	Investment to "Trash a card from your hand. Then +\$1, or trash this to reveal your hand for +1 VP per differently named Treasure in it.",
+	Collection to "\$2, +1 Buy. For the rest of this turn, +1 VP each time you gain an Action card.",
+	CountingHouse to "Take any number of Coppers from your discard pile into your hand.",
+	Mountebank to "+\$2. The others each discard a Curse, or else gain a Curse and a Copper.",
 	Venture to "+\$1. Reveal cards from your deck until a Treasure; discard the others and play it.",
 	Loan to "+\$1. Reveal cards from your deck until a Treasure; trash or discard it, and discard the others.",
 	Peddler to "+1 Card, +1 Action, +\$1. In a player's Buy phase, costs \$2 less per Action card they have in play.",

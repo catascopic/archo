@@ -291,6 +291,7 @@ class ConsoleDecider(
 				line("$whose ${village.name}: " + if (each == player) grouped(game, village) else "${village.size} card(s)")
 			}
 			if (each.pirateShipTokens > 0) line("$whose Pirate Ship mat: ${each.pirateShipTokens} Coin token(s)")
+			if (each.vpTokens > 0) line("$whose VP tokens: ${each.vpTokens}")
 		}
 	}
 

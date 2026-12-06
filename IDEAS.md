@@ -272,12 +272,17 @@ buy before playing Treasures (see "playing around Corsair") would fix that. Then
 fitted as they were: Anvil, Worker's Village, Clerk (`Trigger.onTurnStarting` and `playNow`),
 City, Magnate, Rabble, Vault, Expand, Forge and King's Court. The bots don't use them well yet:
 they never buy the $7 cards (Gold comes first), and they never discard a Treasure to Anvil.
+Then VP tokens (`PlayerState.vpTokens`, `PlayerScope.plusVp`, counted in `Game.score`) and the
+cards that give them: Monument, Bishop, Investment and Collection, with the 1st edition's
+Counting House and Mountebank, which needed nothing new. The bots buy the Actions among them by
+the usual rules, but never Investment or Collection (Treasures they have no rule for); Investment
+is cashed in for VP at 3 or more, or near the end.
 
 Prosperity stays out of random kingdoms (`CURRENT_KINGDOM_CARDS`) until it's done, since its
 kingdoms may need Platinum and Colony. What the rest needs, hardest first:
 
 - **When-buy as an occurrence.** Already planned above (Trigger windows). Prosperity's 1st
-  edition has Talisman and Goons (while in play, when you buy), and Hoard: 1st edition is
+  edition has Talisman and Goons (while in play, when you buy; Goons gives VP with `plusVp`), and Hoard: 1st edition is
   when-buy while in play; 2022 is a this-turn ability on gaining a Victory card *you bought*,
   so `Occurrence.CardGained` needs to say whether the gain came from a buy.
 - **Naming a card.** Wishing Well names with `choose` over the cards it offers. War Chest and
@@ -290,7 +295,5 @@ kingdoms may need Platinum and Colony. What the rest needs, hardest first:
   12 Platinum, and 12 Colonies (8 with two players). Ending: `Game.isOver` checks
   only the Province pile, so it needs the Colony pile too. Bots: Colony and Platinum at the top
   of both buy rules, and Province valued lower while Colonies are left.
-- **VP tokens.** Bishop, Monument, Collection and Investment (2022), Goons (1st): a count per
-  player, scored at the end, shown in the log and the console.
 - **Trade Route (1st edition).** A token on each Victory pile, moving to a shared mat when a card
   is first gained from it. Embargo tokens (`Game.embargoTokensOn`) are the precedent.

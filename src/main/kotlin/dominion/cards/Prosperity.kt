@@ -23,8 +23,9 @@ import dominion.game.Tracked
 // Prosperity (2nd edition, 2022): the big-money set. So far the cards that needed the engine to
 // change first: Mint, Watchtower and Royal Seal (1st edition) for the trigger window's rules, and
 // Charlatan for types that depend on the game; then the Treasures that do things when played,
-// the cards with their own cost or buy rule (Peddler, Grand Market), and the cards that needed
-// nothing new (Anvil, Clerk, City, King's Court…).
+// the cards with their own cost or buy rule (Peddler, Grand Market), the cards that needed
+// nothing new (Anvil, Clerk, City, King's Court…), and the VP token cards (Monument, Bishop,
+// Investment, Collection).
 // What the rest of the set needs from the engine is in IDEAS.md.
 //
 // Then the cards the 2nd edition removed, in their last printed versions.
@@ -348,10 +349,82 @@ object KingsCourt : CardDef("King's Court", 7), Action {
 	}
 }
 
+/** +$2, +1 VP. */
+object Monument : CardDef("Monument", 4), Action {
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		plusVp(1)
+	}
+}
+
+/**
+ * +$1, +1 VP. Trash a card from your hand, and +1 VP per $2 it costs, rounded down, as it costs
+ * once trashed (so cost reductions mean fewer VP). The +$1 and the first VP come even with
+ * nothing to trash. Then each other player may trash a card from their hand; not an Attack.
+ */
+object Bishop : CardDef("Bishop", 4), Action {
+	override suspend fun Play.effect() {
+		plusCoins(1)
+		plusVp(1)
+		val trashed = trashFromHand()
+		if (trashed != null) plusVp(costOf(trashed.def) / 2)
+		for (other in others) {
+			other.trashFromHand(0, 1, prompt = "You may trash a card from your hand")
+		}
+	}
+}
+
+/**
+ * Trash a card from your hand (if you have one), then choose: +$1, or trash this to reveal your
+ * hand for +1 VP per differently named Treasure in it. Trashing this is what pays the VP, so a
+ * second play of it (Tiara) can't pay them again, and the hand is revealed after the first trash.
+ */
+object Investment : CardDef("Investment", 4), Treasure {
+	override val coinValue = 0 // its +$1 is a choice, not what it makes
+
+	override suspend fun Play.effect() {
+		trashFromHand()
+		when (choose("Investment: choose one", Choice.entries)) {
+			Choice.COINS -> plusCoins(1)
+			Choice.VP -> if (trashThis()) {
+				revealHand()
+				plusVp(differentTreasuresIn(hand))
+			}
+		}
+	}
+
+	/** The Treasures in [cards], counting each name once. */
+	private fun CardQueries.differentTreasuresIn(cards: Iterable<CardInstance>): Int =
+		cards.filter { it.isTreasure }.distinctBy { it.def.name }.size
+
+	enum class Choice(private val label: String) {
+		COINS("+\$1"),
+		VP("Trash this to reveal your hand for +1 VP per differently named Treasure");
+
+		override fun toString() = label
+	}
+}
+
+/**
+ * $2, +1 Buy, and for the rest of this turn, +1 VP for each Action card you gain (bought or
+ * not). Two Collections, or one played twice (Tiara), give +2 VP per Action.
+ */
+object Collection : CardDef("Collection", 5), Treasure {
+	override val coinValue = 2
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		plusBuys(1)
+		thisTurn {
+			whenGains(player, onlyIf = { it.card.isAction }) { plusVp(1) }
+		}
+	}
+}
+
 /** The Prosperity cards we have so far. */
 val PROSPERITY: List<CardDef> = listOf(
-	Anvil, Watchtower, Clerk, Quarry, Tiara, WorkersVillage, Charlatan, City, CrystalBall, Magnate, Mint, Rabble, Vault,
-	GrandMarket, Bank, Expand, Forge, KingsCourt, Peddler,
+	Anvil, Watchtower, Bishop, Clerk, Investment, Monument, Quarry, Tiara, WorkersVillage, Charlatan, City, Collection,
+	CrystalBall, Magnate, Mint, Rabble, Vault, GrandMarket, Bank, Expand, Forge, KingsCourt, Peddler,
 )
 
 // ---- 1st edition only ----
@@ -408,5 +481,37 @@ object Loan : CardDef("Loan", 3), Treasure {
 	}
 }
 
+/**
+ * Look through your discard pile, and take any number of the Coppers in it into your hand,
+ * revealing them. Only cards named Copper: Curses that are Treasures (Charlatan) aren't.
+ */
+object CountingHouse : CardDef("Counting House", 5), Action {
+	override suspend fun Play.effect() {
+		val coppers = chooseCards(
+			"Take any number of Coppers from your discard pile into your hand",
+			discardPile, Purpose.TAKE_INTO_HAND, 0, ANY_NUMBER) { it.def == Copper }
+		reveal(coppers)
+		for (copper in coppers) game.move(copper, hand)
+	}
+}
+
+/**
+ * +$2. Each other player may discard a Curse; whoever doesn't gains a Curse and then a Copper,
+ * each of them even if the other's pile is empty.
+ */
+object Mountebank : CardDef("Mountebank", 5, CardType.ATTACK), Action {
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		attack {
+			val curse = chooseCard(
+				"You may discard a Curse (or gain a Curse and a Copper)",
+				hand, Purpose.DISCARD, optional = true) { it.def == Curse }
+			if (curse != null && discard(curse)) return@attack
+			gain(Curse)
+			gain(Copper)
+		}
+	}
+}
+
 /** The Prosperity cards the 2nd edition (2022) removed. */
-val PROSPERITY_FIRST_EDITION: List<CardDef> = listOf(Loan, RoyalSeal, Venture)
+val PROSPERITY_FIRST_EDITION: List<CardDef> = listOf(CountingHouse, Loan, Mountebank, RoyalSeal, Venture)

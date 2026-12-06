@@ -39,6 +39,10 @@ class PlayerState internal constructor(
 	var pirateShipTokens = 0
 		internal set
 
+	/** Victory point tokens taken so far (Bishop, Monument): each is worth 1 VP at the end. */
+	var vpTokens = 0
+		internal set
+
 	override fun toString() = name
 }
 

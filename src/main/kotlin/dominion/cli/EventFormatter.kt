@@ -51,6 +51,8 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 				"  ${subject(event.player, "put", "puts")} an Embargo token on the ${event.pile} pile (${event.total} there now)"
 			is GameEvent.PirateShipTokenAdded ->
 				"  ${subject(event.player, "add", "adds")} a Coin token to ${possessive(event.player)} Pirate Ship mat (${event.total} now)"
+			is GameEvent.VpTokensTaken ->
+				"  ${subject(event.player, "take", "takes")} ${event.amount} VP token${if (event.amount == 1) "" else "s"} (${event.total} now)"
 			is GameEvent.Revealed -> when {
 				!event.wholeHand -> "  ${subject(event.player, "reveal", "reveals")} ${event.cards.joinToString { it.def.name }}"
 				event.cards.isEmpty() -> "  ${subject(event.player, "reveal", "reveals")} an empty hand"
