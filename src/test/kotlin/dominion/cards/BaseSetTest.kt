@@ -170,6 +170,36 @@ class BaseSetTest : CardTest() {
     }
 
     @Test
+    fun `two Merchants give +$2 for the first Silver, without asking which goes first`() {
+        game.put(alice.deck, Copper, Copper)
+        val silver = game.put(alice.hand, Silver).single()
+        play(Merchant)
+        play(Merchant)
+        runBlocking { turn.play(silver) }
+        assertEquals(2 + 1 + 1, turn.coins)
+    }
+
+    @Test
+    fun `a Merchant played after the first Silver gives nothing`() {
+        game.put(alice.deck, Copper)
+        val (silver1, silver2) = game.put(alice.hand, Silver, Silver)
+        runBlocking { turn.play(silver1) }
+        play(Merchant)
+        runBlocking { turn.play(silver2) }
+        assertEquals(4, turn.coins)
+    }
+
+    @Test
+    fun `Merchant's ability ends with the turn`() = runBlocking {
+        game.put(alice.deck, Copper)
+        play(Merchant)
+        turn.cleanUp()
+        val next = game.beginTurn(alice)
+        next.play(game.put(alice.hand, Silver).single())
+        assertEquals(2, next.coins)
+    }
+
+    @Test
     fun `Remodel trashes a card and gains one costing up to $2 more`() {
         game.put(alice.hand, Estate)
         alice.script.pick(Estate)

@@ -41,6 +41,21 @@ class SimpleBotTrashTest {
     }
 
     @Test
+    fun `a bot with almost no money buys Copper, until its Treasures make 3 coins`() {
+        val rules = listOf(SimpleBuyRules, BigMoneyBuyRules)
+        assertTrue(rules.all { it.priority(game, bot, Copper) == 0 }, "the starting deck has \$7")
+
+        game.cardsOf(bot).filter { it.def == Copper }.drop(2).forEach { game.trash(it) } // $2 left
+        for (rule in rules) {
+            assertTrue(rule.priority(game, bot, Copper) > 0, "$rule buys Copper")
+            assertTrue(rule.priority(game, bot, Copper) < rule.priority(game, bot, Silver), "$rule still prefers Silver")
+        }
+
+        game.put(bot.discard, Copper) // $3
+        assertTrue(rules.all { it.priority(game, bot, Copper) == 0 })
+    }
+
+    @Test
     fun `the game where a bot trashed all its money`() = runBlocking {
         // dominion demo --bot simple --seed 2 --cards distant lands: Alice used to end with 5 cards and no Treasures.
         val random = Random(2)

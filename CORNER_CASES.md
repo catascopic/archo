@@ -108,6 +108,26 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Since 2025, a Duration's later ability stops if its play lost track of it** (moved out of
   play), and a throne-room's replay stops if the throne-room did. So Band of Misfits playing a
   Throne Room on Caravan draws just 1 card next turn, and Band of Misfits can't play Durations.
+- **Ongoing abilities last from the play until your next turn starts** (Lighthouse), ending
+  before any start-of-turn abilities, so they don't cover that turn. They work on anyone's turn.
+  If the Duration leaves play, they last only until the end of the current turn. Lighthouse
+  protects before anyone reacts, so Moat isn't offered. *Ongoing ability until your next turn;
+  Lighthouse.*
+- **An ongoing ability that triggers is resolved by whoever does what it says**, every time it's
+  set off, without being used up: Monkey's owner draws when the player to their right gains a
+  card (on anyone's turn, even from the owner's own Witch); Corsair's victim trashes their Silver.
+  Throne Room + Monkey draws 2 per gain. *Ongoing ability until your next turn; Monkey.*
+- **Corsair takes the first Silver or Gold played in each turn, after it makes its $**, counting
+  plays from before Corsair: if one was already played that turn, nothing goes. Two Corsairs
+  still take one card (the second lost track of it). Who's affected is settled when it's played,
+  so Moat or an earlier Lighthouse protects for the whole time; an extra turn loses a card too.
+  *Corsair.*
+- **Blockade's ability lasts while the gained card is set aside**, not until the next turn
+  starts, so it can outlast other start-of-turn abilities. It works only on the gaining player's
+  own turn, and they resolve the Curse. Two Blockades on one card give two Curses. If Watchtower
+  moves the gained card, both abilities stop at once and Blockade is discarded that turn.
+  Blockading a Curse makes the next Curse gained on another's turn take the whole pile, since
+  each Curse gained sets it off again. *Blockade.*
 - **Several start-of-turn abilities: the player picks the order**, except when they're all from one
   card (Throne Room + Caravan), where it can't matter.
 - **A Duration that sets nothing up is discarded the same turn** (Haven or Tactician with an
@@ -159,7 +179,7 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 - **Triggers use the facts of the actual occurrence** (Livery checks the cost when the card was
   gained), but **"when X, if Y" checks Y when resolving** (Basilica, Wine Merchant…).
 - **Merchant played during a Silver's after-play abilities** should still trigger on that Silver.
-  `Turn.afterEachPlay` currently runs over a snapshot of its hooks, so it wouldn't.
+  It should now (the window asks again after each response), but no card can set that up yet.
 - **If resolving one ability triggers another, the new one resolves first**, before the first
   continues (Graverobber trashing a Cultist: draw from Cultist, then Graverobber gains).
 
@@ -179,9 +199,10 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 ### Playing cards in odd ways
 - **Captain, Necromancer, Prince** also play cards they leave where they are (see Band of Misfits
   under Handled); Captain and Prince need Durations first.
-- **Durations still to come:** "the next time" Durations (Cage, Search) discarded the same turn
-  if they trigger then; effects lasting until your next turn, during opponents' turns
-  (Lighthouse).
+- **Durations still to come:** "the next time" Durations (Cage, Search), discarded the same turn
+  if they trigger then.
+- **Corsair if another player plays a Silver on someone else's turn**: "first this turn" is
+  read from the turn's record of plays, which today are all the turn player's.
 - **Prince** sets the card aside and plays it each turn.
 - **Outpost played on another player's turn** gives the extra turn after theirs, and *that*
   turn's Clean-up draws 3. Today `drawInCleanUp` changes the Clean-up of the turn it's played in.

@@ -140,10 +140,11 @@ object Merchant : CardDef("Merchant", 3), Action {
     override suspend fun Play.effect() {
         plusCards(1)
         plusActions(1)
-        // "The first time you play a Silver this turn, +$1." The +$1 is Merchant's bonus, so it
-        // comes from this play, not from the Silver's.
-        afterEachPlay { later ->
-            if (later.card.def == Silver && timesPlayed(Silver) == 1) plusCoins(1)
+        // "The first time you play a Silver this turn, +$1." Inside the block, `this` is the
+        // Silver's play; the +$1 is Merchant's bonus, so it comes from Merchant's play, which
+        // `this@effect` names (the receiver of the function called effect).
+        thisTurn {
+            afterPlays(player, onlyIf = { card.def == Silver && timesPlayed(Silver) == 1 }) { this@effect.plusCoins(1) }
         }
     }
 }

@@ -9,10 +9,10 @@ import dominion.game.Play
 import dominion.game.Purpose
 
 // Seaside (2nd edition, 2022): the Duration set. A Duration's abilities for later are set up with
-// atStartOfNextTurn (or takeExtraTurn); the engine keeps the card in play until they've happened.
+// atStartOfNextTurn, takeExtraTurn or untilNextTurn { }; the engine keeps the card in play until
+// they've happened or ended.
 //
 // Still to come, each needing something new (see IDEAS.md and CORNER_CASES.md):
-//  - effects lasting until your next turn: Lighthouse, Monkey, Corsair, Blockade;
 //  - playing a card outside your Action phase: Pirate, Sailor;
 //  - Treasury (when you discard it from play) and Smugglers (what was gained last turn).
 // The cards the 2nd edition removed (Ambassador, Embargo, Pirate Ship, …) aren't here either.
@@ -35,6 +35,28 @@ object Astrolabe : CardDef("Astrolabe", 3, CardType.DURATION), Treasure {
     }
 }
 
+/**
+ * Gains a card costing up to $4 straight to a face-up set-aside area, and puts it into your hand
+ * at the start of your next turn. While it's set aside, each other player it affects gains a
+ * Curse whenever they gain a copy of it on their own turn (not on yours, nor a third player's).
+ * Unlike other until-next-turn abilities, it lasts until the card goes to your hand, which may be
+ * after other start-of-turn abilities. Two Blockades on the same card mean two Curses. If the
+ * gained card is moved (Watchtower), both abilities stop and Blockade is discarded this turn.
+ */
+object Blockade : CardDef("Blockade", 4, CardType.ATTACK, CardType.DURATION), Action {
+    override suspend fun Play.effect() {
+        val gained = gainCardCostingUpTo(4, to = newFaceUpZone("set aside with Blockade")) ?: return
+        atStartOfNextTurn { game.move(gained, hand) }.alsoRequire(gained)
+        attack {
+            val victim = player
+            this@effect.whileRemains(gained) {
+                val copy = gained.card.def
+                whenGains(victim, onlyIf = { it.def == copy && game.isTurnOf(victim) }, doneBy = victim) { gain(Curse) }
+            }
+        }
+    }
+}
+
 object Bazaar : CardDef("Bazaar", 5), Action {
     override suspend fun Play.effect() {
         plusCards(1)
@@ -53,6 +75,34 @@ object Caravan : CardDef("Caravan", 4, CardType.DURATION), Action {
         plusActions(1)
         atStartOfNextTurn { plusCards(1) }
     }
+}
+
+/**
+ * +$2 now and +1 Card next turn; until then, each other player it affects trashes the first
+ * Silver or Gold they play in each turn, after it has made its $. "First" counts plays from
+ * before Corsair: a player who already played a Silver this turn loses nothing more this turn.
+ * Two Corsairs still take only that one card: the second has lost track of it. Moat and
+ * Lighthouse protect for the whole time, since who's affected is settled when it's played.
+ */
+object Corsair : CardDef("Corsair", 5, CardType.ATTACK, CardType.DURATION), Action {
+    override suspend fun Play.effect() {
+        plusCoins(2)
+        atStartOfNextTurn { plusCards(1) }
+        attack {
+            // Inside attack, `this` is the victim's scope; `this@effect` is Corsair's own play,
+            // which is what sets the ability up.
+            val victim = player
+            this@effect.untilNextTurn {
+                afterPlays(victim, onlyIf = { isFirstSilverOrGoldThisTurn() }) { trashThis() }
+            }
+        }
+    }
+
+    private val silverAndGold = setOf(Silver, Gold)
+
+    /** Every play so far this turn is the turn player's, so the turn's record is theirs. */
+    private fun Play.isFirstSilverOrGoldThisTurn() =
+        card.def in silverAndGold && turn.played.count { it.def in silverAndGold } == 1
 }
 
 /** Each other player discards a Copper. There's nothing to choose between Coppers, so nobody is asked. */
@@ -112,6 +162,20 @@ object Island : CardDef("Island", 4), Action, Victory {
 }
 
 /**
+ * +$1 now and next turn, and until then other players' Attacks don't affect you, on anyone's
+ * turn. The protection ends as your next turn starts, so it doesn't cover that turn. If Lighthouse
+ * leaves play, it lasts only until the end of the current turn (2025 rule).
+ */
+object Lighthouse : CardDef("Lighthouse", 2, CardType.DURATION), Action {
+    override suspend fun Play.effect() {
+        plusActions(1)
+        plusCoins(1)
+        atStartOfNextTurn { plusCoins(1) }
+        untilNextTurn { protectFromAttacks() }
+    }
+}
+
+/**
  * Look at the top 3 cards: trash one, discard one, put the other back, in that order. With fewer
  * than 3 to look at, do as much as you can: with 1, trash it.
  */
@@ -122,6 +186,18 @@ object Lookout : CardDef("Lookout", 3), Action {
         chooseCard("Trash one of these", looking, Purpose.TRASH, optional = false)?.let { trash(it) }
         chooseCard("Discard one of these", looking, Purpose.DISCARD, optional = false)?.let { discard(it) }
         looking.top?.let { putOnDeck(it) }
+    }
+}
+
+/**
+ * +1 Card next turn, and until then +1 Card each time the player to your right gains a card, on
+ * anyone's turn (your own Witch giving them a Curse counts). Throne Room + Monkey draws 2 each
+ * time. With two players, the player to your right is your opponent.
+ */
+object Monkey : CardDef("Monkey", 3, CardType.DURATION), Action {
+    override suspend fun Play.effect() {
+        untilNextTurn { whenGains(game.playerToTheRightOf(player)) { draw(1) } }
+        atStartOfNextTurn { plusCards(1) }
     }
 }
 
@@ -259,8 +335,8 @@ object Wharf : CardDef("Wharf", 5, CardType.DURATION), Action {
 
 /** The Seaside cards we have so far. */
 val SEASIDE: List<CardDef> = listOf(
-    Haven, NativeVillage,
-    Astrolabe, FishingVillage, Lookout, SeaChart, Warehouse,
-    Caravan, Cutpurse, Island, Salvager, TidePools, TreasureMap,
-    Bazaar, MerchantShip, Outpost, SeaWitch, Tactician, Wharf,
+    Haven, Lighthouse, NativeVillage,
+    Astrolabe, FishingVillage, Lookout, Monkey, SeaChart, Warehouse,
+    Blockade, Caravan, Cutpurse, Island, Salvager, TidePools, TreasureMap,
+    Bazaar, Corsair, MerchantShip, Outpost, SeaWitch, Tactician, Wharf,
 )

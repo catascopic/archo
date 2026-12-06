@@ -96,6 +96,13 @@ class PlayerMat internal constructor(name: String, owner: PlayerId) : Zone(name,
  */
 open class FaceDownZone internal constructor(name: String, owner: PlayerId) : Zone(name, owner)
 
+/**
+ * Cards set aside face up for a while (Blockade's gained card, until it goes to its owner's
+ * hand). A separate class so the display shows them to everyone, unlike a zone an effect uses
+ * for a moment (Library's).
+ */
+class FaceUpZone internal constructor(name: String, owner: PlayerId) : Zone(name, owner)
+
 /** A player mat whose cards are face down (Native Village's): a [FaceDownZone] that lasts all game. */
 class FaceDownMat internal constructor(name: String, owner: PlayerId) : FaceDownZone(name, owner)
 

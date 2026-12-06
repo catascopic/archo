@@ -58,7 +58,12 @@ Remodel, Replace and Upgrade, SimpleBot went from 44 to 68 wins out of 200. Know
 an Action the bot wouldn't buy again (it has two) is worth 0 to keep, so it happily remodels
 its own Remodels and Upgrades into Gold. A real "worth keeping" score would fix that.
 
-Meanwhile `SimpleBot.avoids` lists cards it plays badly and never buys (Lurker, Wishing Well).
+Meanwhile `SimpleBuyRules.avoids` lists cards it plays badly and never buys (Lurker, Wishing Well,
+Treasure Map, Lookout). Lookout is the forced-trash problem: with no junk among the 3 cards it
+looks at, the bot trashes the cheapest, and in one test game both bots trashed their decks down
+to a few cards and the game never ended.
+A safety net for decks like that: both buy rules want Copper (at the lowest priority) while the
+deck's Treasures make under $3 in all (`needsCopper`), so a bot that lost its money can rebuild.
 Each step above should let entries come off that list.
 
 **Later, maybe:** lookahead (copy the game, try each option, score the result). `Game` is the
@@ -70,8 +75,8 @@ Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_C
 
 ## Trigger windows
 
-`Game.respondTo` (game/Triggers.kt) handles four occurrences: an Attack being played, a card
-being gained, a turn starting and a turn ending. Next uses: when-trash, when-discard, when-buy. Each is a new
+`Game.respondTo` (game/Triggers.kt) handles five occurrences: an Attack being played, a card
+having been played (after-play), a card being gained, a turn starting and a turn ending. Next uses: when-trash, when-discard, when-buy. Each is a new
 `Occurrence` case plus an `on…` method on `Trigger`, and the compiler will point at the `when`s
 that need to handle it.
 
@@ -96,13 +101,31 @@ The window already re-checks what each player could do on every pass, so this mo
 Done: cards in play (Royal Seal) and the occurrence's own card (Border Village) as sources,
 once-per-occurrence triggers, mandatory triggers, and the player choosing the order. Still needed:
 
-- **More sources of responses**: abilities set up for the turn (Merchant, Livery, Haggler), and
+- **More sources of responses**: abilities set up for the turn (Livery, Haggler), and
   later Projects, Landmarks, States and so on. These aren't cards in a zone, so the window will
   need a list of registered triggers to ask as well (the turn's, the game's). Started:
   `Game.laterAbilities` holds what Durations set up for the start of their owner's next turn,
   and the window asks it at `Occurrence.TurnStarting`. `LaterAbility` is a sealed class whose
   subclasses say *when*: `StartOfTurnAbility` (Caravan) and `AfterTurnAbility` (Outpost, asked
   at `Occurrence.TurnEnded`). "The next time…" Durations will be another subclass.
+- **Ongoing abilities split *how long* from *what*.** Card code says the lifetime once, as a
+  block, and the abilities inside it: `untilNextTurn { protectFromAttacks() }` (Lighthouse),
+  `untilNextTurn { whenGains(right) { draw(1) } }` (Monkey), `thisTurn { afterPlays(…) }`
+  (Merchant), `whileRemains(gained) { whenGains(…, doneBy = victim) { gain(Curse) } }`
+  (Blockade: while the gained card stays set aside, through `LaterAbility.alsoRequire`). The block's receiver, `OngoingScope`, offers only abilities; each is an
+  `OngoingAbility` subclass carrying a `Lifetime`. `AttackProtection` just exists, while
+  `WhenGainsAbility` and `AfterPlaysAbility` answer `triggeredBy(occurrence, resolver)`. The
+  window asks every player for them, since the one resolving isn't always the owner (Corsair's
+  victim). A `Response` has an `ability` key for once-per-occurrence, so Throne Room + Monkey's
+  two abilities both fire; copies of one card's ongoing ability resolve without asking the order.
+  Next lifetimes: while in play (Royal Seal, Hoard), rest of the game (Champion), and next
+  triggers: when-trash (Priest), when-buy. The cost, coin-value and bonus changes on `Turn`
+  (Bridge, Coppersmith, Snowy Village) are this-turn effects too, and could move into
+  `thisTurn { }` when something needs them to last longer.
+- **`@CardCode` (a `@DslMarker`) marks the card scopes**: inside nested blocks (an `attack { }`,
+  an `untilNextTurn { }`), unqualified names reach only the innermost scope. Using an outer one
+  takes a label, `this@effect`, so `player` can't silently mean the attacker instead of the
+  victim. No existing card had to change when it was added.
 - **Staying in play** is decided by asking what keeps each card there: its own pending later
   abilities (a Duration), or an `InPlayHold`. Throne-rooms add holds themselves through
   `Play.playAsThroneRoom`, which also makes their replays' abilities depend on them. Cards that
@@ -110,7 +133,7 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
 - **Facts about the occurrence are fixed when it happens.** Livery checks the gained card's cost
   at the time of the gain, even if the cost changes before Livery resolves. But "when X, if Y"
   checks Y when resolving.
-- **`Turn.afterEachPlay` should become an after-play occurrence.** Today it runs over a snapshot
-  of the hooks (`afterPlayHooks.toList()`), so a Merchant played while a Silver's after-play
-  abilities are resolving would miss that Silver. The rules say it shouldn't. Nothing in Base
-  or Intrigue can do that yet.
+- **After-play is an occurrence** (`Occurrence.CardPlayed`), and Merchant is a this-turn
+  ability on it, so `Turn.afterEachPlay` is gone. Since the window asks again after every
+  response, a Merchant played while a Silver's after-play abilities are resolving would still
+  see that Silver, as the rules say. Nothing can do that yet, so it's untested.

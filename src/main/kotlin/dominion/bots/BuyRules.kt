@@ -3,9 +3,11 @@ package dominion.bots
 import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
+import dominion.card.Treasure
 import dominion.cards.Bandit
 import dominion.cards.Bridge
 import dominion.cards.Chapel
+import dominion.cards.Copper
 import dominion.cards.CouncilRoom
 import dominion.cards.Courtier
 import dominion.cards.Courtyard
@@ -14,6 +16,7 @@ import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Laboratory
 import dominion.cards.Library
+import dominion.cards.Lookout
 import dominion.cards.Lurker
 import dominion.cards.Militia
 import dominion.cards.Mine
@@ -40,6 +43,19 @@ interface BuyRules {
 internal fun provincesLeft(game: Game) = game.supply.pileNamed(Province.name)?.size ?: 0
 
 /**
+ * Whether [player]'s Treasures make under $3 in all, as printed: too little to count on buying
+ * even a Silver. The bots otherwise never want Copper; this is a safety net for a deck that has
+ * trashed or lost its money (Lookout, Bandit, Swindler), so it can climb back. Copper gets the
+ * lowest priority that's still a yes, so it's bought only when nothing else is, and only until
+ * the deck makes $3 again.
+ */
+internal fun needsCopper(game: Game, player: PlayerState): Boolean =
+    game.cardsOf(player).sumOf { (it.def as? Treasure)?.coinValue ?: 0 } < MONEY_WITHOUT_COPPER
+
+/** See [needsCopper]. */
+internal const val MONEY_WITHOUT_COPPER = 3
+
+/**
  * Money and Victory cards, plus up to two copies of any Action costing $3+ that the deck has
  * room for (see [fitsDeck]).
  */
@@ -52,6 +68,7 @@ object SimpleBuyRules : BuyRules {
         Lurker,      // it can't tell which option helps, so it trashes Supply cards for nothing
         WishingWell, // it names Gold, whatever is likely to be on top
         TreasureMap, // it only works with two in hand at once
+        Lookout,     // it must trash a card each time, and once the junk is gone it trashes Golds and Provinces
     )
 
     override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
@@ -66,6 +83,7 @@ object SimpleBuyRules : BuyRules {
             card is Action && game.costOf(card) >= 3 && copiesOwned < 2 && fitsDeck(game, player, card) -> 10 + game.costOf(card)
             card == RoyalSeal -> 11 // a Silver that can put good gains on the deck
             card == Silver -> 10
+            card == Copper && needsCopper(game, player) -> 1
             else -> 0
         }
     }
@@ -119,7 +137,8 @@ object BigMoneyBuyRules : BuyRules {
             card == Estate && provincesLeft <= 2 -> 30
             card in whitelist && roomForAnotherAction(game, player) -> 20 + (whitelist.size - whitelist.indexOf(card))
             card == Silver -> 10
-            else -> 0 // never Copper, Curse, or anything else
+            card == Copper && needsCopper(game, player) -> 1
+            else -> 0 // never Curse or anything else, nor Copper unless the deck has almost no money
         }
     }
 

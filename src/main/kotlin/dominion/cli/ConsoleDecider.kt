@@ -8,6 +8,7 @@ import dominion.game.CardInstance
 import dominion.game.Decider
 import dominion.game.FaceDownMat
 import dominion.game.FaceDownZone
+import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.PlayerState
 import dominion.game.Purpose
@@ -247,6 +248,11 @@ class ConsoleDecider(
         val setAside = game.cardsOf(player).filter { game.zoneOf(it).let { zone -> zone is FaceDownZone && zone !is FaceDownMat } }
         if (setAside.isNotEmpty()) line("Set aside face down: ${grouped(game, setAside)}")
         if (!player.nativeVillageMat.isEmpty()) line("Native Village mat: ${grouped(game, player.nativeVillageMat)}")
+        // Everyone's, since they matter to everyone (Blockade: gaining a copy costs you a Curse).
+        for (each in game.players) {
+            val faceUp = game.cardsOf(each).filter { game.zoneOf(it) is FaceUpZone }
+            if (faceUp.isNotEmpty()) line("${if (each == player) "You have" else "${each.name} has"} set aside: ${grouped(game, faceUp)}")
+        }
     }
 
     /** "Provinces left: 5 | Empty piles: 1/3": the two ways the game can end. */

@@ -13,6 +13,7 @@ import dominion.card.Treasure
  *
  * It's a short-lived view (game + player), not stored state, so creating one is free.
  */
+@CardCode
 open class PlayerScope internal constructor(val game: Game, val player: PlayerState) {
 
     val hand: Zone get() = player.hand
@@ -91,6 +92,9 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
 
     /** A fresh zone for cards an effect sets aside (Library). */
     fun newSetAsideZone(name: String = "set aside"): Zone = Zone(name, player.id)
+
+    /** A fresh zone for cards set aside face up across turns (Blockade), shown to everyone. */
+    fun newFaceUpZone(name: String): FaceUpZone = FaceUpZone(name, player.id)
 
     /**
      * Sets [card] aside face down in a zone of its own called [name] (Haven): still this player's
@@ -273,7 +277,6 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
         private set
 
     private val playLog = mutableListOf<CardInstance>()
-    private val afterPlayHooks = mutableListOf<suspend (Play) -> Unit>()
     private val costChanges = mutableListOf<(CardDef, Int) -> Int>()
     private val coinValueChanges = mutableListOf<(CardInstance, Int) -> Int>()
     private val bonusChanges = mutableListOf<(Bonus, Int) -> Int>()
@@ -282,11 +285,6 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
     val played: List<CardInstance> get() = playLog
 
     fun timesPlayed(card: CardDef): Int = playLog.count { it.def == card }
-
-    /** Runs [hook] after every card played for the rest of this turn, passing it that play (Merchant). */
-    fun afterEachPlay(hook: suspend (Play) -> Unit) {
-        afterPlayHooks += hook
-    }
 
     /**
      * Changes what cards cost for the rest of this turn (Bridge). [change] gets a card and its cost
@@ -364,10 +362,14 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
             game.record(GameEvent.Played(player.id, card, leftIn))
             // Reactions happen when an Attack is played, before it does anything. So Moat works
             // against Minion and Replace even though they only sometimes attack.
-            if (card.def.isType(CardType.ATTACK)) game.respondTo(Occurrence.AttackPlayed(play))
+            if (card.def.isType(CardType.ATTACK)) {
+                // Lighthouse: already protected when the Attack is played, so Moat isn't even offered.
+                for (other in game.playersAfter(player)) if (game.isProtectedFromAttacks(other)) play.protect(other)
+                game.respondTo(Occurrence.AttackPlayed(play))
+            }
             val instructions = instructionsFor(play)
             play.instructions()
-            for (hook in afterPlayHooks.toList()) hook(play)
+            game.respondTo(Occurrence.CardPlayed(play))
             PlayOutcome(play.setUpHere.toList())
         }
 
@@ -388,8 +390,12 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
         cleanUp()
     }
 
-    /** Resolves what was set up for the start of this turn (Durations), in the order the player chooses. */
+    /**
+     * Ends this player's ongoing abilities (Lighthouse's protection), then resolves what was set
+     * up for the start of this turn (Durations), in the order the player chooses.
+     */
     internal suspend fun startOfTurn() {
+        game.endOngoingAbilities(player)
         game.respondTo(Occurrence.TurnStarting(player))
     }
 
@@ -444,6 +450,7 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
         }
         discardAll(hand)
         draw(cleanUpDraw)
+        game.endThisTurnAbilities()
     }
 }
 
@@ -455,7 +462,7 @@ class Play internal constructor(
     val turn: Turn,
     /** The card being played. */
     val card: CardInstance,
-    private val self: Tracked,
+    internal val self: Tracked,
 ) : PlayerScope(turn.game, turn.player) {
 
     /** What this play has set up for later: its outcome, once it's done. */
@@ -524,8 +531,8 @@ class Play internal constructor(
      * the card stays in play. It won't happen if this play has lost track of the card by then
      * (2025 rule): it was moved out of play, or played without entering it.
      */
-    fun atStartOfNextTurn(effect: suspend Play.() -> Unit) =
-        setUpLater(StartOfTurnAbility(player, self, isDuration, effect))
+    fun atStartOfNextTurn(effect: suspend Play.() -> Unit): StartOfTurnAbility =
+        StartOfTurnAbility(player, self, isDuration, effect).also { setUpLater(it) }
 
     /**
      * [taker] takes an extra turn after this one: extra turns always come between turns. Each
@@ -540,9 +547,26 @@ class Play internal constructor(
     fun takeExtraTurn(taker: PlayerState, onlyIf: Game.() -> Boolean = { true }) =
         setUpLater(AfterTurnAbility(player, self, isDuration, taker, onlyIf))
 
-    private val isDuration: Boolean get() = card.def.isType(CardType.DURATION)
+    /**
+     * Sets up ongoing abilities that last until your next turn starts, on anyone's turn
+     * (Lighthouse, Monkey, Corsair): inside [setUp], say what they do. From a Duration they're
+     * its later abilities, keeping it in play; see [Lifetime.UNTIL_NEXT_TURN].
+     */
+    fun untilNextTurn(setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.UNTIL_NEXT_TURN).setUp()
 
-    private fun setUpLater(ability: LaterAbility) {
+    /** Sets up ongoing abilities that last for the rest of this turn (Merchant). */
+    fun thisTurn(setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.THIS_TURN).setUp()
+
+    /**
+     * Sets up ongoing abilities that last while [card] stays where it is now, across turns
+     * (Blockade: while the gained card is set aside). See [Lifetime.WHILE_CARD_REMAINS].
+     */
+    fun whileRemains(card: Tracked, setUp: OngoingScope.() -> Unit) =
+        OngoingScope(this, Lifetime.WHILE_CARD_REMAINS, requiring = card).setUp()
+
+    internal val isDuration: Boolean get() = card.def.isType(CardType.DURATION)
+
+    internal fun setUpLater(ability: LaterAbility) {
         game.setUp(ability)
         if (ability.fromDuration) setUpHere += ability
     }
@@ -554,12 +578,6 @@ class Play internal constructor(
     suspend fun playLeavingIt(card: CardInstance): PlayOutcome = turn.playLeavingIt(card)
 
     fun timesPlayed(card: CardDef): Int = turn.timesPlayed(card)
-
-    /**
-     * Runs [hook] after each later play this turn, passing it that play. Bonuses inside the hook
-     * still come from *this* card (Merchant's +$1 is Merchant's, not the Silver's).
-     */
-    fun afterEachPlay(hook: suspend (Play) -> Unit) = turn.afterEachPlay(hook)
 
     /** See [Turn.changeCostsThisTurn]. */
     fun changeCostsThisTurn(change: (card: CardDef, cost: Int) -> Int) = turn.changeCostsThisTurn(change)
@@ -591,3 +609,64 @@ class Play internal constructor(
     }
 }
 
+
+/**
+ * What can be said inside [Play.untilNextTurn] and [Play.thisTurn]: the ongoing abilities a play
+ * sets up, each lasting for the block's [lifetime]. How long is said once, by the block; what
+ * each ability does, by the function called inside it. So the two choices combine freely, and
+ * card code reads like the card: `untilNextTurn { protectFromAttacks() }`.
+ *
+ * [player] is whoever played the card ("you"), and [game] the game, so the block can say whom
+ * an ability is about without reaching outside it.
+ */
+@CardCode
+class OngoingScope internal constructor(
+    private val play: Play,
+    val lifetime: Lifetime,
+    /** For [Lifetime.WHILE_CARD_REMAINS]: the card every ability here needs to stay put. */
+    private val requiring: Tracked? = null,
+) {
+    val game: Game get() = play.game
+    val player: PlayerState get() = play.player
+
+    /** Tied to the card only if it's a Duration's and lasts beyond this turn. */
+    private val fromDuration = play.isDuration && lifetime != Lifetime.THIS_TURN
+
+    private fun setUp(ability: OngoingAbility) {
+        requiring?.let { ability.alsoRequire(it) }
+        play.setUpLater(ability)
+    }
+
+    /** Attacks other players play don't affect you (Lighthouse). */
+    fun protectFromAttacks() = setUp(AttackProtection(player, play.self, fromDuration, lifetime))
+
+    /**
+     * Whenever [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: by default
+     * you (Monkey's +1 Card), or someone else (Blockade: the gainer gains a Curse). Whoever does
+     * it resolves it, which decides its timing among other abilities. Inside [effect], `this` is
+     * [doneBy].
+     */
+    fun whenGains(
+        gainer: PlayerState,
+        onlyIf: (gained: CardInstance) -> Boolean = { true },
+        doneBy: PlayerState = player,
+        effect: suspend PlayerScope.() -> Unit,
+    ) = setUp(WhenGainsAbility(player, play.self, fromDuration, lifetime, gainer, onlyIf, doneBy, effect))
+
+    /**
+     * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] (Corsair: trash it;
+     * Merchant: +$1). Inside both, `this` is that play: the Silver's, not the card that set this
+     * up. For an Attack, set this up inside [Play.attack], so players it doesn't affect (Moat,
+     * Lighthouse) get none.
+     */
+    fun afterPlays(playedBy: PlayerState, onlyIf: Play.() -> Boolean, effect: suspend Play.() -> Unit) =
+        setUp(AfterPlaysAbility(player, play.self, fromDuration, lifetime, playedBy, onlyIf, effect))
+}
+
+/**
+ * Marks the scopes card code runs in. Where blocks nest (an `attack { }` inside a card's effect),
+ * Kotlin then lets unqualified names reach only the innermost scope, so `player` can't silently
+ * mean the attacker when you meant the victim. To use an outer one, name it: `this@effect`.
+ */
+@DslMarker
+annotation class CardCode

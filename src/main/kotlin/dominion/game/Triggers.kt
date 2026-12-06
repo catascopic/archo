@@ -4,7 +4,8 @@ import dominion.card.Trigger
 
 /**
  * Something that happened that players may (or must) respond to: an Attack being played, a card
- * being gained, a turn starting or ending. "When you trash" and "when you discard" will join them.
+ * having been played, a card being gained, a turn starting or ending. "When you trash" and "when
+ * you discard" will join them.
  */
 sealed interface Occurrence {
     /** The player whose responses come first. */
@@ -19,6 +20,14 @@ sealed interface Occurrence {
     /** [attack] was just played and hasn't done anything yet. Other players may react (Moat). */
     class AttackPlayed(val attack: Play) : Occurrence {
         override val firstPlayer: PlayerState get() = attack.player
+    }
+
+    /**
+     * [play] has just resolved: "after-play" abilities happen now (Corsair). It comes after each
+     * play of a card, so Throne Room's two plays are two of these.
+     */
+    class CardPlayed(val play: Play) : Occurrence {
+        override val firstPlayer: PlayerState get() = play.player
     }
 
     /**
@@ -118,6 +127,122 @@ class AfterTurnAbility internal constructor(
     }
 }
 
+/** How long an [OngoingAbility] lasts. */
+enum class Lifetime {
+    /** Until the end of the turn it was set up in, whoever's that is (Merchant). */
+    THIS_TURN,
+
+    /**
+     * Until [OngoingAbility.player]'s next turn starts, on anyone's turn (Lighthouse, Monkey,
+     * Corsair). The rules count it as one of the Duration's later abilities, so it's tied to the
+     * card the same way: it keeps it in play, and a throne-room's replay depends on the
+     * throne-room. If its play loses track of the card (2025 rule), it still works for the rest
+     * of that turn, and is dropped in that turn's Clean-up with other stopped abilities.
+     */
+    UNTIL_NEXT_TURN,
+
+    /**
+     * While a card stays where it is (Blockade: while the gained card is set aside), which the
+     * ability requires through [LaterAbility.alsoRequire]. It doesn't end as its owner's turn
+     * starts, and it stops the moment that card moves, even mid-turn: Watchtower trashing the
+     * card Blockade gained ends it at once. From a Duration, it keeps the Duration in play until
+     * then.
+     */
+    WHILE_CARD_REMAINS,
+}
+
+/**
+ * An ongoing ability: in effect from the play that set it up for as long as its [lifetime] says
+ * (see [Play.thisTurn] and [Play.untilNextTurn]). The subclass says what it does: either it
+ * changes how something works while it lasts ([AttackProtection]), or it triggers on each
+ * occurrence it's for ([triggeredBy]: Monkey, Corsair, Merchant).
+ *
+ * It never resolves by itself, and setting it off doesn't use it up. Only one lasting until the
+ * next turn, from a Duration, is tied to its card ([fromDuration]): a this-turn ability doesn't
+ * keep anything in play.
+ */
+sealed class OngoingAbility(player: PlayerState, self: Tracked, fromDuration: Boolean, val lifetime: Lifetime) :
+    LaterAbility(player, self, fromDuration) {
+    final override fun isFor(occurrence: Occurrence) = false
+
+    final override suspend fun happen(game: Game) = error("$card's ongoing ability doesn't resolve by itself")
+
+    /**
+     * Whether it works right now. One lasting while a card remains stops the moment that card
+     * (or its Duration) is lost track of. The others work until they're removed, so one whose
+     * play lost track of its Duration still works for the rest of the turn.
+     */
+    internal fun isInEffect(game: Game): Boolean = lifetime != Lifetime.WHILE_CARD_REMAINS || isLive(game)
+
+    /**
+     * What [resolver] must do because [occurrence] set this off, or null if it didn't. The
+     * resolver isn't always [player]: it's whoever does what the ability says (Corsair's victim
+     * trashes their Silver; Monkey's owner draws).
+     */
+    internal open fun triggeredBy(occurrence: Occurrence, resolver: PlayerState, game: Game): (suspend () -> Unit)? = null
+}
+
+/** Attacks other players play don't affect [player] (Lighthouse). */
+class AttackProtection internal constructor(player: PlayerState, self: Tracked, fromDuration: Boolean, lifetime: Lifetime) :
+    OngoingAbility(player, self, fromDuration, lifetime)
+
+/**
+ * When [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: [player] for
+ * Monkey's +1 Card, the gainer for Blockade's Curse. Whoever does it resolves it, so that's who
+ * the window asks.
+ */
+class WhenGainsAbility internal constructor(
+    player: PlayerState,
+    self: Tracked,
+    fromDuration: Boolean,
+    lifetime: Lifetime,
+    private val gainer: PlayerState,
+    private val onlyIf: (gained: CardInstance) -> Boolean,
+    private val doneBy: PlayerState,
+    private val effect: suspend PlayerScope.() -> Unit,
+) : OngoingAbility(player, self, fromDuration, lifetime) {
+    override fun triggeredBy(occurrence: Occurrence, resolver: PlayerState, game: Game): (suspend () -> Unit)? =
+        if (occurrence is Occurrence.CardGained && occurrence.gainer == gainer && resolver == doneBy && onlyIf(occurrence.gained.card)) {
+            { game.record(GameEvent.OngoingAbilityResolved(doneBy.id, card)); PlayerScope(game, doneBy).effect() }
+        } else null
+}
+
+/**
+ * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] to that play: Corsair
+ * makes its victim trash it, Merchant gives +$1. [onlyIf] is the trigger condition, so plays it
+ * doesn't pick out don't set the ability off at all.
+ */
+class AfterPlaysAbility internal constructor(
+    player: PlayerState,
+    self: Tracked,
+    fromDuration: Boolean,
+    lifetime: Lifetime,
+    private val playedBy: PlayerState,
+    private val onlyIf: Play.() -> Boolean,
+    private val effect: suspend Play.() -> Unit,
+) : OngoingAbility(player, self, fromDuration, lifetime) {
+    override fun triggeredBy(occurrence: Occurrence, resolver: PlayerState, game: Game): (suspend () -> Unit)? {
+        if (occurrence !is Occurrence.CardPlayed || resolver != playedBy) return null
+        val play = occurrence.play
+        if (play.player != playedBy || !play.onlyIf()) return null
+        return { game.record(GameEvent.OngoingAbilityResolved(playedBy.id, card)); play.effect() }
+    }
+}
+
+/** Whether an ongoing ability makes [player] unaffected by other players' Attacks right now (Lighthouse). */
+internal fun Game.isProtectedFromAttacks(player: PlayerState): Boolean =
+    laterAbilities.any { it is AttackProtection && it.player == player && it.isInEffect(this) }
+
+/** At the very start of [player]'s turn, before anything else: what they set up until then ends. */
+internal fun Game.endOngoingAbilities(player: PlayerState) {
+    laterAbilities.removeAll { it is OngoingAbility && it.lifetime == Lifetime.UNTIL_NEXT_TURN && it.player == player }
+}
+
+/** At the very end of a turn: everything set up for this turn ends, whoever set it up. */
+internal fun Game.endThisTurnAbilities() {
+    laterAbilities.removeAll { it is OngoingAbility && it.lifetime == Lifetime.THIS_TURN }
+}
+
 /**
  * What one play of a Duration set up for later: just its own abilities, not those of cards it
  * played in turn, and only those tied to it ([LaterAbility.fromDuration]). A throne-room looks at
@@ -186,6 +311,11 @@ class Response(
      * repeating forever is up to the card (Moat isn't offered once you're protected).
      */
     val oncePerOccurrence: Boolean = true,
+    /**
+     * What counts as the same ability, for [oncePerOccurrence]: the source card, unless one card
+     * has several abilities that each trigger (Throne Room + Monkey: two, each drawing a card).
+     */
+    internal val ability: Any = source,
     val resolve: suspend () -> Unit,
 )
 
@@ -206,21 +336,27 @@ class Response(
  */
 internal suspend fun Game.respondTo(occurrence: Occurrence) {
     val order = listOf(occurrence.firstPlayer) + playersAfter(occurrence.firstPlayer)
-    val used = mutableSetOf<CardInstance>() // sources of once-only responses that have resolved
+    val used = mutableSetOf<Any>() // once-only abilities that have resolved
     var i = 0
     while (i < order.size) {
         val scope = PlayerScope(this, order[i])
-        val responses = scope.responsesTo(occurrence).filterNot { it.oncePerOccurrence && it.source in used }
+        val responses = scope.responsesTo(occurrence).filterNot { it.oncePerOccurrence && it.ability in used }
         val chosen = when {
             responses.isEmpty() -> null
-            // Nothing to choose: one response left that must happen, or only one card's (Throne Room + Caravan).
-            responses.all { it.mandatory } && responses.distinctBy { it.source }.size == 1 -> responses[0]
+            // Nothing to choose: only responses that must happen, all from one card (Throne Room +
+            // Caravan), or copies of one card's ongoing ability (two Merchants on the first
+            // Silver), which come out the same in any order. Two Outposts are different: which
+            // goes first decides which card stays in play, so the player picks.
+            responses.all { it.mandatory } && (
+                responses.distinctBy { it.source }.size == 1 ||
+                    responses.all { it.ability is OngoingAbility } && responses.distinctBy { it.source.def }.size == 1
+                ) -> responses[0]
             else -> scope.chooseResponse(occurrence, responses)
         }
         if (chosen == null) {
             i += 1 // this player is done, unless someone after them does something
         } else {
-            if (chosen.oncePerOccurrence) used += chosen.source
+            if (chosen.oncePerOccurrence) used += chosen.ability
             chosen.resolve()
             i = 0
         }
@@ -244,6 +380,8 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
         with(trigger) {
             when (occurrence) {
                 is Occurrence.AttackPlayed -> onAttackPlayed(occurrence, card)
+                // No card in hand or play reacts to plays yet (Royal Carriage, Citadel will).
+                is Occurrence.CardPlayed -> null
                 is Occurrence.CardGained -> onCardGained(occurrence, card)
                 is Occurrence.TurnStarting -> onTurnStarting(occurrence, card)
                 // No card responds between turns: only abilities set up for then (below).
@@ -251,8 +389,19 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
             }
         }
     }
-    return fromCards + laterAbilitiesFor(occurrence)
+    return fromCards + laterAbilitiesFor(occurrence) + ongoingAbilitiesFor(occurrence)
 }
+
+/**
+ * Ongoing abilities [occurrence] sets off for this player to resolve, whoever's they are. Each
+ * must resolve, once per occurrence, and stays for the next one. See [OngoingAbility.isInEffect]
+ * for which still work after their card was lost track of.
+ */
+private fun PlayerScope.ongoingAbilitiesFor(occurrence: Occurrence): List<Response> =
+    game.laterAbilities.filterIsInstance<OngoingAbility>().filter { it.isInEffect(game) }.mapNotNull { ability ->
+        val resolve = ability.triggeredBy(occurrence, player, game) ?: return@mapNotNull null
+        Response(ability.card, mandatory = true, ability = ability, resolve = resolve)
+    }
 
 /**
  * This player's abilities set up for [occurrence], every one that can still happen. Each must
@@ -272,14 +421,19 @@ private suspend fun PlayerScope.chooseResponse(occurrence: Occurrence, responses
     val mustChoose = responses.any { it.mandatory }
     val prompt = when (occurrence) {
         is Occurrence.AttackPlayed -> "${occurrence.attack.player} played ${occurrence.attack.card.def}. Reveal a Reaction?"
-        is Occurrence.CardGained ->
-            if (mustChoose) "You gained ${occurrence.gained.card.def}. Choose which ability resolves next"
-            else "You gained ${occurrence.gained.card.def}. Use an ability?"
+        is Occurrence.CardPlayed -> "You played ${occurrence.play.card.def}. Choose which ability resolves next"
+        is Occurrence.CardGained -> {
+            // Someone else's gain can set off your abilities too (Monkey).
+            val gained = if (occurrence.gainer == player) "You gained" else "${occurrence.gainer} gained"
+            if (mustChoose) "$gained ${occurrence.gained.card.def}. Choose which ability resolves next"
+            else "$gained ${occurrence.gained.card.def}. Use an ability?"
+        }
         is Occurrence.TurnStarting -> "Start of your turn. Choose which ability resolves next"
         is Occurrence.TurnEnded -> "End of your turn. Choose which ability resolves next"
     }
     val subject = when (occurrence) {
         is Occurrence.AttackPlayed -> occurrence.attack.card
+        is Occurrence.CardPlayed -> occurrence.play.card
         is Occurrence.CardGained -> occurrence.gained.card
         is Occurrence.TurnStarting, is Occurrence.TurnEnded -> null
     }

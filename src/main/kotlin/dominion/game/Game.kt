@@ -113,6 +113,12 @@ class Game(
     fun playersAfter(player: PlayerState): List<PlayerState> =
         (1 until players.size).map { players[(player.id.index + it) % players.size] }
 
+    /** Whether it's [player]'s own turn right now. Between turns it's nobody's. */
+    fun isTurnOf(player: PlayerState): Boolean = currentTurn?.player == player
+
+    /** The player whose turn comes just before [player]'s: turns pass to the left, so they sit on the right. */
+    fun playerToTheRightOf(player: PlayerState): PlayerState = playersAfter(player).last()
+
     // ---- Turns and the end of the game ----
 
     /** How many empty Supply piles end the game: 3, or 4 with 5 or more players. */

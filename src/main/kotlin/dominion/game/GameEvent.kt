@@ -27,6 +27,12 @@ sealed interface GameEvent {
     /** An ability [card] set up earlier happened now (Caravan's +1 Card at the start of the next turn). */
     data class LaterAbilityResolved(val player: PlayerId, val card: CardInstance) : GameEvent
 
+    /**
+     * Something set off [card]'s ongoing ability, and [player] is resolving it: Monkey's owner
+     * drawing, or Corsair's victim about to trash a Silver. Logged because a draw isn't.
+     */
+    data class OngoingAbilityResolved(val player: PlayerId, val card: CardInstance) : GameEvent
+
     data class Bought(val player: PlayerId, val card: CardDef) : GameEvent
 
     data class Revealed(val player: PlayerId, val cards: List<CardInstance>) : GameEvent

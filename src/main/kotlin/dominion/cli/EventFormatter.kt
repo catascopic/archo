@@ -3,6 +3,7 @@ package dominion.cli
 import dominion.game.CardInstance
 import dominion.game.Deck
 import dominion.game.FaceDownMat
+import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.MoveReason
@@ -40,6 +41,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
                     if (event.leftIn is SupplyPile) " from the Supply, leaving it there" else ""
             }
             is GameEvent.LaterAbilityResolved -> "  ${subject(event.player, "resolve", "resolves")} ${event.card.def} from last turn"
+            is GameEvent.OngoingAbilityResolved -> "  ${subject(event.player, "resolve", "resolves")} ${event.card.def}"
             is GameEvent.Bought -> "  ${subject(event.player, "buy", "buys")} ${event.card}"
             is GameEvent.Revealed -> "  ${subject(event.player, "reveal", "reveals")} ${event.cards.joinToString { it.def.name }}"
             is GameEvent.Shuffled -> "  ${subject(event.player, "shuffle", "shuffles")}"
@@ -59,6 +61,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
             MoveReason.GAIN -> when {
                 previous is GameEvent.Bought -> null
                 event.from === game.trash -> "  ${subject(who, "gain", "gains")} $card from the trash"
+                event.to is FaceUpZone -> "  ${subject(who, "gain", "gains")} $card, setting it aside"
                 else -> "  ${subject(who, "gain", "gains")} $card"
             }
             MoveReason.TRASH ->
@@ -72,6 +75,8 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
                 event.to is PlayerMat -> "  ${subject(who, "put", "puts")} $card on the ${event.to.name}"
                 // Not from the hand: Artisan putting a card from your hand on your deck keeps which one secret.
                 event.card == justGained && event.to is Deck && event.from !== game.player(who).hand -> "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
+                event.from is FaceUpZone && event.to === game.player(who).hand ->
+                    "  ${subject(who, "put", "puts")} the set-aside $card into ${if (who == viewer) "your" else "their"} hand"
                 // Taking cards back from a face-down mat: everyone sees how many, only the owner which.
                 event.from is FaceDownMat && event.to === game.player(who).hand ->
                     if (who == viewer) "  You put $card from your ${event.from.name} into your hand"

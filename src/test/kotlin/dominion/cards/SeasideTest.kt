@@ -5,19 +5,23 @@ import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.CardChoice
 import dominion.game.CardTest
+import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.PlayerScope
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.Seat
 import dominion.game.Turn
 import dominion.game.defs
+import dominion.game.isProtectedFromAttacks
 import dominion.game.put
 import dominion.game.script
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -133,6 +137,290 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         nextTurn()
         assertEquals(5 + 5, alice.hand.size)
         assertEquals(listOf<CardDef>(ThroneRoom, Tactician), alice.inPlay.defs(), "one play set something up, so both stay")
+    }
+
+    // ---- Lighthouse: an ongoing ability ----
+
+    @Test
+    fun `Lighthouse gives +1 Action and +$1 now, and +$1 next turn`() {
+        play(Lighthouse)
+        assertEquals(2, turn.actions)
+        assertEquals(1, turn.coins)
+        assertEquals(1, nextTurn().coins)
+        assertEquals(listOf<CardDef>(Lighthouse), alice.inPlay.defs())
+    }
+
+    @Test
+    fun `after Lighthouse, other players' Attacks don't affect Alice, and Moat isn't even offered`() {
+        play(Lighthouse)
+        game.put(carol.hand, Copper, Copper, Copper, Copper, Estate)
+        carol.script.pick(Copper, Estate)
+        runBlocking {
+            turn.cleanUp()
+            game.put(alice.hand, Moat)
+            game.beginTurn(bob).play(game.put(bob.hand, Militia).single())
+        }
+        assertEquals(5 + 1, alice.hand.size, "no discarding, and no question about Moat")
+        assertEquals(3, carol.hand.size, "Carol had no Lighthouse")
+    }
+
+    @Test
+    fun `the protection ends as Alice's next turn starts`() {
+        play(Lighthouse)
+        assertTrue(game.isProtectedFromAttacks(alice))
+        nextTurn()
+        assertFalse(game.isProtectedFromAttacks(alice))
+    }
+
+    @Test
+    fun `a Lighthouse moved out of play protects only for the rest of the turn`() {
+        val lighthouse = game.put(alice.hand, Lighthouse).single()
+        runBlocking { turn.play(lighthouse) }
+        game.move(lighthouse, alice.hand)
+        assertTrue(game.isProtectedFromAttacks(alice), "still this turn")
+        turn.cleanUp()
+        assertFalse(game.isProtectedFromAttacks(alice), "but not on the other players' turns")
+    }
+
+    @Test
+    fun `Throne Room + Lighthouse gives +$2 next turn, and both stay in play until then`() {
+        game.put(alice.hand, Lighthouse)
+        alice.script.pick(Lighthouse)
+        play(ThroneRoom)
+        assertEquals(2, nextTurn().coins)
+        assertEquals(listOf<CardDef>(ThroneRoom, Lighthouse), alice.inPlay.defs())
+    }
+
+    // ---- Monkey and Corsair: ongoing abilities that trigger ----
+
+    /** Ends Alice's turn and starts [player]'s (the turns in between don't matter here). */
+    private fun turnOf(player: PlayerState): Turn {
+        turn.cleanUp()
+        return game.beginTurn(player)
+    }
+
+    @Test
+    fun `Monkey draws when Carol, on Alice's right, gains a card, but not when Bob does`() = runBlocking {
+        play(Monkey)
+        assertEquals(0, alice.hand.size)
+        val carols = turnOf(carol)
+        carols.gain(Silver)
+        assertEquals(5 + 1, alice.hand.size, "Carol is to Alice's right: the player before her")
+        game.beginTurn(bob).gain(Silver)
+        assertEquals(5 + 1, alice.hand.size)
+    }
+
+    @Test
+    fun `Monkey works on Alice's own turn too, for a Curse from her own Witch`() {
+        play(Monkey)
+        play(Witch)
+        assertEquals(2 + 1, alice.hand.size, "Witch's 2, and 1 for Carol's Curse (not Bob's)")
+    }
+
+    @Test
+    fun `Monkey gives +1 Card next turn, and stops drawing as that turn starts`() = runBlocking {
+        play(Monkey)
+        val next = nextTurn()
+        assertEquals(5 + 1, alice.hand.size)
+        assertEquals(listOf<CardDef>(Monkey), alice.inPlay.defs())
+        next.cleanUp()
+        game.beginTurn(carol).gain(Silver)
+        assertEquals(5, alice.hand.size)
+    }
+
+    @Test
+    fun `Throne Room + Monkey draws 2 for each gain`() = runBlocking {
+        game.put(alice.hand, Monkey)
+        alice.script.pick(Monkey)
+        play(ThroneRoom)
+        turnOf(carol).gain(Silver)
+        assertEquals(5 + 2, alice.hand.size)
+    }
+
+    @Test
+    fun `the log says why Alice drew on Carol's turn`() = runBlocking {
+        play(Monkey)
+        turnOf(carol).gain(Silver)
+        val log = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+        assertTrue("  You resolve Monkey" in log, log.toString())
+    }
+
+    /** Bob plays [cards] in a turn of his, in order, and returns that turn. */
+    private fun bobPlays(vararg cards: CardDef, bobs: Turn = turnOf(bob)): Turn = runBlocking {
+        for (card in game.put(bob.hand, *cards)) bobs.play(card)
+        bobs
+    }
+
+    @Test
+    fun `Corsair gives +$2 now and +1 Card next turn`() {
+        play(Corsair)
+        assertEquals(2, turn.coins)
+        nextTurn()
+        assertEquals(5 + 1, alice.hand.size)
+        assertEquals(listOf<CardDef>(Corsair), alice.inPlay.defs())
+    }
+
+    @Test
+    fun `after Corsair, Bob trashes the first Silver or Gold he plays, after it makes its $`() {
+        play(Corsair)
+        val bobs = bobPlays(Copper, Silver, Gold, Silver)
+        assertEquals(1 + 2 + 3 + 2, bobs.coins)
+        assertEquals(listOf<CardDef>(Copper, Gold, Silver), bob.inPlay.defs())
+        assertEquals(listOf<CardDef>(Silver), game.trash.defs())
+    }
+
+    @Test
+    fun `Corsair takes one in each of Bob's turns until Alice's next turn`() = runBlocking {
+        play(Corsair)
+        bobPlays(Gold).cleanUp()
+        bobPlays(Gold, bobs = game.beginTurn(bob)).cleanUp() // another turn of Bob's (an extra one, say)
+        assertEquals(listOf<CardDef>(Gold, Gold), game.trash.defs())
+        game.beginTurn(alice).startOfTurn()
+        bobPlays(Gold, bobs = game.beginTurn(bob))
+        assertEquals(2, game.trash.size, "over once Alice's turn starts")
+    }
+
+    @Test
+    fun `Bob picks the order when his Merchant and Alice's Corsair both trigger on his Silver`() = runBlocking {
+        play(Corsair)
+        val bobs = turnOf(bob)
+        bobs.play(game.put(bob.hand, Merchant).single())
+        bob.script.pick(Merchant)
+        bobs.play(game.put(bob.hand, Silver).single())
+        assertEquals(2 + 1, bobs.coins)
+        assertEquals(listOf<CardDef>(Silver), game.trash.defs())
+    }
+
+    @Test
+    fun `a player who blocked Corsair with Moat keeps their Silver`() {
+        game.put(bob.hand, Moat)
+        bob.script.pick(Moat)
+        play(Corsair)
+        bobPlays(Silver)
+        assertEquals(listOf<CardDef>(Silver), bob.inPlay.defs())
+    }
+
+    @Test
+    fun `Throne Room + Corsair still takes only the first Silver`() {
+        game.put(alice.hand, Corsair)
+        alice.script.pick(Corsair)
+        play(ThroneRoom)
+        bobPlays(Silver, Silver)
+        assertEquals(listOf<CardDef>(Silver), game.trash.defs())
+        assertEquals(listOf<CardDef>(Silver), bob.inPlay.defs())
+    }
+
+    @Test
+    fun `a Corsair played after Bob's first Silver this turn takes nothing from that turn`() = runBlocking {
+        // As if Alice played it on Bob's turn: Bob's first Silver came before it.
+        val bobs = game.beginTurn(bob)
+        bobs.play(game.put(bob.hand, Silver).single())
+        turn.play(game.put(alice.hand, Corsair).single())
+        bobs.play(game.put(bob.hand, Gold).single())
+        assertEquals(0, game.trash.size)
+    }
+
+    // ---- Blockade: an ongoing ability that lasts while a card is set aside ----
+
+    private fun setAsideBy(player: PlayerState) = game.cardsOf(player).filter { game.zoneOf(it) is FaceUpZone }.defs()
+
+    private fun cursesOf(player: PlayerState) = game.cardsOf(player).count { it.def == Curse }
+
+    @Test
+    fun `Blockade sets the gained card aside, and it comes to Alice's hand next turn`() {
+        alice.script.pick(Silver)
+        play(Blockade)
+        assertEquals(listOf<CardDef>(Silver), setAsideBy(alice))
+        assertTrue(alice.discard.isEmpty())
+
+        val next = nextTurn()
+        assertEquals(5 + 1, alice.hand.size)
+        assertTrue(Silver in alice.hand.defs())
+        assertEquals(listOf<CardDef>(Blockade), alice.inPlay.defs(), "kept in play until then")
+        next.cleanUp()
+        assertTrue(alice.inPlay.isEmpty())
+
+        val log = EventFormatter(game).let { f -> game.events.mapNotNull(f::describe).map { it.trim() } }
+        assertTrue("Alice gains Silver, setting it aside" in log, log.toString())
+        assertTrue("Alice puts the set-aside Silver into their hand" in log, log.toString())
+    }
+
+    @Test
+    fun `while it's set aside, others gain a Curse when they gain a copy on their own turn`() = runBlocking {
+        alice.script.pick(Silver)
+        play(Blockade)
+        val bobs = turnOf(bob)
+        bobs.gain(Silver)
+        assertEquals(1, cursesOf(bob))
+        bobs.gain(Estate)
+        assertEquals(1, cursesOf(bob), "only copies of the set-aside card")
+        bobs.cleanUp()
+        game.beginTurn(carol).gain(Silver)
+        assertEquals(1, cursesOf(carol))
+    }
+
+    @Test
+    fun `nothing happens when the copy is gained on Alice's turn or someone else's`() = runBlocking {
+        alice.script.pick(Silver)
+        play(Blockade)
+        PlayerScope(game, bob).gain(Silver)
+        assertEquals(0, cursesOf(bob), "Alice's turn")
+        turnOf(carol)
+        PlayerScope(game, bob).gain(Silver)
+        assertEquals(0, cursesOf(bob), "Carol's turn")
+    }
+
+    @Test
+    fun `once the card is in Alice's hand, gaining a copy is safe`() = runBlocking {
+        alice.script.pick(Silver)
+        play(Blockade)
+        nextTurn().cleanUp()
+        game.beginTurn(bob).gain(Silver)
+        assertEquals(0, cursesOf(bob))
+    }
+
+    @Test
+    fun `Watchtower moving the gained card stops Blockade, which is discarded this turn`() = runBlocking {
+        game.put(alice.hand, Watchtower)
+        alice.script.pick(Silver)
+        alice.script.pick(Watchtower)
+        alice.script.pickNothing() // onto the deck instead of trashing it
+        play(Blockade)
+        assertEquals(Silver, alice.deck.top?.def)
+        turn.cleanUp()
+        assertTrue(alice.inPlay.isEmpty())
+        game.beginTurn(bob).gain(Silver)
+        assertEquals(0, cursesOf(bob))
+    }
+
+    @Test
+    fun `Throne Room + Blockade on the same card means two Curses`() = runBlocking {
+        game.put(alice.hand, Blockade)
+        alice.script.pick(Blockade)
+        alice.script.pick(Silver)
+        alice.script.pick(Silver)
+        play(ThroneRoom)
+        turnOf(bob).gain(Silver)
+        assertEquals(2, cursesOf(bob))
+    }
+
+    @Test
+    fun `a player who blocked Blockade with Moat gains no Curse`() = runBlocking {
+        game.put(bob.hand, Moat)
+        bob.script.pick(Moat)
+        alice.script.pick(Silver)
+        play(Blockade)
+        turnOf(bob).gain(Silver)
+        assertEquals(0, cursesOf(bob))
+    }
+
+    @Test
+    fun `Blockading a Curse makes the next Curse gained on Bob's turn take them all`() = runBlocking {
+        alice.script.pick(Curse)
+        play(Blockade)
+        turnOf(bob).gain(Curse)
+        assertEquals(0, game.supply.pileNamed(Curse.name)!!.size)
+        assertEquals(10 * (3 - 1) - 1, cursesOf(bob))
     }
 
     // ---- Other Actions ----
@@ -326,6 +614,19 @@ class SeasideBotTest {
         assertEquals(0, SimpleBot().chooseOption(game, bot, "Choose one", options))
         game.put(bot.nativeVillageMat, Silver, Silver, Gold)
         assertEquals(1, SimpleBot().chooseOption(game, bot, "Choose one", options))
+    }
+
+    @Test
+    fun `bots finish games with Monkey, Corsair and Blockade`() = runBlocking {
+        for (seed in 1..10) {
+            val game = Game(
+                listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot()), Seat("C", SimpleBot())),
+                kingdom = listOf(Monkey, Corsair, Blockade, Village, Smithy, Moat, Lighthouse, Market, Witch, Cellar),
+                random = Random(seed),
+            )
+            game.playToEnd(turnLimit = 300)
+            assertTrue(game.isOver, "seed $seed")
+        }
     }
 
     @Test
