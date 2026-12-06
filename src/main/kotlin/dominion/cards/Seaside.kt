@@ -4,17 +4,21 @@ import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Treasure
+import dominion.card.Trigger
 import dominion.card.Victory
+import dominion.game.CardInstance
+import dominion.game.Occurrence
 import dominion.game.Play
+import dominion.game.PlayerScope
 import dominion.game.Purpose
+import dominion.game.Response
 
 // Seaside (2nd edition, 2022): the Duration set. A Duration's abilities for later are set up with
 // atStartOfNextTurn, takeExtraTurn or untilNextTurn { }; the engine keeps the card in play until
 // they've happened or ended.
 //
-// Still to come, each needing something new (see IDEAS.md and CORNER_CASES.md):
-//  - playing a card outside your Action phase: Pirate, Sailor;
-//  - Treasury (when you discard it from play) and Smugglers (what was gained last turn).
+// Still to come, each needing something new (see IDEAS.md and CORNER_CASES.md): Treasury (when
+// you discard it from play) and Smugglers (what was gained last turn).
 // The cards the 2nd edition removed (Ambassador, Embargo, Pirate Ship, …) aren't here either.
 
 object Astrolabe : CardDef("Astrolabe", 3, CardType.DURATION), Treasure {
@@ -51,7 +55,7 @@ object Blockade : CardDef("Blockade", 4, CardType.ATTACK, CardType.DURATION), Ac
             val victim = player
             this@effect.whileRemains(gained) {
                 val copy = gained.card.def
-                whenGains(victim, onlyIf = { it.def == copy && game.isTurnOf(victim) }, doneBy = victim) { gain(Curse) }
+                whenGains(victim, onlyIf = { it.card.def == copy && game.isTurnOf(victim) }, doneBy = victim) { gain(Curse) }
             }
         }
     }
@@ -100,9 +104,9 @@ object Corsair : CardDef("Corsair", 5, CardType.ATTACK, CardType.DURATION), Acti
 
     private val silverAndGold = setOf(Silver, Gold)
 
-    /** Every play so far this turn is the turn player's, so the turn's record is theirs. */
+    /** Counting only the victim's own plays this turn, whoever's turn it is. */
     private fun Play.isFirstSilverOrGoldThisTurn() =
-        card.def in silverAndGold && turn.played.count { it.def in silverAndGold } == 1
+        card.def in silverAndGold && playedThisTurn.count { it.def in silverAndGold } == 1
 }
 
 /** Each other player discards a Copper. There's nothing to choose between Coppers, so nobody is asked. */
@@ -242,6 +246,50 @@ object Outpost : CardDef("Outpost", 5, CardType.DURATION), Action {
     }
 }
 
+/**
+ * A Duration and a Reaction. Played, it gains you a Treasure costing up to $6 to your hand at the
+ * start of your next turn. And whenever anyone gains a Treasure, on anyone's turn, you may play
+ * it from your hand: it uses no Action, and played on another player's turn it waits in your play
+ * area until your turn. Several Pirates can react to one gain.
+ */
+object Pirate : CardDef("Pirate", 5, CardType.DURATION, CardType.REACTION), Action, Trigger {
+    override suspend fun Play.effect() {
+        atStartOfNextTurn {
+            gainCard("Gain a Treasure costing up to \$6 to your hand", to = hand) { it is Treasure && costOf(it) <= 6 }
+        }
+    }
+
+    override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
+        if (card !in hand || occurrence.gained.card.def !is Treasure) return null
+        return Response(card) { playNow(game.track(card)) }
+    }
+}
+
+/**
+ * +1 Action now; +$2 next turn, and you may trash a card from your hand then. Meanwhile, once
+ * this turn, when you gain a Duration you may play it, wherever it was gained to and in whatever
+ * phase (bought in your Buy phase, it's played then). Declining keeps the offer for the next
+ * Duration. Throne Room + Sailor can play two gained Durations, but not one twice.
+ */
+object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
+    override suspend fun Play.effect() {
+        plusActions(1)
+        thisTurn {
+            whenGains(
+                player,
+                // Not once it has moved: playing it would fail, and use up the "once".
+                onlyIf = { it.card.def.isType(CardType.DURATION) && game.isTrackable(it) },
+                optional = true,
+                once = true,
+            ) { gained -> playNow(gained) }
+        }
+        atStartOfNextTurn {
+            plusCoins(2)
+            chooseCard("You may trash a card from your hand", hand, Purpose.TRASH, optional = true)?.let { trash(it) }
+        }
+    }
+}
+
 /** +$ equal to the trashed card's cost, as it is when trashed. */
 object Salvager : CardDef("Salvager", 4), Action {
     override suspend fun Play.effect() {
@@ -337,6 +385,6 @@ object Wharf : CardDef("Wharf", 5, CardType.DURATION), Action {
 val SEASIDE: List<CardDef> = listOf(
     Haven, Lighthouse, NativeVillage,
     Astrolabe, FishingVillage, Lookout, Monkey, SeaChart, Warehouse,
-    Blockade, Caravan, Cutpurse, Island, Salvager, TidePools, TreasureMap,
-    Bazaar, Corsair, MerchantShip, Outpost, SeaWitch, Tactician, Wharf,
+    Blockade, Caravan, Cutpurse, Island, Sailor, Salvager, TidePools, TreasureMap,
+    Bazaar, Corsair, MerchantShip, Outpost, Pirate, SeaWitch, Tactician, Wharf,
 )

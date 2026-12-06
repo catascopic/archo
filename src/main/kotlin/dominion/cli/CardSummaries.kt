@@ -93,6 +93,8 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
     MerchantShip to "+\$2 now and at the start of your next turn.",
     NativeVillage to "+2 Actions. Either put your top card face down on your Native Village mat, or put all the cards from it into your hand.",
     Outpost to "Draw only 3 cards in this turn's Clean-up, then take an extra turn after this one (but not a third turn in a row).",
+    Pirate to "At the start of your next turn, gain a Treasure costing up to \$6 to your hand. When anyone gains a Treasure, you may play this from your hand.",
+    Sailor to "+1 Action. Once this turn, when you gain a Duration, you may play it. At the start of your next turn, +\$2 and you may trash a card from your hand.",
     Salvager to "+1 Buy. Trash a card from your hand for +\$ equal to its cost.",
     SeaChart to "+1 Card, +1 Action. Reveal your top card; if you have a copy of it in play, put it into your hand.",
     SeaWitch to "+2 Cards. Others gain a Curse. At the start of your next turn, +2 Cards, then discard 2 cards.",

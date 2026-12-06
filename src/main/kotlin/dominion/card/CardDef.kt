@@ -16,8 +16,8 @@ enum class CardType(private val label: String) {
     VICTORY("Victory"),
     CURSE("Curse"),
     ATTACK("Attack"),
+    DURATION("Duration"), // before Reaction: Pirate is "Action–Duration–Reaction"
     REACTION("Reaction"),
-    DURATION("Duration"),
 
     /** Plays other cards; can't play Commands itself, so it can't loop (Band of Misfits). Last: "Action–Duration–Command". */
     COMMAND("Command");

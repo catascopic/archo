@@ -114,10 +114,16 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   (Merchant), `whileRemains(gained) { whenGains(…, doneBy = victim) { gain(Curse) } }`
   (Blockade: while the gained card stays set aside, through `LaterAbility.alsoRequire`). The block's receiver, `OngoingScope`, offers only abilities; each is an
   `OngoingAbility` subclass carrying a `Lifetime`. `AttackProtection` just exists, while
-  `WhenGainsAbility` and `AfterPlaysAbility` answer `triggeredBy(occurrence, resolver)`. The
+  `WhenGainsAbility` and `AfterPlaysAbility` answer `responseTo(occurrence, resolver)`. The
   window asks every player for them, since the one resolving isn't always the owner (Corsair's
   victim). A `Response` has an `ability` key for once-per-occurrence, so Throne Room + Monkey's
   two abilities both fire; copies of one card's ongoing ability resolve without asking the order.
+  `whenGains` can be `optional` and `once` (Sailor: "once this turn, you may").
+- **Any player can play a card on any turn** (Pirate). `Turn.play(card, by = …)` puts it in that
+  player's play area, and the `Play`'s player is theirs, not the turn's. `PlayerScope.playNow`
+  is the card-side way in. The turn keeps who played what (`Turn.playedBy`, `Play.playedThisTurn`),
+  and `Turn.giveBonus` ignores +Actions, +Buys and +$ from another player's card. Still open:
+  the counters a `Play` shows (`actions`, `coins`) are the turn's, not its player's.
   Next lifetimes: while in play (Royal Seal, Hoard), rest of the game (Champion), and next
   triggers: when-trash (Priest), when-buy. The cost, coin-value and bonus changes on `Turn`
   (Bridge, Coppersmith, Snowy Village) are this-turn effects too, and could move into

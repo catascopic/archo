@@ -128,6 +128,18 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   moves the gained card, both abilities stop at once and Blockade is discarded that turn.
   Blockading a Curse makes the next Curse gained on another's turn take the whole pile, since
   each Curse gained sets it off again. *Blockade.*
+- **A Reaction that plays itself (Pirate) can be played on anyone's turn**, to any player's
+  Treasure gain, using no Action. It goes into its owner's play area, and a Duration waits there
+  through that turn's Clean-up until its owner's turn. Its +Actions, +Buys and +$ would do
+  nothing on someone else's turn; +Cards would draw. Several Pirates can react to one gain.
+  "This turn" counts are per player: Bob's Pirate isn't one of Alice's plays (Conspirator), and
+  Corsair's "first Silver" counts only the victim's own plays. *Reaction that plays itself;
+  Effects when it's not your turn; Pirate.*
+- **Sailor plays one gained Duration, once that turn**: wherever it was gained to, in any phase
+  (a Treasure–Duration in the Action phase too). Declining keeps the offer for a later
+  Duration. Throne Room + Sailor plays two, but not one twice: the first play moves it, so the
+  second has lost track (and isn't offered). If Sailor's later ability is stopped, playing a
+  gained Duration still works that turn. *Sailor.*
 - **Several start-of-turn abilities: the player picks the order**, except when they're all from one
   card (Throne Room + Caravan), where it can't matter.
 - **A Duration that sets nothing up is discarded the same turn** (Haven or Tactician with an
@@ -201,8 +213,6 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   under Handled); Captain and Prince need Durations first.
 - **Durations still to come:** "the next time" Durations (Cage, Search), discarded the same turn
   if they trigger then.
-- **Corsair if another player plays a Silver on someone else's turn**: "first this turn" is
-  read from the turn's record of plays, which today are all the turn player's.
 - **Prince** sets the card aside and plays it each turn.
 - **Outpost played on another player's turn** gives the extra turn after theirs, and *that*
   turn's Clean-up draws 3. Today `drawInCleanUp` changes the Clean-up of the turn it's played in.

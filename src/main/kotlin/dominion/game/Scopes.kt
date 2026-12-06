@@ -90,6 +90,19 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
     /** Takes up to [count] cards from the top of the deck to look at privately. */
     fun lookAtFromDeck(count: Int): Zone = takeFromDeck(count, "looking at")
 
+    /**
+     * Plays [card] right now, outside the usual plays in your Action and Buy phases, on whoever's
+     * turn it is: Pirate reacting to a gain, Sailor playing a gained Duration. It goes into your
+     * play area and uses no Action. Does nothing and returns false if [card] has been lost track
+     * of (Sailor can't play a gained card that Watchtower moved, nor play one card twice).
+     */
+    suspend fun playNow(card: Tracked): Boolean {
+        val turn = game.currentTurn ?: return false
+        if (!game.isTrackable(card)) return false
+        turn.play(card.card, by = player)
+        return true
+    }
+
     /** A fresh zone for cards an effect sets aside (Library). */
     fun newSetAsideZone(name: String = "set aside"): Zone = Zone(name, player.id)
 
@@ -276,15 +289,19 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
     var coins = 0
         private set
 
-    private val playLog = mutableListOf<CardInstance>()
+    /** Who played what, in order: other players can play cards on this turn too (Pirate). */
+    private val playLog = mutableListOf<Pair<PlayerState, CardInstance>>()
     private val costChanges = mutableListOf<(CardDef, Int) -> Int>()
     private val coinValueChanges = mutableListOf<(CardInstance, Int) -> Int>()
     private val bonusChanges = mutableListOf<(Bonus, Int) -> Int>()
 
-    /** Every card played this turn, once per time it was played (Throne Room counts twice). */
-    val played: List<CardInstance> get() = playLog
+    /** Every card this turn's player played this turn, once per play (Throne Room counts twice). */
+    val played: List<CardInstance> get() = playedBy(player)
 
-    fun timesPlayed(card: CardDef): Int = playLog.count { it.def == card }
+    /** Every card [by] played this turn, once per play: "this turn" for them too, on someone else's turn. */
+    fun playedBy(by: PlayerState): List<CardInstance> = playLog.filter { it.first == by }.map { it.second }
+
+    fun timesPlayed(card: CardDef): Int = played.count { it.def == card }
 
     /**
      * Changes what cards cost for the rest of this turn (Bridge). [change] gets a card and its cost
@@ -323,7 +340,14 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
      * through [changeBonusesThisTurn]. (Way of the Chameleon, which turns +Cards into +$, will
      * need changes that can swap the kind of bonus, not just the amount.)
      */
-    internal fun giveBonus(bonus: Bonus, amount: Int, @Suppress("unused") from: Play) {
+    internal fun giveBonus(bonus: Bonus, amount: Int, from: Play) {
+        // Another player's card played on this turn (Pirate as a Reaction): their own pools are
+        // empty on someone else's turn and nothing uses them, so only +Cards does anything. And
+        // this turn's changes (Snowy Village) are for this turn's player.
+        if (from.player != player) {
+            if (bonus == Bonus.CARDS) from.draw(amount)
+            return
+        }
         val adjusted = adjustBonus(bonus, amount)
         when (bonus) {
             Bonus.CARDS -> draw(adjusted)
@@ -334,14 +358,17 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
     }
 
     /**
-     * Plays [card]: puts it into play (from wherever it is) and resolves it [times] times.
-     * Every resolution shares one [Tracked] handle, so "trash this" can only work once.
+     * Plays [card]: puts it into [by]'s play area (from wherever it is) and resolves it [times]
+     * times. Every resolution shares one [Tracked] handle, so "trash this" can only work once.
      * Returns what each play set up for later, for a throne-room to look at.
+     *
+     * [by] is usually this turn's player, but not always: Pirate is played by whoever reacts
+     * with it. Their card is discarded in this turn's Clean-up, unless something keeps it.
      */
-    suspend fun play(card: CardInstance, times: Int = 1): List<PlayOutcome> {
+    suspend fun play(card: CardInstance, times: Int = 1, by: PlayerState = player): List<PlayOutcome> {
         require(card.def is Playable) { "${card.def} can't be played" }
-        if (game.zoneOf(card) !== inPlay) game.move(card, inPlay, reason = MoveReason.PLAY)
-        return resolve(card, game.track(card), times, leftIn = null)
+        if (game.zoneOf(card) !== by.inPlay) game.move(card, by.inPlay, reason = MoveReason.PLAY)
+        return resolve(card, game.track(card), times, leftIn = null, by)
     }
 
     /**
@@ -350,21 +377,21 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
      * fails, Mining Village doesn't offer to, and Clean-up doesn't discard it. It's still a play,
      * so it counts for Conspirator, and an Attack still lets others react.
      */
-    suspend fun playLeavingIt(card: CardInstance): PlayOutcome {
+    suspend fun playLeavingIt(card: CardInstance, by: PlayerState = player): PlayOutcome {
         require(card.def is Playable) { "${card.def} can't be played" }
-        return resolve(card, game.lostTrackOf(card), times = 1, leftIn = game.zoneOf(card)).single()
+        return resolve(card, game.lostTrackOf(card), times = 1, leftIn = game.zoneOf(card), by).single()
     }
 
-    private suspend fun resolve(card: CardInstance, self: Tracked, times: Int, leftIn: Zone?): List<PlayOutcome> =
+    private suspend fun resolve(card: CardInstance, self: Tracked, times: Int, leftIn: Zone?, by: PlayerState): List<PlayOutcome> =
         (1..times).map {
-            val play = Play(this, card, self)
-            playLog += card
-            game.record(GameEvent.Played(player.id, card, leftIn))
+            val play = Play(this, card, self, by)
+            playLog += by to card
+            game.record(GameEvent.Played(by.id, card, leftIn))
             // Reactions happen when an Attack is played, before it does anything. So Moat works
             // against Minion and Replace even though they only sometimes attack.
             if (card.def.isType(CardType.ATTACK)) {
                 // Lighthouse: already protected when the Attack is played, so Moat isn't even offered.
-                for (other in game.playersAfter(player)) if (game.isProtectedFromAttacks(other)) play.protect(other)
+                for (other in game.playersAfter(by)) if (game.isProtectedFromAttacks(other)) play.protect(other)
                 game.respondTo(Occurrence.AttackPlayed(play))
             }
             val instructions = instructionsFor(play)
@@ -457,13 +484,18 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
 /**
  * One play of a card: the old `Activation`. It's what card effects run inside, so it offers
  * everything from [PlayerScope] plus the turn's counters and handles to the card itself.
+ *
+ * Its player is whoever played the card, usually but not always [turn]'s player: a Pirate
+ * played as a Reaction is its owner's, on someone else's turn. Then +Actions, +Buys and +$ do
+ * nothing (see [Turn.giveBonus]), and the counters below are the turn's, not theirs.
  */
 class Play internal constructor(
     val turn: Turn,
     /** The card being played. */
     val card: CardInstance,
     internal val self: Tracked,
-) : PlayerScope(turn.game, turn.player) {
+    player: PlayerState = turn.player,
+) : PlayerScope(turn.game, player) {
 
     /** What this play has set up for later: its outcome, once it's done. */
     internal val setUpHere = mutableListOf<LaterAbility>()
@@ -503,7 +535,7 @@ class Play internal constructor(
     /** Moves this card to [to] (a Reserve to the Tavern mat), unless it has already moved since it was played. */
     fun moveThis(to: Zone): Boolean = game.move(self, to)
 
-    suspend fun play(card: CardInstance, times: Int = 1): List<PlayOutcome> = turn.play(card, times)
+    suspend fun play(card: CardInstance, times: Int = 1): List<PlayOutcome> = turn.play(card, times, by = player)
 
     /**
      * Plays [card] [times] times as a throne-room does (Throne Room; later King's Court, and Royal
@@ -575,9 +607,12 @@ class Play internal constructor(
     fun drawInCleanUp(count: Int) = turn.drawInCleanUp(count)
 
     /** See [Turn.playLeavingIt]. */
-    suspend fun playLeavingIt(card: CardInstance): PlayOutcome = turn.playLeavingIt(card)
+    suspend fun playLeavingIt(card: CardInstance): PlayOutcome = turn.playLeavingIt(card, by = player)
 
-    fun timesPlayed(card: CardDef): Int = turn.timesPlayed(card)
+    /** Every card you played this turn, this one included, once per play. */
+    val playedThisTurn: List<CardInstance> get() = turn.playedBy(player)
+
+    fun timesPlayed(card: CardDef): Int = playedThisTurn.count { it.def == card }
 
     /** See [Turn.changeCostsThisTurn]. */
     fun changeCostsThisTurn(change: (card: CardDef, cost: Int) -> Int) = turn.changeCostsThisTurn(change)
@@ -644,14 +679,19 @@ class OngoingScope internal constructor(
      * Whenever [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: by default
      * you (Monkey's +1 Card), or someone else (Blockade: the gainer gains a Curse). Whoever does
      * it resolves it, which decides its timing among other abilities. Inside [effect], `this` is
-     * [doneBy].
+     * [doneBy], and its parameter is the gained card.
+     *
+     * [optional]: "you may" (Sailor), so it can be declined, and is offered again for the next
+     * gain. [once]: it's used up the first time it resolves ("once this turn": Sailor).
      */
     fun whenGains(
         gainer: PlayerState,
-        onlyIf: (gained: CardInstance) -> Boolean = { true },
+        onlyIf: (gained: Tracked) -> Boolean = { true },
         doneBy: PlayerState = player,
-        effect: suspend PlayerScope.() -> Unit,
-    ) = setUp(WhenGainsAbility(player, play.self, fromDuration, lifetime, gainer, onlyIf, doneBy, effect))
+        optional: Boolean = false,
+        once: Boolean = false,
+        effect: suspend PlayerScope.(gained: Tracked) -> Unit,
+    ) = setUp(WhenGainsAbility(player, play.self, fromDuration, lifetime, gainer, onlyIf, doneBy, optional, once, effect))
 
     /**
      * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] (Corsair: trash it;

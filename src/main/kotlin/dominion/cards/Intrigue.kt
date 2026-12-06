@@ -43,7 +43,7 @@ object Conspirator : CardDef("Conspirator", 4), Action {
     override suspend fun Play.effect() {
         plusCoins(2)
         // Counts plays, not cards: a card played twice by Throne Room counts twice.
-        if (turn.played.count { it.def.isType(CardType.ACTION) } >= 3) {
+        if (playedThisTurn.count { it.def.isType(CardType.ACTION) } >= 3) {
             plusCards(1)
             plusActions(1)
         }

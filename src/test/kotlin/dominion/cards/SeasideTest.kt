@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
  * deck is 20 Coppers, so hand sizes show what was drawn; a test that cares about particular cards
  * puts them on top.
  */
-class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMisfits, Island, TreasureMap)) {
+class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMisfits, Island, TreasureMap, Caravan, Astrolabe)) {
     init {
         repeat(20) { game.put(alice.deck, Copper) }
     }
@@ -423,6 +423,125 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         assertEquals(10 * (3 - 1) - 1, cursesOf(bob))
     }
 
+    // ---- Pirate: a Reaction that plays itself, on anyone's turn ----
+
+    @Test
+    fun `Pirate gains a Treasure costing up to $6 to the hand next turn`() {
+        play(Pirate)
+        alice.script.pick(Gold)
+        nextTurn()
+        assertEquals(5 + 1, alice.hand.size)
+        assertTrue(Gold in alice.hand.defs())
+    }
+
+    @Test
+    fun `when Alice gains a Treasure, Bob may play Pirate on her turn, and it waits for his`() = runBlocking {
+        game.put(bob.hand, Pirate)
+        bob.script.pick(Pirate)
+        turn.gain(Silver)
+        assertEquals(listOf<CardDef>(Pirate), bob.inPlay.defs())
+        assertEquals(listOf<CardDef>(Pirate), turn.playedBy(bob).defs())
+        assertTrue(turn.played.isEmpty(), "Bob's play isn't Alice's")
+        assertEquals(1, turn.actions, "no Action used")
+
+        turn.cleanUp()
+        assertEquals(listOf<CardDef>(Pirate), bob.inPlay.defs(), "a Duration: it stays")
+        bob.script.pick(Gold)
+        val bobs = game.beginTurn(bob).also { it.startOfTurn() }
+        assertTrue(Gold in bob.hand.defs())
+        bobs.cleanUp()
+        assertTrue(bob.inPlay.isEmpty())
+
+        val log = EventFormatter(game).let { f -> game.events.mapNotNull(f::describe).map { it.trim() } }
+        assertTrue("Bob plays Pirate" in log, log.toString())
+    }
+
+    @Test
+    fun `Pirate isn't offered for a gain that isn't a Treasure`() = runBlocking {
+        game.put(bob.hand, Pirate)
+        turn.gain(Estate)
+        assertEquals(listOf<CardDef>(Pirate), bob.hand.defs())
+    }
+
+    @Test
+    fun `several Pirates can react to one gain, and Alice can react to her own`() = runBlocking {
+        game.put(alice.hand, Pirate)
+        game.put(bob.hand, Pirate, Pirate)
+        alice.script.pick(Pirate)
+        bob.script.pick(Pirate)
+        bob.script.pick(Pirate)
+        turn.gain(Silver)
+        assertEquals(listOf<CardDef>(Pirate), alice.inPlay.defs())
+        assertEquals(listOf<CardDef>(Pirate, Pirate), bob.inPlay.defs())
+        assertEquals(1, turn.actions)
+    }
+
+    // ---- Sailor: playing a gained Duration ----
+
+    @Test
+    fun `Sailor plays a gained Duration from wherever it was gained to`() = runBlocking {
+        play(Sailor)
+        assertEquals(1 + 1, turn.actions)
+        alice.script.pick(Sailor) // yes, play the Caravan
+        turn.gain(Caravan)
+        assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())
+        assertEquals(1 + 1 + 1, turn.actions)
+        assertEquals(1, alice.hand.size, "Caravan's +1 Card")
+    }
+
+    @Test
+    fun `Sailor works once per turn, and only for Durations`() = runBlocking {
+        play(Sailor)
+        turn.gain(Silver) // not asked
+        alice.script.pick(Sailor)
+        turn.gain(Caravan)
+        turn.gain(Caravan) // not asked again
+        assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())
+        assertEquals(listOf<CardDef>(Silver, Caravan), alice.discard.defs())
+    }
+
+    @Test
+    fun `declining keeps Sailor's offer for the next Duration`() = runBlocking {
+        play(Sailor)
+        alice.script.pickNothing()
+        turn.gain(Caravan)
+        alice.script.pick(Sailor)
+        turn.gain(Caravan)
+        assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())
+        assertEquals(listOf<CardDef>(Caravan), alice.discard.defs())
+    }
+
+    @Test
+    fun `Sailor can play a gained Astrolabe, a Treasure, in the Action phase`() = runBlocking {
+        play(Sailor)
+        alice.script.pick(Sailor)
+        turn.gain(Astrolabe)
+        assertEquals(1, turn.coins)
+        assertEquals(2, turn.buys)
+    }
+
+    @Test
+    fun `Throne Room + Sailor plays two gained Durations, but not one twice`() = runBlocking {
+        game.put(alice.hand, Sailor)
+        alice.script.pick(Sailor)
+        play(ThroneRoom)
+        alice.script.pick(Sailor) // the first Caravan; the second Sailor isn't offered for it again
+        turn.gain(Caravan)
+        alice.script.pick(Sailor)
+        turn.gain(Caravan)
+        assertEquals(listOf<CardDef>(ThroneRoom, Sailor, Caravan, Caravan), alice.inPlay.defs())
+    }
+
+    @Test
+    fun `next turn Sailor gives +$2 and may trash a card from the hand`() {
+        play(Sailor)
+        alice.script.pick(Copper)
+        val next = nextTurn()
+        assertEquals(2, next.coins)
+        assertEquals(listOf<CardDef>(Copper), game.trash.defs())
+        assertEquals(5 - 1, alice.hand.size)
+    }
+
     // ---- Other Actions ----
 
     @Test
@@ -617,11 +736,11 @@ class SeasideBotTest {
     }
 
     @Test
-    fun `bots finish games with Monkey, Corsair and Blockade`() = runBlocking {
+    fun `bots finish games with Monkey, Corsair, Blockade, Pirate and Sailor`() = runBlocking {
         for (seed in 1..10) {
             val game = Game(
                 listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot()), Seat("C", SimpleBot())),
-                kingdom = listOf(Monkey, Corsair, Blockade, Village, Smithy, Moat, Lighthouse, Market, Witch, Cellar),
+                kingdom = listOf(Monkey, Corsair, Blockade, Pirate, Sailor, Caravan, Smithy, Moat, Lighthouse, Witch),
                 random = Random(seed),
             )
             game.playToEnd(turnLimit = 300)

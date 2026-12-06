@@ -155,7 +155,7 @@ enum class Lifetime {
  * An ongoing ability: in effect from the play that set it up for as long as its [lifetime] says
  * (see [Play.thisTurn] and [Play.untilNextTurn]). The subclass says what it does: either it
  * changes how something works while it lasts ([AttackProtection]), or it triggers on each
- * occurrence it's for ([triggeredBy]: Monkey, Corsair, Merchant).
+ * occurrence it's for ([responseTo]: Monkey, Corsair, Merchant).
  *
  * It never resolves by itself, and setting it off doesn't use it up. Only one lasting until the
  * next turn, from a Duration, is tied to its card ([fromDuration]): a this-turn ability doesn't
@@ -175,11 +175,22 @@ sealed class OngoingAbility(player: PlayerState, self: Tracked, fromDuration: Bo
     internal fun isInEffect(game: Game): Boolean = lifetime != Lifetime.WHILE_CARD_REMAINS || isLive(game)
 
     /**
-     * What [resolver] must do because [occurrence] set this off, or null if it didn't. The
-     * resolver isn't always [player]: it's whoever does what the ability says (Corsair's victim
-     * trashes their Silver; Monkey's owner draws).
+     * What [resolver] may or must do because [occurrence] set this off, or null if it didn't.
+     * The resolver isn't always [player]: it's whoever does what the ability says (Corsair's
+     * victim trashes their Silver; Monkey's owner draws).
      */
-    internal open fun triggeredBy(occurrence: Occurrence, resolver: PlayerState, game: Game): (suspend () -> Unit)? = null
+    internal open fun responseTo(occurrence: Occurrence, resolver: PlayerState, game: Game): Response? = null
+
+    /**
+     * A response that resolves this for [resolver]: logged, and used up first if it's [once]
+     * only. Mandatory unless [optional].
+     */
+    protected fun response(game: Game, resolver: PlayerState, optional: Boolean = false, once: Boolean = false, resolve: suspend () -> Unit) =
+        Response(card, mandatory = !optional, ability = this) {
+            if (once) game.laterAbilities.remove(this)
+            game.record(GameEvent.OngoingAbilityResolved(resolver.id, card))
+            resolve()
+        }
 }
 
 /** Attacks other players play don't affect [player] (Lighthouse). */
@@ -189,7 +200,7 @@ class AttackProtection internal constructor(player: PlayerState, self: Tracked, 
 /**
  * When [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: [player] for
  * Monkey's +1 Card, the gainer for Blockade's Curse. Whoever does it resolves it, so that's who
- * the window asks.
+ * the window asks. See [OngoingScope.whenGains] for [optional] and [once].
  */
 class WhenGainsAbility internal constructor(
     player: PlayerState,
@@ -197,14 +208,17 @@ class WhenGainsAbility internal constructor(
     fromDuration: Boolean,
     lifetime: Lifetime,
     private val gainer: PlayerState,
-    private val onlyIf: (gained: CardInstance) -> Boolean,
+    private val onlyIf: (gained: Tracked) -> Boolean,
     private val doneBy: PlayerState,
-    private val effect: suspend PlayerScope.() -> Unit,
+    private val optional: Boolean,
+    private val once: Boolean,
+    private val effect: suspend PlayerScope.(gained: Tracked) -> Unit,
 ) : OngoingAbility(player, self, fromDuration, lifetime) {
-    override fun triggeredBy(occurrence: Occurrence, resolver: PlayerState, game: Game): (suspend () -> Unit)? =
-        if (occurrence is Occurrence.CardGained && occurrence.gainer == gainer && resolver == doneBy && onlyIf(occurrence.gained.card)) {
-            { game.record(GameEvent.OngoingAbilityResolved(doneBy.id, card)); PlayerScope(game, doneBy).effect() }
-        } else null
+    override fun responseTo(occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+        if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
+        if (!onlyIf(occurrence.gained)) return null
+        return response(game, doneBy, optional, once) { PlayerScope(game, doneBy).effect(occurrence.gained) }
+    }
 }
 
 /**
@@ -221,11 +235,11 @@ class AfterPlaysAbility internal constructor(
     private val onlyIf: Play.() -> Boolean,
     private val effect: suspend Play.() -> Unit,
 ) : OngoingAbility(player, self, fromDuration, lifetime) {
-    override fun triggeredBy(occurrence: Occurrence, resolver: PlayerState, game: Game): (suspend () -> Unit)? {
+    override fun responseTo(occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
         if (occurrence !is Occurrence.CardPlayed || resolver != playedBy) return null
         val play = occurrence.play
         if (play.player != playedBy || !play.onlyIf()) return null
-        return { game.record(GameEvent.OngoingAbilityResolved(playedBy.id, card)); play.effect() }
+        return response(game, playedBy) { play.effect() }
     }
 }
 
@@ -398,10 +412,9 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
  * for which still work after their card was lost track of.
  */
 private fun PlayerScope.ongoingAbilitiesFor(occurrence: Occurrence): List<Response> =
-    game.laterAbilities.filterIsInstance<OngoingAbility>().filter { it.isInEffect(game) }.mapNotNull { ability ->
-        val resolve = ability.triggeredBy(occurrence, player, game) ?: return@mapNotNull null
-        Response(ability.card, mandatory = true, ability = ability, resolve = resolve)
-    }
+    game.laterAbilities.filterIsInstance<OngoingAbility>()
+        .filter { it.isInEffect(game) }
+        .mapNotNull { it.responseTo(occurrence, player, game) }
 
 /**
  * This player's abilities set up for [occurrence], every one that can still happen. Each must
