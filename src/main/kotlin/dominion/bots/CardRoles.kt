@@ -32,6 +32,7 @@ import dominion.cards.SecretPassage
 import dominion.cards.Sentry
 import dominion.cards.ShantyTown
 import dominion.cards.SnowyVillage
+import dominion.cards.Spy
 import dominion.cards.ThroneRoom
 import dominion.cards.TidePools
 import dominion.cards.Upgrade
@@ -43,7 +44,7 @@ import dominion.cards.WishingWell
 internal val NON_TERMINALS: Set<CardDef> = setOf(
     Village, Festival, Market, Laboratory, Merchant, Cellar, Harbinger, Poacher, Sentry, ThroneRoom,
     ShantyTown, MiningVillage, Lurker, Mill, Upgrade, SecretPassage, WishingWell, Pawn, Minion,
-    GreatHall, Scout, SnowyVillage, BorderVillage, Caravan, Haven,
+    GreatHall, Scout, SnowyVillage, Spy, BorderVillage, Caravan, Haven,
     Bazaar, FishingVillage, NativeVillage, Lighthouse, Lookout, PearlDiver, Sailor, SeaChart, TidePools, Treasury, Warehouse,
 )
 

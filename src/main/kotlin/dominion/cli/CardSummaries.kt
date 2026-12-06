@@ -42,7 +42,12 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
     Village to "+1 Card, +2 Actions.",
     Witch to "+2 Cards. Each other player gains a Curse.",
     Workshop to "Gain a card costing up to \$4.",
+    Adventurer to "Reveal cards from your deck until you find 2 Treasures; take those into your hand, discard the others.",
+    Chancellor to "+\$2. You may move your whole deck into your discard pile.",
     Feast to "Trash this card. Gain a card costing up to \$5.",
+    Spy to "+1 Card, +1 Action. You and then each other player reveal your top card; you decide whether each is discarded or put back.",
+    Thief to "Others reveal their top 2 cards and trash a Treasure you pick from them; you may gain the trashed ones; they discard the rest.",
+    Woodcutter to "+1 Buy, +\$2.",
 
     Baron to "+1 Buy. You may discard an Estate for +\$4; if you don't, gain an Estate.",
     Bridge to "+1 Buy, +\$1. Everything costs \$1 less this turn.",

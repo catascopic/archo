@@ -115,7 +115,7 @@ object Cutpurse : CardDef("Cutpurse", 4, CardType.ATTACK), Action {
         plusCoins(2)
         attack {
             val copper = hand.firstOrNull { it.def == Copper }
-            if (copper != null) discard(copper) else reveal(hand.toList())
+            if (copper != null) discard(copper) else revealHand()
         }
     }
 }

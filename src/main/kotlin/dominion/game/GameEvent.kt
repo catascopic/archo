@@ -41,7 +41,14 @@ sealed interface GameEvent {
     /** [player] put a Coin token on their Pirate Ship mat, which now has [total]. */
     data class PirateShipTokenAdded(val player: PlayerId, val total: Int) : GameEvent
 
-    data class Revealed(val player: PlayerId, val cards: List<CardInstance>) : GameEvent
+    /**
+     * [player] revealed [cards]. [wholeHand]: they revealed their hand, so [cards] is all of it,
+     * and may be empty (Bureaucrat's victim with no Victory card, Shanty Town).
+     */
+    data class Revealed(val player: PlayerId, val cards: List<CardInstance>, val wholeHand: Boolean = false) : GameEvent
+
+    /** [player] put their whole deck, [count] cards, into their discard pile (Chancellor), unseen. */
+    data class DeckPutIntoDiscardPile(val player: PlayerId, val count: Int) : GameEvent
 
     data class Shuffled(val player: PlayerId, val cardCount: Int) : GameEvent
 }

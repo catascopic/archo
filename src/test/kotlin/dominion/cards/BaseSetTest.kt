@@ -125,7 +125,7 @@ class BaseSetTest : CardTest() {
 
         assertEquals(Silver, alice.deck.top?.def)
         assertEquals(Estate, bob.deck.top?.def)
-        assertTrue(game.events.any { it is GameEvent.Revealed && it.player == carol.id && it.cards.size == 2 })
+        assertTrue(game.events.any { it is GameEvent.Revealed && it.player == carol.id && it.wholeHand && it.cards.size == 2 })
     }
 
     @Test

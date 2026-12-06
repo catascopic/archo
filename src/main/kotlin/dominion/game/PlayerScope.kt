@@ -115,6 +115,26 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
     fun putOnDeck(card: CardInstance): Boolean = game.move(card, deck)
 
+    /**
+     * Puts [card] wherever in the deck this player chooses: on top, under any number of cards,
+     * or on the bottom (Secret Passage; Stash, when shuffled). With an empty deck there's only
+     * one place, so nothing is asked.
+     */
+    suspend fun putAnywhereInDeck(card: CardInstance): Boolean {
+        val cardsAbove = if (deck.isEmpty()) 0 else chooseOption("Where in your deck should ${card.def} go?", placesInDeck())
+        return game.move(card, deck, Placement.Under(cardsAbove))
+    }
+
+    /** A name for each place in the deck, from the top: option i is under i cards. */
+    private fun placesInDeck(): List<String> = (0..deck.size).map { cardsAbove ->
+        when (cardsAbove) {
+            0 -> "On top"
+            deck.size -> "On the bottom"
+            1 -> "Under the top card"
+            else -> "Under the top $cardsAbove cards"
+        }
+    }
+
     /** Returns [card] to the Supply pile it belongs to (Ambassador). False if it has none. */
     fun returnToSupply(card: CardInstance): Boolean = game.returnToSupply(card)
 
@@ -161,6 +181,17 @@ open class PlayerScope internal constructor(override val game: Game, val player:
     /** Sets the top card of the deck aside in [to] (shuffling first if needed), unseen: Native Village. */
     fun setAsideFromDeck(to: Zone): CardInstance? =
         game.moveFromDeck(player, 1, to, MoveReason.SET_ASIDE).singleOrNull()
+
+    /**
+     * Puts the whole deck into the discard pile, without looking through it (Chancellor). It
+     * isn't discarding, so no when-discard abilities happen. It never shuffles.
+     */
+    fun putDeckIntoDiscardPile() {
+        val cards = deck.toList()
+        if (cards.isEmpty()) return
+        for (card in cards) game.move(card, discardPile)
+        game.record(GameEvent.DeckPutIntoDiscardPile(player.id, cards.size))
+    }
 
     /** Discards the top card of the deck (shuffling first if needed) and returns it. */
     suspend fun discardFromDeck(): CardInstance? = game.topOfDeck(player)?.also { discard(it) }
@@ -215,6 +246,14 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
     fun reveal(cards: List<CardInstance>) {
         if (cards.isNotEmpty()) game.record(GameEvent.Revealed(player.id, cards))
+    }
+
+    /**
+     * Reveals the whole hand (Bureaucrat, Cutpurse, Shanty Town). Unlike [reveal], an empty hand
+     * is revealed too: what a hand reveal shows is what isn't in it.
+     */
+    fun revealHand() {
+        game.record(GameEvent.Revealed(player.id, hand.toList(), wholeHand = true))
     }
 
     private fun takeFromDeck(count: Int, zoneName: String): Zone =

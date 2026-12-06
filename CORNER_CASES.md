@@ -41,6 +41,8 @@ Each has a test; the test name is given where it isn't obvious.
 - **Revealed or looked-at cards are set aside**, not left on the deck, and aren't included if
   you have to shuffle partway through. *Rules: Revealing or looking at cards.* (Library, Patrol,
   Sentry, Bandit)
+- **Revealing your hand reveals it even when it's empty** (Bureaucrat, Cutpurse, Shanty Town):
+  what it shows is what isn't there. The log says "reveals an empty hand". (`SeasideTest`)
 - **Masquerade's passing isn't gaining.** Everyone chooses before any card moves, players with
   empty hands are skipped, and the card's owner changes with its zone. *Masquerade.*
 - **Discarding goes to the discard pile of whoever has the card now**, not who started with it.
@@ -53,6 +55,15 @@ Each has a test; the test name is given where it isn't obvious.
   none. *Ambassador.*
 - **Looking at the bottom of an empty deck shuffles first**, as drawing would; with one card in
   the deck, the bottom card is the top, so there's nothing to ask (Pearl Diver).
+- **Digging (Adventurer) reveals one card at a time**, so it shuffles only when the deck runs
+  out, without the cards already revealed; with deck and discard pile both empty it stops with
+  what it found. *Dig for cards; Adventurer.* (`BaseSetFirstEditionTest`)
+- **Spy is "each player", starting with you**: you reveal your own top card first, and a Moat
+  only keeps the others out of it. The Spy's player decides each card. *Each player; Spy.*
+- **Thief's victims trash, then the thief gains, then the victims discard**: after everyone has
+  revealed and trashed, the thief gains any of the trashed cards still in the trash, one at a
+  time in the order they choose, and only then do the victims discard the rest of what they
+  revealed. A victim with no Treasures revealed trashes nothing. *Thief.*
 - **Sea Hag's victims discard their top card even with no Curses left**, and an empty deck still
   gets the Curse. Ghost Ship's victims choose what goes back, and in what order.
 
@@ -133,6 +144,9 @@ since none of our other cards has these abilities yet; Tunnel's own cases in `Pr
 - **Clean-up discards cards in play one at a time**, each with its own window, and then the hand
   all at once. Tunnel ("other than during Clean-up") isn't set off then. *Clean-up phase.*
 - **Gaining a card to your discard pile isn't discarding it.** *When you discard this.*
+- **Chancellor puts the deck into the discard pile; it doesn't discard it** (an erratum to the
+  rulebook's wording), so a Tunnel in the deck gives no Gold. It's done without looking through
+  the deck, and with an empty deck there's nothing to ask. *Chancellor.*
 - **Tunnel can only be discarded because something else says so**, so it's usually on another
   player's turn, and from wherever that discards it: the hand (Militia), the deck (Sea Hag), or
   cards an Attack revealed (Bandit). **Each Tunnel discarded at once may gain a Gold**, and

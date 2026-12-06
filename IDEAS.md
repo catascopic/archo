@@ -71,7 +71,11 @@ Meanwhile `SimpleBuyRules.avoids` lists cards it plays badly and never buys (Lur
 Treasure Map, Lookout). Some first-edition Seaside choices are matched by their wording, as
 Native Village's is: Embargo always goes on the Curse pile, Pirate Ship raids until the mat
 has 3 tokens, Pearl Diver moves only an Action or a non-Copper Treasure to the top, and Navigator
-never discards (option 0 by default). SimpleBuyRules never buys cards under $3, so it never buys
+never discards (option 0 by default). The first-edition Base set cards ask with card choices, not wording, where
+they can: Spy asks the Spy's player to pick the revealed card to discard, as `DISCARD` for
+their own (junk goes) and `DISCARD_THEIRS` for another's (good cards go), and Thief's gain is a
+`GAIN` choice that may take several (the bot takes every one it would buy, best first).
+Chancellor is a yes/no, and the bot always says yes. SimpleBuyRules never buys cards under $3, so it never buys
 Embargo or Pearl Diver at all. Neither buy rule buys a kingdom Victory card that isn't an Action
 (Gardens, Duke, Farm, Tunnel), so the bots only use Tunnel's Gold if they're handed one
 (Masquerade). Lookout is the forced-trash problem: with no junk among the 3 cards it

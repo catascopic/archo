@@ -3,7 +3,7 @@ package dominion.cards
 import dominion.card.CardDef
 
 /** Every kingdom card we have, including the ones removed in 2nd editions and the [PREVIEW] cards. */
-val ALL_KINGDOM_CARDS: List<CardDef> = BASE_SET + Feast + INTRIGUE + INTRIGUE_FIRST_EDITION + SEASIDE + SEASIDE_FIRST_EDITION +
+val ALL_KINGDOM_CARDS: List<CardDef> = BASE_SET + BASE_SET_FIRST_EDITION + INTRIGUE + INTRIGUE_FIRST_EDITION + SEASIDE + SEASIDE_FIRST_EDITION +
     PROSPERITY + PROSPERITY_FIRST_EDITION + PREVIEW
 
 /**

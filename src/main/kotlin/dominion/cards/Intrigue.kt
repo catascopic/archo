@@ -8,7 +8,6 @@ import dominion.card.Treasure
 import dominion.card.Victory
 import dominion.game.ANY_NUMBER
 import dominion.game.MoveReason
-import dominion.game.Placement
 import dominion.game.CardInstance
 import dominion.game.Play
 import dominion.game.PlayerScope
@@ -230,7 +229,11 @@ object Patrol : CardDef("Patrol", 5), Action {
 
 object Pawn : CardDef("Pawn", 2), Action {
     override suspend fun Play.effect() {
-        for (pick in chooseOptions("Choose two", listOf("+1 Card", "+1 Action", "+1 Buy", "+\$1"), 2)) {
+        for (pick in chooseOptions("Choose two", listOf(
+            "+1 Card",
+            "+1 Action",
+            "+1 Buy",
+            "+\$1"), 2)) {
             when (pick) {
                 0 -> plusCards(1)
                 1 -> plusActions(1)
@@ -258,26 +261,17 @@ object SecretPassage : CardDef("Secret Passage", 4), Action {
     override suspend fun Play.effect() {
         plusCards(2)
         plusActions(1)
-        val card = chooseCard("Put a card from your hand anywhere in your deck", hand, Purpose.TOP_DECK, optional = false) ?: return
-        val depth = if (deck.isEmpty()) 0 else {
-            val places = (0..deck.size).map { above ->
-                when (above) {
-                    0 -> "On top"
-                    deck.size -> "On the bottom"
-                    1 -> "Under the top card"
-                    else -> "Under the top $above cards"
-                }
-            }
-            chooseOption("Where should ${card.def} go?", places)
-        }
-        game.move(card, deck, Placement.Under(depth))
+        val card = chooseCard(
+            "Put a card from your hand anywhere in your deck",
+            hand, Purpose.TOP_DECK, optional = false) ?: return
+        putAnywhereInDeck(card)
     }
 }
 
 object ShantyTown : CardDef("Shanty Town", 3), Action {
     override suspend fun Play.effect() {
         plusActions(2)
-        reveal(hand.toList())
+        revealHand()
         if (hand.none { it.isAction }) plusCards(2)
     }
 }

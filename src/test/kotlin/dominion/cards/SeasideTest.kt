@@ -760,7 +760,18 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         assertEquals(2, turn.coins)
         assertEquals(listOf<CardDef>(Copper), bob.discard.defs())
         assertEquals(listOf<CardDef>(Estate), carol.hand.defs())
-        assertTrue(game.events.any { it is GameEvent.Revealed && it.player == carol.id })
+        assertTrue(game.events.any { it is GameEvent.Revealed && it.player == carol.id && it.wholeHand })
+        val log = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+        assertTrue("  Carol reveals their hand: Estate" in log, log.toString())
+    }
+
+    @Test
+    fun `a player with no cards in hand reveals an empty hand to Cutpurse`() {
+        game.put(carol.hand, Copper)
+        play(Cutpurse) // Bob's hand is empty
+
+        val log = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+        assertTrue("  Bob reveals an empty hand" in log, log.toString())
     }
 
     @Test

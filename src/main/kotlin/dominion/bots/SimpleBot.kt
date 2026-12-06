@@ -42,6 +42,9 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
                     listOfNotNull(options.maxByOrNull { supplyPlayPriority(game, player, it.def) })
                 else -> listOfNotNull(options.filter { worthPlaying(player, it.def) }.maxByOrNull { playPriority(game, it.def) })
             }
+            // Gaining several at once (Thief): every one it wants, the best first.
+            Purpose.GAIN if choice.max > 1 ->
+                options.filter { gainPriority(game, player, it.def) > 0 }.sortedByDescending { gainPriority(game, player, it.def) }
             Purpose.BUY, Purpose.GAIN ->
                 listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 }.maxByOrNull { gainPriority(game, player, it.def) })
             Purpose.TRASH -> when (val thenGain = choice.thenGain) {
@@ -59,6 +62,8 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             // one, and [fitToLimits] picks the cheapest.
             Purpose.RETURN -> options.filter { isJunk(game, player, it.def) }.sortedByDescending { returnPriority(it.def) }
             Purpose.TRASH_THEIRS -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
+            // Spy: they lose a card worth drawing; junk stays on top for them to draw.
+            Purpose.DISCARD_THEIRS -> options.filterNot { game.isType(it, CardType.VICTORY) || it.def == Curse || it.def == Copper }
             Purpose.REACT -> listOfNotNull(
                 options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
             )

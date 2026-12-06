@@ -35,6 +35,9 @@ enum class Purpose {
 
     /** Trashing another player's card (Pirate Ship). Best is their most valuable. */
     TRASH_THEIRS,
+
+    /** Discarding another player's card (Spy), or choosing none to leave it. Best is a good one. */
+    DISCARD_THEIRS,
 }
 
 /** A request to pick between [min] and [max] of [options]. */

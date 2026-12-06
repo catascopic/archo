@@ -31,7 +31,7 @@ Usage:
   dominion --preview                random cards can also be preview cards, and Prosperity's
 
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
-Random cards come from Base Set, Intrigue and Seaside. The 1st-edition cards (Feast,
+Random cards come from Base Set, Intrigue and Seaside. The 1st-edition cards (Base set's six,
 Coppersmith, Great Hall, Saboteur, Scout, Secret Chamber, Tribute, Seaside's eight, Royal Seal)
 are only used if you name them. Preview cards (Distant Lands, Snowy Village, Border Village,
 Band of Misfits, Tunnel) and the Prosperity cards so far (Watchtower, Charlatan, Mint) are used

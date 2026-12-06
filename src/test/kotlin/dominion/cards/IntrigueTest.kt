@@ -161,6 +161,24 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
     }
 
     @Test
+    fun `Secret Passage can put the card on the bottom`() {
+        game.put(alice.deck, Estate, Duchy, Copper, Silver) // Silver and Copper are drawn
+        alice.script.pick(Silver)
+        alice.script.option("On the bottom")
+        play(SecretPassage)
+        assertEquals(listOf(Silver, Estate, Duchy), alice.deck.defs())
+    }
+
+    @Test
+    fun `with an empty deck Secret Passage doesn't ask where`() {
+        game.put(alice.deck, Copper, Silver) // both drawn
+        game.put(alice.hand, Gold)
+        alice.script.pick(Gold)
+        play(SecretPassage) // only one place for it: no question
+        assertEquals(listOf(Gold), alice.deck.defs())
+    }
+
+    @Test
     fun `Swindler trashes the top card and the attacker picks a replacement of the same cost`() {
         game.put(bob.deck, Silver)
         alice.script.pick(Village) // costs $3, like the Silver
