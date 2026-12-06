@@ -35,7 +35,7 @@ object Bridge : CardDef("Bridge", 4), Action {
     override suspend fun Play.effect() {
         plusBuys(1)
         plusCoins(1)
-        changeCostsThisTurn { _, cost -> cost - 1 } // `_` names a parameter we don't need
+        thisTurn { changeCosts { _, cost -> cost - 1 } } // `_` names a parameter we don't need
     }
 }
 
@@ -344,7 +344,7 @@ val INTRIGUE: List<CardDef> = listOf(
 
 object Coppersmith : CardDef("Coppersmith", 4), Action {
     override suspend fun Play.effect() {
-        changeCoinValuesThisTurn { card, value -> if (card.def == Copper) value + 1 else value }
+        thisTurn { changeCoinValues { card, value -> if (card.def == Copper) value + 1 else value } }
     }
 }
 

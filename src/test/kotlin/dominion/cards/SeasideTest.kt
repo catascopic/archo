@@ -203,10 +203,11 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     fun `Monkey draws when Carol, on Alice's right, gains a card, but not when Bob does`() = runBlocking {
         play(Monkey)
         assertEquals(0, alice.hand.size)
-        val carols = turnOf(carol)
-        carols.gain(Silver)
+        turnOf(carol)
+        carol.gains(Silver)
         assertEquals(5 + 1, alice.hand.size, "Carol is to Alice's right: the player before her")
-        game.beginTurn(bob).gain(Silver)
+        game.beginTurn(bob)
+        bob.gains(Silver)
         assertEquals(5 + 1, alice.hand.size)
     }
 
@@ -224,7 +225,8 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         assertEquals(5 + 1, alice.hand.size)
         assertEquals(listOf<CardDef>(Monkey), alice.inPlay.defs())
         next.cleanUp()
-        game.beginTurn(carol).gain(Silver)
+        game.beginTurn(carol)
+        carol.gains(Silver)
         assertEquals(5, alice.hand.size)
     }
 
@@ -233,14 +235,16 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         game.put(alice.hand, Monkey)
         alice.script.pick(Monkey)
         play(ThroneRoom)
-        turnOf(carol).gain(Silver)
+        turnOf(carol)
+        carol.gains(Silver)
         assertEquals(5 + 2, alice.hand.size)
     }
 
     @Test
     fun `the log says why Alice drew on Carol's turn`() = runBlocking {
         play(Monkey)
-        turnOf(carol).gain(Silver)
+        turnOf(carol)
+        carol.gains(Silver)
         val log = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
         assertTrue("  You resolve Monkey" in log, log.toString())
     }
@@ -350,12 +354,13 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         alice.script.pick(Silver)
         play(Blockade)
         val bobs = turnOf(bob)
-        bobs.gain(Silver)
+        bob.gains(Silver)
         assertEquals(1, cursesOf(bob))
-        bobs.gain(Estate)
+        bob.gains(Estate)
         assertEquals(1, cursesOf(bob), "only copies of the set-aside card")
         bobs.cleanUp()
-        game.beginTurn(carol).gain(Silver)
+        game.beginTurn(carol)
+        carol.gains(Silver)
         assertEquals(1, cursesOf(carol))
     }
 
@@ -375,7 +380,8 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         alice.script.pick(Silver)
         play(Blockade)
         nextTurn().cleanUp()
-        game.beginTurn(bob).gain(Silver)
+        game.beginTurn(bob)
+        bob.gains(Silver)
         assertEquals(0, cursesOf(bob))
     }
 
@@ -389,7 +395,8 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         assertEquals(Silver, alice.deck.top?.def)
         turn.cleanUp()
         assertTrue(alice.inPlay.isEmpty())
-        game.beginTurn(bob).gain(Silver)
+        game.beginTurn(bob)
+        bob.gains(Silver)
         assertEquals(0, cursesOf(bob))
     }
 
@@ -400,7 +407,8 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         alice.script.pick(Silver)
         alice.script.pick(Silver)
         play(ThroneRoom)
-        turnOf(bob).gain(Silver)
+        turnOf(bob)
+        bob.gains(Silver)
         assertEquals(2, cursesOf(bob))
     }
 
@@ -410,7 +418,8 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         bob.script.pick(Moat)
         alice.script.pick(Silver)
         play(Blockade)
-        turnOf(bob).gain(Silver)
+        turnOf(bob)
+        bob.gains(Silver)
         assertEquals(0, cursesOf(bob))
     }
 
@@ -418,7 +427,8 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     fun `Blockading a Curse makes the next Curse gained on Bob's turn take them all`() = runBlocking {
         alice.script.pick(Curse)
         play(Blockade)
-        turnOf(bob).gain(Curse)
+        turnOf(bob)
+        bob.gains(Curse)
         assertEquals(0, game.supply.pileNamed(Curse.name)!!.size)
         assertEquals(10 * (3 - 1) - 1, cursesOf(bob))
     }
@@ -438,7 +448,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     fun `when Alice gains a Treasure, Bob may play Pirate on her turn, and it waits for his`() = runBlocking {
         game.put(bob.hand, Pirate)
         bob.script.pick(Pirate)
-        turn.gain(Silver)
+        alice.gains(Silver)
         assertEquals(listOf<CardDef>(Pirate), bob.inPlay.defs())
         assertEquals(listOf<CardDef>(Pirate), turn.playedBy(bob).defs())
         assertTrue(turn.played.isEmpty(), "Bob's play isn't Alice's")
@@ -459,7 +469,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     @Test
     fun `Pirate isn't offered for a gain that isn't a Treasure`() = runBlocking {
         game.put(bob.hand, Pirate)
-        turn.gain(Estate)
+        alice.gains(Estate)
         assertEquals(listOf<CardDef>(Pirate), bob.hand.defs())
     }
 
@@ -470,7 +480,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         alice.script.pick(Pirate)
         bob.script.pick(Pirate)
         bob.script.pick(Pirate)
-        turn.gain(Silver)
+        alice.gains(Silver)
         assertEquals(listOf<CardDef>(Pirate), alice.inPlay.defs())
         assertEquals(listOf<CardDef>(Pirate, Pirate), bob.inPlay.defs())
         assertEquals(1, turn.actions)
@@ -483,7 +493,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         play(Sailor)
         assertEquals(1 + 1, turn.actions)
         alice.script.yes() // play the Caravan
-        turn.gain(Caravan)
+        alice.gains(Caravan)
         assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())
         assertEquals(1 + 1 + 1, turn.actions)
         assertEquals(1, alice.hand.size, "Caravan's +1 Card")
@@ -492,10 +502,10 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     @Test
     fun `Sailor works once per turn, and only for Durations`() = runBlocking {
         play(Sailor)
-        turn.gain(Silver) // not asked
+        alice.gains(Silver) // not asked
         alice.script.yes()
-        turn.gain(Caravan)
-        turn.gain(Caravan) // not asked again
+        alice.gains(Caravan)
+        alice.gains(Caravan) // not asked again
         assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())
         assertEquals(listOf<CardDef>(Silver, Caravan), alice.discard.defs())
     }
@@ -504,9 +514,9 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     fun `declining keeps Sailor's offer for the next Duration`() = runBlocking {
         play(Sailor)
         alice.script.no()
-        turn.gain(Caravan)
+        alice.gains(Caravan)
         alice.script.yes()
-        turn.gain(Caravan)
+        alice.gains(Caravan)
         assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())
         assertEquals(listOf<CardDef>(Caravan), alice.discard.defs())
     }
@@ -515,7 +525,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     fun `Sailor can play a gained Astrolabe, a Treasure, in the Action phase`() = runBlocking {
         play(Sailor)
         alice.script.yes()
-        turn.gain(Astrolabe)
+        alice.gains(Astrolabe)
         assertEquals(1, turn.coins)
         assertEquals(2, turn.buys)
     }
@@ -526,7 +536,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         play(Sailor)
         alice.script.no()
         alice.script.yes()
-        turn.gain(Caravan)
+        alice.gains(Caravan)
         assertEquals(listOf<CardDef>(Sailor, Sailor, Caravan), alice.inPlay.defs())
     }
 
@@ -536,9 +546,9 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         alice.script.pick(Sailor)
         play(ThroneRoom)
         alice.script.yes() // the first Caravan; the second Sailor isn't offered for it again
-        turn.gain(Caravan)
+        alice.gains(Caravan)
         alice.script.yes()
-        turn.gain(Caravan)
+        alice.gains(Caravan)
         assertEquals(listOf<CardDef>(ThroneRoom, Sailor, Caravan, Caravan), alice.inPlay.defs())
     }
 
@@ -570,7 +580,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         assertEquals(1, alice.hand.size)
         assertEquals(1, turn.actions)
         assertEquals(1, turn.coins)
-        turn.gain(Estate) // in the Action phase: doesn't count
+        alice.gains(Estate) // in the Action phase: doesn't count
 
         alice.script.pickNothing() // play no Treasures
         alice.script.pick(Copper) // buy a Copper
@@ -623,7 +633,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     /** Carol, on Alice's right, takes a turn in which she gains [cards]; then Alice's next turn begins. */
     private fun carolGainsThenAlicesTurn(vararg cards: CardDef): Turn = runBlocking {
         val carols = turnOf(carol)
-        for (card in cards) carols.gain(card)
+        for (card in cards) carol.gains(card)
         carols.cleanUp()
         game.beginTurn(alice)
     }

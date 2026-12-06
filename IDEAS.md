@@ -111,9 +111,9 @@ Any card with an ability that responds implements `Trigger` (card/CardDef.kt), w
 method per kind of occurrence (`onAttackPlayed`, `onCardGained`), each returning `null` by
 default. A card overrides the ones it cares about and returns the one response it offers right
 now, or `null`; it decides whose occurrence and where it has to be. The window asks each player's
-hand and play area, plus the occurrence's `subjects` (the gained card, for "when you gain this").
-`AttackReaction` and `GainReaction` are shortcuts that write the method for "reveal from your
-hand" Reactions.
+hand and play area, plus the occurrence's `subjects` (the gained card, for "when you gain this"),
+and every ability in the registry (below). `AttackReaction` and `GainReaction` are shortcuts that
+write the method for "reveal from your hand" Reactions.
 
 The call stack is the stack of what's being resolved. If something needs to *ask* what's being
 resolved (the console showing "reacting to Bot's Militia", a card checking whether an Attack is
@@ -128,39 +128,49 @@ The window already re-checks what each player could do on every pass, so this mo
 Done: cards in play (Royal Seal) and the occurrence's own card (Border Village) as sources,
 once-per-occurrence triggers, mandatory triggers, and the player choosing the order. Still needed:
 
-- **More sources of responses**: abilities set up for the turn (Livery, Haggler), and
-  later Projects, Landmarks, States and so on. These aren't cards in a zone, so the window will
-  need a list of registered triggers to ask as well (the turn's, the game's). Started:
-  `Game.laterAbilities` holds what Durations set up for the start of their owner's next turn,
-  and the window asks it at `Occurrence.TurnStarting`. `LaterAbility` is a sealed class whose
-  subclasses say *when*: `StartOfTurnAbility` (Caravan), `EndOfBuyPhaseAbility` (Treasury,
-  dropped at Clean-up if it never happened) and `AfterTurnAbility` (Outpost, asked at
-  `Occurrence.TurnEnded`). "The next time…" Durations will be another subclass.
-- **Ongoing abilities split *how long* from *what*.** Card code says the lifetime once, as a
-  block, and the abilities inside it: `untilNextTurn { protectFromAttacks() }` (Lighthouse),
-  `untilNextTurn { whenGains(right) { draw(1) } }` (Monkey), `thisTurn { afterPlays(…) }`
-  (Merchant), `whileRemains(gained) { whenGains(…, doneBy = victim) { gain(Curse) } }`
-  (Blockade: while the gained card stays set aside, through `LaterAbility.alsoRequire`). The block's receiver, `OngoingScope`, offers only abilities; each is an
-  `OngoingAbility` subclass carrying a `Lifetime`. `AttackProtection` just exists, while
-  `WhenGainsAbility` and `AfterPlaysAbility` answer `responseTo(occurrence, resolver)`. The
-  window asks every player for them, since the one resolving isn't always the owner (Corsair's
-  victim). A `Response` has an `ability` key for once-per-occurrence, so Throne Room + Monkey's
-  two abilities both fire. Copies of one card's abilities resolve without asking the order when
-  it can't matter (`Response.orderCantMatter`): ongoing abilities, and later ones that don't
-  keep their card in play (two Treasuries). Two Outposts still ask.
+- **One registry for abilities that last** (game/Abilities.kt). What a play sets up to work for
+  a while or happen later is an `Ability` in `Game.abilities`, the only list of them. An ability
+  has two independent parts:
+  - **How long**, a `Lifetime`: `ThisTurn` (only in the turn it was set up in, even if Clean-up
+    never runs), `UntilNextTurn` (ends as its owner's next turn starts, before anything else),
+    `WhileRemains(card)` (Blockade), or `Unlimited` (until it happens, for one that happens once).
+  - **What it does**, a `Behavior`: either a `Modifier`, which changes how something works and is
+    read where that's worked out (`CostChange` in `Game.costOf`, `CoinValueChange`,
+    `BonusChange`, `CleanUpDraw`, `AttackProtection`), or `Triggered`, which the window asks for
+    a response to each occurrence (`AtStartOfTurn` for Caravan, `AtEndOfBuyPhase` for Treasury,
+    `AfterTurn` for Outpost, `WhenGains`, `AfterPlays`). A triggered ability that happens `once`
+    ends as it resolves.
+
+  Card code says the lifetime once, as a block, and the abilities inside it:
+  `untilNextTurn { protectFromAttacks() }` (Lighthouse), `thisTurn { changeCosts { … } }`
+  (Bridge), `untilNextTurn { whenGains(right) { draw(1) } }` (Monkey),
+  `whileRemains(gained) { whenGains(…, doneBy = victim) { gain(Curse) } }` (Blockade).
+  `atStartOfNextTurn`, `atEndOfBuyPhase` and `takeExtraTurn` set up one triggered ability each.
+  So any change can last any lifetime: Bridge Troll's "this turn and your next turn, cards cost
+  $1 less" is a `thisTurn { }` now and another inside `atStartOfNextTurn { }`.
+
+  The window asks every player for responses from every ability, since the one resolving isn't
+  always the owner (Corsair's victim). A `Response` has an `ability` key for once-per-occurrence,
+  so Throne Room + Monkey's two abilities both fire. Copies of one card's abilities resolve
+  without asking the order when it can't matter (`Ability.orderCantMatter`): ones that go on
+  after resolving, and ones that keep nothing in play (two Treasuries). Two Outposts still ask.
   Triggered abilities are always mandatory: "you may" is a question inside the effect, and
-  "once" is the effect ending its own ability (`TriggerScope.endThisAbility`), before doing
-  anything else. Sailor does both; "the next time" Durations (Cage, Search) will end theirs too.
+  "once this turn" is the effect ending its own ability (`TriggerScope.endThisAbility`), before
+  doing anything else. Sailor does both; "the next time" Durations (Cage, Search) will end
+  theirs too.
+
+  Still to come: abilities that aren't set up by a play. A card whose ability triggers while it's
+  somewhere (Royal Seal while in play) is a `Trigger` on the card, but one that *changes*
+  something while it's somewhere (first-edition Highway: "while this is in play, cards cost $1
+  less") has nowhere to go yet: `Game.modifiers` only reads the registry. Projects, Landmarks,
+  States and Embargo tokens will need an `Ability` whose source isn't a card, and
+  `Response.source` (a card) will need to change with them. Next behaviors: when-trash (Priest:
+  the occurrence exists, so it needs a `whenTrashes` in `OngoingScope`), when-buy.
 - **Any player can play a card on any turn** (Pirate). `Turn.play(card, by = …)` puts it in that
   player's play area, and the `Play`'s player is theirs, not the turn's. `PlayerScope.playNow`
   is the card-side way in. The turn keeps who played what (`Turn.playedBy`, `Play.playedThisTurn`),
   and `Turn.giveBonus` ignores +Actions, +Buys and +$ from another player's card. Still open:
   the counters a `Play` shows (`actions`, `coins`) are the turn's, not its player's.
-  Next lifetimes: while in play (Royal Seal, Hoard), rest of the game (Champion), and next
-  ongoing triggers: when-trash (Priest: the occurrence exists, so it needs a `whenTrashes` in
-  `OngoingScope`), when-buy. The cost, coin-value and bonus changes on `Turn`
-  (Bridge, Coppersmith, Snowy Village) are this-turn effects too, and could move into
-  `thisTurn { }` when something needs them to last longer.
 - **Card code asks types through `CardQueries`** (`gained.isAction`, `card.isDuration`), member
   extensions that `PlayerScope` and `OngoingScope` implement. Today they read the printed types;
   when something changes types while it lasts (Inheritance), `CardQueries.isType` is the one
@@ -171,13 +181,19 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   an `untilNextTurn { }`), unqualified names reach only the innermost scope. Using an outer one
   takes a label, `this@effect`, so `player` can't silently mean the attacker instead of the
   victim. No existing card had to change when it was added.
-- **Staying in play** is decided by asking what keeps each card there: its own pending later
-  abilities (a Duration), or an `InPlayHold`. Throne-rooms add holds themselves through
-  `Play.playAsThroneRoom`, which also makes their replays' abilities depend on them. Cards that
-  stay for the rest of the game (Champion, Hireling) will be holds that always last.
+- **Staying in play** is decided by the abilities with a turn still to come: each keeps some
+  cards in play (`Ability.keepsInPlay`). A Duration's abilities that outlast the turn keep it
+  there, and are tied to it (2025 rule): if its play loses track of it, they work for the rest
+  of the turn and then end. `Play.playAsThroneRoom` adds the throne-room to what its Duration's
+  abilities keep, and ties its replays' abilities to itself. Cards that stay for the rest of the
+  game (Champion, Hireling) will have `Unlimited` abilities that keep them.
 - **Turns are kept** (`Game.lastTurnOf`), and each records who gained what in which phase
   (`Turn.gainedBy`, `Play.gainedThisTurn`), for Smugglers and Treasury. `Turn.phase` says
-  which phase it is.
+  which phase it is. So a `Turn` is state, not a scope: it holds a `PlayerScope` for its own
+  phases' choices, draws and gains, and doesn't offer them. It used to extend `PlayerScope`,
+  which let anything holding a turn, even an old one, act for its player. Card code reaches the
+  turn through `Play.turn`, for its counters and records. Tests that need a player to gain
+  outside any play use `CardTest`'s `bob.gains(Silver)`.
 - **Facts about the occurrence are fixed when it happens.** Livery checks the gained card's cost
   at the time of the gain, even if the cost changes before Livery resolves. But "when X, if Y"
   checks Y when resolving.

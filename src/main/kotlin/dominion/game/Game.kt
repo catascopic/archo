@@ -125,11 +125,8 @@ class Game(
     private val positions = HashMap<CardInstance, Position>()
     private var nextCardId = 0
 
-    /** Abilities cards have set up for later (Durations), until they happen or can't. See [LaterAbility]. */
-    internal val laterAbilities = mutableListOf<LaterAbility>()
-
-    /** Other reasons cards stay in play through Clean-up (throne-rooms that played Durations). See [InPlayHold]. */
-    internal val inPlayHolds = mutableListOf<InPlayHold>()
+    /** What plays have set up to work for a while or happen later, until it ends. See [Ability]. */
+    internal val abilities = Abilities()
 
     private val log = mutableListOf<GameEvent>()
     val events: List<GameEvent> get() = log
@@ -245,19 +242,21 @@ class Game(
     // ---- Values other cards can change ----
     //
     // Rules code reads these values through the functions below, never straight off the card.
-    // Each starts from what the card declares, then applies the current turn's changes (Bridge,
-    // Coppersmith). Changes that outlast a turn (Highway in play, Envious) will be added here too.
+    // Each starts from what the card declares, then applies the modifiers in effect, oldest first
+    // (Bridge, Coppersmith): see [Modifier]. Changes that come from a card being somewhere rather
+    // than from a play (Highway while in play) will need adding here too.
 
     /** What [card] costs right now. Never less than 0. */
     fun costOf(card: CardDef): Int {
-        val cost = currentTurn?.adjustCost(card, card.printedCost) ?: card.printedCost
+        // `fold` threads a value through a list: start with the printed cost, apply each change in turn.
+        val cost = modifiers<CostChange>().fold(card.printedCost) { soFar, modifier -> modifier.change(card, soFar) }
         return maxOf(0, cost)
     }
 
     /** How much $ playing the Treasure [card] makes right now. */
     fun coinValueOf(card: CardInstance): Int {
         val printed = (card.def as? Treasure)?.coinValue ?: error("${card.def} isn't a Treasure")
-        return currentTurn?.adjustCoinValue(card, printed) ?: printed
+        return modifiers<CoinValueChange>().fold(printed) { soFar, modifier -> modifier.change(card, soFar) }
     }
 
     // ---- Where cards are ----

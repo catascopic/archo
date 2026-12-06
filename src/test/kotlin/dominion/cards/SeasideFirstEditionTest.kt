@@ -82,7 +82,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
     fun `gaining from an Embargoed pile without buying gives no Curse`() = runBlocking {
         alice.script.option(Estate.name)
         play(Embargo)
-        turn.gain(Estate)
+        alice.gains(Estate)
         assertEquals(listOf<CardDef>(Estate), alice.discard.defs())
     }
 

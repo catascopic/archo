@@ -118,6 +118,11 @@ abstract class CardTest(players: Int = 3, kingdom: List<CardDef> = emptyList()) 
 
     protected val turn = game.beginTurn(alice)
 
+    /** This player gains [card], as if from something outside any play: `bob.gains(Silver)`. */
+    protected suspend fun PlayerState.gains(card: CardDef) {
+        PlayerScope(game, this).gain(card)
+    }
+
     /** Puts [card] in Alice's hand and plays it, as she would in her Action phase (without spending an Action). */
     protected fun play(card: CardDef) = runBlocking { turn.play(game.put(alice.hand, card).single()) }
 

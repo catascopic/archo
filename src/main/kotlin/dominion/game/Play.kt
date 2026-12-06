@@ -1,0 +1,261 @@
+package dominion.game
+
+import dominion.card.CardDef
+
+/** The instructions a play follows, as a function that runs with the [Play] as `this`. */
+typealias Instructions = suspend Play.() -> Unit
+
+/**
+ * One play of a card: the old `Activation`. It's what card effects run inside, so it offers
+ * everything from [PlayerScope] plus the turn's counters and handles to the card itself.
+ *
+ * Its player is whoever played the card, usually but not always [turn]'s player: a Pirate
+ * played as a Reaction is its owner's, on someone else's turn. Then +Actions, +Buys and +$ do
+ * nothing (see [Turn.giveBonus]), and the counters below are the turn's, not theirs.
+ */
+class Play internal constructor(
+    val turn: Turn,
+    /** The card being played. */
+    val card: CardInstance,
+    internal val self: Tracked,
+    player: PlayerState = turn.player,
+) : PlayerScope(turn.game, player) {
+
+    /** The abilities this play set up that are tied to its card: its outcome, once it's done. */
+    internal val setUpHere = mutableListOf<Ability>()
+
+    // The turn's counters, read-only here: cards change them with the bonus functions below.
+    val actions: Int get() = turn.actions
+    val buys: Int get() = turn.buys
+    val coins: Int get() = turn.coins
+
+    /** "+N Cards". Not the same as [draw]: only bonuses can be changed by other cards. */
+    fun plusCards(amount: Int) = turn.giveBonus(Bonus.CARDS, amount, this)
+
+    /** "+N Actions". */
+    fun plusActions(amount: Int) = turn.giveBonus(Bonus.ACTIONS, amount, this)
+
+    /** "+N Buys". */
+    fun plusBuys(amount: Int) = turn.giveBonus(Bonus.BUYS, amount, this)
+
+    /** "+$N". */
+    fun plusCoins(amount: Int) = turn.giveBonus(Bonus.COINS, amount, this)
+
+    /**
+     * This Treasure produces its coin value: the printed one, after this turn's changes to what
+     * it makes (Coppersmith). Not the same as [plusCoins], which those changes don't touch.
+     */
+    fun produceCoins() = plusCoins(game.coinValueOf(card))
+
+    /** This card as it was when it entered play, for effects that move it later. */
+    val thisCard: Tracked get() = self
+
+    /** False once this card has moved since it was played, so "trash this" would do nothing. */
+    val canMoveThis: Boolean get() = game.isTrackable(self)
+
+    /** Trashes this card, unless it has already moved since it was played (Stop-Moving rule). */
+    suspend fun trashThis(): Boolean = trash(self)
+
+    /** Moves this card to [to] (a Reserve to the Tavern mat), unless it has already moved since it was played. */
+    fun moveThis(to: Zone): Boolean = game.move(self, to)
+
+    suspend fun play(card: CardInstance, times: Int = 1): List<PlayOutcome> = turn.play(card, times, by = player)
+
+    /**
+     * Plays [card] [times] times as a throne-room does (Throne Room; later King's Court, and Royal
+     * Carriage with `times = 1` and [firstIsReplay], since it replays a card already played).
+     * The rules for a throne-room that plays a Duration:
+     *  - it stays in play as long as anything those plays set up is still to come, even if only
+     *    one of them set anything up;
+     *  - what a replay sets up needs the throne-room still in play too (2025 rule), so Band of
+     *    Misfits playing Throne Room on Caravan draws 1 card next turn, not 2.
+     * Only the throne-room that played the Duration directly: the outcomes are just [card]'s own.
+     */
+    suspend fun playAsThroneRoom(card: CardInstance, times: Int, firstIsReplay: Boolean = false) {
+        val outcomes = play(card, times)
+        val replays = if (firstIsReplay) outcomes else outcomes.drop(1)
+        for (ability in replays.flatMap { it.laterAbilities }) ability.alsoRequire(thisCard)
+        for (ability in outcomes.flatMap { it.laterAbilities }) ability.keepInPlay(thisCard)
+    }
+
+    /**
+     * Sets up [effect] to happen at the start of this player's next turn (Caravan's +1 Card).
+     * Inside, `this` is a play of this card in that turn, so bonuses work as usual. Until then
+     * the card stays in play. It won't happen if this play has lost track of the card by then
+     * (2025 rule): it was moved out of play, or played without entering it.
+     */
+    fun atStartOfNextTurn(effect: suspend Play.() -> Unit): Ability = setUpAbility(Lifetime.Unlimited, AtStartOfTurn(effect))
+
+    /**
+     * [taker] takes an extra turn after this one: extra turns always come between turns. Each
+     * card says when it doesn't happen, as [onlyIf], checked then rather than now: Outpost and
+     * the other 2023 extra-turn cards give at most a second turn in a row, Possession at most one
+     * extra turn in a row, and Seize the Day has no limit at all.
+     *
+     * From a Duration (Outpost), it's that Duration's later ability: the card stays in play until
+     * then, and the turn doesn't happen if this play has lost track of it (2025 rule). From any
+     * other card (Possession), neither.
+     */
+    fun takeExtraTurn(taker: PlayerState, onlyIf: Game.() -> Boolean = { true }) {
+        setUpAbility(Lifetime.Unlimited, AfterTurn(taker, onlyIf))
+    }
+
+    /**
+     * At the end of your Buy phase this turn, [effect] happens, as a play of this card again
+     * (Treasury). If there are several Buy phases (Villa, later), at the end of the first.
+     */
+    fun atEndOfBuyPhase(effect: suspend Play.() -> Unit): Ability = setUpAbility(Lifetime.ThisTurn, AtEndOfBuyPhase(effect))
+
+    /**
+     * Sets up ongoing abilities that last until your next turn starts, on anyone's turn
+     * (Lighthouse, Monkey, Corsair): inside [setUp], say what they do. From a Duration they're
+     * its later abilities, keeping it in play; see [Lifetime.UntilNextTurn].
+     */
+    fun untilNextTurn(setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.UntilNextTurn).setUp()
+
+    /** Sets up ongoing abilities that last for the rest of this turn (Merchant, Bridge). */
+    fun thisTurn(setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.ThisTurn).setUp()
+
+    /**
+     * Sets up ongoing abilities that last while [card] stays where it is now, across turns
+     * (Blockade: while the gained card is set aside). See [Lifetime.WhileRemains].
+     */
+    fun whileRemains(card: Tracked, setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.WhileRemains(card)).setUp()
+
+    /**
+     * Sets up an ability of this card that lasts [lifetime] and [does] something. A Duration's
+     * ability that outlasts this turn is tied to it (2025 rule) and keeps it in play until it
+     * ends; it's also part of this play's outcome, for a throne-room to look at.
+     */
+    internal fun setUpAbility(lifetime: Lifetime, does: Behavior): Ability {
+        val ability = Ability(player, self, lifetime, does, setUpIn = turn)
+        if (card.isDuration && lifetime != Lifetime.ThisTurn) {
+            ability.alsoRequire(self)
+            ability.keepInPlay(self)
+            setUpHere += ability
+        }
+        game.abilities.add(ability)
+        return ability
+    }
+
+    /** See [Turn.playLeavingIt]. */
+    suspend fun playLeavingIt(card: CardInstance): PlayOutcome = turn.playLeavingIt(card, by = player)
+
+    /** Every card you played this turn, this one included, once per play. */
+    val playedThisTurn: List<CardInstance> get() = turn.playedBy(player)
+
+    /** Every card you gained this turn, or only in [inPhase]. See [Turn.gainedBy]. */
+    fun gainedThisTurn(inPhase: Phase? = null): List<CardInstance> = turn.gainedBy(player, inPhase)
+
+    fun timesPlayed(card: CardDef): Int = playedThisTurn.count { it.def == card }
+
+    /** Players who revealed a Reaction that makes them unaffected by this play. */
+    private val unaffected = mutableSetOf<PlayerState>()
+
+    /** True if [player] revealed something (Moat) that makes this Attack not affect them. */
+    fun isUnaffected(player: PlayerState): Boolean = player in unaffected
+
+    internal fun protect(player: PlayerState) {
+        unaffected += player
+    }
+
+    /**
+     * Applies [effect] to each other player in turn order, except those who revealed a Reaction
+     * that made them unaffected when this card was played. Inside [effect], `this` is the victim.
+     */
+    suspend fun attack(effect: suspend PlayerScope.() -> Unit) {
+        for (victim in others) {
+            if (victim.player !in unaffected) victim.effect()
+        }
+    }
+}
+
+/**
+ * What can be said inside [Play.untilNextTurn], [Play.thisTurn] and [Play.whileRemains]: the
+ * ongoing abilities a play sets up, each lasting for the block's [lifetime]. How long is said
+ * once, by the block; what each ability does, by the function called inside it. So the two
+ * choices combine freely, and card code reads like the card: `untilNextTurn { protectFromAttacks() }`,
+ * `thisTurn { changeCosts { … } }`.
+ *
+ * [player] is whoever played the card ("you"), and [game] the game, so the block can say whom
+ * an ability is about without reaching outside it.
+ */
+@CardCode
+class OngoingScope internal constructor(private val play: Play, val lifetime: Lifetime) : CardQueries {
+    override val game: Game get() = play.game
+    val player: PlayerState get() = play.player
+
+    private fun setUp(does: Behavior) {
+        play.setUpAbility(lifetime, does)
+    }
+
+    // ---- Abilities that change how something works (see [Modifier]) ----
+
+    /** Attacks other players play don't affect you (Lighthouse). */
+    fun protectFromAttacks() = setUp(AttackProtection)
+
+    /**
+     * Changes what cards cost (Bridge). [change] gets a card and its cost so far, and returns the
+     * new cost. [Game.costOf] applies every change, then rounds up to 0.
+     */
+    fun changeCosts(change: (card: CardDef, cost: Int) -> Int) = setUp(CostChange(change))
+
+    /** Changes how much $ Treasures make (Coppersmith), given the $ so far. */
+    fun changeCoinValues(change: (card: CardInstance, value: Int) -> Int) = setUp(CoinValueChange(change))
+
+    /**
+     * Changes the bonuses you get (Snowy Village: +Actions become 0). [change] gets each bonus and
+     * its amount so far, and returns the new amount. Bonuses already given aren't touched.
+     */
+    fun changeBonuses(change: (bonus: Bonus, amount: Int) -> Int) = setUp(BonusChange(change))
+
+    /** Your Clean-up draws [count] cards instead of 5 (Outpost). */
+    fun drawInCleanUp(count: Int) = setUp(CleanUpDraw(count))
+
+    // ---- Abilities that trigger (see [Triggered]) ----
+
+    /**
+     * Whenever [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: by default
+     * you (Monkey's +1 Card), or someone else (Blockade: the gainer gains a Curse). Whoever does
+     * it resolves it, which decides its timing among other abilities. Inside [effect], `this` is
+     * [doneBy], who can also end the ability ([TriggerScope.endThisAbility]: "once this turn"),
+     * and its parameter is the gained card. "You may" is a question inside [effect].
+     */
+    fun whenGains(
+        gainer: PlayerState,
+        onlyIf: (gained: Tracked) -> Boolean = { true },
+        doneBy: PlayerState = player,
+        effect: suspend TriggerScope.(gained: Tracked) -> Unit,
+    ) = setUp(WhenGains(gainer, onlyIf, doneBy, effect))
+
+    /**
+     * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] (Corsair: trash it;
+     * Merchant: +$1). Inside both, `this` is that play: the Silver's, not the card that set this
+     * up. For an Attack, set this up inside [Play.attack], so players it doesn't affect (Moat,
+     * Lighthouse) get none.
+     */
+    fun afterPlays(playedBy: PlayerState, onlyIf: Play.() -> Boolean, effect: suspend Play.() -> Unit) =
+        setUp(AfterPlays(playedBy, onlyIf, effect))
+}
+
+/**
+ * Marks the scopes card code runs in. Where blocks nest (an `attack { }` inside a card's effect),
+ * Kotlin then lets unqualified names reach only the innermost scope, so `player` can't silently
+ * mean the attacker when you meant the victim. To use an outer one, name it: `this@effect`.
+ */
+@DslMarker
+annotation class CardCode
+
+/**
+ * Where a triggered ongoing ability's effect runs: the player doing it, plus a way to end the
+ * ability from inside. "Once this turn" (Sailor) ends it when it's used, and "the next time"
+ * Durations (Cage, Search) will end theirs the first time they trigger. Ending it first, before
+ * doing anything else, means nothing the effect sets off can trigger it again.
+ */
+class TriggerScope internal constructor(game: Game, player: PlayerState, private val ability: Ability) :
+    PlayerScope(game, player) {
+    /** This ability won't trigger again. Others from the same card (a Throne Room's replay) carry on. */
+    fun endThisAbility() {
+        game.abilities.remove(ability)
+    }
+}

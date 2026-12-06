@@ -46,7 +46,7 @@ object SnowyVillage : CardDef("Snowy Village", 3), Action {
         plusCards(1)
         plusActions(4)
         plusBuys(1)
-        changeBonusesThisTurn { bonus, amount -> if (bonus == Bonus.ACTIONS) 0 else amount }
+        thisTurn { changeBonuses { bonus, amount -> if (bonus == Bonus.ACTIONS) 0 else amount } }
     }
 }
 

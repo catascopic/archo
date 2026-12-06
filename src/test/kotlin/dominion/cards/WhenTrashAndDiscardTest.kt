@@ -87,7 +87,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Tun
         game.put(alice.hand, Watchtower)
         alice.script.pick(Watchtower) // reveal it
         alice.script.pick(Fort) // and trash the gained Fort
-        runBlocking { turn.gain(Fort) }
+        runBlocking { alice.gains(Fort) }
 
         assertEquals(listOf<CardDef>(Watchtower, Fort), alice.hand.defs())
         assertTrue(game.trash.isEmpty())
@@ -136,7 +136,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Tun
 
     @Test
     fun `gaining a card to the discard pile isn't discarding it`() {
-        runBlocking { turn.gain(Tunnel) } // nothing to ask: Tunnel isn't set off
+        runBlocking { alice.gains(Tunnel) } // nothing to ask: Tunnel isn't set off
         assertEquals(listOf<CardDef>(Tunnel), alice.discard.defs())
     }
 

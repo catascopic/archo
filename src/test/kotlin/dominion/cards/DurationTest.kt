@@ -1,12 +1,15 @@
 package dominion.cards
 
+import dominion.card.Action
 import dominion.card.CardDef
+import dominion.card.CardType
 import dominion.cli.EventFormatter
 import dominion.bots.SimpleBot
 import dominion.game.CardChoice
 import dominion.game.CardTest
 import dominion.game.FaceDownZone
 import dominion.game.Game
+import dominion.game.Play
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.Seat
@@ -197,9 +200,42 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
         assertTrue(game.zoneOf(silver) is FaceDownZone)
 
         next.end()
-        assertTrue(game.laterAbilities.isEmpty(), "nothing will ever bring it back")
+        assertTrue(game.abilities.isEmpty(), "nothing will ever bring it back")
         assertTrue(game.zoneOf(silver) is FaceDownZone, "still set aside")
         assertTrue(silver in game.cardsOf(alice), "and still Alice's")
+    }
+
+    // ---- A cost change this turn and next (Bridge Troll, without its token) ----
+
+    @Test
+    fun `a cost change can come back next turn, on Alice's turns but not on Bob's in between`() {
+        play(Troll)
+        assertEquals(3, game.costOf(Smithy))
+        assertEquals(2, turn.buys)
+
+        runBlocking { turn.cleanUp() }
+        game.beginTurn(bob)
+        assertEquals(4, game.costOf(Smithy), "not on Bob's turn")
+
+        val next = runBlocking { game.beginTurn(alice).also { it.startOfTurn() } }
+        assertEquals(3, game.costOf(Smithy), "again on Alice's next turn")
+        assertEquals(2, next.buys)
+        assertEquals(listOf<CardDef>(Troll), alice.inPlay.defs(), "it stayed in play until then")
+
+        next.end()
+        game.beginTurn(bob)
+        assertEquals(4, game.costOf(Smithy), "and then it's over")
+    }
+
+    @Test
+    fun `a Troll moved out of play still makes things cheaper this turn, but not next`() {
+        val troll = game.put(alice.hand, Troll).single()
+        runBlocking { turn.play(troll) }
+        game.move(troll, alice.hand)
+        assertEquals(3, game.costOf(Smithy), "this turn's change came from playing it")
+
+        nextTurn()
+        assertEquals(4, game.costOf(Smithy))
     }
 
     @Test
@@ -211,6 +247,24 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
         assertTrue("You set aside Gold" in lines(alice))
         assertTrue("Alice sets aside a card" in lines(bob))
         assertTrue("Alice sets aside a card" in lines(null))
+    }
+}
+
+/**
+ * Like Bridge Troll (Adventures, current version) without its −$1 token, which the engine doesn't
+ * have yet: on this turn and your next turn, cards cost $1 less; now and at the start of your next
+ * turn, +1 Buy. The cost change is a this-turn ability set up twice, once now and once by the
+ * later ability. So it doesn't apply on other players' turns in between, and if the play loses
+ * track of the card, only the first happens. *Bridge Troll.*
+ */
+private object Troll : CardDef("Troll", 5, CardType.DURATION), Action {
+    override suspend fun Play.effect() {
+        plusBuys(1)
+        thisTurn { changeCosts { _, cost -> cost - 1 } }
+        atStartOfNextTurn {
+            plusBuys(1)
+            thisTurn { changeCosts { _, cost -> cost - 1 } }
+        }
     }
 }
 

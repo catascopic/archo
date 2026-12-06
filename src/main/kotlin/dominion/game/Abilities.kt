@@ -1,0 +1,352 @@
+package dominion.game
+
+import dominion.card.CardDef
+
+/*
+ * Abilities that last: what a play sets up to work for a while (Lighthouse's protection, Bridge's
+ * cost change, Monkey's +1 Card on each gain) or to happen later (Caravan's +1 Card next turn).
+ * The rules call these ongoing abilities and later abilities. Here they're one thing, an
+ * [Ability], kept in one place, [Abilities].
+ *
+ * An ability has two independent parts, which card code says separately: how long it lasts, its
+ * [Lifetime], said once by a block (`untilNextTurn { … }`); and what it does, its [Behavior], said
+ * by the function called inside the block (`protectFromAttacks()`). So the two combine freely.
+ */
+
+/**
+ * How long an [Ability] lasts, whatever it does.
+ *
+ * A sealed interface works like an enum whose cases can be different classes. Most cases here
+ * are `data object`s, single values like enum constants, but [WhileRemains] carries the card it
+ * watches. A `when` over a `Lifetime` must cover every case, as for an enum.
+ */
+sealed interface Lifetime {
+    /** Until the end of the turn it was set up in, whoever's turn that is (Merchant, Bridge, Treasury). */
+    data object ThisTurn : Lifetime
+
+    /**
+     * Until its owner's next turn starts, on anyone's turn (Lighthouse, Monkey, Corsair). It ends
+     * before anything else happens in that turn, so it doesn't cover it.
+     */
+    data object UntilNextTurn : Lifetime
+
+    /**
+     * While [card] stays where it is, across turns (Blockade: while the gained card is set
+     * aside). It doesn't end as its owner's turn starts, and it stops the moment the card moves,
+     * even mid-turn: Watchtower trashing the card Blockade gained ends it at once.
+     */
+    class WhileRemains(val card: Tracked) : Lifetime
+
+    /**
+     * No time limit. For an ability that happens once, at a moment still to come (Caravan's start
+     * of next turn, Outpost's extra turn), it lasts until it has happened. Later, abilities for
+     * the rest of the game (Champion) will have it too.
+     */
+    data object Unlimited : Lifetime
+}
+
+/**
+ * What an [Ability] does while it lasts. As the rules describe ongoing abilities, it either
+ * changes how something works ([Modifier]) or it triggers on occurrences ([Triggered]).
+ */
+sealed interface Behavior
+
+/**
+ * Changes how something works while it lasts. Nothing asks a modifier anything: the game reads
+ * the ones in effect wherever that thing is worked out ([Game.modifiers]). A new kind of change
+ * is a new class here, plus the place that reads it.
+ */
+sealed interface Modifier : Behavior
+
+/** Cards cost what [change] says, given the cost so far (Bridge: $1 less). For everyone. See [Game.costOf]. */
+class CostChange(val change: (card: CardDef, cost: Int) -> Int) : Modifier
+
+/** Treasures make what [change] says, given the $ so far (Coppersmith). See [Game.coinValueOf]. */
+class CoinValueChange(val change: (card: CardInstance, value: Int) -> Int) : Modifier
+
+/**
+ * The bonuses the owner gets are what [change] says, given each bonus and its amount so far
+ * (Snowy Village: +Actions become 0). Effects are immediate, so bonuses already given aren't
+ * touched, only later ones. See [Turn.adjustBonus].
+ */
+class BonusChange(val change: (bonus: Bonus, amount: Int) -> Int) : Modifier
+
+/** The owner's Clean-up draws [count] cards instead of 5 (Outpost). */
+class CleanUpDraw(val count: Int) : Modifier
+
+/** Attacks other players play don't affect the owner (Lighthouse). See [Game.isProtectedFromAttacks]. */
+data object AttackProtection : Modifier
+
+/**
+ * Triggers on occurrences. The trigger window asks every ability in effect for a response to
+ * each occurrence, and this decides whether the occurrence sets it off. Its responses must
+ * resolve: "you may" is a question inside what it does (Sailor).
+ */
+sealed interface Triggered : Behavior {
+    /** Whether it ends as it resolves (Caravan's +1 Card next turn), rather than lasting (Monkey). */
+    val once: Boolean
+
+    /**
+     * What [resolver] must do because [occurrence] set off [ability] (the ability with this
+     * behavior), made with [Ability.response]; or null if it didn't. The resolver isn't always
+     * the owner: it's whoever does what the ability says (Corsair's victim trashes their Silver).
+     */
+    fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response?
+}
+
+/**
+ * At the start of the owner's next turn, [effect] happens (Caravan's +1 Card), as a play of its
+ * card in that turn, so bonuses work as usual. Once.
+ */
+class AtStartOfTurn(private val effect: suspend Play.() -> Unit) : Triggered {
+    override val once = true
+
+    override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+        if (occurrence !is Occurrence.TurnStarting || occurrence.player != ability.owner || resolver != ability.owner) return null
+        return ability.response(game) {
+            game.record(GameEvent.LaterAbilityResolved(ability.owner.id, ability.card))
+            ability.resolveAsPlay(game, effect)
+        }
+    }
+}
+
+/**
+ * At the end of the owner's Buy phase (Treasury), [effect] happens as a play of its card again,
+ * with the same handle to it: so if the card has left play since, "this" can't be moved. Once.
+ */
+class AtEndOfBuyPhase(private val effect: suspend Play.() -> Unit) : Triggered {
+    override val once = true
+
+    override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+        if (occurrence !is Occurrence.BuyPhaseEnded || occurrence.player != ability.owner || resolver != ability.owner) return null
+        return ability.response(game) { ability.resolveAsPlay(game, effect) }
+    }
+}
+
+/**
+ * Right after the turn it was set up in, whoever's that was: [taker] takes an extra turn, if
+ * [onlyIf] still holds then (see [Play.takeExtraTurn]). Every after-turn ability in today's cards
+ * is an extra turn. Once.
+ */
+class AfterTurn(private val taker: PlayerState, private val onlyIf: Game.() -> Boolean) : Triggered {
+    override val once = true
+
+    override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+        // The game ends at the end of a turn, and then nothing set up for between turns happens.
+        // Checked every time the window asks, since the game can end during an extra turn.
+        if (occurrence !is Occurrence.TurnEnded || resolver != ability.owner || game.isOver) return null
+        return ability.response(game) { if (game.onlyIf()) game.takeTurn(taker, extra = true) }
+    }
+}
+
+/**
+ * When [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: the owner for
+ * Monkey's +1 Card, the gainer for Blockade's Curse. Whoever does it resolves it, so that's who
+ * the window asks. See [OngoingScope.whenGains].
+ */
+class WhenGains(
+    private val gainer: PlayerState,
+    private val onlyIf: (gained: Tracked) -> Boolean,
+    private val doneBy: PlayerState,
+    private val effect: suspend TriggerScope.(gained: Tracked) -> Unit,
+) : Triggered {
+    override val once = false
+
+    override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+        if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
+        if (!onlyIf(occurrence.gained)) return null
+        return ability.response(game) {
+            game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
+            TriggerScope(game, doneBy, ability).effect(occurrence.gained)
+        }
+    }
+}
+
+/**
+ * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] to that play: Corsair
+ * makes its victim trash it, Merchant gives +$1. [onlyIf] is the trigger condition, so plays it
+ * doesn't pick out don't set the ability off at all. See [OngoingScope.afterPlays].
+ */
+class AfterPlays(
+    private val playedBy: PlayerState,
+    private val onlyIf: Play.() -> Boolean,
+    private val effect: suspend Play.() -> Unit,
+) : Triggered {
+    override val once = false
+
+    override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+        if (occurrence !is Occurrence.CardPlayed || resolver != playedBy) return null
+        val play = occurrence.play
+        if (play.player != playedBy || !play.onlyIf()) return null
+        return ability.response(game) {
+            game.record(GameEvent.OngoingAbilityResolved(playedBy.id, ability.card))
+            play.effect()
+        }
+    }
+}
+
+/**
+ * An ability a play set up, to work for a while or to happen later. See the top of this file.
+ *
+ * It belongs to the game, kept in [Abilities], not to the card: [card] is only where it came
+ * from. [owner] is who set it up ("you" on the card), not necessarily who resolves it.
+ *
+ * **Tied to cards** (2025 rule). A Duration's abilities that outlast the turn are tied to it: if
+ * the play that set them up loses track of it (it left play, or never entered it), they still
+ * work for the rest of that turn, but nothing after it. A throne-room also ties its replays'
+ * abilities to itself ([alsoRequire]). Until then, they keep the Duration, and the throne-room
+ * that played it, in play through Clean-up ([keepsInPlay]).
+ */
+class Ability internal constructor(
+    val owner: PlayerState,
+    /** Its card, as the play that set it up had it: a later play of it can only move it while it's still there. */
+    internal val source: Tracked,
+    val lifetime: Lifetime,
+    /** What it does while it lasts. */
+    internal val does: Behavior,
+    /** The turn it was set up in, the only one a [Lifetime.ThisTurn] ability works in. */
+    private val setUpIn: Turn,
+) {
+    /** The card that set this up. */
+    val card: CardInstance get() = source.card
+
+    /** Cards that must stay where they were for this to go on after the current turn. */
+    private val tiedTo = mutableListOf<Tracked>()
+
+    /** Cards this keeps in play through Clean-up while it has a turn still to come. */
+    private val keeps = mutableListOf<Tracked>()
+
+    /** See [keeps]. Read-only from outside: a `List` can't be changed through it. */
+    internal val keepsInPlay: List<Tracked> get() = keeps
+
+    init {
+        // `is` checks the type, and inside the `if` Kotlin knows lifetime is a WhileRemains, so
+        // `.card` needs no cast. This is called a smart cast.
+        if (lifetime is Lifetime.WhileRemains) tiedTo += lifetime.card
+    }
+
+    /** Ties this to [handle]'s card as well: once that's lost track of, this ends with the turn. */
+    fun alsoRequire(handle: Tracked) {
+        tiedTo += handle
+    }
+
+    /** Keeps [handle]'s card in play through Clean-up while this has a turn still to come. */
+    internal fun keepInPlay(handle: Tracked) {
+        keeps += handle
+    }
+
+    /**
+     * Whether it works right now. A this-turn ability only works in the turn it was set up in,
+     * and one lasting while a card remains stops the moment that card (or its Duration) is lost
+     * track of. The others work until they're ended, so one whose Duration was lost track of
+     * still works for the rest of the turn.
+     */
+    internal fun isInEffect(game: Game): Boolean = when (lifetime) {
+        Lifetime.ThisTurn -> game.currentTurn === setUpIn
+        is Lifetime.WhileRemains -> tiedTo.all(game::isTrackable)
+        Lifetime.UntilNextTurn, Lifetime.Unlimited -> true
+    }
+
+    /** Whether it goes on after this turn: it isn't for this turn only, and nothing it's tied to has been lost track of. */
+    internal fun outlastsThisTurn(game: Game): Boolean = lifetime != Lifetime.ThisTurn && tiedTo.all(game::isTrackable)
+
+    /**
+     * Whether resolving it before or after a copy's makes no difference: it goes on after
+     * resolving, or it keeps nothing in play. A Duration's own later ability does keep it there,
+     * so which of two resolves first decides which card stays (two Outposts).
+     */
+    internal val orderCantMatter: Boolean get() = (does as? Triggered)?.once != true || keeps.isEmpty()
+
+    /** What [resolver] must do because [occurrence] set this off, or null if it didn't (or this isn't [Triggered]). */
+    internal fun responseTo(occurrence: Occurrence, resolver: PlayerState, game: Game): Response? =
+        (does as? Triggered)?.responseTo(this, occurrence, resolver, game)
+
+    /**
+     * A response that does [resolve] for this ability, ending it first if it happens once. Ending
+     * it first means nothing it sets off can set it off again.
+     */
+    internal fun response(game: Game, resolve: suspend () -> Unit) = Response(card, mandatory = true, ability = this) {
+        if ((does as? Triggered)?.once == true) game.abilities.remove(this)
+        resolve()
+    }
+
+    /** Runs [effect] as a play of this ability's card, in its owner's turn. */
+    internal suspend fun resolveAsPlay(game: Game, effect: suspend Play.() -> Unit) {
+        val turn = game.currentTurn?.takeIf { it.player == owner } ?: error("$card's ability resolved outside $owner's turn")
+        // A value of a function type with a receiver is called like an extension function.
+        Play(turn, card, source).effect()
+    }
+}
+
+/**
+ * Every ability set up and not yet ended, whoever set it up: the one place they're kept, and the
+ * only code that changes the list. Plays add to it ([Play.atStartOfNextTurn], [Play.untilNextTurn]
+ * and the rest); turns end what they should ([endAtStartOfTurn], [endOfTurn]); the game reads
+ * modifiers through [Game.modifiers], and the trigger window asks the triggered ones.
+ *
+ * Like everything else, it holds no reference to the game, so what needs to know where cards are
+ * is handed it.
+ */
+class Abilities internal constructor() {
+    private val all = mutableListOf<Ability>()
+
+    internal fun add(ability: Ability) {
+        all += ability
+    }
+
+    /** Ends [ability] now: it happened once, or ended itself ("once this turn": Sailor). */
+    internal fun remove(ability: Ability) {
+        all.remove(ability)
+    }
+
+    /** Every ability working right now, oldest first. */
+    internal fun inEffect(game: Game): List<Ability> = all.filter { it.isInEffect(game) }
+
+    /** Whether there are none at all, working or not. */
+    internal fun isEmpty(): Boolean = all.isEmpty()
+
+    /** At the very start of [player]'s turn, before anything else: what they set up until then ends. */
+    internal fun endAtStartOfTurn(player: PlayerState) {
+        all.removeAll { it.owner == player && it.lifetime == Lifetime.UntilNextTurn }
+    }
+
+    /**
+     * At the very end of a turn: what was for this turn ends, and so does whatever was tied to a
+     * card that's been lost track of. Everyone's, not just the turn player's.
+     */
+    internal fun endOfTurn(game: Game) {
+        all.removeAll { !it.outlastsThisTurn(game) }
+    }
+
+    /**
+     * The cards in [player]'s play area that stay there through Clean-up: those that abilities with
+     * a turn still to come keep there (Durations, and throne-rooms that played them). Only while
+     * the card is still where it was when it was played: one that left play and came back is a
+     * new play, and isn't kept by the old one's abilities.
+     */
+    internal fun keptInPlay(game: Game, player: PlayerState): Set<CardInstance> =
+        all.filter { it.outlastsThisTurn(game) }
+            .flatMap { it.keepsInPlay }
+            .filter { game.isTrackable(it) && it.zone === player.inPlay }
+            .mapTo(HashSet()) { it.card }
+}
+
+/**
+ * The [T] modifiers in effect right now, oldest first; only [owner]'s, if given.
+ *
+ * Kotlin forgets type arguments when the program runs, so an ordinary function couldn't check
+ * `as? T`. An `inline` function is copied into each call site, where T is known, and `reified`
+ * says to use it there: `modifiers<CostChange>()` checks for CostChange.
+ */
+internal inline fun <reified T : Modifier> Game.modifiers(owner: PlayerState? = null): List<T> =
+    abilities.inEffect(this).filter { owner == null || it.owner == owner }.mapNotNull { it.does as? T }
+
+/** Whether an ability makes [player] unaffected by other players' Attacks right now (Lighthouse). */
+internal fun Game.isProtectedFromAttacks(player: PlayerState): Boolean = modifiers<AttackProtection>(player).isNotEmpty()
+
+/**
+ * What one play of a Duration set up that's tied to it: its own abilities, not those of cards it
+ * played in turn. A throne-room looks at these to know whether to stay in play, and ties its
+ * replays' abilities to itself (see [Play.playAsThroneRoom]).
+ */
+class PlayOutcome internal constructor(val laterAbilities: List<Ability>)

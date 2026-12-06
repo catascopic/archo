@@ -180,6 +180,11 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   Duration. Throne Room + Sailor plays two, but not one twice: the first play moves it, so the
   second has lost track (and isn't offered). If Sailor's later ability is stopped, playing a
   gained Duration still works that turn. *Sailor.*
+- **"On this turn and your next turn" (Bridge Troll's cost change) isn't "until your next
+  turn"**: it doesn't apply on other players' turns in between. It's a this-turn change now,
+  and another set up by the later ability, so if the play loses track of the card, only this
+  turn's happens. A this-turn change ends with its turn even if nothing runs Clean-up.
+  *Bridge Troll.* (with a stand-in, since there's no −$1 token yet)
 - **Several start-of-turn abilities: the player picks the order**, except when they're all from one
   card (Throne Room + Caravan), where it can't matter.
 - **Treasury checks the Buy phase only** (2022 wording): a Victory card gained in the Action
@@ -275,7 +280,8 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   if they trigger then.
 - **Prince** sets the card aside and plays it each turn.
 - **Outpost played on another player's turn** gives the extra turn after theirs, and *that*
-  turn's Clean-up draws 3. Today `drawInCleanUp` changes the Clean-up of the turn it's played in.
+  turn's Clean-up draws 3. Today its `drawInCleanUp` lasts only the turn it's played in, and
+  changes only its owner's Clean-up.
 
 ### Extra turns
 - **The tie-breaker doesn't count extra turns.** `TurnStarted.extra` records them; there's no
@@ -286,8 +292,9 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 ### Costs and values
 - **Costs are clamped to $0 once, after all changes apply.** Revisit if anything raises a cost
   after a reduction.
-- **Changes that outlast a turn** (Highway while in play, Envious until your next turn) need a
-  modifier registry with lifetimes; today's only last the turn.
+- **Changes that come from where a card is, not from a play** (first-edition Highway while in
+  play) aren't in the ability registry, so they need a second source of modifiers. Changes a
+  play sets up can already last any lifetime (`untilNextTurn { changeCosts { … } }`).
 - **A card whose cost changes after it's gained** (Fisherman, Destrier) still triggers by its
   cost at the time of the gain.
 

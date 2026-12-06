@@ -15,8 +15,8 @@ import dominion.game.Purpose
 import dominion.game.Response
 
 // Seaside (2nd edition, 2022): the Duration set. A Duration's abilities for later are set up with
-// atStartOfNextTurn, takeExtraTurn or untilNextTurn { }; the engine keeps the card in play until
-// they've happened or ended.
+// atStartOfNextTurn, takeExtraTurn, untilNextTurn { } or whileRemains { }; the engine keeps the
+// card in play until they've happened or ended.
 //
 //
 // Then the eight cards the 2nd edition removed, in their last printed versions.
@@ -241,7 +241,7 @@ object NativeVillage : CardDef("Native Village", 2), Action {
  */
 object Outpost : CardDef("Outpost", 5, CardType.DURATION), Action {
     override suspend fun Play.effect() {
-        drawInCleanUp(3)
+        thisTurn { drawInCleanUp(3) }
         takeExtraTurn(player) { turnsInARow(player) < 2 } // but not a third turn in a row
     }
 }

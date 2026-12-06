@@ -16,7 +16,8 @@ import dominion.game.ThenGain
 // The kingdom cards of Dominion (2nd edition), plus Feast from the 1st edition.
 //
 // Inside `effect()`, `this` is the Play, so `plusCards(3)`, `gain(Silver)` and `attack { … }`
-// are all methods of the Play (see game/Scopes.kt).
+// are all methods of the Play (see game/Play.kt, and game/PlayerScope.kt for the ones it
+// shares with every player's scope).
 //
 // Two conventions keep these cards open to modification by other cards:
 //  - Bold bonuses ("+2 Cards", "+1 Action", "+$2") use plusCards/plusActions/plusBuys/plusCoins.
