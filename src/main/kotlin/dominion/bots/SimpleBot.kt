@@ -14,6 +14,7 @@ import dominion.cards.RoyalSeal
 import dominion.cards.SnowyVillage
 import dominion.cards.ThroneRoom
 import dominion.cards.TreasureMap
+import dominion.cards.Tunnel
 import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.CardInstance
@@ -242,13 +243,15 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
      *  - the gained card's own ability ("when you gain this": Border Village) always;
      *  - a Watchtower for a gained card it will want to trash (a Curse), or one worth drawing
      *    next turn (Gold, an Action). Its next question, "trash it?", asks [isJunk] again;
-     *  - Royal Seal only for a card worth drawing next turn, since it can't trash.
+     *  - Royal Seal only for a card worth drawing next turn, since it can't trash;
+     *  - Tunnel always: a free Gold. It needs its own rule because when it's discarded along with
+     *    other cards (Militia), the choice is about all of them, so there's no single [subject].
      * The engine stops offering a response that could no longer move the card, so these need
      * no once-only rule.
      */
     private fun wantsToRespond(game: Game, player: PlayerState, source: CardInstance, subject: CardInstance?): Boolean {
         if (source.def is AttackReaction) return source !in revealedSinceLastPlay(game, player)
-        if (source == subject) return true
+        if (source == subject || source.def == Tunnel) return true
         val gained = subject ?: return false
         val worthTopDecking = game.zoneOf(gained) != player.hand &&
             ((gained.def is Treasure && gained.def != Copper) || gained.def is Action) &&

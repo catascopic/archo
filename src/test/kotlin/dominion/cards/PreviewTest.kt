@@ -2,6 +2,7 @@ package dominion.cards
 
 import dominion.bots.SimpleBot
 import dominion.card.CardDef
+import dominion.card.CardType
 import dominion.card.Treasure
 import dominion.cli.EventFormatter
 import dominion.game.Game
@@ -22,7 +23,7 @@ import kotlin.test.assertTrue
 /** Preview cards from later expansions. Alice plays them on her turn, as in [BaseSetTest]. */
 class PreviewTest : CardTest(
     players = 2,
-    kingdom = listOf(Watchtower, Workshop, Artisan, Replace, Witch, Ironworks, BorderVillage, RoyalSeal, Smithy),
+    kingdom = listOf(Watchtower, Workshop, Artisan, Replace, Witch, Ironworks, BorderVillage, RoyalSeal, Smithy, Tunnel),
 ) {
 
     @Test
@@ -271,6 +272,69 @@ class PreviewTest : CardTest(
         val log = EventFormatter(game)
         assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice puts Distant Lands on the Tavern mat" })
     }
+
+    // ---- Tunnel: a when-discard ability ----
+
+    @Test
+    fun `Tunnel is a Victory-Reaction worth 2 VP, with a Victory card's pile`() {
+        assertEquals(listOf(CardType.VICTORY, CardType.REACTION), Tunnel.types.toList())
+        game.put(alice.hand, Tunnel)
+        assertEquals(2, game.score(alice))
+        assertEquals(8, game.supply.pileNamed(Tunnel.name)!!.size, "8 with 2 players")
+    }
+
+    @Test
+    fun `discarding Tunnel, you may reveal it to gain a Gold`() {
+        game.put(alice.deck, Copper) // for Cellar to draw, so it doesn't shuffle the Tunnel back
+        game.put(alice.hand, Tunnel)
+        alice.script.pick(Tunnel) // Cellar: discard it
+        alice.script.pick(Tunnel) // reveal it
+        play(Cellar)
+        assertEquals(listOf<CardDef>(Tunnel, Gold), alice.discard.defs())
+        assertEquals(listOf<CardDef>(Copper), alice.hand.defs(), "then Cellar draws")
+        val revealed = game.events.filterIsInstance<GameEvent.Revealed>().single()
+        assertEquals(listOf<CardDef>(Tunnel), revealed.cards.defs())
+    }
+
+    @Test
+    fun `revealing Tunnel is optional`() {
+        game.put(alice.deck, Copper)
+        game.put(alice.hand, Tunnel)
+        alice.script.pick(Tunnel)
+        alice.script.pickNothing() // don't reveal it
+        play(Cellar)
+        assertEquals(listOf<CardDef>(Tunnel), alice.discard.defs())
+    }
+
+    @Test
+    fun `each Tunnel discarded at once can gain a Gold`() {
+        game.put(alice.deck, Copper, Copper)
+        game.put(alice.hand, Tunnel, Tunnel)
+        alice.script.pick(Tunnel, Tunnel) // Cellar: discard both
+        alice.script.pick(Tunnel) // reveal one...
+        alice.script.pick(Tunnel) // ...then the other
+        play(Cellar)
+        assertEquals(listOf<CardDef>(Tunnel, Tunnel, Gold, Gold), alice.discard.defs())
+    }
+
+    @Test
+    fun `Tunnel works on another player's turn, discarded from cards an Attack revealed`() {
+        game.put(bob.deck, Copper, Tunnel)
+        // Bandit: no Treasure to trash but Copper, so Bob just discards both. Then:
+        bob.script.pick(Tunnel) // reveal it for a Gold
+        play(Bandit)
+        assertEquals(listOf<CardDef>(Copper, Gold, Tunnel), bob.discard.defs().sortedBy { it.name })
+        assertEquals(Gold, bob.discard.top?.def, "gained after both were discarded")
+    }
+
+    @Test
+    fun `revealing Tunnel for Bureaucrat isn't discarding it, so it gains nothing`() {
+        game.put(bob.hand, Tunnel)
+        bob.script.pick(Tunnel) // the Victory card to put onto his deck
+        play(Bureaucrat)
+        assertEquals(listOf<CardDef>(Tunnel), bob.deck.defs())
+        assertTrue(bob.discard.isEmpty(), "no Gold")
+    }
 }
 
 class PreviewBotGameTest {
@@ -319,6 +383,21 @@ class PreviewBotGameTest {
         assertEquals(Gold, bot.deck.top?.def)
         scope.gain(Province)
         assertEquals(Province, bot.discard.top?.def)
+    }
+
+    @Test
+    fun `the bot reveals Tunnel for a Gold, even when it's discarded along with other cards`() = runBlocking {
+        val game = Game(
+            listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())),
+            kingdom = listOf(Tunnel), Random(0), startingDeck = emptyList(),
+        )
+        val bot = game.players[0]
+        game.put(bot.hand, Tunnel, Copper, Copper, Copper, Copper)
+
+        PlayerScope(game, bot).discardDownTo(3) // as for Militia: the Tunnel and a Copper, at once
+
+        assertTrue(Tunnel in bot.discard.defs())
+        assertEquals(Gold, bot.discard.top?.def)
     }
 
     @Test

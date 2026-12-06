@@ -63,7 +63,9 @@ Treasure Map, Lookout). Some first-edition Seaside choices are matched by their 
 Native Village's is: Embargo always goes on the Curse pile, Pirate Ship raids until the mat
 has 3 tokens, Pearl Diver moves only an Action or a non-Copper Treasure to the top, and Navigator
 never discards (option 0 by default). SimpleBuyRules never buys cards under $3, so it never buys
-Embargo or Pearl Diver at all. Lookout is the forced-trash problem: with no junk among the 3 cards it
+Embargo or Pearl Diver at all. Neither buy rule buys a kingdom Victory card that isn't an Action
+(Gardens, Duke, Farm, Tunnel), so the bots only use Tunnel's Gold if they're handed one
+(Masquerade). Lookout is the forced-trash problem: with no junk among the 3 cards it
 looks at, the bot trashes the cheapest, and in one test game both bots trashed their decks down
 to a few cards and the game never ended.
 A safety net for decks like that: both buy rules want Copper (at the lowest priority) while the

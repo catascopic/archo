@@ -101,8 +101,8 @@ Each has a test; the test name is given where it isn't obvious.
 
 ### Trashing and discarding
 *Rules: Basic timing rules: When-trash abilities, When-discard abilities; Clean-up phase.*
-(`WhenTrashAndDiscardTest`, with stand-ins for Fortress, Market Square, Tunnel and Alchemist,
-since none of our cards has these abilities yet)
+(`WhenTrashAndDiscardTest`, with Tunnel and stand-ins for Fortress, Market Square and Alchemist,
+since none of our other cards has these abilities yet; Tunnel's own cases in `PreviewTest`)
 
 - **Several cards trashed or discarded by one effect move at once** (Chapel, Sentry, Steward,
   Trading Post; Militia since 2022, Cellar), and only then do their when-trash or when-discard
@@ -119,7 +119,12 @@ since none of our cards has these abilities yet)
   *Fortress; Market Square.*
 - **Clean-up discards cards in play one at a time**, each with its own window, and then the hand
   all at once. Tunnel ("other than during Clean-up") isn't set off then. *Clean-up phase.*
-- **Gaining a card to your discard pile isn't discarding it.**
+- **Gaining a card to your discard pile isn't discarding it.** *When you discard this.*
+- **Tunnel can only be discarded because something else says so**, so it's usually on another
+  player's turn, and from wherever that discards it: the hand (Militia), the deck (Sea Hag), or
+  cards an Attack revealed (Bandit). **Each Tunnel discarded at once may gain a Gold**, and
+  revealing it is optional. **Revealing it for some other reason gains nothing** (Bureaucrat).
+  *Tunnel; When you discard this.* (`PreviewTest`)
 
 ### Playing a card while leaving it
 *Rules: Common effects: Play a card while leaving it; Band of Misfits.* (`BandOfMisfitsTest`)

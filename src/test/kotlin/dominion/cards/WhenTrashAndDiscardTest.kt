@@ -8,7 +8,6 @@ import dominion.game.CardTest
 import dominion.game.GameEvent
 import dominion.game.MoveReason
 import dominion.game.Occurrence
-import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Response
@@ -23,13 +22,14 @@ import kotlin.test.assertTrue
 
 /**
  * When-trash and when-discard abilities, and the one route each for trashing and discarding.
- * None of our cards has such an ability yet, so these tests use stand-ins (below), each like a
- * real card. They check that every way of trashing or discarding sets those abilities off, and
- * that cards trashed or discarded by one effect all move before any ability resolves.
+ * Tunnel (a preview card) is the only one of our cards with such an ability so far, so these
+ * tests also use stand-ins (below), each like a real card. They check that every way of trashing
+ * or discarding sets those abilities off, and that cards trashed or discarded by one effect all
+ * move before any ability resolves. Tunnel's own tests are in [PreviewTest].
  *
  * Rules: Basic timing rules: When-trash abilities, When-discard abilities; Clean-up phase.
  */
-class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Burrow)) {
+class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Tunnel)) {
 
     // ---- Trashing ----
 
@@ -97,27 +97,27 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Bur
 
     @Test
     fun `discarding down to 3 discards at once, so a Watchtower discarded with a Tunnel is gone before its Gold`() {
-        game.put(bob.hand, Burrow, Watchtower, Copper, Copper, Copper)
-        bob.script.pick(Burrow, Watchtower) // Militia: discard these two
-        bob.script.pick(Burrow) // reveal it for a Gold; Watchtower is no longer in hand to react to that
+        game.put(bob.hand, Tunnel, Watchtower, Copper, Copper, Copper)
+        bob.script.pick(Tunnel, Watchtower) // Militia: discard these two
+        bob.script.pick(Tunnel) // reveal it for a Gold; Watchtower is no longer in hand to react to that
         play(Militia)
 
-        assertEquals(listOf<CardDef>(Burrow, Watchtower, Gold), bob.discard.defs())
+        assertEquals(listOf<CardDef>(Tunnel, Watchtower, Gold), bob.discard.defs())
     }
 
     @Test
     fun `discarding from the deck sets off when-discard abilities`() {
-        game.put(bob.deck, Burrow)
-        bob.script.pick(Burrow) // Sea Hag discarded it: reveal it for a Gold
+        game.put(bob.deck, Tunnel)
+        bob.script.pick(Tunnel) // Sea Hag discarded it: reveal it for a Gold
         play(SeaHag)
 
-        assertEquals(listOf<CardDef>(Burrow, Gold), bob.discard.defs())
+        assertEquals(listOf<CardDef>(Tunnel, Gold), bob.discard.defs())
         assertEquals(listOf<CardDef>(Curse), bob.deck.defs(), "then the Curse")
     }
 
     @Test
     fun `Clean-up discards cards in play one at a time, then the hand at once`() {
-        game.put(alice.hand, Burrow) // "other than during Clean-up", so it isn't offered
+        game.put(alice.hand, Tunnel) // "other than during Clean-up", so it isn't offered
         play(Pigeon)
         game.put(alice.inPlay, Copper)
         alice.script.pick(Pigeon) // put it onto the deck as it's discarded from play
@@ -127,7 +127,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Bur
             .filter { it.reason == MoveReason.DISCARD || it.to === alice.deck }
             .map { "${it.card.def} to ${it.to.name}" }
         assertEquals(
-            listOf("Pigeon to discard pile", "Pigeon to deck", "Copper to discard pile", "Burrow to discard pile"),
+            listOf("Pigeon to discard pile", "Pigeon to deck", "Copper to discard pile", "Tunnel to discard pile"),
             moves,
             "Pigeon's ability resolved before the Copper was discarded",
         )
@@ -136,8 +136,8 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Bur
 
     @Test
     fun `gaining a card to the discard pile isn't discarding it`() {
-        runBlocking { turn.gain(Burrow) } // nothing to ask: Burrow isn't set off
-        assertEquals(listOf<CardDef>(Burrow), alice.discard.defs())
+        runBlocking { turn.gain(Tunnel) } // nothing to ask: Tunnel isn't set off
+        assertEquals(listOf<CardDef>(Tunnel), alice.discard.defs())
     }
 
     @Test
@@ -178,18 +178,6 @@ private object Marketplace : CardDef("Marketplace", 3), Action, Trigger {
     override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: CardInstance): Response? {
         if (card !in hand || occurrence.from.owner != player.id) return null
         return Response(card, oncePerOccurrence = false) { if (discard(card)) gain(Gold) }
-    }
-}
-
-/** Like Tunnel (Hinterlands): when you discard this other than during Clean-up, you may reveal it to gain a Gold. */
-private object Burrow : CardDef("Burrow", 3), Trigger {
-    override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: CardInstance): Response? {
-        if (occurrence.discarded.card != card || occurrence.discarder != player) return null
-        if (game.currentTurn?.phase == Phase.CLEAN_UP) return null
-        return Response(card) {
-            reveal(card)
-            gain(Gold)
-        }
     }
 }
 
