@@ -5,6 +5,7 @@ import dominion.bots.SimpleBot
 import dominion.card.CardDef
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.CURRENT_KINGDOM_CARDS
+import dominion.cards.EXPANSIONS
 import dominion.cards.PREVIEW
 import dominion.cards.PROSPERITY
 import dominion.cli.ConsoleDecider
@@ -12,6 +13,7 @@ import dominion.cli.EventFormatter
 import dominion.cli.QuitGame
 import dominion.cli.buildKingdom
 import dominion.cli.parseCardNames
+import dominion.cli.parseExpansions
 import dominion.cli.collapseRepeats
 import dominion.cli.grouped
 import dominion.game.Decider
@@ -29,6 +31,7 @@ Usage:
   dominion demo                     watch two bots play (takes --cards, --seed and --bot too)
   dominion demo --bot big simple    Alice is Big Money, Bob is simple (the default for demo)
   dominion --preview                random cards can also be preview cards, and Prosperity's
+  dominion -x BaseSet Intrigue      random cards only from these expansions (see below)
 
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
 Random cards come from Base Set, Intrigue and Seaside. The 1st-edition cards (Base set's six,
@@ -38,6 +41,9 @@ Border Village, Band of Misfits, Tunnel) and the Prosperity cards so far (Anvil,
 Clerk, Quarry, Tiara, Worker's Village, Charlatan, City, Crystal Ball, Magnate, Mint, Rabble,
 Vault, Grand Market, Bank, Expand, Forge, King's Court, Peddler) are used if you name them, or
 at random with --preview.
+
+--expansions (or -x) takes any of BaseSet, Intrigue, Seaside, Prosperity and Preview, and random
+cards come only from the ones named. Without it, they come from Base Set, Intrigue and Seaside.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
       simple buys money and a mix of Actions, with villages to play them."""
@@ -91,6 +97,7 @@ private fun parseArgs(args: Array<String>): Options {
 	var seed: Int? = null
 	val cardWords = mutableListOf<String>()
 	val bots = mutableListOf<BotKind>()
+	val expansionWords = mutableListOf<String>()
 	var preview = false
 	var i = 0
 	while (i < args.size) {
@@ -98,6 +105,12 @@ private fun parseArgs(args: Array<String>): Options {
 			"demo" -> demo = true
 			"--help", "-h" -> help = true
 			"--preview" -> preview = true
+			// Like --cards, but the names stop at the next option, which starts with "-".
+			"--expansions", "-x" -> {
+				val before = expansionWords.size
+				while (i + 1 < args.size && !args[i + 1].startsWith("-")) expansionWords += args[++i]
+				if (expansionWords.size == before) throw IllegalArgumentException("--expansions needs names: BaseSet, Intrigue, Seaside, Prosperity or Preview.")
+			}
 			"--seed" -> seed = args.getOrNull(++i)?.toIntOrNull() ?: throw IllegalArgumentException("--seed needs a number.")
 			// Everything up to the next --option is card names: PowerShell splits `witch,moat` into two arguments.
 			"--cards" -> while (i + 1 < args.size && !args[i + 1].startsWith("--")) cardWords += args[++i]
@@ -111,7 +124,10 @@ private fun parseArgs(args: Array<String>): Options {
 		i += 1
 	}
 	val cards = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
-	val pool = if (preview) CURRENT_KINGDOM_CARDS + PREVIEW + PROSPERITY else CURRENT_KINGDOM_CARDS
+	// Without --expansions, random cards come from the expansions in print (the default: all of them).
+	val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS
+		else parseExpansions(expansionWords.joinToString(" "), EXPANSIONS)
+	val pool = if (preview) (base + PREVIEW + PROSPERITY).distinct() else base
 	return Options(demo, help, seed, cards, bots, pool)
 }
 

@@ -1,7 +1,12 @@
 package dominion.cli
 
 import dominion.cards.ALL_KINGDOM_CARDS
+import dominion.cards.BASE_SET
 import dominion.cards.CURRENT_KINGDOM_CARDS
+import dominion.cards.EXPANSIONS
+import dominion.cards.INTRIGUE
+import dominion.cards.PREVIEW
+import dominion.cards.PROSPERITY
 import dominion.cards.CouncilRoom
 import dominion.cards.Feast
 import dominion.cards.Mine
@@ -18,6 +23,38 @@ import kotlin.test.assertTrue
 
 class KingdomTest {
 	private fun parse(text: String) = parseCardNames(text, ALL_KINGDOM_CARDS)
+
+	@Test
+	fun `expansion names give their cards, in any case and with spaces`() {
+		assertEquals(BASE_SET + INTRIGUE, parseExpansions("BaseSet Intrigue", EXPANSIONS))
+		assertEquals(BASE_SET, parseExpansions("base set", EXPANSIONS))
+		assertEquals(INTRIGUE, parseExpansions("INTRIGUE", EXPANSIONS))
+	}
+
+	@Test
+	fun `an expansion named twice gives its cards once`() {
+		assertEquals(INTRIGUE, parseExpansions("intrigue, Intri", EXPANSIONS))
+	}
+
+	@Test
+	fun `unknown and ambiguous expansion names are explained`() {
+		assertContains(assertFailsWith<IllegalArgumentException> { parseExpansions("dark ages", EXPANSIONS) }.message!!, "No expansion called \"dark\"")
+		val ambiguous = assertFailsWith<IllegalArgumentException> { parseExpansions("p", EXPANSIONS) }.message!!
+		assertContains(ambiguous, "Prosperity")
+		assertContains(ambiguous, "Preview")
+	}
+
+	@Test
+	fun `a kingdom from one expansion uses only its cards`() {
+		val kingdom = buildKingdom(emptyList(), parseExpansions("Intrigue", EXPANSIONS), Random(3))
+		assertEquals(10, kingdom.size)
+		assertTrue(kingdom.all { it in INTRIGUE })
+	}
+
+	@Test
+	fun `Prosperity and Preview are only named, never in the default pool`() {
+		assertTrue((PROSPERITY + PREVIEW).none { it in CURRENT_KINGDOM_CARDS })
+	}
 
 	@Test
 	fun `names with commas, any case`() {

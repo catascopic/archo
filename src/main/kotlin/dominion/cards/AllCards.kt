@@ -24,3 +24,15 @@ val CURRENT_KINGDOM_CARDS: List<CardDef> = buildList {
 	addAll(INTRIGUE)
 	addAll(SEASIDE)
 }
+
+/**
+ * The expansions `--expansions` can name, each with the cards it puts into random kingdoms. The
+ * 1st-edition cards aren't listed: they're only used when named.
+ */
+val EXPANSIONS: Map<String, List<CardDef>> = mapOf(
+	"BaseSet" to BASE_SET,
+	"Intrigue" to INTRIGUE,
+	"Seaside" to SEASIDE,
+	"Prosperity" to PROSPERITY,
+	"Preview" to PREVIEW,
+)

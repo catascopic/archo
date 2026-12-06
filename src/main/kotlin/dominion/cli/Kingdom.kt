@@ -52,3 +52,39 @@ fun buildKingdom(chosen: List<CardDef>, pool: List<CardDef>, random: Random, siz
 	val fill = if (missing <= 0) emptyList() else (pool - chosen.toSet()).shuffled(random).take(missing)
 	return (chosen + fill).sortedWith(compareBy({ it.printedCost }, { it.name }))
 }
+
+/**
+ * Reads expansion names typed by a person ("BaseSet Intrigue", or "base, intrigue") and returns
+ * the cards of those expansions, each card once. Names match like card names: case and spaces
+ * don't matter, and a unique start is enough.
+ *
+ * @throws IllegalArgumentException for a name that matches no expansion, or more than one.
+ */
+fun parseExpansions(text: String, expansions: Map<String, List<CardDef>>): List<CardDef> {
+	val words = text.split(',', ' ', '\t').filter { it.isNotBlank() }
+	val names = mutableListOf<String>()
+	var i = 0
+	while (i < words.size) {
+		// The longest run of words that spells a full name exactly ("base set"), if any...
+		val exact = (words.size downTo i + 1).firstNotNullOfOrNull { end ->
+			val spelled = squash(words.subList(i, end).joinToString(""))
+			expansions.keys.firstOrNull { squash(it) == spelled }?.let { it to end }
+		}
+		if (exact != null) {
+			names += exact.first
+			i = exact.second
+			continue
+		}
+		// ...otherwise the one name that starts with this word.
+		val word = words[i]
+		val wanted = squash(word)
+		val matches = expansions.keys.filter { squash(it).startsWith(wanted) }
+		names += when (matches.size) {
+			1 -> matches.single()
+			0 -> throw IllegalArgumentException("No expansion called \"$word\". Choose from ${expansions.keys.joinToString()}.")
+			else -> throw IllegalArgumentException("\"$word\" could be ${matches.joinToString(" or ")}.")
+		}
+		i += 1
+	}
+	return names.distinct().flatMap { expansions.getValue(it) }.distinct()
+}

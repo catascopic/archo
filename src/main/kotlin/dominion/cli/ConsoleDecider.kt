@@ -278,6 +278,7 @@ class ConsoleDecider(
 		line("Deck: ${player.deck.size} cards | Discard pile: ${player.discard.size} cards" +
 			(player.discard.top?.let { " (${it.def} on top)" } ?: ""))
 		line("Score: " + game.players.joinToString { "${if (it == player) "You" else it.name} ${game.score(it)}" })
+		line("Hand: ${grouped(game, player.hand).ifEmpty { "(empty)" }}")
 		line("Your cards: ${grouped(game, game.cardsOf(player))}")
 		for (each in game.players) {
 			val whose = if (each == player) "Your" else "${each.name}'s"
@@ -320,7 +321,7 @@ class ConsoleDecider(
 		line("  done     when playing Treasures: stop, keeping the rest in hand")
 		line("  cards    what each card in this game does")
 		line("  supply   how many of each card are left")
-		line("  status   your deck, discard pile, cards and the score")
+		line("  status   your hand, deck, discard pile, cards and the score")
 		line("  quit     leave the game")
 	}
 }

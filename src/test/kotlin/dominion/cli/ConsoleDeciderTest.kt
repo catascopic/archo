@@ -122,6 +122,13 @@ class ConsoleDeciderTest {
 	}
 
 	@Test
+	fun `status lists the hand`() {
+		game.put(alice.hand, Estate, Copper)
+		choose(console("status", "1"), handChoice())
+		assertContains(output, "Hand: Copper, Estate")
+	}
+
+	@Test
 	fun `buying shows costs and pile sizes`() {
 		val supplyTops = game.supply.topCards
 		choose(console("smithy"), CardChoice("Buy a card", Purpose.BUY, supplyTops, 0, 1))
