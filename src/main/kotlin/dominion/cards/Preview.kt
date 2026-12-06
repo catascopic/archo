@@ -156,4 +156,18 @@ object Haven : CardDef("Haven", 2, CardType.DURATION), Action {
 }
 
 /** Cards from later expansions, one at a time. */
-val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, Watchtower, BorderVillage, RoyalSeal, BandOfMisfits, Caravan, Haven)
+/**
+ * Seaside's extra turn. It sets up two abilities. Clean-up this turn draws 3 cards instead of 5,
+ * which always happens. Then an extra turn after this one, which doesn't happen if it would be a
+ * third turn in a row (two Outposts, or one played on an extra turn; that limit is the card's
+ * own, not a game rule), if the game has ended, or if Outpost has left play (2025 rule). Outpost stays in play until the extra turn's Clean-up;
+ * one that gave no extra turn stays until the next Clean-up, usually the next player's.
+ */
+object Outpost : CardDef("Outpost", 5, CardType.DURATION), Action {
+    override suspend fun Play.effect() {
+        drawInCleanUp(3)
+        takeExtraTurn(player) { turnsInARow(player) < 2 } // but not a third turn in a row
+    }
+}
+
+val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, Watchtower, BorderVillage, RoyalSeal, BandOfMisfits, Caravan, Haven, Outpost)

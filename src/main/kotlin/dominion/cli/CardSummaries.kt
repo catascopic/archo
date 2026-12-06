@@ -85,6 +85,7 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
     SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
     Caravan to "+1 Card, +1 Action. At the start of your next turn, +1 Card. (Duration: stays in play until then.)",
     Haven to "+1 Card, +1 Action. Set aside a card from your hand face down; at the start of your next turn, put it into your hand.",
+    Outpost to "Draw only 3 cards in this turn's Clean-up, then take an extra turn after this one (but not a third turn in a row).",
     BandOfMisfits to "Play an Action card from the Supply that costs less than this, without taking it (not a Command or Duration).",
 )
 

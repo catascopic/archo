@@ -70,8 +70,8 @@ Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_C
 
 ## Trigger windows
 
-`Game.respondTo` (game/Triggers.kt) handles two occurrences: an Attack being played and a card
-being gained. Next uses: when-trash, when-discard, start of turn, when-buy. Each is a new
+`Game.respondTo` (game/Triggers.kt) handles four occurrences: an Attack being played, a card
+being gained, a turn starting and a turn ending. Next uses: when-trash, when-discard, when-buy. Each is a new
 `Occurrence` case plus an `on…` method on `Trigger`, and the compiler will point at the `when`s
 that need to handle it.
 
@@ -100,8 +100,9 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   later Projects, Landmarks, States and so on. These aren't cards in a zone, so the window will
   need a list of registered triggers to ask as well (the turn's, the game's). Started:
   `Game.laterAbilities` holds what Durations set up for the start of their owner's next turn,
-  and the window asks it at `Occurrence.TurnStarting`. `LaterAbility` will need a field for
-  *when* once "the next time…" Durations arrive.
+  and the window asks it at `Occurrence.TurnStarting`. `LaterAbility` is a sealed class whose
+  subclasses say *when*: `StartOfTurnAbility` (Caravan) and `AfterTurnAbility` (Outpost, asked
+  at `Occurrence.TurnEnded`). "The next time…" Durations will be another subclass.
 - **Staying in play** is decided by asking what keeps each card there: its own pending later
   abilities (a Duration), or an `InPlayHold`. Throne-rooms add holds themselves through
   `Play.playAsThroneRoom`, which also makes their replays' abilities depend on them. Cards that

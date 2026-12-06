@@ -116,18 +116,47 @@ class Game(
     val isOver: Boolean
         get() = supply.pileNamed(Province.name)!!.isEmpty() || supply.emptyPileCount >= emptyPilesToEnd
 
+    /** Who took each turn so far, in order, extra turns included. */
+    private val turnTakers = mutableListOf<PlayerState>()
+
+    /** Plays the current player's turn, and any extra turns after it; then it's the next player's. */
     suspend fun playTurn() {
         check(!isOver) { "The game is over" }
+        val player = currentPlayer
+        takeTurn(player, extra = false)
+        currentPlayer = playersAfter(player).first()
+    }
+
+    /**
+     * Takes one turn for [player], then resolves what happens between turns (Outpost's extra
+     * turn). An extra turn is taken through here too, so what *it* sets up for between turns
+     * resolves when it ends, before anything left over from the turn before.
+     */
+    internal suspend fun takeTurn(player: PlayerState, extra: Boolean) {
         turnNumber += 1
-        record(GameEvent.TurnStarted(currentPlayer.id, turnNumber))
-        val turn = beginTurn(currentPlayer)
+        turnTakers += player
+        currentPlayer = player
+        record(GameEvent.TurnStarted(player.id, turnNumber, extra))
+        val turn = beginTurn(player)
         try {
             turn.take()
         } finally {
             currentTurn = null
         }
-        currentPlayer = playersAfter(currentPlayer).first()
+        betweenTurns(player)
     }
+
+    /**
+     * After [player]'s turn: abilities set up for between turns resolve, [player]'s first (the
+     * player who last had a turn counts as the current player). Not once the game is over.
+     */
+    internal suspend fun betweenTurns(player: PlayerState) = respondTo(Occurrence.TurnEnded(player))
+
+    /**
+     * How many turns in a row [player] has just had, counting back from the latest: between
+     * turns, the one that just ended is included. 0 if the latest turn was someone else's.
+     */
+    fun turnsInARow(player: PlayerState): Int = turnTakers.asReversed().takeWhile { it == player }.size
 
     /** Starts [player]'s turn. Separate from [playTurn] so tests can play cards in a turn of their own. */
     internal fun beginTurn(player: PlayerState): Turn = Turn(this, player).also { currentTurn = it }

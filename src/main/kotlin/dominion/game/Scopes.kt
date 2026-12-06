@@ -408,17 +408,31 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
         }
     }
 
+    /** How many cards Clean-up draws: 5, unless something changed it this turn (Outpost: 3). */
+    private var cleanUpDraw = 5
+
+    internal fun drawInCleanUp(count: Int) {
+        cleanUpDraw = count
+    }
+
     /**
      * Discards everything in play except Durations with abilities still to come, and the
-     * throne-rooms that played them; then the hand; then draws 5. A later ability whose card was
-     * lost track of this turn is dropped first, so its card (if still in play) is discarded too.
+     * throne-rooms that played them; then the hand; then draws 5 (or [drawInCleanUp]'s number).
+     * A later ability whose card was lost track of is dropped first, so its card (if still in
+     * play) is discarded too.
+     *
+     * Every player's play area, not just this one's: another player's card can be in play now
+     * with nothing left to keep it there (an Outpost that didn't give an extra turn stays until
+     * the next Clean-up, usually the next player's).
      */
     internal fun cleanUp() {
-        game.dropWhatEnded(player)
-        val staying = game.cardsKeptInPlay(player)
-        discardAll(inPlay.filterNot { it in staying })
+        game.dropWhatEnded()
+        for (owner in listOf(player) + game.playersAfter(player)) {
+            val staying = game.cardsKeptInPlay(owner)
+            discardAll(owner.inPlay.filterNot { it in staying })
+        }
         discardAll(hand)
-        draw(5)
+        draw(cleanUpDraw)
     }
 }
 
@@ -493,11 +507,31 @@ class Play internal constructor(
      * the card stays in play. It won't happen if this play has lost track of the card by then
      * (2025 rule): it was moved out of play, or played without entering it.
      */
-    fun atStartOfNextTurn(effect: suspend Play.() -> Unit) {
-        val ability = LaterAbility(player, self, effect)
+    fun atStartOfNextTurn(effect: suspend Play.() -> Unit) =
+        setUpLater(StartOfTurnAbility(player, self, isDuration, effect))
+
+    /**
+     * [taker] takes an extra turn after this one: extra turns always come between turns. Each
+     * card says when it doesn't happen, as [onlyIf], checked then rather than now: Outpost and
+     * the other 2023 extra-turn cards give at most a second turn in a row, Possession at most one
+     * extra turn in a row, and Seize the Day has no limit at all.
+     *
+     * From a Duration (Outpost), it's that Duration's later ability: the card stays in play until
+     * then, and the turn doesn't happen if this play has lost track of it (2025 rule). From any
+     * other card (Possession), neither.
+     */
+    fun takeExtraTurn(taker: PlayerState, onlyIf: Game.() -> Boolean = { true }) =
+        setUpLater(AfterTurnAbility(player, self, isDuration, taker, onlyIf))
+
+    private val isDuration: Boolean get() = card.def.isType(CardType.DURATION)
+
+    private fun setUpLater(ability: LaterAbility) {
         game.setUp(ability)
-        setUpHere += ability
+        if (ability.fromDuration) setUpHere += ability
     }
+
+    /** Clean-up this turn draws [count] cards instead of 5 (Outpost). */
+    fun drawInCleanUp(count: Int) = turn.drawInCleanUp(count)
 
     /** See [Turn.playLeavingIt]. */
     suspend fun playLeavingIt(card: CardInstance): PlayOutcome = turn.playLeavingIt(card)
@@ -539,3 +573,4 @@ class Play internal constructor(
         }
     }
 }
+

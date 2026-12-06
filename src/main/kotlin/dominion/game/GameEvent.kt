@@ -11,7 +11,8 @@ enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE }
  * will hook in.
  */
 sealed interface GameEvent {
-    data class TurnStarted(val player: PlayerId, val turnNumber: Int) : GameEvent
+    /** [extra]: an extra turn (Outpost's), which doesn't count for the tie-breaker. */
+    data class TurnStarted(val player: PlayerId, val turnNumber: Int, val extra: Boolean = false) : GameEvent
 
     data class Moved(
         val card: CardInstance,

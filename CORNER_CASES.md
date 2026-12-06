@@ -109,6 +109,25 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   aside for the rest of the game**: with Band of Misfits → Throne Room → Haven, only the
   replay's card. *Durations that set aside cards.*
 
+### Extra turns
+*Rules: Outpost; Abilities between turns; Game end; Clean-up phase.* (`OutpostTest`)
+
+- **Outpost sets up two abilities**: Clean-up this turn draws 3, which always happens; and an
+  extra turn after this one, which is a later ability and stops if Outpost left play (2025 rule).
+- **"Not a third turn in a row" is checked between turns, not when Outpost is played.** Two
+  Outposts, or Throne Room + Outpost, give one extra turn, and so does an Outpost played on the
+  extra turn. The one that gives no turn stays in play until the next Clean-up, which is usually
+  the next player's; Throne Room + Outpost keeps both there.
+- **That limit is Outpost's own, not a game rule** (2023 errata to six cards). An extra turn
+  with no limit (Seize the Day) taken *after* Outpost's gives three turns in a row; taken first,
+  it makes Outpost's the third, so Outpost's doesn't happen. *Seize the Day.* An extra turn from
+  a card that isn't a Duration (Possession) doesn't keep the card in play, and nothing stops it.
+- **Clean-up discards every player's cards in play** that nothing keeps there, not just the turn
+  player's.
+- **No extra turn once the game has ended**: the game ends at the end of a turn, before anything
+  between turns.
+- **The extra turn is your next turn**: Caravan's start-of-turn ability happens then.
+
 ### Counting and values
 - **Conspirator counts plays, not cards**: Throne Room + Conspirator is three plays, and a
   trashed Mining Village still counts. *Conspirator.*
@@ -155,6 +174,14 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   if they trigger then; effects lasting until your next turn, during opponents' turns
   (Lighthouse).
 - **Prince** sets the card aside and plays it each turn.
+- **Outpost played on another player's turn** gives the extra turn after theirs, and *that*
+  turn's Clean-up draws 3. Today `drawInCleanUp` changes the Clean-up of the turn it's played in.
+
+### Extra turns
+- **The tie-breaker doesn't count extra turns.** `TurnStarted.extra` records them; there's no
+  tie-breaker yet.
+- **Several players' after-turn abilities** (Possession) resolve starting with the player who
+  last had a turn, which may not be the one whose regular turn it was.
 
 ### Costs and values
 - **Costs are clamped to $0 once, after all changes apply.** Revisit if anything raises a cost
