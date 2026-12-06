@@ -268,7 +268,10 @@ rule: Peddler overrides `CardDef.ownCost`, where `Game.costOf` starts before app
 and Grand Market overrides `CardDef.mayBuyThis`, which `Game.canBuy` asks and `Turn.buyPhase`
 uses to filter what's offered (so bots never see what they can't buy). The bots play every
 Treasure before buying, Coppers included, so they rarely get to buy Grand Market: choosing the
-buy before playing Treasures (see "playing around Corsair") would fix that.
+buy before playing Treasures (see "playing around Corsair") would fix that. Then the cards that
+fitted as they were: Anvil, Worker's Village, Clerk (`Trigger.onTurnStarting` and `playNow`),
+City, Magnate, Rabble, Vault, Expand, Forge and King's Court. The bots don't use them well yet:
+they never buy the $7 cards (Gold comes first), and they never discard a Treasure to Anvil.
 
 Prosperity stays out of random kingdoms (`CURRENT_KINGDOM_CARDS`) until it's done, since its
 kingdoms may need Platinum and Colony. What the rest needs, hardest first:
@@ -291,6 +294,3 @@ kingdoms may need Platinum and Colony. What the rest needs, hardest first:
   player, scored at the end, shown in the log and the console.
 - **Trade Route (1st edition).** A token on each Victory pile, moving to a shared mat when a card
   is first gained from it. Embargo tokens (`Game.embargoTokensOn`) are the precedent.
-- **Fits as is.** Clerk's "at the start of your turn, you may play this from your hand" is
-  `Trigger.onTurnStarting`; King's Court is `playAsThroneRoom(card, times = 3)`. Anvil, City,
-  Expand, Forge, Magnate, Rabble, Vault and Worker's Village use what's here.

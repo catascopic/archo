@@ -112,7 +112,7 @@ class Response(
     /**
      * Cards it needs to find where they were, or it couldn't do anything: Royal Seal needs the
      * gained card, to put it onto the deck. Once any of them has been lost track of (Watchtower
-     * trashed it first), it isn't offered any more. A triggered ability resolves to the extent
+     * trashed it first), it isn't offered anymore. A triggered ability resolves to the extent
      * possible, and for this one that's not at all.
      */
     val needs: List<Tracked> = emptyList(),
@@ -293,7 +293,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
         is Occurrence.CardGained -> "${who(occurrence.gainer)} gained ${occurrence.gained.card.def}. $next"
         is Occurrence.CardTrashed -> "${who(occurrence.trasher)} trashed ${names(occurrences)}. $next"
         is Occurrence.CardDiscarded -> "${who(occurrence.discarder)} discarded ${names(occurrences)}. $next"
-        is Occurrence.TurnStarting -> "Start of your turn. Choose which ability resolves next"
+        is Occurrence.TurnStarting -> "Start of your turn. $next"
         is Occurrence.BuyPhaseEnded -> "End of your Buy phase. Choose which ability resolves next"
         is Occurrence.TurnEnded -> "End of your turn. Choose which ability resolves next"
     }

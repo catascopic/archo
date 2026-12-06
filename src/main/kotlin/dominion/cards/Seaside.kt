@@ -260,7 +260,7 @@ object Outpost : CardDef("Outpost", 5, CardType.DURATION), Action {
 object Pirate : CardDef("Pirate", 5, CardType.DURATION, CardType.REACTION), Action, Trigger {
     override suspend fun Play.effect() {
         atStartOfNextTurn {
-            gainCard("Gain a Treasure costing up to \$6 to your hand", to = hand) { it.isTreasure && costOf(it) <= 6 }
+            gainCard("Gain a Treasure costing up to \$6 to your hand", dest = hand) { it.isTreasure && costOf(it) <= 6 }
         }
     }
 
@@ -365,7 +365,7 @@ object TreasureMap : CardDef("Treasure Map", 4), Action {
         val trashedThis = trashThis()
         val other = hand.firstOrNull { it.def == TreasureMap } // all alike: nothing to choose
         val trashedOther = other != null && trash(other)
-        if (trashedThis && trashedOther) repeat(4) { gain(Gold, to = deck) }
+        if (trashedThis && trashedOther) repeat(4) { gain(Gold, dest = deck) }
     }
 }
 
@@ -469,9 +469,9 @@ object Explorer : CardDef("Explorer", 5), Action {
         val province = chooseCard("You may reveal a Province from your hand", hand, Purpose.REVEAL, optional = true) { it.def == Province }
         if (province != null) {
             reveal(province)
-            gain(Gold, to = hand)
+            gain(Gold, dest = hand)
         } else {
-            gain(Silver, to = hand)
+            gain(Silver, dest = hand)
         }
     }
 }
@@ -588,7 +588,7 @@ object SeaHag : CardDef("Sea Hag", 4, CardType.ATTACK), Action {
     override suspend fun Play.effect() {
         attack {
             discardFromDeck()
-            gain(Curse, to = deck)
+            gain(Curse, dest = deck)
         }
     }
 }

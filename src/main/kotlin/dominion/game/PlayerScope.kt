@@ -46,13 +46,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
      */
     // `@OptIn` is this function's consent to call Game's fenced-off gain; see [BypassesTriggers].
     @OptIn(BypassesTriggers::class)
-    suspend fun gain(card: CardDef, to: Zone = discardPile, placement: Placement = Placement.Top): Tracked? =
-        afterGaining(game.gain(player, card, to, placement))
+    suspend fun gain(card: CardDef, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? =
+        afterGaining(game.gain(player, card, dest, placement))
 
     /** Gains this particular card from wherever it is (the trash, for Lurker). See the other [gain]. */
     @OptIn(BypassesTriggers::class)
-    suspend fun gain(card: CardInstance, to: Zone = discardPile, placement: Placement = Placement.Top): Tracked? =
-        afterGaining(game.gain(player, card, to, placement))
+    suspend fun gain(card: CardInstance, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? =
+        afterGaining(game.gain(player, card, dest, placement))
 
     private suspend fun afterGaining(gained: CardInstance?): Tracked? {
         val tracked = game.track(gained ?: return null)
@@ -189,9 +189,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
         prompt: String = fromHandPrompt("Discard", min, max, optional),
     ): List<CardInstance> = discardAll(chooseCards(prompt, hand, Purpose.DISCARD, min, max, optional))
 
-    /** Sets the top card of the deck aside in [to] (shuffling first if needed), unseen: Native Village. */
-    fun setAsideFromDeck(to: Zone): CardInstance? =
-        game.moveFromDeck(player, 1, to, MoveReason.SET_ASIDE).singleOrNull()
+    /** Sets the top card of the deck aside in [dest] (shuffling first if needed), unseen: Native Village. */
+    fun setAsideFromDeck(dest: Zone): CardInstance? =
+        game.moveFromDeck(player, 1, dest, MoveReason.SET_ASIDE).singleOrNull()
 
     /**
      * Puts the whole deck into the discard pile, without looking through it (Chancellor). It
@@ -349,13 +349,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
     /** Asks the player to choose a card from the Supply that passes [filter], and gains it. */
     suspend fun gainCard(
         prompt: String,
-        to: Zone = discardPile,
+        dest: Zone = discardPile,
         placement: Placement = Placement.Top,
         optional: Boolean = false,
         filter: (CardDef) -> Boolean,
     ): Tracked? {
         val choice = chooseFromSupply(prompt, Purpose.GAIN, optional, filter) ?: return null
-        return gain(choice, to, placement)
+        return gain(choice, dest, placement)
     }
 
     /**
@@ -376,16 +376,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
      * The gain that follows trashing [trashed] (Remodel, Upgrade, Mine), as [thenGain] describes
      * it: the same value the player was shown when choosing what to trash, so the two can't differ.
      */
-    suspend fun gainCardFor(trashed: CardInstance, thenGain: ThenGain, to: Zone = discardPile): Tracked? {
+    suspend fun gainCardFor(trashed: CardInstance, thenGain: ThenGain, dest: Zone = discardPile): Tracked? {
         val limit = costOf(trashed.def) + thenGain.costChange
         val what = thenGain.description ?: "a card"
-        return gainCard("Gain $what${toWhere(to)} ${thenGain.relation.describe(limit)}", to) {
+        return gainCard("Gain $what${toWhere(dest)} ${thenGain.relation.describe(limit)}", dest) {
             thenGain.allows(trashed.def, it, ::costOf)
         }
     }
 
     /** " to your hand" for a gain to the hand, for prompts; nothing for the usual discard pile. */
-    private fun toWhere(to: Zone): String = if (to === hand) " to your hand" else ""
+    private fun toWhere(dest: Zone): String = if (dest === hand) " to your hand" else ""
 
     /**
      * "Trash a card from your hand", when it isn't optional: the start of Remodel and its kind.

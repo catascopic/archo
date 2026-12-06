@@ -6,12 +6,14 @@ import dominion.cards.Bazaar
 import dominion.cards.BorderVillage
 import dominion.cards.Caravan
 import dominion.cards.Cellar
+import dominion.cards.City
 import dominion.cards.Festival
 import dominion.cards.FishingVillage
 import dominion.cards.GrandMarket
 import dominion.cards.GreatHall
 import dominion.cards.Harbinger
 import dominion.cards.Haven
+import dominion.cards.KingsCourt
 import dominion.cards.Laboratory
 import dominion.cards.Lighthouse
 import dominion.cards.Lookout
@@ -23,11 +25,10 @@ import dominion.cards.MiningVillage
 import dominion.cards.Minion
 import dominion.cards.NativeVillage
 import dominion.cards.Pawn
-import dominion.cards.Poacher
 import dominion.cards.PearlDiver
 import dominion.cards.Peddler
+import dominion.cards.Poacher
 import dominion.cards.Sailor
-import dominion.cards.Treasury
 import dominion.cards.Scout
 import dominion.cards.SeaChart
 import dominion.cards.SecretPassage
@@ -37,23 +38,29 @@ import dominion.cards.SnowyVillage
 import dominion.cards.Spy
 import dominion.cards.ThroneRoom
 import dominion.cards.TidePools
+import dominion.cards.Treasury
 import dominion.cards.Upgrade
 import dominion.cards.Village
 import dominion.cards.Warehouse
 import dominion.cards.WishingWell
+import dominion.cards.WorkersVillage
 
-/** Actions the bots play first because they give +Actions (or, for Throne Room, are usually worth it). */
+/** Actions the bots play first because they give +Actions (or, for Throne Room and King's Court, are usually worth it). */
 internal val NON_TERMINALS: Set<CardDef> = setOf(
     Village, Festival, Market, Laboratory, Merchant, Cellar, Harbinger, Poacher, Sentry, ThroneRoom,
     ShantyTown, MiningVillage, Lurker, Mill, Upgrade, SecretPassage, WishingWell, Pawn, Minion,
     GreatHall, Scout, SnowyVillage, Spy, BorderVillage, Caravan, Haven,
     Bazaar, FishingVillage, NativeVillage, Lighthouse, Lookout, PearlDiver, Sailor, SeaChart, TidePools, Treasury, Warehouse,
-    Peddler, GrandMarket,
+    Peddler, GrandMarket, WorkersVillage, City, KingsCourt,
 )
+
+/** Actions that play another Action several times, so they need one left in hand to be worth it. */
+internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt)
 
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
 internal val VILLAGES: Set<CardDef> = setOf(
     Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
+    WorkersVillage, City,
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */
@@ -69,12 +76,12 @@ internal enum class ActionRole {
 }
 
 /**
- * The role of [card], or null if it isn't an Action. Throne Room counts as terminal here: it
+ * The role of [card], or null if it isn't an Action. Throne Room (and King's Court) counts as terminal here: it
  * needs another Action to play, so each one is another card competing for Actions.
  */
 internal fun actionRole(card: CardDef): ActionRole? = when {
     card !is Action -> null
     card in VILLAGES -> ActionRole.VILLAGE
-    card in NON_TERMINALS && card != ThroneRoom -> ActionRole.CANTRIP
+    card in NON_TERMINALS && card !in THRONE_ROOMS -> ActionRole.CANTRIP
     else -> ActionRole.TERMINAL
 }

@@ -307,7 +307,7 @@ object Steward : CardDef("Steward", 3), Action {
         when (choose("Choose one", Choice.entries)) {
             Choice.CARDS -> plusCards(2)
             Choice.COINS -> plusCoins(2)
-            Choice.TRASH -> trashFromHand(2, 2)
+            Choice.TRASH -> trashFromHand(2)
         }
     }
 
@@ -345,7 +345,7 @@ object Torturer : CardDef("Torturer", 5, CardType.ATTACK), Action {
             // Either option can be picked, even one that can't be done (discarding from an empty hand).
             when (choose("Choose one", Choice.entries)) {
                 Choice.DISCARD -> discardFromHand(2)
-                Choice.CURSE -> gain(Curse, to = hand)
+                Choice.CURSE -> gain(Curse, dest = hand)
             }
         }
     }
@@ -360,8 +360,8 @@ object Torturer : CardDef("Torturer", 5, CardType.ATTACK), Action {
 
 object TradingPost : CardDef("Trading Post", 5), Action {
     override suspend fun Play.effect() {
-        val trashed = trashFromHand(2, 2)
-        if (trashed.size == 2) gain(Silver, to = hand)
+        val trashed = trashFromHand(2)
+        if (trashed.size == 2) gain(Silver, dest = hand)
     }
 }
 
@@ -436,13 +436,17 @@ object Scout : CardDef("Scout", 4), Action {
 
 object SecretChamber : CardDef("Secret Chamber", 2), Action, AttackReaction {
     override suspend fun Play.effect() {
-        val discarded = discardFromHand(0, ANY_NUMBER, prompt = "Discard any number of cards for +\$1 each")
+        val discarded = discardFromHand(
+            0, ANY_NUMBER,
+            prompt = "Discard any number of cards for +\$1 each")
         plusCoins(discarded.size)
     }
 
     override suspend fun PlayerScope.reactToAttack(attack: Play): Boolean {
         draw(2)
-        val toTop = chooseCards("Put 2 cards from your hand onto your deck", hand, Purpose.TOP_DECK, 2, 2)
+        val toTop = chooseCards(
+            "Put 2 cards from your hand onto your deck",
+            hand, Purpose.TOP_DECK, 2, 2)
         putOnDeckInOrder("Put them on your deck", toTop)
         return false
     }

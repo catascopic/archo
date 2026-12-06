@@ -114,6 +114,10 @@ Each has a test; the test name is given where it isn't obvious.
   in it still (no card can take it out mid-window yet, so that has no test).
 - **A gain inside a window opens its own window**, which finishes before the outer one carries on
   (the card Border Village gains can be top-decked by Watchtower).
+- **Clerk can be played from your hand at the start of your turn**, using no Action. It's a
+  Reaction that plays itself, but only on your turn. Each Clerk is its own offer, so several can
+  be played, before or after Durations, and you may keep them. Played this way it's still an
+  Attack: Moat blocks it. *Clerk.* (`ProsperityActionsTest`)
 
 ### Choices and "if you do"
 *Rules: Resolving effects: Effects contingent on other effects.*
@@ -126,6 +130,12 @@ Each has a test; the test name is given where it isn't obvious.
 - **Replace gaining a Farm**: goes onto your deck *and* gives out Curses. **Ironworks gaining a
   Farm**: +$1 and +1 Card.
 - **Remodel / Upgrade** with nothing to trash: no gain.
+- **Anvil**: "discard a Treasure to gain" is "if you do", so declining (or having no Treasure)
+  gains nothing. **Vault**: another player may discard their only card but draws nothing; it
+  isn't an Attack, so Moat isn't offered. *Do X to.* (`ProsperityActionsTest`)
+- **Forge** totals the trashed cards' costs as they are once trashed (Bridge lowers them), and
+  must gain a card costing exactly that: trashing nothing gains a $0 card; if nothing costs the
+  total, nothing is gained. *Forge.*
 
 ### Trashing and discarding
 *Rules: Basic timing rules: When-trash abilities, When-discard abilities; Clean-up phase.*
@@ -179,7 +189,9 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **A Duration stays in play through Clean-up** while it has an ability to come, and is discarded
   in the Clean-up of the turn the ability happens.
 - **A throne-room that played a Duration stays in play with it**, but only the one that played
-  it directly: Throne Room + Throne Room + Caravan + Smithy keeps the second Throne Room.
+  it directly: Throne Room + Throne Room + Caravan + Smithy keeps the second Throne Room. King's
+  Court too, and **King's Court + King's Court plays three cards, three times each**. *Play a
+  card multiple times.* (`ProsperityActionsTest`)
 - **Since 2025, a Duration's later ability stops if its play lost track of it** (moved out of
   play), and a throne-room's replay stops if the throne-room did. So Band of Misfits playing a
   Throne Room on Caravan draws just 1 card next turn, and Band of Misfits can't play Durations.
@@ -261,6 +273,8 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Merchant and Coppersmith only affect Treasures played after them.** Throne Room + Merchant
   gives +$2 on the first Silver.
 - **Bridge is cumulative** (Throne Room + Bridge is -$2), and **costs never go below $0**.
+- **City counts the empty Supply piles as it's played**: one or more gives +1 Card, two or more
+  also +1 Buy and +$1. Piles that empty later don't change it. *City.* (`ProsperityActionsTest`)
 - **Pirate Ship's +$ is counted when it's chosen**: Throne Room + Pirate Ship can raid, then
   take +$1 for the token it just added. A raid adds one token however many players trashed a
   Treasure, and the player of Pirate Ship chooses which Treasure each victim trashes.

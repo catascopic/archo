@@ -53,7 +53,7 @@ object Bandit : CardDef("Bandit", 5, CardType.ATTACK), Action {
 
 object Bureaucrat : CardDef("Bureaucrat", 4, CardType.ATTACK), Action {
     override suspend fun Play.effect() {
-        gain(Silver, to = deck)
+        gain(Silver, dest = deck)
         attack {
             val victoryCard = chooseCard(
                 "Put a Victory card from your hand onto your deck",
@@ -176,7 +176,7 @@ object Mine : CardDef("Mine", 5), Action {
             hand, Purpose.TRASH, optional = true, thenGain = upgrade,
         ) { it.isTreasure } ?: return
         trash(treasure)
-        gainCardFor(treasure, upgrade, to = hand)
+        gainCardFor(treasure, upgrade, dest = hand)
     }
 }
 

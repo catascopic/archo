@@ -5,6 +5,7 @@ import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.GainReaction
 import dominion.cards.Bank
+import dominion.cards.Clerk
 import dominion.cards.Copper
 import dominion.cards.CrystalBall
 import dominion.cards.Curse
@@ -17,7 +18,6 @@ import dominion.cards.PirateShip
 import dominion.cards.RoyalSeal
 import dominion.cards.Silver
 import dominion.cards.SnowyVillage
-import dominion.cards.ThroneRoom
 import dominion.cards.TreasureMap
 import dominion.cards.Tunnel
 import dominion.game.Bonus
@@ -215,7 +215,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         val actionsInHand = player.hand.any { game.isType(it, CardType.ACTION) }
         return when {
             card == Lurker -> -100
-            card == ThroneRoom && !actionsInHand -> -50
+            card in THRONE_ROOMS && !actionsInHand -> -50
             card in NON_TERMINALS && actionsInHand -> 100
             else -> 0
         } + card.printedCost
@@ -310,7 +310,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
      */
     private fun wantsToRespond(game: Game, player: PlayerState, source: CardInstance, subject: CardInstance?): Boolean {
         if (source.def is AttackReaction) return source !in revealedSinceLastPlay(game, player)
-        if (source == subject || source.def == Tunnel) return true
+        if (source == subject || source.def == Tunnel || source.def == Clerk) return true // Clerk: always worth playing
         val gained = subject ?: return false
         return when {
             source.def is GainReaction -> isJunk(game, player, gained.def) || worthTopDecking(game, player, gained)

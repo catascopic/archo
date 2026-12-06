@@ -8,6 +8,7 @@ import dominion.card.GameRule
 import dominion.card.Treasure
 import dominion.card.Trigger
 import dominion.card.WhenGainThis
+import dominion.game.ANY_NUMBER
 import dominion.game.CardInstance
 import dominion.game.CardQueries
 import dominion.game.Occurrence
@@ -16,12 +17,14 @@ import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
+import dominion.game.ThenGain
 import dominion.game.Tracked
 
 // Prosperity (2nd edition, 2022): the big-money set. So far the cards that needed the engine to
 // change first: Mint, Watchtower and Royal Seal (1st edition) for the trigger window's rules, and
 // Charlatan for types that depend on the game; then the Treasures that do things when played,
-// and the cards with their own cost or buy rule (Peddler, Grand Market).
+// the cards with their own cost or buy rule (Peddler, Grand Market), and the cards that needed
+// nothing new (Anvil, Clerk, City, King's Court…).
 // What the rest of the set needs from the engine is in IDEAS.md.
 //
 // Then the cards the 2nd edition removed, in their last printed versions.
@@ -203,8 +206,151 @@ object GrandMarket : CardDef("Grand Market", 6), Action {
     override fun PlayerScope.mayBuyThis(): Boolean = inPlay.none { it.def == Copper }
 }
 
+/** $1. You may discard a Treasure from your hand; if you do, gain a card costing up to $4. */
+object Anvil : CardDef("Anvil", 3), Treasure {
+    override val coinValue = 1
+
+    override suspend fun Play.effect() {
+        produceCoins()
+        val treasure = chooseCard(
+            "You may discard a Treasure to gain a card costing up to \$4",
+            hand, Purpose.DISCARD, optional = true) { it.isTreasure } ?: return
+        // "Discard to gain" means "if you do": only a discard that happened gains.
+        if (discard(treasure)) gainCardCostingUpTo(4)
+    }
+}
+
+/** +1 Card, +2 Actions, +1 Buy. */
+object WorkersVillage : CardDef("Worker's Village", 4), Action {
+    override suspend fun Play.effect() {
+        plusCards(1)
+        plusActions(2)
+        plusBuys(1)
+    }
+}
+
+/**
+ * +$2. Each other player with 5 or more cards in hand puts one of them onto their deck. Also, at
+ * the start of your turn you may play it from your hand, using no Action. That's a Reaction that
+ * plays itself, but only on your own turn; it's still an Attack, so the others may react to it.
+ */
+object Clerk : CardDef("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, Trigger {
+    override suspend fun Play.effect() {
+        plusCoins(2)
+        attack {
+            if (hand.size < 5) return@attack
+            chooseCard("Put a card from your hand onto your deck",
+                hand, Purpose.TOP_DECK, optional = false
+            )?.let { putOnDeck(it) }
+        }
+    }
+
+    /** Each Clerk in hand is its own offer, so several can be played, before or after Durations. */
+    override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: CardInstance): Response? {
+        if (occurrence.player != player || card !in hand) return null
+        val inHand = game.track(card)
+        return Response(card, needs = listOf(inHand)) { playNow(inHand) }
+    }
+}
+
+/**
+ * +1 Card, +2 Actions. Counts the empty Supply piles when played: with one or more, +1 Card; with
+ * two or more, +1 Buy and +$1 too. Piles that empty later in the turn don't change what it gave.
+ */
+object City : CardDef("City", 5), Action {
+    override suspend fun Play.effect() {
+        val emptyPiles = game.supply.emptyPileCount
+        plusCards(1)
+        plusActions(2)
+        if (emptyPiles >= 1) plusCards(1)
+        if (emptyPiles >= 2) {
+            plusBuys(1)
+            plusCoins(1)
+        }
+    }
+}
+
+/** Reveal your hand, then +1 Card per Treasure in it. */
+object Magnate : CardDef("Magnate", 5), Action {
+    override suspend fun Play.effect() {
+        revealHand()
+        plusCards(hand.count { it.isTreasure })
+    }
+}
+
+/**
+ * +3 Cards. Each other player reveals their top 3 cards, discards the Actions and Treasures among
+ * them, and puts the rest back in the order they choose.
+ */
+object Rabble : CardDef("Rabble", 5, CardType.ATTACK), Action {
+    override suspend fun Play.effect() {
+        plusCards(3)
+        attack {
+            val revealed = revealFromDeck(3)
+            discardAll(revealed.filter { it.isAction || it.isTreasure })
+            putOnDeckInOrder("Put the rest back in any order", revealed.toList())
+        }
+    }
+}
+
+/**
+ * +2 Cards. Discard any number of cards for +$1 each. Then each other player may discard 2 cards
+ * to draw 1; one who discards only 1 (all they had) draws nothing. Not an Attack, so Moat can't
+ * stop it.
+ */
+object Vault : CardDef("Vault", 5), Action {
+    override suspend fun Play.effect() {
+        plusCards(2)
+        val discarded = discardFromHand(
+            0, ANY_NUMBER,
+            prompt = "Discard any number of cards for +\$1 each")
+        plusCoins(discarded.size)
+        for (other in others) {
+            val theirs = other.discardFromHand(
+                2, optional = true,
+                prompt = "You may discard 2 cards to draw a card")
+            if (theirs.size == 2) other.draw(1)
+        }
+    }
+}
+
+/** Trash a card from your hand, and gain a card costing up to $3 more than it. */
+object Expand : CardDef("Expand", 7), Action {
+    override suspend fun Play.effect() {
+        val upgrade = ThenGain(+3)
+        val trashed = trashFromHand(upgrade) ?: return
+        gainCardFor(trashed, upgrade)
+    }
+}
+
+/**
+ * Trash any number of cards from your hand, then gain a card costing exactly their total cost
+ * (as they cost once trashed, so cost reductions count). Trashing nothing means gaining a card
+ * costing $0. If nothing costs exactly that, nothing is gained.
+ */
+object Forge : CardDef("Forge", 7), Action {
+    override suspend fun Play.effect() {
+        val trashed = trashFromHand(0, ANY_NUMBER, prompt = "Trash any number of cards from your hand")
+        val total = trashed.sumOf { costOf(it.def) }
+        gainCard("Gain a card costing exactly \$$total") { costOf(it) == total }
+    }
+}
+
+/** You may play an Action card from your hand three times. */
+object KingsCourt : CardDef("King's Court", 7), Action {
+    override suspend fun Play.effect() {
+        val action = chooseCard(
+            "You may play an Action card from your hand three times",
+            hand, Purpose.PLAY, optional = true) { it.isAction } ?: return
+        playAsThroneRoom(action, times = 3)
+    }
+}
+
 /** The Prosperity cards we have so far. */
-val PROSPERITY: List<CardDef> = listOf(Watchtower, Quarry, Tiara, Charlatan, CrystalBall, Mint, GrandMarket, Bank, Peddler)
+val PROSPERITY: List<CardDef> = listOf(
+    Anvil, Watchtower, Clerk, Quarry, Tiara, WorkersVillage, Charlatan, City, CrystalBall, Magnate, Mint, Rabble, Vault,
+    GrandMarket, Bank, Expand, Forge, KingsCourt, Peddler,
+)
 
 // ---- 1st edition only ----
 
