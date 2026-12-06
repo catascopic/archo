@@ -142,6 +142,11 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   gained Duration still works that turn. *Sailor.*
 - **Several start-of-turn abilities: the player picks the order**, except when they're all from one
   card (Throne Room + Caravan), where it can't matter.
+- **Treasury checks the Buy phase only** (2022 wording): a Victory card gained in the Action
+  phase doesn't stop it. Its ability happens at the end of the Buy phase whether or not it's still
+  in play; then it can't move, and isn't offered. Throne Room + Treasury asks once: the second
+  ability finds it already moved. Two Treasuries resolve without asking their order, since
+  neither is a Duration and order can't change anything. *Treasury.*
 - **A Duration that sets nothing up is discarded the same turn** (Haven or Tactician with an
   empty hand). So Throne Room + Tactician gives its bonus once: the second play has nothing to
   discard. *Failing to set up later abilities; Tactician.*
@@ -175,6 +180,10 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Merchant and Coppersmith only affect Treasures played after them.** Throne Room + Merchant
   gives +$2 on the first Silver.
 - **Bridge is cumulative** (Throne Room + Bridge is -$2), and **costs never go below $0**.
+- **Smugglers looks at the right-hand player's last turn**, at every card they gained in it, not
+  just bought, and at what those cards cost now (two Bridges let it take a Province). Cards
+  they gained on your turn don't count, and if they've had no turn there's nothing to take.
+  *Smugglers.*
 
 ## Expected
 

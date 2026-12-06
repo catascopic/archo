@@ -40,6 +40,11 @@ sealed interface Occurrence {
         override val subjects: List<CardInstance> get() = listOf(gained.card)
     }
 
+    /** [player]'s Buy phase is ending: what was set up for then happens now (Treasury). */
+    class BuyPhaseEnded(val player: PlayerState) : Occurrence {
+        override val firstPlayer: PlayerState get() = player
+    }
+
     /** [player]'s turn is starting: what Durations set up for it happens now. */
     class TurnStarting(val player: PlayerState) : Occurrence {
         override val firstPlayer: PlayerState get() = player
@@ -101,11 +106,32 @@ class StartOfTurnAbility internal constructor(
     override fun isFor(occurrence: Occurrence) = occurrence is Occurrence.TurnStarting && occurrence.player == player
 
     override suspend fun happen(game: Game) {
-        val turn = game.currentTurn?.takeIf { it.player == player } ?: error("$card's ability resolved outside ${player}'s turn")
         game.record(GameEvent.LaterAbilityResolved(player.id, card))
-        // A value of a function type with a receiver is called like an extension function.
-        Play(turn, card, self).effect()
+        resolveAsPlay(game, effect)
     }
+}
+
+/**
+ * At the end of [player]'s Buy phase this turn (Treasury). Like [StartOfTurnAbility], it runs as
+ * a play of its card, with the same handle to it: so if the card has left play since, "this"
+ * can't be moved.
+ */
+class EndOfBuyPhaseAbility internal constructor(
+    player: PlayerState,
+    self: Tracked,
+    fromDuration: Boolean,
+    private val effect: suspend Play.() -> Unit,
+) : LaterAbility(player, self, fromDuration) {
+    override fun isFor(occurrence: Occurrence) = occurrence is Occurrence.BuyPhaseEnded && occurrence.player == player
+
+    override suspend fun happen(game: Game) = resolveAsPlay(game, effect)
+}
+
+/** Runs [effect] as a play of this ability's card, in its player's turn. */
+private suspend fun LaterAbility.resolveAsPlay(game: Game, effect: suspend Play.() -> Unit) {
+    val turn = game.currentTurn?.takeIf { it.player == player } ?: error("$card's ability resolved outside ${player}'s turn")
+    // A value of a function type with a receiver is called like an extension function.
+    Play(turn, card, self).effect()
 }
 
 /**
@@ -182,12 +208,11 @@ sealed class OngoingAbility(player: PlayerState, self: Tracked, fromDuration: Bo
     internal open fun responseTo(occurrence: Occurrence, resolver: PlayerState, game: Game): Response? = null
 
     /**
-     * A response that resolves this for [resolver]: logged, and used up first if it's [once]
-     * only. Mandatory unless [optional].
+     * A response that resolves this for [resolver], logged. It's mandatory: an ability that says
+     * "you may" asks inside its effect (Sailor), so it can also end itself only if used.
      */
-    protected fun response(game: Game, resolver: PlayerState, optional: Boolean = false, once: Boolean = false, resolve: suspend () -> Unit) =
-        Response(card, mandatory = !optional, ability = this) {
-            if (once) game.laterAbilities.remove(this)
+    protected fun response(game: Game, resolver: PlayerState, resolve: suspend () -> Unit) =
+        Response(card, mandatory = true, ability = this) {
             game.record(GameEvent.OngoingAbilityResolved(resolver.id, card))
             resolve()
         }
@@ -200,7 +225,7 @@ class AttackProtection internal constructor(player: PlayerState, self: Tracked, 
 /**
  * When [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: [player] for
  * Monkey's +1 Card, the gainer for Blockade's Curse. Whoever does it resolves it, so that's who
- * the window asks. See [OngoingScope.whenGains] for [optional] and [once].
+ * the window asks. See [OngoingScope.whenGains].
  */
 class WhenGainsAbility internal constructor(
     player: PlayerState,
@@ -210,14 +235,12 @@ class WhenGainsAbility internal constructor(
     private val gainer: PlayerState,
     private val onlyIf: (gained: Tracked) -> Boolean,
     private val doneBy: PlayerState,
-    private val optional: Boolean,
-    private val once: Boolean,
-    private val effect: suspend PlayerScope.(gained: Tracked) -> Unit,
+    private val effect: suspend TriggerScope.(gained: Tracked) -> Unit,
 ) : OngoingAbility(player, self, fromDuration, lifetime) {
     override fun responseTo(occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
         if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
         if (!onlyIf(occurrence.gained)) return null
-        return response(game, doneBy, optional, once) { PlayerScope(game, doneBy).effect(occurrence.gained) }
+        return response(game, doneBy) { TriggerScope(game, doneBy, this).effect(occurrence.gained) }
     }
 }
 
@@ -254,7 +277,7 @@ internal fun Game.endOngoingAbilities(player: PlayerState) {
 
 /** At the very end of a turn: everything set up for this turn ends, whoever set it up. */
 internal fun Game.endThisTurnAbilities() {
-    laterAbilities.removeAll { it is OngoingAbility && it.lifetime == Lifetime.THIS_TURN }
+    laterAbilities.removeAll { it is OngoingAbility && it.lifetime == Lifetime.THIS_TURN || it is EndOfBuyPhaseAbility }
 }
 
 /**
@@ -331,7 +354,19 @@ class Response(
      */
     internal val ability: Any = source,
     val resolve: suspend () -> Unit,
-)
+) {
+    /**
+     * Whether resolving this before or after a copy's makes no difference: an ongoing ability,
+     * or a later one that doesn't keep its card in play. A Duration's own later abilities do
+     * keep it there, so which resolves first decides which card stays (two Outposts).
+     */
+    internal val orderCantMatter: Boolean
+        get() = when (ability) {
+            is OngoingAbility -> true
+            is LaterAbility -> !ability.fromDuration
+            else -> false
+        }
+}
 
 /**
  * A trigger window: lets players respond to [occurrence] until all of them are done.
@@ -358,12 +393,12 @@ internal suspend fun Game.respondTo(occurrence: Occurrence) {
         val chosen = when {
             responses.isEmpty() -> null
             // Nothing to choose: only responses that must happen, all from one card (Throne Room +
-            // Caravan), or copies of one card's ongoing ability (two Merchants on the first
-            // Silver), which come out the same in any order. Two Outposts are different: which
-            // goes first decides which card stays in play, so the player picks.
+            // Caravan), or from copies of one card whose order can't matter (two Merchants on
+            // the first Silver, two Treasuries). Two Outposts are different: which goes first
+            // decides which card stays in play, so the player picks.
             responses.all { it.mandatory } && (
                 responses.distinctBy { it.source }.size == 1 ||
-                    responses.all { it.ability is OngoingAbility } && responses.distinctBy { it.source.def }.size == 1
+                    responses.all { it.orderCantMatter } && responses.distinctBy { it.source.def }.size == 1
                 ) -> responses[0]
             else -> scope.chooseResponse(occurrence, responses)
         }
@@ -398,6 +433,7 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
                 is Occurrence.CardPlayed -> null
                 is Occurrence.CardGained -> onCardGained(occurrence, card)
                 is Occurrence.TurnStarting -> onTurnStarting(occurrence, card)
+                is Occurrence.BuyPhaseEnded -> null
                 // No card responds between turns: only abilities set up for then (below).
                 is Occurrence.TurnEnded -> null
             }
@@ -427,7 +463,7 @@ private fun PlayerScope.laterAbilitiesFor(occurrence: Occurrence): List<Response
     if (occurrence is Occurrence.TurnEnded && game.isOver) return emptyList()
     return game.laterAbilities
         .filter { it.player == player && it.isFor(occurrence) && it.isLive(game) }
-        .map { ability -> Response(ability.card, mandatory = true, oncePerOccurrence = false) { game.resolve(ability) } }
+        .map { ability -> Response(ability.card, mandatory = true, oncePerOccurrence = false, ability = ability) { game.resolve(ability) } }
 }
 
 private suspend fun PlayerScope.chooseResponse(occurrence: Occurrence, responses: List<Response>): Response? {
@@ -442,13 +478,14 @@ private suspend fun PlayerScope.chooseResponse(occurrence: Occurrence, responses
             else "$gained ${occurrence.gained.card.def}. Use an ability?"
         }
         is Occurrence.TurnStarting -> "Start of your turn. Choose which ability resolves next"
+        is Occurrence.BuyPhaseEnded -> "End of your Buy phase. Choose which ability resolves next"
         is Occurrence.TurnEnded -> "End of your turn. Choose which ability resolves next"
     }
     val subject = when (occurrence) {
         is Occurrence.AttackPlayed -> occurrence.attack.card
         is Occurrence.CardPlayed -> occurrence.play.card
         is Occurrence.CardGained -> occurrence.gained.card
-        is Occurrence.TurnStarting, is Occurrence.TurnEnded -> null
+        is Occurrence.TurnStarting, is Occurrence.TurnEnded, is Occurrence.BuyPhaseEnded -> null
     }
     val sources = responses.map { it.source }.distinct()
     val card = chooseCard(prompt, sources, Purpose.REACT, optional = !mustChoose, subject = subject)

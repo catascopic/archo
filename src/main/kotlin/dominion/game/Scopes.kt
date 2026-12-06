@@ -14,7 +14,7 @@ import dominion.card.Treasure
  * It's a short-lived view (game + player), not stored state, so creating one is free.
  */
 @CardCode
-open class PlayerScope internal constructor(val game: Game, val player: PlayerState) {
+open class PlayerScope internal constructor(override val game: Game, val player: PlayerState) : CardQueries {
 
     val hand: Zone get() = player.hand
     val deck: Deck get() = player.deck
@@ -45,6 +45,7 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
 
     private suspend fun afterGaining(gained: CardInstance?): Tracked? {
         val tracked = game.track(gained ?: return null)
+        game.currentTurn?.recordGain(player, tracked.card)
         game.respondTo(Occurrence.CardGained(player, tracked))
         return tracked
     }
@@ -279,6 +280,9 @@ typealias Instructions = suspend Play.() -> Unit
 /** The four bonuses printed in bold on cards. */
 enum class Bonus { CARDS, ACTIONS, BUYS, COINS }
 
+/** The parts of a turn. [START] is the start of the turn, before the Action phase. */
+enum class Phase { START, ACTION, BUY, CLEAN_UP }
+
 /** One player's turn: the per-turn counters and the record of what was played. */
 class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(game, player) {
     // Readable by anyone, changed only through [giveBonus] and the turn's own phases.
@@ -289,8 +293,29 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
     var coins = 0
         private set
 
+    /** The phase the turn is in. */
+    var phase = Phase.START
+        private set
+
     /** Who played what, in order: other players can play cards on this turn too (Pirate). */
     private val playLog = mutableListOf<Pair<PlayerState, CardInstance>>()
+
+    /** One card gained on this turn: by whom, and in which phase. */
+    private class Gain(val player: PlayerState, val card: CardInstance, val phase: Phase)
+
+    /** Every card gained on this turn, by anyone, in order. */
+    private val gainLog = mutableListOf<Gain>()
+
+    internal fun recordGain(player: PlayerState, card: CardInstance) {
+        gainLog += Gain(player, card, phase)
+    }
+
+    /**
+     * The cards [by] gained on this turn, in order, or only those gained in [inPhase] (Treasury:
+     * this Buy phase). Each is the card itself, wherever it is now.
+     */
+    fun gainedBy(by: PlayerState, inPhase: Phase? = null): List<CardInstance> =
+        gainLog.filter { it.player == by && (inPhase == null || it.phase == inPhase) }.map { it.card }
     private val costChanges = mutableListOf<(CardDef, Int) -> Int>()
     private val coinValueChanges = mutableListOf<(CardInstance, Int) -> Int>()
     private val bonusChanges = mutableListOf<(Bonus, Int) -> Int>()
@@ -422,11 +447,13 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
      * up for the start of this turn (Durations), in the order the player chooses.
      */
     internal suspend fun startOfTurn() {
+        phase = Phase.START
         game.endOngoingAbilities(player)
         game.respondTo(Occurrence.TurnStarting(player))
     }
 
-    private suspend fun actionPhase() {
+    internal suspend fun actionPhase() {
+        phase = Phase.ACTION
         while (actions > 0) {
             val action = chooseCard("Play an Action card", hand, Purpose.PLAY, optional = true) { it.def is Action }
                 ?: break
@@ -435,7 +462,9 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
         }
     }
 
-    private suspend fun buyPhase() {
+    /** Plays Treasures, then buys; then whatever was set up for the end of it happens (Treasury). */
+    internal suspend fun buyPhase() {
+        phase = Phase.BUY
         val treasures = chooseCards("Play Treasures", hand, Purpose.PLAY) { it.def is Treasure }
         for (treasure in treasures) {
             if (treasure in hand) play(treasure)
@@ -450,6 +479,7 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
             game.record(GameEvent.Bought(player.id, choice.def))
             gain(choice.def)
         }
+        game.respondTo(Occurrence.BuyPhaseEnded(player))
     }
 
     /** How many cards Clean-up draws: 5, unless something changed it this turn (Outpost: 3). */
@@ -470,6 +500,7 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
      * the next Clean-up, usually the next player's).
      */
     internal fun cleanUp() {
+        phase = Phase.CLEAN_UP
         game.dropWhatEnded()
         for (owner in listOf(player) + game.playersAfter(player)) {
             val staying = game.cardsKeptInPlay(owner)
@@ -564,7 +595,7 @@ class Play internal constructor(
      * (2025 rule): it was moved out of play, or played without entering it.
      */
     fun atStartOfNextTurn(effect: suspend Play.() -> Unit): StartOfTurnAbility =
-        StartOfTurnAbility(player, self, isDuration, effect).also { setUpLater(it) }
+        StartOfTurnAbility(player, self, card.isDuration, effect).also { setUpLater(it) }
 
     /**
      * [taker] takes an extra turn after this one: extra turns always come between turns. Each
@@ -577,7 +608,14 @@ class Play internal constructor(
      * other card (Possession), neither.
      */
     fun takeExtraTurn(taker: PlayerState, onlyIf: Game.() -> Boolean = { true }) =
-        setUpLater(AfterTurnAbility(player, self, isDuration, taker, onlyIf))
+        setUpLater(AfterTurnAbility(player, self, card.isDuration, taker, onlyIf))
+
+    /**
+     * At the end of your Buy phase this turn, [effect] happens, as a play of this card again
+     * (Treasury). If there are several Buy phases (Villa, later), at the end of the first.
+     */
+    fun atEndOfBuyPhase(effect: suspend Play.() -> Unit): EndOfBuyPhaseAbility =
+        EndOfBuyPhaseAbility(player, self, fromDuration = false, effect).also { setUpLater(it) }
 
     /**
      * Sets up ongoing abilities that last until your next turn starts, on anyone's turn
@@ -596,8 +634,6 @@ class Play internal constructor(
     fun whileRemains(card: Tracked, setUp: OngoingScope.() -> Unit) =
         OngoingScope(this, Lifetime.WHILE_CARD_REMAINS, requiring = card).setUp()
 
-    internal val isDuration: Boolean get() = card.def.isType(CardType.DURATION)
-
     internal fun setUpLater(ability: LaterAbility) {
         game.setUp(ability)
         if (ability.fromDuration) setUpHere += ability
@@ -611,6 +647,9 @@ class Play internal constructor(
 
     /** Every card you played this turn, this one included, once per play. */
     val playedThisTurn: List<CardInstance> get() = turn.playedBy(player)
+
+    /** Every card you gained this turn, or only in [inPhase]. See [Turn.gainedBy]. */
+    fun gainedThisTurn(inPhase: Phase? = null): List<CardInstance> = turn.gainedBy(player, inPhase)
 
     fun timesPlayed(card: CardDef): Int = playedThisTurn.count { it.def == card }
 
@@ -660,12 +699,12 @@ class OngoingScope internal constructor(
     val lifetime: Lifetime,
     /** For [Lifetime.WHILE_CARD_REMAINS]: the card every ability here needs to stay put. */
     private val requiring: Tracked? = null,
-) {
-    val game: Game get() = play.game
+) : CardQueries {
+    override val game: Game get() = play.game
     val player: PlayerState get() = play.player
 
     /** Tied to the card only if it's a Duration's and lasts beyond this turn. */
-    private val fromDuration = play.isDuration && lifetime != Lifetime.THIS_TURN
+    private val fromDuration = play.card.isDuration && lifetime != Lifetime.THIS_TURN
 
     private fun setUp(ability: OngoingAbility) {
         requiring?.let { ability.alsoRequire(it) }
@@ -679,19 +718,15 @@ class OngoingScope internal constructor(
      * Whenever [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: by default
      * you (Monkey's +1 Card), or someone else (Blockade: the gainer gains a Curse). Whoever does
      * it resolves it, which decides its timing among other abilities. Inside [effect], `this` is
-     * [doneBy], and its parameter is the gained card.
-     *
-     * [optional]: "you may" (Sailor), so it can be declined, and is offered again for the next
-     * gain. [once]: it's used up the first time it resolves ("once this turn": Sailor).
+     * [doneBy], who can also end the ability ([TriggerScope.endThisAbility]: "once this turn"),
+     * and its parameter is the gained card. "You may" is a question inside [effect].
      */
     fun whenGains(
         gainer: PlayerState,
         onlyIf: (gained: Tracked) -> Boolean = { true },
         doneBy: PlayerState = player,
-        optional: Boolean = false,
-        once: Boolean = false,
-        effect: suspend PlayerScope.(gained: Tracked) -> Unit,
-    ) = setUp(WhenGainsAbility(player, play.self, fromDuration, lifetime, gainer, onlyIf, doneBy, optional, once, effect))
+        effect: suspend TriggerScope.(gained: Tracked) -> Unit,
+    ) = setUp(WhenGainsAbility(player, play.self, fromDuration, lifetime, gainer, onlyIf, doneBy, effect))
 
     /**
      * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] (Corsair: trash it;
@@ -710,3 +745,17 @@ class OngoingScope internal constructor(
  */
 @DslMarker
 annotation class CardCode
+
+/**
+ * Where a triggered ongoing ability's effect runs: the player doing it, plus a way to end the
+ * ability from inside. "Once this turn" (Sailor) ends it when it's used, and "the next time"
+ * Durations (Cage, Search) will end theirs the first time they trigger. Ending it first, before
+ * doing anything else, means nothing the effect sets off can trigger it again.
+ */
+class TriggerScope internal constructor(game: Game, player: PlayerState, private val ability: OngoingAbility) :
+    PlayerScope(game, player) {
+    /** This ability won't trigger again. Others from the same card (a Throne Room's replay) carry on. */
+    fun endThisAbility() {
+        game.laterAbilities.remove(ability)
+    }
+}

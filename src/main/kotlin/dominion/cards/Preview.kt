@@ -119,8 +119,7 @@ object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
             game.supply.topCards,
             Purpose.PLAY, optional = false,
         ) {
-            val def = it.def
-            def is Action && !def.isType(CardType.COMMAND) && !def.isType(CardType.DURATION) && costOf(def) < limit
+            it.isAction && !it.isCommand && !it.isDuration && costOf(it.def) < limit
         } ?: return
         playLeavingIt(choice)
     }

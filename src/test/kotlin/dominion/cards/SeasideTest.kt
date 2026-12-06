@@ -482,7 +482,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     fun `Sailor plays a gained Duration from wherever it was gained to`() = runBlocking {
         play(Sailor)
         assertEquals(1 + 1, turn.actions)
-        alice.script.pick(Sailor) // yes, play the Caravan
+        alice.script.yes() // play the Caravan
         turn.gain(Caravan)
         assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())
         assertEquals(1 + 1 + 1, turn.actions)
@@ -493,7 +493,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     fun `Sailor works once per turn, and only for Durations`() = runBlocking {
         play(Sailor)
         turn.gain(Silver) // not asked
-        alice.script.pick(Sailor)
+        alice.script.yes()
         turn.gain(Caravan)
         turn.gain(Caravan) // not asked again
         assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())
@@ -503,9 +503,9 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     @Test
     fun `declining keeps Sailor's offer for the next Duration`() = runBlocking {
         play(Sailor)
-        alice.script.pickNothing()
+        alice.script.no()
         turn.gain(Caravan)
-        alice.script.pick(Sailor)
+        alice.script.yes()
         turn.gain(Caravan)
         assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())
         assertEquals(listOf<CardDef>(Caravan), alice.discard.defs())
@@ -514,10 +514,20 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     @Test
     fun `Sailor can play a gained Astrolabe, a Treasure, in the Action phase`() = runBlocking {
         play(Sailor)
-        alice.script.pick(Sailor)
+        alice.script.yes()
         turn.gain(Astrolabe)
         assertEquals(1, turn.coins)
         assertEquals(2, turn.buys)
+    }
+
+    @Test
+    fun `with two Sailors, saying no to one still offers the other`() = runBlocking {
+        play(Sailor)
+        play(Sailor)
+        alice.script.no()
+        alice.script.yes()
+        turn.gain(Caravan)
+        assertEquals(listOf<CardDef>(Sailor, Sailor, Caravan), alice.inPlay.defs())
     }
 
     @Test
@@ -525,9 +535,9 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         game.put(alice.hand, Sailor)
         alice.script.pick(Sailor)
         play(ThroneRoom)
-        alice.script.pick(Sailor) // the first Caravan; the second Sailor isn't offered for it again
+        alice.script.yes() // the first Caravan; the second Sailor isn't offered for it again
         turn.gain(Caravan)
-        alice.script.pick(Sailor)
+        alice.script.yes()
         turn.gain(Caravan)
         assertEquals(listOf<CardDef>(ThroneRoom, Sailor, Caravan, Caravan), alice.inPlay.defs())
     }
@@ -540,6 +550,117 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         assertEquals(2, next.coins)
         assertEquals(listOf<CardDef>(Copper), game.trash.defs())
         assertEquals(5 - 1, alice.hand.size)
+    }
+
+    // ---- Treasury: at the end of the Buy phase ----
+
+    /**
+     * Alice plays Treasury in her Action phase. The Action it gives goes unused: with no Action
+     * card in her hand, she isn't asked for another.
+     */
+    private fun playTreasuryInActionPhase() = runBlocking {
+        game.put(alice.hand, Treasury)
+        alice.script.pick(Treasury)
+        turn.actionPhase()
+    }
+
+    @Test
+    fun `Treasury goes onto the deck when the Buy phase gained no Victory card, even if the Action phase did`() = runBlocking {
+        playTreasuryInActionPhase()
+        assertEquals(1, alice.hand.size)
+        assertEquals(1, turn.actions)
+        assertEquals(1, turn.coins)
+        turn.gain(Estate) // in the Action phase: doesn't count
+
+        alice.script.pickNothing() // play no Treasures
+        alice.script.pick(Copper) // buy a Copper
+        alice.script.yes() // put Treasury onto the deck
+        turn.buyPhase()
+        assertEquals(Treasury, alice.deck.top?.def)
+        assertTrue(alice.inPlay.isEmpty())
+        val log = EventFormatter(game, viewer = bob.id).let { f -> game.events.mapNotNull(f::describe) }
+        assertTrue("  Alice puts Treasury onto their deck" in log, log.toString())
+    }
+
+    @Test
+    fun `Treasury isn't offered after buying a Victory card, and is discarded in Clean-up`() = runBlocking {
+        playTreasuryInActionPhase()
+        alice.script.pick(Copper) // play the drawn Copper, for $2
+        alice.script.pick(Estate)
+        turn.buyPhase()
+        turn.cleanUp()
+        assertTrue(Treasury in alice.discard.defs())
+    }
+
+    @Test
+    fun `Throne Room + Treasury asks once, since the second time it has already moved`() = runBlocking {
+        game.put(alice.hand, Treasury)
+        alice.script.pick(Treasury)
+        play(ThroneRoom)
+        alice.script.pickNothing() // play no Treasures
+        alice.script.pickNothing() // buy nothing
+        alice.script.yes()
+        turn.buyPhase()
+        assertEquals(Treasury, alice.deck.top?.def)
+        assertEquals(listOf<CardDef>(ThroneRoom), alice.inPlay.defs())
+    }
+
+    @Test
+    fun `two Treasuries each ask, with no question about their order`() = runBlocking {
+        play(Treasury)
+        play(Treasury)
+        alice.script.pickNothing()
+        alice.script.pickNothing()
+        alice.script.yes()
+        alice.script.no()
+        turn.buyPhase()
+        assertEquals(Treasury, alice.deck.top?.def)
+        assertEquals(listOf<CardDef>(Treasury), alice.inPlay.defs())
+    }
+
+    // ---- Smugglers: what was gained last turn ----
+
+    /** Carol, on Alice's right, takes a turn in which she gains [cards]; then Alice's next turn begins. */
+    private fun carolGainsThenAlicesTurn(vararg cards: CardDef): Turn = runBlocking {
+        val carols = turnOf(carol)
+        for (card in cards) carols.gain(card)
+        carols.cleanUp()
+        game.beginTurn(alice)
+    }
+
+    private fun Turn.alicePlays(card: CardDef) = runBlocking { play(game.put(alice.hand, card).single()) }
+
+    @Test
+    fun `Smugglers gains a copy of something Carol gained last turn`() {
+        val next = carolGainsThenAlicesTurn(Province, Gold, Silver)
+        alice.script.pick(Gold)
+        next.alicePlays(Smugglers)
+        assertEquals(listOf<CardDef>(Gold), alice.discard.defs())
+    }
+
+    @Test
+    fun `Smugglers asks nothing when Carol gained only cards costing over $6`() {
+        carolGainsThenAlicesTurn(Province).alicePlays(Smugglers)
+        assertTrue(alice.discard.isEmpty())
+    }
+
+    @Test
+    fun `cards Carol gains on Alice's turn don't count for Smugglers`() {
+        val next = carolGainsThenAlicesTurn(Province)
+        next.alicePlays(SeaWitch) // Carol and Bob gain Curses now
+        next.alicePlays(Smugglers)
+        assertEquals(listOf<CardDef>(Curse), carol.discard.defs().filter { it == Curse })
+        assertTrue(alice.discard.isEmpty())
+    }
+
+    @Test
+    fun `Smugglers asks what cards cost now, so after two Bridges a Province costs $6`() {
+        val next = carolGainsThenAlicesTurn(Province)
+        next.alicePlays(Bridge)
+        next.alicePlays(Bridge)
+        alice.script.pick(Province)
+        next.alicePlays(Smugglers)
+        assertEquals(listOf<CardDef>(Province), alice.discard.defs())
     }
 
     // ---- Other Actions ----
@@ -736,11 +857,11 @@ class SeasideBotTest {
     }
 
     @Test
-    fun `bots finish games with Monkey, Corsair, Blockade, Pirate and Sailor`() = runBlocking {
+    fun `bots finish games with Monkey, Corsair, Blockade, Pirate, Sailor, Treasury and Smugglers`() = runBlocking {
         for (seed in 1..10) {
             val game = Game(
                 listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot()), Seat("C", SimpleBot())),
-                kingdom = listOf(Monkey, Corsair, Blockade, Pirate, Sailor, Caravan, Smithy, Moat, Lighthouse, Witch),
+                kingdom = listOf(Monkey, Corsair, Blockade, Pirate, Sailor, Treasury, Smugglers, Caravan, Moat, Witch),
                 random = Random(seed),
             )
             game.playToEnd(turnLimit = 300)

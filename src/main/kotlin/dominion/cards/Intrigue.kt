@@ -43,7 +43,7 @@ object Conspirator : CardDef("Conspirator", 4), Action {
     override suspend fun Play.effect() {
         plusCoins(2)
         // Counts plays, not cards: a card played twice by Throne Room counts twice.
-        if (playedThisTurn.count { it.def.isType(CardType.ACTION) } >= 3) {
+        if (playedThisTurn.count { it.isAction } >= 3) {
             plusCards(1)
             plusActions(1)
         }
@@ -104,9 +104,9 @@ object Ironworks : CardDef("Ironworks", 4), Action {
         val gained = gainCardCostingUpTo(4)?.card ?: return
         // A card with several types gets several bonuses (Farm: +$1 and +1 Card). They depend only
         // on what was gained, so they still come if Watchtower has trashed it since.
-        if (gained.def.isType(CardType.ACTION)) plusActions(1)
-        if (gained.def.isType(CardType.TREASURE)) plusCoins(1)
-        if (gained.def.isType(CardType.VICTORY)) plusCards(1)
+        if (gained.isAction) plusActions(1)
+        if (gained.isTreasure) plusCoins(1)
+        if (gained.isVictory) plusCards(1)
     }
 }
 
@@ -117,10 +117,10 @@ object Lurker : CardDef("Lurker", 2), Action {
         when (chooseOption("Choose one", options)) {
             0 -> {
                 val supplyTops = game.supply.topCards
-                chooseCard(options[0], supplyTops, Purpose.TRASH, optional = false) { it.def.isType(CardType.ACTION) }
+                chooseCard(options[0], supplyTops, Purpose.TRASH, optional = false) { it.isAction }
                     ?.let { trash(it) }
             }
-            else -> chooseCard(options[1], game.trash, Purpose.GAIN, optional = false) { it.def.isType(CardType.ACTION) }
+            else -> chooseCard(options[1], game.trash, Purpose.GAIN, optional = false) { it.isAction }
                 ?.let { gain(it) }
         }
     }
@@ -204,7 +204,7 @@ object Patrol : CardDef("Patrol", 5), Action {
         plusCards(3)
         val revealed = revealFromDeck(4)
         for (card in revealed) {
-            if (card.def.isType(CardType.VICTORY) || card.def.isType(CardType.CURSE)) game.move(card, hand)
+            if (card.isVictory || card.isCurse) game.move(card, hand)
         }
         putOnDeckInOrder("Put the rest back on your deck", revealed.toList())
     }
@@ -228,11 +228,11 @@ object Replace : CardDef("Replace", 5, CardType.ATTACK), Action {
         val upgrade = ThenGain(+2)
         val trashed = trashFromHand(upgrade) ?: return
         val gained = gainCardFor(trashed, upgrade) ?: return
-        val def = gained.card.def
+        val card = gained.card
         // Both can happen: a Farm goes onto your deck *and* gives out Curses. If a when-gain
         // ability (Watchtower) moved the card first, Replace has lost track of it and can't move it.
-        if (def.isType(CardType.ACTION) || def.isType(CardType.TREASURE)) putOnDeck(gained)
-        if (def.isType(CardType.VICTORY)) attack { gain(Curse) }
+        if (card.isAction || card.isTreasure) putOnDeck(gained)
+        if (card.isVictory) attack { gain(Curse) }
     }
 }
 
@@ -260,7 +260,7 @@ object ShantyTown : CardDef("Shanty Town", 3), Action {
     override suspend fun Play.effect() {
         plusActions(2)
         reveal(hand.toList())
-        if (hand.none { it.def.isType(CardType.ACTION) }) plusCards(2)
+        if (hand.none { it.isAction }) plusCards(2)
     }
 }
 
@@ -377,7 +377,7 @@ object Scout : CardDef("Scout", 4), Action {
     override suspend fun Play.effect() {
         plusActions(1)
         val revealed = revealFromDeck(4)
-        for (card in revealed) if (card.def.isType(CardType.VICTORY)) game.move(card, hand)
+        for (card in revealed) if (card.isVictory) game.move(card, hand)
         putOnDeckInOrder("Put the rest back on your deck", revealed.toList())
     }
 }
@@ -401,12 +401,12 @@ object Tribute : CardDef("Tribute", 5), Action {
     override suspend fun Play.effect() {
         val left = others.firstOrNull() ?: return
         val revealed = left.revealFromDeck(2)
-        val differentCards = revealed.map { it.def }.distinct()
+        val differentCards = revealed.distinctBy { it.def } // one of each name
         left.discardAll(revealed)
         for (card in differentCards) {
-            if (card.isType(CardType.ACTION)) plusActions(2)
-            if (card.isType(CardType.TREASURE)) plusCoins(2)
-            if (card.isType(CardType.VICTORY)) plusCards(2)
+            if (card.isAction) plusActions(2)
+            if (card.isTreasure) plusCoins(2)
+            if (card.isVictory) plusCards(2)
         }
     }
 }

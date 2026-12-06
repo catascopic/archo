@@ -8,6 +8,7 @@ import dominion.card.Trigger
 import dominion.card.Victory
 import dominion.game.CardInstance
 import dominion.game.Occurrence
+import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
@@ -17,8 +18,6 @@ import dominion.game.Response
 // atStartOfNextTurn, takeExtraTurn or untilNextTurn { }; the engine keeps the card in play until
 // they've happened or ended.
 //
-// Still to come, each needing something new (see IDEAS.md and CORNER_CASES.md): Treasury (when
-// you discard it from play) and Smugglers (what was gained last turn).
 // The cards the 2nd edition removed (Ambassador, Embargo, Pirate Ship, …) aren't here either.
 
 object Astrolabe : CardDef("Astrolabe", 3, CardType.DURATION), Treasure {
@@ -255,12 +254,12 @@ object Outpost : CardDef("Outpost", 5, CardType.DURATION), Action {
 object Pirate : CardDef("Pirate", 5, CardType.DURATION, CardType.REACTION), Action, Trigger {
     override suspend fun Play.effect() {
         atStartOfNextTurn {
-            gainCard("Gain a Treasure costing up to \$6 to your hand", to = hand) { it is Treasure && costOf(it) <= 6 }
+            gainCard("Gain a Treasure costing up to \$6 to your hand", to = hand) { it.isTreasure && costOf(it) <= 6 }
         }
     }
 
     override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
-        if (card !in hand || occurrence.gained.card.def !is Treasure) return null
+        if (card !in hand || !occurrence.gained.card.isTreasure) return null
         return Response(card) { playNow(game.track(card)) }
     }
 }
@@ -275,13 +274,13 @@ object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
     override suspend fun Play.effect() {
         plusActions(1)
         thisTurn {
-            whenGains(
-                player,
-                // Not once it has moved: playing it would fail, and use up the "once".
-                onlyIf = { it.card.def.isType(CardType.DURATION) && game.isTrackable(it) },
-                optional = true,
-                once = true,
-            ) { gained -> playNow(gained) }
+            // Only while it's still where it was gained: once moved, it can't be played.
+            whenGains(player, onlyIf = { it.card.isDuration && game.isTrackable(it) }) { gained ->
+                if (yesNo("Play the ${gained.card.def} you gained?")) {
+                    endThisAbility() // first, so whatever the Duration does can't trigger it again
+                    playNow(gained)
+                }
+            }
         }
         atStartOfNextTurn {
             plusCoins(2)
@@ -381,10 +380,44 @@ object Wharf : CardDef("Wharf", 5, CardType.DURATION), Action {
     }
 }
 
+/**
+ * Gains a copy of a card costing up to $6 that the player to your right gained on their last
+ * turn, however they gained it. What it costs is asked now, not when they gained it. Their
+ * gains this turn (Pirate's, Blockade's Curses) don't count: those are on your turn.
+ */
+object Smugglers : CardDef("Smugglers", 3), Action {
+    override suspend fun Play.effect() {
+        val right = game.playerToTheRightOf(player)
+        val theyGained = game.lastTurnOf(right)?.gainedBy(right).orEmpty().map { it.def }.toSet()
+        gainCard("Gain a copy of a card costing up to \$6 that $right gained on their last turn") {
+            it in theyGained && costOf(it) <= 6
+        }
+    }
+}
+
+/**
+ * At the end of your Buy phase, if you didn't gain a Victory card *in that phase*, you may put
+ * this onto your deck (2022 wording; Victory cards gained in your Action phase don't stop it). Not
+ * if it has left play since, or was played without entering it (Band of Misfits). Throne Room
+ * gives two chances, and the second finds it already gone.
+ */
+object Treasury : CardDef("Treasury", 5), Action {
+    override suspend fun Play.effect() {
+        plusCards(1)
+        plusActions(1)
+        plusCoins(1)
+        atEndOfBuyPhase {
+            if (canMoveThis && gainedThisTurn(Phase.BUY).none { it.isVictory } && yesNo("Put Treasury onto your deck?")) {
+                moveThis(deck)
+            }
+        }
+    }
+}
+
 /** The Seaside cards we have so far. */
 val SEASIDE: List<CardDef> = listOf(
     Haven, Lighthouse, NativeVillage,
-    Astrolabe, FishingVillage, Lookout, Monkey, SeaChart, Warehouse,
+    Astrolabe, FishingVillage, Lookout, Monkey, SeaChart, Smugglers, Warehouse,
     Blockade, Caravan, Cutpurse, Island, Sailor, Salvager, TidePools, TreasureMap,
-    Bazaar, Corsair, MerchantShip, Outpost, Pirate, SeaWitch, Tactician, Wharf,
+    Bazaar, Corsair, MerchantShip, Outpost, Pirate, SeaWitch, Tactician, Treasury, Wharf,
 )

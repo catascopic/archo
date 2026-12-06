@@ -98,9 +98,11 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
     Salvager to "+1 Buy. Trash a card from your hand for +\$ equal to its cost.",
     SeaChart to "+1 Card, +1 Action. Reveal your top card; if you have a copy of it in play, put it into your hand.",
     SeaWitch to "+2 Cards. Others gain a Curse. At the start of your next turn, +2 Cards, then discard 2 cards.",
+    Smugglers to "Gain a copy of a card costing up to \$6 that the player to your right gained on their last turn.",
     Tactician to "If your hand isn't empty, discard it; at the start of your next turn, +5 Cards, +1 Action, +1 Buy.",
     TidePools to "+3 Cards, +1 Action. At the start of your next turn, discard 2 cards.",
     TreasureMap to "Trash this and another Treasure Map from your hand; if both were trashed, gain 4 Golds onto your deck.",
+    Treasury to "+1 Card, +1 Action, +\$1. At the end of your Buy phase, if you didn't gain a Victory card in it, you may put this onto your deck.",
     Warehouse to "+3 Cards, +1 Action. Discard 3 cards.",
     Wharf to "+2 Cards, +1 Buy, now and again at the start of your next turn.",
 

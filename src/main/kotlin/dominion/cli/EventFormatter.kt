@@ -75,6 +75,9 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
                 event.to is PlayerMat -> "  ${subject(who, "put", "puts")} $card on the ${event.to.name}"
                 // Not from the hand: Artisan putting a card from your hand on your deck keeps which one secret.
                 event.card == justGained && event.to is Deck && event.from !== game.player(who).hand -> "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
+                // From play, as everyone saw it (Treasury).
+                event.from === game.player(who).inPlay && event.to is Deck ->
+                    "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
                 event.from is FaceUpZone && event.to === game.player(who).hand ->
                     "  ${subject(who, "put", "puts")} the set-aside $card into ${if (who == viewer) "your" else "their"} hand"
                 // Taking cards back from a face-down mat: everyone sees how many, only the owner which.

@@ -128,8 +128,11 @@ class Game(
     val isOver: Boolean
         get() = supply.pileNamed(Province.name)!!.isEmpty() || supply.emptyPileCount >= emptyPilesToEnd
 
-    /** Who took each turn so far, in order, extra turns included. */
-    private val turnTakers = mutableListOf<PlayerState>()
+    /**
+     * Every turn so far, in order, extra turns included, kept with what happened in it (who
+     * gained what, for Smugglers). A game is a few dozen turns, so keeping them all is cheap.
+     */
+    private val turns = mutableListOf<Turn>()
 
     /** Plays the current player's turn, and any extra turns after it; then it's the next player's. */
     suspend fun playTurn() {
@@ -146,7 +149,6 @@ class Game(
      */
     internal suspend fun takeTurn(player: PlayerState, extra: Boolean) {
         turnNumber += 1
-        turnTakers += player
         currentPlayer = player
         record(GameEvent.TurnStarted(player.id, turnNumber, extra))
         val turn = beginTurn(player)
@@ -168,10 +170,19 @@ class Game(
      * How many turns in a row [player] has just had, counting back from the latest: between
      * turns, the one that just ended is included. 0 if the latest turn was someone else's.
      */
-    fun turnsInARow(player: PlayerState): Int = turnTakers.asReversed().takeWhile { it == player }.size
+    fun turnsInARow(player: PlayerState): Int = turns.asReversed().takeWhile { it.player == player }.size
+
+    /**
+     * [player]'s last completed turn, or null if they haven't had one: not the one going on now.
+     * Extra turns count (an Outpost turn is the last one); what happened since doesn't.
+     */
+    fun lastTurnOf(player: PlayerState): Turn? = turns.lastOrNull { it.player == player && it !== currentTurn }
 
     /** Starts [player]'s turn. Separate from [playTurn] so tests can play cards in a turn of their own. */
-    internal fun beginTurn(player: PlayerState): Turn = Turn(this, player).also { currentTurn = it }
+    internal fun beginTurn(player: PlayerState): Turn = Turn(this, player).also {
+        currentTurn = it
+        turns += it
+    }
 
     /** Plays turns until the game ends (or [turnLimit] turns, as a guard against stalls). Returns each player's score. */
     suspend fun playToEnd(turnLimit: Int = 1000): Map<PlayerState, Int> {

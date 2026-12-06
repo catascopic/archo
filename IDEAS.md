@@ -75,8 +75,9 @@ Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_C
 
 ## Trigger windows
 
-`Game.respondTo` (game/Triggers.kt) handles five occurrences: an Attack being played, a card
-having been played (after-play), a card being gained, a turn starting and a turn ending. Next uses: when-trash, when-discard, when-buy. Each is a new
+`Game.respondTo` (game/Triggers.kt) handles six occurrences: an Attack being played, a card
+having been played (after-play), a card being gained, a turn starting, a Buy phase ending
+(Treasury) and a turn ending. Next uses: when-trash, when-discard, when-buy. Each is a new
 `Occurrence` case plus an `on…` method on `Trigger`, and the compiler will point at the `when`s
 that need to handle it.
 
@@ -106,8 +107,9 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   need a list of registered triggers to ask as well (the turn's, the game's). Started:
   `Game.laterAbilities` holds what Durations set up for the start of their owner's next turn,
   and the window asks it at `Occurrence.TurnStarting`. `LaterAbility` is a sealed class whose
-  subclasses say *when*: `StartOfTurnAbility` (Caravan) and `AfterTurnAbility` (Outpost, asked
-  at `Occurrence.TurnEnded`). "The next time…" Durations will be another subclass.
+  subclasses say *when*: `StartOfTurnAbility` (Caravan), `EndOfBuyPhaseAbility` (Treasury,
+  dropped at Clean-up if it never happened) and `AfterTurnAbility` (Outpost, asked at
+  `Occurrence.TurnEnded`). "The next time…" Durations will be another subclass.
 - **Ongoing abilities split *how long* from *what*.** Card code says the lifetime once, as a
   block, and the abilities inside it: `untilNextTurn { protectFromAttacks() }` (Lighthouse),
   `untilNextTurn { whenGains(right) { draw(1) } }` (Monkey), `thisTurn { afterPlays(…) }`
@@ -117,8 +119,12 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   `WhenGainsAbility` and `AfterPlaysAbility` answer `responseTo(occurrence, resolver)`. The
   window asks every player for them, since the one resolving isn't always the owner (Corsair's
   victim). A `Response` has an `ability` key for once-per-occurrence, so Throne Room + Monkey's
-  two abilities both fire; copies of one card's ongoing ability resolve without asking the order.
-  `whenGains` can be `optional` and `once` (Sailor: "once this turn, you may").
+  two abilities both fire. Copies of one card's abilities resolve without asking the order when
+  it can't matter (`Response.orderCantMatter`): ongoing abilities, and later ones that don't
+  keep their card in play (two Treasuries). Two Outposts still ask.
+  Triggered abilities are always mandatory: "you may" is a question inside the effect, and
+  "once" is the effect ending its own ability (`TriggerScope.endThisAbility`), before doing
+  anything else. Sailor does both; "the next time" Durations (Cage, Search) will end theirs too.
 - **Any player can play a card on any turn** (Pirate). `Turn.play(card, by = …)` puts it in that
   player's play area, and the `Play`'s player is theirs, not the turn's. `PlayerScope.playNow`
   is the card-side way in. The turn keeps who played what (`Turn.playedBy`, `Play.playedThisTurn`),
@@ -128,6 +134,12 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   triggers: when-trash (Priest), when-buy. The cost, coin-value and bonus changes on `Turn`
   (Bridge, Coppersmith, Snowy Village) are this-turn effects too, and could move into
   `thisTurn { }` when something needs them to last longer.
+- **Card code asks types through `CardQueries`** (`gained.isAction`, `card.isDuration`), member
+  extensions that `PlayerScope` and `OngoingScope` implement. Today they read the printed types;
+  when something changes types while it lasts (Inheritance), `CardQueries.isType` is the one
+  place that has to ask the game instead. Engine, bot and console code still call
+  `def.isType` directly, and would need moving over then too. `def is Treasure` stays for using
+  a Treasure's members (`coinValue`).
 - **`@CardCode` (a `@DslMarker`) marks the card scopes**: inside nested blocks (an `attack { }`,
   an `untilNextTurn { }`), unqualified names reach only the innermost scope. Using an outer one
   takes a label, `this@effect`, so `player` can't silently mean the attacker instead of the
@@ -136,6 +148,9 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   abilities (a Duration), or an `InPlayHold`. Throne-rooms add holds themselves through
   `Play.playAsThroneRoom`, which also makes their replays' abilities depend on them. Cards that
   stay for the rest of the game (Champion, Hireling) will be holds that always last.
+- **Turns are kept** (`Game.lastTurnOf`), and each records who gained what in which phase
+  (`Turn.gainedBy`, `Play.gainedThisTurn`), for Smugglers and Treasury. `Turn.phase` says
+  which phase it is.
 - **Facts about the occurrence are fixed when it happens.** Livery checks the gained card's cost
   at the time of the gain, even if the cost changes before Livery resolves. But "when X, if Y"
   checks Y when resolving.

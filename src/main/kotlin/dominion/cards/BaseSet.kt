@@ -37,7 +37,7 @@ object Bandit : CardDef("Bandit", 5, CardType.ATTACK), Action {
         attack {
             val revealed = revealFromDeck(2)
             val target = chooseCard("Trash a revealed Treasure other than Copper", revealed, Purpose.TRASH, optional = false) {
-                it.def is Treasure && it.def != Copper
+                it.isTreasure && it.def != Copper
             }
             if (target != null) trash(target)
             discardAll(revealed)
@@ -50,7 +50,7 @@ object Bureaucrat : CardDef("Bureaucrat", 4, CardType.ATTACK), Action {
         gain(Silver, to = deck)
         attack {
             val victoryCard = chooseCard("Put a Victory card from your hand onto your deck", hand, Purpose.TOP_DECK, optional = false) {
-                it.def.isType(CardType.VICTORY)
+                it.isVictory
             }
             if (victoryCard != null) {
                 reveal(victoryCard)
@@ -119,7 +119,7 @@ object Library : CardDef("Library", 5), Action {
         val setAside = newSetAsideZone()
         while (hand.size < 7) {
             val drawn = draw().singleOrNull() ?: break // deck and discard pile are both empty
-            if (drawn.def is Action && yesNo("Set aside ${drawn.def} instead of keeping it?")) {
+            if (drawn.isAction && yesNo("Set aside ${drawn.def} instead of keeping it?")) {
                 game.move(drawn, setAside)
             }
         }
@@ -158,10 +158,10 @@ object Militia : CardDef("Militia", 4, CardType.ATTACK), Action {
 
 object Mine : CardDef("Mine", 5), Action {
     override suspend fun Play.effect() {
-        val upgrade = ThenGain(+3, description = "a Treasure") { _, gained -> gained.isType(CardType.TREASURE) }
+        val upgrade = ThenGain(+3, description = "a Treasure") { _, gained -> gained.isTreasure }
         val treasure = chooseCard(
             "You may trash a Treasure from your hand", hand, Purpose.TRASH, optional = true, thenGain = upgrade,
-        ) { it.def is Treasure } ?: return
+        ) { it.isTreasure } ?: return
         trash(treasure)
         gainCardFor(treasure, upgrade, to = hand)
     }
@@ -226,7 +226,7 @@ object Smithy : CardDef("Smithy", 4), Action {
 object ThroneRoom : CardDef("Throne Room", 4), Action {
     override suspend fun Play.effect() {
         val action = chooseCard("You may play an Action card from your hand twice", hand, Purpose.PLAY, optional = true) {
-            it.def is Action
+            it.isAction
         } ?: return
         playAsThroneRoom(action, times = 2)
     }
@@ -236,7 +236,7 @@ object Vassal : CardDef("Vassal", 3), Action {
     override suspend fun Play.effect() {
         plusCoins(2)
         val discarded = discardFromDeck() ?: return
-        if (discarded.def is Action && yesNo("Play the ${discarded.def} you discarded?")) play(discarded)
+        if (discarded.isAction && yesNo("Play the ${discarded.def} you discarded?")) play(discarded)
     }
 }
 
