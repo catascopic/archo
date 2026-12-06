@@ -371,15 +371,13 @@ object GreatHall : CardDef("Great Hall", 3), Action, Victory {
 object Saboteur : CardDef("Saboteur", 5, CardType.ATTACK), Action {
     override suspend fun Play.effect() {
         attack {
-            val revealed = newSetAsideZone("revealed")
-            while (true) {
-                val card = revealNextFromDeck(into = revealed) ?: break
-                if (costOf(card.def) < 3) continue
-                trash(card)
-                gainCardCostingUpTo(costOf(card.def) - 2, optional = true)
-                break
+            val dig = digFor { costOf(it.def) >= 3 }
+            val target = dig.found.firstOrNull()
+            if (target != null) {
+                trash(target)
+                gainCardCostingUpTo(costOf(target.def) - 2, optional = true)
             }
-            discardAll(revealed)
+            discardAll(dig.others)
         }
     }
 }

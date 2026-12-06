@@ -55,9 +55,9 @@ Each has a test; the test name is given where it isn't obvious.
   none. *Ambassador.*
 - **Looking at the bottom of an empty deck shuffles first**, as drawing would; with one card in
   the deck, the bottom card is the top, so there's nothing to ask (Pearl Diver).
-- **Digging (Adventurer) reveals one card at a time**, so it shuffles only when the deck runs
-  out, without the cards already revealed; with deck and discard pile both empty it stops with
-  what it found. *Dig for cards; Adventurer.* (`BaseSetFirstEditionTest`)
+- **Digging reveals one card at a time** (`PlayerScope.digFor`: Adventurer, Saboteur), so it
+  shuffles only when the deck runs out, without the cards already revealed; with deck and
+  discard pile both empty it stops with what it found. *Dig for cards; Adventurer.* (`BaseSetFirstEditionTest`)
 - **Spy is "each player", starting with you**: you reveal your own top card first, and a Moat
   only keeps the others out of it. The Spy's player decides each card. *Each player; Spy.*
 - **Thief's victims trash, then the thief gains, then the victims discard**: after everyone has

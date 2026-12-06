@@ -203,6 +203,23 @@ open class PlayerScope internal constructor(override val game: Game, val player:
     fun revealNextFromDeck(into: Zone): CardInstance? =
         game.moveFromDeck(player, 1, into, MoveReason.PUT).singleOrNull()?.also { reveal(it) }
 
+    /**
+     * "Dig for" cards: reveals cards from the deck one at a time until [count] of them pass
+     * [filter] (Adventurer: 2 Treasures; Saboteur: 1 costing $3 or more). Every revealed card is
+     * set aside, so if the deck runs out, the discard pile is shuffled without them; if that's
+     * empty too, the dig stops with what it found. Nothing is done with the cards: the card
+     * that dug moves them, both [Dig.found] and [Dig.others], usually in that order.
+     */
+    fun digFor(count: Int = 1, filter: (CardInstance) -> Boolean): Dig {
+        val found = newSetAsideZone("revealed")
+        val others = newSetAsideZone("revealed")
+        while (found.size < count) {
+            val card = revealNextFromDeck(into = others) ?: break
+            if (filter(card)) game.move(card, found)
+        }
+        return Dig(found.toList(), others)
+    }
+
     /** Reveals up to [count] cards from the top of the deck, setting them aside while they're handled. */
     fun revealFromDeck(count: Int): Zone =
         takeFromDeck(count, "revealed").also { reveal(it.toList()) }
@@ -434,3 +451,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
     override fun toString() = player.name
 }
+
+/**
+ * What [PlayerScope.digFor] turned up: [found], the cards that passed its filter, in the order
+ * they were revealed; and [others], set aside where the rest of the revealed cards wait.
+ */
+class Dig(val found: List<CardInstance>, val others: Zone)

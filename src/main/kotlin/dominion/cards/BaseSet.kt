@@ -292,14 +292,9 @@ val BASE_SET: List<CardDef> = listOf(
  */
 object Adventurer : CardDef("Adventurer", 6), Action {
     override suspend fun Play.effect() {
-        val revealed = newSetAsideZone("revealed")
-        val treasures = mutableListOf<CardInstance>()
-        while (treasures.size < 2) {
-            val card = revealNextFromDeck(into = revealed) ?: break
-            if (card.isTreasure) treasures += card
-        }
-        for (card in treasures) game.move(card, hand)
-        discardAll(revealed)
+        val dig = digFor(2) { it.isTreasure }
+        for (card in dig.found) game.move(card, hand)
+        discardAll(dig.others)
     }
 }
 
