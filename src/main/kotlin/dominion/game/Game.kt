@@ -466,6 +466,7 @@ class Game(
         val count = player.discard.size
         for (card in player.discard) {
             player.discard.remove(card)
+            // Deck is optimized for insertion at the top
             player.deck.insert(card, Placement.Top)
         }
         shuffleDeck(player)

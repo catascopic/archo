@@ -21,19 +21,19 @@ object Gold : CardDef("Gold", 6), Treasure {
 }
 
 object Estate : CardDef("Estate", 2), Victory {
-    override val printedVictoryPoints = 1
+    override val victoryPointValue = 1
 }
 
 object Duchy : CardDef("Duchy", 5), Victory {
-    override val printedVictoryPoints = 3
+    override val victoryPointValue = 3
 }
 
 object Province : CardDef("Province", 8), Victory {
-    override val printedVictoryPoints = 6
+    override val victoryPointValue = 6
 }
 
 object Curse : CardDef("Curse", 0, CardType.CURSE), Scored {
-    override val printedVictoryPoints = -1
+    override val victoryPointValue = -1
 }
 
 val BASIC_CARDS: List<CardDef> = listOf(Copper, Silver, Gold, Estate, Duchy, Province, Curse)

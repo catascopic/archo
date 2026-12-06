@@ -119,7 +119,7 @@ object RoyalSeal : CardDef("Royal Seal", 5), Treasure, Trigger {
  * from the interfaces: it's given as an extra type, as for Pirate.
  */
 object Tunnel : CardDef("Tunnel", 3, CardType.REACTION), Victory, Trigger {
-    override val printedVictoryPoints = 2
+    override val victoryPointValue = 2
 
     /** "When you discard this": only this very card, only for whoever discarded it, and not in Clean-up. */
     override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: CardInstance): Response? {

@@ -96,7 +96,7 @@ object Duke : CardDef("Duke", 5), Victory {
 object Farm : CardDef("Farm", 6), Treasure, Victory {
     override val coinValue = 2
 
-    override val printedVictoryPoints = 2
+    override val victoryPointValue = 2
 }
 
 object Ironworks : CardDef("Ironworks", 4), Action {
@@ -156,7 +156,7 @@ object Mill : CardDef("Mill", 4), Action, Victory {
         if (discarded.size == 2) plusCoins(2) // with only 1 card in hand, you can discard it but get nothing
     }
 
-    override val printedVictoryPoints = 1
+    override val victoryPointValue = 1
 }
 
 object MiningVillage : CardDef("Mining Village", 4), Action {
@@ -196,7 +196,7 @@ object Nobles : CardDef("Nobles", 6), Action, Victory {
         }
     }
 
-    override val printedVictoryPoints = 2
+    override val victoryPointValue = 2
 }
 
 object Patrol : CardDef("Patrol", 5), Action {
@@ -354,7 +354,7 @@ object GreatHall : CardDef("Great Hall", 3), Action, Victory {
         plusActions(1)
     }
 
-    override val printedVictoryPoints = 1
+    override val victoryPointValue = 1
 }
 
 object Saboteur : CardDef("Saboteur", 5, CardType.ATTACK), Action {

@@ -155,7 +155,7 @@ object Haven : CardDef("Haven", 2, CardType.DURATION), Action {
  * still takes a card from your hand.
  */
 object Island : CardDef("Island", 4), Action, Victory {
-    override val printedVictoryPoints = 2
+    override val victoryPointValue = 2
 
     override suspend fun Play.effect() {
         moveThis(player.islandMat)
