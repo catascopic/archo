@@ -130,4 +130,8 @@ abstract class CardTest(players: Int = 3, kingdom: List<CardDef> = emptyList()) 
     fun everyScriptedAnswerWasUsed() {
         for (player in game.players) assertTrue(player.script.isFinished, "$player has unused scripted answers")
     }
+
+    /** Whatever a test left set up (abilities, turns), none of it may hold on to the game. */
+    @AfterTest
+    fun nothingPointsBackAtTheGame() = assertNothingPointsBack(game)
 }

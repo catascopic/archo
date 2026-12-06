@@ -142,10 +142,11 @@ object Merchant : CardDef("Merchant", 3), Action {
         plusCards(1)
         plusActions(1)
         // "The first time you play a Silver this turn, +$1." Inside the block, `this` is the
-        // Silver's play; the +$1 is Merchant's bonus, so it comes from Merchant's play, which
-        // `this@effect` names (the receiver of the function called effect).
+        // Silver's play, which is yours too, so its plusCoins gives you the +$1. Reaching out
+        // to Merchant's own play (`this@effect`) would also work, but the ability is kept until
+        // the turn ends, and it would keep that play, and through it the game, along with it.
         thisTurn {
-            afterPlays(player, onlyIf = { card.def == Silver && timesPlayed(Silver) == 1 }) { this@effect.plusCoins(1) }
+            afterPlays(player, onlyIf = { card.def == Silver && timesPlayed(Silver) == 1 }) { plusCoins(1) }
         }
     }
 }

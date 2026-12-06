@@ -99,7 +99,10 @@ private val SETS_OFF_ABILITIES = setOf(MoveReason.GAIN, MoveReason.TRASH, MoveRe
 
 /**
  * The root of all game state. Everything else is reachable from here, and nothing stores a
- * reference back to it: behavior that needs the game is handed it.
+ * reference back to it: behavior that needs the game is handed it. Scopes and [Turn] do hold the
+ * game, so the game never keeps one: it keeps a turn's [TurnState] and makes a [Turn] when asked.
+ * The players' deciders are outside this rule (a console player keeps the game to show it).
+ * Tests check it after every card test and during bot games (`assertNothingPointsBack`).
  *
  * Every change to where a card is goes through the primitives below ([move], [draw], [gain],
  * [trash], [discard]). They are the one place that keeps card tracking (the Stop-Moving rule)
@@ -138,9 +141,17 @@ class Game(
     var currentPlayer: PlayerState = players.first()
         private set
 
-    /** The turn being played right now (for its actions, buys and $), or null between turns. */
-    var currentTurn: Turn? = null
-        private set
+    /** The state of the turn being played right now, or null between turns. */
+    private var current: TurnState? = null
+
+    /**
+     * The turn being played right now (for its actions, buys and $), or null between turns. A
+     * fresh view each time (see [Turn]): the game keeps only the turn's [TurnState].
+     */
+    val currentTurn: Turn? get() = current?.let { Turn(this, it) }
+
+    /** Which turn is being played right now ([TurnState.number]), or null between turns. */
+    internal val currentTurnNumber: Int? get() = current?.number
 
     init {
         for (player in players) {
@@ -157,7 +168,7 @@ class Game(
         (1 until players.size).map { players[(player.id.index + it) % players.size] }
 
     /** Whether it's [player]'s own turn right now. Between turns it's nobody's. */
-    fun isTurnOf(player: PlayerState): Boolean = currentTurn?.player == player
+    fun isTurnOf(player: PlayerState): Boolean = current?.player == player
 
     /** The player whose turn comes just before [player]'s: turns pass to the left, so they sit on the right. */
     fun playerToTheRightOf(player: PlayerState): PlayerState = playersAfter(player).last()
@@ -175,7 +186,7 @@ class Game(
      * Every turn so far, in order, extra turns included, kept with what happened in it (who
      * gained what, for Smugglers). A game is a few dozen turns, so keeping them all is cheap.
      */
-    private val turns = mutableListOf<Turn>()
+    private val turns = mutableListOf<TurnState>()
 
     /** Plays the current player's turn, and any extra turns after it; then it's the next player's. */
     suspend fun playTurn() {
@@ -198,7 +209,7 @@ class Game(
         try {
             turn.take()
         } finally {
-            currentTurn = null
+            current = null
         }
         betweenTurns(player)
     }
@@ -219,12 +230,14 @@ class Game(
      * [player]'s last completed turn, or null if they haven't had one: not the one going on now.
      * Extra turns count (an Outpost turn is the last one); what happened since doesn't.
      */
-    fun lastTurnOf(player: PlayerState): Turn? = turns.lastOrNull { it.player == player && it !== currentTurn }
+    fun lastTurnOf(player: PlayerState): TurnState? = turns.lastOrNull { it.player == player && it !== current }
 
     /** Starts [player]'s turn. Separate from [playTurn] so tests can play cards in a turn of their own. */
-    internal fun beginTurn(player: PlayerState): Turn = Turn(this, player).also {
-        currentTurn = it
-        turns += it
+    internal fun beginTurn(player: PlayerState): Turn {
+        val state = TurnState(player, number = turns.size + 1)
+        current = state
+        turns += state
+        return Turn(this, state)
     }
 
     /** Plays turns until the game ends (or [turnLimit] turns, as a guard against stalls). Returns each player's score. */

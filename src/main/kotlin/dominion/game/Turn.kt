@@ -14,28 +14,34 @@ enum class Bonus { CARDS, ACTIONS, BUYS, COINS }
 enum class Phase { START, ACTION, BUY, CLEAN_UP }
 
 /**
- * One player's turn: the per-turn counters, the record of what was played and gained, and the
- * phases. It's kept after it ends ([Game.lastTurnOf]), so it's state, not a scope card code runs
- * in: the player's choices, draws and gains in its phases go through a [PlayerScope] it holds.
+ * What one turn is and was: its player, its counters, its phase, and who played and gained what
+ * in it. Plain data, like [PlayerState]: it holds no reference to the game, so the game can keep
+ * every one ([Game.lastTurnOf]) without anything pointing back at it. [Turn] is how the game
+ * plays a turn with it.
  */
-class Turn internal constructor(internal val game: Game, val player: PlayerState) {
-    /** This turn's player, for the choosing, drawing, gaining and discarding the phases do. */
-    private val you = PlayerScope(game, player)
-
-    // Readable by anyone, changed only through [giveBonus] and the turn's own phases.
+class TurnState internal constructor(
+    val player: PlayerState,
+    /** Which turn of the game this is, counting from 1, extra turns included. Never reused. */
+    val number: Int,
+) {
+    // Readable by anyone, changed only through [Turn.giveBonus] and the turn's own phases.
     var actions = 1
-        private set
+        internal set
     var buys = 1
-        private set
+        internal set
     var coins = 0
-        private set
+        internal set
 
     /** The phase the turn is in. */
     var phase = Phase.START
-        private set
+        internal set
 
     /** Who played what, in order: other players can play cards on this turn too (Pirate). */
     private val playLog = mutableListOf<Pair<PlayerState, CardInstance>>()
+
+    internal fun recordPlay(player: PlayerState, card: CardInstance) {
+        playLog += player to card
+    }
 
     /** One card gained on this turn: by whom, and in which phase. */
     private class Gain(val player: PlayerState, val card: CardInstance, val phase: Phase)
@@ -62,6 +68,37 @@ class Turn internal constructor(internal val game: Game, val player: PlayerState
 
     fun timesPlayed(card: CardDef): Int = played.count { it.def == card }
 
+    override fun toString() = "$player's turn $number"
+}
+
+/**
+ * A turn being played: its [state] plus the game, which is what playing it needs. Like
+ * [PlayerScope], it's a short-lived view, made whenever it's needed ([Game.currentTurn]) and not
+ * kept by the game, so the game's own state never points back at the game. Two views of one
+ * turn share its state, so either can be used.
+ *
+ * It isn't a scope card code runs in: the player's choices, draws and gains in its phases go
+ * through a [PlayerScope] it holds.
+ */
+class Turn internal constructor(internal val game: Game, internal val state: TurnState) {
+    val player: PlayerState get() = state.player
+
+    /** This turn's player, for the choosing, drawing, gaining and discarding the phases do. */
+    private val you = PlayerScope(game, player)
+
+    // The state's, read here for convenience.
+    val actions: Int get() = state.actions
+    val buys: Int get() = state.buys
+    val coins: Int get() = state.coins
+    val phase: Phase get() = state.phase
+    val played: List<CardInstance> get() = state.played
+
+    fun gainedBy(by: PlayerState, inPhase: Phase? = null): List<CardInstance> = state.gainedBy(by, inPhase)
+
+    fun playedBy(by: PlayerState): List<CardInstance> = state.playedBy(by)
+
+    fun timesPlayed(card: CardDef): Int = state.timesPlayed(card)
+
     /**
      * What +[amount] [bonus] would give this turn's player right now, after the [BonusChange]s in
      * effect for them ("+4 Actions" after Snowy Village: 0).
@@ -86,9 +123,9 @@ class Turn internal constructor(internal val game: Game, val player: PlayerState
         val adjusted = adjustBonus(bonus, amount)
         when (bonus) {
             Bonus.CARDS -> you.draw(adjusted)
-            Bonus.ACTIONS -> actions += adjusted
-            Bonus.BUYS -> buys += adjusted
-            Bonus.COINS -> coins += adjusted
+            Bonus.ACTIONS -> state.actions += adjusted
+            Bonus.BUYS -> state.buys += adjusted
+            Bonus.COINS -> state.coins += adjusted
         }
     }
 
@@ -120,7 +157,7 @@ class Turn internal constructor(internal val game: Game, val player: PlayerState
     private suspend fun resolve(card: CardInstance, self: Tracked, times: Int, leftIn: Zone?, by: PlayerState): List<PlayOutcome> =
         (1..times).map {
             val play = Play(this, card, self, by)
-            playLog += by to card
+            state.recordPlay(by, card)
             game.record(GameEvent.Played(by.id, card, leftIn))
             // Reactions happen when an Attack is played, before it does anything. So Moat works
             // against Minion and Replace even though they only sometimes attack.
@@ -157,24 +194,24 @@ class Turn internal constructor(internal val game: Game, val player: PlayerState
      * up for the start of this turn (Durations), in the order the player chooses.
      */
     internal suspend fun startOfTurn() {
-        phase = Phase.START
+        state.phase = Phase.START
         game.abilities.endAtStartOfTurn(player)
         game.respondTo(Occurrence.TurnStarting(player))
     }
 
     internal suspend fun actionPhase() {
-        phase = Phase.ACTION
+        state.phase = Phase.ACTION
         while (actions > 0) {
             val action = you.chooseCard("Play an Action card", you.hand, Purpose.PLAY, optional = true) { it.def is Action }
                 ?: break
-            actions -= 1
+            state.actions -= 1
             play(action)
         }
     }
 
     /** Plays Treasures, then buys; then whatever was set up for the end of it happens (Treasury). */
     internal suspend fun buyPhase() {
-        phase = Phase.BUY
+        state.phase = Phase.BUY
         val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY) { it.def is Treasure }
         for (treasure in treasures) {
             if (treasure in you.hand) play(treasure)
@@ -184,8 +221,8 @@ class Turn internal constructor(internal val game: Game, val player: PlayerState
             val choice = you.chooseCard("Buy a card (you have \$$coins)", available, Purpose.BUY, optional = true) {
                 game.costOf(it.def) <= coins
             } ?: break
-            buys -= 1
-            coins -= game.costOf(choice.def)
+            state.buys -= 1
+            state.coins -= game.costOf(choice.def)
             game.record(GameEvent.Bought(player.id, choice.def))
             whenBuying(choice)
             you.gain(choice.def)
@@ -220,7 +257,7 @@ class Turn internal constructor(internal val game: Game, val player: PlayerState
      * For now the order is the order they're in play; the rules let the player choose.
      */
     internal suspend fun cleanUp() {
-        phase = Phase.CLEAN_UP
+        state.phase = Phase.CLEAN_UP
         for (owner in listOf(player) + game.playersAfter(player)) {
             val staying = game.abilities.keptInPlay(game, owner)
             val leaving = owner.inPlay.filterNot { it in staying }.map(game::track)
@@ -232,5 +269,5 @@ class Turn internal constructor(internal val game: Game, val player: PlayerState
         game.abilities.endOfTurn(game)
     }
 
-    override fun toString() = "$player's turn"
+    override fun toString() = state.toString()
 }

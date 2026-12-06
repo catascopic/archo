@@ -242,7 +242,7 @@ object NativeVillage : CardDef("Native Village", 2), Action {
 object Outpost : CardDef("Outpost", 5, CardType.DURATION), Action {
     override suspend fun Play.effect() {
         thisTurn { drawInCleanUp(3) }
-        takeExtraTurn(player) { turnsInARow(player) < 2 } // but not a third turn in a row
+        takeExtraTurn(player) { taker -> turnsInARow(taker) < 2 } // but not a third turn in a row
     }
 }
 

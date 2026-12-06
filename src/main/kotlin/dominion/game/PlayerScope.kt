@@ -53,7 +53,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
     private suspend fun afterGaining(gained: CardInstance?): Tracked? {
         val tracked = game.track(gained ?: return null)
-        game.currentTurn?.recordGain(player, tracked.card)
+        game.currentTurn?.state?.recordGain(player, tracked.card)
         game.respondTo(Occurrence.CardGained(player, tracked))
         return tracked
     }

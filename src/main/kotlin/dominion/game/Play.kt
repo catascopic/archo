@@ -90,13 +90,15 @@ class Play internal constructor(
      * [taker] takes an extra turn after this one: extra turns always come between turns. Each
      * card says when it doesn't happen, as [onlyIf], checked then rather than now: Outpost and
      * the other 2023 extra-turn cards give at most a second turn in a row, Possession at most one
-     * extra turn in a row, and Seize the Day has no limit at all.
+     * extra turn in a row, and Seize the Day has no limit at all. [onlyIf]
+     * is handed the taker, so it needn't use this play's `player`: it's kept until then, and a
+     * lambda keeps whatever it uses (see [Ability]).
      *
      * From a Duration (Outpost), it's that Duration's later ability: the card stays in play until
      * then, and the turn doesn't happen if this play has lost track of it (2025 rule). From any
      * other card (Possession), neither.
      */
-    fun takeExtraTurn(taker: PlayerState, onlyIf: Game.() -> Boolean = { true }) {
+    fun takeExtraTurn(taker: PlayerState, onlyIf: Game.(taker: PlayerState) -> Boolean = { true }) {
         setUpAbility(Lifetime.Unlimited, AfterTurn(taker, onlyIf))
     }
 
@@ -128,7 +130,7 @@ class Play internal constructor(
      * ends; it's also part of this play's outcome, for a throne-room to look at.
      */
     internal fun setUpAbility(lifetime: Lifetime, does: Behavior): Ability {
-        val ability = Ability(player, self, lifetime, does, setUpIn = turn)
+        val ability = Ability(player, self, lifetime, does, setUpIn = turn.state.number)
         if (card.isDuration && lifetime != Lifetime.ThisTurn) {
             ability.alsoRequire(self)
             ability.keepInPlay(self)
@@ -219,11 +221,13 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
      * you (Monkey's +1 Card), or someone else (Blockade: the gainer gains a Curse). Whoever does
      * it resolves it, which decides its timing among other abilities. Inside [effect], `this` is
      * [doneBy], who can also end the ability ([TriggerScope.endThisAbility]: "once this turn"),
-     * and its parameter is the gained card. "You may" is a question inside [effect].
+     * and its parameter is the gained card. "You may" is a question inside [effect]. Inside
+     * [onlyIf], `this` is [doneBy]'s scope too, so `game` and `isDuration` come from it rather
+     * than from this block, which the ability would otherwise keep (see [Ability]).
      */
     fun whenGains(
         gainer: PlayerState,
-        onlyIf: (gained: Tracked) -> Boolean = { true },
+        onlyIf: PlayerScope.(gained: Tracked) -> Boolean = { true },
         doneBy: PlayerState = player,
         effect: suspend TriggerScope.(gained: Tracked) -> Unit,
     ) = setUp(WhenGains(gainer, onlyIf, doneBy, effect))

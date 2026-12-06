@@ -128,14 +128,14 @@ class AtEndOfBuyPhase(private val effect: suspend Play.() -> Unit) : Triggered {
  * [onlyIf] still holds then (see [Play.takeExtraTurn]). Every after-turn ability in today's cards
  * is an extra turn. Once.
  */
-class AfterTurn(private val taker: PlayerState, private val onlyIf: Game.() -> Boolean) : Triggered {
+class AfterTurn(private val taker: PlayerState, private val onlyIf: Game.(taker: PlayerState) -> Boolean) : Triggered {
     override val once = true
 
     override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
         // The game ends at the end of a turn, and then nothing set up for between turns happens.
         // Checked every time the window asks, since the game can end during an extra turn.
         if (occurrence !is Occurrence.TurnEnded || resolver != ability.owner || game.isOver) return null
-        return ability.response(game) { if (game.onlyIf()) game.takeTurn(taker, extra = true) }
+        return ability.response(game) { if (game.onlyIf(taker)) game.takeTurn(taker, extra = true) }
     }
 }
 
@@ -146,7 +146,7 @@ class AfterTurn(private val taker: PlayerState, private val onlyIf: Game.() -> B
  */
 class WhenGains(
     private val gainer: PlayerState,
-    private val onlyIf: (gained: Tracked) -> Boolean,
+    private val onlyIf: PlayerScope.(gained: Tracked) -> Boolean,
     private val doneBy: PlayerState,
     private val effect: suspend TriggerScope.(gained: Tracked) -> Unit,
 ) : Triggered {
@@ -154,7 +154,7 @@ class WhenGains(
 
     override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
         if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
-        if (!onlyIf(occurrence.gained)) return null
+        if (!PlayerScope(game, doneBy).onlyIf(occurrence.gained)) return null
         return ability.response(game) {
             game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
             TriggerScope(game, doneBy, ability).effect(occurrence.gained)
@@ -196,6 +196,14 @@ class AfterPlays(
  * work for the rest of that turn, but nothing after it. A throne-room also ties its replays'
  * abilities to itself ([alsoRequire]). Until then, they keep the Duration, and the throne-room
  * that played it, in play through Clean-up ([keepsInPlay]).
+ *
+ * **Its code mustn't keep the game.** What it does is card code, in lambdas kept until the
+ * ability ends, and a Kotlin lambda keeps everything it uses from outside it in fields of its
+ * own. If it uses a scope (`this@effect`, or `game` or `player` from the block around it), it
+ * keeps that scope, and the scope holds the game. So each lambda is given what it needs when it
+ * runs, as its receiver (a [Play], a [TriggerScope], a [PlayerScope] for [WhenGains]' condition)
+ * or a parameter ([AfterTurn]'s taker), and should use only those and plain values (cards,
+ * players, numbers). Tests catch one that doesn't (`assertNothingPointsBack`).
  */
 class Ability internal constructor(
     val owner: PlayerState,
@@ -204,8 +212,12 @@ class Ability internal constructor(
     val lifetime: Lifetime,
     /** What it does while it lasts. */
     internal val does: Behavior,
-    /** The turn it was set up in, the only one a [Lifetime.ThisTurn] ability works in. */
-    private val setUpIn: Turn,
+    /**
+     * The number of the turn it was set up in ([TurnState.number]), the only one a
+     * [Lifetime.ThisTurn] ability works in. A number, not the turn itself, so nothing here holds
+     * the game's turns.
+     */
+    private val setUpIn: Int,
 ) {
     /** The card that set this up. */
     val card: CardInstance get() = source.card
@@ -242,7 +254,7 @@ class Ability internal constructor(
      * still works for the rest of the turn.
      */
     internal fun isInEffect(game: Game): Boolean = when (lifetime) {
-        Lifetime.ThisTurn -> game.currentTurn === setUpIn
+        Lifetime.ThisTurn -> game.currentTurnNumber == setUpIn
         is Lifetime.WhileRemains -> tiedTo.all(game::isTrackable)
         Lifetime.UntilNextTurn, Lifetime.Unlimited -> true
     }
@@ -284,8 +296,8 @@ class Ability internal constructor(
  * and the rest); turns end what they should ([endAtStartOfTurn], [endOfTurn]); the game reads
  * modifiers through [Game.modifiers], and the trigger window asks the triggered ones.
  *
- * Like everything else, it holds no reference to the game, so what needs to know where cards are
- * is handed it.
+ * Like everything else the game keeps, it holds no reference to the game, so what needs to know
+ * where cards are is handed it. That includes the code inside each ability: see [Ability].
  */
 class Abilities internal constructor() {
     private val all = mutableListOf<Ability>()

@@ -73,7 +73,10 @@ deck's Treasures make under $3 in all (`needsCopper`), so a bot that lost its mo
 Each step above should let entries come off that list.
 
 **Later, maybe:** lookahead (copy the game, try each option, score the result). `Game` is the
-single root with no back-references, so copying it is feasible. Only worth it for a strong bot.
+single root with no back-references (tests check this), so copying it is feasible. One catch:
+abilities hold card code as lambdas, which can't be copied field by field. They use only their
+receivers and plain values, so a copy can share them, as long as the cards, players and handles
+they hold are mapped to the copy's. Only worth it for a strong bot.
 
 ## Rules corner cases
 
@@ -188,12 +191,20 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   abilities keep, and ties its replays' abilities to itself. Cards that stay for the rest of the
   game (Champion, Hireling) will have `Unlimited` abilities that keep them.
 - **Turns are kept** (`Game.lastTurnOf`), and each records who gained what in which phase
-  (`Turn.gainedBy`, `Play.gainedThisTurn`), for Smugglers and Treasury. `Turn.phase` says
-  which phase it is. So a `Turn` is state, not a scope: it holds a `PlayerScope` for its own
-  phases' choices, draws and gains, and doesn't offer them. It used to extend `PlayerScope`,
-  which let anything holding a turn, even an old one, act for its player. Card code reaches the
-  turn through `Play.turn`, for its counters and records. Tests that need a player to gain
-  outside any play use `CardTest`'s `bob.gains(Silver)`.
+  (`TurnState.gainedBy`, `Play.gainedThisTurn`), for Smugglers and Treasury. What the game keeps
+  is a `TurnState`: plain data (player, number, counters, phase, plays, gains), with no
+  reference to the game. A `Turn` is that state plus the game, made when it's needed
+  (`Game.currentTurn`), as a `PlayerScope` is: it plays the phases, and holds a `PlayerScope`
+  for their choices, draws and gains rather than being one. (It used to extend `PlayerScope`,
+  which let anything holding a turn, even an old one, act for its player.) Card code reaches
+  the turn through `Play.turn`, for its counters and records. An ability remembers the turn it
+  was set up in by its number. Tests that need a player to gain outside any play use
+  `CardTest`'s `bob.gains(Silver)`.
+- **Nothing points back at the game**, including the code inside abilities: a lambda keeps
+  whatever it uses from outside it, so ability code takes what it needs from its receiver or
+  parameters, not from the scope it was written in (see `Ability`). `assertNothingPointsBack`
+  (test code) follows every reference the game holds, by reflection, and fails if one leads
+  back; it runs after every `CardTest` and at each purchase in bot games with every card.
 - **Facts about the occurrence are fixed when it happens.** Livery checks the gained card's cost
   at the time of the gain, even if the cost changes before Livery resolves. But "when X, if Y"
   checks Y when resolving.
