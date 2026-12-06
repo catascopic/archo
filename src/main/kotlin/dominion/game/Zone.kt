@@ -91,6 +91,12 @@ class Deck internal constructor(owner: PlayerId) : Zone("deck", owner) {
 class PlayerMat internal constructor(name: String, owner: PlayerId) : Zone(name, owner)
 
 /**
+ * Cards set aside face down (Haven): still their owner's, and the owner may look at them, but
+ * nobody else sees which cards they are. A separate class so the display can keep them private.
+ */
+class FaceDownZone internal constructor(name: String, owner: PlayerId) : Zone(name, owner)
+
+/**
  * One Supply pile. The pile's [name] is the card it's named after; split and mixed piles
  * (Knights, Castles, …) can hold several different cards, so ask for [top] to see what's
  * available.

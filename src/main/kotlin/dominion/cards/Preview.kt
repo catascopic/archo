@@ -126,5 +126,34 @@ object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
     }
 }
 
+/**
+ * Seaside. The simplest Duration: a cantrip now and +1 Card at the start of the next turn. It
+ * stays in play until then (and a Throne Room that played it stays too).
+ */
+object Caravan : CardDef("Caravan", 4, CardType.DURATION), Action {
+    override suspend fun Play.effect() {
+        plusCards(1)
+        plusActions(1)
+        atStartOfNextTurn { plusCards(1) }
+    }
+}
+
+/**
+ * Seaside. A Duration that sets a card aside face down and puts it into your hand next turn.
+ * With nothing to set aside it sets nothing up, so it's discarded this turn. If its ability is
+ * stopped (Band of Misfits playing Throne Room on Haven), the card stays set aside for the rest
+ * of the game, and still counts as yours.
+ */
+object Haven : CardDef("Haven", 2, CardType.DURATION), Action {
+    override suspend fun Play.effect() {
+        plusCards(1)
+        plusActions(1)
+        val card = chooseCard("Set aside a card from your hand face down; it comes back next turn", hand, Purpose.SET_ASIDE, optional = false)
+            ?: return
+        val setAside = setAsideFaceDown(card, "set aside with Haven")
+        atStartOfNextTurn { game.move(setAside, hand) }
+    }
+}
+
 /** Cards from later expansions, one at a time. */
-val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, Watchtower, BorderVillage, RoyalSeal, BandOfMisfits)
+val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, Watchtower, BorderVillage, RoyalSeal, BandOfMisfits, Caravan, Haven)

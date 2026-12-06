@@ -227,7 +227,7 @@ object ThroneRoom : CardDef("Throne Room", 4), Action {
         val action = chooseCard("You may play an Action card from your hand twice", hand, Purpose.PLAY, optional = true) {
             it.def is Action
         } ?: return
-        play(action, times = 2)
+        playAsThroneRoom(action, times = 2)
     }
 }
 

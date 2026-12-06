@@ -3,7 +3,7 @@ package dominion.game
 import dominion.card.CardDef
 
 /** Why a card moved. Triggers will key off this (and so will the game log). */
-enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT }
+enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE }
 
 /**
  * Something that happened. For now this is a plain log, used by tests, the demo and later by
@@ -22,6 +22,9 @@ sealed interface GameEvent {
 
     /** [leftIn] is where the card was played from and stayed (the Supply, for Band of Misfits); null if it was put into play. */
     data class Played(val player: PlayerId, val card: CardInstance, val leftIn: Zone? = null) : GameEvent
+
+    /** An ability [card] set up earlier happened now (Caravan's +1 Card at the start of the next turn). */
+    data class LaterAbilityResolved(val player: PlayerId, val card: CardInstance) : GameEvent
 
     data class Bought(val player: PlayerId, val card: CardDef) : GameEvent
 

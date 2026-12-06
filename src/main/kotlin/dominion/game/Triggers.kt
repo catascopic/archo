@@ -3,9 +3,8 @@ package dominion.game
 import dominion.card.Trigger
 
 /**
- * Something that happened that players may (or must) respond to: an Attack being played, or a
- * card being gained. "When you trash", "when you discard" and "at the start of your turn" will
- * join them.
+ * Something that happened that players may (or must) respond to: an Attack being played, a card
+ * being gained, a turn starting. "When you trash" and "when you discard" will join them.
  */
 sealed interface Occurrence {
     /** The player whose responses come first. */
@@ -31,6 +30,89 @@ sealed interface Occurrence {
         override val firstPlayer: PlayerState get() = gainer
         override val subjects: List<CardInstance> get() = listOf(gained.card)
     }
+
+    /** [player]'s turn is starting: what Durations set up for it happens now. */
+    class TurnStarting(val player: PlayerState) : Occurrence {
+        override val firstPlayer: PlayerState get() = player
+    }
+}
+
+/**
+ * An ability a card set up to happen later: for now always at the start of [player]'s next turn
+ * (Caravan). "The next time…" Durations (Cage, Search) will need a field saying when.
+ *
+ * It belongs to the game, not to the card: the card is just where it came from. It happens only
+ * if the play that set it up hasn't lost track of the card ([self]), nor of anything else it was
+ * made to depend on ([alsoRequire]: a throne-room makes its replays depend on itself). While it's
+ * pending, its card stays in play.
+ */
+class LaterAbility internal constructor(
+    val player: PlayerState,
+    internal val self: Tracked,
+    internal val effect: suspend Play.() -> Unit,
+) {
+    private val required = mutableListOf(self)
+
+    /** The card that set this up. */
+    val card: CardInstance get() = self.card
+
+    /** Makes this happen only if [handle]'s card is still where it was too. */
+    fun alsoRequire(handle: Tracked) {
+        required += handle
+    }
+
+    internal fun isLive(game: Game): Boolean = required.all(game::isTrackable)
+}
+
+/**
+ * What one play of a card set up for later: just its own abilities, not those of cards it played
+ * in turn. A throne-room looks at these to know whether to stay in play (see [Play.playAsThroneRoom]).
+ */
+class PlayOutcome internal constructor(val laterAbilities: List<LaterAbility>)
+
+/**
+ * A reason for [card] to stay in [player]'s play area through Clean-up, for as long as [lasts]
+ * says (a throne-room while the Duration it played has abilities to come). Durations themselves
+ * need none: a pending [LaterAbility] keeps its own card in play. Later, cards that stay for the
+ * rest of the game (Champion) will be holds that always last.
+ */
+class InPlayHold internal constructor(val player: PlayerState, val card: CardInstance, internal val lasts: () -> Boolean)
+
+internal fun Game.setUp(ability: LaterAbility) {
+    laterAbilities += ability
+}
+
+internal fun Game.holdInPlay(hold: InPlayHold) {
+    inPlayHolds += hold
+}
+
+/** Whether [ability] is still to come: not yet resolved, and nothing it depends on lost track of. */
+internal fun Game.isPending(ability: LaterAbility): Boolean = ability in laterAbilities && ability.isLive(this)
+
+/**
+ * At the end of [player]'s turn: forgets their later abilities that can no longer happen, then
+ * their holds that have ended or whose card has left play (in that order, since a throne-room's
+ * hold lasts while its Duration's abilities do).
+ */
+internal fun Game.dropWhatEnded(player: PlayerState) {
+    laterAbilities.removeAll { it.player == player && !it.isLive(this) }
+    inPlayHolds.removeAll { it.player == player && (it.card !in player.inPlay || !it.lasts()) }
+}
+
+/** The cards in [player]'s play area that stay there through Clean-up: Durations, and whatever holds keep. */
+internal fun Game.cardsKeptInPlay(player: PlayerState): Set<CardInstance> {
+    val durations = laterAbilities.filter { it.player == player }.map { it.card }
+    val held = inPlayHolds.filter { it.player == player }.map { it.card }
+    return (durations + held).filterTo(HashSet()) { it in player.inPlay }
+}
+
+/** Runs [ability] now, once: it's forgotten either way, and does nothing if it was lost track of. */
+private suspend fun Game.resolve(ability: LaterAbility) {
+    laterAbilities.remove(ability)
+    if (!ability.isLive(this)) return
+    val turn = currentTurn?.takeIf { it.player == ability.player } ?: error("$ability resolved outside its player's turn")
+    record(GameEvent.LaterAbilityResolved(ability.player.id, ability.card))
+    ability.effect(Play(turn, ability.card, ability.self))
 }
 
 /**
@@ -78,7 +160,8 @@ internal suspend fun Game.respondTo(occurrence: Occurrence) {
         val responses = scope.responsesTo(occurrence).filterNot { it.oncePerOccurrence && it.source in used }
         val chosen = when {
             responses.isEmpty() -> null
-            responses.size == 1 && responses[0].mandatory -> responses[0] // nothing to choose
+            // Nothing to choose: one response left that must happen, or only one card's (Throne Room + Caravan).
+            responses.all { it.mandatory } && responses.distinctBy { it.source }.size == 1 -> responses[0]
             else -> scope.chooseResponse(occurrence, responses)
         }
         if (chosen == null) {
@@ -102,16 +185,30 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
         addAll(inPlay)
         addAll(occurrence.subjects)
     }
-    return candidates.mapNotNull { card ->
+    val fromCards = candidates.mapNotNull { card ->
         val trigger = card.def as? Trigger ?: return@mapNotNull null
         // `with(trigger) { … }` makes the trigger's member extensions callable on this scope.
         with(trigger) {
             when (occurrence) {
                 is Occurrence.AttackPlayed -> onAttackPlayed(occurrence, card)
                 is Occurrence.CardGained -> onCardGained(occurrence, card)
+                is Occurrence.TurnStarting -> onTurnStarting(occurrence, card)
             }
         }
     }
+    return fromCards + laterAbilitiesFor(occurrence)
+}
+
+/**
+ * This player's abilities set up for [occurrence]: at the start of their turn, every one that can
+ * still happen. Each must resolve, and removes itself when it does. (Two from one card, Throne
+ * Room + Caravan, are two responses with the same source.)
+ */
+private fun PlayerScope.laterAbilitiesFor(occurrence: Occurrence): List<Response> {
+    if (occurrence !is Occurrence.TurnStarting || occurrence.player != player) return emptyList()
+    return game.laterAbilities
+        .filter { it.player == player && it.isLive(game) }
+        .map { ability -> Response(ability.card, mandatory = true, oncePerOccurrence = false) { game.resolve(ability) } }
 }
 
 private suspend fun PlayerScope.chooseResponse(occurrence: Occurrence, responses: List<Response>): Response? {
@@ -121,12 +218,15 @@ private suspend fun PlayerScope.chooseResponse(occurrence: Occurrence, responses
         is Occurrence.CardGained ->
             if (mustChoose) "You gained ${occurrence.gained.card.def}. Choose which ability resolves next"
             else "You gained ${occurrence.gained.card.def}. Use an ability?"
+        is Occurrence.TurnStarting -> "Start of your turn. Choose which ability resolves next"
     }
     val subject = when (occurrence) {
         is Occurrence.AttackPlayed -> occurrence.attack.card
         is Occurrence.CardGained -> occurrence.gained.card
+        is Occurrence.TurnStarting -> null
     }
-    val card = chooseCard(prompt, responses.map { it.source }, Purpose.REACT, optional = !mustChoose, subject = subject)
+    val sources = responses.map { it.source }.distinct()
+    val card = chooseCard(prompt, sources, Purpose.REACT, optional = !mustChoose, subject = subject)
         ?: return null
     return responses.first { it.source == card }
 }

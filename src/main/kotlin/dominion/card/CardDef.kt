@@ -130,6 +130,12 @@ interface Trigger {
 
     /** Someone has just gained a card, which is where it was gained to. */
     fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? = null
+
+    /**
+     * A turn is starting. (Durations don't need this: what they set up is asked for separately.
+     * It's for cards that do something at the start of every turn while somewhere.)
+     */
+    fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: CardInstance): Response? = null
 }
 
 /**

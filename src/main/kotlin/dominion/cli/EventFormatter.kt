@@ -38,6 +38,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
                 "  ${subject(event.player, "play", "plays")} ${event.card.def}" +
                     if (event.leftIn is SupplyPile) " from the Supply, leaving it there" else ""
             }
+            is GameEvent.LaterAbilityResolved -> "  ${subject(event.player, "resolve", "resolves")} ${event.card.def} from last turn"
             is GameEvent.Bought -> "  ${subject(event.player, "buy", "buys")} ${event.card}"
             is GameEvent.Revealed -> "  ${subject(event.player, "reveal", "reveals")} ${event.cards.joinToString { it.def.name }}"
             is GameEvent.Shuffled -> "  ${subject(event.player, "shuffle", "shuffles")}"
@@ -72,6 +73,9 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
                 event.card == justGained && event.to is Deck && event.from !== game.player(who).hand -> "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
                 else -> null
             }
+            // Face down: only the player who set it aside sees which card it is.
+            MoveReason.SET_ASIDE ->
+                if (who == viewer) "  You set aside $card" else "  ${subject(who, "set", "sets")} aside a card"
             MoveReason.DRAW, MoveReason.PLAY -> null
         }
     }

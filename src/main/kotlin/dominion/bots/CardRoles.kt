@@ -3,10 +3,12 @@ package dominion.bots
 import dominion.card.Action
 import dominion.card.CardDef
 import dominion.cards.BorderVillage
+import dominion.cards.Caravan
 import dominion.cards.Cellar
 import dominion.cards.Festival
 import dominion.cards.GreatHall
 import dominion.cards.Harbinger
+import dominion.cards.Haven
 import dominion.cards.Laboratory
 import dominion.cards.Lurker
 import dominion.cards.Market
@@ -30,7 +32,7 @@ import dominion.cards.WishingWell
 internal val NON_TERMINALS: Set<CardDef> = setOf(
     Village, Festival, Market, Laboratory, Merchant, Cellar, Harbinger, Poacher, Sentry, ThroneRoom,
     ShantyTown, MiningVillage, Lurker, Mill, Upgrade, SecretPassage, WishingWell, Pawn, Minion,
-    GreatHall, Scout, SnowyVillage, BorderVillage,
+    GreatHall, Scout, SnowyVillage, BorderVillage, Caravan, Haven,
 )
 
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */

@@ -17,6 +17,9 @@ enum class Purpose {
 
     /** Choosing a Reaction to reveal (Moat, Diplomat), or none to stop reacting. */
     REACT,
+
+    /** Setting a card aside to get it back later (Haven: into your hand next turn). Best is one that's no use now. */
+    SET_ASIDE,
 }
 
 /** A request to pick between [min] and [max] of [options]. */

@@ -98,7 +98,14 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
 
 - **More sources of responses**: abilities set up for the turn (Merchant, Livery, Haggler), and
   later Projects, Landmarks, States and so on. These aren't cards in a zone, so the window will
-  need a list of registered triggers to ask as well (the turn's, the game's).
+  need a list of registered triggers to ask as well (the turn's, the game's). Started:
+  `Game.laterAbilities` holds what Durations set up for the start of their owner's next turn,
+  and the window asks it at `Occurrence.TurnStarting`. `LaterAbility` will need a field for
+  *when* once "the next time…" Durations arrive.
+- **Staying in play** is decided by asking what keeps each card there: its own pending later
+  abilities (a Duration), or an `InPlayHold`. Throne-rooms add holds themselves through
+  `Play.playAsThroneRoom`, which also makes their replays' abilities depend on them. Cards that
+  stay for the rest of the game (Champion, Hireling) will be holds that always last.
 - **Facts about the occurrence are fixed when it happens.** Livery checks the gained card's cost
   at the time of the gain, even if the cost changes before Livery resolves. But "when X, if Y"
   checks Y when resolving.

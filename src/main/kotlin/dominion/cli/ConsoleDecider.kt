@@ -6,6 +6,7 @@ import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Decider
+import dominion.game.FaceDownZone
 import dominion.game.Game
 import dominion.game.PlayerState
 import dominion.game.Purpose
@@ -241,6 +242,8 @@ class ConsoleDecider(
             if (!player.inPlay.isEmpty()) line("In play: ${grouped(game, player.inPlay)}")
         }
         line("Hand: ${grouped(game, player.hand).ifEmpty { "(empty)" }}")
+        val setAside = game.cardsOf(player).filter { game.zoneOf(it) is FaceDownZone }
+        if (setAside.isNotEmpty()) line("Set aside face down: ${grouped(game, setAside)}")
     }
 
     /** "Provinces left: 5 | Empty piles: 1/3": the two ways the game can end. */

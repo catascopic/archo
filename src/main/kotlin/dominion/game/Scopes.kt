@@ -81,6 +81,16 @@ open class PlayerScope internal constructor(val game: Game, val player: PlayerSt
     /** A fresh zone for cards an effect sets aside (Library). */
     fun newSetAsideZone(name: String = "set aside"): Zone = Zone(name, player.id)
 
+    /**
+     * Sets [card] aside face down in a zone of its own called [name] (Haven): still this player's
+     * card, but only they know which it is. Returns a handle for getting it back later.
+     */
+    fun setAsideFaceDown(card: CardInstance, name: String): Tracked {
+        val zone = FaceDownZone(name, player.id)
+        game.move(card, zone, reason = MoveReason.SET_ASIDE)
+        return game.track(card)
+    }
+
     /** What [card] costs right now (see [Game.costOf]). */
     fun costOf(card: CardDef): Int = game.costOf(card)
 
@@ -317,11 +327,12 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
     /**
      * Plays [card]: puts it into play (from wherever it is) and resolves it [times] times.
      * Every resolution shares one [Tracked] handle, so "trash this" can only work once.
+     * Returns what each play set up for later, for a throne-room to look at.
      */
-    suspend fun play(card: CardInstance, times: Int = 1) {
+    suspend fun play(card: CardInstance, times: Int = 1): List<PlayOutcome> {
         require(card.def is Playable) { "${card.def} can't be played" }
         if (game.zoneOf(card) !== inPlay) game.move(card, inPlay, reason = MoveReason.PLAY)
-        resolve(card, game.track(card), times, leftIn = null)
+        return resolve(card, game.track(card), times, leftIn = null)
     }
 
     /**
@@ -330,13 +341,13 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
      * fails, Mining Village doesn't offer to, and Clean-up doesn't discard it. It's still a play,
      * so it counts for Conspirator, and an Attack still lets others react.
      */
-    suspend fun playLeavingIt(card: CardInstance) {
+    suspend fun playLeavingIt(card: CardInstance): PlayOutcome {
         require(card.def is Playable) { "${card.def} can't be played" }
-        resolve(card, game.lostTrackOf(card), times = 1, leftIn = game.zoneOf(card))
+        return resolve(card, game.lostTrackOf(card), times = 1, leftIn = game.zoneOf(card)).single()
     }
 
-    private suspend fun resolve(card: CardInstance, self: Tracked, times: Int, leftIn: Zone?) {
-        repeat(times) {
+    private suspend fun resolve(card: CardInstance, self: Tracked, times: Int, leftIn: Zone?): List<PlayOutcome> =
+        (1..times).map {
             val play = Play(this, card, self)
             playLog += card
             game.record(GameEvent.Played(player.id, card, leftIn))
@@ -346,8 +357,8 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
             val instructions = instructionsFor(play)
             play.instructions()
             for (hook in afterPlayHooks.toList()) hook(play)
+            PlayOutcome(play.setUpHere.toList())
         }
-    }
 
     /**
      * Decides which instructions [play] follows. For now that's always the card's own. This is
@@ -360,9 +371,15 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
     }
 
     internal suspend fun take() {
+        startOfTurn()
         actionPhase()
         buyPhase()
         cleanUp()
+    }
+
+    /** Resolves what was set up for the start of this turn (Durations), in the order the player chooses. */
+    internal suspend fun startOfTurn() {
+        game.respondTo(Occurrence.TurnStarting(player))
     }
 
     private suspend fun actionPhase() {
@@ -391,8 +408,15 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
         }
     }
 
-    private fun cleanUp() {
-        discardAll(inPlay)
+    /**
+     * Discards everything in play except Durations with abilities still to come, and the
+     * throne-rooms that played them; then the hand; then draws 5. A later ability whose card was
+     * lost track of this turn is dropped first, so its card (if still in play) is discarded too.
+     */
+    internal fun cleanUp() {
+        game.dropWhatEnded(player)
+        val staying = game.cardsKeptInPlay(player)
+        discardAll(inPlay.filterNot { it in staying })
         discardAll(hand)
         draw(5)
     }
@@ -408,6 +432,9 @@ class Play internal constructor(
     val card: CardInstance,
     private val self: Tracked,
 ) : PlayerScope(turn.game, turn.player) {
+
+    /** What this play has set up for later: its outcome, once it's done. */
+    internal val setUpHere = mutableListOf<LaterAbility>()
 
     // The turn's counters, read-only here: cards change them with the bonus functions below.
     val actions: Int get() = turn.actions
@@ -438,10 +465,42 @@ class Play internal constructor(
     /** Moves this card to [to] (a Reserve to the Tavern mat), unless it has already moved since it was played. */
     fun moveThis(to: Zone): Boolean = game.move(self, to)
 
-    suspend fun play(card: CardInstance, times: Int = 1) = turn.play(card, times)
+    suspend fun play(card: CardInstance, times: Int = 1): List<PlayOutcome> = turn.play(card, times)
+
+    /**
+     * Plays [card] [times] times as a throne-room does (Throne Room; later King's Court, and Royal
+     * Carriage with `times = 1` and [firstIsReplay], since it replays a card already played).
+     * The rules for a throne-room that plays a Duration:
+     *  - it stays in play as long as anything those plays set up is still to come, even if only
+     *    one of them set anything up;
+     *  - what a replay sets up needs the throne-room still in play too (2025 rule), so Band of
+     *    Misfits playing Throne Room on Caravan draws 1 card next turn, not 2.
+     * Only the throne-room that played the Duration directly: the outcomes are just [card]'s own.
+     */
+    suspend fun playAsThroneRoom(card: CardInstance, times: Int, firstIsReplay: Boolean = false) {
+        val outcomes = play(card, times)
+        val replays = if (firstIsReplay) outcomes else outcomes.drop(1)
+        for (ability in replays.flatMap { it.laterAbilities }) ability.alsoRequire(thisCard)
+        val setUp = outcomes.flatMap { it.laterAbilities }
+        if (setUp.isNotEmpty()) {
+            game.holdInPlay(InPlayHold(player, this.card) { setUp.any(game::isPending) })
+        }
+    }
+
+    /**
+     * Sets up [effect] to happen at the start of this player's next turn (Caravan's +1 Card).
+     * Inside, `this` is a play of this card in that turn, so bonuses work as usual. Until then
+     * the card stays in play. It won't happen if this play has lost track of the card by then
+     * (2025 rule): it was moved out of play, or played without entering it.
+     */
+    fun atStartOfNextTurn(effect: suspend Play.() -> Unit) {
+        val ability = LaterAbility(player, self, effect)
+        game.setUp(ability)
+        setUpHere += ability
+    }
 
     /** See [Turn.playLeavingIt]. */
-    suspend fun playLeavingIt(card: CardInstance) = turn.playLeavingIt(card)
+    suspend fun playLeavingIt(card: CardInstance): PlayOutcome = turn.playLeavingIt(card)
 
     fun timesPlayed(card: CardDef): Int = turn.timesPlayed(card)
 

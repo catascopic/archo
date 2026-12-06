@@ -73,6 +73,12 @@ class Game(
     private val positions = HashMap<CardInstance, Position>()
     private var nextCardId = 0
 
+    /** Abilities cards have set up for later (Durations), until they happen or can't. See [LaterAbility]. */
+    internal val laterAbilities = mutableListOf<LaterAbility>()
+
+    /** Other reasons cards stay in play through Clean-up (throne-rooms that played Durations). See [InPlayHold]. */
+    internal val inPlayHolds = mutableListOf<InPlayHold>()
+
     private val log = mutableListOf<GameEvent>()
     val events: List<GameEvent> get() = log
 

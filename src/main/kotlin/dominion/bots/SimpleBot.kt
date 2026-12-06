@@ -51,6 +51,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { it.def.types.size }) // Courtier: more types, more choices
             Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
             Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
+            Purpose.SET_ASIDE -> listOfNotNull(options.maxByOrNull { setAsidePriority(game, player, it.def) })
             Purpose.REACT -> listOfNotNull(
                 options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
             )
@@ -160,6 +161,22 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
     }
 
     private fun gainPriority(game: Game, player: PlayerState, card: CardDef) = buyRules.priority(game, player, card)
+
+    /**
+     * What to set aside for next turn (Haven). Best is an Action there's no Action left to play
+     * this turn (the one it would play last); then a card that's no use either turn (Victory,
+     * Curse), which at least doesn't cost anything now; then the cheapest Treasure.
+     */
+    private fun setAsidePriority(game: Game, player: PlayerState, card: CardDef): Int {
+        val actionsLeft = game.currentTurn?.takeIf { it.player == player }?.actions ?: 0
+        val actionsInHand = player.hand.count { it.def is Action }
+        return when {
+            card is Action && actionsInHand > actionsLeft -> 300 - playPriority(game, card)
+            card.isType(CardType.VICTORY) || card == Curse -> 100
+            card is Treasure -> 50 - card.coinValue
+            else -> 0
+        }
+    }
 
     /**
      * For a trash that turns into a gain (Remodel, Upgrade, Mine): the card whose trade is best,

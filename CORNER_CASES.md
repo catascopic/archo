@@ -89,6 +89,26 @@ Each has a test; the test name is given where it isn't obvious.
 - **Commands can't play Commands**, so Band of Misfits can't play itself or loop. Since 2025 it
   can't play Durations either. Throne Room + Band of Misfits chooses a card for each play.
 
+### Durations
+*Rules: Duration cards: Setting up later abilities; Playing a Duration card multiple times;
+Later abilities stopping.* (`DurationTest`, with Caravan)
+
+- **A Duration stays in play through Clean-up** while it has an ability to come, and is discarded
+  in the Clean-up of the turn the ability happens.
+- **A throne-room that played a Duration stays in play with it**, but only the one that played
+  it directly: Throne Room + Throne Room + Caravan + Smithy keeps the second Throne Room.
+- **Since 2025, a Duration's later ability stops if its play lost track of it** (moved out of
+  play), and a throne-room's replay stops if the throne-room did. So Band of Misfits playing a
+  Throne Room on Caravan draws just 1 card next turn, and Band of Misfits can't play Durations.
+- **Several start-of-turn abilities: the player picks the order**, except when they're all from one
+  card (Throne Room + Caravan), where it can't matter.
+- **A Duration that sets nothing up is discarded the same turn** (Haven with an empty hand).
+  *Failing to set up later abilities.*
+- **Cards a Duration sets aside are still yours but not in play** (they count for scoring), and
+  Haven's are face down: only their owner sees them. **If its ability is stopped, they stay set
+  aside for the rest of the game**: with Band of Misfits → Throne Room → Haven, only the
+  replay's card. *Durations that set aside cards.*
+
 ### Counting and values
 - **Conspirator counts plays, not cards**: Throne Room + Conspirator is three plays, and a
   trashed Mining Village still counts. *Conspirator.*
@@ -131,8 +151,9 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 ### Playing cards in odd ways
 - **Captain, Necromancer, Prince** also play cards they leave where they are (see Band of Misfits
   under Handled); Captain and Prince need Durations first.
-- **Durations stay in play** until their last effect, and so does the throne-room that played
-  them. Since 2025, a Duration removed from play stops its later effects.
+- **Durations still to come:** "the next time" Durations (Cage, Search) discarded the same turn
+  if they trigger then; effects lasting until your next turn, during opponents' turns
+  (Lighthouse).
 - **Prince** sets the card aside and plays it each turn.
 
 ### Costs and values
