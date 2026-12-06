@@ -115,10 +115,13 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
     PirateShip to "Either +\$1 per token on your Pirate Ship mat, or the others reveal their top 2 cards and trash a Treasure you choose; if any did, add a token.",
     SeaHag to "Each other player discards their top card, then gains a Curse onto their deck.",
 
-    DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
     Watchtower to "Draw until you have 6 cards in hand. When you gain a card, you can reveal this from your hand to trash that card or put it onto your deck.",
-    BorderVillage to "+1 Card, +2 Actions. When you gain this, gain a card costing less than it.",
+    Charlatan to "+\$3. Each other player gains a Curse. With this in the game, Curses are also Treasures that make \$1.",
+    Mint to "You can reveal a Treasure from your hand to gain a copy of it. Gaining this trashes all your Treasures in play, except Durations.",
     RoyalSeal to "\$2. While this is in play, when you gain a card, you may put it onto your deck.",
+
+    DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
+    BorderVillage to "+1 Card, +2 Actions. When you gain this, gain a card costing less than it.",
     SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
     BandOfMisfits to "Play an Action card from the Supply that costs less than this, without taking it (not a Command or Duration).",
     Tunnel to "2 VP. When you discard it, except in Clean-up, you can reveal it to gain a Gold.",

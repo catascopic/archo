@@ -133,21 +133,24 @@ class AfterTurn(private val taker: PlayerState, private val onlyIf: Game.(taker:
 
     override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
         // The game ends at the end of a turn, and then nothing set up for between turns happens.
-        // Checked every time the window asks, since the game can end during an extra turn.
+        // So it doesn't trigger then, and checks again as it resolves: it may have triggered
+        // before another one's extra turn, and the game ended during that turn.
         if (occurrence !is Occurrence.TurnEnded || resolver != ability.owner || game.isOver) return null
-        return ability.response(game) { if (game.onlyIf(taker)) game.takeTurn(taker, extra = true) }
+        return ability.response(game) { if (!game.isOver && game.onlyIf(taker)) game.takeTurn(taker, extra = true) }
     }
 }
 
 /**
  * When [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: the owner for
  * Monkey's +1 Card, the gainer for Blockade's Curse. Whoever does it resolves it, so that's who
- * the window asks. See [OngoingScope.whenGains].
+ * the window asks. If it [movesGainedCard] (Sailor plays it), it needs that card where it was
+ * gained to. See [OngoingScope.whenGains].
  */
 class WhenGains(
     private val gainer: PlayerState,
     private val onlyIf: PlayerScope.(gained: Tracked) -> Boolean,
     private val doneBy: PlayerState,
+    private val movesGainedCard: Boolean,
     private val effect: suspend TriggerScope.(gained: Tracked) -> Unit,
 ) : Triggered {
     override val once = false
@@ -155,7 +158,8 @@ class WhenGains(
     override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
         if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
         if (!PlayerScope(game, doneBy).onlyIf(occurrence.gained)) return null
-        return ability.response(game) {
+        val needs = if (movesGainedCard) listOf(occurrence.gained) else emptyList()
+        return ability.response(game, needs) {
             game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
             TriggerScope(game, doneBy, ability).effect(occurrence.gained)
         }
@@ -275,12 +279,13 @@ class Ability internal constructor(
 
     /**
      * A response that does [resolve] for this ability, ending it first if it happens once. Ending
-     * it first means nothing it sets off can set it off again.
+     * it first means nothing it sets off can set it off again. See [Response.needs] for [needs].
      */
-    internal fun response(game: Game, resolve: suspend () -> Unit) = Response(card, mandatory = true, ability = this) {
-        if ((does as? Triggered)?.once == true) game.abilities.remove(this)
-        resolve()
-    }
+    internal fun response(game: Game, needs: List<Tracked> = emptyList(), resolve: suspend () -> Unit) =
+        Response(card, mandatory = true, needs = needs, ability = this) {
+            if ((does as? Triggered)?.once == true) game.abilities.remove(this)
+            resolve()
+        }
 
     /** Runs [effect] as a play of this ability's card, in its owner's turn. */
     internal suspend fun resolveAsPlay(game: Game, effect: suspend Play.() -> Unit) {
@@ -313,6 +318,12 @@ class Abilities internal constructor() {
 
     /** Every ability working right now, oldest first. */
     internal fun inEffect(game: Game): List<Ability> = all.filter { it.isInEffect(game) }
+
+    /**
+     * Whether [ability] hasn't ended, working right now or not. An `operator fun contains` is
+     * what `ability in abilities` calls.
+     */
+    internal operator fun contains(ability: Ability): Boolean = ability in all
 
     /** Whether there are none at all, working or not. */
     internal fun isEmpty(): Boolean = all.isEmpty()

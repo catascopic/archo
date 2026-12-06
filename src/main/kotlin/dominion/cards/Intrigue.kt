@@ -24,7 +24,9 @@ import dominion.game.ThenGain
 object Baron : CardDef("Baron", 4), Action {
     override suspend fun Play.effect() {
         plusBuys(1)
-        val estate = chooseCard("You may discard an Estate for +$4 (if you don't, you gain one)", hand, Purpose.DISCARD, optional = true) {
+        val estate = chooseCard(
+            "You may discard an Estate for +$4 (if you don't, you gain one)",
+            hand, Purpose.DISCARD, optional = true) {
             it.def == Estate
         }
         if (estate != null && discard(estate)) plusCoins(4) else gain(Estate)
@@ -52,10 +54,14 @@ object Conspirator : CardDef("Conspirator", 4), Action {
 
 object Courtier : CardDef("Courtier", 5), Action {
     override suspend fun Play.effect() {
-        val revealed = chooseCard("Reveal a card from your hand", hand, Purpose.REVEAL, optional = false) ?: return
+        val revealed = chooseCard(
+            "Reveal a card from your hand",
+            hand, Purpose.REVEAL, optional = false) ?: return
         reveal(revealed)
         val options = listOf("+1 Action", "+1 Buy", "+\$3", "Gain a Gold")
-        for (pick in chooseOptions("Choose one per type of ${revealed.def}", options, revealed.def.types.size)) {
+        for (pick in chooseOptions(
+            "Choose one per type of ${revealed.def}",
+            options, revealed.types.size)) {
             when (pick) {
                 0 -> plusActions(1)
                 1 -> plusBuys(1)
@@ -69,7 +75,10 @@ object Courtier : CardDef("Courtier", 5), Action {
 object Courtyard : CardDef("Courtyard", 2), Action {
     override suspend fun Play.effect() {
         plusCards(3)
-        chooseCard("Put a card from your hand onto your deck", hand, Purpose.TOP_DECK, optional = false)?.let { putOnDeck(it) }
+        chooseCard(
+            "Put a card from your hand onto your deck",
+            hand, Purpose.TOP_DECK, optional = false
+        )?.let { putOnDeck(it) }
     }
 }
 
@@ -113,15 +122,19 @@ object Ironworks : CardDef("Ironworks", 4), Action {
 object Lurker : CardDef("Lurker", 2), Action {
     override suspend fun Play.effect() {
         plusActions(1)
-        val options = listOf("Trash an Action card from the Supply", "Gain an Action card from the trash")
+        val options = listOf(
+            "Trash an Action card from the Supply",
+            "Gain an Action card from the trash"
+        )
         when (chooseOption("Choose one", options)) {
-            0 -> {
-                val supplyTops = game.supply.topCards
-                chooseCard(options[0], supplyTops, Purpose.TRASH, optional = false) { it.isAction }
-                    ?.let { trash(it) }
-            }
-            else -> chooseCard(options[1], game.trash, Purpose.GAIN, optional = false) { it.isAction }
-                ?.let { gain(it) }
+            0 -> chooseCard(
+                options[0], game.supply.topCards, Purpose.TRASH, optional = false,
+                filter = { it.isAction }
+            )?.let { trash(it) }
+            else -> chooseCard(
+                options[1], game.trash, Purpose.GAIN, optional = false,
+                filter = { it.isAction }
+            )?.let { gain(it) }
         }
     }
 }
@@ -134,15 +147,21 @@ object Masquerade : CardDef("Masquerade", 3), Action {
         val passers = (listOf<PlayerScope>(this) + others).filter { !it.hand.isEmpty() }
         if (passers.size >= 2) {
             val passes = passers.mapIndexed { i, from ->
-                val to = passers[(i + 1) % passers.size]
-                val card = from.chooseCard("Pass a card to ${to.player}", from.hand, Purpose.PASS, optional = false)!!
-                card to to.hand // `a to b` makes a Pair
+                val receiver = passers[(i + 1) % passers.size]
+                val card = from.chooseCard(
+                    "Pass a card to ${receiver.player}",
+                    from.hand, Purpose.PASS, optional = false
+                )!!
+                card to receiver.hand // `a to b` makes a Pair
             }
             // Passing isn't gaining: the card just moves to another player's hand. Its owner
             // changes with it, because ownership comes from the zone a card is in.
             for ((card, hand) in passes) game.move(card, hand, reason = MoveReason.PASS)
         }
-        chooseCard("You may trash a card from your hand", hand, Purpose.TRASH, optional = true)?.let { trash(it) }
+        chooseCard(
+            "You may trash a card from your hand",
+            hand, Purpose.TRASH, optional = true
+        )?.let { trash(it) }
     }
 }
 

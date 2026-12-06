@@ -259,9 +259,11 @@ object Pirate : CardDef("Pirate", 5, CardType.DURATION, CardType.REACTION), Acti
         }
     }
 
+    /** "You may play this from your hand": so it needs to be still there when it resolves. */
     override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
         if (card !in hand || !occurrence.gained.card.isTreasure) return null
-        return Response(card) { playNow(game.track(card)) }
+        val inHand = game.track(card)
+        return Response(card, needs = listOf(inHand)) { playNow(inHand) }
     }
 }
 
@@ -275,8 +277,8 @@ object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
     override suspend fun Play.effect() {
         plusActions(1)
         thisTurn {
-            // Only while it's still where it was gained: once moved, it can't be played.
-            whenGains(player, onlyIf = { it.card.isDuration && game.isTrackable(it) }) { gained ->
+            // Playing it moves it, so once something else has moved it, Sailor isn't asked.
+            whenGains(player, onlyIf = { it.card.isDuration }, movesGainedCard = true) { gained ->
                 if (yesNo("Play the ${gained.card.def} you gained?")) {
                     endThisAbility() // first, so whatever the Duration does can't trigger it again
                     playNow(gained)

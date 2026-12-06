@@ -102,11 +102,20 @@ class Response(
      */
     val mandatory: Boolean = false,
     /**
-     * Resolves at most once per occurrence, as triggered abilities do. A Reaction revealed from
-     * hand can be revealed again (Secret Chamber), so it sets this to false; whatever stops it
-     * repeating forever is up to the card (Moat isn't offered once you're protected).
+     * Resolves at most once per occurrence, as triggered abilities do, and once it has triggered
+     * it stays on offer until it resolves (see [respondTo]). A Reaction revealed from hand can be
+     * revealed again (Secret Chamber), so it sets this to false: then it's offered only while its
+     * card offers it, and whatever stops it repeating forever is up to the card (Moat isn't
+     * offered once you're protected).
      */
     val oncePerOccurrence: Boolean = true,
+    /**
+     * Cards it needs to find where they were, or it couldn't do anything: Royal Seal needs the
+     * gained card, to put it onto the deck. Once any of them has been lost track of (Watchtower
+     * trashed it first), it isn't offered any more. A triggered ability resolves to the extent
+     * possible, and for this one that's not at all.
+     */
+    val needs: List<Tracked> = emptyList(),
     /**
      * What counts as the same ability, for [oncePerOccurrence]: the source card, unless one card
      * has several abilities that each trigger (Throne Room + Monkey: two [Ability]s, each drawing
@@ -117,18 +126,36 @@ class Response(
 ) {
     /** Whether resolving this before or after a copy's makes no difference. See [Ability.orderCantMatter]. */
     internal val orderCantMatter: Boolean get() = (ability as? Ability)?.orderCantMatter ?: false
+
+    /**
+     * Whether resolving this could still do anything: everything it [needs] is where it was, and
+     * if it's an [Ability]'s, the ability hasn't ended. A once-only ability ends as it resolves,
+     * and it can resolve in a window opened while this one was (an extra turn's ending, taken
+     * while the turn before it is still ending), so a response kept from earlier mustn't resolve
+     * it again.
+     */
+    internal fun canResolve(game: Game): Boolean =
+        // `game::isTrackable` is a function reference: isTrackable, called on that game.
+        needs.all(game::isTrackable) && (ability as? Ability)?.let { it in game.abilities } != false
 }
 
 /**
  * A trigger window: lets players respond to [occurrence] until all of them are done.
  *
- * Players are asked in turn order, starting with [Occurrence.firstPlayer]. Each is asked what
- * they could do *right now*, so a Moat that Diplomat just drew can be revealed, and the same
- * Diplomat can be revealed again while the hand is still big enough. A player with several
+ * Players are asked in turn order, starting with [Occurrence.firstPlayer]. A player with several
  * responses chooses which resolves first, then is asked again; one with a mandatory response
  * left can't stop until it has resolved. Whenever anyone responds, everyone gets another chance,
  * starting again from the first player. The window closes when a whole round passes with nobody
  * responding.
+ *
+ * What triggers is worked out again every time, so abilities can join while the window is open:
+ * a Moat that Diplomat just drew can be revealed, a Watchtower gained to the hand can react to
+ * its own gain. And once an ability has triggered, it stays triggered until it resolves, even if
+ * what let it trigger has changed in the meantime ("Resolve all triggered abilities"): a Royal
+ * Seal that the Mint trashed still puts that Mint onto the deck. It resolves to the extent
+ * possible, so one that couldn't do anything any more isn't offered ([Response.canResolve]).
+ * A Reaction in hand is different: being there is what lets it respond, so it's offered only
+ * while it is, and the same Diplomat can be revealed again while the hand is still big enough.
  *
  * Responses can set off other occurrences with windows of their own (Border Village's gain).
  * Those are resolved completely, inside this call, before this window carries on. So the stack
@@ -155,14 +182,21 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
     // Once-only abilities that have resolved, each with the occurrence that set it off. `to`
     // makes a Pair, which compares by its two halves, so the pair works as a key.
     val used = mutableSetOf<Pair<Occurrence, Any>>()
+    // Once-only abilities that have triggered and not resolved yet, each player's in the order
+    // they triggered. Each keeps the latest response offered for it, so when its card stops
+    // offering one (a Royal Seal that left play), the last one stands.
+    val triggered = order.associateWith { LinkedHashMap<Pair<Occurrence, Any>, Offer>() }
     var i = 0
     while (i < order.size) {
-        val scope = PlayerScope(this, order[i])
-        val offers = occurrences.flatMap { occurrence ->
-            scope.responsesTo(occurrence)
-                .filterNot { it.oncePerOccurrence && (occurrence to it.ability) in used }
-                .map { Offer(occurrence, it) }
+        // Everyone's abilities trigger as things happen, not only when it's their go to resolve.
+        val now = order.associateWith { offersNow(it, occurrences, used) }
+        for ((player, offers) in now) {
+            for (offer in offers.filter { it.response.oncePerOccurrence }) triggered.getValue(player)[offer.key] = offer
         }
+        val scope = PlayerScope(this, order[i])
+        val current = now.getValue(scope.player)
+        val earlier = triggered.getValue(scope.player).values.filter { offer -> current.none { it.key == offer.key } }
+        val offers = (current + earlier).filter { it.response.canResolve(this) }
         val responses = offers.map { it.response }
         val chosen = when {
             offers.isEmpty() -> null
@@ -179,21 +213,32 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
         if (chosen == null) {
             i += 1 // this player is done, unless someone after them does something
         } else {
-            // A destructuring declaration: names the parts of the Offer in one go.
-            val (occurrence, response) = chosen
-            if (response.oncePerOccurrence) used += occurrence to response.ability
-            response.resolve()
+            if (chosen.response.oncePerOccurrence) {
+                used += chosen.key
+                triggered.getValue(scope.player).remove(chosen.key)
+            }
+            chosen.response.resolve()
             i = 0
         }
     }
 }
 
 /**
- * A response on offer in a window, with the occurrence that set it off. A data class gets
- * `component1()`/`component2()` for free, which is what lets `val (occurrence, response) = …`
- * take it apart.
+ * A response on offer in a window, with the occurrence that set it off. A data class compares by
+ * its properties, so two offers of the same response for the same occurrence are equal.
  */
-private data class Offer(val occurrence: Occurrence, val response: Response)
+private data class Offer(val occurrence: Occurrence, val response: Response) {
+    /** Which ability this is, set off by which occurrence: what "once per occurrence" counts. */
+    val key: Pair<Occurrence, Any> get() = occurrence to response.ability
+}
+
+/** What [player] could respond with right now, to any of [occurrences], leaving out once-only abilities [used] already. */
+private fun Game.offersNow(player: PlayerState, occurrences: List<Occurrence>, used: Set<Pair<Occurrence, Any>>): List<Offer> {
+    val scope = PlayerScope(this, player)
+    return occurrences
+        .flatMap { occurrence -> scope.responsesTo(occurrence).map { Offer(occurrence, it) } }
+        .filterNot { it.response.oncePerOccurrence && it.key in used }
+}
 
 /**
  * Every response this player could make right now: one at most from each card in their hand,

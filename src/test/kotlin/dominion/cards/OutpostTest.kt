@@ -237,6 +237,19 @@ class OutpostTest {
     }
 
     @Test
+    fun `if the game ends during the first extra turn, the other one doesn't happen`() {
+        val provinces = game.supply.pileNamed(Province.name)!!
+        for (card in provinces.toList().drop(1)) game.trash(card)
+        game.put(alice.deck, Gold, Gold, Gold, Copper) // Village draws the Copper; Outpost's 3-card hand is the Golds
+        playOutpostAndSeizer(first = Outpost)
+        alice.script.pick(Gold, Gold, Gold)
+        alice.script.pick(Province) // the last one
+        playTurn()
+        assertTrue(game.isOver)
+        assertEquals(listOf("Alice", "Alice+"), turns(), "Seizer's ability had triggered, but the game ended first")
+    }
+
+    @Test
     fun `a card that isn't a Duration is discarded as usual, though its extra turn is still to come`() {
         playOutpostAndSeizer(first = Outpost)
         aliceJustEndsTurn()

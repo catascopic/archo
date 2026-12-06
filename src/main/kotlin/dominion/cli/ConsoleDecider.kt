@@ -1,6 +1,6 @@
 package dominion.cli
 
-import dominion.card.Treasure
+import dominion.card.CardType
 import dominion.cards.Province
 import dominion.game.Bonus
 import dominion.game.CardChoice
@@ -63,7 +63,7 @@ class ConsoleDecider(
             return forced
         }
 
-        val playAllByDefault = choice.purpose == Purpose.PLAY && choice.min == 0 && choice.options.all { it.def is Treasure }
+        val playAllByDefault = choice.purpose == Purpose.PLAY && choice.min == 0 && choice.options.all { game.isType(it, CardType.TREASURE) }
         return ask(game, player, render = {
             line()
             showStatus(game, player)
@@ -297,7 +297,7 @@ class ConsoleDecider(
         line()
         for (pile in game.supply.piles) {
             val def = pile.top?.def ?: continue
-            line("  ${def.name} (\$${game.costOf(def)}, ${def.types.joinToString("-")}): ${summaryOf(def)}")
+            line("  ${def.name} (\$${game.costOf(def)}, ${game.typesOf(def).joinToString("-")}): ${summaryOf(def)}")
         }
     }
 

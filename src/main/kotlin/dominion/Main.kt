@@ -6,6 +6,7 @@ import dominion.card.CardDef
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.PREVIEW
+import dominion.cards.PROSPERITY
 import dominion.cli.ConsoleDecider
 import dominion.cli.EventFormatter
 import dominion.cli.QuitGame
@@ -27,13 +28,14 @@ Usage:
   dominion --bot simple             choose the bot you play against: big (the default) or simple
   dominion demo                     watch two bots play (takes --cards, --seed and --bot too)
   dominion demo --bot big simple    Alice is Big Money, Bob is simple (the default for demo)
-  dominion --preview                random cards can also be preview cards from later sets
+  dominion --preview                random cards can also be preview cards, and Prosperity's
 
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
-Random cards come from Base Set, Intrigue and Seaside (most of it so far). The 1st-edition
-cards (Feast, Coppersmith, Great Hall, Saboteur, Scout, Secret Chamber, Tribute) are only used
-if you name them. Preview cards (Distant Lands, Snowy Village, Watchtower, Border Village,
-Royal Seal, Band of Misfits) are used if you name them, or at random with --preview.
+Random cards come from Base Set, Intrigue and Seaside. The 1st-edition cards (Feast,
+Coppersmith, Great Hall, Saboteur, Scout, Secret Chamber, Tribute, Seaside's eight, Royal Seal)
+are only used if you name them. Preview cards (Distant Lands, Snowy Village, Border Village,
+Band of Misfits, Tunnel) and the Prosperity cards so far (Watchtower, Charlatan, Mint) are used
+if you name them, or at random with --preview.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
       simple buys money and a mix of Actions, with villages to play them."""
@@ -107,7 +109,7 @@ private fun parseArgs(args: Array<String>): Options {
         i += 1
     }
     val cards = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
-    val pool = if (preview) CURRENT_KINGDOM_CARDS + PREVIEW else CURRENT_KINGDOM_CARDS
+    val pool = if (preview) CURRENT_KINGDOM_CARDS + PREVIEW + PROSPERITY else CURRENT_KINGDOM_CARDS
     return Options(demo, help, seed, cards, bots, pool)
 }
 

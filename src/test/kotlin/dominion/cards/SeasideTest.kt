@@ -555,6 +555,20 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     }
 
     @Test
+    fun `once Watchtower has trashed a gained Duration, Sailor isn't asked, and still works for the next`() = runBlocking {
+        play(Sailor)
+        game.put(alice.hand, Watchtower)
+        alice.script.pick(Watchtower) // both triggered: Watchtower first
+        alice.script.pick(Caravan) // trash it
+        alice.gains(Caravan) // Sailor's ability resolves to the extent possible: not at all, so no question
+        alice.script.pick(Sailor) // Sailor first this time
+        alice.script.yes()
+        alice.gains(Caravan)
+        assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())
+        assertEquals(listOf<CardDef>(Caravan), game.trash.defs())
+    }
+
+    @Test
     fun `Throne Room + Sailor plays two gained Durations, but not one twice`() = runBlocking {
         game.put(alice.hand, Sailor)
         alice.script.pick(Sailor)

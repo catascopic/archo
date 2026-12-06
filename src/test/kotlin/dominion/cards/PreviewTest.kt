@@ -117,93 +117,7 @@ class PreviewTest : CardTest(
         assertEquals(3, nextTurn.actions)
     }
 
-    // ---- Watchtower ----
-
-    @Test
-    fun `Watchtower draws until 6 cards in hand`() {
-        game.put(alice.deck, *Array(8) { Copper })
-        game.put(alice.hand, Estate, Estate)
-        play(Watchtower)
-        assertEquals(6, alice.hand.size)
-    }
-
-    @Test
-    fun `Watchtower trashes a Curse gained on someone else's turn`() {
-        game.put(alice.deck, Copper, Copper)
-        game.put(bob.hand, Watchtower)
-        bob.script.pick(Watchtower) // reveal it
-        bob.script.pick(Curse) // trash the Curse
-        play(Witch)
-        assertEquals(listOf<CardDef>(Curse), game.trash.defs())
-        assertTrue(bob.discard.isEmpty())
-    }
-
-    @Test
-    fun `Watchtower puts a gained card onto the deck, and the log says so`() {
-        game.put(alice.hand, Watchtower)
-        alice.script.pick(Silver) // Workshop's gain
-        alice.script.pick(Watchtower)
-        alice.script.pickNothing() // don't trash: onto the deck
-        play(Workshop)
-        assertEquals(Silver, alice.deck.top?.def)
-        assertTrue(alice.discard.isEmpty())
-        val log = EventFormatter(game)
-        assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice puts Silver onto their deck" })
-    }
-
-    @Test
-    fun `revealing Watchtower is optional`() {
-        game.put(alice.hand, Watchtower)
-        alice.script.pick(Silver)
-        alice.script.pickNothing() // don't reveal
-        play(Workshop)
-        assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
-    }
-
-    @Test
-    fun `a second Watchtower isn't offered once the first has moved the card`() {
-        game.put(alice.hand, Watchtower, Watchtower)
-        alice.script.pick(Silver)
-        alice.script.pick(Watchtower)
-        alice.script.pickNothing()
-        play(Workshop) // the script would fail if asked about the second Watchtower
-        assertEquals(Silver, alice.deck.top?.def)
-    }
-
-    @Test
-    fun `after Watchtower trashes the gained card, Replace has lost track of it`() {
-        game.put(alice.hand, Watchtower, Estate)
-        alice.script.pick(Estate) // Replace trashes the Estate...
-        alice.script.pick(Silver) // ...and gains a Silver, which would go onto the deck
-        alice.script.pick(Watchtower)
-        alice.script.pick(Silver) // but Watchtower trashes it first
-        play(Replace)
-        assertEquals(listOf<CardDef>(Estate, Silver), game.trash.defs())
-        assertTrue(alice.deck.isEmpty(), "Replace couldn't pull the Silver back out of the trash")
-    }
-
-    @Test
-    fun `Ironworks still gives +$1 for a Silver that Watchtower trashed`() {
-        game.put(alice.hand, Watchtower)
-        alice.script.pick(Silver)
-        alice.script.pick(Watchtower)
-        alice.script.pick(Silver)
-        play(Ironworks)
-        assertEquals(1, turn.coins)
-        assertEquals(listOf<CardDef>(Silver), game.trash.defs())
-    }
-
-    @Test
-    fun `a Watchtower gained to the hand can react to its own gain`() {
-        alice.script.pick(Watchtower) // Artisan gains it to the hand
-        alice.script.pick(Watchtower) // reveal that same Watchtower
-        alice.script.pickNothing() // onto the deck
-        play(Artisan) // then Artisan has no card in hand to put on the deck, so it doesn't ask
-        assertEquals(Watchtower, alice.deck.top?.def)
-        assertTrue(alice.hand.isEmpty())
-    }
-
-    // ---- Border Village and Royal Seal: triggers that aren't in the hand ----
+    // ---- Border Village: a trigger that isn't in the hand ----
 
     private fun aliceGains(card: CardDef, to: Zone = alice.discard) = runBlocking { PlayerScope(game, alice).gain(card, to) }
 
@@ -236,34 +150,6 @@ class PreviewTest : CardTest(
         alice.script.pickNothing() // ...Watchtower puts the Smithy onto the deck, on top of the Border Village
         aliceGains(BorderVillage, to = alice.deck) // the script would fail if Watchtower were offered again
         assertEquals(listOf<CardDef>(BorderVillage, Smithy), alice.deck.defs(), "bottom to top")
-    }
-
-    @Test
-    fun `Royal Seal makes $2 and can put a gained card onto the deck`() {
-        play(RoyalSeal)
-        assertEquals(2, turn.coins)
-        alice.script.pick(RoyalSeal)
-        aliceGains(Gold)
-        assertEquals(Gold, alice.deck.top?.def)
-        alice.script.pickNothing()
-        aliceGains(Silver)
-        assertEquals(Silver, alice.discard.top?.def, "it's optional")
-    }
-
-    @Test
-    fun `Royal Seal and Watchtower compete for the same card`() {
-        game.put(alice.inPlay, RoyalSeal)
-        game.put(alice.hand, Watchtower)
-        alice.script.pick(RoyalSeal) // Royal Seal first: Watchtower then can't find the card, so isn't offered
-        aliceGains(Silver)
-        assertEquals(Silver, alice.deck.top?.def)
-    }
-
-    @Test
-    fun `Royal Seal in the hand does nothing`() {
-        game.put(alice.hand, RoyalSeal)
-        aliceGains(Silver) // the script would fail if asked
-        assertEquals(Silver, alice.discard.top?.def)
     }
 
     @Test
@@ -352,21 +238,6 @@ class PreviewBotGameTest {
 
         val played = game.events.filterIsInstance<GameEvent.Played>().map { it.card.def }.filter { it !is Treasure }
         assertEquals(listOf(Village, SnowyVillage, Smithy), played)
-    }
-
-    @Test
-    fun `the bot trashes junk and top-decks good cards with Watchtower`() = runBlocking {
-        val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom = listOf(Watchtower), Random(0))
-        val bot = game.players[0]
-        game.put(bot.hand, Watchtower)
-        val scope = PlayerScope(game, bot)
-
-        scope.gain(Curse)
-        assertEquals(listOf<CardDef>(Curse), game.trash.defs())
-        scope.gain(Gold)
-        assertEquals(Gold, bot.deck.top?.def)
-        scope.gain(Province)
-        assertEquals(Province, bot.discard.top?.def, "a Victory card is left alone")
     }
 
     @Test

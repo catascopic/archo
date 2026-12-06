@@ -70,7 +70,7 @@ Each has a test; the test name is given where it isn't obvious.
   also keeps the window from asking forever.
 - **Watchtower reacts to gains on anyone's turn** (a Curse from Witch), **a Watchtower gained to
   your hand can react to its own gain**, and **a second Watchtower isn't offered** once the first
-  has moved the card. *Watchtower.* (`PreviewTest`)
+  has moved the card. *Watchtower.* (`ProsperityTest`)
 - **A gained card is tracked from where it was gained to.** If Watchtower moves it, Replace has
   lost track and can't put it on your deck; `gain` returns a `Tracked` taken at the moment of the
   gain. *Replace; Move gained card.* **Ironworks** still gives its bonuses for a card Watchtower
@@ -89,6 +89,14 @@ Each has a test; the test name is given where it isn't obvious.
 - **Mandatory triggers must resolve before the window closes** (Border Village's gain), even if
   the card has been trashed meanwhile; **one-time triggers resolve once per occurrence**, while
   Reactions in hand can be revealed again. *Watchtower 1; Move gained card.*
+- **A triggered ability resolves even if what let it trigger changes first.** Gain a Mint with
+  Royal Seal in play and resolve Mint's ability first: it trashes the Royal Seal, which still
+  puts the Mint onto your deck. *Mint 5; Resolve all triggered abilities.* (`ProsperityTest`)
+- **It resolves to the extent possible, so one with nothing left to do isn't offered.** Once
+  Watchtower has trashed the gained card, Royal Seal isn't asked; once it has trashed a gained
+  Duration, Sailor isn't asked, and its "once this turn" is kept for the next Duration. A
+  Reaction in hand is only offered while it's there: Pirate played from your hand needs to be
+  in it still (no card can take it out mid-window yet, so that has no test).
 - **A gain inside a window opens its own window**, which finishes before the outer one carries on
   (the card Border Village gains can be top-decked by Watchtower).
 
@@ -129,6 +137,10 @@ since none of our other cards has these abilities yet; Tunnel's own cases in `Pr
   cards an Attack revealed (Bandit). **Each Tunnel discarded at once may gain a Gold**, and
   revealing it is optional. **Revealing it for some other reason gains nothing** (Bureaucrat).
   *Tunnel; When you discard this.* (`PreviewTest`)
+- **Mint trashes Treasures whenever it's gained** (2022), bought or not, on anyone's turn: the
+  gainer's Treasures in play, all at once, except Durations (Astrolabe). The $ they made is
+  kept, so the rest of the Buy phase can spend it. It happens even if Watchtower trashed the
+  Mint first: it was gained all the same. *Mint; Removed from play.* (`ProsperityTest`)
 
 ### Playing a card while leaving it
 *Rules: Common effects: Play a card while leaving it; Band of Misfits.* (`BandOfMisfitsTest`)
@@ -220,7 +232,8 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Clean-up discards every player's cards in play** that nothing keeps there, not just the turn
   player's.
 - **No extra turn once the game has ended**: the game ends at the end of a turn, before anything
-  between turns.
+  between turns. That includes one that had already triggered: with two extra turns to come, if
+  the game ends during the first, the second doesn't happen.
 - **The extra turn is your next turn**: Caravan's start-of-turn ability happens then.
 
 ### Counting and values
@@ -237,6 +250,11 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   just bought, and at what those cards cost now (two Bridges let it take a Province). Cards
   they gained on your turn don't count, and if they've had no turn there's nothing to take.
   *Smugglers.*
+- **With Charlatan in the kingdom, every Curse is a Treasure too**, for the whole game and
+  wherever it is: it's played in the Buy phase for $1, Mine can trash it from hand, Bandit
+  trashes it when revealed, gaining Mint trashes it from play, and Courtier gives two choices
+  for it. It's still worth -1 VP. Without Charlatan, none of that. Charlatan's +$3 comes even
+  when no Curses are left. *Charlatan.* (`CharlatanTest`, `ProsperityTest`)
 
 ## Expected
 

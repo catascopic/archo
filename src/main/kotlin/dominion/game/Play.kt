@@ -224,13 +224,19 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
      * and its parameter is the gained card. "You may" is a question inside [effect]. Inside
      * [onlyIf], `this` is [doneBy]'s scope too, so `game` and `isDuration` come from it rather
      * than from this block, which the ability would otherwise keep (see [Ability]).
+     *
+     * [onlyIf] says what sets it off, checked as the card is gained: once set off, it resolves
+     * even if that stops being true. Set [movesGainedCard] if [effect] moves the gained card
+     * (Sailor plays it): then once something else has moved it first, there's nothing left to
+     * do, and the player isn't asked.
      */
     fun whenGains(
         gainer: PlayerState,
         onlyIf: PlayerScope.(gained: Tracked) -> Boolean = { true },
         doneBy: PlayerState = player,
+        movesGainedCard: Boolean = false,
         effect: suspend TriggerScope.(gained: Tracked) -> Unit,
-    ) = setUp(WhenGains(gainer, onlyIf, doneBy, effect))
+    ) = setUp(WhenGains(gainer, onlyIf, doneBy, movesGainedCard, effect))
 
     /**
      * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] (Corsair: trash it;

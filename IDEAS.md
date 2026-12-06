@@ -125,7 +125,13 @@ default. A card overrides the ones it cares about and returns the one response i
 now, or `null`; it decides whose occurrence and where it has to be. The window asks each player's
 hand and play area, plus the occurrence's `subjects` (the gained card, for "when you gain this"),
 and every ability in the registry (below). `AttackReaction` and `GainReaction` are shortcuts that
-write the method for "reveal from your hand" Reactions.
+write the method for "reveal from your hand" Reactions, and `WhenGainThis` writes it for "when
+you gain this" (Mint, Border Village). That one matters for more than length: every player is
+asked about the occurrence's `subjects`, so a card that forgot to check who gained it would
+have its ability resolved by every player. `WhenTrashThis` and `WhenBuyThis` will follow with
+their first cards. Tunnel, the one "when you discard this" card so far, still writes its own:
+its "other than during Clean-up" and "you may" don't fit the shape yet, so a `WhenDiscardThis`
+waits for a second card to show what it needs.
 
 The call stack is the stack of what's being resolved. If something needs to *ask* what's being
 resolved (the console showing "reacting to Bot's Militia", a card checking whether an Attack is
@@ -136,9 +142,33 @@ underway), add a `game.resolving` stack that `respondTo` pushes and pops with tr
 A card that enters play *while an occurrence is still being resolved* can trigger on that same
 occurrence (Innovation + Livery; see CORNER_CASES.md, "Triggers").
 
-The window already re-checks what each player could do on every pass, so this mostly falls out.
-Done: cards in play (Royal Seal) and the occurrence's own card (Border Village) as sources,
-once-per-occurrence triggers, mandatory triggers, and the player choosing the order. Still needed:
+The window re-checks what each player could do on every pass, so this mostly falls out. Done:
+cards in play (Royal Seal) and the occurrence's own card (Border Village) as sources,
+once-per-occurrence triggers, mandatory triggers, the player choosing the order, and abilities
+staying triggered (next paragraph).
+
+**Triggered abilities stay triggered.** Re-checking alone gets the opposite case wrong: a card
+that triggered and then left would stop being offered, but an ability that has triggered
+resolves even if what let it trigger has changed ("Resolve all triggered abilities"; Mint 5: a
+Royal Seal the gained Mint trashed still puts the Mint onto the deck). So `respondTo` keeps, for
+each player, the once-per-occurrence responses they've been offered and haven't resolved, keyed
+by occurrence and ability. On each pass what a card offers now wins, and what it offered earlier
+fills in for one it no longer offers. A kept response is dropped only when it couldn't do
+anything (`Response.canResolve`, "to the extent possible"):
+- `Response.needs` lists the cards it has to find where they were. Royal Seal needs the gained
+  card, so once Watchtower has trashed it, Royal Seal isn't offered. `whenGains(movesGainedCard =
+  true)` adds the gained card for an ability (Sailor plays it). Pirate needs itself in hand.
+- An ability from the registry must still be in it. A once-only ability is removed as it
+  resolves, and that can happen in a window nested inside this one: two extra turns trigger as
+  a turn ends, the first is taken, and the second triggers again as that one ends and is taken
+  there. The outer window, which kept it as triggered, mustn't then take it again.
+
+Reactions revealed from hand aren't kept (`oncePerOccurrence = false`): being in hand is what
+lets them respond, so they're offered only while there. The "if" of "when X, if Y" goes inside
+the effect, checked as it resolves: Outpost's one-extra-turn limit, and no extra turn once the
+game has ended.
+
+Still needed:
 
 - **One registry for abilities that last** (game/Abilities.kt). What a play sets up to work for
   a while or happen later is an `Ability` in `Game.abilities`, the only list of them. An ability
@@ -183,12 +213,19 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   is the card-side way in. The turn keeps who played what (`Turn.playedBy`, `Play.playedThisTurn`),
   and `Turn.giveBonus` ignores +Actions, +Buys and +$ from another player's card. Still open:
   the counters a `Play` shows (`actions`, `coins`) are the turn's, not its player's.
-- **Card code asks types through `CardQueries`** (`gained.isAction`, `card.isDuration`), member
-  extensions that `PlayerScope` and `OngoingScope` implement. Today they read the printed types;
-  when something changes types while it lasts (Inheritance), `CardQueries.isType` is the one
-  place that has to ask the game instead. Engine, bot and console code still call
-  `def.isType` directly, and would need moving over then too. `def is Treasure` stays for using
-  a Treasure's members (`coinValue`).
+- **The game decides a card's types** (`Game.typesOf`, `Game.isType`), and what a Treasure
+  makes (`Game.baseCoinValueOf`, then this turn's changes in `coinValueOf`): the printed ones,
+  plus what the kingdom adds. A card says what it adds for the whole game in
+  `CardDef.inGamesUsingThis`, a list of `GameRule`s (Charlatan: `AlsoTreasure(Curse, coins = 1)`),
+  which the game collects at setup. Card code asks through `CardQueries` (`gained.isAction`,
+  `card.isDuration`), member extensions that `PlayerScope` and `OngoingScope` implement, which
+  ask the game; engine, bot and console code ask the game directly. `def.isType` and `def.types`
+  are the printed types only, and `def is Treasure` is for using a Treasure's own members
+  (`coinValue`). A card that's a Treasure only by a rule has no `effect()`: playing it makes its
+  $ (`Turn.instructionsFor`). Today every copy of a card has the same types; when an effect
+  changes some copies only, while it lasts (Inheritance: your Estates), the `CardInstance`
+  versions of `typesOf` and `isType` are where that goes. One place still reads the
+  definition: the bots' `actionRole`, since no rule makes anything an Action yet.
 - **`@CardCode` (a `@DslMarker`) marks the card scopes**: inside nested blocks (an `attack { }`,
   an `untilNextTurn { }`), unqualified names reach only the innermost scope. Using an outer one
   takes a label, `this@effect`, so `player` can't silently mean the attacker instead of the
@@ -221,3 +258,45 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   ability on it, so `Turn.afterEachPlay` is gone. Since the window asks again after every
   response, a Merchant played while a Silver's after-play abilities are resolving would still
   see that Silver, as the rules say. Nothing can do that yet, so it's untested.
+
+## Prosperity
+
+Started in cards/Prosperity.kt with the cards that needed the engine to change first: Mint (its
+when-gain ability happens even after the Mint has been moved), Watchtower, and Royal Seal (1st
+edition) for the trigger window; Charlatan for types that depend on the game (see "The game
+decides a card's types" above). Prosperity stays out of random kingdoms
+(`CURRENT_KINGDOM_CARDS`) until it's done, since its kingdoms may need Platinum and Colony.
+What the rest needs, hardest first:
+
+- **Treasures that do things.** `Turn.buyPhase` already plays Treasures one at a time and asks
+  again, so a Treasure that draws or gains is fine. New: Crystal Ball can play an Action in the
+  Buy phase (check that `Turn.play` and the bonuses don't assume the Action phase); Tiara plays a
+  Treasure twice (`playAsThroneRoom` for a Treasure) and sets up "gains may go onto your deck
+  this turn"; Venture (1st edition) plays a Treasure from the deck. Bank counts the Treasures in
+  play when played, so the bot should play it last (see "playing around Corsair" above).
+- **Costs and buy rules that belong to one card.** Peddler costs $2 less per Action you have in
+  play, but only in your Buy phase: a cost that depends on the game, with no ability to hang it
+  on. Grand Market can't be bought while you have a Copper in play, and Contraband stops the
+  named card being bought this turn. So buying needs a "can this be bought" check besides cost,
+  used by `Turn.buyPhase` and the bots. (Quarry is easy now: in 2022 it's a `thisTurn {
+  changeCosts }` set up by playing it.)
+- **When-buy as an occurrence.** Already planned above (Trigger windows). Prosperity's 1st
+  edition has Talisman and Goons (while in play, when you buy), and Hoard: 1st edition is
+  when-buy while in play; 2022 is a this-turn ability on gaining a Victory card *you bought*,
+  so `Occurrence.CardGained` needs to say whether the gain came from a buy.
+- **Naming a card.** Wishing Well names with `chooseOption` over a list of strings. War Chest and
+  Contraband have the player to your left name a card, which then can't be gained (War Chest,
+  all the names this turn) or bought (Contraband) this turn. A general "name a card" choice,
+  with a `Purpose` saying why, lets the bot block the card the player most wants.
+- **Platinum and Colony.** Setup: whether to use them is random, in proportion to the Prosperity
+  cards in the kingdom (one way: whether one kingdom card picked at random is from Prosperity);
+  12 Platinum, and 12 Colonies (8 with two players). Ending: `Game.isOver` checks
+  only the Province pile, so it needs the Colony pile too. Bots: Colony and Platinum at the top
+  of both buy rules, and Province valued lower while Colonies are left.
+- **VP tokens.** Bishop, Monument, Collection and Investment (2022), Goons (1st): a count per
+  player, scored at the end, shown in the log and the console.
+- **Trade Route (1st edition).** A token on each Victory pile, moving to a shared mat when a card
+  is first gained from it. Embargo tokens (`Game.embargoTokensOn`) are the precedent.
+- **Fits as is.** Clerk's "at the start of your turn, you may play this from your hand" is
+  `Trigger.onTurnStarting`; King's Court is `playAsThroneRoom(card, times = 3)`. Anvil, City,
+  Expand, Forge, Magnate, Rabble, Vault and Worker's Village use what's here.

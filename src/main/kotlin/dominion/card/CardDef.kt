@@ -57,9 +57,33 @@ abstract class CardDef(
         CardType.entries.filterTo(LinkedHashSet()) { it in found }
     }
 
+    /**
+     * Whether this card has [type] as printed. In a game, ask the game instead
+     * (`game.isType(card, type)`, or `card.isTreasure` in card code): what's in the kingdom can
+     * add types (Charlatan makes Curses Treasures).
+     */
     fun isType(type: CardType) = type in types
 
+    /**
+     * What this card changes for the whole game when it's in the kingdom ("In games using this":
+     * Charlatan). The game collects these when it's set up.
+     */
+    open val inGamesUsingThis: List<GameRule> get() = emptyList()
+
     override fun toString() = name
+}
+
+/**
+ * Something a card changes for the whole game, wherever the cards it's about are, when it's in
+ * the kingdom. See [CardDef.inGamesUsingThis]. More kinds will come with the cards that need them
+ * (a Bane pile for Young Witch, Boons for Druid).
+ */
+sealed interface GameRule {
+    /**
+     * [card] is also a Treasure that makes [coins] when played (Charlatan: Curses make $1). It
+     * keeps its other types and abilities; playing it just makes its $.
+     */
+    data class AlsoTreasure(val card: CardDef, val coins: Int) : GameRule
 }
 
 /** A card that does something when played: Actions and Treasures. */
@@ -117,9 +141,15 @@ interface Victory : Scored
  * card has to be.
  *
  * Each method is about [card], one copy of this card, and the scope's player. It's called again
- * every time the window asks, so it should reflect the current state: a Moat isn't offered once
- * you're protected, a Watchtower once the gained card has moved. A card with a choice to make
- * (Watchtower: trash it, or put it onto your deck) makes it inside its one [Response].
+ * every time anything in the window resolves, and says whether the ability triggers *now*, from
+ * the current state: Royal Seal only while it's in play. Once a once-only response has been
+ * offered, though, its ability has triggered, and the window keeps it on offer until it resolves,
+ * whatever the method says later (a Royal Seal trashed by the Mint it's about to put on the
+ * deck). What it can still do then goes in [Response.needs]: once Watchtower has moved the gained
+ * card, Royal Seal has nothing left to do. A Reaction revealed from hand isn't once-only, so it's
+ * offered only while the method offers it: a Moat isn't offered once you're protected, a
+ * Watchtower once the gained card has moved. A card with a choice to make (Watchtower: trash
+ * it, or put it onto your deck) makes it inside its one [Response].
  *
  * Adding a kind of occurrence means adding a method here, and a branch in the window that the
  * compiler insists on.
@@ -192,6 +222,35 @@ interface GainReaction : Trigger {
         return Response(card, oncePerOccurrence = false) {
             reveal(card)
             reactToGain(occurrence.gained)
+        }
+    }
+}
+
+/**
+ * A card with a "when you gain this" ability (Mint, Border Village). A convenience like
+ * [GainReaction]: it writes [Trigger.onCardGained] for you, which gets three things right that
+ * are easy to miss. Only the player who gained this card resolves it: the window asks every
+ * player about the gained card. It's mandatory, as triggered abilities are, so a "you may" is
+ * a question inside [whenGainThis]. And it happens wherever the card is now (Watchtower may have
+ * trashed it first), unless it moves the card itself ([movesThis]).
+ */
+interface WhenGainThis : Trigger {
+    /**
+     * Whether the ability moves this card ("put it into your hand": Villa). Then once something
+     * else has moved it, the ability can't do anything, so it isn't offered. An interface can't
+     * hold a value, so this is a getter with a default; a card changes it with
+     * `override val movesThis = true`.
+     */
+    val movesThis: Boolean get() = false
+
+    /** The ability. Inside, `this` is the gaining player's scope, and [card] is this card. */
+    suspend fun PlayerScope.whenGainThis(card: Tracked)
+
+    override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
+        if (occurrence.gained.card != card || player != occurrence.gainer) return null
+        val gained = occurrence.gained
+        return Response(card, mandatory = true, needs = if (movesThis) listOf(gained) else emptyList()) {
+            whenGainThis(gained)
         }
     }
 }

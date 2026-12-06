@@ -1,9 +1,7 @@
 package dominion.bots
 
-import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
-import dominion.card.Treasure
 import dominion.cards.Bandit
 import dominion.cards.Bridge
 import dominion.cards.Chapel
@@ -12,6 +10,7 @@ import dominion.cards.Corsair
 import dominion.cards.CouncilRoom
 import dominion.cards.Courtier
 import dominion.cards.Courtyard
+import dominion.cards.Curse
 import dominion.cards.Cutpurse
 import dominion.cards.Duchy
 import dominion.cards.Estate
@@ -23,6 +22,7 @@ import dominion.cards.Lurker
 import dominion.cards.MerchantShip
 import dominion.cards.Militia
 import dominion.cards.Mine
+import dominion.cards.Mint
 import dominion.cards.Outpost
 import dominion.cards.Pirate
 import dominion.cards.Province
@@ -57,7 +57,7 @@ internal fun provincesLeft(game: Game) = game.supply.pileNamed(Province.name)?.s
  * the deck makes $3 again.
  */
 internal fun needsCopper(game: Game, player: PlayerState): Boolean =
-    game.cardsOf(player).sumOf { (it.def as? Treasure)?.coinValue ?: 0 } < MONEY_WITHOUT_COPPER
+    game.cardsOf(player).sumOf { game.baseCoinValueOf(it.def) ?: 0 } < MONEY_WITHOUT_COPPER
 
 /** See [needsCopper]. */
 internal const val MONEY_WITHOUT_COPPER = 3
@@ -87,13 +87,24 @@ object SimpleBuyRules : BuyRules {
             card == Duchy && provincesLeft <= 4 -> 60
             card == Gold -> 50
             card == Estate && provincesLeft <= 2 -> 20
-            card is Action && game.costOf(card) >= 3 && copiesOwned < 2 && fitsDeck(game, player, card) -> 10 + game.costOf(card)
+            card == Mint && mintWouldTrashMoney(game, player) -> 0
+            game.isType(card, CardType.ACTION) && game.costOf(card) >= 3 && copiesOwned < 2 && fitsDeck(game, player, card) -> 10 + game.costOf(card)
             card == RoyalSeal -> 11 // a Silver that can put good gains on the deck
             card == Silver -> 10
             card == Copper && needsCopper(game, player) -> 1
             else -> 0
         }
     }
+
+    /**
+     * Whether gaining a Mint now would trash money worth keeping. It trashes the Treasures in
+     * play (not Durations), which is what you want only when they're all Coppers (or Curses,
+     * with Charlatan).
+     */
+    private fun mintWouldTrashMoney(game: Game, player: PlayerState): Boolean =
+        player.inPlay.any {
+            game.isType(it, CardType.TREASURE) && it.def != Copper && it.def != Curse && !game.isType(it, CardType.DURATION)
+        }
 
     /**
      * Whether the deck has room for another of this Action, so the bot doesn't keep drawing
@@ -154,7 +165,7 @@ object BigMoneyBuyRules : BuyRules {
     /** Counting the card about to be gained: so in the 10-card starting deck the first one is allowed (1 of 11). */
     private fun roomForAnotherAction(game: Game, player: PlayerState): Boolean {
         val cards = game.cardsOf(player)
-        val actions = cards.count { it.def.isType(CardType.ACTION) }
+        val actions = cards.count { game.isType(it, CardType.ACTION) }
         return (actions + 1) * 100 <= MAX_ACTION_PERCENT * (cards.size + 1)
     }
 }

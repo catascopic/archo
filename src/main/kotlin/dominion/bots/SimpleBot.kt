@@ -1,11 +1,9 @@
 package dominion.bots
 
-import dominion.card.Action
 import dominion.card.AttackReaction
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.GainReaction
-import dominion.card.Treasure
 import dominion.cards.Copper
 import dominion.cards.Curse
 import dominion.cards.Estate
@@ -39,9 +37,9 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         val options = choice.options
         val preferred: List<CardInstance> = when (choice.purpose) {
             Purpose.PLAY -> when {
-                options.all { it.def is Treasure } -> options.sortedBy { treasureOrder(it.def) } // all of them
+                options.all { game.isType(it, CardType.TREASURE) } -> options.sortedBy { treasureOrder(it.def) } // all of them
                 options.all { game.zoneOf(it) is SupplyPile } -> // Band of Misfits
-                    listOfNotNull(options.maxByOrNull { supplyPlayPriority(player, it.def) })
+                    listOfNotNull(options.maxByOrNull { supplyPlayPriority(game, player, it.def) })
                 else -> listOfNotNull(options.filter { worthPlaying(player, it.def) }.maxByOrNull { playPriority(game, it.def) })
             }
             Purpose.BUY, Purpose.GAIN ->
@@ -50,9 +48,9 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
                 null -> options.filter { isJunk(game, player, it.def) }
                 else -> bestTrade(game, player, choice, thenGain)
             }
-            Purpose.DISCARD -> options.filter { it.def.isType(CardType.VICTORY) || it.def == Curse }
+            Purpose.DISCARD -> options.filter { game.isType(it, CardType.VICTORY) || it.def == Curse }
             Purpose.TOP_DECK -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
-            Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { it.def.types.size }) // Courtier: more types, more choices
+            Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { game.typesOf(it).size }) // Courtier: more types, more choices
             Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
             Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
             Purpose.SET_ASIDE -> listOfNotNull(options.maxByOrNull { setAsidePriority(game, player, it.def) })
@@ -78,7 +76,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         // Pearl Diver: only a card worth drawing goes from the bottom to the top.
         if (prompt.startsWith("Put the bottom card of your deck")) {
             val bottom = player.deck.bottom?.def ?: return 1
-            return if (bottom is Action || bottom is Treasure && bottom != Copper) 0 else 1
+            return if (game.isType(bottom, CardType.ACTION) || game.isType(bottom, CardType.TREASURE) && bottom != Copper && bottom != Curse) 0 else 1
         }
         if (options == listOf("Yes", "No")) return if (prompt.startsWith("Trash")) 1 else 0
         // Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
@@ -116,7 +114,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         val turn = game.currentTurn?.takeIf { it.player == player } ?: return 2
         return when {
             turn.adjustBonus(Bonus.ACTIONS, 1) == 0 -> -1
-            turn.actions == 0 && player.hand.any { it.def.isType(CardType.ACTION) } -> 6
+            turn.actions == 0 && player.hand.any { game.isType(it, CardType.ACTION) } -> 6
             else -> 2
         }
     }
@@ -171,8 +169,8 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
      * expensive card, which is usually the stronger one. Lurker is never worth it: the bot can't
      * tell which of its options helps.
      */
-    private fun supplyPlayPriority(player: PlayerState, card: CardDef): Int {
-        val actionsInHand = player.hand.any { it.def is Action }
+    private fun supplyPlayPriority(game: Game, player: PlayerState, card: CardDef): Int {
+        val actionsInHand = player.hand.any { game.isType(it, CardType.ACTION) }
         return when {
             card == Lurker -> -100
             card == ThroneRoom && !actionsInHand -> -50
@@ -209,7 +207,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
      * keeps its VP; then a Curse; then other junk; otherwise the cheapest card.
      */
     private fun removePriority(game: Game, player: PlayerState, card: CardDef): Int = when {
-        card.isType(CardType.VICTORY) && card !is Action -> 300
+        game.isType(card, CardType.VICTORY) && !game.isType(card, CardType.ACTION) -> 300
         card == Curse -> 200
         isJunk(game, player, card) -> 100
         else -> -game.costOf(card)
@@ -222,11 +220,11 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
      */
     private fun setAsidePriority(game: Game, player: PlayerState, card: CardDef): Int {
         val actionsLeft = game.currentTurn?.takeIf { it.player == player }?.actions ?: 0
-        val actionsInHand = player.hand.count { it.def is Action }
+        val actionsInHand = player.hand.count { game.isType(it, CardType.ACTION) }
         return when {
-            card is Action && actionsInHand > actionsLeft -> 300 - playPriority(game, card)
-            card.isType(CardType.VICTORY) || card == Curse -> 100
-            card is Treasure -> 50 - card.coinValue
+            game.isType(card, CardType.ACTION) && actionsInHand > actionsLeft -> 300 - playPriority(game, card)
+            game.isType(card, CardType.VICTORY) || card == Curse -> 100
+            game.isType(card, CardType.TREASURE) -> 50 - (game.baseCoinValueOf(card) ?: 0)
             else -> 0
         }
     }
@@ -273,7 +271,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         if (source == subject || source.def == Tunnel) return true
         val gained = subject ?: return false
         val worthTopDecking = game.zoneOf(gained) != player.hand &&
-            ((gained.def is Treasure && gained.def != Copper) || gained.def is Action) &&
+            ((game.isType(gained, CardType.TREASURE) && gained.def != Copper) || game.isType(gained, CardType.ACTION)) &&
             !isJunk(game, player, gained.def)
         return when {
             source.def is GainReaction -> isJunk(game, player, gained.def) || worthTopDecking
@@ -300,11 +298,10 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         else -> false
     }
 
-    /** The $ the player's Treasures other than Copper make, as printed (Silver 2, Gold 3, Farm 2). */
+    /** The $ the player's Treasures other than Copper (and Curse) make, as printed (Silver 2, Gold 3, Farm 2). */
     private fun betterMoney(player: PlayerState, game: Game): Int =
         game.cardsOf(player).sumOf { card ->
-            val treasure = card.def as? Treasure
-            if (treasure == null || card.def == Copper) 0 else treasure.coinValue
+            if (card.def == Copper || card.def == Curse) 0 else game.baseCoinValueOf(card.def) ?: 0
         }
 
     private companion object {

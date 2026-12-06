@@ -3,10 +3,9 @@ package dominion.cards
 import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
-import dominion.card.GainReaction
-import dominion.card.Treasure
 import dominion.card.Trigger
 import dominion.card.Victory
+import dominion.card.WhenGainThis
 import dominion.game.Bonus
 import dominion.game.CardInstance
 import dominion.game.Occurrence
@@ -51,58 +50,19 @@ object SnowyVillage : CardDef("Snowy Village", 3), Action {
 }
 
 /**
- * Prosperity. The first "when you gain" Reaction: it can be revealed whenever its owner gains a
- * card, on anyone's turn (a Curse from Witch), to trash the card or put it onto their deck.
- * Moving the card makes everything else lose track of it, so Replace can't then move it.
- */
-object Watchtower : CardDef("Watchtower", 3), Action, GainReaction {
-    override suspend fun Play.effect() {
-        // "Draw until", not +Cards: nothing that changes bonuses affects it.
-        while (hand.size < 6 && draw(1).isNotEmpty()) Unit
-    }
-
-    override suspend fun PlayerScope.reactToGain(gained: Tracked) {
-        val trashIt = chooseCard(
-            "Trash the ${gained.card.def} you gained? (Enter puts it onto your deck instead)",
-            listOf(gained.card), Purpose.TRASH, optional = true,
-        ) != null
-        if (trashIt) trash(gained) else putOnDeck(gained)
-    }
-}
-
-/**
  * Hinterlands. Its "when you gain this" ability is on the card being gained, and isn't optional.
  * It still happens if Watchtower trashed the Border Village first (it was gained all the same),
  * and with a Watchtower in hand the player picks which resolves first.
  */
-object BorderVillage : CardDef("Border Village", 6), Action, Trigger {
+object BorderVillage : CardDef("Border Village", 6), Action, WhenGainThis {
     override suspend fun Play.effect() {
         plusCards(1)
         plusActions(2)
     }
 
-    /** "When you gain this": only when this very card is the one gained, wherever it is now. */
-    override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
-        if (occurrence.gained.card != card || player != occurrence.gainer) return null
-        return Response(card, mandatory = true) {
-            val limit = costOf(BorderVillage)
-            gainCard("Gain a card costing less than \$$limit") { costOf(it) < limit }
-        }
-    }
-}
-
-/**
- * Prosperity. A Treasure whose ability works while it's in play: when you gain a card, you may
- * put it onto your deck. It competes with Watchtower for the same gained card; whichever moves
- * it first makes the other lose track.
- */
-object RoyalSeal : CardDef("Royal Seal", 5), Treasure, Trigger {
-    override val coinValue = 2
-
-    /** "While this is in play, when you gain a card": only from the play area, and only while the card can still be moved. */
-    override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
-        if (player != occurrence.gainer || card !in inPlay || !game.isTrackable(occurrence.gained)) return null
-        return Response(card) { putOnDeck(occurrence.gained) }
+    override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+        val limit = costOf(BorderVillage)
+        gainCard("Gain a card costing less than \$$limit") { costOf(it) < limit }
     }
 }
 
@@ -152,4 +112,4 @@ object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
     }
 }
 
-val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, Watchtower, BorderVillage, RoyalSeal, BandOfMisfits, Tunnel)
+val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, BorderVillage, BandOfMisfits, Tunnel)

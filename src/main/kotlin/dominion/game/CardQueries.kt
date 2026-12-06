@@ -9,17 +9,18 @@ import dominion.card.CardType
  * read like the card's text wherever it's written.
  *
  * They're member extensions of a scope rather than plain extensions on [CardInstance] because a
- * card's types won't always be its printed ones: some effects change them while they last
- * (Inheritance makes your Estates Actions too). A card doesn't know the game it's in, but a
- * scope does, so when such an effect arrives, only these getters change, not every card that
- * asks. Today they read the printed types.
+ * card's types aren't always its printed ones: the kingdom can add some (with Charlatan, Curses
+ * are Treasures too), and some effects change them while they last (Inheritance makes your
+ * Estates Actions too). A card doesn't know the game it's in, but a scope does, so these ask
+ * the game ([Game.typesOf]).
  *
  * Ask these for "is it an Action?". Kotlin's `card.def is Treasure` asks something else: whether
  * the card's code implements [dominion.card.Treasure], which is for using its members
  * (`coinValue`).
  *
  * The [CardDef] versions are for cards not yet in the game, offered by name (a Supply pile's
- * filter): nothing can have changed their types.
+ * filter). What the kingdom adds applies to them too: with Charlatan, a Curse in the Supply is a
+ * Treasure.
  */
 interface CardQueries {
     val game: Game
@@ -33,15 +34,18 @@ interface CardQueries {
     val CardInstance.isReaction: Boolean get() = isType(CardType.REACTION)
     val CardInstance.isCommand: Boolean get() = isType(CardType.COMMAND)
 
-    /** The one place a card in the game is asked its types. Later: what the game says they are now. */
-    fun CardInstance.isType(type: CardType): Boolean = def.isType(type)
+    /** The one place a card in the game is asked its types: what the game says they are now. */
+    fun CardInstance.isType(type: CardType): Boolean = game.isType(this, type)
 
-    val CardDef.isAction: Boolean get() = isType(CardType.ACTION)
-    val CardDef.isTreasure: Boolean get() = isType(CardType.TREASURE)
-    val CardDef.isVictory: Boolean get() = isType(CardType.VICTORY)
-    val CardDef.isCurse: Boolean get() = isType(CardType.CURSE)
-    val CardDef.isAttack: Boolean get() = isType(CardType.ATTACK)
-    val CardDef.isDuration: Boolean get() = isType(CardType.DURATION)
-    val CardDef.isReaction: Boolean get() = isType(CardType.REACTION)
-    val CardDef.isCommand: Boolean get() = isType(CardType.COMMAND)
+    /** All its types in this game, for counting them (Courtier). */
+    val CardInstance.types: Set<CardType> get() = game.typesOf(this)
+
+    val CardDef.isAction: Boolean get() = game.isType(this, CardType.ACTION)
+    val CardDef.isTreasure: Boolean get() = game.isType(this, CardType.TREASURE)
+    val CardDef.isVictory: Boolean get() = game.isType(this, CardType.VICTORY)
+    val CardDef.isCurse: Boolean get() = game.isType(this, CardType.CURSE)
+    val CardDef.isAttack: Boolean get() = game.isType(this, CardType.ATTACK)
+    val CardDef.isDuration: Boolean get() = game.isType(this, CardType.DURATION)
+    val CardDef.isReaction: Boolean get() = game.isType(this, CardType.REACTION)
+    val CardDef.isCommand: Boolean get() = game.isType(this, CardType.COMMAND)
 }

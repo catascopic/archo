@@ -2,6 +2,8 @@ package dominion.game
 
 import dominion.card.CardDef
 import dominion.card.CardType
+import dominion.card.GameRule
+import dominion.card.Playable
 import dominion.card.Treasure
 import dominion.cards.BASIC_CARDS
 import dominion.cards.Copper
@@ -133,6 +135,9 @@ class Game(
 
     private val log = mutableListOf<GameEvent>()
     val events: List<GameEvent> get() = log
+
+    /** What the kingdom's cards change for the whole game ("In games using this": Charlatan). */
+    private val rules: List<GameRule> = kingdom.flatMap { it.inGamesUsingThis }
 
     val supply: Supply = buildSupply(kingdom)
 
@@ -268,9 +273,47 @@ class Game(
 
     /** How much $ playing the Treasure [card] makes right now. */
     fun coinValueOf(card: CardInstance): Int {
-        val printed = (card.def as? Treasure)?.coinValue ?: error("${card.def} isn't a Treasure")
-        return modifiers<CoinValueChange>().fold(printed) { soFar, modifier -> modifier.change(card, soFar) }
+        val base = baseCoinValueOf(card.def) ?: error("${card.def} isn't a Treasure")
+        return modifiers<CoinValueChange>().fold(base) { soFar, modifier -> modifier.change(card, soFar) }
     }
+
+    /**
+     * What the Treasure [card] makes in this game before anything changes it this turn: its
+     * printed $, or what a rule gives it (a Curse with Charlatan: $1). Null if it isn't a Treasure.
+     */
+    fun baseCoinValueOf(card: CardDef): Int? =
+        (card as? Treasure)?.coinValue
+            ?: rules.firstNotNullOfOrNull { (it as? GameRule.AlsoTreasure)?.takeIf { rule -> rule.card == card }?.coins }
+
+    // ---- What cards are ----
+    //
+    // A card's types in this game: the printed ones, plus what the kingdom adds. Rules code asks
+    // these, or [CardQueries] in card code, never `def.isType` or `def is Treasure`: a Curse with
+    // Charlatan is a Treasure, but its definition isn't one. (`def is Treasure` is still right for
+    // using a Treasure's own members.) Today every copy of a card has the same types; when an
+    // effect changes some copies only (Inheritance: your Estates), the [CardInstance] versions are
+    // where that goes.
+
+    /** [card]'s types in this game, in printed order ("Treasure–Curse"). */
+    fun typesOf(card: CardDef): Set<CardType> {
+        val added = rules.mapNotNull { rule ->
+            when (rule) {
+                is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
+            }
+        }
+        if (added.isEmpty()) return card.types
+        val all = card.types + added
+        return CardType.entries.filterTo(LinkedHashSet()) { it in all }
+    }
+
+    fun typesOf(card: CardInstance): Set<CardType> = typesOf(card.def)
+
+    fun isType(card: CardDef, type: CardType): Boolean = type in typesOf(card)
+
+    fun isType(card: CardInstance, type: CardType): Boolean = type in typesOf(card)
+
+    /** Whether [card] can be played: an Action or Treasure as printed, or a Treasure by a rule. */
+    fun isPlayable(card: CardInstance): Boolean = card.def is Playable || isType(card, CardType.TREASURE)
 
     // ---- Where cards are ----
 
@@ -498,7 +541,7 @@ class Game(
             Curse to 10 * (playerCount - 1),
         )
         for (def in kingdom.sortedWith(compareBy({ it.printedCost }, { it.name }))) {
-            sizes[def] = if (def.isType(CardType.VICTORY)) victoryPileSize else 10
+            sizes[def] = if (isType(def, CardType.VICTORY)) victoryPileSize else 10
         }
         val piles = sizes.map { (def, size) ->
             SupplyPile(def.name).also { pile -> repeat(size) { createCard(def, pile) } }

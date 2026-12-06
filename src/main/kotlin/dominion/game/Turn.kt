@@ -1,10 +1,8 @@
 package dominion.game
 
-import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Playable
-import dominion.card.Treasure
 import dominion.cards.Curse
 
 /** The four bonuses printed in bold on cards. */
@@ -138,7 +136,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
      * with it. Their card is discarded in this turn's Clean-up, unless something keeps it.
      */
     suspend fun play(card: CardInstance, times: Int = 1, by: PlayerState = player): List<PlayOutcome> {
-        require(card.def is Playable) { "${card.def} can't be played" }
+        require(game.isPlayable(card)) { "${card.def} can't be played" }
         if (game.zoneOf(card) !== by.inPlay) game.move(card, by.inPlay, reason = MoveReason.PLAY)
         return resolve(card, game.track(card), times, leftIn = null, by)
     }
@@ -150,7 +148,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
      * so it counts for Conspirator, and an Attack still lets others react.
      */
     suspend fun playLeavingIt(card: CardInstance, by: PlayerState = player): PlayOutcome {
-        require(card.def is Playable) { "${card.def} can't be played" }
+        require(game.isPlayable(card)) { "${card.def} can't be played" }
         return resolve(card, game.lostTrackOf(card), times = 1, leftIn = game.zoneOf(card), by).single()
     }
 
@@ -161,7 +159,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
             game.record(GameEvent.Played(by.id, card, leftIn))
             // Reactions happen when an Attack is played, before it does anything. So Moat works
             // against Minion and Replace even though they only sometimes attack.
-            if (card.def.isType(CardType.ATTACK)) {
+            if (game.isType(card, CardType.ATTACK)) {
                 // Lighthouse: already protected when the Attack is played, so Moat isn't even offered.
                 for (other in game.playersAfter(by)) if (game.isProtectedFromAttacks(other)) play.protect(other)
                 game.respondTo(Occurrence.AttackPlayed(play))
@@ -178,7 +176,9 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
      * different instructions.
      */
     private fun instructionsFor(play: Play): Instructions {
-        val playable = play.card.def as Playable
+        // A card that's a Treasure only by a rule (a Curse with Charlatan) has no instructions of
+        // its own: it makes its $, as a plain Treasure does.
+        val playable = play.card.def as? Playable ?: return { produceCoins() }
         return { with(playable) { effect() } }
     }
 
@@ -202,7 +202,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
     internal suspend fun actionPhase() {
         state.phase = Phase.ACTION
         while (actions > 0) {
-            val action = you.chooseCard("Play an Action card", you.hand, Purpose.PLAY, optional = true) { it.def is Action }
+            val action = you.chooseCard("Play an Action card", you.hand, Purpose.PLAY, optional = true) { game.isType(it, CardType.ACTION) }
                 ?: break
             state.actions -= 1
             play(action)
@@ -221,7 +221,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
     internal suspend fun buyPhase() {
         state.phase = Phase.BUY
         while (true) {
-            val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY) { it.def is Treasure }
+            val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY) { game.isType(it, CardType.TREASURE) }
             if (treasures.isEmpty()) break
             for (treasure in treasures) {
                 if (treasure in you.hand) play(treasure)
