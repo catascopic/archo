@@ -104,7 +104,8 @@ Each has a test; the test name is given where it isn't obvious.
 *Rules: Resolving effects: Effects contingent on other effects.*
 
 - **Pawn and Courtier**: choose all options first, then do them in the order the card lists them.
-- **Mill** with 1 card in hand: you may discard it, but get no $. **Trading Post** with 1 card:
+- **Mill** with 1 card in hand: you may discard it, but get no $. It is one decision (discard 2,
+  or none: `optional` on a card choice), and with an empty hand nothing is asked. **Trading Post** with 1 card:
   trash it, no Silver. ("Do X for Y" works like "if you do".)
 - **Torturer**: a victim may pick an option they can't carry out.
 - **Replace gaining a Farm**: goes onto your deck *and* gives out Curses. **Ironworks gaining a

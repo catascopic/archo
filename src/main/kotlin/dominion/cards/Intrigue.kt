@@ -6,6 +6,7 @@ import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Treasure
 import dominion.card.Victory
+import dominion.game.ANY_NUMBER
 import dominion.game.MoveReason
 import dominion.game.Placement
 import dominion.game.CardInstance
@@ -158,10 +159,7 @@ object Masquerade : CardDef("Masquerade", 3), Action {
             // changes with it, because ownership comes from the zone a card is in.
             for ((card, hand) in passes) game.move(card, hand, reason = MoveReason.PASS)
         }
-        chooseCard(
-            "You may trash a card from your hand",
-            hand, Purpose.TRASH, optional = true
-        )?.let { trash(it) }
+        trashFromHand(0, 1)
     }
 }
 
@@ -169,9 +167,7 @@ object Mill : CardDef("Mill", 4), Action, Victory {
     override suspend fun Play.effect() {
         plusCards(1)
         plusActions(1)
-        if (hand.isEmpty() || !yesNo("Discard 2 cards for +\$2?")) return
-        val discarded = chooseCards("Discard 2 cards", hand, Purpose.DISCARD, 2, 2)
-        discardAll(discarded)
+        val discarded = discardFromHand(2, optional = true, prompt = "You may discard 2 cards for +\$2")
         if (discarded.size == 2) plusCoins(2) // with only 1 card in hand, you can discard it but get nothing
     }
 
@@ -190,7 +186,10 @@ object MiningVillage : CardDef("Mining Village", 4), Action {
 object Minion : CardDef("Minion", 5, CardType.ATTACK), Action {
     override suspend fun Play.effect() {
         plusActions(1)
-        val options = listOf("+\$2", "Discard your hand, +4 Cards; others with 5+ cards in hand discard theirs and draw 4")
+        val options = listOf(
+            "+\$2",
+            "Discard your hand, +4 Cards; others with 5+ cards in hand discard theirs and draw 4"
+        )
         when (chooseOption("Choose one", options)) {
             0 -> plusCoins(2)
             else -> {
@@ -288,7 +287,7 @@ object Steward : CardDef("Steward", 3), Action {
         when (chooseOption("Choose one", listOf("+2 Cards", "+\$2", "Trash 2 cards from your hand"))) {
             0 -> plusCards(2)
             1 -> plusCoins(2)
-            else -> trashAll(chooseCards("Trash 2 cards from your hand", hand, Purpose.TRASH, 2, 2))
+            else -> trashFromHand(2, 2)
         }
     }
 }
@@ -324,8 +323,7 @@ object Torturer : CardDef("Torturer", 5, CardType.ATTACK), Action {
 
 object TradingPost : CardDef("Trading Post", 5), Action {
     override suspend fun Play.effect() {
-        val trashed = chooseCards("Trash 2 cards from your hand", hand, Purpose.TRASH, 2, 2)
-        trashAll(trashed)
+        val trashed = trashFromHand(2, 2)
         if (trashed.size == 2) gain(Silver, to = hand)
     }
 }
@@ -403,8 +401,7 @@ object Scout : CardDef("Scout", 4), Action {
 
 object SecretChamber : CardDef("Secret Chamber", 2), Action, AttackReaction {
     override suspend fun Play.effect() {
-        val discarded = chooseCards("Discard any number of cards for +\$1 each", hand, Purpose.DISCARD)
-        discardAll(discarded)
+        val discarded = discardFromHand(0, ANY_NUMBER, prompt = "Discard any number of cards for +\$1 each")
         plusCoins(discarded.size)
     }
 

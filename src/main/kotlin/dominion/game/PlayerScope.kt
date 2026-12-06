@@ -2,6 +2,9 @@ package dominion.game
 
 import dominion.card.CardDef
 
+/** For "any number of cards": a `max` that never limits the choice. */
+const val ANY_NUMBER = Int.MAX_VALUE
+
 /**
  * Everything that can be done to or by one player: their zones, the primitives applied to
  * them, and their decisions. Card code runs with one of these as `this`: a [Play] for the
@@ -140,8 +143,20 @@ open class PlayerScope internal constructor(override val game: Game, val player:
      * Discards [count] cards from the hand, as the player chooses (all of them if there are
      * fewer). Returns the discarded cards.
      */
-    suspend fun discardFromHand(count: Int): List<CardInstance> =
-        chooseCards("Discard $count cards", hand, Purpose.DISCARD, count, count).also { discardAll(it) }
+    /**
+     * Discards between [min] and [max] cards from the hand, as the player chooses (fewer, if the
+     * hand is too small), all at once. [max] is [min] unless given, so `discardFromHand(2)` is
+     * "discard 2 cards" and `discardFromHand(0, ANY_NUMBER)` is "any number". With [optional] the
+     * player may also discard none, even though [min] is above 0: `discardFromHand(2, optional =
+     * true)` is "you may discard 2 cards", 0 or 2 and nothing between. Returns the discarded
+     * cards. The prompt is worded from the numbers unless [prompt] is given.
+     */
+    suspend fun discardFromHand(
+        min: Int,
+        max: Int = min,
+        optional: Boolean = false,
+        prompt: String = fromHandPrompt("Discard", min, max, optional),
+    ): List<CardInstance> = discardAll(chooseCards(prompt, hand, Purpose.DISCARD, min, max, optional))
 
     /** Sets the top card of the deck aside in [to] (shuffling first if needed), unseen: Native Village. */
     fun setAsideFromDeck(to: Zone): CardInstance? =
@@ -209,7 +224,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
     /**
      * Asks this player to choose between [min] and [max] cards from [from] that pass [filter].
-     * If there aren't enough options, they choose as many as they can.
+     * If there aren't enough options, they choose as many as they can. With [optional] they may
+     * also choose none at all, even though [min] is above 0 ("you may discard 2 cards"); with
+     * `min = 0` it changes nothing.
      */
     suspend fun chooseCards(
         prompt: String,
@@ -217,6 +234,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
         purpose: Purpose,
         min: Int = 0,
         max: Int = Int.MAX_VALUE,
+        optional: Boolean = false,
         subject: CardInstance? = null,
         thenGain: ThenGain? = null,
         filter: (CardInstance) -> Boolean = { true },
@@ -225,8 +243,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
         val most = minOf(max, options.size)
         val least = minOf(min, most)
         if (most == 0) return emptyList()
-        val chosen = player.decider.chooseCards(game, player, CardChoice(prompt, purpose, options, least, most, subject, thenGain))
-        require(chosen.size in least..most) { "$player chose ${chosen.size} cards for \"$prompt\"; needed $least to $most" }
+        val mayChooseNone = optional && least > 0
+        val choice = CardChoice(prompt, purpose, options, least, most, subject, thenGain, mayChooseNone)
+        val chosen = player.decider.chooseCards(game, player, choice)
+        require(chosen.size in least..most || mayChooseNone && chosen.isEmpty()) {
+            "$player chose ${chosen.size} cards for \"$prompt\"; needed ${if (mayChooseNone) "none, or " else ""}$least to $most"
+        }
         require(chosen.toSet().size == chosen.size && options.containsAll(chosen)) {
             "$player chose cards that weren't options for \"$prompt\": $chosen"
         }
@@ -243,7 +265,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
         thenGain: ThenGain? = null,
         filter: (CardInstance) -> Boolean = { true },
     ): CardInstance? =
-        chooseCards(prompt, from, purpose, min = if (optional) 0 else 1, max = 1, subject, thenGain, filter).singleOrNull()
+        chooseCards(prompt, from, purpose, min = if (optional) 0 else 1, max = 1, subject = subject, thenGain = thenGain, filter = filter)
+            .singleOrNull()
 
     /** Asks the player to choose a card from the Supply that passes [filter], without gaining it. */
     suspend fun chooseFromSupply(
@@ -306,6 +329,32 @@ open class PlayerScope internal constructor(override val game: Game, val player:
         return card
     }
 
+    /**
+     * Trashes between [min] and [max] cards from the hand, as the player chooses (fewer, if the
+     * hand is too small). Trashed all at once, so when-trash abilities resolve after every card is
+     * gone. Returns the trashed cards. The prompt is worded from the numbers unless [prompt] is given.
+     */
+    suspend fun trashFromHand(min: Int, max: Int = min, prompt: String = trashPrompt(min, max)): List<CardInstance> =        trashAll(chooseCards(prompt, hand, Purpose.TRASH, min, max))
+
+    private fun trashPrompt(min: Int, max: Int): String = fromHandPrompt("Trash", min, max)
+
+    /**
+     * A prompt worded from the numbers: "Trash 2 cards from your hand", "Discard up to 4 cards
+     * from your hand", "You may trash a card from your hand". [verb] is capitalized, like "Trash".
+     */
+    private fun fromHandPrompt(verb: String, min: Int, max: Int, optional: Boolean = false): String {
+        fun cards(n: Int) = if (n == 1) "a card" else "$n cards"
+        val what = when {
+            min == max -> cards(max)
+            max == ANY_NUMBER -> if (min == 0) "any number of cards" else "at least $min cards"
+            min == 0 && max == 1 -> cards(1)
+            min == 0 -> "up to ${cards(max)}"
+            else -> "$min to $max cards"
+        }
+        val mayChooseNone = optional || (min == 0 && max == 1)
+        return (if (mayChooseNone) "You may ${verb.lowercase()} " else "$verb ") + what + " from your hand"
+    }
+
     suspend fun chooseOption(prompt: String, options: List<String>): Int {
         val index = player.decider.chooseOption(game, player, prompt, options)
         require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }
@@ -341,7 +390,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
     suspend fun discardDownTo(handSize: Int) {
         val excess = hand.size - handSize
         if (excess <= 0) return
-        discardAll(chooseCards("Discard down to $handSize cards in hand", hand, Purpose.DISCARD, excess, excess))
+        discardFromHand(excess, prompt = "Discard down to $handSize cards in hand")
     }
 
     override fun toString() = player.name

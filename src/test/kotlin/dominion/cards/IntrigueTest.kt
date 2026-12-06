@@ -279,13 +279,41 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
     fun `Mill discards 2 cards for +$2`() {
         game.put(alice.deck, Copper)
         game.put(alice.hand, Estate, Estate)
-        alice.script.yes()
-        alice.script.pick(Estate, Estate)
+        alice.script.pick(Estate, Estate) // one question: discard 2 cards, or none
 
         play(Mill)
 
         assertEquals(2, turn.coins)
         assertEquals(listOf(Copper), alice.hand.defs())
+    }
+
+    @Test
+    fun `Mill's discard is optional`() {
+        game.put(alice.deck, Copper)
+        game.put(alice.hand, Estate, Estate)
+        alice.script.pickNothing()
+
+        play(Mill)
+
+        assertEquals(0, turn.coins)
+        assertEquals(listOf(Copper, Estate, Estate), alice.hand.defs().sortedBy { it.name })
+    }
+
+    @Test
+    fun `Mill with one card in hand can discard it, but gets nothing`() {
+        game.put(alice.hand, Estate)
+        alice.script.pick(Estate)
+
+        play(Mill)
+
+        assertEquals(0, turn.coins)
+        assertEquals(listOf(Estate), alice.discard.defs())
+    }
+
+    @Test
+    fun `Mill asks nothing with an empty hand`() {
+        play(Mill)
+        assertEquals(0, turn.coins)
     }
 
     @Test

@@ -31,6 +31,17 @@ class SimpleBotTrashTest {
     }
 
     @Test
+    fun `an optional discard of 2 is only made with 2 cards the bot wants to lose`() = runBlocking {
+        val options = game.put(bot.hand, Estate, Copper, Silver)
+        val one = SimpleBot().chooseCards(game, bot, CardChoice("Discard 2", Purpose.DISCARD, options, 2, 2, optional = true))
+        assertEquals(emptyList(), one, "one Estate isn't enough, and it won't pad with Copper")
+
+        val twoEstates = game.put(bot.hand, Estate)
+        val two = SimpleBot().chooseCards(game, bot, CardChoice("Discard 2", Purpose.DISCARD, options + twoEstates, 2, 2, optional = true))
+        assertEquals(listOf(Estate, Estate), two.map { it.def })
+    }
+
+    @Test
     fun `Treasures with abilities are played first, then Silver, then the rest in hand order`() = runBlocking {
         val options = game.put(bot.hand, Gold, Copper, Astrolabe, Silver)
         val played = SimpleBot().chooseCards(game, bot, CardChoice("Play Treasures", Purpose.PLAY, options, 0, options.size))

@@ -55,6 +55,12 @@ data class CardChoice(
      * chosen card; this says what it turns into, so a bot can value the trade.
      */
     val thenGain: ThenGain? = null,
+    /**
+     * Whether choosing nothing is also allowed, although [min] is above 0: "you may discard 2
+     * cards" is 0 or 2, which a range can't say (Mill). Only set when it matters, so it implies
+     * `min > 0`; a choice with `min == 0` already allows nothing.
+     */
+    val optional: Boolean = false,
 )
 
 /**

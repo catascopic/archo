@@ -134,10 +134,15 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
     override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>) =
         cards.sortedByDescending { game.costOf(it.def) }
 
-    /** Trims to [CardChoice.max], or tops up to [CardChoice.min] with the cheapest remaining options. */
+    /**
+     * Trims to [CardChoice.max], or tops up to [CardChoice.min] with the cheapest remaining
+     * options. If choosing nothing is allowed ([CardChoice.optional]) and the bot doesn't like
+     * enough cards, it chooses nothing rather than topping up.
+     */
     private fun fitToLimits(game: Game, preferred: List<CardInstance>, choice: CardChoice): List<CardInstance> {
         val chosen = preferred.take(choice.max).toMutableList()
         if (chosen.size < choice.min) {
+            if (choice.optional) return emptyList()
             val rest = choice.options.filterNot { it in chosen }
             val fill = if (choice.purpose == Purpose.GAIN || choice.purpose == Purpose.BUY) {
                 rest.sortedByDescending { game.costOf(it.def) } // must gain something: take the best

@@ -6,6 +6,7 @@ import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Treasure
 import dominion.card.Victory
+import dominion.game.ANY_NUMBER
 import dominion.game.CardInstance
 import dominion.game.Play
 import dominion.game.PlayerScope
@@ -66,16 +67,17 @@ object Bureaucrat : CardDef("Bureaucrat", 4, CardType.ATTACK), Action {
 object Cellar : CardDef("Cellar", 2), Action {
     override suspend fun Play.effect() {
         plusActions(1)
-        val discarded = chooseCards("Discard any number of cards, then draw that many", hand, Purpose.DISCARD)
-        discardAll(discarded)
+        val discarded = discardFromHand(
+            0, ANY_NUMBER,
+            prompt = "Discard any number of cards, then draw that many"
+        )
         plusCards(discarded.size)
     }
 }
 
 object Chapel : CardDef("Chapel", 2), Action {
     override suspend fun Play.effect() {
-        val toTrash = chooseCards("Trash up to 4 cards from your hand", hand, Purpose.TRASH, max = 4)
-        trashAll(toTrash) // at once: when-trash abilities resolve after all of them are trashed
+        trashFromHand(0, 4)
     }
 }
 
@@ -195,8 +197,7 @@ object Poacher : CardDef("Poacher", 4), Action {
         plusCards(1)
         plusActions(1)
         plusCoins(1)
-        val emptyPiles = game.supply.emptyPileCount
-        discardAll(chooseCards("Discard a card per empty Supply pile", hand, Purpose.DISCARD, emptyPiles, emptyPiles))
+        discardFromHand(game.supply.emptyPileCount)
     }
 }
 
@@ -227,7 +228,9 @@ object Smithy : CardDef("Smithy", 4), Action {
 
 object ThroneRoom : CardDef("Throne Room", 4), Action {
     override suspend fun Play.effect() {
-        val action = chooseCard("You may play an Action card from your hand twice", hand, Purpose.PLAY, optional = true) {
+        val action = chooseCard(
+            "You may play an Action card from your hand twice",
+            hand, Purpose.PLAY, optional = true) {
             it.isAction
         } ?: return
         playAsThroneRoom(action, times = 2)
@@ -238,7 +241,9 @@ object Vassal : CardDef("Vassal", 3), Action {
     override suspend fun Play.effect() {
         plusCoins(2)
         val discarded = discardFromDeck() ?: return
-        if (discarded.isAction && yesNo("Play the ${discarded.def} you discarded?")) play(discarded)
+        if (discarded.isAction && yesNo(
+                "Play the ${discarded.def} you discarded?"
+        )) play(discarded)
     }
 }
 
@@ -262,6 +267,12 @@ object Workshop : CardDef("Workshop", 3), Action {
     }
 }
 
+val BASE_SET: List<CardDef> = listOf(
+    Artisan, Bandit, Bureaucrat, Cellar, Chapel, CouncilRoom, Festival, Gardens, Harbinger,
+    Laboratory, Library, Market, Merchant, Militia, Mine, Moat, Moneylender, Poacher, Remodel,
+    Sentry, Smithy, ThroneRoom, Vassal, Village, Witch, Workshop,
+)
+
 /** 1st edition only. Kept because Throne Room + Feast is the classic Stop-Moving test. */
 object Feast : CardDef("Feast", 4), Action {
     override suspend fun Play.effect() {
@@ -270,8 +281,3 @@ object Feast : CardDef("Feast", 4), Action {
     }
 }
 
-val BASE_SET: List<CardDef> = listOf(
-    Artisan, Bandit, Bureaucrat, Cellar, Chapel, CouncilRoom, Festival, Gardens, Harbinger,
-    Laboratory, Library, Market, Merchant, Militia, Mine, Moat, Moneylender, Poacher, Remodel,
-    Sentry, Smithy, ThroneRoom, Vassal, Village, Witch, Workshop,
-)

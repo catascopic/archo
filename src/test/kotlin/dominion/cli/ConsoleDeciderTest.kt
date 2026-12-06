@@ -72,6 +72,17 @@ class ConsoleDeciderTest {
     }
 
     @Test
+    fun `an optional choice can be declined even though it has a minimum, and is always asked`() {
+        game.put(alice.hand, Copper, Estate)
+        val optionalTwo = CardChoice("Discard 2", Purpose.DISCARD, alice.hand.toList(), 2, 2, optional = true)
+        assertEquals(0, choose(console(""), optionalTwo).size)
+        assertContains(output, "(pick 2, or Enter for none)")
+        assertEquals(2, choose(console("1 2"), optionalTwo).size)
+        choose(console("1", ""), optionalTwo) // one card is refused with a hint, then Enter declines
+        assertContains(output, "Choose exactly 2. Or Enter for none.")
+    }
+
+    @Test
     fun `bad answers are explained and asked again`() {
         game.put(alice.hand, Copper, Estate, Silver)
         val chosen = choose(console("9", "e e", "x", "", "s"), handChoice(min = 1, max = 1))

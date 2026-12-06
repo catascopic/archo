@@ -287,7 +287,7 @@ object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
         }
         atStartOfNextTurn {
             plusCoins(2)
-            chooseCard("You may trash a card from your hand", hand, Purpose.TRASH, optional = true)?.let { trash(it) }
+            trashFromHand(0, 1)
         }
     }
 }

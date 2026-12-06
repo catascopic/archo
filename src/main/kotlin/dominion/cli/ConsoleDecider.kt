@@ -162,6 +162,7 @@ class ConsoleDecider(
 
     /** The answer when there's no real choice: every option is required, or they're all the same card. */
     private fun forcedAnswer(choice: CardChoice, groups: List<List<CardInstance>>): List<CardInstance>? = when {
+        choice.optional -> null // declining is a real choice
         choice.min == choice.options.size -> choice.options
         groups.size == 1 && choice.min == choice.max -> choice.options.take(choice.min)
         else -> null
@@ -176,7 +177,7 @@ class ConsoleDecider(
         val words = tokens(text)
         if (words.isEmpty()) return when {
             playAllByDefault -> choice.options
-            choice.min == 0 -> emptyList()
+            choice.min == 0 || choice.optional -> emptyList()
             else -> bad(countHint(choice))
         }
         // Playing Treasures asks again after each answer, so Enter can't mean "stop": it means "all".
@@ -223,12 +224,16 @@ class ConsoleDecider(
         choice.min == 0 && choice.max == 1 -> "(pick one, or Enter for none)"
         choice.min == 0 && choice.max >= choice.options.size -> "(pick any number, or Enter for none)"
         choice.min == 0 -> "(pick up to ${choice.max}, or Enter for none)"
+        choice.optional && choice.min == choice.max -> "(pick ${choice.min}, or Enter for none)"
+        choice.optional -> "(pick ${choice.min} to ${choice.max}, or Enter for none)"
         choice.min == choice.max -> "(pick ${choice.min})"
         else -> "(pick ${choice.min} to ${choice.max})"
     }
 
-    private fun countHint(choice: CardChoice) =
-        if (choice.min == choice.max) "Choose exactly ${choice.min}." else "Choose between ${choice.min} and ${choice.max}."
+    private fun countHint(choice: CardChoice): String {
+        val count = if (choice.min == choice.max) "Choose exactly ${choice.min}." else "Choose between ${choice.min} and ${choice.max}."
+        return if (choice.optional) "$count Or Enter for none." else count
+    }
 
     private fun describeOption(game: Game, copies: List<CardInstance>, fromSupply: Boolean): String {
         val def = copies.first().def
