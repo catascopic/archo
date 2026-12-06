@@ -74,7 +74,7 @@ object Cellar : CardDef("Cellar", 2), Action {
 object Chapel : CardDef("Chapel", 2), Action {
     override suspend fun Play.effect() {
         val toTrash = chooseCards("Trash up to 4 cards from your hand", hand, Purpose.TRASH, max = 4)
-        toTrash.forEach { trash(it) }
+        trashAll(toTrash) // at once: when-trash abilities resolve after all of them are trashed
     }
 }
 
@@ -211,7 +211,7 @@ object Sentry : CardDef("Sentry", 5), Action {
         plusCards(1)
         plusActions(1)
         val looking = lookAtFromDeck(2)
-        chooseCards("Trash any number of these", looking, Purpose.TRASH).forEach { trash(it) }
+        trashAll(chooseCards("Trash any number of these", looking, Purpose.TRASH))
         discardAll(chooseCards("Discard any number of these", looking, Purpose.DISCARD))
         putOnDeckInOrder("Put the rest back in any order", looking.toList())
     }

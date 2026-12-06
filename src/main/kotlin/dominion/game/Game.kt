@@ -74,12 +74,37 @@ class Supply internal constructor(val piles: List<SupplyPile>) {
 }
 
 /**
+ * Marks [Game]'s own [Game.gain], [Game.trash] and [Game.discard]. They move cards, keeping
+ * tracking and the log right, but set nothing off: no "when you gain / trash / discard"
+ * abilities. Card code does those through [PlayerScope.gain], [PlayerScope.trash] and
+ * [PlayerScope.discard] instead, which open the trigger window afterwards.
+ *
+ * This is Kotlin's opt-in requirement (the same mechanism as kotlinx.coroutines'
+ * `@DelicateCoroutinesApi`): calling a marked function is a compile error unless the caller
+ * says `@OptIn(BypassesTriggers::class)`. `internal` couldn't do this job, since card code is in
+ * the same module as the engine. The routes in [PlayerScope] opt in, and so do the tests, which
+ * use these to arrange a scenario (see build.gradle.kts).
+ */
+@RequiresOptIn(
+    message = "Moves cards without setting off when-gain, when-trash or when-discard abilities. " +
+        "Use PlayerScope's gain, trash or discard.",
+    level = RequiresOptIn.Level.ERROR,
+)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+annotation class BypassesTriggers
+
+/** Why a card moved, for moves that set off abilities and so have routes of their own. */
+private val SETS_OFF_ABILITIES = setOf(MoveReason.GAIN, MoveReason.TRASH, MoveReason.DISCARD)
+
+/**
  * The root of all game state. Everything else is reachable from here, and nothing stores a
  * reference back to it: behavior that needs the game is handed it.
  *
  * Every change to where a card is goes through the primitives below ([move], [draw], [gain],
  * [trash], [discard]). They are the one place that keeps card tracking (the Stop-Moving rule)
- * and the event log correct.
+ * and the event log correct. Gaining, trashing and discarding also set off abilities, which is
+ * [PlayerScope]'s job: see [BypassesTriggers].
  */
 class Game(
     seats: List<Seat>,
@@ -265,6 +290,11 @@ class Game(
     /**
      * Moves a tracked card. Does nothing and returns false if the game has lost track of it
      * (the Stop-Moving rule).
+     *
+     * Only for moves that set nothing off: drawing, playing, putting a card somewhere. Gaining,
+     * trashing and discarding have routes of their own that raise occurrences, so a move to the
+     * trash, or for one of those reasons, is refused. Putting a card into a discard pile is
+     * fine: that isn't discarding it.
      */
     fun move(
         tracked: Tracked,
@@ -272,12 +302,10 @@ class Game(
         placement: Placement = Placement.Top,
         reason: MoveReason = MoveReason.PUT,
     ): Boolean {
-        if (!isTrackable(tracked)) return false
-        val from = tracked.zone
-        check(from.remove(tracked.card)) { "$tracked was tracked but not found in its zone" }
-        place(tracked.card, to, placement)
-        record(GameEvent.Moved(tracked.card, from, to, reason))
-        return true
+        require(to !== trash && reason !in SETS_OFF_ABILITIES) {
+            "Moving $tracked to $to ($reason) would set off abilities: use PlayerScope's gain, trash or discard"
+        }
+        return relocate(tracked, to, placement, reason)
     }
 
     /**
@@ -303,6 +331,7 @@ class Game(
      * Gains a [def] from the Supply to [to] (the player's discard pile by default).
      * Returns the gained card, or null if no Supply pile has one available.
      */
+    @BypassesTriggers
     fun gain(
         player: PlayerState,
         def: CardDef,
@@ -317,14 +346,17 @@ class Game(
      * Gains a particular card from wherever it is: the Supply, or the trash (Lurker).
      * Returns the card, or null if it couldn't be moved.
      */
+    @BypassesTriggers
     fun gain(
         player: PlayerState,
         card: CardInstance,
         to: Zone = player.discard,
         placement: Placement = Placement.Top,
-    ): CardInstance? = card.takeIf { move(it, to, placement, MoveReason.GAIN) }
+    ): CardInstance? = card.takeIf { relocate(track(it), to, placement, MoveReason.GAIN) }
 
-    fun trash(tracked: Tracked): Boolean = move(tracked, trash, reason = MoveReason.TRASH)
+    // A function marked @BypassesTriggers may call others marked with it: the mark is its consent.
+    @BypassesTriggers
+    fun trash(tracked: Tracked): Boolean = relocate(tracked, trash, Placement.Top, MoveReason.TRASH)
 
     /** Puts [card] back on top of the Supply pile it belongs to. False if it has none, or can't be moved. */
     fun returnToSupply(card: CardInstance): Boolean {
@@ -337,18 +369,31 @@ class Game(
      * empty, the discard pile is shuffled to form one first, as for drawing. Null if both are empty.
      */
     internal fun bottomOfDeck(player: PlayerState): CardInstance? {
-        if (player.deck.isEmpty() && !player.discard.isEmpty()) shuffleDiscardIntoDeck(player)
+        refillDeckIfEmpty(player)
         return player.deck.bottom
     }
 
+    /**
+     * The top card of [player]'s deck, which stays where it is, for an effect that then trashes
+     * or discards it (Swindler, Sea Hag). If the deck is empty, the discard pile is shuffled to
+     * form one first, as for drawing. Null if both are empty.
+     */
+    internal fun topOfDeck(player: PlayerState): CardInstance? {
+        refillDeckIfEmpty(player)
+        return player.deck.top
+    }
+
+    @BypassesTriggers
     fun trash(card: CardInstance): Boolean = trash(track(card))
 
     /** Discards a card to the discard pile of whoever has it now. */
+    @BypassesTriggers
     fun discard(tracked: Tracked): Boolean {
         val owner = tracked.zone.owner ?: error("Can't discard $tracked: it's not in a player's zone")
-        return move(tracked, player(owner).discard, reason = MoveReason.DISCARD)
+        return relocate(tracked, player(owner).discard, Placement.Top, MoveReason.DISCARD)
     }
 
+    @BypassesTriggers
     fun discard(card: CardInstance): Boolean = discard(track(card))
 
     // ---- Internals ----
@@ -374,6 +419,21 @@ class Game(
             moved += card
         }
         return moved
+    }
+
+    /** Every move ends up here: [move] for the ones that set nothing off, the fenced-off primitives for the rest. */
+    private fun relocate(tracked: Tracked, to: Zone, placement: Placement, reason: MoveReason): Boolean {
+        if (!isTrackable(tracked)) return false
+        val from = tracked.zone
+        check(from.remove(tracked.card)) { "$tracked was tracked but not found in its zone" }
+        place(tracked.card, to, placement)
+        record(GameEvent.Moved(tracked.card, from, to, reason))
+        return true
+    }
+
+    /** Before taking a card from an empty deck: the discard pile is shuffled to form a new one. */
+    private fun refillDeckIfEmpty(player: PlayerState) {
+        if (player.deck.isEmpty() && !player.discard.isEmpty()) shuffleDiscardIntoDeck(player)
     }
 
     /** The only code that writes [positions]. */

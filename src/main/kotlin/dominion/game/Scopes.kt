@@ -30,6 +30,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
     fun draw(count: Int = 1): List<CardInstance> = game.draw(player, count)
 
+    // Gaining, trashing and discarding set off abilities ("when you gain / trash / discard…"),
+    // so each has one route, here: it moves the cards, then opens a trigger window. Every other
+    // way of doing them (Play.trashThis, discardFromDeck, Clean-up) comes through these. Game's
+    // own gain, trash and discard only move cards; see [BypassesTriggers].
+    //
+    // They're `suspend` because a window may ask players things. Kotlin only lets a suspend
+    // function be called from another one (or from an inline lambda inside one, like `forEach`),
+    // which is why the callers of these are suspend too.
+
     /**
      * Gains a [card] from the Supply, then lets when-gain abilities respond (Watchtower).
      *
@@ -37,10 +46,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
      * gain. If a when-gain ability has moved it since, the handle has lost track of it, so an
      * effect that goes on to move "the gained card" (Replace) correctly does nothing.
      */
+    // `@OptIn` is this function's consent to call Game's fenced-off gain; see [BypassesTriggers].
+    @OptIn(BypassesTriggers::class)
     suspend fun gain(card: CardDef, to: Zone = discardPile, placement: Placement = Placement.Top): Tracked? =
         afterGaining(game.gain(player, card, to, placement))
 
     /** Gains this particular card from wherever it is (the trash, for Lurker). See the other [gain]. */
+    @OptIn(BypassesTriggers::class)
     suspend fun gain(card: CardInstance, to: Zone = discardPile, placement: Placement = Placement.Top): Tracked? =
         afterGaining(game.gain(player, card, to, placement))
 
@@ -51,11 +63,57 @@ open class PlayerScope internal constructor(override val game: Game, val player:
         return tracked
     }
 
-    fun trash(card: CardInstance): Boolean = game.trash(card)
+    /**
+     * Trashes [card], then lets when-trash abilities respond (Fortress). This player is the one
+     * who trashes it, even when another player's card says to (Swindler). False if it couldn't
+     * be moved.
+     */
+    suspend fun trash(card: CardInstance): Boolean = trash(game.track(card))
 
-    fun discard(card: CardInstance): Boolean = game.discard(card)
+    /** Trashes a tracked card, unless it has moved since it was tracked (Watchtower's "that card"). */
+    suspend fun trash(card: Tracked): Boolean = trashAtOnce(listOf(card)).isNotEmpty()
 
-    fun discardAll(cards: Iterable<CardInstance>) = cards.forEach { game.discard(it) }
+    /**
+     * Trashes [cards] at once (Chapel), then lets when-trash abilities respond to all of them, in
+     * one window. Returns the cards trashed.
+     */
+    suspend fun trashAll(cards: Iterable<CardInstance>): List<CardInstance> = trashAtOnce(cards.map(game::track))
+
+    /** The one route for trashing: every card moves before anything responds. */
+    @OptIn(BypassesTriggers::class)
+    private suspend fun trashAtOnce(cards: List<Tracked>): List<CardInstance> {
+        val trashed = cards.mapNotNull { card ->
+            if (!game.trash(card)) return@mapNotNull null // lost track of, so it stays where it is
+            Occurrence.CardTrashed(player, game.track(card.card), from = card.zone)
+        }
+        game.respondTo(trashed)
+        return trashed.map { it.trashed.card }
+    }
+
+    /** Discards [card] (from the hand, unless it says otherwise), then lets when-discard abilities respond (Tunnel). */
+    suspend fun discard(card: CardInstance): Boolean = discard(game.track(card))
+
+    /** Discards a tracked card, unless it has moved since it was tracked. */
+    suspend fun discard(card: Tracked): Boolean = discardAtOnce(listOf(card)).isNotEmpty()
+
+    /**
+     * Discards [cards] at once (Cellar, Militia, the hand in Clean-up), then lets when-discard
+     * abilities respond to all of them, in one window. So a Watchtower discarded along with a
+     * Tunnel has left the hand before Tunnel's Gold is gained. Returns the cards discarded.
+     */
+    suspend fun discardAll(cards: Iterable<CardInstance>): List<CardInstance> = discardAtOnce(cards.map(game::track))
+
+    /** The one route for discarding: every card moves before anything responds. */
+    @OptIn(BypassesTriggers::class)
+    private suspend fun discardAtOnce(cards: List<Tracked>): List<CardInstance> {
+        val discarded = cards.mapNotNull { card ->
+            require(card.zone.owner == player.id) { "$player can't discard $card: it isn't theirs" }
+            if (!game.discard(card)) return@mapNotNull null
+            Occurrence.CardDiscarded(player, game.track(card.card), from = card.zone)
+        }
+        game.respondTo(discarded)
+        return discarded.map { it.discarded.card }
+    }
 
     fun putOnDeck(card: CardInstance): Boolean = game.move(card, deck)
 
@@ -95,12 +153,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
         game.moveFromDeck(player, 1, to, MoveReason.SET_ASIDE).singleOrNull()
 
     /** Discards the top card of the deck (shuffling first if needed) and returns it. */
-    fun discardFromDeck(): CardInstance? =
-        game.moveFromDeck(player, 1, discardPile, MoveReason.DISCARD).singleOrNull()
+    suspend fun discardFromDeck(): CardInstance? = game.topOfDeck(player)?.also { discard(it) }
 
     /** Trashes the top card of the deck (shuffling first if needed) and returns it (Swindler). */
-    fun trashFromDeck(): CardInstance? =
-        game.moveFromDeck(player, 1, game.trash, MoveReason.TRASH).singleOrNull()
+    suspend fun trashFromDeck(): CardInstance? = game.topOfDeck(player)?.also { trash(it) }
 
     /** Reveals the top card of the deck into [into], for effects that reveal one at a time (Saboteur). */
     fun revealNextFromDeck(into: Zone): CardInstance? =
@@ -532,14 +588,21 @@ class Turn internal constructor(game: Game, player: PlayerState) : PlayerScope(g
      *
      * Every player's play area, not just this one's: another player's card can be in play now
      * with nothing left to keep it there (an Outpost that didn't give an extra turn stays until
-     * the next Clean-up, usually the next player's).
+     * the next Clean-up, usually the next player's). Whoever has the card discards it.
+     *
+     * Cards in play are discarded one at a time, each with its own trigger window, since the
+     * order can matter for when-discard abilities (Alchemist); the hand all at once. They're
+     * tracked first, so a card that an earlier one's ability moved out of play stays where it went.
+     * For now the order is the order they're in play; the rules let the player choose.
      */
-    internal fun cleanUp() {
+    internal suspend fun cleanUp() {
         phase = Phase.CLEAN_UP
         game.dropWhatEnded()
         for (owner in listOf(player) + game.playersAfter(player)) {
             val staying = game.cardsKeptInPlay(owner)
-            discardAll(owner.inPlay.filterNot { it in staying })
+            val leaving = owner.inPlay.filterNot { it in staying }.map(game::track)
+            val discarder = PlayerScope(game, owner)
+            for (card in leaving) discarder.discard(card)
         }
         discardAll(hand)
         draw(cleanUpDraw)
@@ -596,7 +659,7 @@ class Play internal constructor(
     val canMoveThis: Boolean get() = game.isTrackable(self)
 
     /** Trashes this card, unless it has already moved since it was played (Stop-Moving rule). */
-    fun trashThis(): Boolean = game.trash(self)
+    suspend fun trashThis(): Boolean = trash(self)
 
     /** Moves this card to [to] (a Reserve to the Tavern mat), unless it has already moved since it was played. */
     fun moveThis(to: Zone): Boolean = game.move(self, to)

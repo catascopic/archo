@@ -4,8 +4,11 @@ import dominion.card.Trigger
 
 /**
  * Something that happened that players may (or must) respond to: an Attack being played, a card
- * having been played, a card being gained, a turn starting or ending. "When you trash" and "when
- * you discard" will join them.
+ * having been played, gained, trashed or discarded, a turn starting or ending. "When you buy"
+ * will join them.
+ *
+ * Gaining, trashing and discarding each have one route ([PlayerScope.gain], [PlayerScope.trash],
+ * [PlayerScope.discard] and their batch forms), which moves the cards and then raises these.
  */
 sealed interface Occurrence {
     /** The player whose responses come first. */
@@ -31,13 +34,40 @@ sealed interface Occurrence {
     }
 
     /**
-     * [gainer] just gained [gained], which is where it was gained to. The responses so far are
-     * all [gainer]'s (Watchtower, Royal Seal, Border Village), on anyone's turn: the player doing
-     * something resolves the abilities it sets off.
+     * [gainer] just gained [gained], which is where it was gained to. On anyone's turn: the
+     * gainer's own abilities (Watchtower, Royal Seal, Border Village), and other players' that
+     * watch them (Monkey, Pirate).
      */
     class CardGained(val gainer: PlayerState, val gained: Tracked) : Occurrence {
         override val firstPlayer: PlayerState get() = gainer
         override val subjects: List<CardInstance> get() = listOf(gained.card)
+    }
+
+    /**
+     * [trasher] just trashed a card from [from], and [trashed] is where it went: the trash, so an
+     * ability that takes it back (Fortress) loses track if something moved it first. Whoever an
+     * effect tells to trash is who trashes, even when it's another player's card (Swindler's
+     * victim). [from] says whose card it was: a card trashed from the Supply (Lurker) was nobody's.
+     *
+     * Several cards trashed by one effect (Chapel) are trashed at once, and their abilities
+     * resolve together afterwards, in one window: one of these per card.
+     */
+    class CardTrashed(val trasher: PlayerState, val trashed: Tracked, val from: Zone) : Occurrence {
+        override val firstPlayer: PlayerState get() = trasher
+        override val subjects: List<CardInstance> get() = listOf(trashed.card)
+    }
+
+    /**
+     * [discarder] just discarded a card from [from] (usually their hand; their play area in
+     * Clean-up), and [discarded] is where it went: their discard pile. Putting a card into a
+     * discard pile some other way (gaining it there) isn't discarding it.
+     *
+     * Several cards discarded by one effect (Militia, Cellar, the hand in Clean-up) are discarded
+     * at once, and their abilities resolve together afterwards, as for [CardTrashed].
+     */
+    class CardDiscarded(val discarder: PlayerState, val discarded: Tracked, val from: Zone) : Occurrence {
+        override val firstPlayer: PlayerState get() = discarder
+        override val subjects: List<CardInstance> get() = listOf(discarded.card)
     }
 
     /** [player]'s Buy phase is ending: what was set up for then happens now (Treasury). */
@@ -383,15 +413,38 @@ class Response(
  * Those are resolved completely, inside this call, before this window carries on. So the stack
  * of "what's being resolved right now" is simply the call stack.
  */
-internal suspend fun Game.respondTo(occurrence: Occurrence) {
-    val order = listOf(occurrence.firstPlayer) + playersAfter(occurrence.firstPlayer)
-    val used = mutableSetOf<Any>() // once-only abilities that have resolved
+internal suspend fun Game.respondTo(occurrence: Occurrence) = respondTo(listOf(occurrence))
+
+/**
+ * One trigger window for several [occurrences] that happened at once: the cards one effect
+ * trashed or discarded together (Chapel, Militia). All of them have happened before anything
+ * responds, so the abilities they set off are concurrent: each player resolves theirs in the
+ * order they choose, whichever card set each one off. Once-only abilities resolve once per
+ * occurrence, so an ability set off by two of the cards ("when you trash a card": Priest)
+ * resolves twice.
+ *
+ * They're one player's doing, so that player is asked first. See the single-occurrence form
+ * for how the window works.
+ */
+internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
+    if (occurrences.isEmpty()) return
+    val first = occurrences.first().firstPlayer
+    require(occurrences.all { it.firstPlayer == first }) { "Occurrences in one window must all start with one player" }
+    val order = listOf(first) + playersAfter(first)
+    // Once-only abilities that have resolved, each with the occurrence that set it off. `to`
+    // makes a Pair, which compares by its two halves, so the pair works as a key.
+    val used = mutableSetOf<Pair<Occurrence, Any>>()
     var i = 0
     while (i < order.size) {
         val scope = PlayerScope(this, order[i])
-        val responses = scope.responsesTo(occurrence).filterNot { it.oncePerOccurrence && it.ability in used }
+        val offers = occurrences.flatMap { occurrence ->
+            scope.responsesTo(occurrence)
+                .filterNot { it.oncePerOccurrence && (occurrence to it.ability) in used }
+                .map { Offer(occurrence, it) }
+        }
+        val responses = offers.map { it.response }
         val chosen = when {
-            responses.isEmpty() -> null
+            offers.isEmpty() -> null
             // Nothing to choose: only responses that must happen, all from one card (Throne Room +
             // Caravan), or from copies of one card whose order can't matter (two Merchants on
             // the first Silver, two Treasuries). Two Outposts are different: which goes first
@@ -399,18 +452,27 @@ internal suspend fun Game.respondTo(occurrence: Occurrence) {
             responses.all { it.mandatory } && (
                 responses.distinctBy { it.source }.size == 1 ||
                     responses.all { it.orderCantMatter } && responses.distinctBy { it.source.def }.size == 1
-                ) -> responses[0]
-            else -> scope.chooseResponse(occurrence, responses)
+                ) -> offers[0]
+            else -> scope.chooseResponse(occurrences, offers)
         }
         if (chosen == null) {
             i += 1 // this player is done, unless someone after them does something
         } else {
-            if (chosen.oncePerOccurrence) used += chosen.ability
-            chosen.resolve()
+            // A destructuring declaration: names the parts of the Offer in one go.
+            val (occurrence, response) = chosen
+            if (response.oncePerOccurrence) used += occurrence to response.ability
+            response.resolve()
             i = 0
         }
     }
 }
+
+/**
+ * A response on offer in a window, with the occurrence that set it off. A data class gets
+ * `component1()`/`component2()` for free, which is what lets `val (occurrence, response) = …`
+ * take it apart.
+ */
+private data class Offer(val occurrence: Occurrence, val response: Response)
 
 /**
  * Every response this player could make right now: one at most from each card in their hand,
@@ -432,6 +494,8 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
                 // No card in hand or play reacts to plays yet (Royal Carriage, Citadel will).
                 is Occurrence.CardPlayed -> null
                 is Occurrence.CardGained -> onCardGained(occurrence, card)
+                is Occurrence.CardTrashed -> onCardTrashed(occurrence, card)
+                is Occurrence.CardDiscarded -> onCardDiscarded(occurrence, card)
                 is Occurrence.TurnStarting -> onTurnStarting(occurrence, card)
                 is Occurrence.BuyPhaseEnded -> null
                 // No card responds between turns: only abilities set up for then (below).
@@ -466,29 +530,51 @@ private fun PlayerScope.laterAbilitiesFor(occurrence: Occurrence): List<Response
         .map { ability -> Response(ability.card, mandatory = true, oncePerOccurrence = false, ability = ability) { game.resolve(ability) } }
 }
 
-private suspend fun PlayerScope.chooseResponse(occurrence: Occurrence, responses: List<Response>): Response? {
-    val mustChoose = responses.any { it.mandatory }
+/**
+ * Asks this player which of [offers] resolves next, or (if none must) whether to use one at all.
+ * [occurrences] are the window's: one, or a batch of the same kind (the cards Chapel trashed).
+ */
+private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, offers: List<Offer>): Offer? {
+    val mustChoose = offers.any { it.response.mandatory }
+    val next = if (mustChoose) "Choose which ability resolves next" else "Use an ability?"
+    val occurrence = occurrences.first()
     val prompt = when (occurrence) {
         is Occurrence.AttackPlayed -> "${occurrence.attack.player} played ${occurrence.attack.card.def}. Reveal a Reaction?"
         is Occurrence.CardPlayed -> "You played ${occurrence.play.card.def}. Choose which ability resolves next"
-        is Occurrence.CardGained -> {
-            // Someone else's gain can set off your abilities too (Monkey).
-            val gained = if (occurrence.gainer == player) "You gained" else "${occurrence.gainer} gained"
-            if (mustChoose) "$gained ${occurrence.gained.card.def}. Choose which ability resolves next"
-            else "$gained ${occurrence.gained.card.def}. Use an ability?"
-        }
+        // Someone else's gain can set off your abilities too (Monkey), and so can their trashing
+        // one of your cards (Swindler).
+        is Occurrence.CardGained -> "${who(occurrence.gainer)} gained ${occurrence.gained.card.def}. $next"
+        is Occurrence.CardTrashed -> "${who(occurrence.trasher)} trashed ${names(occurrences)}. $next"
+        is Occurrence.CardDiscarded -> "${who(occurrence.discarder)} discarded ${names(occurrences)}. $next"
         is Occurrence.TurnStarting -> "Start of your turn. Choose which ability resolves next"
         is Occurrence.BuyPhaseEnded -> "End of your Buy phase. Choose which ability resolves next"
         is Occurrence.TurnEnded -> "End of your turn. Choose which ability resolves next"
     }
-    val subject = when (occurrence) {
-        is Occurrence.AttackPlayed -> occurrence.attack.card
-        is Occurrence.CardPlayed -> occurrence.play.card
-        is Occurrence.CardGained -> occurrence.gained.card
-        is Occurrence.TurnStarting, is Occurrence.TurnEnded, is Occurrence.BuyPhaseEnded -> null
+    // The card the choice is about, for bots: only when there's just the one.
+    val subject = occurrences.singleOrNull()?.let {
+        when (it) {
+            is Occurrence.AttackPlayed -> it.attack.card
+            is Occurrence.CardPlayed -> it.play.card
+            is Occurrence.CardGained -> it.gained.card
+            is Occurrence.CardTrashed -> it.trashed.card
+            is Occurrence.CardDiscarded -> it.discarded.card
+            is Occurrence.TurnStarting, is Occurrence.TurnEnded, is Occurrence.BuyPhaseEnded -> null
+        }
     }
-    val sources = responses.map { it.source }.distinct()
+    val sources = offers.map { it.response.source }.distinct()
     val card = chooseCard(prompt, sources, Purpose.REACT, optional = !mustChoose, subject = subject)
         ?: return null
-    return responses.first { it.source == card }
+    return offers.first { it.response.source == card }
+}
+
+/** "You", or the other player's name, to start a prompt. */
+private fun PlayerScope.who(other: PlayerState): String = if (other == player) "You" else other.name
+
+/** The cards a batch of trash or discard occurrences is about, for a prompt: "Copper, Estate". */
+private fun names(occurrences: List<Occurrence>): String = occurrences.joinToString { occurrence ->
+    when (occurrence) {
+        is Occurrence.CardTrashed -> occurrence.trashed.card.def.name
+        is Occurrence.CardDiscarded -> occurrence.discarded.card.def.name
+        else -> error("$occurrence isn't about a trashed or discarded card")
+    }
 }

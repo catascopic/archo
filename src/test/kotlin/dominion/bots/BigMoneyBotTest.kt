@@ -40,7 +40,7 @@ class BigMoneyBotTest {
 
     private fun leaveProvinces(count: Int) {
         val pile = game.supply.pileNamed(Province.name)!!
-        while (pile.size > count) game.move(pile.top!!, game.trash)
+        while (pile.size > count) game.trash(pile.top!!)
     }
 
     @Test

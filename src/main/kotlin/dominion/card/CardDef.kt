@@ -132,6 +132,18 @@ interface Trigger {
     fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? = null
 
     /**
+     * Someone has just trashed a card (Fortress: "when you trash this"; Market Square: "when one
+     * of your cards is trashed"). If one effect trashed several, they're all in the trash by now.
+     */
+    fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: CardInstance): Response? = null
+
+    /**
+     * Someone has just discarded a card (Tunnel: "when you discard this"; Alchemist: "when you
+     * discard this from play"). If one effect discarded several, they're all discarded by now.
+     */
+    fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: CardInstance): Response? = null
+
+    /**
      * A turn is starting. (Durations don't need this: what they set up is asked for separately.
      * It's for cards that do something at the start of every turn while somewhere.)
      */

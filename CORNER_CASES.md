@@ -99,6 +99,28 @@ Each has a test; the test name is given where it isn't obvious.
   Farm**: +$1 and +1 Card.
 - **Remodel / Upgrade** with nothing to trash: no gain.
 
+### Trashing and discarding
+*Rules: Basic timing rules: When-trash abilities, When-discard abilities; Clean-up phase.*
+(`WhenTrashAndDiscardTest`, with stand-ins for Fortress, Market Square, Tunnel and Alchemist,
+since none of our cards has these abilities yet)
+
+- **Several cards trashed or discarded by one effect move at once** (Chapel, Sentry, Steward,
+  Trading Post; Militia since 2022, Cellar), and only then do their when-trash or when-discard
+  abilities resolve, in one window, in the order the player chooses. So when Militia makes you
+  discard a Tunnel and a Watchtower, the Watchtower has left your hand before Tunnel's Gold is
+  gained. *Tunnel.*
+- **Every way of trashing or discarding sets those abilities off**: from the hand, a card
+  trashing itself (Feast), from the deck (Swindler, Sea Hag), a gained card (Watchtower), and
+  Clean-up.
+- **The player told to trash a card is the one who trashes it**, even when it's another player's
+  Attack (Swindler's victim).
+- **Trashing from the Supply is trashing**, but the card wasn't anyone's: Lurker trashing a
+  Fortress puts it into your hand (without gaining it), and Market Square isn't set off.
+  *Fortress; Market Square.*
+- **Clean-up discards cards in play one at a time**, each with its own window, and then the hand
+  all at once. Tunnel ("other than during Clean-up") isn't set off then. *Clean-up phase.*
+- **Gaining a card to your discard pile isn't discarding it.**
+
 ### Playing a card while leaving it
 *Rules: Common effects: Play a card while leaving it; Band of Misfits.* (`BandOfMisfitsTest`)
 
@@ -225,8 +247,12 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   continues (Graverobber trashing a Cultist: draw from Cultist, then Graverobber gains).
 
 ### Gaining, trashing, discarding
-- **Several trashes or discards from one effect happen at once** (Chapel, Sentry, and Militia
-  since 2022); when-trash / when-discard abilities resolve afterwards. We move cards one at a time.
+- **In Clean-up the player chooses the order cards leave play**, since it can matter for
+  when-discard abilities (Alchemist, Herbalist). Today they go in the order they're in play,
+  without asking; ask only when a card's ability could care, or every turn gets a question.
+  *Clean-up phase.*
+- **Monastery, Remake and Sewers trash one card at a time**, not at once, so they'll use `trash`
+  for each card, not `trashAll`. *Triggered ability.*
 - **"Instead" gains replace the gain; exchanges come after it** (the "Blue Dog" question).
   First-edition Trader and Possession are *when-would-gain*: the original card is never gained,
   so Ironworks, Replace and "if you do" get nothing, not even for the substitute. Current Trader

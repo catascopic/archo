@@ -61,11 +61,11 @@ object Watchtower : CardDef("Watchtower", 3), Action, GainReaction {
     }
 
     override suspend fun PlayerScope.reactToGain(gained: Tracked) {
-        val trash = chooseCard(
+        val trashIt = chooseCard(
             "Trash the ${gained.card.def} you gained? (Enter puts it onto your deck instead)",
             listOf(gained.card), Purpose.TRASH, optional = true,
         ) != null
-        if (trash) game.trash(gained) else putOnDeck(gained)
+        if (trashIt) trash(gained) else putOnDeck(gained)
     }
 }
 

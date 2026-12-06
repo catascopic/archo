@@ -2,13 +2,13 @@ package dominion.game
 
 import dominion.card.CardDef
 
-/** Why a card moved. Triggers will key off this (and so will the game log). */
+/** Why a card moved, for the game log. Triggers don't key off this: see [Occurrence]. */
 enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE, RETURN }
 
 /**
- * Something that happened. For now this is a plain log, used by tests, the demo and later by
- * clients. It's also where triggers ("when you gain…", "when another player plays an Attack…")
- * will hook in.
+ * Something that happened: the game log, used by tests, the demo and later by clients. It's only
+ * a record. What players can respond to ("when you gain…", "when another player plays an
+ * Attack…") is an [Occurrence], which the routes that play, gain, trash and discard cards raise.
  */
 sealed interface GameEvent {
     /** [extra]: an extra turn (Outpost's), which doesn't count for the tie-breaker. */

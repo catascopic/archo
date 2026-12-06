@@ -178,7 +178,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         runBlocking { turn.play(lighthouse) }
         game.move(lighthouse, alice.hand)
         assertTrue(game.isProtectedFromAttacks(alice), "still this turn")
-        turn.cleanUp()
+        runBlocking { turn.cleanUp() }
         assertFalse(game.isProtectedFromAttacks(alice), "but not on the other players' turns")
     }
 
@@ -195,7 +195,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 
     /** Ends Alice's turn and starts [player]'s (the turns in between don't matter here). */
     private fun turnOf(player: PlayerState): Turn {
-        turn.cleanUp()
+        runBlocking { turn.cleanUp() }
         return game.beginTurn(player)
     }
 
@@ -337,7 +337,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
         assertEquals(5 + 1, alice.hand.size)
         assertTrue(Silver in alice.hand.defs())
         assertEquals(listOf<CardDef>(Blockade), alice.inPlay.defs(), "kept in play until then")
-        next.cleanUp()
+        runBlocking { next.cleanUp() }
         assertTrue(alice.inPlay.isEmpty())
 
         val log = EventFormatter(game).let { f -> game.events.mapNotNull(f::describe).map { it.trim() } }

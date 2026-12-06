@@ -269,7 +269,7 @@ object Steward : CardDef("Steward", 3), Action {
         when (chooseOption("Choose one", listOf("+2 Cards", "+\$2", "Trash 2 cards from your hand"))) {
             0 -> plusCards(2)
             1 -> plusCoins(2)
-            else -> chooseCards("Trash 2 cards from your hand", hand, Purpose.TRASH, 2, 2).forEach { trash(it) }
+            else -> trashAll(chooseCards("Trash 2 cards from your hand", hand, Purpose.TRASH, 2, 2))
         }
     }
 }
@@ -306,7 +306,7 @@ object Torturer : CardDef("Torturer", 5, CardType.ATTACK), Action {
 object TradingPost : CardDef("Trading Post", 5), Action {
     override suspend fun Play.effect() {
         val trashed = chooseCards("Trash 2 cards from your hand", hand, Purpose.TRASH, 2, 2)
-        trashed.forEach { trash(it) }
+        trashAll(trashed)
         if (trashed.size == 2) gain(Silver, to = hand)
     }
 }

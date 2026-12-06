@@ -37,7 +37,7 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
         game.beginTurn(alice).also { it.startOfTurn() }
     }
 
-    private fun Turn.end() = cleanUp()
+    private fun Turn.end() = runBlocking { cleanUp() }
 
     @Test
     fun `Caravan stays in play until its ability next turn, then is discarded`() {

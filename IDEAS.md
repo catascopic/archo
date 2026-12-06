@@ -79,11 +79,26 @@ Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_C
 
 ## Trigger windows
 
-`Game.respondTo` (game/Triggers.kt) handles six occurrences: an Attack being played, a card
-having been played (after-play), a card being gained, a turn starting, a Buy phase ending
-(Treasury) and a turn ending. Next uses: when-trash, when-discard, when-buy. Each is a new
-`Occurrence` case plus an `on…` method on `Trigger`, and the compiler will point at the `when`s
-that need to handle it.
+`Game.respondTo` (game/Triggers.kt) handles eight occurrences: an Attack being played, a card
+having been played (after-play), a card being gained, trashed or discarded, a turn starting, a
+Buy phase ending (Treasury) and a turn ending. Next use: when-buy. Each is a new `Occurrence`
+case plus an `on…` method on `Trigger`, and the compiler will point at the `when`s that need to
+handle it.
+
+**One route per verb.** Gaining, trashing and discarding each have one implementation, in
+`PlayerScope` (`gain`, `trash`/`trashAll`, `discard`/`discardAll`): it moves the cards, then
+raises the occurrences and opens the window. Everything else that gains, trashes or discards
+(`Play.trashThis`, `trashFromDeck`, `discardFromDeck`, Clean-up, Watchtower) calls those.
+`Game`'s own `gain`, `trash` and `discard` only move cards, and are marked `@BypassesTriggers`,
+a Kotlin opt-in requirement: calling one without `@OptIn` is a compile error, so card code can't
+skip the window by accident. (`internal` can't do that: cards and engine are one module.) Tests
+opt in, in build.gradle.kts, to arrange scenarios. `Game.move` refuses the trash as a destination
+and the gain, trash and discard reasons. When-buy will be the fourth route, in `Turn.buyPhase`.
+
+**Batches.** Cards one effect trashes or discards together all move first, then one window
+opens for all of them (`respondTo(List<Occurrence>)`), with one occurrence per card. So an
+ability that each card sets off ("when you trash a card": Priest) resolves once per card, and
+the player orders all the abilities together. Gains are never batched: each has its own window.
 
 Not yet an occurrence: when-buy. Buying calls `Turn.whenBuying` between the purchase and the
 gain, which gives Embargo tokens' Curses. When a card with a when-buy ability arrives (Haggler,
@@ -140,7 +155,8 @@ once-per-occurrence triggers, mandatory triggers, and the player choosing the or
   and `Turn.giveBonus` ignores +Actions, +Buys and +$ from another player's card. Still open:
   the counters a `Play` shows (`actions`, `coins`) are the turn's, not its player's.
   Next lifetimes: while in play (Royal Seal, Hoard), rest of the game (Champion), and next
-  triggers: when-trash (Priest), when-buy. The cost, coin-value and bonus changes on `Turn`
+  ongoing triggers: when-trash (Priest: the occurrence exists, so it needs a `whenTrashes` in
+  `OngoingScope`), when-buy. The cost, coin-value and bonus changes on `Turn`
   (Bridge, Coppersmith, Snowy Village) are this-turn effects too, and could move into
   `thisTurn { }` when something needs them to last longer.
 - **Card code asks types through `CardQueries`** (`gained.isAction`, `card.isDuration`), member

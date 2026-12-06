@@ -17,6 +17,12 @@ dependencies {
 
 kotlin {
     jvmToolchain(21)
+
+    // Tests arrange their scenarios with Game's own gain, trash and discard, which move cards
+    // without setting off abilities. Card code can't call them; see dominion.game.BypassesTriggers.
+    sourceSets.named("test") {
+        languageSettings.optIn("dominion.game.BypassesTriggers")
+    }
 }
 
 application {
