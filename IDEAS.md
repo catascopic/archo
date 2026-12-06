@@ -58,6 +58,15 @@ Remodel, Replace and Upgrade, SimpleBot went from 44 to 68 wins out of 200. Know
 an Action the bot wouldn't buy again (it has two) is worth 0 to keep, so it happily remodels
 its own Remodels and Upgrades into Gold. A real "worth keeping" score would fix that.
 
+**Revisit: playing around Corsair.** The bot plays every Treasure: those with abilities first
+(later ones reveal or draw), then Silver, then Copper and Gold. So under Corsair it loses a Silver rather
+than a Gold when it has both. That's all it does. Treasures that count what was played before
+them (Bank, Fortune) should go last when they're added; past that, a per-card play order may
+be worth having. Better play:
+only lead with a Silver when a Corsair is actually affecting it; when it has no Silver, keep a
+Gold back if the rest already pay for what it means to buy (which means choosing the buy before
+playing Treasures); and weigh Corsair when deciding whether to buy Silver and Gold at all.
+
 Meanwhile `SimpleBuyRules.avoids` lists cards it plays badly and never buys (Lurker, Wishing Well,
 Treasure Map, Lookout). Some first-edition Seaside choices are matched by their wording, as
 Native Village's is: Embargo always goes on the Curse pile, Pirate Ship raids until the mat

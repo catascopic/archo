@@ -274,6 +274,20 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
     }
 
     @Test
+    fun `under Corsair, Bob plays a Silver first, stops, and keeps his Gold`() = runBlocking {
+        play(Corsair)
+        val bobs = turnOf(bob)
+        game.put(bob.hand, Gold, Silver, Copper)
+        bob.script.pick(Silver, Copper) // in that order: the Silver is the one trashed
+        bob.script.pickNothing()        // asked again with the Gold left: stop
+        bob.script.pickNothing()        // buy nothing
+        bobs.buyPhase()
+        assertEquals(listOf<CardDef>(Silver), game.trash.defs())
+        assertEquals(listOf<CardDef>(Gold), bob.hand.defs())
+        assertEquals(3, bobs.coins)
+    }
+
+    @Test
     fun `Corsair takes one in each of Bob's turns until Alice's next turn`() = runBlocking {
         play(Corsair)
         bobPlays(Gold).cleanUp()

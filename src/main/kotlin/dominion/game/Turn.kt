@@ -209,12 +209,23 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
         }
     }
 
-    /** Plays Treasures, then buys; then whatever was set up for the end of it happens (Treasury). */
+    /**
+     * Plays Treasures, then buys; then whatever was set up for the end of it happens (Treasury).
+     *
+     * Treasures are played one at a time, in the player's order, and the player may stop with
+     * some still in hand (under Corsair, a Gold kept back isn't trashed). So the player is asked
+     * again after each answer, until they choose none or have none left: a Treasure that
+     * reaches the hand meanwhile can be played too. One answer may name several, played in the
+     * order given, so "play them all" is still one answer.
+     */
     internal suspend fun buyPhase() {
         state.phase = Phase.BUY
-        val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY) { it.def is Treasure }
-        for (treasure in treasures) {
-            if (treasure in you.hand) play(treasure)
+        while (true) {
+            val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY) { it.def is Treasure }
+            if (treasures.isEmpty()) break
+            for (treasure in treasures) {
+                if (treasure in you.hand) play(treasure)
+            }
         }
         while (buys > 0) {
             val available = game.supply.topCards

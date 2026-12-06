@@ -179,6 +179,8 @@ class ConsoleDecider(
             choice.min == 0 -> emptyList()
             else -> bad(countHint(choice))
         }
+        // Playing Treasures asks again after each answer, so Enter can't mean "stop": it means "all".
+        if (playAllByDefault && words.singleOrNull()?.lowercase() == "done") return emptyList()
         if (words.singleOrNull()?.lowercase() == "all") {
             if (choice.options.size > choice.max) bad("You can't choose them all. ${countHint(choice)}")
             return choice.options
@@ -217,7 +219,7 @@ class ConsoleDecider(
     // ---- What gets printed ----
 
     private fun rangeHint(choice: CardChoice, playAllByDefault: Boolean) = when {
-        playAllByDefault -> "(Enter = all, or pick some)"
+        playAllByDefault -> "(Enter = all, pick some, or 'done' to stop)"
         choice.min == 0 && choice.max == 1 -> "(pick one, or Enter for none)"
         choice.min == 0 && choice.max >= choice.options.size -> "(pick any number, or Enter for none)"
         choice.min == 0 -> "(pick up to ${choice.max}, or Enter for none)"
@@ -305,6 +307,7 @@ class ConsoleDecider(
         line("Separate several with spaces or commas. Repeat one to take more copies: \"copper copper\" or \"1 1\".")
         line("  all      choose every option")
         line("  Enter    choose nothing (when playing Treasures: play them all)")
+        line("  done     when playing Treasures: stop, keeping the rest in hand")
         line("  cards    what each card in this game does")
         line("  supply   how many of each card are left")
         line("  status   your deck, discard pile, cards and the score")

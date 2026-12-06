@@ -8,9 +8,11 @@ import dominion.cards.Bandit
 import dominion.cards.Bridge
 import dominion.cards.Chapel
 import dominion.cards.Copper
+import dominion.cards.Corsair
 import dominion.cards.CouncilRoom
 import dominion.cards.Courtier
 import dominion.cards.Courtyard
+import dominion.cards.Cutpurse
 import dominion.cards.Duchy
 import dominion.cards.Estate
 import dominion.cards.Gold
@@ -18,14 +20,19 @@ import dominion.cards.Laboratory
 import dominion.cards.Library
 import dominion.cards.Lookout
 import dominion.cards.Lurker
+import dominion.cards.MerchantShip
 import dominion.cards.Militia
 import dominion.cards.Mine
+import dominion.cards.Outpost
+import dominion.cards.Pirate
 import dominion.cards.Province
 import dominion.cards.TreasureMap
 import dominion.cards.RoyalSeal
+import dominion.cards.SeaWitch
 import dominion.cards.Silver
 import dominion.cards.Smithy
 import dominion.cards.Torturer
+import dominion.cards.Wharf
 import dominion.cards.Witch
 import dominion.cards.WishingWell
 import dominion.game.Game
@@ -118,9 +125,11 @@ object SimpleBuyRules : BuyRules {
 object BigMoneyBuyRules : BuyRules {
     /** Best first. Terminal draw and attacks, mostly: one in a deck of treasure is played nearly every shuffle. */
     private val whitelist = listOf(
-        Chapel,
+        Chapel, Wharf, Outpost,
         Witch, Torturer, CouncilRoom, Bridge, Bandit,
-        Library, Smithy, Militia, Mine, Courtyard, Courtier,
+        SeaWitch, Corsair, MerchantShip, Pirate,
+        Library, Smithy, Militia, Cutpurse,
+        Mine, Courtyard, Courtier,
     )
     // Farm? Nobles?
     // Replace? Trading Post?

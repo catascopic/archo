@@ -1,6 +1,7 @@
 package dominion.bots
 
 import dominion.card.Treasure
+import dominion.cards.Astrolabe
 import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.Copper
 import dominion.cards.DistantLands
@@ -27,6 +28,13 @@ class SimpleBotTrashTest {
     private fun trashes() = runBlocking {
         val options = bot.hand.toList()
         SimpleBot().chooseCards(game, bot, CardChoice("Trash any number", Purpose.TRASH, options, 0, options.size)).map { it.def }.toSet()
+    }
+
+    @Test
+    fun `Treasures with abilities are played first, then Silver, then the rest in hand order`() = runBlocking {
+        val options = game.put(bot.hand, Gold, Copper, Astrolabe, Silver)
+        val played = SimpleBot().chooseCards(game, bot, CardChoice("Play Treasures", Purpose.PLAY, options, 0, options.size))
+        assertEquals(listOf(Astrolabe, Silver, Gold, Copper), played.map { it.def })
     }
 
     @Test

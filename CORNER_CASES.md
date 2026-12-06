@@ -26,6 +26,10 @@ Each has a test; the test name is given where it isn't obvious.
   doesn't** (2019 errata). **Shuffling** loses track. **Moving a card away and back** still loses
   track. (`TrackingTest`)
 - **Putting a card into the middle or bottom of a deck** covers nothing (Secret Passage).
+- **Treasures are played in the player's order, and they may stop with some in hand.** The
+  Buy phase asks again after each answer until the player plays none or has none left, so
+  under Corsair a player can lead with a Silver and keep their Gold. *Rules: Buy phase.*
+  (`SeasideTest`)
 - **Throne Room + Treasure Map gains Golds once**, even with more Treasure Maps in hand: the
   second play can't trash itself, so it didn't trash "those two". *Treasure Map.* (`SeasideTest`)
 - **Island played again by Throne Room, or from the Supply by Band of Misfits**, can't move

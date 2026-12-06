@@ -9,8 +9,10 @@ import dominion.card.Treasure
 import dominion.cards.Copper
 import dominion.cards.Curse
 import dominion.cards.Estate
+import dominion.cards.Gold
 import dominion.cards.Lurker
 import dominion.cards.RoyalSeal
+import dominion.cards.Silver
 import dominion.cards.SnowyVillage
 import dominion.cards.ThroneRoom
 import dominion.cards.TreasureMap
@@ -37,7 +39,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
         val options = choice.options
         val preferred: List<CardInstance> = when (choice.purpose) {
             Purpose.PLAY -> when {
-                options.all { it.def is Treasure } -> options // play all Treasures
+                options.all { it.def is Treasure } -> options.sortedBy { treasureOrder(it.def) } // all of them
                 options.all { game.zoneOf(it) is SupplyPile } -> // Band of Misfits
                     listOfNotNull(options.maxByOrNull { supplyPlayPriority(player, it.def) })
                 else -> listOfNotNull(options.filter { worthPlaying(player, it.def) }.maxByOrNull { playPriority(game, it.def) })
@@ -177,6 +179,23 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
             card in NON_TERMINALS && actionsInHand -> 100
             else -> 0
         } + card.printedCost
+    }
+
+    /**
+     * The order the bot plays its Treasures in, lowest first. `sortedBy` is stable: Treasures
+     * with the same number keep their order in hand.
+     *  - Treasures with abilities first: later ones reveal, draw or gain (Venture, Loan), and
+     *    what they find can then be played too.
+     *  - Then Silver, then the rest of the plain money (Copper and Gold, in hand order): under
+     *    Corsair the first Silver or Gold played is trashed, and a Silver is the cheaper loss.
+     *  - Treasures that count what was played before them (Bank, Fortune) will go last, at 4,
+     *    once they exist.
+     * A heuristic for now: see "Revisit: playing around Corsair" in IDEAS.md.
+     */
+    private fun treasureOrder(card: CardDef): Int = when (card) {
+        Silver -> 1
+        Copper, Gold -> 2
+        else -> 0
     }
 
     /** Treasure Map does nothing useful without a second one in hand. */
