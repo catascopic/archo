@@ -97,16 +97,6 @@ object Watchtower : CardDef("Watchtower", 3), Action, GainReaction {
 object CrystalBall : CardDef("Crystal Ball", 5), Treasure {
     override val coinValue = 1
 
-    /** What Crystal Ball can do with the card. Each constant carries the words shown for it. */
-    enum class Choice(private val label: String) {
-        PLAY("Play it"),
-        TRASH("Trash it"),
-        DISCARD("Discard it"),
-        PUT_BACK("Put it back");
-
-        override fun toString() = label
-    }
-
     override suspend fun Play.effect() {
         produceCoins()
         // Set aside while you decide (Rules § III, "Revealing or looking at cards").
@@ -121,6 +111,16 @@ object CrystalBall : CardDef("Crystal Ball", 5), Treasure {
             Choice.DISCARD -> discard(top)
             Choice.PUT_BACK -> putOnDeck(top)
         }
+    }
+
+    /** What Crystal Ball can do with the card. Each constant carries the words shown for it. */
+    enum class Choice(private val label: String) {
+        PLAY("Play it"),
+        TRASH("Trash it"),
+        DISCARD("Discard it"),
+        PUT_BACK("Put it back");
+
+        override fun toString() = label
     }
 }
 
@@ -330,7 +330,9 @@ object Expand : CardDef("Expand", 7), Action {
  */
 object Forge : CardDef("Forge", 7), Action {
     override suspend fun Play.effect() {
-        val trashed = trashFromHand(0, ANY_NUMBER, prompt = "Trash any number of cards from your hand")
+        val trashed = trashFromHand(
+            0, ANY_NUMBER,
+            prompt = "Trash any number of cards from your hand")
         val total = trashed.sumOf { costOf(it.def) }
         gainCard("Gain a card costing exactly \$$total") { costOf(it) == total }
     }
