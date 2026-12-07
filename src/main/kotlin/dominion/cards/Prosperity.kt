@@ -13,6 +13,7 @@ import dominion.game.CardInstance
 import dominion.game.CardQueries
 import dominion.game.Extension
 import dominion.game.GameEvent
+import dominion.game.Labeled
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.Phase
@@ -120,13 +121,11 @@ object CrystalBall : CardDef("Crystal Ball", 5), Treasure {
 	}
 
 	/** What Crystal Ball can do with the card. Each constant carries the words shown for it. */
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		PLAY("Play it"),
 		TRASH("Trash it"),
 		DISCARD("Discard it"),
-		PUT_BACK("Put it back");
-
-		override fun toString() = label
+		PUT_BACK("Put it back"),
 	}
 }
 
@@ -405,11 +404,9 @@ object Investment : CardDef("Investment", 4), Treasure {
 	private fun CardQueries.differentTreasuresIn(cards: Iterable<CardInstance>): Int =
 		cards.filter { it.isTreasure }.distinctBy { it.def.name }.size
 
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		COINS("+\$1"),
-		VP("Trash this to reveal your hand for +1 VP per differently named Treasure");
-
-		override fun toString() = label
+		VP("Trash this to reveal your hand for +1 VP per differently named Treasure"),
 	}
 }
 

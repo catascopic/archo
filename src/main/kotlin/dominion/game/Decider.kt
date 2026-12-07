@@ -77,6 +77,19 @@ data class CardChoice(
 data class Option(val label: String, val value: Any?)
 
 /**
+ * A value that says how it's shown to players as an option: a card's `enum class Choice`, whose
+ * constants each carry their wording. [PlayerScope.choose] uses [label] for it; other values
+ * (cards, Supply piles, unlabeled enums) are shown by `toString()`. Keeping the wording out of
+ * `toString()` leaves that for debugging, where `COINS` says more than a sentence of card text.
+ */
+interface Labeled {
+	val label: String
+}
+
+/** How [value] is shown as an option, when the code offering it gives no wording of its own. */
+internal fun labelOf(value: Any?): String = (value as? Labeled)?.label ?: value.toString()
+
+/**
  * A request to pick one of [options], or several with [Decider.chooseOptions]. [subject] is the
  * card the choice is about, if there is one (the card Crystal Ball is looking at), so a bot can
  * judge the choice without reading the prompt.

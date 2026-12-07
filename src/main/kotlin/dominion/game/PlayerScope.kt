@@ -444,7 +444,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		prompt: String,
 		options: List<T>,
 		subject: CardInstance? = null,
-		label: (T) -> String = { it.toString() },
+		label: (T) -> String = ::labelOf,
 	): T {
 		require(options.isNotEmpty()) { "Nothing to choose from for \"$prompt\"" }
 		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject)
@@ -485,7 +485,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		prompt: String,
 		options: List<T>,
 		count: Int,
-		label: (T) -> String = { it.toString() },
+		label: (T) -> String = ::labelOf,
 	): List<T> {
 		if (count <= 0) return emptyList()
 		if (count >= options.size) return options // no choice to make

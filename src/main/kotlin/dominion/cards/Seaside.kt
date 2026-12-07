@@ -10,6 +10,7 @@ import dominion.card.Victory
 import dominion.game.CardInstance
 import dominion.game.Extension
 import dominion.game.GameEvent
+import dominion.game.Labeled
 import dominion.game.Occurrence
 import dominion.game.Phase
 import dominion.game.Play
@@ -529,11 +530,9 @@ object Navigator : CardDef("Navigator", 4), Action {
 		}
 	}
 
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		PUT_BACK("Put them back in any order"),
-		DISCARD("Discard them all");
-
-		override fun toString() = label
+		DISCARD("Discard them all"),
 	}
 }
 
@@ -557,11 +556,9 @@ object PearlDiver : CardDef("Pearl Diver", 2), Action {
 		}
 	}
 
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		TOP("Put it on top"),
-		BOTTOM("Put it back on the bottom");
-
-		override fun toString() = label
+		BOTTOM("Put it back on the bottom"),
 	}
 }
 

@@ -7,6 +7,7 @@ import dominion.card.CardType
 import dominion.card.Treasure
 import dominion.card.Victory
 import dominion.game.ANY_NUMBER
+import dominion.game.Labeled
 import dominion.game.MoveReason
 import dominion.game.NameFor
 import dominion.game.CardInstance
@@ -71,13 +72,11 @@ object Courtier : CardDef("Courtier", 5), Action {
 		}
 	}
 
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		ACTION("+1 Action"),
 		BUY("+1 Buy"),
 		COINS("+\$3"),
-		GOLD("Gain a Gold");
-
-		override fun toString() = label
+		GOLD("Gain a Gold"),
 	}
 }
 
@@ -143,11 +142,9 @@ object Lurker : CardDef("Lurker", 2), Action {
 		}
 	}
 
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		TRASH("Trash an Action card from the Supply"),
-		GAIN("Gain an Action card from the trash");
-
-		override fun toString() = label
+		GAIN("Gain an Action card from the trash"),
 	}
 }
 
@@ -212,11 +209,9 @@ object Minion : CardDef("Minion", 5, CardType.ATTACK), Action {
 		}
 	}
 
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		COINS("+\$2"),
-		ATTACK("Discard your hand, +4 Cards; others with 5+ cards in hand discard theirs and draw 4");
-
-		override fun toString() = label
+		ATTACK("Discard your hand, +4 Cards; others with 5+ cards in hand discard theirs and draw 4"),
 	}
 }
 
@@ -230,11 +225,9 @@ object Nobles : CardDef("Nobles", 6), Action, Victory {
 
 	override val victoryPointValue = 2
 
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		CARDS("+3 Cards"),
-		ACTIONS("+2 Actions");
-
-		override fun toString() = label
+		ACTIONS("+2 Actions"),
 	}
 }
 
@@ -261,13 +254,11 @@ object Pawn : CardDef("Pawn", 2), Action {
 		}
 	}
 
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		CARD("+1 Card"),
 		ACTION("+1 Action"),
 		BUY("+1 Buy"),
-		COIN("+\$1");
-
-		override fun toString() = label
+		COIN("+\$1"),
 	}
 }
 
@@ -312,12 +303,10 @@ object Steward : CardDef("Steward", 3), Action {
 		}
 	}
 
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		CARDS("+2 Cards"),
 		COINS("+\$2"),
-		TRASH("Trash 2 cards from your hand");
-
-		override fun toString() = label
+		TRASH("Trash 2 cards from your hand"),
 	}
 }
 
@@ -351,11 +340,9 @@ object Torturer : CardDef("Torturer", 5, CardType.ATTACK), Action {
 		}
 	}
 
-	enum class Choice(private val label: String) {
+	enum class Choice(override val label: String) : Labeled {
 		DISCARD("Discard 2 cards"),
-		CURSE("Gain a Curse to your hand");
-
-		override fun toString() = label
+		CURSE("Gain a Curse to your hand"),
 	}
 }
 

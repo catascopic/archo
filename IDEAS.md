@@ -18,6 +18,8 @@ questions that start with "Trash".
    gets an `OptionChoice`: each option's label and value, and a `subject` card (Crystal Ball's
    top card). It still answers with an index. `SimpleBot` compares values for the cards it knows
    (Crystal Ball, Pearl Diver, Native Village, Pirate Ship, Embargo); the rest still go by wording.
+   An enum's wording is its `label`, through the `Labeled` interface, not its `toString()`, which
+   stays the constant's name for debugging; values that aren't `Labeled` are shown by `toString()`.
 
 2. **Options describe what they do.** Each option declares its outcomes in Dominion's own terms,
    the way `Purpose` describes card choices:
@@ -38,6 +40,7 @@ questions that start with "Trash".
      the "starts with Trash" hack.
    - Labels can be generated from outcomes ("+2 Cards"), like `CardDef.types` is derived from
      interfaces, so the text and the data can't disagree. Odd options can still give their own label.
+     `Labeled` is where a generated label would go.
 
 3. **Per-card overrides in the bot** for choices outcomes can't capture: Secret Passage's depth, which card Courtier reveals. Strong Dominion simulators are mostly
    per-card rules like these.
