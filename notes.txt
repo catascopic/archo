@@ -69,8 +69,10 @@ Here's another idea. Instead of endThisAbility, can abilities just return true i
 
 
 Can we display all registered game effects under status? Like if I play Herbalist and use the status command, I'd like to see something like
-"Pending Herbalist Treasure-reclaiming trigger"
-I'm not sure where this label would come from, could be semi-auto-generated. Like if the ability knew it came from Herbalist and it was somehow marked as one-use (Pending), then "Treasure-reclaiming" might be the only part you'd have to hard-code.
+"Pending: Herbalist Treasure-reclaiming trigger"
+I'm not sure where this label would come from, but it could be semi-auto-generated. Like if the ability knew it came from Herbalist and it was somehow marked as one-use (Pending), then "Treasure-reclaiming" might be the only part you'd have to hard-code.
+You could also have "Ongoing: draw off workshop effects (Footpad)", for example, or "This turn: +VP when gaining Actions (Collection)"
+Cost reducers and such aren't triggers, and I'm not totally sure how they work, but it would be nice to have "This turn: All cards cost 1 less (Bridge)"
 
 
 Militia: does it ask people to discard in turn order?
