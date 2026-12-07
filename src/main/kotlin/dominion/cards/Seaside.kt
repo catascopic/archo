@@ -449,9 +449,15 @@ val SEASIDE: List<CardDef> = listOf(
  */
 object Ambassador : CardDef("Ambassador", 3, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
-		val revealed = chooseCard("Reveal a card from your hand", hand, Purpose.RETURN_TO_SUPPLY, optional = false) ?: return
+		val revealed = chooseCard(
+			"Reveal a card from your hand", 
+			hand, Purpose.RETURN_TO_SUPPLY, optional = false
+		)?: return
 		reveal(revealed)
-		val returning = chooseCards("Return up to 2 copies of ${revealed.def} from your hand to the Supply", hand, Purpose.RETURN_TO_SUPPLY, max = 2) {
+		val returning = chooseCards(
+			"Return up to 2 copies of ${revealed.def} from your hand to the Supply", 
+			hand, Purpose.RETURN_TO_SUPPLY, max = 2
+		) {
 			it.def == revealed.def && canReturnToSupply(it.def)
 		}
 		returning.forEach { returnToSupply(it) }

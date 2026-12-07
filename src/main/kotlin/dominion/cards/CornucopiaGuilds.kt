@@ -384,8 +384,8 @@ object Jester : CardDef("Jester", 5, CardType.ATTACK), Action {
 			if (discarded.isVictory) {
 				gain(Curse)
 			} else if (game.supply.pileFor(discarded.def) != null) {
-				val who = attacker.choose("$player discarded ${discarded.def}: who gains a copy?", Choice.entries, subject = discarded)
-				when (who) {
+				val whoGains = attacker.choose("$player discarded ${discarded.def}: who gains a copy?", Choice.entries, subject = discarded)
+				when (whoGains) {
 					Choice.THEY_GAIN -> gain(discarded.def)
 					Choice.YOU_GAIN -> attacker.gain(discarded.def)
 				}

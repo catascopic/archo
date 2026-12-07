@@ -75,6 +75,9 @@ You could also have "Ongoing: draw off workshop effects (Footpad)", for example,
 Cost reducers and such aren't triggers, and I'm not totally sure how they work, but it would be nice to have "This turn: All cards cost 1 less (Bridge)"
 
 
+`"Choose two"`: Unnecessary? Can this be auto-generated?
+
+
 Militia: does it ask people to discard in turn order?
 I think ideally it would work like this: the game asks all players simultaneously, but the discards happen in turn order. However, it's possible that a discard could trigger some effect that changes a player's decision, or even changes what cards they have in hand. In that case, the game asks the player something like "are you sure? things have happened that might change your mind" or something. How hard would this be to do?
 
