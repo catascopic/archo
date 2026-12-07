@@ -8,6 +8,10 @@ const val ANY_NUMBER = Int.MAX_VALUE
 /** Where a choice from the hand is, in a prompt. */
 internal const val FROM_HAND = "from your hand"
 
+/** The names of the zones cards wait in while revealed or looked at, which a prompt can then name. */
+private const val REVEALED = "revealed"
+private const val LOOKING_AT = "looking at"
+
 /**
  * Everything that can be done to or by one player: their zones, the primitives applied to
  * them, and their decisions. Card code runs with one of these as `this`: a [Play] for the
@@ -129,6 +133,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	fun putOnDeck(card: CardInstance): Boolean = game.move(card, deck)
 
+	/** Puts [card] into the hand: not drawing it, so nothing that changes draws applies (Patrol, Sea Chart). */
+	fun putIntoHand(card: CardInstance): Boolean = game.move(card, hand)
+
+	/** Puts a tracked card into the hand, unless it has moved since it was tracked (Haven's card, next turn). */
+	fun putIntoHand(card: Tracked): Boolean = game.move(card, hand)
+
 	/**
 	 * Puts [card] wherever in the deck this player chooses: on top, under any number of cards,
 	 * or on the bottom (Secret Passage; Stash, when shuffled). With an empty deck there's only
@@ -164,7 +174,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * code puts it somewhere, usually back.
 	 */
 	fun lookAtBottomOfDeck(): CardInstance? =
-		game.bottomOfDeck(player)?.also { game.move(it, newSetAsideZone("looking at"), reason = MoveReason.PUT) }
+		game.bottomOfDeck(player)?.also { game.move(it, newSetAsideZone(LOOKING_AT), reason = MoveReason.PUT) }
 
 	/** Takes the top card of the deck to look at privately (Crystal Ball). See [lookAtFromDeck]. */
 	fun lookAtTopOfDeck(): CardInstance? = lookAtFromDeck(1).singleOrNull()
@@ -183,22 +193,20 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	fun putOnDeck(card: Tracked): Boolean = game.move(card, deck)
 
 	/**
-	 * Discards [count] cards from the hand, as the player chooses (all of them if there are
-	 * fewer). Returns the discarded cards.
-	 */
-	/**
 	 * Discards between [min] and [max] cards from the hand, as the player chooses (fewer, if the
 	 * hand is too small), all at once. [max] is [min] unless given, so `discardFromHand(2)` is
 	 * "discard 2 cards" and `discardFromHand(0, ANY_NUMBER)` is "any number". With [optional] the
 	 * player may also discard none, even though [min] is above 0: `discardFromHand(2, optional =
 	 * true)` is "you may discard 2 cards", 0 or 2 and nothing between. Returns the discarded
-	 * cards. The prompt is worded from the numbers unless [prompt] is given.
+	 * cards. The prompt is worded from the numbers, with [suffix] after them for what the
+	 * discarding is for ("for +$1 each"), unless [prompt] is given.
 	 */
 	suspend fun discardFromHand(
 		min: Int,
 		max: Int = min,
 		optional: Boolean = false,
-		prompt: String = choicePrompt(Purpose.DISCARD, AnyCard, min, max, optional, FROM_HAND),
+		suffix: String? = null,
+		prompt: String = choicePrompt(Purpose.DISCARD, AnyCard, min, max, optional, FROM_HAND, suffix = suffix),
 	): List<CardInstance> = discardAll(chooseCards(prompt, hand, Purpose.DISCARD, min, max, optional))
 
 	/** Sets the top card of the deck aside in [dest] (shuffling first if needed), unseen: Native Village. */
@@ -234,8 +242,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * that dug moves them, both [Dig.found] and [Dig.others], usually in that order.
 	 */
 	fun digFor(count: Int = 1, filter: (CardInstance) -> Boolean): Dig {
-		val found = newSetAsideZone("revealed")
-		val others = newSetAsideZone("revealed")
+		val found = newSetAsideZone(REVEALED)
+		val others = newSetAsideZone(REVEALED)
 		while (found.size < count) {
 			val card = revealNextFromDeck(into = others) ?: break
 			if (filter(card)) game.move(card, found)
@@ -245,10 +253,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** Reveals up to [count] cards from the top of the deck, setting them aside while they're handled. */
 	fun revealFromDeck(count: Int): Zone =
-		takeFromDeck(count, "revealed").also { reveal(it.toList()) }
+		takeFromDeck(count, REVEALED).also { reveal(it.toList()) }
 
 	/** Takes up to [count] cards from the top of the deck to look at privately. */
-	fun lookAtFromDeck(count: Int): Zone = takeFromDeck(count, "looking at")
+	fun lookAtFromDeck(count: Int): Zone = takeFromDeck(count, LOOKING_AT)
 
 	/**
 	 * Plays [card] right now, outside the usual plays in your Action and Buy phases, on whoever's
@@ -388,11 +396,17 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		chooseCards(what, from, purpose, min = if (optional) 0 else 1, max = 1, optional, subject, thenGain, suffix, source, verb)
 			.singleOrNull()
 
-	/** Where [from] is, for a prompt: "from your hand". Nothing for zones a prompt needn't name. */
+	/**
+	 * Where [from] is, for a prompt: "from your hand", or for this player's cards set aside by
+	 * [revealFromDeck] and [lookAtFromDeck], "you revealed" and "you're looking at". Nothing for
+	 * zones a prompt needn't name.
+	 */
 	private fun sourceOf(from: Iterable<CardInstance>): String? = when {
 		from === hand -> FROM_HAND
 		from === discardPile -> "from your discard pile"
 		from === game.trash -> "from the trash"
+		from is Zone && from.owner == player.id && from.name == REVEALED -> "you revealed"
+		from is Zone && from.owner == player.id && from.name == LOOKING_AT -> "you're looking at"
 		else -> null
 	}
 
@@ -453,6 +467,60 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		else -> null
 	}
 
+	// ---- Choosing a card and doing something with it ----
+	//
+	// "Trash a Treasure other than Copper", "you may discard an Estate": one card that [what]
+	// allows is chosen from [from], with the prompt worded from the choice (see [chooseCards]),
+	// and then trashed, discarded, put onto the deck or revealed. With [optional] the player may
+	// choose none. Each returns the card, or null if none was chosen or it couldn't be moved, so
+	// `if (discard(…) != null)` is "if you do".
+
+	/** Trashes a card that [what] allows from [from]. [thenGain] tells the player what it will turn into (Remodel). */
+	suspend fun trash(
+		what: CardSpec,
+		from: Iterable<CardInstance>,
+		optional: Boolean = false,
+		thenGain: ThenGain? = null,
+		suffix: String? = null,
+		source: String? = sourceOf(from),
+	): CardInstance? =
+		chooseCard(what, from, Purpose.TRASH, optional, thenGain = thenGain, suffix = suffix, source = source)
+			?.takeIf { trash(it) }
+
+	/** Discards a card that [what] allows from [from] (Baron's Estate). [thenGain] as for [trash] (Anvil). */
+	suspend fun discard(
+		what: CardSpec,
+		from: Iterable<CardInstance>,
+		optional: Boolean = false,
+		thenGain: ThenGain? = null,
+		suffix: String? = null,
+		source: String? = sourceOf(from),
+	): CardInstance? =
+		chooseCard(what, from, Purpose.DISCARD, optional, thenGain = thenGain, suffix = suffix, source = source)
+			?.takeIf { discard(it) }
+
+	/** Puts a card that [what] allows from [from] onto the deck (Harbinger, from the discard pile). */
+	suspend fun putOnDeck(
+		what: CardSpec,
+		from: Iterable<CardInstance>,
+		optional: Boolean = false,
+		suffix: String? = null,
+		source: String? = sourceOf(from),
+	): CardInstance? =
+		chooseCard(what, from, Purpose.TOP_DECK, optional, suffix = suffix, source = source)
+			?.takeIf { putOnDeck(it) }
+
+	/** Reveals a card that [what] allows from [from], which stays where it is (Explorer's Province). */
+	suspend fun reveal(
+		what: CardSpec,
+		from: Iterable<CardInstance>,
+		optional: Boolean = false,
+		suffix: String? = null,
+		source: String? = sourceOf(from),
+	): CardInstance? =
+		chooseCard(what, from, Purpose.REVEAL, optional, suffix = suffix, source = source)
+			?.also { reveal(it) }
+
 	/**
 	 * "Trash a card from your hand": the start of Remodel and its kind. [what] narrows the card
 	 * ("Trash a Treasure", Mine), and [thenGain] tells the player what it will turn into. With
@@ -463,17 +531,19 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		thenGain: ThenGain? = null,
 		optional: Boolean = false,
 		suffix: String? = null,
-	): CardInstance? {
-		val card = chooseCard(what, hand, Purpose.TRASH, optional, thenGain = thenGain, suffix = suffix) ?: return null
-		trash(card)
-		return card
-	}
+	): CardInstance? = trash(what, from = hand, optional, thenGain, suffix)
 
 	/** "Put a card from your hand onto your deck" (Artisan, Courtyard). Returns the card, or null with an empty hand. */
-	suspend fun putOnDeckFromHand(what: CardSpec = AnyCard): CardInstance? {
-		val card = chooseCard(what, hand, Purpose.TOP_DECK, optional = false) ?: return null
-		putOnDeck(card)
-		return card
+	suspend fun putOnDeckFromHand(what: CardSpec = AnyCard): CardInstance? = putOnDeck(what, from = hand)
+
+	/**
+	 * "Put [count] cards from your hand onto your deck" (Ghost Ship, Secret Chamber): chosen
+	 * together, then put there in the order the player chooses. Returns them.
+	 */
+	suspend fun putOnDeckFromHand(count: Int): List<CardInstance> {
+		val chosen = chooseCards(AnyCard, hand, Purpose.TOP_DECK, min = count, max = count)
+		putOnDeckInOrder("Put them onto your deck in any order", chosen)
+		return chosen
 	}
 
 	/**
@@ -481,7 +551,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * hand is too small). Trashed all at once, so when-trash abilities resolve after every card is
 	 * gone. Returns the trashed cards. The prompt is worded from the numbers unless [prompt] is given.
 	 */
-	suspend fun trashFromHand(min: Int, max: Int = min, prompt: String = trashPrompt(min, max)): List<CardInstance> =        trashAll(chooseCards(prompt, hand, Purpose.TRASH, min, max))
+	suspend fun trashFromHand(min: Int, max: Int = min, prompt: String = trashPrompt(min, max)): List<CardInstance> =
+		trashAll(chooseCards(prompt, hand, Purpose.TRASH, min, max))
 
 	private fun trashPrompt(min: Int, max: Int): String = choicePrompt(Purpose.TRASH, AnyCard, min, max, source = FROM_HAND)
 
@@ -554,6 +625,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		require(order.size == cards.size && order.toSet() == cards.toSet()) { "$player's order isn't a rearrangement of $cards" }
 		for (card in order.asReversed()) putOnDeck(card) // last one put down ends up on top
 	}
+
+	/** Puts [cards] that were revealed or looked at back onto the deck, in the order the player chooses (Sentry's "the rest"). */
+	suspend fun putBackInAnyOrder(cards: Iterable<CardInstance>) =
+		putOnDeckInOrder("Put them back onto your deck in any order", cards.toList())
 
 	// ---- Common effects ----
 

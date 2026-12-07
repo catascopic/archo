@@ -163,14 +163,25 @@ class Play internal constructor(
 
 	/**
 	 * Applies [effect] to each other player in turn order, except those who revealed a Reaction
-	 * that made them unaffected when this card was played. Inside [effect], `this` is the victim.
+	 * that made them unaffected when this card was played. Inside [effect], `this` is the victim,
+	 * and [AttackScope.attacker] is this play, for what the attacking player chooses or sets up.
 	 */
-	suspend fun attack(effect: suspend PlayerScope.() -> Unit) {
+	suspend fun attack(effect: suspend AttackScope.() -> Unit) {
 		for (victim in others) {
-			if (victim.player !in unaffected) victim.effect()
+			if (victim.player !in unaffected) AttackScope(game, victim.player, this).effect()
 		}
 	}
 }
+
+/**
+ * Where an Attack's effect on one victim runs ([Play.attack]): the victim's own scope, so `hand`
+ * and `discardFromHand` are theirs, plus [attacker], the play of the Attack, for whatever the
+ * attacking player does (Thief: "trash a Treasure that *you* choose").
+ *
+ * It lasts only while the attack happens. Abilities set up inside it (Corsair's) shouldn't use
+ * [attacker] in code that runs later, for the same reason as `this@effect` (see [Ability]).
+ */
+class AttackScope internal constructor(game: Game, victim: PlayerState, val attacker: Play) : PlayerScope(game, victim)
 
 /**
  * What can be said inside [Play.untilNextTurn], [Play.thisTurn] and [Play.whileRemains]: the

@@ -209,7 +209,7 @@ object GrandMarket : CardDef("Grand Market", 6), Action {
 		plusCoins(2)
 	}
 
-	override fun PlayerScope.mayBuyThis(): Boolean = inPlay.none { it.def == Copper }
+	override fun PlayerScope.mayBuyThis(): Boolean = Copper !in inPlay
 }
 
 /** $1. You may discard a Treasure from your hand; if you do, gain a card costing up to $4. */
@@ -221,11 +221,10 @@ object Anvil : CardDef("Anvil", 3), Treasure {
 
 	override suspend fun Play.effect() {
 		produceCoins()
-		val treasure = chooseCard(
-			TreasureCard, hand, Purpose.DISCARD, optional = true, thenGain = upToFour,
-			suffix = "to gain a card costing up to \$4") ?: return
 		// "Discard to gain" means "if you do": only a discard that happened gains.
-		if (discard(treasure)) gainCardFor(treasure, upToFour)
+		val treasure = discard(TreasureCard, from = hand, optional = true, thenGain = upToFour,
+			suffix = "to gain a card costing up to \$4") ?: return
+		gainCardFor(treasure, upToFour)
 	}
 }
 
@@ -295,7 +294,7 @@ object Rabble : CardDef("Rabble", 5, CardType.ATTACK), Action {
 		attack {
 			val revealed = revealFromDeck(3)
 			discardAll(revealed.filter { it.isAction || it.isTreasure })
-			putOnDeckInOrder("Put the rest back in any order", revealed.toList())
+			putBackInAnyOrder(revealed)
 		}
 	}
 }
@@ -308,14 +307,10 @@ object Rabble : CardDef("Rabble", 5, CardType.ATTACK), Action {
 object Vault : CardDef("Vault", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
-		val discarded = discardFromHand(
-			0, ANY_NUMBER,
-			prompt = "Discard any number of cards for +\$1 each")
+		val discarded = discardFromHand(0, ANY_NUMBER, suffix = "for +\$1 each")
 		plusCoins(discarded.size)
 		for (other in others) {
-			val theirs = other.discardFromHand(
-				2, optional = true,
-				prompt = "You may discard 2 cards to draw a card")
+			val theirs = other.discardFromHand(2, optional = true, suffix = "to draw a card")
 			if (theirs.size == 2) other.draw(1)
 		}
 	}
@@ -526,7 +521,7 @@ object CountingHouse : CardDef("Counting House", 5), Action {
 	override suspend fun Play.effect() {
 		val coppers = chooseCards(named(Copper), discardPile, Purpose.TAKE_INTO_HAND, 0, ANY_NUMBER)
 		reveal(coppers)
-		for (copper in coppers) game.move(copper, hand)
+		for (copper in coppers) putIntoHand(copper)
 	}
 }
 
@@ -538,8 +533,7 @@ object Mountebank : CardDef("Mountebank", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
-			val curse = chooseCard(named(Curse), hand, Purpose.DISCARD, optional = true, suffix = "(or gain a Curse and a Copper)")
-			if (curse != null && discard(curse)) return@attack
+			if (discard(named(Curse), from = hand, optional = true, suffix = "(or gain a Curse and a Copper)") != null) return@attack
 			gain(Curse)
 			gain(Copper)
 		}

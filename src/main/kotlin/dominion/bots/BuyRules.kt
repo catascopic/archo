@@ -7,6 +7,8 @@ import dominion.cards.Bandit
 import dominion.cards.Bank
 import dominion.cards.Bridge
 import dominion.cards.Chapel
+import dominion.cards.Charlatan
+import dominion.cards.Clerk
 import dominion.cards.Colony
 import dominion.cards.Copper
 import dominion.cards.Collection
@@ -20,6 +22,7 @@ import dominion.cards.Curse
 import dominion.cards.Cutpurse
 import dominion.cards.Duchy
 import dominion.cards.Estate
+import dominion.cards.Farm
 import dominion.cards.Goons
 import dominion.cards.Gold
 import dominion.cards.Hoard
@@ -28,10 +31,12 @@ import dominion.cards.Laboratory
 import dominion.cards.Library
 import dominion.cards.Lookout
 import dominion.cards.Lurker
+import dominion.cards.Magnate
 import dominion.cards.MerchantShip
 import dominion.cards.Militia
 import dominion.cards.Mine
 import dominion.cards.Mint
+import dominion.cards.Monument
 import dominion.cards.Mountebank
 import dominion.cards.Outpost
 import dominion.cards.Pirate
@@ -184,37 +189,59 @@ object SimpleBuyRules : BuyRules {
  * one, if it would keep Actions to at most [MAX_ACTION_PERCENT]% of the deck.
  */
 object BigMoneyBuyRules : BuyRules {
-	/** Best first. Terminal draw and attacks, mostly: one in a deck of treasure is played nearly every shuffle. */
-	private val whitelist = listOf(
+	/**
+	 * Best first. Terminal draw and attacks, mostly: one in a deck of treasure is played nearly
+	 * every shuffle. `internal` so a test can check its band (see [priority]).
+	 */
+	internal val whitelist: List<CardDef> = listOf(
 		Chapel, Wharf, Outpost,
-		Witch, Mountebank, Torturer, CouncilRoom, Bridge, Bandit,
+		Witch, Torturer, CouncilRoom, Bridge, Bandit,
+		Charlatan, Monument,
 		SeaWitch, Corsair, MerchantShip, Pirate,
-		Library, Smithy, Goons, Militia, Rabble, Cutpurse,
-		Mine, Courtyard, Courtier,
+		Magnate, Tiara,
+		Library, Smithy, Clerk, Militia, Rabble, Cutpurse,
+		Mine, Courtier,
 	)
+
+	private val onlyOne = setOf(Chapel, Mine, Courtier, Clerk)
 	// Farm? Nobles?
 	// Replace? Trading Post?
 
 	const val MAX_ACTION_PERCENT = 10
 
+	/**
+	 * The tiers are 100 apart so the whitelist has a band of its own, 2001 to 2999: its order
+	 * only ranks its cards against each other, and however long the list grows, the first card
+	 * stays below a late Estate (3000).
+	 */
 	override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
 		return when {
-			card == Colony -> 110
-			card == Province && provinceWaits(game) -> 45
-			card == Province -> 100
-			card == Platinum -> 70
-			card == Duchy && nearEnd(game, 4) -> 60
-			card == Bank -> 55
-			card == Hoard && game.cardsOf(player).none { it.def == Hoard } -> 51
-			card == Gold -> 50
-			card == Duchy && nearEnd(game, 5) -> 40
-			card == Estate && nearEnd(game, 2) -> 30
-			card in whitelist && roomForAnotherAction(game, player) -> 20 + (whitelist.size - whitelist.indexOf(card))
-			card == Venture -> 12
-			card == Silver -> 10
-			card == Copper && needsCopper(game, player) -> 1
+			card == Colony -> 11000
+			card == Province -> 10000
+			card == Platinum -> 7000
+			card == Duchy && nearEnd(game, 4) -> 6000
+			card == Bank -> 5500
+			// card == Farm && nearEnd(game, 4) -> 5200
+			card == Hoard && game.cardsOf(player).none { it.def == Hoard } -> 5100
+			card == Gold -> 5000
+			card == Province && provinceWaits(game) -> 4500
+			card == Duchy && nearEnd(game, 5) -> 4000
+			card == Estate && nearEnd(game, 2) -> 3000
+			card in whitelist -> whitelistPriority(game, player, card)
+			card == Silver -> 1000
+			card == Copper && needsCopper(game, player) -> 100
 			else -> 0 // never Curse or anything else, nor Copper unless the deck has almost no money
 		}
+	}
+
+	/**
+	 * A listed card's place in the whitelist's band: higher the nearer the top. 0 if the deck
+	 * has no room for another Action, or [card] is in [onlyOne] and the deck already has one.
+	 */
+	private fun whitelistPriority(game: Game, player: PlayerState, card: CardDef): Int = when {
+		!roomForAnotherAction(game, player) -> 0
+		card in onlyOne && game.cardsOf(player).any { it.def == card } -> 0
+		else -> 2000 + (whitelist.size - whitelist.indexOf(card))
 	}
 
 	/** Counting the card about to be gained: so in the 10-card starting deck the first one is allowed (1 of 11). */

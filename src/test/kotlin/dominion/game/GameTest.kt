@@ -263,3 +263,16 @@ class TrackingTest {
 		assertTrue(game.trash.isEmpty())
 	}
 }
+
+class ZoneTest {
+	@Test
+	fun `a zone can be asked for a card by name`() {
+		val game = emptyGame()
+		val alice = game.players[0]
+		val silver = game.put(alice.inPlay, Silver).single()
+		assertTrue(Silver in alice.inPlay)
+		assertFalse(Gold in alice.inPlay)
+		assertSame(silver, alice.inPlay.find(Silver))
+		assertNull(alice.inPlay.find(Gold))
+	}
+}

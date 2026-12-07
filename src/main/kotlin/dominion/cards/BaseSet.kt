@@ -42,10 +42,7 @@ object Bandit : CardDef("Bandit", 5, CardType.ATTACK), Action {
 		gain(Gold)
 		attack {
 			val revealed = revealFromDeck(2)
-			val target = chooseCard(
-				TreasureCard except Copper,
-				revealed, Purpose.TRASH, optional = false)
-			if (target != null) trash(target)
+			trash(TreasureCard except Copper, from = revealed)
 			discardAll(revealed)
 		}
 	}
@@ -69,10 +66,7 @@ object Bureaucrat : CardDef("Bureaucrat", 4, CardType.ATTACK), Action {
 object Cellar : CardDef("Cellar", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
-		val discarded = discardFromHand(
-			0, ANY_NUMBER,
-			prompt = "Discard any number of cards, then draw that many"
-		)
+		val discarded = discardFromHand(0, ANY_NUMBER, suffix = ", then draw that many")
 		plusCards(discarded.size)
 	}
 }
@@ -107,8 +101,7 @@ object Harbinger : CardDef("Harbinger", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
-		val fromDiscard = chooseCard(AnyCard, discardPile, Purpose.TOP_DECK, optional = true)
-		if (fromDiscard != null) putOnDeck(fromDiscard)
+		putOnDeck(AnyCard, from = discardPile, optional = true)
 	}
 }
 
@@ -210,9 +203,9 @@ object Sentry : CardDef("Sentry", 5), Action {
 		plusCards(1)
 		plusActions(1)
 		val looking = lookAtFromDeck(2)
-		trashAll(chooseCards("Trash any number of these", looking, Purpose.TRASH))
-		discardAll(chooseCards("Discard any number of these", looking, Purpose.DISCARD))
-		putOnDeckInOrder("Put the rest back in any order", looking.toList())
+		trashAll(chooseCards(AnyCard, looking, Purpose.TRASH))
+		discardAll(chooseCards(AnyCard, looking, Purpose.DISCARD))
+		putBackInAnyOrder(looking)
 	}
 }
 
@@ -275,7 +268,7 @@ val BASE_SET: List<CardDef> = listOf(
 object Adventurer : CardDef("Adventurer", 6), Action {
 	override suspend fun Play.effect() {
 		val dig = digFor(2) { it.isTreasure }
-		for (card in dig.found) game.move(card, hand)
+		for (card in dig.found) putIntoHand(card)
 		discardAll(dig.others)
 	}
 }
@@ -308,10 +301,8 @@ object Spy : CardDef("Spy", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
-		// Inside attack { }, `this` is the victim, so keep a name for the player choosing.
-		val spy: PlayerScope = this
-		revealTopFor(spy, Purpose.DISCARD)
-		attack { revealTopFor(spy, Purpose.DISCARD_FOR_OPPONENT) }
+		revealTopFor(this, Purpose.DISCARD)
+		attack { revealTopFor(attacker, Purpose.DISCARD_FOR_OPPONENT) }
 	}
 
 	/** This player reveals their top card, and [spy] decides whether they discard it or put it back. */
@@ -334,14 +325,12 @@ object Spy : CardDef("Spy", 4, CardType.ATTACK), Action {
  */
 object Thief : CardDef("Thief", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
-		// Inside attack { }, `this` is the victim, so keep a name for the player choosing.
-		val thief: PlayerScope = this
 		val trashed = mutableListOf<CardInstance>()
 		val revealedBy = mutableListOf<Pair<PlayerScope, Zone>>()
 		attack {
 			val revealed = revealFromDeck(2)
 			revealedBy += this to revealed
-			val target = thief.chooseCard(
+			val target = attacker.chooseCard(
 				"Trash one of $player's revealed Treasures",
 				revealed, Purpose.TRASH_FOR_OPPONENT, optional = false) {
 				it.isTreasure

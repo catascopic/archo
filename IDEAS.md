@@ -63,12 +63,33 @@ hand"), and a card's own `suffix` ("twice", "for +$3"). `PlayerScope.chooseCard(
 prompt and filter come from one value too, and a bot can see what it allows.
 Every set is converted where it fits. A choice can also name where the cards are when the zone
 doesn't say (`source = "from the Supply"`, Lurker) and use another verb than its purpose's
-(`verb = "Reveal"`, Mint, whose purpose is the gain). Prompts that aren't a filtered pick keep
-their own words: yes/no questions about one card ("Trash the Gold you gained?"), ones naming a
-player (Thief, Pirate, Swindler), ones about cards set aside ("Trash any number of these",
-Sentry, Lookout), Secret Passage's "anywhere in your deck", and Ambassador's, whose "can be returned"
-is a rule rather than words. A spec could also say "revealed" or "these" for set-aside zones;
-Bandit's prompt lost "revealed" for now.
+(`verb = "Reveal"`, Mint, whose purpose is the gain). Cards being revealed or looked at are named
+by their zone: "a Treasure other than Copper you revealed" (Bandit), "a card you're looking at"
+(Lookout, Sentry). Prompts that aren't a filtered pick keep their own words: yes/no questions
+about one card ("Trash the Gold you gained?"), ones naming a player (Thief, Pirate, Swindler),
+Secret Passage's "anywhere in your deck", and Ambassador's, whose "can be returned" is a rule
+rather than words.
+
+**Card code says what happens, not how (done).** So that cards read like their text:
+ - Choosing a card and doing something with it is one call: `trash(TreasureCard except Copper,
+   from = revealed)`, `discard(named(Estate), from = hand, optional = true)`, `putOnDeck(…)`,
+   `reveal(…)`. Each returns the card only if it was moved, so `!= null` is "if you do" (Baron,
+   Mountebank, Anvil). `trashFromHand` and `putOnDeckFromHand` are these with `from = hand`.
+   Mint and Bureaucrat still choose, then reveal: their bots choose by the gain and the
+   put-onto-deck, which the reveal's purpose wouldn't tell them.
+ - Inside `attack { }`, `attacker` is the Attack's play, for what its player chooses or sets up
+   (Thief, Swindler, Corsair), in place of saving `this` under another name first.
+ - `Copper in inPlay` and `hand.find(Copper)` ask a zone for a card by name.
+ - `putIntoHand`, `putBackInAnyOrder` (revealed or looked-at cards), `putOnDeckFromHand(n)`
+   (Ghost Ship, Secret Chamber), and a `suffix` for `discardFromHand` ("for +$1 each") replace
+   `game.move(…, hand)` and hand-written prompts.
+
+Still to do, in order of value: one choice about where a card goes (Watchtower, Tiara, Loan,
+Crystal Ball, Pearl Diver, Navigator all ask "trash it, discard it or put it back?" in their own
+way), which would also let bots judge it in one place; then `whileInPlay { whenBuys { … } }` for
+the triggers that check `card !in inPlay` first (Talisman, Goons, Royal Seal), and a general token
+mechanism (Embargo, Pirate Ship, Trade Route each record their own event), both best done when a
+set needs more of them.
 
 **Revisit: playing around Corsair.** The bot plays every Treasure: those with abilities first
 (later ones reveal or draw), then Silver, then Copper and Gold. So under Corsair it loses a Silver rather

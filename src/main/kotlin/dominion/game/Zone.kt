@@ -1,5 +1,6 @@
 package dominion.game
 
+import dominion.card.CardDef
 import kotlin.random.Random
 
 @JvmInline
@@ -41,6 +42,12 @@ open class Zone internal constructor(
 	fun isEmpty() = cards.isEmpty()
 
 	operator fun contains(card: CardInstance) = card in cards
+
+	/** Whether a card named [card] is here: `Copper in inPlay`. */
+	operator fun contains(card: CardDef) = cards.any { it.def == card }
+
+	/** A card named [card] here, if there is one (Cutpurse's Copper): for when any of them will do. */
+	fun find(card: CardDef): CardInstance? = cards.lastOrNull { it.def == card }
 
 	/** The top card, or null if the zone is empty. */
 	val top: CardInstance? get() = cards.lastOrNull()

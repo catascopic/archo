@@ -58,10 +58,10 @@ object Astrolabe : CardDef("Astrolabe", 3, CardType.DURATION), Treasure {
 object Blockade : CardDef("Blockade", 4, CardType.ATTACK, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		val gained = gainCardCostingUpTo(4, dest = newFaceUpZone("set aside with Blockade")) ?: return
-		atStartOfNextTurn { game.move(gained, hand) }.alsoRequire(gained)
+		atStartOfNextTurn { putIntoHand(gained) }.alsoRequire(gained)
 		attack {
 			val victim = player
-			this@effect.whileRemains(gained) {
+			attacker.whileRemains(gained) {
 				val copy = gained.card.def
 				whenGains(victim, onlyIf = { it.card.def == copy && game.isTurnOf(victim) }, doneBy = victim) { gain(Curse) }
 			}
@@ -101,10 +101,10 @@ object Corsair : CardDef("Corsair", 5, CardType.ATTACK, CardType.DURATION), Acti
 		plusCoins(2)
 		atStartOfNextTurn { plusCards(1) }
 		attack {
-			// Inside attack, `this` is the victim's scope; `this@effect` is Corsair's own play,
-			// which is what sets the ability up.
+			// Corsair's own play sets the ability up. Inside its block, `player` would be Corsair's
+			// player, so the victim gets a name first.
 			val victim = player
-			this@effect.untilNextTurn {
+			attacker.untilNextTurn {
 				afterPlays(victim, onlyIf = { isFirstSilverOrGoldThisTurn() }) { trashThis() }
 			}
 		}
@@ -122,7 +122,7 @@ object Cutpurse : CardDef("Cutpurse", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
-			val copper = hand.firstOrNull { it.def == Copper }
+			val copper = hand.find(Copper)
 			if (copper != null) discard(copper) else revealHand()
 		}
 	}
@@ -152,7 +152,7 @@ object Haven : CardDef("Haven", 2, CardType.DURATION), Action {
 		val card = chooseCard(AnyCard, hand, Purpose.SET_ASIDE, optional = false, suffix = "face down; it comes back next turn")
 			?: return
 		val setAside = setAsideFaceDown(card, "set aside with Haven")
-		atStartOfNextTurn { game.move(setAside, hand) }
+		atStartOfNextTurn { putIntoHand(setAside) }
 	}
 }
 
@@ -195,8 +195,8 @@ object Lookout : CardDef("Lookout", 3), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val looking = lookAtFromDeck(3)
-		chooseCard("Trash one of these", looking, Purpose.TRASH, optional = false)?.let { trash(it) }
-		chooseCard("Discard one of these", looking, Purpose.DISCARD, optional = false)?.let { discard(it) }
+		trash(AnyCard, from = looking)
+		discard(AnyCard, from = looking)
 		looking.top?.let { putOnDeck(it) }
 	}
 }
@@ -237,7 +237,7 @@ object NativeVillage : CardDef("Native Village", 2), Action {
 		}
 		when (choice) {
 			Choice.STASH -> setAsideFromDeck(mat)
-			Choice.TAKE -> for (card in mat) game.move(card, hand)
+			Choice.TAKE -> for (card in mat) putIntoHand(card)
 		}
 	}
 
@@ -323,7 +323,7 @@ object SeaChart : CardDef("Sea Chart", 3), Action {
 		plusCards(1)
 		plusActions(1)
 		val card = revealFromDeck(1).top ?: return
-		if (inPlay.any { it.def == card.def }) game.move(card, hand) else putOnDeck(card)
+		if (card.def in inPlay) putIntoHand(card) else putOnDeck(card)
 	}
 }
 
@@ -371,7 +371,7 @@ object TidePools : CardDef("Tide Pools", 4, CardType.DURATION), Action {
 object TreasureMap : CardDef("Treasure Map", 4), Action {
 	override suspend fun Play.effect() {
 		val trashedThis = trashThis()
-		val other = hand.firstOrNull { it.def == TreasureMap } // all alike: nothing to choose
+		val other = hand.find(TreasureMap) // all alike: nothing to choose
 		val trashedOther = other != null && trash(other)
 		if (trashedThis && trashedOther) repeat(4) { gain(Gold, dest = deck) }
 	}
@@ -490,13 +490,8 @@ object Embargo : CardDef("Embargo", 2), Action {
 /** Revealing a Province from your hand gains a Gold to your hand; otherwise a Silver to your hand. */
 object Explorer : CardDef("Explorer", 5), Action {
 	override suspend fun Play.effect() {
-		val province = chooseCard(named(Province), hand, Purpose.REVEAL, optional = true)
-		if (province != null) {
-			reveal(province)
-			gain(Gold, dest = hand)
-		} else {
-			gain(Silver, dest = hand)
-		}
+		val province = reveal(named(Province), from = hand, optional = true)
+		if (province != null) gain(Gold, dest = hand) else gain(Silver, dest = hand)
 	}
 }
 
@@ -508,10 +503,7 @@ object GhostShip : CardDef("Ghost Ship", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		attack {
-			val excess = hand.size - 3
-			if (excess <= 0) return@attack
-			val chosen = chooseCards(AnyCard, hand, Purpose.TOP_DECK, min = excess, max = excess)
-			putOnDeckInOrder("Put them onto your deck in any order", chosen)
+			if (hand.size > 3) putOnDeckFromHand(hand.size - 3)
 		}
 	}
 }
@@ -527,7 +519,7 @@ object Navigator : CardDef("Navigator", 4), Action {
 		if (looking.isEmpty()) return
 		val cards = looking.joinToString { it.def.name }
 		when (choose("You look at $cards", Choice.entries)) {
-			Choice.PUT_BACK -> putOnDeckInOrder("Put them back in any order", looking.toList())
+			Choice.PUT_BACK -> putBackInAnyOrder(looking)
 			Choice.DISCARD -> discardAll(looking)
 		}
 	}
@@ -586,12 +578,10 @@ object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
 			plusCoins(tokens)
 			return
 		}
-		// Inside attack { }, `this` is the victim, so keep a name for the player choosing.
-		val captain: PlayerScope = this
 		var anyTrashed = false
 		attack {
 			val revealed = revealFromDeck(2)
-			val target = captain.chooseCard("Trash one of $player's revealed Treasures", revealed, Purpose.TRASH_FOR_OPPONENT, optional = false) {
+			val target = attacker.chooseCard("Trash one of $player's revealed Treasures", revealed, Purpose.TRASH_FOR_OPPONENT, optional = false) {
 				it.isTreasure
 			}
 			if (target != null && trash(target)) anyTrashed = true

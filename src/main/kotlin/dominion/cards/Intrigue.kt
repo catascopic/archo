@@ -29,9 +29,8 @@ import dominion.game.named
 object Baron : CardDef("Baron", 4), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
-		val estate = chooseCard(
-			named(Estate), hand, Purpose.DISCARD, optional = true, suffix = "for +$4 (if you don't, you gain one)")
-		if (estate != null && discard(estate)) plusCoins(4) else gain(Estate)
+		val estate = discard(named(Estate), from = hand, optional = true, suffix = "for +$4 (if you don't, you gain one)")
+		if (estate != null) plusCoins(4) else gain(Estate)
 	}
 }
 
@@ -56,10 +55,7 @@ object Conspirator : CardDef("Conspirator", 4), Action {
 
 object Courtier : CardDef("Courtier", 5), Action {
 	override suspend fun Play.effect() {
-		val revealed = chooseCard(
-			"Reveal a card from your hand",
-			hand, Purpose.REVEAL, optional = false) ?: return
-		reveal(revealed)
+		val revealed = reveal(AnyCard, from = hand) ?: return
 		for (pick in chooseSeveral(
 			"Choose one per type of ${revealed.def}",
 			Choice.entries, revealed.types.size)) {
@@ -128,8 +124,7 @@ object Lurker : CardDef("Lurker", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		when (val choice = choose("Choose one", Choice.entries)) {
-			Choice.TRASH -> chooseCard(ActionCard, game.supply.topCards, Purpose.TRASH, optional = false, source = "from the Supply")
-				?.let { trash(it) }
+			Choice.TRASH -> trash(ActionCard, from = game.supply.topCards, source = "from the Supply")
 			Choice.GAIN -> chooseCard(ActionCard, game.trash, Purpose.GAIN, optional = false)?.let { gain(it) }
 		}
 	}
@@ -164,7 +159,7 @@ object Mill : CardDef("Mill", 4), Action, Victory {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
-		val discarded = discardFromHand(2, optional = true, prompt = "You may discard 2 cards for +\$2")
+		val discarded = discardFromHand(2, optional = true, suffix = "for +\$2")
 		if (discarded.size == 2) plusCoins(2) // with only 1 card in hand, you can discard it but get nothing
 	}
 
@@ -225,9 +220,9 @@ object Patrol : CardDef("Patrol", 5), Action {
 		plusCards(3)
 		val revealed = revealFromDeck(4)
 		for (card in revealed) {
-			if (card.isVictory || card.isCurse) game.move(card, hand)
+			if (card.isVictory || card.isCurse) putIntoHand(card)
 		}
-		putOnDeckInOrder("Put the rest back on your deck", revealed.toList())
+		putBackInAnyOrder(revealed)
 	}
 }
 
@@ -302,12 +297,10 @@ object Steward : CardDef("Steward", 3), Action {
 object Swindler : CardDef("Swindler", 3, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
-		// Inside attack { }, `this` is the victim. To ask the Swindler's player, keep a name for them.
-		val swindler: PlayerScope = this
 		attack {
 			val trashed = trashFromDeck() ?: return@attack // `return@attack` leaves just this lambda
 			val cost = costOf(trashed.def)
-			val replacement = swindler.chooseFromSupply(
+			val replacement = attacker.chooseFromSupply(
 				"Choose a card costing $$cost for $player to gain",
 				Purpose.GIVE) {
 				costOf(it) == cost
@@ -360,7 +353,7 @@ object WishingWell : CardDef("Wishing Well", 3), Action {
 		val named = nameACard("Name a card, hoping it's your top card", NameFor.GUESS,
 			suggestions = game.cardsOf(player).map { it.def }.distinct())
 		for (card in revealFromDeck(1)) {
-			if (card.def == named) game.move(card, hand) else putOnDeck(card)
+			if (card.def == named) putIntoHand(card) else putOnDeck(card)
 		}
 	}
 }
@@ -406,23 +399,20 @@ object Scout : CardDef("Scout", 4), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val revealed = revealFromDeck(4)
-		for (card in revealed) if (card.isVictory) game.move(card, hand)
-		putOnDeckInOrder("Put the rest back on your deck", revealed.toList())
+		for (card in revealed) if (card.isVictory) putIntoHand(card)
+		putBackInAnyOrder(revealed)
 	}
 }
 
 object SecretChamber : CardDef("Secret Chamber", 2), Action, AttackReaction {
 	override suspend fun Play.effect() {
-		val discarded = discardFromHand(
-			0, ANY_NUMBER,
-			prompt = "Discard any number of cards for +\$1 each")
+		val discarded = discardFromHand(0, ANY_NUMBER, suffix = "for +\$1 each")
 		plusCoins(discarded.size)
 	}
 
 	override suspend fun PlayerScope.reactToAttack(attack: Play): Boolean {
 		draw(2)
-		val toTop = chooseCards(AnyCard, hand, Purpose.TOP_DECK, 2, 2)
-		putOnDeckInOrder("Put them on your deck", toTop)
+		putOnDeckFromHand(2)
 		return false
 	}
 }

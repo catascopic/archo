@@ -145,9 +145,13 @@ internal fun choicePrompt(
 	val start = verb ?: purposeVerb
 	val words = listOfNotNull(
 		if (mayChooseNone) "You may ${start.lowercase()}" else start,
-		count, source, after ?: purposeAfter, suffix,
-	)
-	return words.joinToString(" ")
+		count, source, after ?: purposeAfter,
+	).joinToString(" ")
+	return when {
+		suffix == null -> words
+		suffix.startsWith(",") -> words + suffix // ", then draw that many"
+		else -> "$words $suffix"
+	}
 }
 
 /** "a Treasure", "2 cards", "up to 4 cards", "any number of Coppers". */

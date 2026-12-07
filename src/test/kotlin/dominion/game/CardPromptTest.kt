@@ -2,8 +2,14 @@ package dominion.game
 
 import dominion.bots.SimpleBot
 import dominion.card.CardDef
+import dominion.cards.Baron
+import dominion.cards.Cellar
 import dominion.cards.CountingHouse
 import dominion.cards.Copper
+import dominion.cards.Estate
+import dominion.cards.Explorer
+import dominion.cards.Lookout
+import dominion.cards.Province
 import dominion.cards.KingsCourt
 import dominion.cards.Lurker
 import dominion.cards.Mine
@@ -71,6 +77,27 @@ class CardPromptTest {
 	@Test
 	fun `War Chest's gain says what can't be gained`() {
 		assertEquals(listOf("Gain a card costing up to \$5 that wasn't named for War Chest this turn"), play(WarChest))
+	}
+
+	@Test
+	fun `Baron's discard says what it's for`() {
+		assertEquals(listOf("You may discard an Estate from your hand for +\$4 (if you don't, you gain one)"), play(Baron, Estate))
+	}
+
+	@Test
+	fun `Cellar's discard joins what follows with a comma`() {
+		assertEquals(listOf("Discard any number of cards from your hand, then draw that many"), play(Cellar, Estate))
+	}
+
+	@Test
+	fun `Explorer reveals a Province from the hand`() {
+		assertEquals(listOf("You may reveal a Province from your hand"), play(Explorer, Province))
+	}
+
+	@Test
+	fun `cards being looked at are the ones you're looking at`() {
+		game.put(alice.deck, Copper, Estate, Silver)
+		assertEquals(listOf("Trash a card you're looking at", "Discard a card you're looking at"), play(Lookout))
 	}
 
 	@Test

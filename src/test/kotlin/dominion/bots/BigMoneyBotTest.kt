@@ -2,6 +2,7 @@ package dominion.bots
 
 import dominion.card.CardDef
 import dominion.cards.CURRENT_KINGDOM_CARDS
+import dominion.cards.Chapel
 import dominion.cards.Copper
 import dominion.cards.Duchy
 import dominion.cards.Estate
@@ -47,6 +48,25 @@ class BigMoneyBotTest {
 	fun `Silver when Gold is out of reach, and never Copper`() {
 		assertEquals(Silver, buys(Copper, Silver, Village, Market))
 		assertEquals(null, buys(Copper))
+	}
+
+	@Test
+	fun `near the end, an Estate beats every listed Action, and every listed Action beats Silver`() {
+		leaveProvinces(2)
+		fun priority(card: CardDef) = BigMoneyBuyRules.priority(game, bot, card)
+		for (card in BigMoneyBuyRules.whitelist) {
+			assertTrue(priority(card) < priority(Estate), "$card")
+			assertTrue(priority(card) > priority(Silver), "$card")
+		}
+	}
+
+	@Test
+	fun `only one Chapel, though other listed Actions can still come`() {
+		fun priority(card: CardDef) = BigMoneyBuyRules.priority(game, bot, card)
+		assertTrue(priority(Chapel) > priority(Silver))
+		game.put(bot.deck, Chapel, *Array(15) { Copper }) // a deck big enough for a second Action
+		assertEquals(0, priority(Chapel))
+		assertTrue(priority(Witch) > priority(Silver))
 	}
 
 	@Test
