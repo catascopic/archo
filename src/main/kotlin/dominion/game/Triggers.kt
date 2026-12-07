@@ -122,8 +122,8 @@ sealed interface Occurrence {
 /**
  * One thing a player could do about an occurrence. [source] is the card it comes from, and what
  * the player picks to choose it: a Reaction in hand, a card in play, or the card the occurrence
- * is about. Or null, for an ability that isn't a card's (an Embargo token): then [label] says
- * what it is, and [ability] must be given.
+ * is about. Or null, for an ability that isn't a card's (an Embargo token): then [ability] must
+ * be given, and [label] says what it is, if its `toString()` doesn't (Footpad's rule).
  */
 class Response(
 	val source: CardInstance?,
@@ -153,8 +153,11 @@ class Response(
 	 * a card).
 	 */
 	internal val ability: Any = source ?: error("A response that isn't a card's needs an ability key"),
-	/** How the player sees what this comes from, for one that isn't a card's: "Embargo token on Estate". */
-	val label: String? = null,
+	/**
+	 * What the player picks to choose this: its card's name, or for one that isn't a card's, its
+	 * [ability] key's `toString()` unless given here ("Embargo token on Estate").
+	 */
+	val label: String = source?.def?.name ?: ability.toString(),
 	/**
 	 * Resolving this before or after a copy's (from another copy of its card) makes no
 	 * difference, so the player isn't asked to order them (two Goons: +1 VP each).
@@ -162,12 +165,6 @@ class Response(
 	orderCantMatter: Boolean = false,
 	val resolve: suspend () -> Unit,
 ) {
-	init {
-		require(source != null || label != null) { "A response that isn't a card's needs a label" }
-	}
-
-	/** What the player picks to choose this: its card's name, or its [label]. */
-	internal val shownAs: String get() = label ?: source!!.def.name
 
 	/** Whether resolving this before or after a copy's makes no difference: declared, or see [Ability.orderCantMatter]. */
 	internal val orderCantMatter: Boolean = orderCantMatter || (ability as? Ability)?.orderCantMatter ?: false
@@ -250,8 +247,8 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 			// the first Silver, two Treasuries). Two Outposts are different: which goes first
 			// decides which card stays in play, so the player picks.
 			responses.all { it.mandatory } && (
-				responses.distinctBy { it.source ?: it.shownAs }.size == 1 ||
-					responses.all { it.orderCantMatter } && responses.distinctBy { it.source?.def ?: it.shownAs }.size == 1
+				responses.distinctBy { it.source ?: it.label }.size == 1 ||
+					responses.all { it.orderCantMatter } && responses.distinctBy { it.source?.def ?: it.label }.size == 1
 				) -> offers[0]
 			else -> scope.chooseResponse(occurrences, offers)
 		}
@@ -321,7 +318,7 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
 	// Caravan, are two responses with the same source.)
 	val fromAbilities = game.abilities.inEffect(game).mapNotNull { it.responseTo(occurrence, player, game) }
 	// Abilities the kingdom's cards give things that aren't cards (Embargo tokens).
-	val fromRules = game.respondingRules.flatMap { with(it) { responsesTo(occurrence) } }
+	val fromRules = game.gameTriggers.flatMap { with(it) { responsesTo(occurrence) } }
 	return fromCards + fromAbilities + fromRules
 }
 
@@ -365,9 +362,9 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 	if (sources.any { it == null }) {
 		// Something that isn't a card is among them (an Embargo token), so they're named rather
 		// than picked from the cards. One option for each distinct thing, with "None" if allowed.
-		val options: List<Offer?> = offers.distinctBy { it.response.source ?: it.response.shownAs } +
+		val options: List<Offer?> = offers.distinctBy { it.response.source ?: it.response.label } +
 			if (mustChoose) emptyList() else listOf(null)
-		return choose(prompt, options, subject) { it?.response?.shownAs ?: "None" }
+		return choose(prompt, options, subject) { it?.response?.label ?: "None" }
 	}
 	val card = chooseCard(prompt, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject)
 		?: return null

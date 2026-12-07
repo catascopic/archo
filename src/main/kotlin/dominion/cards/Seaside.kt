@@ -273,11 +273,13 @@ object Pirate : CardDef("Pirate", 5, CardType.DURATION, CardType.REACTION), Acti
 	}
 
 	/** "You may play this from your hand": so it needs to be still there when it resolves. */
-	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
-		if (card !in hand || !occurrence.gained.card.isTreasure) return null
-		val inHand = game.track(card)
-		return Response(card, needs = listOf(inHand)) { playNow(inHand) }
-	}
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? =
+		if (card in hand && occurrence.gained.card.isTreasure) {
+			val inHand = game.track(card)
+			Response(card, needs = listOf(inHand)) { playNow(inHand) }
+		} else {
+			null
+		}
 }
 
 /**
@@ -345,12 +347,13 @@ object SeaWitch : CardDef("Sea Witch", 5, CardType.ATTACK, CardType.DURATION), A
  */
 object Tactician : CardDef("Tactician", 5, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
-		if (hand.isEmpty()) return
-		discardAll(hand)
-		atStartOfNextTurn {
-			plusCards(5)
-			plusActions(1)
-			plusBuys(1)
+		if (hand.isNotEmpty()) {
+			discardAll(hand)
+			atStartOfNextTurn {
+				plusCards(5)
+				plusActions(1)
+				plusBuys(1)
+			}
 		}
 	}
 }
@@ -469,19 +472,23 @@ object Embargo : CardDef("Embargo", 2), Action {
 
 	override suspend fun Play.effect() {
 		plusCoins(2)
-		if (!trashThis()) return
-		val pile = choose("Add an Embargo token to a Supply pile", game.supply.piles) { it.name }
-		pile.extensions[tokens] += 1
-		game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, pile.extensions[tokens]))
+		if (trashThis()) {
+			val pile = choose("Add an Embargo token to a Supply pile", game.supply.piles) { it.name }
+			pile.extensions[tokens] += 1
+			game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, pile.extensions[tokens]))
+		}
 	}
 
 	override val inGamesUsingThis = listOf(
 		// Each token on the bought card's pile is its own when-buy ability for the buyer.
-		GameRule.Responds { occurrence ->
-			if (occurrence !is Occurrence.CardBought || occurrence.buyer != player) return@Responds emptyList()
-			val pile = occurrence.pile
-			List(pile.extensions[tokens]) { i ->
-				Response(null, mandatory = true, ability = Triple(tokens, pile, i), label = "Embargo token on ${pile.name}") { gain(Curse) }
+		GameRule.GameTrigger { occurrence ->
+			if (occurrence is Occurrence.CardBought && occurrence.buyer == player) {
+				val pile = occurrence.pile
+				List(pile.extensions[tokens]) { i ->
+					Response(null, mandatory = true, ability = Triple(tokens, pile, i), label = "Embargo token on ${pile.name}") { gain(Curse) }
+				}
+			} else {
+				emptyList()
 			}
 		},
 	)
@@ -516,11 +523,12 @@ object Navigator : CardDef("Navigator", 4), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		val looking = lookAtFromDeck(5)
-		if (looking.isEmpty()) return
-		val cards = looking.joinToString { it.def.name }
-		when (choose("You look at $cards", Choice.entries)) {
-			Choice.PUT_BACK -> putBackInAnyOrder(looking)
-			Choice.DISCARD -> discardAll(looking)
+		if (looking.isNotEmpty()) {
+			val cards = looking.joinToString { it.def.name }
+			when (choose("You look at $cards", Choice.entries)) {
+				Choice.PUT_BACK -> putBackInAnyOrder(looking)
+				Choice.DISCARD -> discardAll(looking)
+			}
 		}
 	}
 
@@ -542,11 +550,11 @@ object PearlDiver : CardDef("Pearl Diver", 2), Action {
 		val bottom = lookAtBottomOfDeck() ?: return
 		if (deck.isEmpty()) {
 			putOnDeck(bottom)
-			return
-		}
-		when (choose("You look at the bottom card of your deck, ${bottom.def}", Choice.entries, subject = bottom)) {
-			Choice.TOP -> putOnDeck(bottom)
-			Choice.BOTTOM -> putOnBottomOfDeck(bottom)
+		} else {
+			when (choose("You look at the bottom card of your deck, ${bottom.def}", Choice.entries, subject = bottom)) {
+				Choice.TOP -> putOnDeck(bottom)
+				Choice.BOTTOM -> putOnBottomOfDeck(bottom)
+			}
 		}
 	}
 
@@ -574,22 +582,23 @@ object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
 				Choice.RAID -> "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose"
 			}
 		}
-		if (choice == Choice.COINS) {
-			plusCoins(tokens)
-			return
-		}
-		var anyTrashed = false
-		attack {
-			val revealed = revealFromDeck(2)
-			val target = attacker.chooseCard("Trash one of $player's revealed Treasures", revealed, Purpose.TRASH_FOR_OPPONENT, optional = false) {
-				it.isTreasure
+		when (choice) {
+			Choice.COINS -> plusCoins(tokens)
+			Choice.RAID -> {
+				var anyTrashed = false
+				attack {
+					val revealed = revealFromDeck(2)
+					val target = attacker.chooseCard("Trash one of $player's revealed Treasures", revealed, Purpose.TRASH_FOR_OPPONENT, optional = false) {
+						it.isTreasure
+					}
+					if (target != null && trash(target)) anyTrashed = true
+					discardAll(revealed)
+				}
+				if (anyTrashed) {
+					player.extensions[PirateShip.tokens] += 1
+					game.record(GameEvent.PirateShipTokenAdded(player.id, player.extensions[PirateShip.tokens]))
+				}
 			}
-			if (target != null && trash(target)) anyTrashed = true
-			discardAll(revealed)
-		}
-		if (anyTrashed) {
-			player.extensions[PirateShip.tokens] += 1
-			game.record(GameEvent.PirateShipTokenAdded(player.id, player.extensions[PirateShip.tokens]))
 		}
 	}
 

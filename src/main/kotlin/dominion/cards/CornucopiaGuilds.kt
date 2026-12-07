@@ -197,9 +197,9 @@ object Footpad : CardDef("Footpad", 5, CardType.ATTACK), Action {
 	}
 
 	override val inGamesUsingThis = listOf(
-		GameRule.Responds { occurrence ->
+		GameRule.GameTrigger { occurrence ->
 			if (occurrence is Occurrence.CardGained && occurrence.gainer == player && game.currentTurn?.phase?.isActionPhase == true) {
-				listOf(Response(null, mandatory = true, ability = Footpad, label = "Footpad") { draw(1) })
+				listOf(Response(null, mandatory = true, ability = Footpad) { draw(1) })
 			} else {
 				emptyList()
 			}
@@ -249,13 +249,12 @@ object Jester : CardDef("Jester", 5, CardType.ATTACK), Action {
 			val discarded = discardFromDeck() ?: return@attack
 			if (discarded.isVictory) {
 				gain(Curse)
-				return@attack
-			}
-			if (game.supply.pileFor(discarded.def) == null) return@attack
-			val who = attacker.choose("$player discarded ${discarded.def}: who gains a copy?", Choice.entries, subject = discarded)
-			when (who) {
-				Choice.THEY_GAIN -> gain(discarded.def)
-				Choice.YOU_GAIN -> attacker.gain(discarded.def)
+			} else if (game.supply.pileFor(discarded.def) != null) {
+				val who = attacker.choose("$player discarded ${discarded.def}: who gains a copy?", Choice.entries, subject = discarded)
+				when (who) {
+					Choice.THEY_GAIN -> gain(discarded.def)
+					Choice.YOU_GAIN -> attacker.gain(discarded.def)
+				}
 			}
 		}
 	}

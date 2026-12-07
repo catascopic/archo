@@ -152,7 +152,7 @@ class Game(
 	private val rules: List<GameRule> = kingdom.flatMap { it.inGamesUsingThis }
 
 	/** The rules that give things other than cards abilities (Embargo's tokens), in kingdom order. */
-	internal val respondingRules: List<GameRule.Responds> get() = rules.filterIsInstance<GameRule.Responds>()
+	internal val gameTriggers: List<GameRule.GameTrigger> get() = rules.filterIsInstance<GameRule.GameTrigger>()
 
 	val supply: Supply = buildSupply(kingdom)
 
@@ -365,7 +365,7 @@ class Game(
 		val added = rules.mapNotNull { rule ->
 			when (rule) {
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
-				is GameRule.Responds, is GameRule.Setup -> null
+				is GameRule.GameTrigger, is GameRule.Setup -> null
 			}
 		}
 		if (added.isEmpty()) return card.types

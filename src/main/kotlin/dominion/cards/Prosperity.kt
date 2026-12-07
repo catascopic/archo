@@ -247,17 +247,18 @@ object Clerk : CardDef("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, 
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
-			if (hand.size < 5) return@attack
-			putOnDeckFromHand()
+			if (hand.size >= 5) putOnDeckFromHand()
 		}
 	}
 
 	/** Each Clerk in hand is its own offer, so several can be played, before or after Durations. */
-	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: CardInstance): Response? {
-		if (occurrence.player != player || card !in hand) return null
-		val inHand = game.track(card)
-		return Response(card, needs = listOf(inHand)) { playNow(inHand) }
-	}
+	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: CardInstance): Response? =
+		if (occurrence.player == player && card in hand) {
+			val inHand = game.track(card)
+			Response(card, needs = listOf(inHand)) { playNow(inHand) }
+		} else {
+			null
+		}
 }
 
 /**
@@ -472,11 +473,13 @@ val PROSPERITY: List<CardDef> = listOf(
 object RoyalSeal : CardDef("Royal Seal", 5), Treasure, Trigger {
 	override val coinValue = 2
 
-	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
-		if (player != occurrence.gainer || card !in inPlay) return null
-		val gained = occurrence.gained
-		return Response(card, needs = listOf(gained)) { putOnDeck(gained) }
-	}
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? =
+		if (occurrence.gainer == player && card in inPlay) {
+			val gained = occurrence.gained
+			Response(card, needs = listOf(gained)) { putOnDeck(gained) }
+		} else {
+			null
+		}
 }
 
 /**
@@ -535,9 +538,10 @@ object Mountebank : CardDef("Mountebank", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
-			if (discard(named(Curse), from = hand, optional = true, suffix = "(or gain a Curse and a Copper)") != null) return@attack
-			gain(Curse)
-			gain(Copper)
+			if (discard(named(Curse), from = hand, optional = true, suffix = "(or gain a Curse and a Copper)") == null) {
+				gain(Curse)
+				gain(Copper)
+			}
 		}
 	}
 }
@@ -570,10 +574,13 @@ object Talisman : CardDef("Talisman", 4), Treasure, Trigger {
 	override val coinValue = 1
 
 	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: CardInstance): Response? {
-		if (occurrence.buyer != player || card !in inPlay) return null
 		val bought = occurrence.bought
-		if (occurrence.cost > 4 || potionsIn(bought.def) > 0 || bought.isVictory) return null // "$4 or less" has no Potion
-		return Response(card, mandatory = true, orderCantMatter = true) { gain(bought.def) }
+		val cheapEnough = occurrence.cost <= 4 && potionsIn(bought.def) == 0 // "$4 or less" has no Potion
+		return if (occurrence.buyer == player && card in inPlay && cheapEnough && !bought.isVictory) {
+			Response(card, mandatory = true, orderCantMatter = true) { gain(bought.def) }
+		} else {
+			null
+		}
 	}
 }
 
@@ -589,10 +596,12 @@ object Goons : CardDef("Goons", 6, CardType.ATTACK), Action, Trigger {
 		attack { discardDownTo(3) }
 	}
 
-	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: CardInstance): Response? {
-		if (occurrence.buyer != player || card !in inPlay) return null
-		return Response(card, mandatory = true, orderCantMatter = true) { plusVp(1) }
-	}
+	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: CardInstance): Response? =
+		if (occurrence.buyer == player && card in inPlay) {
+			Response(card, mandatory = true, orderCantMatter = true) { plusVp(1) }
+		} else {
+			null
+		}
 }
 
 /**
@@ -622,15 +631,17 @@ object TradeRoute : CardDef("Trade Route", 3), Action {
 				if (pile.top?.let { isType(it, CardType.VICTORY) } == true) pile.extensions[tokenOnPile] = true
 			}
 		},
-		GameRule.Responds { occurrence ->
-			if (occurrence !is Occurrence.CardGained || occurrence.gainer != player) return@Responds emptyList()
-			val pile = occurrence.from as? SupplyPile
-			if (pile == null || !pile.extensions[tokenOnPile]) return@Responds emptyList()
-			listOf(Response(null, mandatory = true, ability = tokenOnPile to pile, label = "Trade Route token on ${pile.name}") {
-				pile.extensions[tokenOnPile] = false
-				game.extensions[mat] += 1
-				game.record(GameEvent.TradeRouteTokenMoved(pile.name, game.extensions[mat]))
-			})
+		GameRule.GameTrigger { occurrence ->
+			val pile = (occurrence as? Occurrence.CardGained)?.from as? SupplyPile
+			if (occurrence is Occurrence.CardGained && occurrence.gainer == player && pile != null && pile.extensions[tokenOnPile]) {
+				listOf(Response(null, mandatory = true, ability = tokenOnPile to pile, label = "Trade Route token on ${pile.name}") {
+					pile.extensions[tokenOnPile] = false
+					game.extensions[mat] += 1
+					game.record(GameEvent.TradeRouteTokenMoved(pile.name, game.extensions[mat]))
+				})
+			} else {
+				emptyList()
+			}
 		},
 	)
 }

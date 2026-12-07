@@ -183,7 +183,7 @@ card is gained from that pile, if one's left. That gain's `CardGained` says it w
 (Hoard's "if you bought it", `whenGains(onlyIfBought = true)`); a copy gained on when-buy isn't.
 Cards respond through `Trigger.onCardBought` (Talisman, Goons while in play). Abilities that
 aren't cards' respond too: a `Response` may have no `source`, with a `label` and its own
-`ability` key instead. Embargo's tokens are these, given by the card's `GameRule.Responds`
+`ability` key instead. Embargo's tokens are these, given by the card's `GameRule.GameTrigger`
 ("in games using this"). When a non-card response is among the choices, the player picks by
 name (`choose`) rather than from the cards. A response can also declare `orderCantMatter`, so
 copies of one card (two Goons) resolve without asking.
@@ -350,10 +350,10 @@ The rule for what goes where: a mechanic several cards share, which the rules ta
 general, is an engine field (VP tokens; later Coffers, Villagers, Debt, the Tavern mat); data one
 card owns goes in a bag, printed or not. Mats stay fields for now even when one card owns them
 (Island, Native Village): they're zones, which the game must know to track cards. Embargo's tokens
-act through `GameRule.Responds`, which gives the trigger window responses that aren't any
+act through `GameRule.GameTrigger`, which gives the trigger window responses that aren't any
 card's (see "Buying" under Trigger windows). Trade Route uses all of it: its tokens are pile
 extensions, its shared mat is in the game's bag (the console lists the game's bag under the
-Supply), the token moving is a `GameRule.Responds` on gains (`CardGained.from` says which pile),
+Supply), the token moving is a `GameRule.GameTrigger` on gains (`CardGained.from` says which pile),
 and putting the tokens out is a `GameRule.Setup`, run once before the first hands are dealt.
 Later sets' tokens on piles, and Bane and Obelisk piles (also setup), are the next users.
 
@@ -521,7 +521,7 @@ rounds, by what each part needs from the engine:
    - `spendAnyCoffers` (Butcher): a card's own "spend any number" question, from 0 to all, with
      options made again if the player spends some the usual way meanwhile. Butcher's spent
      Coffers still give +$1 each, as spending always does ("Each spent token gives you +$").
-   - `GameRule.Setup` gives Baker's starting Coffers; `GameRule.Responds` is Footpad's draw on a
+   - `GameRule.Setup` gives Baker's starting Coffers; `GameRule.GameTrigger` is Footpad's draw on a
      gain in an Action phase (`Phase.isActionPhase`: the start of the turn counts).
    Bots: a Butcher spends just enough to gain the best card it wants. Plaza discards no
    Treasure (its discard rule only discards Victory cards and Curses).

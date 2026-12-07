@@ -75,6 +75,7 @@ open class Zone internal constructor(
 	val size: Int get() = cards.size
 
 	fun isEmpty() = cards.isEmpty()
+	fun isNotEmpty() = cards.isNotEmpty()
 
 	operator fun contains(card: CardInstance) = card in cards
 

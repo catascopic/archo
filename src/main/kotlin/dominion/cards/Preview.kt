@@ -85,14 +85,16 @@ object Tunnel : CardDef("Tunnel", 3, CardType.REACTION), Victory, Trigger {
 	override val victoryPointValue = 2
 
 	/** "When you discard this": only this very card, only for whoever discarded it, and not in Clean-up. */
-	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: CardInstance): Response? {
-		if (occurrence.discarded.card != card || occurrence.discarder != player) return null
-		if (game.currentTurn?.phase == Phase.CLEAN_UP) return null // anyone's Clean-up, not just yours
-		return Response(card) {
-			reveal(card)
-			gain(Gold)
+	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: CardInstance): Response? =
+		// Not in anyone's Clean-up, not just yours.
+		if (occurrence.discarded.card == card && occurrence.discarder == player && game.currentTurn?.phase != Phase.CLEAN_UP) {
+			Response(card) {
+				reveal(card)
+				gain(Gold)
+			}
+		} else {
+			null
 		}
-	}
 }
 
 /**
