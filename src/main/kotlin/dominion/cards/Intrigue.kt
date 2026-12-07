@@ -39,7 +39,7 @@ object Bridge : CardDef("Bridge", 4), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(1)
-		thisTurn { changeCosts { _, cost -> cost - 1 } } // `_` names a parameter we don't need
+		thisTurn { reduceCosts(1) }
 	}
 }
 

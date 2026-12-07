@@ -224,7 +224,7 @@ class AttackScope internal constructor(game: Game, victim: PlayerState, val atta
  * ongoing abilities a play sets up, each lasting for the block's [lifetime]. How long is said
  * once, by the block; what each ability does, by the function called inside it. So the two
  * choices combine freely, and card code reads like the card: `untilNextTurn { protectFromAttacks() }`,
- * `thisTurn { changeCosts { … } }`.
+ * `thisTurn { reduceCosts(1) }`.
  *
  * [player] is whoever played the card ("you"), and [game] the game, so the block can say whom
  * an ability is about without reaching outside it.
@@ -244,14 +244,21 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	fun protectFromAttacks() = setUp(AttackProtection)
 
 	/**
-	 * Changes what cards cost (Bridge). [change] gets a card and its cost so far, and returns the
-	 * new cost. [Game.costOf] applies every change, then rounds up to 0. Inside, `this` can
-	 * answer questions about the card, from the game it's in: `card.isAction` (Quarry).
+	 * Cards cost $[amount] less (Bridge: `reduceCosts(1)`), or only those [which] allows (Quarry:
+	 * `reduceCosts(2) { it.isAction }`). Only $ changes, never a Potion. [Game.costOf] applies every
+	 * reduction, then stops at 0. No card raises other cards' costs (Rules § "Cost reduction" lists
+	 * only reductions), so the amount is how much less, and can't be negative.
 	 *
-	 * `CardQueries.(card: CardDef, cost: Int) -> Int` is a function type with a receiver: the
-	 * lambda runs as if it were a member of a [CardQueries], so `isAction` needs no prefix.
+	 * `CardQueries.(card: CardDef) -> Boolean` is a function type with a receiver: [which] runs as
+	 * if it were a member of a [CardQueries], so it can ask `it.isAction` of the game it's in.
+	 * Its default, `{ true }`, is every card.
 	 */
-	fun changeCosts(change: CardQueries.(card: CardDef, cost: Int) -> Int) = setUp(CostChange(change))
+	fun reduceCosts(amount: Int, which: CardQueries.(card: CardDef) -> Boolean = { true }) {
+		require(amount >= 0) { "A cost reduction can't be negative: $amount" }
+		// `which(this, card)`: `this` is the cost change's own receiver, so the function kept here
+		// holds only `amount` and `which`, never this scope.
+		setUp(CostChange { card, cost -> if (which(this, card)) cost - amount else cost })
+	}
 
 	/** You can't buy [card] (Contraband). */
 	fun forbidBuying(card: CardDef) = setUp(BuyBan(card))

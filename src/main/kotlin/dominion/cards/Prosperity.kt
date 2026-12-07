@@ -163,7 +163,7 @@ object Quarry : CardDef("Quarry", 4), Treasure {
 
 	override suspend fun Play.effect() {
 		produceCoins()
-		thisTurn { changeCosts { card, cost -> if (card.isAction) cost - 2 else cost } }
+		thisTurn { reduceCosts(2) { it.isAction } }
 	}
 }
 

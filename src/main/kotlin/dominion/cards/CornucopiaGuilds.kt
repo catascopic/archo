@@ -556,7 +556,7 @@ object HugeTurnip : CardDef("Huge Turnip", 0, CardType.REWARD), Treasure {
 object Renown : CardDef("Renown", 0, CardType.REWARD), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
-		thisTurn { changeCosts { _, cost -> cost - 2 } }
+		thisTurn { reduceCosts(2) }
 	}
 }
 
@@ -682,7 +682,7 @@ object Followers : CardDef("Followers", 0, CardType.ATTACK, CardType.PRIZE), Act
 object Princess : CardDef("Princess", 0, CardType.PRIZE), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
-		thisTurn { changeCosts { _, cost -> cost - 2 } }
+		thisTurn { reduceCosts(2) }
 	}
 }
 

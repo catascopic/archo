@@ -296,7 +296,7 @@ Still needed:
     ends as it resolves.
 
   Card code says the lifetime once, as a block, and the abilities inside it:
-  `untilNextTurn { protectFromAttacks() }` (Lighthouse), `thisTurn { changeCosts { … } }`
+  `untilNextTurn { protectFromAttacks() }` (Lighthouse), `thisTurn { reduceCosts(1) }`
   (Bridge), `untilNextTurn { whenGains(right) { draw(1) } }` (Monkey),
   `whileRemains(gained) { whenGains(…, doneBy = victim) { gain(Curse) } }` (Blockade).
   `atStartOfNextTurn`, `atEndOfBuyPhase` and `takeExtraTurn` set up one triggered ability each.
@@ -407,8 +407,8 @@ when-gain ability happens even after the Mint has been moved), Watchtower, and R
 edition) for the trigger window; Charlatan for types that depend on the game (see "The game
 decides a card's types" above). Then the Treasures that do things when played: Crystal Ball
 (plays an Action in the Buy phase), Tiara (plays a Treasure twice, as a throne-room), Quarry
-(a cost change that asks the card's types: `changeCosts` lambdas get `CardQueries` as their
-receiver), Bank, and the 1st edition's Venture and Loan. Then cards with their own cost or buy
+(a cost reduction that asks the card's types: `reduceCosts(2) { it.isAction }`, whose filter gets
+`CardQueries` as its receiver), Bank, and the 1st edition's Venture and Loan. Then cards with their own cost or buy
 rule: Peddler overrides `CardDef.ownCost`, where `Game.costOf` starts before applying changes,
 and Grand Market overrides `CardDef.mayBuyThis`, which `Game.canBuy` asks and `Turn.buyPhase`
 uses to filter what's offered (so bots never see what they can't buy). The bots play every

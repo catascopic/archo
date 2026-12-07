@@ -607,7 +607,7 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   after a reduction.
 - **Changes that come from where a card is, not from a play** (first-edition Highway while in
   play) aren't in the ability registry, so they need a second source of modifiers. Changes a
-  play sets up can already last any lifetime (`untilNextTurn { changeCosts { … } }`).
+  play sets up can already last any lifetime (`untilNextTurn { reduceCosts(…) }`).
 - **A card whose cost changes after it's gained** (Fisherman, Destrier) still triggers by its
   cost at the time of the gain.
 

@@ -261,10 +261,10 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
 private object Troll : CardDef("Troll", 5, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
-		thisTurn { changeCosts { _, cost -> cost - 1 } }
+		thisTurn { reduceCosts(1) }
 		atStartOfNextTurn {
 			plusBuys(1)
-			thisTurn { changeCosts { _, cost -> cost - 1 } }
+			thisTurn { reduceCosts(1) }
 		}
 	}
 }
