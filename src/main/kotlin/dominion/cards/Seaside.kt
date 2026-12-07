@@ -347,7 +347,7 @@ object SeaWitch : CardDef("Sea Witch", 5, CardType.ATTACK, CardType.DURATION), A
  */
 object Tactician : CardDef("Tactician", 5, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
-		if (hand.isNotEmpty()) {
+		if (!hand.isEmpty()) {
 			discardAll(hand)
 			atStartOfNextTurn {
 				plusCards(5)
@@ -523,7 +523,7 @@ object Navigator : CardDef("Navigator", 4), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		val looking = lookAtFromDeck(5)
-		if (looking.isNotEmpty()) {
+		if (!looking.isEmpty()) {
 			val cards = looking.joinToString { it.def.name }
 			when (choose("You look at $cards", Choice.entries)) {
 				Choice.PUT_BACK -> putBackInAnyOrder(looking)
