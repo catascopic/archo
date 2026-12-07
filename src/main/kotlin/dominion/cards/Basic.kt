@@ -37,3 +37,16 @@ object Curse : CardDef("Curse", 0, CardType.CURSE), Scored {
 }
 
 val BASIC_CARDS: List<CardDef> = listOf(Copper, Silver, Gold, Estate, Duchy, Province, Curse)
+
+// Prosperity's basic cards, in the Supply only in games "with Colonies" (see [Game.usesColonies]).
+
+object Platinum : CardDef("Platinum", 9), Treasure {
+	override val coinValue = 5
+}
+
+object Colony : CardDef("Colony", 11), Victory {
+	override val victoryPointValue = 10
+}
+
+/** The basic cards a game with Colonies adds. */
+val COLONY_CARDS: List<CardDef> = listOf(Platinum, Colony)

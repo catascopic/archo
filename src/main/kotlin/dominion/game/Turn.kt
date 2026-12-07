@@ -237,24 +237,14 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 			val choice = you.chooseCard("Buy a card (you have \$$coins)", available, Purpose.BUY, optional = true) {
 				game.costOf(it.def) <= coins && game.canBuy(player, it.def)
 			} ?: break
+			val cost = game.costOf(choice.def)
 			state.buys -= 1
-			state.coins -= game.costOf(choice.def)
+			state.coins -= cost
 			game.record(GameEvent.Bought(player.id, choice.def))
-			whenBuying(choice)
-			you.gain(choice.def)
+			game.respondTo(Occurrence.CardBought(player, choice, game.zoneOf(choice) as SupplyPile, cost))
+			you.gainBought(choice.def)
 		}
 		game.respondTo(Occurrence.BuyPhaseEnded(player))
-	}
-
-	/**
-	 * When-buy abilities, which happen after a card is bought and before it's gained. The only
-	 * ones so far are the kingdom's [GameRule.WhenBuying] rules (Embargo's tokens), in kingdom
-	 * order. A when-buy occurrence with a window will be needed when cards have when-buy
-	 * abilities (Haggler, Hoard) and the player orders them with the tokens'.
-	 */
-	private suspend fun whenBuying(bought: CardInstance) {
-		val pile = game.zoneOf(bought) as? SupplyPile ?: return
-		for (rule in game.whenBuyingRules) with(rule) { you.whenBuying(bought, pile) }
 	}
 
 	/**

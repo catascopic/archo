@@ -2,12 +2,12 @@ package dominion.card
 
 import dominion.game.CardInstance
 import dominion.game.CardQueries
+import dominion.game.Game
 import dominion.game.Occurrence
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Response
 import dominion.game.ScoringScope
-import dominion.game.SupplyPile
 import dominion.game.Tracked
 
 /** Dominion's card types, in the order they're printed on a card ("Action–Attack"). */
@@ -103,12 +103,21 @@ sealed interface GameRule {
 	data class AlsoTreasure(val card: CardDef, val coins: Int) : GameRule
 
 	/**
-	 * Whenever anyone buys a card, after paying and before gaining it, [effect] happens for the
-	 * buyer, given the card and its pile (Embargo's tokens: a Curse each). A stand-in until
-	 * buying is an occurrence the trigger window handles.
+	 * What the card's "Setup:" says, done once as the game is set up, before anyone's first hand
+	 * is dealt (Trade Route: a token on each Victory pile). Inside, `this` is the game.
 	 */
-	class WhenBuying(val effect: suspend PlayerScope.(bought: CardInstance, pile: SupplyPile) -> Unit) : GameRule {
-		suspend fun PlayerScope.whenBuying(bought: CardInstance, pile: SupplyPile) = effect(bought, pile)
+	class Setup(private val setUp: Game.() -> Unit) : GameRule {
+		internal fun Game.runSetup() = setUp()
+	}
+
+	/**
+	 * Abilities of things that aren't cards, which the card puts into the game (Embargo's
+	 * tokens): for each occurrence, [responses] gives the ones the scope's player could resolve,
+	 * as a [Trigger]'s methods do for a card. Each needs its own [Response.ability] key, the same
+	 * every time it's asked, and a [Response.label].
+	 */
+	class Responds(private val responses: PlayerScope.(occurrence: Occurrence) -> List<Response>) : GameRule {
+		fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> = responses(occurrence)
 	}
 }
 
@@ -183,6 +192,9 @@ interface Victory : Scored
 interface Trigger {
 	/** Another player (or this one) has just played an Attack, which hasn't done anything yet. */
 	fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: CardInstance): Response? = null
+
+	/** Someone has just bought a card, and hasn't gained it yet (Talisman, Goons: while this is in play). */
+	fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: CardInstance): Response? = null
 
 	/** Someone has just gained a card, which is where it was gained to. */
 	fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? = null

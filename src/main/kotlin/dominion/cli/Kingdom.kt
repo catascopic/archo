@@ -88,3 +88,15 @@ fun parseExpansions(text: String, expansions: Map<String, List<CardDef>>): List<
 	}
 	return names.distinct().flatMap { expansions.getValue(it) }.distinct()
 }
+
+/**
+ * Whether a game with [kingdom] is played with Colonies (Platinum and Colony), as the setup rules
+ * say: at random, in proportion to the kingdom's cards from [expansion] (Prosperity, its 1st
+ * edition included). One kingdom card is picked at random, and Colonies are used if it's from
+ * Prosperity. With no Prosperity cards there's no chance, and [random] isn't touched, so seeds
+ * for such kingdoms replay as before.
+ */
+fun decideColonies(kingdom: List<CardDef>, expansion: Collection<CardDef>, random: Random): Boolean {
+	if (kingdom.none { it in expansion }) return false
+	return kingdom[random.nextInt(kingdom.size)] in expansion
+}

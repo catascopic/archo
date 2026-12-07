@@ -235,15 +235,17 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	 * [onlyIf] says what sets it off, checked as the card is gained: once set off, it resolves
 	 * even if that stops being true. Set [movesGainedCard] if [effect] moves the gained card
 	 * (Sailor plays it): then once something else has moved it first, there's nothing left to
-	 * do, and the player isn't asked.
+	 * do, and the player isn't asked. Set [onlyIfBought] for "if you bought it" (Hoard): only the
+	 * gain that buying a card leads to sets it off.
 	 */
 	fun whenGains(
 		gainer: PlayerState,
 		onlyIf: PlayerScope.(gained: Tracked) -> Boolean = { true },
 		doneBy: PlayerState = player,
 		movesGainedCard: Boolean = false,
+		onlyIfBought: Boolean = false,
 		effect: suspend TriggerScope.(gained: Tracked) -> Unit,
-	) = setUp(WhenGains(gainer, onlyIf, doneBy, movesGainedCard, effect))
+	) = setUp(WhenGains(gainer, onlyIf, doneBy, movesGainedCard, onlyIfBought, effect))
 
 	/**
 	 * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] (Corsair: trash it;

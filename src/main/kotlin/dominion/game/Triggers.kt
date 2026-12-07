@@ -4,8 +4,7 @@ import dominion.card.Trigger
 
 /**
  * Something that happened that players may (or must) respond to: an Attack being played, a card
- * having been played, gained, trashed or discarded, a turn starting or ending. "When you buy"
- * will join them.
+ * having been played, bought, gained, trashed or discarded, a turn starting or ending.
  *
  * Gaining, trashing and discarding each have one route ([PlayerScope.gain], [PlayerScope.trash],
  * [PlayerScope.discard] and their batch forms), which moves the cards and then raises these.
@@ -34,11 +33,28 @@ sealed interface Occurrence {
 	}
 
 	/**
+	 * [buyer] just bought [bought], paying [cost] for it, and hasn't gained it yet: it's still on
+	 * top of [pile]. When-buy abilities happen now (Talisman, Goons, Embargo tokens). Then the
+	 * buyer gains a card from [pile], if there's one left with the same name: an ability that
+	 * gained one first (Talisman's copy) may have taken the last.
+	 *
+	 * [cost] is what it cost when bought, which is what "when you buy a card costing up to $4"
+	 * asks, even if its cost changes before the ability resolves.
+	 */
+	class CardBought(val buyer: PlayerState, val bought: CardInstance, val pile: SupplyPile, val cost: Int) : Occurrence {
+		override val firstPlayer: PlayerState get() = buyer
+		override val subjects: List<CardInstance> get() = listOf(bought)
+	}
+
+	/**
 	 * [gainer] just gained [gained], which is where it was gained to. On anyone's turn: the
 	 * gainer's own abilities (Watchtower, Royal Seal, Border Village), and other players' that
-	 * watch them (Monkey, Pirate).
+	 * watch them (Monkey, Pirate). [from] is where it was gained from: a Supply pile (Trade
+	 * Route's tokens move from it), or the trash (Lurker). [bought]: this is the gain that buying
+	 * it led to, for "when you gain a card, if you bought it" (Hoard). A copy gained on when-buy
+	 * (Talisman) wasn't.
 	 */
-	class CardGained(val gainer: PlayerState, val gained: Tracked) : Occurrence {
+	class CardGained(val gainer: PlayerState, val gained: Tracked, val from: Zone, val bought: Boolean = false) : Occurrence {
 		override val firstPlayer: PlayerState get() = gainer
 		override val subjects: List<CardInstance> get() = listOf(gained.card)
 	}
@@ -92,10 +108,11 @@ sealed interface Occurrence {
 /**
  * One thing a player could do about an occurrence. [source] is the card it comes from, and what
  * the player picks to choose it: a Reaction in hand, a card in play, or the card the occurrence
- * is about.
+ * is about. Or null, for an ability that isn't a card's (an Embargo token): then [label] says
+ * what it is, and [ability] must be given.
  */
 class Response(
-	val source: CardInstance,
+	val source: CardInstance?,
 	/**
 	 * Must resolve before the window closes ("when you gain this, gain a card": Border Village).
 	 * Optional responses ("you may reveal": Moat) can be declined.
@@ -121,11 +138,25 @@ class Response(
 	 * has several abilities that each trigger (Throne Room + Monkey: two [Ability]s, each drawing
 	 * a card).
 	 */
-	internal val ability: Any = source,
+	internal val ability: Any = source ?: error("A response that isn't a card's needs an ability key"),
+	/** How the player sees what this comes from, for one that isn't a card's: "Embargo token on Estate". */
+	val label: String? = null,
+	/**
+	 * Resolving this before or after a copy's (from another copy of its card) makes no
+	 * difference, so the player isn't asked to order them (two Goons: +1 VP each).
+	 */
+	orderCantMatter: Boolean = false,
 	val resolve: suspend () -> Unit,
 ) {
-	/** Whether resolving this before or after a copy's makes no difference. See [Ability.orderCantMatter]. */
-	internal val orderCantMatter: Boolean get() = (ability as? Ability)?.orderCantMatter ?: false
+	init {
+		require(source != null || label != null) { "A response that isn't a card's needs a label" }
+	}
+
+	/** What the player picks to choose this: its card's name, or its [label]. */
+	internal val shownAs: String get() = label ?: source!!.def.name
+
+	/** Whether resolving this before or after a copy's makes no difference: declared, or see [Ability.orderCantMatter]. */
+	internal val orderCantMatter: Boolean = orderCantMatter || (ability as? Ability)?.orderCantMatter ?: false
 
 	/**
 	 * Whether resolving this could still do anything: everything it [needs] is where it was, and
@@ -205,8 +236,8 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 			// the first Silver, two Treasuries). Two Outposts are different: which goes first
 			// decides which card stays in play, so the player picks.
 			responses.all { it.mandatory } && (
-				responses.distinctBy { it.source }.size == 1 ||
-					responses.all { it.orderCantMatter } && responses.distinctBy { it.source.def }.size == 1
+				responses.distinctBy { it.source ?: it.shownAs }.size == 1 ||
+					responses.all { it.orderCantMatter } && responses.distinctBy { it.source?.def ?: it.shownAs }.size == 1
 				) -> offers[0]
 			else -> scope.chooseResponse(occurrences, offers)
 		}
@@ -260,6 +291,7 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
 				is Occurrence.AttackPlayed -> onAttackPlayed(occurrence, card)
 				// No card in hand or play reacts to plays yet (Royal Carriage, Citadel will).
 				is Occurrence.CardPlayed -> null
+				is Occurrence.CardBought -> onCardBought(occurrence, card)
 				is Occurrence.CardGained -> onCardGained(occurrence, card)
 				is Occurrence.CardTrashed -> onCardTrashed(occurrence, card)
 				is Occurrence.CardDiscarded -> onCardDiscarded(occurrence, card)
@@ -274,7 +306,9 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
 	// to resolve. Each must resolve, once per occurrence. (Two from one card, Throne Room +
 	// Caravan, are two responses with the same source.)
 	val fromAbilities = game.abilities.inEffect(game).mapNotNull { it.responseTo(occurrence, player, game) }
-	return fromCards + fromAbilities
+	// Abilities the kingdom's cards give things that aren't cards (Embargo tokens).
+	val fromRules = game.respondingRules.flatMap { with(it) { responsesTo(occurrence) } }
+	return fromCards + fromAbilities + fromRules
 }
 
 /**
@@ -288,6 +322,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 	val prompt = when (occurrence) {
 		is Occurrence.AttackPlayed -> "${occurrence.attack.player} played ${occurrence.attack.card.def}. Reveal a Reaction?"
 		is Occurrence.CardPlayed -> "You played ${occurrence.play.card.def}. Choose which ability resolves next"
+		is Occurrence.CardBought -> "${who(occurrence.buyer)} bought ${occurrence.bought.def}. $next"
 		// Someone else's gain can set off your abilities too (Monkey), and so can their trashing
 		// one of your cards (Swindler).
 		is Occurrence.CardGained -> "${who(occurrence.gainer)} gained ${occurrence.gained.card.def}. $next"
@@ -302,6 +337,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		when (it) {
 			is Occurrence.AttackPlayed -> it.attack.card
 			is Occurrence.CardPlayed -> it.play.card
+			is Occurrence.CardBought -> it.bought
 			is Occurrence.CardGained -> it.gained.card
 			is Occurrence.CardTrashed -> it.trashed.card
 			is Occurrence.CardDiscarded -> it.discarded.card
@@ -309,7 +345,14 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		}
 	}
 	val sources = offers.map { it.response.source }.distinct()
-	val card = chooseCard(prompt, sources, Purpose.REACT, optional = !mustChoose, subject = subject)
+	if (sources.any { it == null }) {
+		// Something that isn't a card is among them (an Embargo token), so they're named rather
+		// than picked from the cards. One option for each distinct thing, with "None" if allowed.
+		val options: List<Offer?> = offers.distinctBy { it.response.source ?: it.response.shownAs } +
+			if (mustChoose) emptyList() else listOf(null)
+		return choose(prompt, options, subject) { it?.response?.shownAs ?: "None" }
+	}
+	val card = chooseCard(prompt, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject)
 		?: return null
 	return offers.first { it.response.source == card }
 }

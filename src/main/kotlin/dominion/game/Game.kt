@@ -6,11 +6,14 @@ import dominion.card.GameRule
 import dominion.card.Playable
 import dominion.card.Treasure
 import dominion.cards.BASIC_CARDS
+import dominion.cards.COLONY_CARDS
+import dominion.cards.Colony
 import dominion.cards.Copper
 import dominion.cards.Curse
 import dominion.cards.Duchy
 import dominion.cards.Estate
 import dominion.cards.Gold
+import dominion.cards.Platinum
 import dominion.cards.Province
 import dominion.cards.Silver
 import kotlin.random.Random
@@ -109,11 +112,16 @@ class Game(
 	kingdom: List<CardDef>,
 	private val random: Random = Random.Default,
 	startingDeck: List<CardDef> = List(7) { Copper } + List(3) { Estate },
+	/**
+	 * Whether this game is "with Colonies": Platinum and Colony piles in the Supply, and the game
+	 * also ends when the Colonies run out. Setup decides it ([dominion.cli.decideColonies]).
+	 */
+	val usesColonies: Boolean = false,
 ) {
 	init {
 		require(seats.size in 2..6) { "Dominion is for 2 to 6 players" }
 		require(kingdom.toSet().size == kingdom.size) { "Duplicate kingdom cards: $kingdom" }
-		require(kingdom.none { it in BASIC_CARDS }) { "Basic cards are always in the Supply" }
+		require(kingdom.none { it in BASIC_CARDS || it in COLONY_CARDS }) { "Basic cards are added to the Supply, not chosen" }
 	}
 
 	val players: List<PlayerState> = seats.mapIndexed { i, seat -> PlayerState(PlayerId(i), seat.name, seat.decider) }
@@ -135,8 +143,8 @@ class Game(
 	/** What the kingdom's cards change for the whole game ("In games using this": Charlatan). */
 	private val rules: List<GameRule> = kingdom.flatMap { it.inGamesUsingThis }
 
-	/** The when-buy rules the kingdom's cards add (Embargo's tokens), in kingdom order. */
-	internal val whenBuyingRules: List<GameRule.WhenBuying> get() = rules.filterIsInstance<GameRule.WhenBuying>()
+	/** The rules that give things other than cards abilities (Embargo's tokens), in kingdom order. */
+	internal val respondingRules: List<GameRule.Responds> get() = rules.filterIsInstance<GameRule.Responds>()
 
 	val supply: Supply = buildSupply(kingdom)
 
@@ -158,6 +166,7 @@ class Game(
 	internal val currentTurnNumber: Int? get() = current?.number
 
 	init {
+		for (rule in rules) if (rule is GameRule.Setup) with(rule) { runSetup() }
 		for (player in players) {
 			startingDeck.forEach { createCard(it, player.deck) }
 			shuffleDeck(player)
@@ -182,9 +191,11 @@ class Game(
 	/** How many empty Supply piles end the game: 3, or 4 with 5 or more players. */
 	val emptyPilesToEnd: Int get() = if (players.size <= 4) 3 else 4
 
-	/** The game ends when the Provinces run out, or [emptyPilesToEnd] Supply piles do. */
+	/** The game ends when the Provinces run out, or the Colonies in a game with them, or [emptyPilesToEnd] Supply piles do. */
 	val isOver: Boolean
-		get() = supply.pileNamed(Province.name)!!.isEmpty() || supply.emptyPileCount >= emptyPilesToEnd
+		get() = supply.pileNamed(Province.name)!!.isEmpty() ||
+			supply.pileNamed(Colony.name)?.isEmpty() == true ||
+			supply.emptyPileCount >= emptyPilesToEnd
 
 	/**
 	 * Every turn so far, in order, extra turns included, kept with what happened in it (who
@@ -313,7 +324,7 @@ class Game(
 		val added = rules.mapNotNull { rule ->
 			when (rule) {
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
-				is GameRule.WhenBuying -> null
+				is GameRule.Responds, is GameRule.Setup -> null
 			}
 		}
 		if (added.isEmpty()) return card.types
@@ -547,15 +558,17 @@ class Game(
 			5 -> 15
 			else -> 18
 		}
-		val sizes = linkedMapOf(
+		val sizes = linkedMapOf<CardDef, Int>(
 			Copper to 60 - 7 * playerCount,
 			Silver to 40,
 			Gold to 30,
-			Estate to victoryPileSize,
-			Duchy to victoryPileSize,
-			Province to provincePileSize,
-			Curse to 10 * (playerCount - 1),
 		)
+		if (usesColonies) sizes[Platinum] = 12
+		sizes[Estate] = victoryPileSize
+		sizes[Duchy] = victoryPileSize
+		sizes[Province] = provincePileSize
+		if (usesColonies) sizes[Colony] = if (playerCount == 2) 8 else 12
+		sizes[Curse] = 10 * (playerCount - 1)
 		for (def in kingdom.sortedWith(compareBy({ it.printedCost }, { it.name }))) {
 			sizes[def] = if (isType(def, CardType.VICTORY)) victoryPileSize else 10
 		}

@@ -52,8 +52,9 @@ class KingdomTest {
 	}
 
 	@Test
-	fun `Prosperity and Preview are only named, never in the default pool`() {
-		assertTrue((PROSPERITY + PREVIEW).none { it in CURRENT_KINGDOM_CARDS })
+	fun `Preview cards are only named, never in the default pool, but Prosperity's are`() {
+		assertTrue(PREVIEW.none { it in CURRENT_KINGDOM_CARDS })
+		assertTrue(PROSPERITY.all { it in CURRENT_KINGDOM_CARDS })
 	}
 
 	@Test

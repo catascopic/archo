@@ -473,7 +473,14 @@ object Embargo : CardDef("Embargo", 2), Action {
 	}
 
 	override val inGamesUsingThis = listOf(
-		GameRule.WhenBuying { _, pile -> repeat(pile.extensions[tokens]) { gain(Curse) } },
+		// Each token on the bought card's pile is its own when-buy ability for the buyer.
+		GameRule.Responds { occurrence ->
+			if (occurrence !is Occurrence.CardBought || occurrence.buyer != player) return@Responds emptyList()
+			val pile = occurrence.pile
+			List(pile.extensions[tokens]) { i ->
+				Response(null, mandatory = true, ability = Triple(tokens, pile, i), label = "Embargo token on ${pile.name}") { gain(Curse) }
+			}
+		},
 	)
 }
 

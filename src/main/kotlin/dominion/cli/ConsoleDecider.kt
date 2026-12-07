@@ -4,6 +4,8 @@ import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.BASIC_CARDS
+import dominion.cards.COLONY_CARDS
+import dominion.cards.Colony
 import dominion.cards.Province
 import dominion.game.Bonus
 import dominion.game.CardChoice
@@ -129,7 +131,7 @@ class ConsoleDecider(
 	 */
 	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): CardDef {
 		catchUp(game, player)
-		val known = (choice.suggestions + ALL_KINGDOM_CARDS + BASIC_CARDS).distinct()
+		val known = (choice.suggestions + ALL_KINGDOM_CARDS + BASIC_CARDS + COLONY_CARDS).distinct()
 		return ask(game, player, render = {
 			line()
 			line("${choice.prompt} (type any card's name; 'supply' shows the Supply)")
@@ -298,10 +300,11 @@ class ConsoleDecider(
 		}
 	}
 
-	/** "Provinces left: 5 | Empty piles: 1/3": the two ways the game can end. */
+	/** "Provinces left: 5 | Colonies left: 7 | Empty piles: 1/3": the ways the game can end. */
 	private fun endOfGameStatus(game: Game): String {
 		val provinces = game.supply.pileNamed(Province.name)?.size ?: 0
-		return "Provinces left: $provinces | Empty piles: ${game.supply.emptyPileCount}/${game.emptyPilesToEnd}"
+		val colonies = game.supply.pileNamed(Colony.name)?.let { " | Colonies left: ${it.size}" } ?: ""
+		return "Provinces left: $provinces$colonies | Empty piles: ${game.supply.emptyPileCount}/${game.emptyPilesToEnd}"
 	}
 
 	private fun showFullStatus(game: Game, player: PlayerState) {
@@ -334,6 +337,7 @@ class ConsoleDecider(
 			val tokens = if (shown.isEmpty()) "" else "  (${shown.joinToString()})"
 			line((if (top == null) "  ${pile.name.padEnd(13)} (empty)" else "  ${pile.name.padEnd(13)} \$${game.costOf(top.def)}  ${pile.size} left") + tokens)
 		}
+		for (text in game.extensions.shown()) line("  $text") // shared mats (Trade Route)
 	}
 
 	private fun showCards(game: Game) {

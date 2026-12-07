@@ -46,18 +46,29 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	// `@OptIn` is this function's consent to call Game's fenced-off gain; see [BypassesTriggers].
 	@OptIn(BypassesTriggers::class)
-	suspend fun gain(card: CardDef, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? =
-		afterGaining(game.gain(player, card, dest, placement))
+	suspend fun gain(card: CardDef, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? {
+		val from = game.supply.pileFor(card) ?: return null
+		return afterGaining(game.gain(player, card, dest, placement), from)
+	}
 
 	/** Gains this particular card from wherever it is (the trash, for Lurker). See the other [gain]. */
 	@OptIn(BypassesTriggers::class)
-	suspend fun gain(card: CardInstance, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? =
-		afterGaining(game.gain(player, card, dest, placement))
+	suspend fun gain(card: CardInstance, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? {
+		val from = game.zoneOf(card) ?: return null
+		return afterGaining(game.gain(player, card, dest, placement), from)
+	}
 
-	private suspend fun afterGaining(gained: CardInstance?): Tracked? {
+	/** Gains a [card] because it was just bought: a gain like any other, except that it counts as bought (Hoard). */
+	@OptIn(BypassesTriggers::class)
+	internal suspend fun gainBought(card: CardDef): Tracked? {
+		val from = game.supply.pileFor(card) ?: return null
+		return afterGaining(game.gain(player, card), from, bought = true)
+	}
+
+	private suspend fun afterGaining(gained: CardInstance?, from: Zone, bought: Boolean = false): Tracked? {
 		val tracked = game.track(gained ?: return null)
 		game.currentTurn?.state?.recordGain(player, tracked.card)
-		game.respondTo(Occurrence.CardGained(player, tracked))
+		game.respondTo(Occurrence.CardGained(player, tracked, from, bought))
 		return tracked
 	}
 
@@ -371,11 +382,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
-	 * The gain that follows trashing [trashed] (Remodel, Upgrade, Mine), as [thenGain] describes
-	 * it: the same value the player was shown when choosing what to trash, so the two can't differ.
+	 * The gain that follows trashing [trashed] (Remodel, Upgrade, Mine), or giving it up another way
+	 * (Anvil's discard), as [thenGain] describes it: the same value the player was shown when
+	 * choosing the card, so the two can't differ.
 	 */
 	suspend fun gainCardFor(trashed: CardInstance, thenGain: ThenGain, dest: Zone = discardPile): Tracked? {
-		val limit = costOf(trashed.def) + thenGain.costChange
+		val limit = thenGain.limitFor(trashed.def, ::costOf)
 		val what = thenGain.description ?: "a card"
 		return gainCard("Gain $what${toWhere(dest)} ${thenGain.relation.describe(limit)}", dest) {
 			thenGain.allows(trashed.def, it, ::costOf)

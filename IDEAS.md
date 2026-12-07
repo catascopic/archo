@@ -109,11 +109,16 @@ opens for all of them (`respondTo(List<Occurrence>)`), with one occurrence per c
 ability that each card sets off ("when you trash a card": Priest) resolves once per card, and
 the player orders all the abilities together. Gains are never batched: each has its own window.
 
-Not yet an occurrence: when-buy. Buying calls `Turn.whenBuying` between the purchase and the
-gain, which runs the kingdom's `GameRule.WhenBuying` rules: so far only Embargo's, which gives a
-Curse per token on the bought card's pile. When a card with a when-buy ability arrives (Haggler,
-Hoard), that becomes an `Occurrence`, and the tokens become responses; `Response.source` is a
-card today, so a token will need some other way to be shown and picked.
+**Buying.** After paying and before gaining, buying opens a window for
+`Occurrence.CardBought`, which carries the cost paid (Talisman asks it) and the pile; then the
+card is gained from that pile, if one's left. That gain's `CardGained` says it was `bought`
+(Hoard's "if you bought it", `whenGains(onlyIfBought = true)`); a copy gained on when-buy isn't.
+Cards respond through `Trigger.onCardBought` (Talisman, Goons while in play). Abilities that
+aren't cards' respond too: a `Response` may have no `source`, with a `label` and its own
+`ability` key instead. Embargo's tokens are these, given by the card's `GameRule.Responds`
+("in games using this"). When a non-card response is among the choices, the player picks by
+name (`choose`) rather than from the cards. A response can also declare `orderCantMatter`, so
+copies of one card (two Goons) resolve without asking.
 
 Any card with an ability that responds implements `Trigger` (card/CardDef.kt), which has one
 method per kind of occurrence (`onAttackPlayed`, `onCardGained`), each returning `null` by
@@ -273,10 +278,13 @@ needs no code for each card. Data players don't see leaves `show` out.
 The rule for what goes where: a mechanic several cards share, which the rules talk about in
 general, is an engine field (VP tokens; later Coffers, Villagers, Debt, the Tavern mat); data one
 card owns goes in a bag, printed or not. Mats stay fields for now even when one card owns them
-(Island, Native Village): they're zones, which the game must know to track cards. Embargo still
-needs the engine to call it at the right moment, which `GameRule.WhenBuying` does until buying is
-an occurrence. Trade Route, and later sets' tokens on piles, Bane and Obelisk piles, are the
-next users.
+(Island, Native Village): they're zones, which the game must know to track cards. Embargo's tokens
+act through `GameRule.Responds`, which gives the trigger window responses that aren't any
+card's (see "Buying" under Trigger windows). Trade Route uses all of it: its tokens are pile
+extensions, its shared mat is in the game's bag (the console lists the game's bag under the
+Supply), the token moving is a `GameRule.Responds` on gains (`CardGained.from` says which pile),
+and putting the tokens out is a `GameRule.Setup`, run once before the first hands are dealt.
+Later sets' tokens on piles, and Bane and Obelisk piles (also setup), are the next users.
 
 ## Prosperity
 
@@ -310,19 +318,36 @@ Contraband's ban is a this-turn `BuyBan` modifier (`OngoingScope.forbidBuying`) 
 `Game.canBuy` reads alongside `mayBuyThis`. Wishing Well now names through the same question,
 and the bot guesses the card it has most of in its deck rather than always Gold. The bots buy
 Contraband and War Chest a little above Silver.
+Then buying as an occurrence (see "Buying" under Trigger windows), for Hoard (2022) and the 1st
+edition's Talisman and Goons, with Embargo's tokens moved onto it. The bots buy Talisman a little
+above Silver; they never buy Goons or Hoard, since at $6 Gold comes first.
+Then the 1st edition's Trade Route, with a card's "Setup:" as a `GameRule.Setup`.
 
-Prosperity stays out of random kingdoms (`CURRENT_KINGDOM_CARDS`) until it's done, since its
-kingdoms may need Platinum and Colony. What the rest needs, hardest first:
+Then Platinum and Colony, and with them Prosperity joined random kingdoms
+(`CURRENT_KINGDOM_CARDS`). `Game` takes `usesColonies` and adds the two piles to the Supply
+(Platinum after Gold, Colony after Province); `isOver` checks the Colony pile too. The console
+decides by the rules' suggestion, one kingdom card picked at random (`decideColonies`), and
+touches the random numbers only when there's a Prosperity card to decide about, so other
+kingdoms play as they did for a seed. `--colonies` and `--no-colonies` set it by hand. Bots put
+Colony first and Platinum above Gold; while more than a few Colonies are left an early Province
+waits behind Gold, and Duchy and Estate wait until the Colonies (or Provinces, without them) run
+low (`nearEnd`).
 
-- **When-buy as an occurrence.** Already planned above (Trigger windows). Prosperity's 1st
-  edition has Talisman and Goons (while in play, when you buy; Goons gives VP with `plusVp`), and Hoard: 1st edition is
-  when-buy while in play; 2022 is a this-turn ability on gaining a Victory card *you bought*,
-  so `Occurrence.CardGained` needs to say whether the gain came from a buy.
-- **Platinum and Colony.** Setup: whether to use them is random, in proportion to the Prosperity
-  cards in the kingdom (one way: whether one kingdom card picked at random is from Prosperity);
-  12 Platinum, and 12 Colonies (8 with two players). Ending: `Game.isOver` checks
-  only the Province pile, so it needs the Colony pile too. Bots: Colony and Platinum at the top
-  of both buy rules, and Province valued lower while Colonies are left.
-- **Trade Route (1st edition).** A token on each Victory pile, moving to a shared mat when a card
-  is first gained from it: a pile extension, as Embargo's tokens are, plus the shared mat in the
-  game's bag.
+Then the bots learned the Prosperity cards they had been leaving alone (the notes above say what
+they did before):
+- The first copy of a strong Action (printed $6 or more: Grand Market, Goons, King's Court,
+  Forge, Expand) beats Gold, and Bank at $7, if the deck has room for it; the first Hoard beats
+  Gold too. Investment, Collection and Anvil rank a little above Silver. Big Money's list gains
+  Mountebank, Goons and Rabble.
+- Anvil's discard carries a `ThenGain` like a remodeler's trash, with a `fixedLimit` of $4 since
+  its limit doesn't depend on the card discarded. The bot discards a Treasure making at most $1
+  (a Copper) when the gain is worth having.
+- Coppers stay in hand when the rest of the Treasures can buy a Grand Market the bot wants more
+  than anything the Coppers would buy. That's the narrow version of choosing the buy before
+  playing Treasures (see "playing around Corsair").
+- Cards that must trash from the hand (Bishop, Trade Route, Investment) are played only with junk
+  in hand, or for Investment to cash in. Playing them every time ate the bots' money: with
+  Bishop and Investment both, decks shrank to three cards that never bought a Province, and the
+  game ran to the turn limit on VP tokens.
+- A bug found along the way: with one Treasure left in hand the bot took the choice for Tiara's
+  "choose one" and played it whatever its rules said.

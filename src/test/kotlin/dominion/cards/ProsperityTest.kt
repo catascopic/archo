@@ -302,8 +302,9 @@ class ProsperityBotGameTest {
 		for (seed in 1..10) {
 			// Half the kingdom from Prosperity, taking turns through the list so every card comes up.
 			val ours = List(5) { prosperity[(seed * 5 + it) % prosperity.size] }.distinct()
-			val kingdom = ours + CURRENT_KINGDOM_CARDS.shuffled(Random(seed)).take(10 - ours.size)
-			val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom, Random(seed))
+			val kingdom = ours + (CURRENT_KINGDOM_CARDS - ours.toSet()).shuffled(Random(seed)).take(10 - ours.size)
+			// Half the games with Platinum and Colony.
+			val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom, Random(seed), usesColonies = seed % 2 == 0)
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 			cursesPlayed += game.events.count { it is GameEvent.Played && it.card.def == Curse }

@@ -112,6 +112,8 @@ enum class CostRelation {
 /**
  * The gain of a "remodel" card: trash a card, then gain one whose cost is the trashed card's
  * plus [costChange] (which can be negative), compared by [relation]. Remodel is `ThenGain(+2)`.
+ * A few cards give up a card for a gain with a limit of its own instead, whatever the card given
+ * up costs: Anvil discards a Treasure to gain a card costing up to $4, `ThenGain(fixedLimit = 4)`.
  *
  * The cost part is data, because the rules work it out the same way for every remodeler (and it
  * will be the one place to change when costs get Potions and Debt). Anything else the gained card
@@ -120,14 +122,18 @@ enum class CostRelation {
  * ("a Treasure"), since a lambda can't describe itself.
  */
 data class ThenGain(
-	val costChange: Int,
+	val costChange: Int = 0,
 	val relation: CostRelation = CostRelation.UP_TO,
 	val description: String? = null,
+	val fixedLimit: Int? = null,
 	val condition: (trashed: CardDef, candidate: CardDef) -> Boolean = { _, _ -> true },
 ) {
+	/** The cost the gain is compared to, for giving up [given]. */
+	fun limitFor(given: CardDef, costOf: (CardDef) -> Int): Int = fixedLimit ?: (costOf(given) + costChange)
+
 	/** Whether trashing [trashed] would allow gaining [candidate], with costs as [costOf] gives them now. */
 	fun allows(trashed: CardDef, candidate: CardDef, costOf: (CardDef) -> Int): Boolean =
-		relation.allows(costOf(candidate), costOf(trashed) + costChange) && condition(trashed, candidate)
+		relation.allows(costOf(candidate), limitFor(trashed, costOf)) && condition(trashed, candidate)
 }
 
 /**

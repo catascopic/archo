@@ -2,11 +2,14 @@ package dominion.bots
 
 import dominion.card.CardDef
 import dominion.card.CardType
+import dominion.cards.Anvil
 import dominion.cards.Bandit
 import dominion.cards.Bank
 import dominion.cards.Bridge
 import dominion.cards.Chapel
+import dominion.cards.Colony
 import dominion.cards.Copper
+import dominion.cards.Collection
 import dominion.cards.Contraband
 import dominion.cards.Corsair
 import dominion.cards.CouncilRoom
@@ -17,7 +20,10 @@ import dominion.cards.Curse
 import dominion.cards.Cutpurse
 import dominion.cards.Duchy
 import dominion.cards.Estate
+import dominion.cards.Goons
 import dominion.cards.Gold
+import dominion.cards.Hoard
+import dominion.cards.Investment
 import dominion.cards.Laboratory
 import dominion.cards.Library
 import dominion.cards.Lookout
@@ -26,14 +32,18 @@ import dominion.cards.MerchantShip
 import dominion.cards.Militia
 import dominion.cards.Mine
 import dominion.cards.Mint
+import dominion.cards.Mountebank
 import dominion.cards.Outpost
 import dominion.cards.Pirate
+import dominion.cards.Platinum
 import dominion.cards.Province
+import dominion.cards.Rabble
 import dominion.cards.TreasureMap
 import dominion.cards.RoyalSeal
 import dominion.cards.SeaWitch
 import dominion.cards.Silver
 import dominion.cards.Smithy
+import dominion.cards.Talisman
 import dominion.cards.Tiara
 import dominion.cards.Torturer
 import dominion.cards.Venture
@@ -54,6 +64,21 @@ interface BuyRules {
 }
 
 internal fun provincesLeft(game: Game) = game.supply.pileNamed(Province.name)?.size ?: 0
+
+/** The Colonies left, or null in a game without them. */
+internal fun coloniesLeft(game: Game): Int? = game.supply.pileNamed(Colony.name)?.size
+
+/**
+ * Whether the game is near its end by the piles that end it: [n] or fewer Provinces left, or
+ * Colonies in a game with them. (Empty piles don't count here.)
+ */
+internal fun nearEnd(game: Game, n: Int): Boolean = provincesLeft(game) <= n || (coloniesLeft(game) ?: Int.MAX_VALUE) <= n
+
+/**
+ * Whether Province is worth less than usual right now: in a game with Colonies, until the end is
+ * near, money (Gold, Platinum) toward Colonies is better than an early Province.
+ */
+private fun provinceWaits(game: Game): Boolean = coloniesLeft(game) != null && !nearEnd(game, 4)
 
 /**
  * Whether [player]'s Treasures make under $3 in all, as printed: too little to count on buying
@@ -84,23 +109,37 @@ object SimpleBuyRules : BuyRules {
 		Lookout,     // it must trash a card each time, and once the junk is gone it trashes Golds and Provinces
 	)
 
+	/** From this printed cost up, an Action is strong enough that the first one beats Gold. */
+	private const val STRONG_ACTION_COST = 6
+
 	override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
-		val provincesLeft = provincesLeft(game)
 		val copiesOwned = game.cardsOf(player).count { it.def == card }
+		val isAction = game.isType(card, CardType.ACTION)
 		return when {
 			card in avoids -> 0
+			card == Colony -> 110
+			card == Province && provinceWaits(game) -> 45
 			card == Province -> 100
-			card == Duchy && provincesLeft <= 4 -> 60
+			card == Platinum -> 70
+			card == Duchy && nearEnd(game, 4) -> 60
 			card == Bank -> 55 // only at $7, where it usually beats Gold in a deck of money
 			card == Gold -> 50
-			card == Estate && provincesLeft <= 2 -> 20
+			card == Estate && nearEnd(game, 2) -> 20
 			card == Mint && mintWouldTrashMoney(game, player) -> 0
-			game.isType(card, CardType.ACTION) && game.costOf(card) >= 3 && copiesOwned < 2 && fitsDeck(game, player, card) -> 10 + game.costOf(card)
+			card == Hoard -> if (copiesOwned == 0) 51 else 9 // one is worth more than a Gold, as it brings Golds while greening; more are Silvers
+			// The first of a strong Action (Grand Market, Goons, King's Court) beats Gold, or Bank at $7.
+			isAction && card.printedCost >= STRONG_ACTION_COST && copiesOwned == 0 && fitsDeck(game, player, card) ->
+				56 + card.printedCost - STRONG_ACTION_COST
+			isAction && game.costOf(card) >= 3 && copiesOwned < 2 && fitsDeck(game, player, card) -> 10 + game.costOf(card)
+			card == Investment && copiesOwned < 2 -> 13 // trashes junk, and later cashes in for VP
+			card == Collection && copiesOwned < 2 -> 13 // a Silver with +1 Buy, and VP for the Actions it buys
+			card == Anvil && copiesOwned < 2 -> 11 // $1, and a Copper discarded for a Silver or a $4 Action
 			card == Venture -> 12 // a Silver that finds another Treasure
 			card == RoyalSeal -> 11 // a Silver that can put good gains on the deck
 			card == Tiara || card == CrystalBall -> 11
 			card == Contraband -> 12 // $3 and +1 Buy, though the others choose what it can't buy
 			card == WarChest -> 11 // gains a $5, though not the one the others name
+			card == Talisman -> 11 // $1, and its copies of cheap cards are mostly Silvers
 			card == Silver -> 10
 			card == Copper && needsCopper(game, player) -> 1
 			else -> 0
@@ -148,9 +187,9 @@ object BigMoneyBuyRules : BuyRules {
 	/** Best first. Terminal draw and attacks, mostly: one in a deck of treasure is played nearly every shuffle. */
 	private val whitelist = listOf(
 		Chapel, Wharf, Outpost,
-		Witch, Torturer, CouncilRoom, Bridge, Bandit,
+		Witch, Mountebank, Torturer, CouncilRoom, Bridge, Bandit,
 		SeaWitch, Corsair, MerchantShip, Pirate,
-		Library, Smithy, Militia, Cutpurse,
+		Library, Smithy, Goons, Militia, Rabble, Cutpurse,
 		Mine, Courtyard, Courtier,
 	)
 	// Farm? Nobles?
@@ -159,14 +198,17 @@ object BigMoneyBuyRules : BuyRules {
 	const val MAX_ACTION_PERCENT = 10
 
 	override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
-		val provincesLeft = provincesLeft(game)
 		return when {
+			card == Colony -> 110
+			card == Province && provinceWaits(game) -> 45
 			card == Province -> 100
-			card == Duchy && provincesLeft <= 4 -> 60
+			card == Platinum -> 70
+			card == Duchy && nearEnd(game, 4) -> 60
 			card == Bank -> 55
+			card == Hoard && game.cardsOf(player).none { it.def == Hoard } -> 51
 			card == Gold -> 50
-			card == Duchy && provincesLeft <= 5 -> 40
-			card == Estate && provincesLeft <= 2 -> 30
+			card == Duchy && nearEnd(game, 5) -> 40
+			card == Estate && nearEnd(game, 2) -> 30
 			card in whitelist && roomForAnotherAction(game, player) -> 20 + (whitelist.size - whitelist.indexOf(card))
 			card == Venture -> 12
 			card == Silver -> 10

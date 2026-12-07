@@ -95,7 +95,24 @@ Each has a test; the test name is given where it isn't obvious.
 - **When-buy comes between buying and gaining**: an Embargo token's Curse is gained before the
   bought card, so buying the last Curse from an Embargoed Curse pile gains it from the token and
   the buy gains nothing. Gaining from an Embargoed pile without buying gives no Curse.
-  *Embargo.*
+  *Embargo.* Each token is its own when-buy ability (since 2017): several resolve without
+  asking, and with another when-buy ability (Talisman) the buyer picks the order.
+  *Embargo; Gain on when-buy.* (`ProsperityBuyingTest`)
+- **Talisman** goes by what the bought card cost when bought (Bridge can bring a $5 card down to
+  it), copies only non-Victory cards, and only on buying; its copy is gained first, so it can
+  take the pile's last card and leave the buy nothing. Each Talisman in play gains one; order
+  between copies isn't asked. *Talisman; Gain on when-buy.*
+- **Trade Route**: setup puts a token on every Victory Supply pile, Action–Victory ones (Great
+  Hall) included. The first gain from a pile, by anyone, moves its token to the mat, once; it's a
+  triggered ability of the gain, so it happens even if Watchtower trashes the card first, and the
+  gainer orders it with their others. Trashing a card from the pile (Lurker) doesn't move it, nor
+  does gaining one from the trash. Trade Route trashes first, then counts the tokens, and gives
+  +1 Buy and the $ even with nothing to trash. *Trade Route.* (`TradeRouteTest`)
+- **Goons** gives +1 VP per buy for each Goons *in play*: Throne Room + Goons is one. Gaining
+  without buying gives nothing. *Goons.*
+- **Hoard** (2022) gains a Gold only for the gain a buy led to: not a Victory card gained another
+  way, nor a copy Talisman gained. Once triggered it resolves even if Watchtower trashed the
+  bought card. *Hoard.* (`ProsperityBuyingTest`)
 - **Several when-gain abilities on one gain: the player picks the order**, and whichever moves
   the card makes the others lose track. Royal Seal first means Watchtower isn't offered.
   **Border Village + Watchtower, gained onto the deck**: resolve Border Village first, put the
@@ -315,6 +332,13 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Counting House takes only cards named Copper**: with Charlatan, Curses are Treasures but
   not Coppers. *Counting House.* (`ProsperityVpTest`)
 
+- **Games with Colonies** have 12 Platinum and 8 Colonies with two players, 12 with more, and
+  end when either the Province or the Colony pile is empty (or three piles, as usual). Whether
+  to use them is random, by whether one kingdom card picked at random is from Prosperity (1st
+  edition cards count); a kingdom with no Prosperity cards never has them, and deciding that
+  uses no random numbers, so such kingdoms keep their seeds. `--colonies` and `--no-colonies`
+  override it. *Setup: Colonies; End of the game.* (`ColonyTest`)
+
 - **Peddler's cost drops only in a Buy phase**: $2 less per Action card the player whose Buy
   phase it is has in play (not other players'), for everyone, never below $0; at other times
   it's $8, whatever is in play. Other reductions add to it (Bridge). *Peddler.*
@@ -344,9 +368,6 @@ Not handled yet. Each will need care when the cards that cause it arrive.
 *Rules: Advanced timing rules: More concurrent abilities can trigger; Common effects: Triggered
 ability. Design notes: IDEAS.md, "Trigger windows".*
 
-- **Embargo tokens are separate when-buy abilities** (since 2017), so with a card's own
-  when-buy ability (Haggler, Noble Brigand) the player picks the order. Today the tokens'
-  Curses just come first: nothing else acts on buying yet. *Embargo; Gain on when-buy.*
 - **A card that enters play while something is being resolved can trigger on it.** Gain a
   Livery or Duplicate and play it with Innovation: it triggers on its own gain. Gain-and-play a
   Goons on when-buy: it triggers on that buy. Border Village gaining a Cargo Ship played via

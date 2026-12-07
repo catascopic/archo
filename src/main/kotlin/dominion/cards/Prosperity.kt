@@ -12,6 +12,7 @@ import dominion.game.ANY_NUMBER
 import dominion.game.CardInstance
 import dominion.game.CardQueries
 import dominion.game.Extension
+import dominion.game.GameEvent
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.Phase
@@ -19,6 +20,7 @@ import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
+import dominion.game.SupplyPile
 import dominion.game.ThenGain
 import dominion.game.Tracked
 
@@ -27,7 +29,8 @@ import dominion.game.Tracked
 // Charlatan for types that depend on the game; then the Treasures that do things when played,
 // the cards with their own cost or buy rule (Peddler, Grand Market), the cards that needed
 // nothing new (Anvil, Clerk, City, King's Court…), and the VP token cards (Monument, Bishop,
-// Investment, Collection), and War Chest, which has a card named.
+// Investment, Collection), War Chest, which has a card named, and Hoard, which needs to know
+// whether a gain was bought.
 // What the rest of the set needs from the engine is in IDEAS.md.
 //
 // Then the cards the 2nd edition removed, in their last printed versions.
@@ -213,13 +216,16 @@ object GrandMarket : CardDef("Grand Market", 6), Action {
 object Anvil : CardDef("Anvil", 3), Treasure {
 	override val coinValue = 1
 
+	/** The gain, told to the player choosing the discard too, so a bot can weigh it. */
+	private val upToFour = ThenGain(fixedLimit = 4)
+
 	override suspend fun Play.effect() {
 		produceCoins()
 		val treasure = chooseCard(
 			"You may discard a Treasure to gain a card costing up to \$4",
-			hand, Purpose.DISCARD, optional = true) { it.isTreasure } ?: return
+			hand, Purpose.DISCARD, optional = true, thenGain = upToFour) { it.isTreasure } ?: return
 		// "Discard to gain" means "if you do": only a discard that happened gains.
-		if (discard(treasure)) gainCardCostingUpTo(4)
+		if (discard(treasure)) gainCardFor(treasure, upToFour)
 	}
 }
 
@@ -446,10 +452,26 @@ object WarChest : CardDef("War Chest", 5), Treasure {
 	}
 }
 
+/**
+ * $2, and for the rest of this turn, each time you gain a Victory card you bought, gain a Gold.
+ * Only the gain the buy led to counts: not Victory cards gained other ways, nor ones gained
+ * before Hoard was played. Played twice (Tiara), two Golds per Victory card.
+ */
+object Hoard : CardDef("Hoard", 6), Treasure {
+	override val coinValue = 2
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		thisTurn {
+			whenGains(player, onlyIf = { it.card.isVictory }, onlyIfBought = true) { gain(Gold) }
+		}
+	}
+}
+
 /** The Prosperity cards we have so far. */
 val PROSPERITY: List<CardDef> = listOf(
 	Anvil, Watchtower, Bishop, Clerk, Investment, Monument, Quarry, Tiara, WorkersVillage, Charlatan, City, Collection,
-	CrystalBall, Magnate, Mint, Rabble, Vault, WarChest, GrandMarket, Bank, Expand, Forge, KingsCourt, Peddler,
+	CrystalBall, Magnate, Mint, Rabble, Vault, WarChest, GrandMarket, Hoard, Bank, Expand, Forge, KingsCourt, Peddler,
 )
 
 // ---- 1st edition only ----
@@ -556,5 +578,81 @@ object Contraband : CardDef("Contraband", 5), Treasure {
 	}
 }
 
+/**
+ * $1. While it's in play, each time you buy a card that isn't a Victory card and cost $4 or less
+ * when you bought it, gain a copy of it, before gaining the one you bought (which may then be
+ * gone). Only buying counts, and each Talisman in play gains one; playing one twice (Tiara)
+ * doesn't make two.
+ */
+object Talisman : CardDef("Talisman", 4), Treasure, Trigger {
+	override val coinValue = 1
+
+	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: CardInstance): Response? {
+		if (occurrence.buyer != player || card !in inPlay) return null
+		val bought = occurrence.bought
+		if (occurrence.cost > 4 || bought.isVictory) return null
+		return Response(card, mandatory = true, orderCantMatter = true) { gain(bought.def) }
+	}
+}
+
+/**
+ * +1 Buy, +$2, and each other player discards down to 3 cards in hand. While it's in play, +1 VP
+ * each time you buy a card: from each Goons in play, but only once however many times it was
+ * played (Throne Room). Gaining without buying gives nothing.
+ */
+object Goons : CardDef("Goons", 6, CardType.ATTACK), Action, Trigger {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		plusCoins(2)
+		attack { discardDownTo(3) }
+	}
+
+	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: CardInstance): Response? {
+		if (occurrence.buyer != player || card !in inPlay) return null
+		return Response(card, mandatory = true, orderCantMatter = true) { plusVp(1) }
+	}
+}
+
+/**
+ * +1 Buy. Trash a card from your hand, then +$1 per Coin token on the Trade Route mat; the +1 Buy
+ * and the $ come even with nothing to trash. Setup: a Coin token on each Victory Supply pile.
+ * The first time anyone gains a card from that pile, its token moves to the mat, for good: a
+ * triggered ability of the gain, which the gainer resolves. Trashing a card from the pile
+ * (Lurker) doesn't move it, and nor does gaining a card from the trash.
+ */
+object TradeRoute : CardDef("Trade Route", 3), Action {
+	/** Whether a Supply pile still has its Trade Route token. */
+	val tokenOnPile = Extension<Boolean>("Trade Route token", show = { if (it) "Trade Route token" else null }) { false }
+
+	/** The Coin tokens on the Trade Route mat, which everyone shares. */
+	val mat = Extension<Int>("Trade Route mat", show = { "Trade Route mat: $it Coin token(s)" }) { 0 }
+
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		trashFromHand()
+		plusCoins(game.extensions[mat])
+	}
+
+	override val inGamesUsingThis = listOf(
+		GameRule.Setup {
+			extensions[mat] // there from the start, so it's shown even while empty
+			for (pile in supply.piles) {
+				if (pile.top?.let { isType(it, CardType.VICTORY) } == true) pile.extensions[tokenOnPile] = true
+			}
+		},
+		GameRule.Responds { occurrence ->
+			if (occurrence !is Occurrence.CardGained || occurrence.gainer != player) return@Responds emptyList()
+			val pile = occurrence.from as? SupplyPile
+			if (pile == null || !pile.extensions[tokenOnPile]) return@Responds emptyList()
+			listOf(Response(null, mandatory = true, ability = tokenOnPile to pile, label = "Trade Route token on ${pile.name}") {
+				pile.extensions[tokenOnPile] = false
+				game.extensions[mat] += 1
+				game.record(GameEvent.TradeRouteTokenMoved(pile.name, game.extensions[mat]))
+			})
+		},
+	)
+}
+
 /** The Prosperity cards the 2nd edition (2022) removed. */
-val PROSPERITY_FIRST_EDITION: List<CardDef> = listOf(Contraband, CountingHouse, Loan, Mountebank, RoyalSeal, Venture)
+val PROSPERITY_FIRST_EDITION: List<CardDef> =
+	listOf(Contraband, CountingHouse, Goons, Loan, Mountebank, RoyalSeal, Talisman, TradeRoute, Venture)

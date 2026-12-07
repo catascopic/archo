@@ -45,6 +45,9 @@ sealed interface GameEvent {
 	/** [player] put an Embargo token on the Supply pile named [pile], which now has [total]. */
 	data class EmbargoTokenAdded(val player: PlayerId, val pile: String, val total: Int) : GameEvent
 
+	/** The Trade Route token on the Supply pile named [pile] moved to the Trade Route mat, which now has [total]. */
+	data class TradeRouteTokenMoved(val pile: String, val total: Int) : GameEvent
+
 	/** [player] put a Coin token on their Pirate Ship mat, which now has [total]. */
 	data class PirateShipTokenAdded(val player: PlayerId, val total: Int) : GameEvent
 

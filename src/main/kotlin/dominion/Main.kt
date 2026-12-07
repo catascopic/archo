@@ -8,10 +8,12 @@ import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.EXPANSIONS
 import dominion.cards.PREVIEW
 import dominion.cards.PROSPERITY
+import dominion.cards.PROSPERITY_FIRST_EDITION
 import dominion.cli.ConsoleDecider
 import dominion.cli.EventFormatter
 import dominion.cli.QuitGame
 import dominion.cli.buildKingdom
+import dominion.cli.decideColonies
 import dominion.cli.parseCardNames
 import dominion.cli.parseExpansions
 import dominion.cli.collapseRepeats
@@ -30,20 +32,21 @@ Usage:
   dominion --bot simple             choose the bot you play against: big (the default) or simple
   dominion demo                     watch two bots play (takes --cards, --seed and --bot too)
   dominion demo --bot big simple    Alice is Big Money, Bob is simple (the default for demo)
-  dominion --preview                random cards can also be preview cards, and Prosperity's
+  dominion --preview                random cards can also be preview cards
   dominion -x BaseSet Intrigue      random cards only from these expansions (see below)
+  dominion --colonies               play with Platinum and Colony (--no-colonies: without)
 
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
-Random cards come from Base Set, Intrigue and Seaside. The 1st-edition cards (Base set's six,
-Coppersmith, Great Hall, Saboteur, Scout, Secret Chamber, Tribute, Seaside's eight, Royal Seal,
-Venture, Loan) are only used if you name them. Preview cards (Distant Lands, Snowy Village,
-Border Village, Band of Misfits, Tunnel) and the Prosperity cards so far (Anvil, Watchtower,
-Clerk, Quarry, Tiara, Worker's Village, Charlatan, City, Crystal Ball, Magnate, Mint, Rabble,
-Vault, Grand Market, Bank, Expand, Forge, King's Court, Peddler) are used if you name them, or
-at random with --preview.
+Random cards come from Base Set, Intrigue, Seaside and Prosperity. The 1st-edition cards (Base
+set's six, Coppersmith, Great Hall, Saboteur, Scout, Secret Chamber, Tribute, Seaside's eight,
+Prosperity's nine) are only used if you name them. Preview cards (Distant Lands, Snowy Village,
+Border Village, Band of Misfits, Tunnel) are used if you name them, or at random with --preview.
+
+Whether to play with Platinum and Colony is random, more likely the more Prosperity cards are in
+the kingdom (never with none), unless --colonies or --no-colonies says.
 
 --expansions (or -x) takes any of BaseSet, Intrigue, Seaside, Prosperity and Preview, and random
-cards come only from the ones named. Without it, they come from Base Set, Intrigue and Seaside.
+cards come only from the ones named. Without it, they come from all but Preview.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
       simple buys money and a mix of Actions, with villages to play them."""
@@ -59,6 +62,12 @@ private enum class BotKind(val title: String, val make: () -> Decider) {
 	}
 }
 
+/** The kingdom, and whether the game is with Colonies. */
+private class Setup(val kingdom: List<CardDef>, val colonies: Boolean) {
+	override fun toString() = "Kingdom: " + kingdom.joinToString { "${it.name} \$${it.printedCost}" } +
+		if (colonies) "\nWith Platinum and Colony." else ""
+}
+
 /** What the command line asked for. [pool] is where random kingdom cards come from. */
 private class Options(
 	val demo: Boolean,
@@ -67,6 +76,8 @@ private class Options(
 	val cards: List<CardDef>,
 	val bots: List<BotKind>,
 	val pool: List<CardDef>,
+	/** Whether to play with Colonies, if the command line said; null leaves it to chance. */
+	val colonies: Boolean?,
 )
 
 fun main(args: Array<String>) = runBlocking {
@@ -79,15 +90,19 @@ fun main(args: Array<String>) = runBlocking {
 	}
 	val seed = options.seed ?: Random.nextInt(1_000_000)
 	val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
-	when {
-		options.help -> println(USAGE)
-		options.demo -> {
-			// No --bot: Big Money against simple. One name: that bot in both seats.
-			val alice = options.bots.getOrElse(0) { BotKind.BIG }
-			val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.SIMPLE else alice }
-			watchBots(seed, buildKingdom(options.cards, options.pool, random), random, alice, bob)
-		}
-		else -> playAgainstBot(seed, buildKingdom(options.cards, options.pool, random), random, options.bots.firstOrNull() ?: BotKind.BIG)
+	if (options.help) {
+		println(USAGE)
+		return@runBlocking
+	}
+	val kingdom = buildKingdom(options.cards, options.pool, random)
+	val setup = Setup(kingdom, options.colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random))
+	if (options.demo) {
+		// No --bot: Big Money against simple. One name: that bot in both seats.
+		val alice = options.bots.getOrElse(0) { BotKind.BIG }
+		val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.SIMPLE else alice }
+		watchBots(seed, setup, random, alice, bob)
+	} else {
+		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG)
 	}
 }
 
@@ -99,12 +114,15 @@ private fun parseArgs(args: Array<String>): Options {
 	val bots = mutableListOf<BotKind>()
 	val expansionWords = mutableListOf<String>()
 	var preview = false
+	var colonies: Boolean? = null
 	var i = 0
 	while (i < args.size) {
 		when (val arg = args[i]) {
 			"demo" -> demo = true
 			"--help", "-h" -> help = true
 			"--preview" -> preview = true
+			"--colonies" -> colonies = true
+			"--no-colonies" -> colonies = false
 			// Like --cards, but the names stop at the next option, which starts with "-".
 			"--expansions", "-x" -> {
 				val before = expansionWords.size
@@ -127,17 +145,17 @@ private fun parseArgs(args: Array<String>): Options {
 	// Without --expansions, random cards come from the expansions in print (the default: all of them).
 	val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS
 		else parseExpansions(expansionWords.joinToString(" "), EXPANSIONS)
-	val pool = if (preview) (base + PREVIEW + PROSPERITY).distinct() else base
-	return Options(demo, help, seed, cards, bots, pool)
+	val pool = if (preview) (base + PREVIEW).distinct() else base
+	return Options(demo, help, seed, cards, bots, pool, colonies)
 }
 
-private suspend fun playAgainstBot(seed: Int, kingdom: List<CardDef>, random: Random, bot: BotKind) {
+private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind) {
 	val console = ConsoleDecider()
-	val game = Game(listOf(Seat("You", console), Seat("Bot", bot.make())), kingdom, random)
+	val game = Game(listOf(Seat("You", console), Seat("Bot", bot.make())), setup.kingdom, random, usesColonies = setup.colonies)
 	val you = game.players.first()
 
 	println("Dominion: you against the ${bot.title} (seed $seed)")
-	println("Kingdom: " + kingdom.joinToString { "${it.name} \$${it.printedCost}" })
+	println(setup)
 	println("Commands you can type at any prompt: help, cards (what they do), supply, status, quit.")
 
 	try {
@@ -151,10 +169,10 @@ private suspend fun playAgainstBot(seed: Int, kingdom: List<CardDef>, random: Ra
 }
 
 /** Plays one game between two bots and prints what happened. */
-private suspend fun watchBots(seed: Int, kingdom: List<CardDef>, random: Random, alice: BotKind, bob: BotKind) {
+private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: BotKind, bob: BotKind) {
 	println("Alice (${alice.title}) against Bob (${bob.title}), seed $seed")
-	println("Kingdom: " + kingdom.joinToString { "${it.name} \$${it.printedCost}" })
-	val game = Game(listOf(Seat("Alice", alice.make()), Seat("Bob", bob.make())), kingdom, random)
+	println(setup)
+	val game = Game(listOf(Seat("Alice", alice.make()), Seat("Bob", bob.make())), setup.kingdom, random, usesColonies = setup.colonies)
 	game.playToEnd()
 	val log = EventFormatter(game)
 	collapseRepeats(game.events.mapNotNull(log::describe)).forEach(::println)

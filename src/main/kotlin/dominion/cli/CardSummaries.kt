@@ -15,6 +15,8 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Estate to "1 VP.",
 	Duchy to "3 VP.",
 	Province to "6 VP.",
+	Platinum to "\$5.",
+	Colony to "10 VP.",
 	Curse to "-1 VP.",
 
 	Artisan to "Gain a card costing up to \$5 into your hand, then put a card from your hand on top of your deck.",
@@ -150,6 +152,10 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	KingsCourt to "You may play an Action card from your hand three times.",
 	WarChest to "The player to your left names a card. Gain a card costing up to \$5 not named for War Chest this turn.",
 	Contraband to "\$3, +1 Buy. The player to your left names a card; you can't buy it this turn.",
+	Hoard to "\$2. This turn, when you gain a Victory card you bought, gain a Gold.",
+	Talisman to "\$1. While this is in play, when you buy a non-Victory card costing up to \$4, gain a copy of it.",
+	Goons to "+1 Buy, +\$2. The others discard down to 3 cards. While this is in play, +1 VP when you buy a card.",
+	TradeRoute to "+1 Buy. Trash a card from your hand. +\$1 per token on the Trade Route mat (one moves there from each Victory pile when first gained from).",
 	RoyalSeal to "\$2. While this is in play, when you gain a card, you may put it onto your deck.",
 
 	DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",

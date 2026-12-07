@@ -15,14 +15,12 @@ val ALL_KINGDOM_CARDS: List<CardDef> = buildList {
 	addAll(PREVIEW)
 }
 
-/**
- * The kingdom cards in print today: random kingdoms are drawn from these. Prosperity joins them
- * once it's finished, since a kingdom with its cards may need Platinum and Colony.
- */
+/** The kingdom cards in print today: random kingdoms are drawn from these. */
 val CURRENT_KINGDOM_CARDS: List<CardDef> = buildList {
 	addAll(BASE_SET)
 	addAll(INTRIGUE)
 	addAll(SEASIDE)
+	addAll(PROSPERITY)
 }
 
 /**

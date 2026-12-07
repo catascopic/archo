@@ -144,7 +144,7 @@ class AfterTurn(private val taker: PlayerState, private val onlyIf: Game.(taker:
 }
 
 /**
- * When [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: the owner for
+ * When [gainer] gains a card that [onlyIf] picks out (and bought it, if [onlyIfBought]), [doneBy] does [effect]: the owner for
  * Monkey's +1 Card, the gainer for Blockade's Curse. Whoever does it resolves it, so that's who
  * the window asks. If it [movesGainedCard] (Sailor plays it), it needs that card where it was
  * gained to. See [OngoingScope.whenGains].
@@ -154,12 +154,14 @@ class WhenGains(
 	private val onlyIf: PlayerScope.(gained: Tracked) -> Boolean,
 	private val doneBy: PlayerState,
 	private val movesGainedCard: Boolean,
+	private val onlyIfBought: Boolean,
 	private val effect: suspend TriggerScope.(gained: Tracked) -> Unit,
 ) : Triggered {
 	override val once = false
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
 		if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
+		if (onlyIfBought && !occurrence.bought) return null
 		if (!PlayerScope(game, doneBy).onlyIf(occurrence.gained)) return null
 		val needs = if (movesGainedCard) listOf(occurrence.gained) else emptyList()
 		return ability.response(game, needs) {

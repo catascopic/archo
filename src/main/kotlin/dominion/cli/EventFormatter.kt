@@ -49,6 +49,8 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			is GameEvent.Bought -> "  ${subject(event.player, "buy", "buys")} ${event.card}"
 			is GameEvent.EmbargoTokenAdded ->
 				"  ${subject(event.player, "put", "puts")} an Embargo token on the ${event.pile} pile (${event.total} there now)"
+			is GameEvent.TradeRouteTokenMoved ->
+				"  The Trade Route token on the ${event.pile} pile moves to the Trade Route mat (${event.total} there now)"
 			is GameEvent.PirateShipTokenAdded ->
 				"  ${subject(event.player, "add", "adds")} a Coin token to ${possessive(event.player)} Pirate Ship mat (${event.total} now)"
 			is GameEvent.CardNamed -> "  ${subject(event.player, "name", "names")} ${event.card}"

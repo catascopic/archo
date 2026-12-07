@@ -5,12 +5,14 @@ import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.GainReaction
 import dominion.cards.Bank
+import dominion.cards.Bishop
 import dominion.cards.Clerk
 import dominion.cards.Copper
 import dominion.cards.CrystalBall
 import dominion.cards.Curse
 import dominion.cards.Estate
 import dominion.cards.Gold
+import dominion.cards.GrandMarket
 import dominion.cards.Investment
 import dominion.cards.Lurker
 import dominion.cards.NativeVillage
@@ -19,6 +21,7 @@ import dominion.cards.PirateShip
 import dominion.cards.RoyalSeal
 import dominion.cards.Silver
 import dominion.cards.SnowyVillage
+import dominion.cards.TradeRoute
 import dominion.cards.TreasureMap
 import dominion.cards.Tunnel
 import dominion.game.Bonus
@@ -47,13 +50,14 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 		val options = choice.options
 		val preferred: List<CardInstance> = when (choice.purpose) {
 			Purpose.PLAY -> when {
-				// One Treasure to play twice (Tiara): the one that makes the most.
-				choice.max == 1 && options.all { game.isType(it, CardType.TREASURE) } ->
-					listOfNotNull(options.maxByOrNull { game.baseCoinValueOf(it.def) ?: 0 })
-				options.all { game.isType(it, CardType.TREASURE) } -> options.sortedBy { treasureOrder(it.def) } // all of them
+				options.all { game.isType(it, CardType.TREASURE) } -> {
+					val playable = treasuresToPlay(game, player, options)
+					// Only one may be played (Tiara, or the last Treasure in hand): the one that makes the most.
+					if (choice.max == 1) listOfNotNull(playable.maxByOrNull { game.baseCoinValueOf(it.def) ?: 0 }) else playable
+				}
 				options.all { game.zoneOf(it) is SupplyPile } -> // Band of Misfits
 					listOfNotNull(options.maxByOrNull { supplyPlayPriority(game, player, it.def) })
-				else -> listOfNotNull(options.filter { worthPlaying(player, it.def) }.maxByOrNull { playPriority(game, it.def) })
+				else -> listOfNotNull(options.filter { worthPlaying(game, player, it.def) }.maxByOrNull { playPriority(game, it.def) })
 			}
 			// Gaining several at once (Thief): every one it wants, the best first.
 			Purpose.GAIN if choice.max > 1 ->
@@ -64,7 +68,10 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 				null -> options.filter { isJunk(game, player, it.def) }
 				else -> bestTrade(game, player, choice, thenGain)
 			}
-			Purpose.DISCARD -> options.filter { game.isType(it, CardType.VICTORY) || it.def == Curse }
+			Purpose.DISCARD -> when (val thenGain = choice.thenGain) {
+				null -> options.filter { game.isType(it, CardType.VICTORY) || it.def == Curse }
+				else -> discardForGain(game, player, choice, thenGain)
+			}
 			// When it may put none back (Harbinger, Tiara's gains), only a card worth drawing next turn.
 			Purpose.TOP_DECK -> {
 				val worthIt = if (choice.min == 0) options.filter { worthTopDecking(game, player, it) } else options
@@ -117,9 +124,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 		}
 		// Investment: cash it in for VP once that's worth losing a Treasure for, or near the end.
 		if (Investment.Choice.VP in values) {
-			val vp = player.hand.filter { game.isType(it, CardType.TREASURE) }.distinctBy { it.def.name }.size
-			val cashIn = vp >= 3 || vp >= 1 && provincesLeft(game) <= 3
-			return values.indexOf(if (cashIn) Investment.Choice.VP else Investment.Choice.COINS)
+			return values.indexOf(if (cashesInInvestment(game, player)) Investment.Choice.VP else Investment.Choice.COINS)
 		}
 		// Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
 		// know what the others want.
@@ -270,9 +275,74 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 		else -> 0
 	}
 
-	/** Treasure Map does nothing useful without a second one in hand. */
-	private fun worthPlaying(player: PlayerState, card: CardDef): Boolean =
-		card != TreasureMap || player.hand.count { it.def == TreasureMap } >= 2
+	/**
+	 * The Treasures to play now, in [treasureOrder]: all of them, except that Coppers stay in hand
+	 * when that lets it buy a Grand Market it wants more than anything the Coppers would buy.
+	 * The engine asks again until the bot plays nothing, and it holds the Coppers back each time.
+	 * Investment stays in hand too unless it's worth playing ([investmentWorthPlaying]).
+	 * The $ is counted as printed, so Treasures that do more than make $ (Venture, Bank) are guesses.
+	 */
+	private fun treasuresToPlay(game: Game, player: PlayerState, options: List<CardInstance>): List<CardInstance> {
+		val all = options.filter { it.def != Investment || investmentWorthPlaying(game, player) }.sortedBy { treasureOrder(it.def) }
+		val coppers = options.filter { it.def == Copper }
+		return if (coppers.isNotEmpty() && holdsCoppersFor(game, player, options)) all - coppers.toSet() else all
+	}
+
+	/**
+	 * Investment must trash a card from the hand, so like the Actions in [MUST_TRASH] it's worth
+	 * playing only with junk to trash, or else to cash it in for VP.
+	 */
+	private fun investmentWorthPlaying(game: Game, player: PlayerState): Boolean =
+		hasJunkToTrash(game, player, Investment) || cashesInInvestment(game, player)
+
+	/** Investment's VP are worth losing it for at 3 or more, or 1 or more near the end. */
+	private fun cashesInInvestment(game: Game, player: PlayerState): Boolean {
+		val vp = player.hand.filter { game.isType(it, CardType.TREASURE) }.distinctBy { it.def.name }.size
+		return vp >= 3 || vp >= 1 && nearEnd(game, 3)
+	}
+
+	private fun holdsCoppersFor(game: Game, player: PlayerState, treasures: List<CardInstance>): Boolean {
+		val turn = game.currentTurn?.takeIf { it.player == player } ?: return false
+		if (player.inPlay.any { it.def == Copper }) return false // too late
+		val grandMarket = game.supply.topCards.firstOrNull { it.def == GrandMarket }?.def ?: return false
+		val withoutCoppers = turn.coins + treasures.filter { it.def != Copper }.sumOf { game.baseCoinValueOf(it.def) ?: 0 }
+		val withCoppers = withoutCoppers + treasures.count { it.def == Copper }
+		if (game.costOf(grandMarket) > withoutCoppers) return false
+		val bestOtherwise = game.supply.topCards
+			.filter { it.def != grandMarket && game.costOf(it.def) <= withCoppers && game.canBuy(player, it.def) }
+			.maxOfOrNull { gainPriority(game, player, it.def) } ?: 0
+		return gainPriority(game, player, grandMarket) > bestOtherwise
+	}
+
+	/**
+	 * For giving up a card to gain one, without losing it (Anvil's discard): its cheapest Treasure,
+	 * if that makes at most $1 this turn and the gain is worth having. A bigger loss of $ now is
+	 * worth more than a card costing $4.
+	 */
+	private fun discardForGain(game: Game, player: PlayerState, choice: CardChoice, thenGain: ThenGain): List<CardInstance> {
+		val cheapest = choice.options.minByOrNull { game.baseCoinValueOf(it.def) ?: 0 } ?: return emptyList()
+		if ((game.baseCoinValueOf(cheapest.def) ?: 0) > 1) return emptyList()
+		val gain = game.supply.topCards
+			.filter { thenGain.allows(cheapest.def, it.def, game::costOf) }
+			.maxOfOrNull { gainPriority(game, player, it.def) } ?: 0
+		return if (gain > 0) listOf(cheapest) else emptyList()
+	}
+
+	/**
+	 * Treasure Map does nothing useful without a second one in hand. A card that must trash a card
+	 * from the hand (Bishop, Trade Route) is worth it only with junk there to trash: otherwise it
+	 * trashes the deck's money, and bots that always played one thinned their decks down to a few
+	 * cards that could never buy a Province.
+	 */
+	private fun worthPlaying(game: Game, player: PlayerState, card: CardDef): Boolean = when (card) {
+		TreasureMap -> player.hand.count { it.def == TreasureMap } >= 2
+		in MUST_TRASH -> hasJunkToTrash(game, player, card)
+		else -> true
+	}
+
+	/** Whether the hand holds junk for [trasher] (in hand or not) to trash, other than [trasher] itself. */
+	private fun hasJunkToTrash(game: Game, player: PlayerState, trasher: CardDef): Boolean =
+		player.hand.any { it.def != trasher && isJunk(game, player, it.def) }
 
 	private fun gainPriority(game: Game, player: PlayerState, card: CardDef) = buyRules.priority(game, player, card)
 
@@ -367,7 +437,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 	/** Cards the bot is happy to trash when it has the choice. */
 	private fun isJunk(game: Game, player: PlayerState, card: CardDef): Boolean = when (card) {
 		Curse -> true
-		Estate -> provincesLeft(game) > 4
+		Estate -> !nearEnd(game, 4)
 		// Copper is only junk once there's better money to replace it. Without this check the bot
 		// trashed every Copper it drew, and since it never buys Copper it could end up with no
 		// money at all and never buy anything again.
@@ -382,6 +452,9 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 		}
 
 	private companion object {
+		/** Actions that must trash a card from the hand, if there's one. */
+		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute)
+
 		/** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */
 		const val MONEY_TO_KEEP = 6
 
