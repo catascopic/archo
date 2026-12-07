@@ -179,6 +179,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	fun putIntoHand(card: Tracked): Boolean = game.move(card, hand)
 
 	/**
+	 * Puts each of [cards] into the hand (Adventurer's Treasures, Native Village's mat), one at a
+	 * time: unlike [discardAll], nothing responds to it, so there's no window to share. Returns the
+	 * cards put there.
+	 */
+	fun putAllIntoHand(cards: Iterable<CardInstance>): List<CardInstance> = cards.filter { putIntoHand(it) }
+
+	/**
 	 * Puts [card] wherever in the deck this player chooses: on top, under any number of cards,
 	 * or on the bottom (Secret Passage; Stash, when shuffled). With an empty deck there's only
 	 * one place, so nothing is asked.

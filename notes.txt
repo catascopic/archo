@@ -1,9 +1,6 @@
 PileOutsideSupply -> NonSupplyPile
 
 
-for (card in revealed) putIntoHand(card)
-vs
-putAllIntoHand(revealed)
 
 
 Butcher: I don't understand:

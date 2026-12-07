@@ -220,9 +220,7 @@ object Patrol : CardDef("Patrol", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
 		val revealed = revealFromDeck(4)
-		for (card in revealed) {
-			if (card.isVictory || card.isCurse) putIntoHand(card)
-		}
+		putAllIntoHand(revealed.filter { it.isVictory || it.isCurse })
 		putBackInAnyOrder(revealed)
 	}
 }
@@ -401,7 +399,7 @@ object Scout : CardDef("Scout", 4), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val revealed = revealFromDeck(4)
-		for (card in revealed) if (card.isVictory) putIntoHand(card)
+		putAllIntoHand(revealed.filter { it.isVictory })
 		putBackInAnyOrder(revealed)
 	}
 }

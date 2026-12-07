@@ -151,7 +151,7 @@ object Advisor : CardDef("Advisor", 4), Action {
 			"Choose a card $player revealed for them to discard", 
 			revealed, Purpose.DISCARD_FOR_OPPONENT, optional = false)
 		if (chosen != null) discard(chosen)
-		for (card in revealed) putIntoHand(card)
+		putAllIntoHand(revealed)
 	}
 }
 
@@ -289,7 +289,7 @@ object Butcher : CardDef("Butcher", 5), Action {
 object Carnival : CardDef("Carnival", 5), Action {
 	override suspend fun Play.effect() {
 		val revealed = revealFromDeck(4)
-		for (card in revealed.oneOfEachName()) putIntoHand(card)
+		putAllIntoHand(revealed.oneOfEachName())
 		discardAll(revealed)
 	}
 }
@@ -365,7 +365,7 @@ object HuntingParty : CardDef("Hunting Party", 5), Action {
 		plusActions(1)
 		revealHand()
 		val dig = digFor { it.def !in hand }
-		for (card in dig.found) putIntoHand(card)
+		putAllIntoHand(dig.found)
 		discardAll(dig)
 	}
 }
@@ -437,7 +437,7 @@ object Journeyman : CardDef("Journeyman", 5), Action {
 	override suspend fun Play.effect() {
 		val named = nameACard("Name a card for Journeyman to skip", NameFor.SKIP)
 		val dig = digFor(3) { it.def != named }
-		for (card in dig.found) putIntoHand(card)
+		putAllIntoHand(dig.found)
 		discardAll(dig)
 	}
 }

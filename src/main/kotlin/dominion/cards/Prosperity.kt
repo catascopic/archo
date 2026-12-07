@@ -526,7 +526,7 @@ object CountingHouse : CardDef("Counting House", 5), Action {
 	override suspend fun Play.effect() {
 		val coppers = chooseCards(named(Copper), discardPile, Purpose.TAKE_INTO_HAND, 0, ANY_NUMBER)
 		reveal(coppers)
-		for (copper in coppers) putIntoHand(copper)
+		putAllIntoHand(coppers)
 	}
 }
 

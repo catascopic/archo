@@ -268,7 +268,7 @@ val BASE_SET: List<CardDef> = listOf(
 object Adventurer : CardDef("Adventurer", 6), Action {
 	override suspend fun Play.effect() {
 		val dig = digFor(2) { it.isTreasure }
-		for (card in dig.found) putIntoHand(card)
+		putAllIntoHand(dig.found)
 		discardAll(dig)
 	}
 }

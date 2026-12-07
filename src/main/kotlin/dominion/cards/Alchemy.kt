@@ -39,7 +39,7 @@ object Apothecary : CardDef("Apothecary", 2, potion = true), Action {
 		plusCards(1)
 		plusActions(1)
 		val revealed = revealFromDeck(4)
-		for (card in revealed.filter { it.def == Copper || it.def == Potion }) putIntoHand(card)
+		putAllIntoHand(revealed.filter { it.def == Copper || it.def == Potion })
 		putBackInAnyOrder(revealed)
 	}
 }
@@ -77,7 +77,7 @@ object ScryingPool : CardDef("Scrying Pool", 2, CardType.ATTACK, potion = true),
 		discardOrPutBackTopCard()
 		attack { discardOrPutBackTopCard(chooser = attacker) }
 		val dig = digFor { !it.isAction }
-		for (card in dig) putIntoHand(card) // all of them, in the order they were revealed
+		putAllIntoHand(dig) // all of them, in the order they were revealed
 	}
 }
 

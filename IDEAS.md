@@ -80,7 +80,7 @@ rather than words.
  - Inside `attack { }`, `attacker` is the Attack's play, for what its player chooses or sets up
    (Thief, Swindler, Corsair), in place of saving `this` under another name first.
  - `Copper in inPlay` and `hand.find(Copper)` ask a zone for a card by name.
- - `putIntoHand`, `putBackInAnyOrder` (revealed or looked-at cards), `putOnDeckFromHand(n)`
+ - `putIntoHand`, `putAllIntoHand` (like `discardAll`, minus the shared window), `putBackInAnyOrder` (revealed or looked-at cards), `putOnDeckFromHand(n)`
    (Ghost Ship, Secret Chamber), and a `suffix` for `discardFromHand` ("for +$1 each") replace
    `game.move(…, hand)` and hand-written prompts.
  - Where a card goes is one value, a `Destination` (game/Zone.kt), not a zone plus a placement.

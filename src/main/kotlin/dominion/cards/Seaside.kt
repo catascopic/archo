@@ -237,7 +237,7 @@ object NativeVillage : CardDef("Native Village", 2), Action {
 		}
 		when (choice) {
 			Choice.STASH -> setAsideFromDeck(mat)
-			Choice.TAKE -> for (card in mat) putIntoHand(card)
+			Choice.TAKE -> putAllIntoHand(mat)
 		}
 	}
 
