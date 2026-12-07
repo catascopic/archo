@@ -217,11 +217,12 @@ class Game(
 	 * turn). An extra turn is taken through here too, so what *it* sets up for between turns
 	 * resolves when it ends, before anything left over from the turn before.
 	 */
-	internal suspend fun takeTurn(player: PlayerState, extra: Boolean, control: TurnControl? = null) {
+	internal suspend fun takeTurn(player: PlayerState, extra: Boolean, startedBy: Ability? = null) {
 		turnNumber += 1
 		currentPlayer = player
-		record(GameEvent.TurnStarted(player.id, turnNumber, extra, control?.controller?.id))
-		val turn = beginTurn(player, control)
+		val turn = beginTurn(player, startedBy)
+		// After it begins, so abilities set up for it (Possession's control) are working.
+		record(GameEvent.TurnStarted(player.id, turnNumber, extra, controllerOf(player)?.id))
 		try {
 			turn.take()
 		} finally {
@@ -241,15 +242,17 @@ class Game(
 	 * player controls (Possession), when it's that player. Every question card code asks goes
 	 * through here ([PlayerScope]), and the decider is still told it's deciding for [player].
 	 */
-	internal fun deciderFor(player: PlayerState): Decider = controlOf(player)?.controller?.decider ?: player.decider
+	internal fun deciderFor(player: PlayerState): Decider = controllerOf(player)?.decider ?: player.decider
 
 	/**
-	 * Who is playing [player]'s turn for them, if it's [player]'s turn and someone else is
-	 * (Possession). Never [player] themself: Possession played alone would make it so, and then
-	 * nothing changes.
+	 * Who controls [player] right now, if someone else does ([PlayerControl]: Possession). Never
+	 * [player] themself: Possession played alone would make it so, and then nothing changes.
 	 */
-	internal fun controlOf(player: PlayerState): TurnControl? =
-		current?.takeIf { it.player == player }?.control?.takeIf { it.controller != player }
+	fun controllerOf(player: PlayerState): PlayerState? =
+		modifiers<PlayerControl>().lastOrNull { it.controlled == player && it.controller != player }?.controller
+
+	/** Whether the turn being played is the extra turn [turn] (see [Lifetime.DuringTurn]). */
+	internal fun isPlaying(turn: ExtraTurn): Boolean = current?.let { it.startedBy === turn.ability } == true
 
 	/**
 	 * How many turns in a row [player] has just had, counting back from the latest: between
@@ -264,8 +267,8 @@ class Game(
 	fun lastTurnOf(player: PlayerState): TurnState? = turns.lastOrNull { it.player == player && it !== current }
 
 	/** Starts [player]'s turn. Separate from [playTurn] so tests can play cards in a turn of their own. */
-	internal fun beginTurn(player: PlayerState, control: TurnControl? = null): Turn {
-		val state = TurnState(player, number = turns.size + 1, control)
+	internal fun beginTurn(player: PlayerState, startedBy: Ability? = null): Turn {
+		val state = TurnState(player, number = turns.size + 1, startedBy)
 		current = state
 		turns += state
 		return Turn(this, state)

@@ -54,7 +54,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	// `@OptIn` is this function's consent to call Game's fenced-off gain; see [BypassesTriggers].
 	@OptIn(BypassesTriggers::class)
 	suspend fun gain(card: CardDef, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? {
-		if (gainedInstead { gain(card) }) return null
+		if (controllerGains { gain(card) }) return null
 		val from = game.supply.pileFor(card) ?: return null
 		return afterGaining(game.gain(player, card, dest, placement), from)
 	}
@@ -62,7 +62,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** Gains this particular card from wherever it is (the trash, for Lurker). See the other [gain]. */
 	@OptIn(BypassesTriggers::class)
 	suspend fun gain(card: CardInstance, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? {
-		if (gainedInstead { gain(card) }) return null
+		if (controllerGains { gain(card) }) return null
 		val from = game.zoneOf(card) ?: return null
 		return afterGaining(game.gain(player, card, dest, placement), from)
 	}
@@ -70,19 +70,21 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** Gains a [card] because it was just bought: a gain like any other, except that it counts as bought (Hoard). */
 	@OptIn(BypassesTriggers::class)
 	internal suspend fun gainBought(card: CardDef): Tracked? {
-		if (gainedInstead { gain(card) }) return null
+		if (controllerGains { gain(card) }) return null
 		val from = game.supply.pileFor(card) ?: return null
 		return afterGaining(game.gain(player, card), from, bought = true)
 	}
 
 	/**
-	 * On a turn of this player's that someone else is playing for them (Possession), that decides
-	 * what happens instead of this player's gain ([TurnControl.insteadOfGaining]), and this returns
-	 * true: they gain nothing. [gain] is the gain, for whoever it ends up with.
+	 * Possession's "you gain it instead", the one gain rule kept here rather than in a card: while
+	 * someone controls this player ([Game.controllerOf]), they gain whatever this player would,
+	 * to their own discard pile, and this returns true. This player gains nothing at all, so none
+	 * of their when-gain abilities happen, and an effect about "the gained card" (Ironworks) finds
+	 * none. [gain] is the gain, done by the controller.
 	 */
-	private suspend fun gainedInstead(gain: suspend PlayerScope.() -> Unit): Boolean {
-		val control = game.controlOf(player) ?: return false
-		with(control) { this@PlayerScope.insteadOfGaining(gain) }
+	private suspend fun controllerGains(gain: suspend PlayerScope.() -> Unit): Boolean {
+		val controller = game.controllerOf(player) ?: return false
+		PlayerScope(game, controller).gain()
 		return true
 	}
 
@@ -117,10 +119,6 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			Occurrence.CardTrashed(player, game.track(card.card), from = card.zone)
 		}
 		game.respondTo(trashed)
-		// On a turn someone else is playing for its player (Possession), that has its say.
-		val turnPlayer = game.currentTurn?.player
-		val control = turnPlayer?.let(game::controlOf)
-		if (control != null) with(control) { PlayerScope(game, turnPlayer).afterTrashing(trashed) }
 		return trashed.map { it.trashed.card }
 	}
 
@@ -150,6 +148,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	fun putOnDeck(card: CardInstance): Boolean = game.move(card, deck)
+
+	/** Puts [card] into the discard pile, which isn't discarding it: no when-discard abilities happen. */
+	fun putIntoDiscardPile(card: CardInstance): Boolean = game.move(card, discardPile)
+
+	/** Sets a tracked card aside in [zone], unless it has moved since it was tracked (Possession's trashed cards). */
+	fun setAside(card: Tracked, zone: Zone): Boolean = game.move(card, zone, reason = MoveReason.SET_ASIDE)
 
 	/** Puts [card] into the hand: not drawing it, so nothing that changes draws applies (Patrol, Sea Chart). */
 	fun putIntoHand(card: CardInstance): Boolean = game.move(card, hand)

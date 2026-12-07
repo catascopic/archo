@@ -415,22 +415,27 @@ Supply and the log. The turn keeps `potions` beside `coins`; a played Potion add
 keeps the Potion) and Talisman ("$4 or less" has no Potion) changed; War Chest's suggestions
 now use its own spec. The rest were right already, since their limits have no Potion.
 
-**Possession is a one-off, kept in the card.** It's the only card that has someone else play a
-turn, and its rules are unlike anything else, so they're in `Possession.Possessed` rather than
-spread through the engine. The engine has one small hook, `TurnControl`, and calls it where the
-card says something happens:
-- `Play.takeExtraTurn(taker, control)` hands it to the extra turn (`TurnState.control`);
-- every decision goes through `Game.deciderFor(player)`, the controller's decider on that turn.
-  Nothing is swapped, so there's nothing to restore if the turn ends early;
-- `gain` asks `insteadOfGaining` first thing, so the possessed player's gain never happens;
-- `trashAtOnce` calls `afterTrashing` once when-trash abilities are done, and Clean-up calls
-  `atEndOfTurn` after the draw.
-Possession's "not a 2nd extra turn in a row" is its `onlyIf`, like Outpost's limit.
+**Possession, as abilities for a turn still to come.** Possession does four things: an extra
+turn, someone else controlling it, that player gaining what the possessed one would, and the
+possessed player's trashed cards set aside until the end of the turn. The card says all four:
+- `takeExtraTurn` returns an `ExtraTurn`, a handle to the turn (it's the ability that will give
+  it, and the turn remembers it as `TurnState.startedBy`). `during(extraTurn) { … }` sets up
+  abilities with `Lifetime.DuringTurn`: they work only while that turn is played, and end with
+  it, or once it won't happen (the ability that would give it is gone);
+- `controlPlayer(possessed)` is a modifier, `PlayerControl`. Only two places read it, through
+  `Game.controllerOf`: `deciderFor`, which sends the possessed player's decisions to the
+  controller (nothing is swapped, so there's nothing to restore), and the one-off at the start
+  of `gain`, `controllerGains`. Nothing else knows a controller exists;
+- `whenTrashed` sets their cards aside, an ordinary when-trash ability (so it's ordered with
+  Fortress, as the rules say), and `atEndOfTurn` (`Occurrence.TurnEnding`, after Clean-up's
+  draw) puts them into their discard pile.
+"Not a 2nd extra turn in a row" is the extra turn's `onlyIf`, like Outpost's limit. The two
+abilities share the set-aside zone by capturing it, a plain value like a player.
 
-Possession's gain rule is *when-would-gain*: the card is never gained, rather than gained and
-then given away. The only other card like that is the 1st-edition Trader (Hinterlands). If it
-comes, a when-would-gain window for everyone may be worth it, and Possession could move onto it;
-until then the hook does.
+The gain rule is *when-would-gain*: the card is never gained, rather than gained and then given
+away, which is why it's a check in `gain` and not a when-gain ability. The only other card like
+that is the 1st-edition Trader (Hinterlands). If it comes, a when-would-gain window for everyone
+may be worth it, and Possession could move onto it.
 
 **New abilities and helpers**, general rather than per card: `atStartOfCleanUp` (Alchemist, with
 `Occurrence.CleanUpStarting`), `whenDiscards` in `OngoingScope` (Herbalist), `playInAnyOrder`

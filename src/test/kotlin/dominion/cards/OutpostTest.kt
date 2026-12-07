@@ -206,7 +206,9 @@ class OutpostTest {
 	 * Seize the Day Event. It isn't a Duration, so nothing keeps it in play or stops its turn.
 	 */
 	private object Seizer : CardDef("Seizer", 0), Action {
-		override suspend fun Play.effect() = takeExtraTurn(player)
+		override suspend fun Play.effect() {
+			takeExtraTurn(player)
+		}
 	}
 
 	/** Alice plays Village, Outpost and Seizer, then picks which extra turn to take first. */

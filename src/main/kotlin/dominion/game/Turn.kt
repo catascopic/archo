@@ -12,34 +12,6 @@ enum class Bonus { CARDS, ACTIONS, BUYS, COINS }
 enum class Phase { START, ACTION, BUY, CLEAN_UP }
 
 /**
- * Someone else playing a turn for its player. Only Possession does this, so what it changes is
- * Possession's own code (cards/Alchemy.kt); the engine only sends the turn's decisions to
- * [controller] ([Game.deciderFor]) and calls the rest at the moments the card says something
- * happens. Each is called with the turn's player's scope as `this`, and one object serves one
- * turn, so it can keep what it needs between them.
- *
- * `suspend fun PlayerScope.insteadOfGaining(...)` is a member *and* an extension: it belongs to
- * a [TurnControl] and is called on a [PlayerScope]. The engine calls it inside `with(control)`.
- */
-interface TurnControl {
-	/** Who makes every decision of the turn's player. */
-	val controller: PlayerState
-
-	/**
-	 * The turn's player would gain a card, and won't: nothing of their gain happens, so no
-	 * when-gain ability of theirs, and an effect about "the gained card" (Ironworks) finds none.
-	 * [gain] is the gain itself, for whoever this has gain it instead.
-	 */
-	suspend fun PlayerScope.insteadOfGaining(gain: suspend PlayerScope.() -> Unit)
-
-	/** Cards were trashed, by anyone, and when-trash abilities have had their turn. */
-	fun PlayerScope.afterTrashing(trashed: List<Occurrence.CardTrashed>)
-
-	/** The very end of the turn, after Clean-up's draw. */
-	fun PlayerScope.atEndOfTurn()
-}
-
-/**
  * What one turn is and was: its player, its counters, its phase, and who played and gained what
  * in it. Plain data, like [PlayerState]: it holds no reference to the game, so the game can keep
  * every one ([Game.lastTurnOf]) without anything pointing back at it. [Turn] is how the game
@@ -49,8 +21,11 @@ class TurnState internal constructor(
 	val player: PlayerState,
 	/** Which turn of the game this is, counting from 1, extra turns included. Never reused. */
 	val number: Int,
-	/** Someone else playing this turn for its player (Possession), or null. See [TurnControl]. */
-	val control: TurnControl? = null,
+	/**
+	 * For an extra turn, the ability that gave it ([AfterTurn]): what abilities set up for that
+	 * turn are waiting for ([Lifetime.DuringTurn]). Null for a regular turn.
+	 */
+	internal val startedBy: Ability? = null,
 ) {
 	// Readable by anyone, changed only through [Turn.giveBonus] and the turn's own phases.
 	var actions = 1
@@ -295,8 +270,8 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 	 * First what was set up for the start of Clean-up happens (Alchemist). Then discards
 	 * everything in play except what abilities with a turn still to come keep there (Durations,
 	 * and the throne-rooms that played them); then the hand; then draws 5, unless a
-	 * [CleanUpDraw] says otherwise (Outpost: 3). On a turn someone else controls, its
-	 * [TurnControl.atEndOfTurn] (Possession). Last, the turn's abilities end.
+	 * [CleanUpDraw] says otherwise (Outpost: 3). Then what was set up for the end of the turn
+	 * happens (Possession's trashed cards come back), and last, the turn's abilities end.
 	 *
 	 * Every player's play area, not just this one's: another player's card can be in play now
 	 * with nothing left to keep it there (an Outpost that didn't give an extra turn stays until
@@ -318,7 +293,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 		}
 		you.discardAll(you.hand)
 		you.draw(game.modifiers<CleanUpDraw>(owner = player).lastOrNull()?.count ?: 5)
-		state.control?.let { control -> with(control) { you.atEndOfTurn() } } // Possession, after the new hand
+		game.respondTo(Occurrence.TurnEnding(player))
 		game.abilities.endOfTurn(game)
 	}
 

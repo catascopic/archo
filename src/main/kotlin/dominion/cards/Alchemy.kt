@@ -7,15 +7,9 @@ import dominion.card.Treasure
 import dominion.card.Victory
 import dominion.game.ActionCard
 import dominion.game.CardInstance
-import dominion.game.MoveReason
-import dominion.game.Occurrence
 import dominion.game.Play
-import dominion.game.PlayerScope
-import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.ScoringScope
-import dominion.game.TurnControl
-import dominion.game.Zone
 import dominion.game.named
 import dominion.game.upTo
 
@@ -153,39 +147,29 @@ object Apprentice : CardDef("Apprentice", 5), Action {
 
 /**
  * The player to your left takes an extra turn after this one, unless the turn before it was
- * theirs too (so two Possessions make one extra turn). You play it for them: see [Possessed].
+ * theirs too (so two Possessions make one extra turn). It's still their turn: "you" on their
+ * cards is them, and their Attacks hit you as usual. But during it:
+ *  - you make all their decisions, and any card they would gain, you gain instead, to your
+ *    discard pile. They gain nothing at all, so none of their when-gain abilities happen, and
+ *    Ironworks gets no bonus. (The gaining part is in [dominion.game.PlayerScope.gain].)
+ *  - their cards that are trashed are set aside (they were still trashed), by a when-trash
+ *    ability of theirs, ordered with their others: you may let Fortress go back to their hand
+ *    first. They go to their discard pile at the end of the turn, after their new hand.
+ * VP tokens they take stay theirs: only Debt would go to you.
  */
 object Possession : CardDef("Possession", 6, potion = true), Action {
 	override suspend fun Play.effect() {
 		val possessed = playerToLeft.player
-		takeExtraTurn(possessed, control = Possessed(controller = player, possessed)) { taker -> turnsInARow(taker) == 0 }
-	}
-
-	/**
-	 * The possessed turn. It's still theirs: "you" on their cards is them, and their Attacks hit
-	 * you as usual. But you make all their decisions, and:
-	 *  - any card they would gain, you gain instead, to your discard pile. They gain nothing at
-	 *    all, so none of their when-gain abilities happen, and Ironworks gets no bonus;
-	 *  - their cards that are trashed are set aside once when-trash abilities have had their turn
-	 *    (they were still trashed), and go to their discard pile at the end of the turn, after
-	 *    they draw their new hand.
-	 * VP tokens they take stay theirs: only Debt would go to you.
-	 */
-	private class Possessed(override val controller: PlayerState, possessed: PlayerState) : TurnControl {
-		private val setAside = Zone("trashed, set aside by Possession", possessed.id)
-
-		override suspend fun PlayerScope.insteadOfGaining(gain: suspend PlayerScope.() -> Unit) =
-			PlayerScope(game, controller).gain()
-
-		override fun PlayerScope.afterTrashing(trashed: List<Occurrence.CardTrashed>) {
-			for (each in trashed) {
-				// Theirs, and still in the trash: one a when-trash ability moved stays where it went.
-				if (each.from.owner == player.id) game.move(each.trashed, setAside, reason = MoveReason.SET_ASIDE)
+		val setAsideCards = playerToLeft.newSetAsideZone("trashed, set aside by Possession")
+		val extraTurn = takeExtraTurn(possessed) { taker -> turnsInARow(taker) == 0 }
+		during(extraTurn) {
+			controlPlayer(possessed)
+			whenTrashed(onlyIf = { _, from -> from.owner == possessed.id }, doneBy = possessed, movesTrashedCard = true) { trashed ->
+				setAside(trashed, setAsideCards)
 			}
-		}
-
-		override fun PlayerScope.atEndOfTurn() {
-			for (card in setAside.toList()) game.move(card, discardPile)
+			atEndOfTurn(doneBy = possessed) {
+				for (card in setAsideCards.toList()) putIntoDiscardPile(card)
+			}
 		}
 	}
 }

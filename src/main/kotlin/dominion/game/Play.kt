@@ -99,16 +99,12 @@ class Play internal constructor(
 	 *
 	 * From a Duration (Outpost), it's that Duration's later ability: the card stays in play until
 	 * then, and the turn doesn't happen if this play has lost track of it (2025 rule). From any
-	 * other card (Possession), neither. With [control], someone else plays the turn for [taker]
-	 * (Possession; see [TurnControl]).
+	 * other card (Possession), neither.
+	 *
+	 * Returns a handle to the turn, to set up abilities for it with [during] (Possession).
 	 */
-	fun takeExtraTurn(
-		taker: PlayerState,
-		control: TurnControl? = null,
-		onlyIf: Game.(taker: PlayerState) -> Boolean = { true },
-	) {
-		setUpAbility(Lifetime.Unlimited, AfterTurn(taker, control, onlyIf))
-	}
+	fun takeExtraTurn(taker: PlayerState, onlyIf: Game.(taker: PlayerState) -> Boolean = { true }): ExtraTurn =
+		ExtraTurn(setUpAbility(Lifetime.Unlimited, AfterTurn(taker, onlyIf)))
 
 	/**
 	 * At the end of your Buy phase this turn, [effect] happens, as a play of this card again
@@ -129,6 +125,13 @@ class Play internal constructor(
 	 * its later abilities, keeping it in play; see [Lifetime.UntilNextTurn].
 	 */
 	fun untilNextTurn(setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.UntilNextTurn).setUp()
+
+	/**
+	 * Sets up ongoing abilities that work only during [extraTurn], an extra turn still to come
+	 * from [takeExtraTurn] (Possession), and end with it. If the turn never happens, neither do
+	 * they. Inside [setUp], `player` is still you, not whoever takes the turn.
+	 */
+	fun during(extraTurn: ExtraTurn, setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.DuringTurn(extraTurn)).setUp()
 
 	/** Sets up ongoing abilities that last for the rest of this turn (Merchant, Bridge). */
 	fun thisTurn(setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.ThisTurn).setUp()
@@ -262,6 +265,12 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	 */
 	fun changeBonuses(change: (bonus: Bonus, amount: Int) -> Int) = setUp(BonusChange(change))
 
+	/**
+	 * You make [whom]'s decisions, and gain whatever they would gain, instead of them (Possession).
+	 * See [PlayerControl].
+	 */
+	fun controlPlayer(whom: PlayerState) = setUp(PlayerControl(controlled = whom, controller = player))
+
 	/** Your Clean-up draws [count] cards instead of 5 (Outpost). */
 	fun drawInCleanUp(count: Int) = setUp(CleanUpDraw(count))
 
@@ -304,6 +313,27 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 		movesDiscardedCard: Boolean = false,
 		effect: suspend TriggerScope.(discarded: Tracked) -> Unit,
 	) = setUp(WhenDiscards(discarder, onlyIf, movesDiscardedCard, effect))
+
+	/**
+	 * Whenever a card that [onlyIf] picks out is trashed, by anyone, [doneBy] does [effect] to it
+	 * (Possession: the possessed player's cards are set aside). Given the card and the zone it was
+	 * trashed from, whose `owner` says whose card it was. Like [whenDiscards]: `this` in both
+	 * lambdas is [doneBy]'s scope, and [movesTrashedCard] means that once something else has moved
+	 * the card (Fortress, back to the hand), there's nothing to do. It's an ordinary when-trash
+	 * ability, so [doneBy] orders it with their own (Fortress's), as they would any two.
+	 */
+	fun whenTrashed(
+		onlyIf: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean,
+		doneBy: PlayerState = player,
+		movesTrashedCard: Boolean = false,
+		effect: suspend TriggerScope.(trashed: Tracked) -> Unit,
+	) = setUp(WhenTrashed(onlyIf, doneBy, movesTrashedCard, effect))
+
+	/**
+	 * At the end of the turn, after Clean-up has drawn the new hand, [doneBy] does [effect]
+	 * (Possession). Once. `this` in [effect] is [doneBy]'s scope.
+	 */
+	fun atEndOfTurn(doneBy: PlayerState = player, effect: suspend TriggerScope.() -> Unit) = setUp(AtEndOfTurn(doneBy, effect))
 
 	/**
 	 * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] (Corsair: trash it;

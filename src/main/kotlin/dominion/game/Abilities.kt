@@ -43,7 +43,22 @@ sealed interface Lifetime {
 	 * the rest of the game (Champion) will have it too.
 	 */
 	data object Unlimited : Lifetime
+
+	/**
+	 * During one extra turn still to come, and only then: [turn] is the handle
+	 * [Play.takeExtraTurn] gave (Possession's abilities on the possessed turn). It works for
+	 * none of the turns before, and ends with that turn, or once that turn won't happen (its
+	 * condition failed, or the game ended).
+	 */
+	class DuringTurn(val turn: ExtraTurn) : Lifetime
 }
+
+/**
+ * An extra turn still to come, from [Play.takeExtraTurn], to set up abilities for:
+ * `during(extraTurn) { … }`. Only a handle: the turn may never be taken. It's the ability that
+ * will give the turn, which the turn remembers ([TurnState.startedBy]) when it's taken.
+ */
+class ExtraTurn internal constructor(internal val ability: Ability)
 
 /**
  * What an [Ability] does while it lasts. As the rules describe ongoing abilities, it either
@@ -76,6 +91,12 @@ class BuyBan(val card: CardDef) : Modifier
 
 /** The owner's Clean-up draws [count] cards instead of 5 (Outpost). */
 class CleanUpDraw(val count: Int) : Modifier
+
+/**
+ * [controller] makes [controlled]'s decisions, and gains what they would gain instead of them
+ * (Possession, the only card that does either). See [Game.controllerOf].
+ */
+class PlayerControl(val controlled: PlayerState, val controller: PlayerState) : Modifier
 
 /** Attacks other players play don't affect the owner (Lighthouse). See [Game.isProtectedFromAttacks]. */
 data object AttackProtection : Modifier
@@ -140,14 +161,29 @@ class AtStartOfCleanUp(private val effect: suspend Play.() -> Unit) : Triggered 
 }
 
 /**
+ * At the end of the turn, after Clean-up's draw, [doneBy] does [effect] (Possession: the
+ * possessed player's trashed cards go to their discard pile). Once. See [OngoingScope.atEndOfTurn].
+ */
+class AtEndOfTurn(private val doneBy: PlayerState, private val effect: suspend TriggerScope.() -> Unit) : Triggered {
+	override val once = true
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+		if (occurrence !is Occurrence.TurnEnding || resolver != doneBy) return null
+		return ability.response(game) {
+			game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
+			TriggerScope(game, doneBy, ability).effect()
+		}
+	}
+}
+
+/**
  * Right after the turn it was set up in, whoever's that was: [taker] takes an extra turn, if
  * [onlyIf] still holds then (see [Play.takeExtraTurn]). Every after-turn ability in today's cards
- * is an extra turn. Once.
+ * is an extra turn. Once. The turn remembers this ability, which is how abilities set up for it
+ * ([Lifetime.DuringTurn]) know it's theirs.
  */
 class AfterTurn(
 	private val taker: PlayerState,
-	/** Someone else playing the extra turn for [taker] (Possession). */
-	private val control: TurnControl?,
 	private val onlyIf: Game.(taker: PlayerState) -> Boolean,
 ) : Triggered {
 	override val once = true
@@ -158,7 +194,7 @@ class AfterTurn(
 		// before another one's extra turn, and the game ended during that turn.
 		if (occurrence !is Occurrence.TurnEnded || resolver != ability.owner || game.isOver) return null
 		return ability.response(game) {
-			if (!game.isOver && game.onlyIf(taker)) game.takeTurn(taker, extra = true, control = control)
+			if (!game.isOver && game.onlyIf(taker)) game.takeTurn(taker, extra = true, startedBy = ability)
 		}
 	}
 }
@@ -187,6 +223,29 @@ class WhenGains(
 		return ability.response(game, needs) {
 			game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
 			TriggerScope(game, doneBy, ability).effect(occurrence.gained)
+		}
+	}
+}
+
+/**
+ * When a card that [onlyIf] picks out is trashed, by anyone, [doneBy] does [effect] to it
+ * (Possession: the possessed player's cards are set aside). See [OngoingScope.whenTrashed].
+ */
+class WhenTrashed(
+	private val onlyIf: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean,
+	private val doneBy: PlayerState,
+	private val movesTrashedCard: Boolean,
+	private val effect: suspend TriggerScope.(trashed: Tracked) -> Unit,
+) : Triggered {
+	override val once = false
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+		if (occurrence !is Occurrence.CardTrashed || resolver != doneBy) return null
+		if (!PlayerScope(game, doneBy).onlyIf(occurrence.trashed, occurrence.from)) return null
+		val needs = if (movesTrashedCard) listOf(occurrence.trashed) else emptyList()
+		return ability.response(game, needs) {
+			game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
+			TriggerScope(game, doneBy, ability).effect(occurrence.trashed)
 		}
 	}
 }
@@ -308,11 +367,18 @@ class Ability internal constructor(
 	internal fun isInEffect(game: Game): Boolean = when (lifetime) {
 		Lifetime.ThisTurn -> game.currentTurnNumber == setUpIn
 		is Lifetime.WhileRemains -> tiedTo.all(game::isTrackable)
+		is Lifetime.DuringTurn -> game.isPlaying(lifetime.turn)
 		Lifetime.UntilNextTurn, Lifetime.Unlimited -> true
 	}
 
-	/** Whether it goes on after this turn: it isn't for this turn only, and nothing it's tied to has been lost track of. */
-	internal fun outlastsThisTurn(game: Game): Boolean = lifetime != Lifetime.ThisTurn && tiedTo.all(game::isTrackable)
+	/**
+	 * Whether it goes on after this turn: it isn't for this turn only, nothing it's tied to has
+	 * been lost track of, and if it's for an extra turn, that turn is still to come (the ability
+	 * that gives it hasn't happened yet).
+	 */
+	internal fun outlastsThisTurn(game: Game): Boolean =
+		lifetime != Lifetime.ThisTurn && tiedTo.all(game::isTrackable) &&
+			(lifetime !is Lifetime.DuringTurn || lifetime.turn.ability in game.abilities)
 
 	/**
 	 * Whether resolving it before or after a copy's makes no difference: it goes on after

@@ -406,11 +406,16 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **The possessed player takes the turn; the possessing player decides.** Every question to the
   possessed player goes to the controller's decider (`Game.deciderFor`). Their Attacks affect the
   possessing player as usual, who answers as themself.
-- **Every gain is redirected** (`Possession.Possessed`): the possessing player gains the
+- **Every gain is redirected** (`PlayerScope.controllerGains`): the possessing player gains the
   card, to their discard pile. The possessed player gains nothing, so their when-gain abilities
   don't happen and effects about "the gained card" find none: Ironworks gives no bonus.
-- **Their trashed cards are set aside**, once when-trash abilities have had their turn, and go to
-  their discard pile at the end of the turn, after the new hand is drawn.
+- **Their trashed cards are set aside by an ordinary when-trash ability**, which the possessed
+  player (so the possessing one) orders with their own. *Fortress 2*: set aside first, Fortress
+  can't go back to the hand; Fortress first, there's nothing to set aside. (A stand-in, Keep.)
+  They go to their discard pile at the end of the turn, after the new hand is drawn.
+- **Possession's abilities work only during the possessed turn** (`Lifetime.DuringTurn`): on
+  Alice's own turn, after playing it, Bob's card that her Swindler trashes stays trashed and Bob
+  gains his own replacement. A second Possession's abilities, whose turn never comes, end too.
 - **VP tokens stay theirs.** Only Debt goes to the possessing player, and we have none.
 - **The extra turn is their next turn**: their Durations (Caravan) resolve on it. They still take
   their own turn after it.
@@ -448,7 +453,7 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 - **"Instead" gains replace the gain; exchanges come after it** (the "Blue Dog" question).
   First-edition Trader and Possession are *when-would-gain*: the original card is never gained,
   so Ironworks, Replace and "if you do" get nothing, not even for the substitute. (Possession's
-  is handled, by a hook at the start of `gain` that Possession's own code answers; Trader will
+  is handled, as a one-off at the start of `gain` that checks for a controller; Trader will
   need a when-would-gain window.) Current Trader
   and Changeling *exchange* a card already gained: Ironworks counts the original (checking its
   types back in the Supply), and the Silver or Changeling wasn't gained at all. *Trader (1V);

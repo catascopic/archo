@@ -1,13 +1,21 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
+import dominion.card.Action
 import dominion.card.CardDef
+import dominion.card.Trigger
 import dominion.cli.EventFormatter
+import dominion.game.CardInstance
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.MoveReason
-import dominion.game.defs
+import dominion.game.Occurrence
+import dominion.game.Play
+import dominion.game.PlayerScope
+import dominion.game.Response
 import dominion.game.Seat
+import dominion.game.Zone
+import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
 import dominion.game.scriptedGame
@@ -150,6 +158,55 @@ class PossessionTest {
 		playTurn()
 
 		assertEquals(listOf("Alice", "Bob+ (Alice)", "Bob"), turns())
+		assertTrue(game.abilities.isEmpty(), "the second Possession's abilities, whose turn never came, are gone too")
+	}
+
+	@Test
+	fun `abilities for the possessed turn don't work before it, so on Alice's own turn Bob's trashed card stays trashed and he gains his own Curse`() {
+		game.put(alice.hand, Village, Possession, Swindler)
+		alice.script.pick(Village)
+		alice.script.pick(Possession)
+		alice.script.pick(Swindler)
+		alice.script.pick(Curse) // Swindler trashed Bob's Copper: a card costing $0 for him
+		alice.script.pickNothing() // plays no Treasures (Village drew a Copper)
+		alice.script.pickNothing() // buys nothing
+		alice.script.pickNothing() // the possessed turn: buys nothing
+
+		playTurn()
+
+		assertEquals(listOf<CardDef>(Copper), game.trash.defs())
+		assertEquals(listOf<CardDef>(Curse), bob.discard.defs())
+	}
+
+	// ---- The set-aside is an ordinary when-trash ability (Fortress 2) ----
+
+	/** On the possessed turn, Bob's Chapel trashes his Keep, and Alice has [first]'s ability resolve first. */
+	private fun bobTrashesKeep(first: CardDef) {
+		alicePlays(Possession)
+		game.put(bob.hand, Chapel, Keep)
+		alice.script.pick(Chapel)
+		alice.script.pick(Keep) // Chapel trashes it
+		alice.script.pick(first) // which when-trash ability resolves first: Keep's or Possession's
+		alice.script.pickNothing() // buy nothing
+		playTurn()
+	}
+
+	/** Where Keep went from the trash on the possessed turn. */
+	private fun keepMovedTo(): List<Zone> =
+		eventsOf(2).filterIsInstance<GameEvent.Moved>().filter { it.card.def == Keep && it.from === game.trash }.map { it.to }
+
+	@Test
+	fun `setting Keep aside first means it can't go back to Bob's hand, and it comes back at the end of the turn`() {
+		bobTrashesKeep(first = Possession)
+		assertTrue(keepMovedTo().single() !== bob.hand, "set aside, not into his hand")
+		assertTrue(Keep in bob.discard)
+	}
+
+	@Test
+	fun `Keep's ability first puts it into Bob's hand, and then Possession's has nothing to set aside`() {
+		bobTrashesKeep(first = Keep)
+		assertTrue(keepMovedTo().single() === bob.hand)
+		assertTrue(Keep in bob.discard, "discarded from his hand in Clean-up")
 	}
 
 	@Test
@@ -197,5 +254,18 @@ class PossessionTest {
 		playTurn()
 		val log = EventFormatter(game)
 		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "=== Turn 2: Bob (extra turn, controlled by Alice) ===" })
+	}
+}
+
+/** Like Fortress (Dark Ages): when you trash this, it goes into your hand. It was still trashed. */
+private object Keep : CardDef("Keep", 4), Action, Trigger {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(2)
+	}
+
+	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: CardInstance): Response? {
+		if (occurrence.trashed.card != card || occurrence.trasher != player) return null
+		return Response(card, mandatory = true) { game.move(occurrence.trashed, hand) }
 	}
 }
