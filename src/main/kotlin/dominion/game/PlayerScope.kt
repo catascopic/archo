@@ -443,6 +443,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		return game.track(card)
 	}
 
+	/**
+	 * Sets [card] aside face up in a zone of its own called [name], for everyone to see (Joust's
+	 * Province). Returns a handle to it there: one taken before the move would have lost track of
+	 * it, since moving a card is what loses track.
+	 */
+	fun setAsideFaceUp(card: CardInstance, name: String): Tracked {
+		game.move(card, newFaceUpZone(name), reason = MoveReason.SET_ASIDE)
+		return game.track(card)
+	}
+
 	/** What [card] costs right now (see [Game.costOf]). */
 	fun costOf(card: CardDef): Int = game.costOf(card)
 

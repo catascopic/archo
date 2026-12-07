@@ -411,10 +411,9 @@ object Joust : CardDef("Joust", 5), Action {
 		plusCoins(1)
 		val province = chooseCard(named(Province), hand, Purpose.SET_ASIDE, optional = true, suffix = "to gain any Reward to your hand")
 			?: return
-		setAside(game.track(province), newFaceUpZone("set aside"))
-		val setAside = game.track(province)
-		// Kept until Clean-up, so it uses only its own receiver and `setAside`, not this play.
-		atStartOfCleanUp { discard(setAside) }
+		val provinceAside = setAsideFaceUp(province, "set aside with Joust")
+		// Kept until Clean-up, so it uses only its own receiver and `provinceAside`, not this play.
+		atStartOfCleanUp { discard(provinceAside) }
 		val rewards = game.pile(Rewards) ?: return
 		val reward = chooseCard(ofType(CardType.REWARD), rewards.oneOfEachName(), Purpose.GAIN, optional = false, suffix = "to your hand", source = null)
 			?: return
