@@ -198,9 +198,11 @@ object Footpad : CardDef("Footpad", 5, CardType.ATTACK), Action {
 
 	override val inGamesUsingThis = listOf(
 		GameRule.Responds { occurrence ->
-			val inActionPhase = game.currentTurn?.phase?.isActionPhase == true
-			if (occurrence !is Occurrence.CardGained || occurrence.gainer != player || !inActionPhase) return@Responds emptyList()
-			listOf(Response(null, mandatory = true, ability = Footpad, label = "Footpad") { draw(1) })
+			if (occurrence is Occurrence.CardGained && occurrence.gainer == player && game.currentTurn?.phase?.isActionPhase == true) {
+				listOf(Response(null, mandatory = true, ability = Footpad, label = "Footpad") { draw(1) })
+			} else {
+				emptyList()
+			}
 		},
 	)
 }
