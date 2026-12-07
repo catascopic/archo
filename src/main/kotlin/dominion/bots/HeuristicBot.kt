@@ -5,24 +5,36 @@ import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.GainReaction
 import dominion.cards.Apprentice
+import dominion.cards.BagOfGold
 import dominion.cards.Bank
 import dominion.cards.Bishop
 import dominion.cards.Butcher
 import dominion.cards.Clerk
 import dominion.cards.Copper
+import dominion.cards.Coronet
+import dominion.cards.Courser
 import dominion.cards.CrystalBall
-import dominion.cards.Doctor
 import dominion.cards.Curse
+import dominion.cards.Demesne
+import dominion.cards.Diadem
+import dominion.cards.Doctor
+import dominion.cards.Duchy
 import dominion.cards.Estate
+import dominion.cards.Followers
 import dominion.cards.Gold
 import dominion.cards.GrandMarket
 import dominion.cards.HornOfPlenty
+import dominion.cards.Housecarl
+import dominion.cards.HugeTurnip
 import dominion.cards.Investment
 import dominion.cards.Jester
 import dominion.cards.Lurker
+import dominion.cards.NON_KINGDOM_CARDS
 import dominion.cards.NativeVillage
 import dominion.cards.PearlDiver
 import dominion.cards.PirateShip
+import dominion.cards.Princess
+import dominion.cards.Renown
 import dominion.cards.RoyalSeal
 import dominion.cards.Silver
 import dominion.cards.SnowyVillage
@@ -30,6 +42,7 @@ import dominion.cards.Stonemason
 import dominion.cards.TradeRoute
 import dominion.cards.Transmute
 import dominion.cards.TreasureMap
+import dominion.cards.TrustySteed
 import dominion.cards.Tunnel
 import dominion.game.ActionCard
 import dominion.game.Answer
@@ -110,6 +123,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 					listOfNotNull(options.maxByOrNull { supplyPlayPriority(game, player, it.def) })
 				else -> listOfNotNull(options.filter { worthPlaying(game, player, it.def) }.maxByOrNull { playPriority(game, it.def) })
 			}
+			// A Reward (Joust) or Prize (Tournament), or Tournament's Duchy instead.
+			Purpose.GAIN if options.any { it.def in NON_KINGDOM_CARDS } ->
+				listOfNotNull(options.maxByOrNull { prizePriority(game, it.def) })
 			// Gaining several at once (Thief): every one it wants, the best first.
 			Purpose.GAIN if choice.max > 1 ->
 				options.filter { gainPriority(game, player, it.def) > 0 }.sortedByDescending { gainPriority(game, player, it.def) }
@@ -459,6 +475,23 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		card == Curse -> 200
 		isJunk(game, player, card) -> 100
 		else -> -game.costOf(card)
+	}
+
+	/**
+	 * Which Reward (Joust) or Prize (Tournament) to gain, or a Duchy (Tournament lets it gain one
+	 * instead): the strongest first, by rough consensus; Demesne and Duchy only near the end, when
+	 * their VP count.
+	 */
+	private fun prizePriority(game: Game, card: CardDef): Int = when (card) {
+		Duchy -> if (nearEnd(game, 3)) 10 else 0
+		Demesne -> if (nearEnd(game, 4)) 9 else 3
+		Followers -> 8
+		TrustySteed, Courser -> 7
+		BagOfGold, HugeTurnip -> 6
+		Coronet -> 5
+		Diadem, Housecarl -> 4
+		Princess, Renown -> 2
+		else -> 1
 	}
 
 	/**

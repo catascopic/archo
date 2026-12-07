@@ -539,7 +539,25 @@ rounds, by what each part needs from the engine:
    Stonemason, where they choose the amount whose Action they want most. Herald's overpay puts
    the dearest cards on top. Doctor's overpay trashes junk, discards Victory cards and puts
    back the rest. None of these cards has a buy rule of its own yet.
-4. **Piles outside the Supply:** Joust and its six Rewards (Coronet, Courser, Demesne, Housecarl,
-   Huge Turnip, Renown), Young Witch's Bane pile (an extra kingdom pile, chosen at setup),
-   Ferryman's pile (an unused one, outside the Supply); the 1st edition's Tournament and Prizes.
+4. **Piles of their own (done):** Joust and its six Rewards (Coronet, Courser, Demesne, Housecarl,
+   Huge Turnip, Renown), Young Witch and its Bane, Ferryman and its pile; the 1st edition's
+   Tournament and its five Prizes. New:
+   - `GameRule.PileOutsideSupply`: a pile of non-Kingdom cards a card brings into the game
+     (Rewards, Prizes), made at setup as a `NonSupplyPile`. Cards find it with `game.pile(rule)`
+     and gain from it by choosing a card in it (`gain(card)`, as from the trash) or its top
+     (`gainFrom`). `Game.gain(def)`, "gain a Silver", still looks only in the Supply: the 2019
+     rule that naming a card can gain it from outside the Supply matters to no card we have.
+   - `GameRule.ExtraKingdomPile`: "choose an unused Kingdom card pile costing ...", in the Supply
+     (the Bane) or outside it (Ferryman's pile). Setup chooses the cards
+     (`dominion.cli.chooseExtraPiles`, at random from the kingdom pool, following chains such as
+     Ferryman's pile being Young Witch) and hands them to `Game` (`extraPiles`), as it does with
+     Colonies; tests name them. The game insists on one for each, and checks them. The chosen
+     cards' own rules apply too.
+   - `CardType.REWARD` and `PRIZE`; `NON_KINGDOM_CARDS` (for naming cards, and summaries).
+   - The console's `supply` lists the piles outside the Supply and marks the Bane; `cards` shows
+     their cards; the setup line names the extra piles.
+   Bots: they reveal a Province or a Bane whenever they can, set aside a Province for Joust, and
+   take Rewards and Prizes by a fixed ranking (Followers, Trusty Steed and Courser first;
+   Demesne and Tournament's Duchy near the end). They don't
+   buy Joust much (it competes with the other $5s), so its games are mostly tested by hand.
 5. **The rest of the 1st edition:** Horse Traders, Fortune Teller, Farming Village, Harvest, Taxman.

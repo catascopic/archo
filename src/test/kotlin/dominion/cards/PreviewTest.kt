@@ -5,6 +5,7 @@ import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Treasure
 import dominion.cli.EventFormatter
+import dominion.cli.chooseExtraPiles
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.PlayerScope
@@ -275,7 +276,8 @@ class PreviewBotGameTest {
 	fun `bots can play games with every preview card`() = runBlocking<Unit> {
 		for (seed in 1..10) {
 			val kingdom = PREVIEW + CURRENT_KINGDOM_CARDS.shuffled(Random(seed)).take(10 - PREVIEW.size)
-			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed))
+			val extraPiles = chooseExtraPiles(kingdom, CURRENT_KINGDOM_CARDS, Random(seed))
+			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), extraPiles = extraPiles)
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 		}
@@ -285,7 +287,8 @@ class PreviewBotGameTest {
 	fun `bots can play games with Distant Lands, and only played ones score`() = runBlocking<Unit> {
 		for (seed in 1..10) {
 			val kingdom = listOf(DistantLands) + CURRENT_KINGDOM_CARDS.shuffled(Random(seed)).take(9)
-			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed))
+			val extraPiles = chooseExtraPiles(kingdom, CURRENT_KINGDOM_CARDS, Random(seed))
+			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), extraPiles = extraPiles)
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 			for (player in game.players) {

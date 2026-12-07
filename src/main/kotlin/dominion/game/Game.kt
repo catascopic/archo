@@ -125,6 +125,12 @@ class Game(
 	 * also ends when the Colonies run out. Setup decides it ([dominion.cli.decideColonies]).
 	 */
 	val usesColonies: Boolean = false,
+	/**
+	 * The Kingdom card chosen for each extra pile the cards in the game ask for (Young Witch's
+	 * Bane, Ferryman's pile): see [GameRule.ExtraKingdomPile]. Setup chooses them at random
+	 * ([dominion.cli.chooseExtraPiles]); there must be one for each, and none besides.
+	 */
+	private val extraPiles: Map<GameRule.ExtraKingdomPile, CardDef> = emptyMap(),
 ) {
 	init {
 		require(seats.size in 2..6) { "Dominion is for 2 to 6 players" }
@@ -148,13 +154,43 @@ class Game(
 	val events: List<GameEvent>
 		field = mutableListOf<GameEvent>()
 
-	/** What the kingdom's cards change for the whole game ("In games using this": Charlatan). */
-	private val rules: List<GameRule> = kingdom.flatMap { it.inGamesUsingThis }
+	/**
+	 * What the cards in the game change for the whole game ("In games using this": Charlatan):
+	 * the kingdom's, and those of the cards chosen for extra piles (a Bane with a setup rule).
+	 * Each rule once, though several cards may name it (a pile they share).
+	 */
+	private val rules: List<GameRule> = (kingdom + extraPiles.values).flatMap { it.inGamesUsingThis }.distinct()
+
+	init {
+		val asked = rules.filterIsInstance<GameRule.ExtraKingdomPile>().toSet()
+		require(extraPiles.keys == asked) { "Extra piles chosen for ${extraPiles.keys}, but the cards in the game ask for $asked" }
+		for ((rule, card) in extraPiles) {
+			require(rule.allows(card) && card !in kingdom && card !in BASIC_CARDS && card !in COLONY_CARDS) { "$card can't be the $rule" }
+		}
+		require(extraPiles.values.toSet().size == extraPiles.size) { "Two extra piles of the same card: $extraPiles" }
+	}
 
 	/** The rules that give things other than cards abilities (Embargo's tokens), in kingdom order. */
 	internal val gameTriggers: List<GameRule.GameTrigger> get() = rules.filterIsInstance<GameRule.GameTrigger>()
 
-	val supply: Supply = buildSupply(kingdom)
+	val supply: Supply = buildSupply(kingdom + extraPiles.filterKeys { it.inSupply }.values)
+
+	/** The piles outside the Supply, each made for the rule that asked for it. */
+	private val nonSupplyPiles: Map<GameRule, NonSupplyPile> = buildNonSupplyPiles()
+
+	/** The piles outside the Supply (Joust's Rewards, Ferryman's pile), in the order the rules asked for them. */
+	val pilesOutsideSupply: List<NonSupplyPile> get() = nonSupplyPiles.values.toList()
+
+	/**
+	 * The pile [rule] made, or null if no card in this game asks for it: a pile outside the Supply
+	 * ([GameRule.PileOutsideSupply]), or an extra Kingdom pile ([GameRule.ExtraKingdomPile]),
+	 * in the Supply or not.
+	 */
+	fun pile(rule: GameRule): Zone? = nonSupplyPiles[rule]
+		?: (rule as? GameRule.ExtraKingdomPile)?.let { extraPiles[it] }?.let { supply.pileNamed(it.name) }
+
+	/** The Kingdom card chosen for [rule] (Young Witch's Bane), or null if no card in this game asks for one. */
+	fun cardChosenFor(rule: GameRule.ExtraKingdomPile): CardDef? = extraPiles[rule]
 
 	var turnNumber = 0
 		private set
@@ -365,7 +401,7 @@ class Game(
 		val added = rules.mapNotNull { rule ->
 			when (rule) {
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
-				is GameRule.GameTrigger, is GameRule.Setup -> null
+				is GameRule.GameTrigger, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile -> null
 			}
 		}
 		if (added.isEmpty()) return card.types
@@ -596,12 +632,33 @@ class Game(
 		sizes[Province] = provincePileSize
 		if (usesColonies) sizes[Colony] = if (playerCount == 2) 8 else 12
 		sizes[Curse] = 10 * (playerCount - 1)
-		for (def in kingdom.sortedWith(compareBy({ it.printedCost }, { it.name }))) {
-			sizes[def] = if (isType(def, CardType.VICTORY)) victoryPileSize else 10
-		}
+		for (def in kingdom.sortedWith(compareBy({ it.printedCost }, { it.name }))) sizes[def] = kingdomPileSize(def)
 		val piles = sizes.map { (def, size) ->
 			SupplyPile(def.name).also { pile -> repeat(size) { createCard(def, pile) } }
 		}
 		return Supply(piles)
+	}
+
+	/** A Kingdom card's pile: as many as the Victory piles for a Victory card, else 10. */
+	private fun kingdomPileSize(def: CardDef): Int = when {
+		!isType(def, CardType.VICTORY) -> 10
+		players.size == 2 -> 8
+		else -> 12
+	}
+
+	private fun buildNonSupplyPiles(): Map<GameRule, NonSupplyPile> {
+		val piles = linkedMapOf<GameRule, NonSupplyPile>()
+		for (rule in rules) {
+			when (rule) {
+				is GameRule.PileOutsideSupply ->
+					piles[rule] = NonSupplyPile(rule.name).also { pile -> rule.cards(players.size).forEach { createCard(it, pile) } }
+				is GameRule.ExtraKingdomPile -> if (!rule.inSupply) {
+					val def = extraPiles.getValue(rule)
+					piles[rule] = NonSupplyPile(def.name).also { pile -> repeat(kingdomPileSize(def)) { createCard(def, pile) } }
+				}
+				is GameRule.AlsoTreasure, is GameRule.GameTrigger, is GameRule.Setup -> {}
+			}
+		}
+		return piles
 	}
 }

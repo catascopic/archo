@@ -1,6 +1,7 @@
 package dominion.cli
 
 import dominion.card.CardDef
+import dominion.card.GameRule
 import kotlin.random.Random
 
 /**
@@ -87,6 +88,27 @@ fun parseExpansions(text: String, expansions: Map<String, List<CardDef>>): List<
 		i += 1
 	}
 	return names.distinct().flatMap { expansions.getValue(it) }.distinct()
+}
+
+/**
+ * Chooses the extra Kingdom piles the cards in the game ask for at setup ([GameRule.ExtraKingdomPile]:
+ * Young Witch's Bane, Ferryman's pile), each at random among the cards in [pool] that aren't in
+ * the game yet and cost what it says. A chosen card is in the game too, so its own extra pile is
+ * chosen next (Ferryman's pile can be Young Witch, which then needs a Bane). With none asked
+ * for, [random] isn't touched, so seeds for other kingdoms replay as before.
+ *
+ * @throws IllegalArgumentException if no card in [pool] can be one.
+ */
+fun chooseExtraPiles(kingdom: List<CardDef>, pool: List<CardDef>, random: Random): Map<GameRule.ExtraKingdomPile, CardDef> {
+	val chosen = linkedMapOf<GameRule.ExtraKingdomPile, CardDef>()
+	while (true) {
+		val inGame = kingdom + chosen.values
+		val next = inGame.flatMap { it.inGamesUsingThis }.filterIsInstance<GameRule.ExtraKingdomPile>().firstOrNull { it !in chosen }
+			?: return chosen
+		val candidates = pool.filter { next.allows(it) && it !in inGame }
+		require(candidates.isNotEmpty()) { "No unused card left to be the $next." }
+		chosen[next] = candidates[random.nextInt(candidates.size)]
+	}
 }
 
 /**

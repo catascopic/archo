@@ -1,6 +1,7 @@
 package dominion.game
 
 import dominion.card.CardDef
+import dominion.card.GameRule
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.AfterTest
@@ -130,8 +131,8 @@ fun <T> Answer<T>.chosen(): T = when (this) {
 private val NAMES = listOf("Alice", "Bob", "Carol", "Dave")
 
 /** A game with empty decks and hands and scripted players, so a test can arrange exactly what it needs. */
-fun scriptedGame(players: Int = 2, kingdom: List<CardDef> = emptyList()) =
-	Game(List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList())
+fun scriptedGame(players: Int = 2, kingdom: List<CardDef> = emptyList(), extraPiles: Map<GameRule.ExtraKingdomPile, CardDef> = emptyMap()) =
+	Game(List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList(), extraPiles = extraPiles)
 
 val PlayerState.script: ScriptedDecider get() = decider as ScriptedDecider
 
@@ -148,8 +149,12 @@ fun Iterable<CardInstance>.defs(): List<CardDef> = map { it.def }
  * After each test, every scripted answer must have been used. Together with the script failing
  * on unexpected questions, this catches a card asking too many questions or too few.
  */
-abstract class CardTest(players: Int = 3, kingdom: List<CardDef> = emptyList()) {
-	protected val game = scriptedGame(players, kingdom)
+abstract class CardTest(
+	players: Int = 3,
+	kingdom: List<CardDef> = emptyList(),
+	extraPiles: Map<GameRule.ExtraKingdomPile, CardDef> = emptyMap(),
+) {
+	protected val game = scriptedGame(players, kingdom, extraPiles)
 	protected val alice: PlayerState get() = game.players[0]
 	protected val bob: PlayerState get() = game.players[1]
 

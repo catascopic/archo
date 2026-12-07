@@ -6,6 +6,7 @@ import dominion.bots.BalancedBuyRules
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.cli.EventFormatter
+import dominion.cli.chooseExtraPiles
 import dominion.game.CardTest
 import dominion.game.Game
 import dominion.game.GameEvent
@@ -304,7 +305,8 @@ class ProsperityBotGameTest {
 			val ours = List(5) { prosperity[(seed * 5 + it) % prosperity.size] }.distinct()
 			val kingdom = ours + (CURRENT_KINGDOM_CARDS - ours.toSet()).shuffled(Random(seed)).take(10 - ours.size)
 			// Half the games with Platinum and Colony.
-			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), usesColonies = seed % 2 == 0)
+			val extraPiles = chooseExtraPiles(kingdom, CURRENT_KINGDOM_CARDS, Random(seed))
+			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), usesColonies = seed % 2 == 0, extraPiles = extraPiles)
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 			cursesPlayed += game.events.count { it is GameEvent.Played && it.card.def == Curse }

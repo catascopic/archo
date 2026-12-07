@@ -510,6 +510,36 @@ at the start of your turn; Not optional "if you do".* (`CornucopiaGuildsTest`)
   time: a card put back is the one looked at next.
 - **Masterpiece** (1st edition) gains a Silver per $1 overpaid.
 
+### Piles of their own
+*Rules: Special setup, Cornucopia (§ I); Gaining a card and Empty Supply piles (§ III); "Do X
+to"; the Card Reference entries for Joust, Reward, Young Witch, Ferryman, Tournament and Prize,
+and each Reward and Prize; Crown 3.*
+(`PilesOutsideSupplyTest`, `JoustTest`, `YoungWitchTest`, `FerrymanTest`, `TournamentTest`)
+
+- **A pile outside the Supply** (Rewards, Prizes, Ferryman's pile) can't be bought from, and
+  only a card that says to gain from it does. Its running out isn't an empty Supply pile.
+- **Rewards**: one of each in a 2-player game, two of each with more players. Prizes: one of each.
+- **Extra Kingdom piles are chosen at setup**, at random from the unused cards of the right
+  cost ($2 or $3 for the Bane, $3 or $4 for Ferryman's pile; no Potion). A card chosen is in the
+  game, so its own setup happens: Young Witch as Ferryman's pile brings a Bane.
+- **Joust** may set aside a Province ("do X to"): with no Rewards left it still can, for
+  nothing. Any Reward can be taken, not just the top one, to the hand. The Province is
+  discarded in Clean-up. Under Throne Room, two Provinces for two Rewards.
+- **Coronet** is an Action and a Treasure in any phase: played in the Buy phase it still plays an
+  Action twice, and in the Action phase a Treasure. A Reward can't be chosen.
+- **Courser** and **Trusty Steed** do their two different choices in the order listed; Trusty
+  Steed's deck goes into the discard pile after its Silvers, which isn't discarding.
+- **Demesne** counts every Gold you have; **Housecarl** counts itself; **Huge Turnip** counts
+  its own 2 Coffers; **Renown** and **Princess** (2022 version: playing it, not having it in
+  play) stack when played again.
+- **Young Witch**: the others reveal a Bane after you draw and discard; a Bane that's a Reaction
+  (Moat) can be revealed for either reason, and revealing it is a choice. Revealed as a Reaction
+  against the Attack, it protects, so there's no Bane question.
+- **Ferryman**'s when-gain gains the top card of its pile, so nothing once it's empty.
+- **Tournament**: every player who may reveals a Province before you choose your gain. Only you
+  discard yours. You choose a Prize or a Duchy, gained onto your deck, so the +1 Card (if no one
+  else revealed) draws it. **Diadem** counts Actions left, not Action cards.
+
 ## Expected
 
 Not handled yet. Each will need care when the cards that cause it arrive.

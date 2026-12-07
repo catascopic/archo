@@ -11,6 +11,7 @@ import dominion.card.WhenGainThis
 import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.CardInstance
+import dominion.game.CardSpec
 import dominion.game.CostRelation
 import dominion.game.Labeled
 import dominion.game.NameFor
@@ -28,14 +29,17 @@ import dominion.game.TreasureCard
 import dominion.game.costText
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
+import dominion.game.named
+import dominion.game.ofType
 import dominion.game.oneOfEachName
 import dominion.game.upTo
 
 // Cornucopia & Guilds (2nd edition, 2024): the two small sets, combined into one. Cornucopia is
 // about variety, rewarding differently named cards; Guilds about Coffers and overpaying.
 // So far the cards that needed only a little from the engine (counting differently named cards,
-// playing a set-aside card at the start of the next turn), the Coffers cards and the overpay
-// cards. The rest of the set, and what each part needs, is in IDEAS.md.
+// playing a set-aside card at the start of the next turn), the Coffers cards, the overpay cards
+// and the cards with piles of their own (Joust's Rewards, Young Witch's Bane, Ferryman's pile).
+// The rest of the set, and what each part needs, is in IDEAS.md.
 
 /** +1 Action, +1 Buy, +1 Coffers. */
 object CandlestickMaker : CardDef("Candlestick Maker", 2), Action {
@@ -216,6 +220,33 @@ object Remake : CardDef("Remake", 4), Action {
 	}
 }
 
+/**
+ * +2 Cards, then discard 2 cards. Each other player gains a Curse unless they reveal a Bane from
+ * their hand. Setup: an extra Kingdom pile costing $2 or $3 goes into the Supply, and its cards
+ * are the Banes. Reactions to the Attack come first, so a Bane that's a Reaction (Moat) must
+ * still be in hand when the Curse comes, to be revealed again.
+ */
+object YoungWitch : CardDef("Young Witch", 4, CardType.ATTACK), Action {
+	/**
+	 * The Bane pile, chosen at setup. Declared before [inGamesUsingThis], which uses it: an
+	 * object's properties are set in the order they're written, and one used before it's set
+	 * would still be null.
+	 */
+	val Bane = GameRule.ExtraKingdomPile("Bane", costs = setOf(2, 3), inSupply = true)
+
+	override val inGamesUsingThis = listOf(Bane)
+
+	override suspend fun Play.effect() {
+		plusCards(2)
+		discardFromHand(2)
+		val bane = game.cardChosenFor(Bane)
+		attack {
+			val revealed = if (bane != null) reveal(named(bane), from = hand, optional = true, suffix = "(the Bane), or gain a Curse") else null
+			if (revealed == null) gain(Curse)
+		}
+	}
+}
+
 /** +1 Card, +1 Action, +1 Coffers. In games using it, every player starts with 1 Coffers. */
 object Baker : CardDef("Baker", 5), Action {
 	override suspend fun Play.effect() {
@@ -255,6 +286,29 @@ object Carnival : CardDef("Carnival", 5), Action {
 		val revealed = revealFromDeck(4)
 		for (card in revealed.oneOfEachName()) putIntoHand(card)
 		discardAll(revealed)
+	}
+}
+
+/**
+ * +2 Cards, +1 Action, then discard a card. Setup: an unused Kingdom pile costing $3 or $4 is put
+ * outside the Supply. When you gain a Ferryman, you gain one of those. Only Ferryman gains from
+ * that pile, and it never counts as an empty Supply pile.
+ */
+object Ferryman : CardDef("Ferryman", 5), Action, WhenGainThis {
+	/** Ferryman's pile, chosen at setup. Before [inGamesUsingThis], as for [YoungWitch.Bane]. */
+	val Pile = GameRule.ExtraKingdomPile("Ferryman's pile", costs = setOf(3, 4), inSupply = false)
+
+	override val inGamesUsingThis = listOf(Pile)
+
+	override suspend fun Play.effect() {
+		plusCards(2)
+		plusActions(1)
+		discardFromHand(1)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		val pile = game.pile(Pile) ?: return
+		gainFrom(pile)
 	}
 }
 
@@ -340,6 +394,35 @@ object Jester : CardDef("Jester", 5, CardType.ATTACK), Action {
 }
 
 /**
+ * +1 Card, +1 Action, +$1. You may set aside a Province from your hand to gain any Reward you
+ * like, to your hand; the Province is discarded in Clean-up. Setup: the Reward pile, outside the
+ * Supply, with one of each Reward in a 2-player game and two of each otherwise. With no Rewards
+ * left, the Province can still be set aside, for nothing.
+ */
+object Joust : CardDef("Joust", 5), Action {
+	/** The Reward pile. Before [inGamesUsingThis], as for [YoungWitch.Bane]. */
+	val Rewards = GameRule.PileOutsideSupply("Rewards") { players -> REWARDS.flatMap { reward -> List(if (players == 2) 1 else 2) { reward } } }
+
+	override val inGamesUsingThis = listOf(Rewards)
+
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		plusCoins(1)
+		val province = chooseCard(named(Province), hand, Purpose.SET_ASIDE, optional = true, suffix = "to gain any Reward to your hand")
+			?: return
+		setAside(game.track(province), newFaceUpZone("set aside"))
+		val setAside = game.track(province)
+		// Kept until Clean-up, so it uses only its own receiver and `setAside`, not this play.
+		atStartOfCleanUp { discard(setAside) }
+		val rewards = game.pile(Rewards) ?: return
+		val reward = chooseCard(ofType(CardType.REWARD), rewards.oneOfEachName(), Purpose.GAIN, optional = false, suffix = "to your hand", source = null)
+			?: return
+		gain(reward, dest = hand)
+	}
+}
+
+/**
  * Name a card, then reveal cards from your deck until 3 turn up that aren't named that. Put those
  * 3 into your hand and discard the rest. It isn't drawing, so nothing that changes draws applies.
  */
@@ -387,9 +470,91 @@ object Fairgrounds : CardDef("Fairgrounds", 6), Victory {
 /** The Cornucopia & Guilds cards we have so far. */
 val CORNUCOPIA_GUILDS: List<CardDef> = listOf(
 	CandlestickMaker, Farrier, Hamlet, Stonemason, Infirmary, Menagerie, Shop, Advisor, Farmhands, Herald, Plaza, Remake,
-	Baker, Butcher, Carnival, Footpad, HornOfPlenty, HuntingParty, Jester, Journeyman, MerchantGuild, Soothsayer,
-	Fairgrounds,
+	YoungWitch, Baker, Butcher, Carnival, Ferryman, Footpad, HornOfPlenty, HuntingParty, Jester, Joust, Journeyman,
+	MerchantGuild, Soothsayer, Fairgrounds,
 )
+
+// ---- Rewards ----
+// Not Kingdom cards: Joust's Reward pile, outside the Supply. Each costs $0, and isn't in the
+// Supply ("$0*").
+
+/** A non-Reward Action card, for Coronet: the words say it, and the test checks the printed type. */
+private fun nonReward(spec: CardSpec) = spec.where("that isn't a Reward") { !it.isType(CardType.REWARD) }
+
+/**
+ * An Action and a Treasure, in any phase. You may play a non-Reward Action from your hand twice;
+ * then you may play a non-Reward Treasure from your hand twice. Coronet makes no $ of its own.
+ */
+object Coronet : CardDef("Coronet", 0, CardType.REWARD), Action, Treasure {
+	override val coinValue = 0
+
+	override suspend fun Play.effect() {
+		chooseCard(nonReward(ActionCard), hand, Purpose.PLAY, optional = true, suffix = "twice")
+			?.let { playAsThroneRoom(it, times = 2) }
+		chooseCard(nonReward(TreasureCard), hand, Purpose.PLAY, optional = true, suffix = "twice")
+			?.let { playAsThroneRoom(it, times = 2) }
+	}
+}
+
+/** Choose two different ones, done in this order: +2 Cards; +2 Actions; +$2; gain 4 Silvers. */
+object Courser : CardDef("Courser", 0, CardType.REWARD), Action {
+	override suspend fun Play.effect() {
+		for (pick in chooseSeveral("Choose two", Choice.entries, 2)) {
+			when (pick) {
+				Choice.CARDS -> plusCards(2)
+				Choice.ACTIONS -> plusActions(2)
+				Choice.COINS -> plusCoins(2)
+				Choice.SILVERS -> repeat(4) { gain(Silver) }
+			}
+		}
+	}
+
+	enum class Choice(override val label: String) : Labeled {
+		CARDS("+2 Cards"),
+		ACTIONS("+2 Actions"),
+		COINS("+\$2"),
+		SILVERS("Gain 4 Silvers"),
+	}
+}
+
+/** +2 Actions, +2 Buys, gain a Gold. Worth 1 VP per Gold you have. */
+object Demesne : CardDef("Demesne", 0, CardType.REWARD), Action, Victory {
+	override suspend fun Play.effect() {
+		plusActions(2)
+		plusBuys(2)
+		gain(Gold)
+	}
+
+	override fun ScoringScope.victoryPoints(card: CardInstance) = count(Gold)
+}
+
+/** +1 Card per differently named Action card you have in play, this one included. */
+object Housecarl : CardDef("Housecarl", 0, CardType.REWARD), Action {
+	override suspend fun Play.effect() {
+		plusCards(inPlay.filter { it.isAction }.differentlyNamedCount())
+	}
+}
+
+/** A Treasure: +2 Coffers, then +$1 per Coffers you have, those 2 included. */
+object HugeTurnip : CardDef("Huge Turnip", 0, CardType.REWARD), Treasure {
+	override val coinValue = 0
+
+	override suspend fun Play.effect() {
+		plusCoffers(2)
+		plusCoins(player.coffers)
+	}
+}
+
+/** +1 Buy. This turn, cards cost $2 less (each Renown played lowers them again). */
+object Renown : CardDef("Renown", 0, CardType.REWARD), Action {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		thisTurn { changeCosts { _, cost -> cost - 2 } }
+	}
+}
+
+/** Joust's Rewards, one of each. */
+val REWARDS: List<CardDef> = listOf(Coronet, Courser, Demesne, Housecarl, HugeTurnip, Renown)
 
 // ---- 1st edition only ----
 // Their overpay abilities follow the 2022 rules, as when-gain abilities, like the 2nd edition's.
@@ -425,6 +590,37 @@ object Doctor : CardDef("Doctor", 3), Action, Overpay {
 	}
 }
 
+/**
+ * +1 Action. Each player, you first, may reveal a Province from their hand. If you do, you
+ * discard it and gain any Prize or a Duchy onto your deck. Then, if no one else did, +1 Card
+ * (the card you gained, if any) and +$1. Everyone reveals before you choose what to gain.
+ * Setup: the Prize pile, outside the Supply, one of each Prize.
+ */
+object Tournament : CardDef("Tournament", 4), Action {
+	/** The Prize pile. Before [inGamesUsingThis], as for [YoungWitch.Bane]. */
+	val Prizes = GameRule.PileOutsideSupply("Prizes") { PRIZES }
+
+	override val inGamesUsingThis = listOf(Prizes)
+
+	override suspend fun Play.effect() {
+		plusActions(1)
+		val mine = reveal(named(Province), from = hand, optional = true)
+		// `count`, not `any`: `any` would stop asking at the first player who reveals one.
+		val othersRevealing = others.count { it.reveal(named(Province), from = it.hand, optional = true) != null }
+		if (mine != null) {
+			discard(mine)
+			val prizes = game.pile(Prizes)?.oneOfEachName().orEmpty()
+			val duchy = listOfNotNull(game.supply.pileFor(Duchy)?.top)
+			chooseCard("Gain a Prize or a Duchy onto your deck", prizes + duchy, Purpose.GAIN, optional = false)
+				?.let { gain(it, dest = deck) }
+		}
+		if (othersRevealing == 0) {
+			plusCards(1)
+			plusCoins(1)
+		}
+	}
+}
+
 /** $1. Overpay: gain a Silver per $1 overpaid. */
 object Masterpiece : CardDef("Masterpiece", 3), Treasure, Overpay {
 	override val coinValue = 1
@@ -435,4 +631,76 @@ object Masterpiece : CardDef("Masterpiece", 3), Treasure, Overpay {
 }
 
 /** The Cornucopia and Guilds cards the 2nd edition (2024) removed. */
-val CORNUCOPIA_GUILDS_FIRST_EDITION: List<CardDef> = listOf(Doctor, Masterpiece)
+val CORNUCOPIA_GUILDS_FIRST_EDITION: List<CardDef> = listOf(Doctor, Masterpiece, Tournament)
+
+// ---- Prizes (1st edition) ----
+// Not Kingdom cards: Tournament's Prize pile, outside the Supply, one of each. Each costs $0,
+// and isn't in the Supply ("$0*").
+
+/** +1 Action. Gain a Gold onto your deck. */
+object BagOfGold : CardDef("Bag of Gold", 0, CardType.PRIZE), Action {
+	override suspend fun Play.effect() {
+		plusActions(1)
+		gain(Gold, dest = deck)
+	}
+}
+
+/** $2, and +$1 per Action you have left to use (Actions, not Action cards). */
+object Diadem : CardDef("Diadem", 0, CardType.PRIZE), Treasure {
+	override val coinValue = 2
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		plusCoins(actions)
+	}
+}
+
+/** +2 Cards. Gain an Estate. Each other player gains a Curse, then discards down to 3 cards in hand. */
+object Followers : CardDef("Followers", 0, CardType.ATTACK, CardType.PRIZE), Action {
+	override suspend fun Play.effect() {
+		plusCards(2)
+		gain(Estate)
+		attack {
+			gain(Curse)
+			discardDownTo(3)
+		}
+	}
+}
+
+/** +1 Buy. This turn, cards cost $2 less (the 2022 version: playing it, not having it in play). */
+object Princess : CardDef("Princess", 0, CardType.PRIZE), Action {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		thisTurn { changeCosts { _, cost -> cost - 2 } }
+	}
+}
+
+/**
+ * Choose two different ones, done in this order: +2 Cards; +2 Actions; +$2; gain 4 Silvers and
+ * put your deck into your discard pile (which isn't discarding it).
+ */
+object TrustySteed : CardDef("Trusty Steed", 0, CardType.PRIZE), Action {
+	override suspend fun Play.effect() {
+		for (pick in chooseSeveral("Choose two", Choice.entries, 2)) {
+			when (pick) {
+				Choice.CARDS -> plusCards(2)
+				Choice.ACTIONS -> plusActions(2)
+				Choice.COINS -> plusCoins(2)
+				Choice.SILVERS -> {
+					repeat(4) { gain(Silver) }
+					putDeckIntoDiscardPile()
+				}
+			}
+		}
+	}
+
+	enum class Choice(override val label: String) : Labeled {
+		CARDS("+2 Cards"),
+		ACTIONS("+2 Actions"),
+		COINS("+\$2"),
+		SILVERS("Gain 4 Silvers and put your deck into your discard pile"),
+	}
+}
+
+/** Tournament's Prizes, one of each. */
+val PRIZES: List<CardDef> = listOf(BagOfGold, Diadem, Followers, Princess, TrustySteed)

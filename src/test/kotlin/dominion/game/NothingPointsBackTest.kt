@@ -6,6 +6,7 @@ import dominion.card.CardDef
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.Outpost
 import dominion.cards.Silver
+import dominion.cli.chooseExtraPiles
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
@@ -55,7 +56,8 @@ class NothingPointsBackInBotGamesTest {
 	fun `nothing points back at the game during bot games with every kingdom card`() = runBlocking {
 		for ((i, kingdom) in ALL_KINGDOM_CARDS.chunked(10).filter { it.size == 10 }.withIndex()) {
 			val seats = listOf("A", "B", "C").map { Seat(it, Checking(HeuristicBot())) }
-			Game(seats, kingdom, Random(i)).playToEnd(turnLimit = 300)
+			val random = Random(i)
+			Game(seats, kingdom, random, extraPiles = chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random)).playToEnd(turnLimit = 300)
 		}
 	}
 }

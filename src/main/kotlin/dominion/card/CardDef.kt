@@ -23,7 +23,13 @@ enum class CardType(private val label: String) {
 	REACTION("Reaction"),
 
 	/** Plays other cards; can't play Commands itself, so it can't loop (Band of Misfits). Last: "Action–Duration–Command". */
-	COMMAND("Command");
+	COMMAND("Command"),
+
+	/** Tournament's cards, in the Prize pile outside the Supply (Cornucopia 1st edition). Last: "Action–Attack–Prize". */
+	PRIZE("Prize"),
+
+	/** Joust's cards, in the Reward pile outside the Supply. Last: "Action–Treasure–Reward". */
+	REWARD("Reward");
 
 	override fun toString() = label
 }
@@ -99,8 +105,8 @@ abstract class CardDef(
 
 /**
  * Something a card changes for the whole game, wherever the cards it's about are, when it's in
- * the kingdom. See [CardDef.inGamesUsingThis]. More kinds will come with the cards that need them
- * (a Bane pile for Young Witch, Boons for Druid).
+ * the game. See [CardDef.inGamesUsingThis]. More kinds will come with the cards that need them
+ * (Boons for Druid).
  */
 sealed interface GameRule {
 	/**
@@ -125,6 +131,31 @@ sealed interface GameRule {
 	 */
 	class GameTrigger(private val responses: PlayerScope.(occurrence: Occurrence) -> List<Response>) : GameRule {
 		fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> = responses(occurrence)
+	}
+
+	/**
+	 * A pile of non-Kingdom cards outside the Supply (Joust's Rewards): [cards] says what's in it
+	 * for a game of so many players. Only a card that says to gain from it can (Rules § III,
+	 * "Gaining a card"), and it never counts as an empty Supply pile. Cards find it with
+	 * `game.pile(rule)`. Several cards can use one pile: each names the same rule.
+	 */
+	class PileOutsideSupply(val name: String, val cards: (players: Int) -> List<CardDef>) : GameRule {
+		override fun toString() = name
+	}
+
+	/**
+	 * "Setup: choose an unused Kingdom card pile costing $2 or $3" ([costs], no Potion). With
+	 * [inSupply] it's added to the Supply (Young Witch's Bane); without, it's put outside it,
+	 * where only a card that says so gains from it (Ferryman). The game is told which card was
+	 * chosen when it's created ([dominion.game.Game]'s `extraPiles`, chosen at random by
+	 * [dominion.cli.chooseExtraPiles]); cards ask `game.cardChosenFor(rule)`. That card is in
+	 * the game, so its own setup happens too (Rules § I, "Special setup", Cornucopia).
+	 */
+	class ExtraKingdomPile(val name: String, val costs: Set<Int>, val inSupply: Boolean) : GameRule {
+		/** Whether [card] can be chosen, cost aside from being unused. */
+		fun allows(card: CardDef): Boolean = card.printedCost in costs && !card.potion
+
+		override fun toString() = name
 	}
 }
 

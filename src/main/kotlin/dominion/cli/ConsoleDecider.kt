@@ -6,7 +6,9 @@ import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.BASIC_CARDS
 import dominion.cards.COLONY_CARDS
 import dominion.cards.Colony
+import dominion.cards.NON_KINGDOM_CARDS
 import dominion.cards.Province
+import dominion.cards.YoungWitch
 import dominion.game.Answer
 import dominion.game.Bonus
 import dominion.game.CardChoice
@@ -22,6 +24,7 @@ import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.SupplyPile
 import dominion.game.costText
+import dominion.game.oneOfEachName
 
 /** Thrown when the person at the console types `quit`, or their input ends. */
 class QuitGame : Exception("The player left the game")
@@ -133,7 +136,7 @@ class ConsoleDecider(
 	 */
 	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): Answer<CardDef> {
 		catchUp(game, player)
-		val known = (choice.suggestions + ALL_KINGDOM_CARDS + BASIC_CARDS + COLONY_CARDS).distinct()
+		val known = (choice.suggestions + ALL_KINGDOM_CARDS + NON_KINGDOM_CARDS + BASIC_CARDS + COLONY_CARDS).distinct()
 		return ask(game, player, render = {
 			line()
 			line("${choice.prompt} (type any card's name; 'supply' shows the Supply)")
@@ -356,19 +359,26 @@ class ConsoleDecider(
 
 	private fun showSupply(game: Game) {
 		line()
+		val bane = game.cardChosenFor(YoungWitch.Bane)?.name
 		for (pile in game.supply.piles) {
 			val top = pile.top
-			val shown = pile.extensions.shown()
+			val shown = pile.extensions.shown() + listOfNotNull("Bane".takeIf { pile.name == bane })
 			val tokens = if (shown.isEmpty()) "" else "  (${shown.joinToString()})"
 			line((if (top == null) "  ${pile.name.padEnd(13)} (empty)" else "  ${pile.name.padEnd(13)} ${costOf(game, top.def)}  ${pile.size} left") + tokens)
 		}
 		for (text in game.extensions.shown()) line("  $text") // shared mats (Trade Route)
+		// A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.
+		for (pile in game.pilesOutsideSupply) {
+			val kinds = pile.oneOfEachName()
+			val contents = if (kinds.size == 1) "${costOf(game, kinds.single().def)}  ${pile.size} left" else grouped(game, pile).ifEmpty { "(empty)" }
+			line("  ${pile.name.padEnd(13)} $contents  (not in the Supply)")
+		}
 	}
 
 	private fun showCards(game: Game) {
 		line()
-		for (pile in game.supply.piles) {
-			val def = pile.top?.def ?: continue
+		val outside = game.pilesOutsideSupply.flatMap { it.oneOfEachName() }
+		for (def in game.supply.piles.mapNotNull { it.top?.def } + outside.map { it.def }) {
 			line("  ${def.name} (${costOf(game, def)}, ${game.typesOf(def).joinToString("-")}): ${summaryOf(def)}")
 		}
 	}

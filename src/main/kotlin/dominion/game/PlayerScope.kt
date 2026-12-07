@@ -68,6 +68,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
+	 * Gains the top card of [pile], a pile outside the Supply that a card says to gain from
+	 * (Ferryman's). Null if it's empty. See the other [gain].
+	 */
+	suspend fun gainFrom(pile: Zone, dest: Destination = discardPile): Tracked? {
+		val top = pile.top ?: return null
+		return gain(top, dest)
+	}
+
+	/**
 	 * Gains a [card] because it was just bought: a gain like any other, except that it counts as
 	 * bought (Hoard), and carries what was [overpaid] for it, for its overpay ability.
 	 */

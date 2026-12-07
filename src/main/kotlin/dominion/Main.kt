@@ -3,6 +3,7 @@ package dominion
 import dominion.bots.BigMoneyBot
 import dominion.bots.HeuristicBot
 import dominion.card.CardDef
+import dominion.card.GameRule
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.EXPANSIONS
@@ -13,6 +14,7 @@ import dominion.cli.ConsoleDecider
 import dominion.cli.EventFormatter
 import dominion.cli.QuitGame
 import dominion.cli.buildKingdom
+import dominion.cli.chooseExtraPiles
 import dominion.cli.decideColonies
 import dominion.cli.parseCardNames
 import dominion.cli.parseExpansions
@@ -64,10 +66,13 @@ private enum class BotKind(val title: String, val make: () -> Decider) {
 	}
 }
 
-/** The kingdom, and whether the game is with Colonies. */
-private class Setup(val kingdom: List<CardDef>, val colonies: Boolean) {
+/** The kingdom, whether the game is with Colonies, and the extra piles its cards asked for (Young Witch's Bane). */
+private class Setup(val kingdom: List<CardDef>, val colonies: Boolean, val extraPiles: Map<GameRule.ExtraKingdomPile, CardDef>) {
 	override fun toString() = "Kingdom: " + kingdom.joinToString { "${it.name} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
+		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: $card" } +
 		if (colonies) "\nWith Platinum and Colony." else ""
+
+	fun game(seats: List<Seat>, random: Random) = Game(seats, kingdom, random, usesColonies = colonies, extraPiles = extraPiles)
 }
 
 /** What the command line asked for. [pool] is where random kingdom cards come from. */
@@ -97,7 +102,14 @@ fun main(args: Array<String>) = runBlocking {
 		return@runBlocking
 	}
 	val kingdom = buildKingdom(options.cards, options.pool, random)
-	val setup = Setup(kingdom, options.colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random))
+	val colonies = options.colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
+	// From the same pool as the random kingdom cards; if none there will do, from every card.
+	val extraPiles = try {
+		chooseExtraPiles(kingdom, options.pool, random)
+	} catch (_: IllegalArgumentException) {
+		chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random)
+	}
+	val setup = Setup(kingdom, colonies, extraPiles)
 	if (options.demo) {
 		// No --bot: Big Money against balanced. One name: that bot in both seats.
 		val alice = options.bots.getOrElse(0) { BotKind.BIG }
@@ -153,7 +165,7 @@ private fun parseArgs(args: Array<String>): Options {
 
 private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind) {
 	val console = ConsoleDecider()
-	val game = Game(listOf(Seat("You", console), Seat("Bot", bot.make())), setup.kingdom, random, usesColonies = setup.colonies)
+	val game = setup.game(listOf(Seat("You", console), Seat("Bot", bot.make())), random)
 	val you = game.players.first()
 
 	println("Dominion: you against the ${bot.title} (seed $seed)")
@@ -174,7 +186,7 @@ private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot:
 private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: BotKind, bob: BotKind) {
 	println("Alice (${alice.title}) against Bob (${bob.title}), seed $seed")
 	println(setup)
-	val game = Game(listOf(Seat("Alice", alice.make()), Seat("Bob", bob.make())), setup.kingdom, random, usesColonies = setup.colonies)
+	val game = setup.game(listOf(Seat("Alice", alice.make()), Seat("Bob", bob.make())), random)
 	game.playToEnd()
 	val log = EventFormatter(game)
 	collapseRepeats(game.events.mapNotNull(log::describe)).forEach(::println)

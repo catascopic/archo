@@ -13,6 +13,7 @@ import dominion.cards.Silver
 import dominion.cards.Smithy
 import dominion.cards.Village
 import dominion.cards.Witch
+import dominion.cli.chooseExtraPiles
 import dominion.game.CardChoice
 import dominion.game.Decider
 import dominion.game.Game
@@ -156,7 +157,8 @@ class BotComparisonTest {
 	private fun play(seed: Int, first: Pair<String, Decider>, second: Pair<String, Decider>): String? = runBlocking {
 		val random = Random(seed)
 		val kingdom = CURRENT_KINGDOM_CARDS.shuffled(random).take(10)
-		val game = Game(listOf(Seat(first.first, first.second), Seat(second.first, second.second)), kingdom, random)
+		val extraPiles = chooseExtraPiles(kingdom, CURRENT_KINGDOM_CARDS, random)
+		val game = Game(listOf(Seat(first.first, first.second), Seat(second.first, second.second)), kingdom, random, extraPiles = extraPiles)
 		val scores = game.playToEnd(turnLimit = 300).mapKeys { it.key.name }
 		val best = scores.values.max()
 		scores.filterValues { it == best }.keys.singleOrNull() // null for a tie

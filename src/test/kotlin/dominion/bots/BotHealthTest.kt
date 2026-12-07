@@ -2,6 +2,7 @@ package dominion.bots
 
 import dominion.card.Action
 import dominion.cards.CURRENT_KINGDOM_CARDS
+import dominion.cli.chooseExtraPiles
 import dominion.game.Answer
 import dominion.game.CardChoice
 import dominion.game.CardInstance
@@ -49,7 +50,8 @@ class BotHealthTest {
 				val kingdom = CURRENT_KINGDOM_CARDS.shuffled(random).take(10)
 				val pair = List(2) { Watcher(make()) }
 				watchers += pair
-				val game = Game(listOf(Seat("A", pair[0]), Seat("B", pair[1])), kingdom, random)
+				val extraPiles = chooseExtraPiles(kingdom, CURRENT_KINGDOM_CARDS, random)
+				val game = Game(listOf(Seat("A", pair[0]), Seat("B", pair[1])), kingdom, random, extraPiles = extraPiles)
 				game.playToEnd(turnLimit = 300)
 				for (player in game.players) {
 					val cards = game.cardsOf(player)
