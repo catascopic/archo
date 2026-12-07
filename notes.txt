@@ -30,28 +30,52 @@ val spent = spendAnyCoffers("Spend Coffers: gain a card costing up to \$1 more t
 trashThis -> trashSelf
 
 
-Gain dataclass: use CardDef rather than CardInstance?
+`Gain` dataclass: use CardDef rather than CardInstance?
 
 
-🪙 instead of $ (or 🟡)
+`$` has always been the standard "coin" stand-in symbol for Dominion when writing in plain text. But what do you think about changing it to 🪙, or maybe 🟡?
+Could this be configurable? One annoying thing is that I'd want the symbol after the number, like +3🪙, but we do +$3.
+Maybe have a helper method coinf(value) that we use in the string prompts?
+Unfortunately there's no great Potion emoji. There's 🧪, but that looks too sciencey. Other candidates: ⚗️🔮🔵
 
 
-thisTurn { changeCosts { _, cost -> cost - 2 } }
-vs
-thisTurn { changeCosts(-2) }
-or even
-thisTurn { reduceCosts(2) }
+On the changeCosts syntax: we currently do this:
+`thisTurn { changeCosts { _, cost -> cost - 2 } }`
+Could we instead do this:
+`thisTurn { changeCosts(-2) }`
+Or even this?
+`thisTurn { reduceCosts(2) }`
 No card increases the cost of cards, and the game's creator said there are rules problems with this so he probably wouldn't do it. So it's cleaner to not need the negative sign.
 For Quarry, could we do:
-thisTurn { reduceCosts(2) { it.isAction) } }
+`thisTurn { reduceCosts(2) { it.isAction) } }`
+
+
+Regarding `putOnDeckInOrder("Put them onto your deck in any order", chosen)`
+The prompt seems unnecessary here.
+
+
+Herbalist is pretty confusing. Can we get it to look more like:
+thisTurn {
+	whenDiscards(player, onlyIf = { tracked -> tracked.origin == inPlay && tracked.card.isTreasure }) { tracked ->
+		if (game.canMove(tracked) && yesNo("Put the discarded ${tracked.card.def} onto your deck?")) {
+			endThisAbility()
+			putOnDeck(tracked)
+		}
+	}
+}
+Does it make sense to make an `origin` field in Tracked?
+Also I don't totally understand what `movesDiscardedCard = true` means. I tried to replicate that with the game.canMove checked, which I think is simpler.
+Here's another idea. Instead of endThisAbility, can abilities just return true if they should remove themselves? Or if not a boolean, some kind of enum value, like END_EFFECT.
+
+
+Can we display all registered game effects under status? Like if I play Herbalist and use the status command, I'd like to see something like
+"Pending Herbalist Treasure-reclaiming trigger"
+I'm not sure where this label would come from, could be semi-auto-generated. Like if the ability knew it came from Herbalist and it was somehow marked as one-use (Pending), then "Treasure-reclaiming" might be the only part you'd have to hard-code.
 
 
 Militia: does it ask people to discard in turn order?
 I think ideally it would work like this: the game asks all players simultaneously, but the discards happen in turn order. However, it's possible that a discard could trigger some effect that changes a player's decision, or even changes what cards they have in hand. In that case, the game asks the player something like "are you sure? things have happened that might change your mind" or something. How hard would this be to do?
 
-
-for (each in players) PlayerScope(this, each).plusCoffers(1)
-each is a weird name! I would have gone with player. Is this a kotlin standard?
 
 Web console client
 color-coded card names
