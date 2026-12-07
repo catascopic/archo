@@ -90,6 +90,26 @@ rather than words.
    deck. `Placement` is what the engine and the `Moved` event use to say where in the zone that
    was. (`onBottom`, because `Zone.bottom` is already the card on the bottom.)
 
+**Cards gained somewhere other than the discard pile (planned, for Nocturne).** Den of Sin, Ghost
+Town, Guardian and Night Watchman are gained to your hand instead of your discard pile; the
+1st-edition Nomad Camp, to your deck. Rules § "Gain to your hand/deck": this replaces only the
+discard pile. A gain that names another place wins (Artisan gains Den of Sin to your hand,
+Armory to your deck, Blockade sets it aside), and when-gain abilities can still move the card
+afterwards. It isn't a when-gain or when-would-gain ability, just where the card goes (Nomad
+Camp's entry; the hand case changed an earlier ruling). So a gain doesn't need to tell "no place
+given" from "the discard pile", and no window is needed: one optional member on `CardDef`, and one
+check in `Game.gain`, which every gain goes through (buying included):
+
+```kotlin
+open fun gainedInsteadOfDiscardPile(gainer: PlayerState): Destination? = null  // Den of Sin: gainer.hand
+val dest = if (to === player.discard) card.def.gainedInsteadOfDiscardPile(player) ?: to else to
+```
+
+Open question: Possession says the possessing player "always" gains to their discard pile.
+That's most likely about gains the possessed player made to their hand or deck (Artisan), so a
+Den of Sin would still go to the possessing player's hand, as this check does; but Den of Sin
+isn't among the cards Possession's entry names, and there's no ruling either way.
+
 Still to do, in order of value: one choice about where a card goes (Watchtower, Tiara, Loan,
 Crystal Ball, Pearl Diver, Navigator all ask "trash it, discard it or put it back?" in their own
 way), which would also let bots judge it in one place; then `whileInPlay { whenBuys { … } }` for
