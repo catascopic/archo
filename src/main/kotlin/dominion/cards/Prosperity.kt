@@ -9,6 +9,8 @@ import dominion.card.Treasure
 import dominion.card.Trigger
 import dominion.card.WhenGainThis
 import dominion.game.ANY_NUMBER
+import dominion.game.ActionCard
+import dominion.game.AnyCard
 import dominion.game.CardInstance
 import dominion.game.CardQueries
 import dominion.game.Extension
@@ -24,6 +26,10 @@ import dominion.game.Response
 import dominion.game.SupplyPile
 import dominion.game.ThenGain
 import dominion.game.Tracked
+import dominion.game.TreasureCard
+import dominion.game.exactly
+import dominion.game.named
+import dominion.game.upTo
 
 // Prosperity (2nd edition, 2022): the big-money set. So far the cards that needed the engine to
 // change first: Mint, Watchtower and Royal Seal (1st edition) for the trigger window's rules, and
@@ -61,10 +67,7 @@ object Mint : CardDef("Mint", 5), Action, WhenGainThis {
 
 	override suspend fun Play.effect() {
 		val treasure = chooseCard(
-			"You may reveal a Treasure to gain a copy of it",
-			hand, Purpose.GAIN, optional = true) {
-			it.isTreasure
-		} ?: return
+			TreasureCard, hand, Purpose.GAIN, optional = true, verb = "Reveal", suffix = "to gain a copy of it") ?: return
 		reveal(treasure)
 		gain(treasure.def)
 	}
@@ -148,9 +151,7 @@ object Tiara : CardDef("Tiara", 4), Treasure {
 				if (onDeck != null) putOnDeck(gained)
 			}
 		}
-		val treasure = chooseCard("You may play a Treasure from your hand twice", hand, Purpose.PLAY, optional = true) {
-			it.isTreasure
-		} ?: return
+		val treasure = chooseCard(TreasureCard, hand, Purpose.PLAY, optional = true, suffix = "twice") ?: return
 		playAsThroneRoom(treasure, times = 2)
 	}
 }
@@ -221,8 +222,8 @@ object Anvil : CardDef("Anvil", 3), Treasure {
 	override suspend fun Play.effect() {
 		produceCoins()
 		val treasure = chooseCard(
-			"You may discard a Treasure to gain a card costing up to \$4",
-			hand, Purpose.DISCARD, optional = true, thenGain = upToFour) { it.isTreasure } ?: return
+			TreasureCard, hand, Purpose.DISCARD, optional = true, thenGain = upToFour,
+			suffix = "to gain a card costing up to \$4") ?: return
 		// "Discard to gain" means "if you do": only a discard that happened gains.
 		if (discard(treasure)) gainCardFor(treasure, upToFour)
 	}
@@ -247,9 +248,7 @@ object Clerk : CardDef("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, 
 		plusCoins(2)
 		attack {
 			if (hand.size < 5) return@attack
-			chooseCard("Put a card from your hand onto your deck",
-				hand, Purpose.TOP_DECK, optional = false
-			)?.let { putOnDeck(it) }
+			putOnDeckFromHand()
 		}
 	}
 
@@ -326,7 +325,7 @@ object Vault : CardDef("Vault", 5), Action {
 object Expand : CardDef("Expand", 7), Action {
 	override suspend fun Play.effect() {
 		val upgrade = ThenGain(+3)
-		val trashed = trashFromHand(upgrade) ?: return
+		val trashed = trashFromHand(thenGain = upgrade) ?: return
 		gainCardFor(trashed, upgrade)
 	}
 }
@@ -338,20 +337,16 @@ object Expand : CardDef("Expand", 7), Action {
  */
 object Forge : CardDef("Forge", 7), Action {
 	override suspend fun Play.effect() {
-		val trashed = trashFromHand(
-			0, ANY_NUMBER,
-			prompt = "Trash any number of cards from your hand")
+		val trashed = trashFromHand(0, ANY_NUMBER)
 		val total = trashed.sumOf { costOf(it.def) }
-		gainCard("Gain a card costing exactly \$$total") { costOf(it) == total }
+		gainCard(AnyCard costing exactly(total))
 	}
 }
 
 /** You may play an Action card from your hand three times. */
 object KingsCourt : CardDef("King's Court", 7), Action {
 	override suspend fun Play.effect() {
-		val action = chooseCard(
-			"You may play an Action card from your hand three times",
-			hand, Purpose.PLAY, optional = true) { it.isAction } ?: return
+		val action = chooseCard(ActionCard, hand, Purpose.PLAY, optional = true, suffix = "three times") ?: return
 		playAsThroneRoom(action, times = 3)
 	}
 }
@@ -376,7 +371,7 @@ object Bishop : CardDef("Bishop", 4), Action {
 		val trashed = trashFromHand()
 		if (trashed != null) plusVp(costOf(trashed.def) / 2)
 		for (other in others) {
-			other.trashFromHand(0, 1, prompt = "You may trash a card from your hand")
+			other.trashFromHand(0, 1)
 		}
 	}
 }
@@ -443,9 +438,7 @@ object WarChest : CardDef("War Chest", 5), Treasure {
 			"Name a card $player can't gain with War Chest", NameFor.BLOCK_GAIN, about = player,
 			suggestions = game.supply.topCards.map { it.def }.filter { costOf(it) <= 5 && it !in named },
 		)
-		gainCard("Gain a card costing up to \$5 that wasn't named for War Chest this turn") {
-			costOf(it) <= 5 && it !in named
-		}
+		gainCard((AnyCard costing upTo(5)).where("that wasn't named for War Chest this turn") { it !in named })
 	}
 }
 
@@ -531,9 +524,7 @@ object Loan : CardDef("Loan", 3), Treasure {
  */
 object CountingHouse : CardDef("Counting House", 5), Action {
 	override suspend fun Play.effect() {
-		val coppers = chooseCards(
-			"Take any number of Coppers from your discard pile into your hand",
-			discardPile, Purpose.TAKE_INTO_HAND, 0, ANY_NUMBER) { it.def == Copper }
+		val coppers = chooseCards(named(Copper), discardPile, Purpose.TAKE_INTO_HAND, 0, ANY_NUMBER)
 		reveal(coppers)
 		for (copper in coppers) game.move(copper, hand)
 	}
@@ -547,9 +538,7 @@ object Mountebank : CardDef("Mountebank", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
-			val curse = chooseCard(
-				"You may discard a Curse (or gain a Curse and a Copper)",
-				hand, Purpose.DISCARD, optional = true) { it.def == Curse }
+			val curse = chooseCard(named(Curse), hand, Purpose.DISCARD, optional = true, suffix = "(or gain a Curse and a Copper)")
 			if (curse != null && discard(curse)) return@attack
 			gain(Curse)
 			gain(Copper)

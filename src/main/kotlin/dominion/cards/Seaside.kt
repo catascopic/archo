@@ -7,6 +7,7 @@ import dominion.card.GameRule
 import dominion.card.Treasure
 import dominion.card.Trigger
 import dominion.card.Victory
+import dominion.game.AnyCard
 import dominion.game.CardInstance
 import dominion.game.Extension
 import dominion.game.GameEvent
@@ -17,6 +18,9 @@ import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
+import dominion.game.TreasureCard
+import dominion.game.named
+import dominion.game.upTo
 
 // Seaside (2nd edition, 2022): the Duration set. A Duration's abilities for later are set up with
 // atStartOfNextTurn, takeExtraTurn, untilNextTurn { } or whileRemains { }; the engine keeps the
@@ -145,7 +149,7 @@ object Haven : CardDef("Haven", 2, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
-		val card = chooseCard("Set aside a card from your hand face down; it comes back next turn", hand, Purpose.SET_ASIDE, optional = false)
+		val card = chooseCard(AnyCard, hand, Purpose.SET_ASIDE, optional = false, suffix = "face down; it comes back next turn")
 			?: return
 		val setAside = setAsideFaceDown(card, "set aside with Haven")
 		atStartOfNextTurn { game.move(setAside, hand) }
@@ -163,7 +167,7 @@ object Island : CardDef("Island", 4), Action, Victory {
 
 	override suspend fun Play.effect() {
 		moveThis(player.islandMat)
-		val card = chooseCard("Put a card from your hand on your Island mat", hand, Purpose.REMOVE_FROM_DECK, optional = false)
+		val card = chooseCard(AnyCard, hand, Purpose.REMOVE_FROM_DECK, optional = false, verb = "Put", suffix = "on your Island mat")
 			?: return
 		game.move(card, player.islandMat)
 	}
@@ -264,7 +268,7 @@ object Outpost : CardDef("Outpost", 5, CardType.DURATION), Action {
 object Pirate : CardDef("Pirate", 5, CardType.DURATION, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		atStartOfNextTurn {
-			gainCard("Gain a Treasure costing up to \$6 to your hand", dest = hand) { it.isTreasure && costOf(it) <= 6 }
+			gainCard(TreasureCard costing upTo(6), dest = hand)
 		}
 	}
 
@@ -401,9 +405,7 @@ object Smugglers : CardDef("Smugglers", 3), Action {
 	override suspend fun Play.effect() {
 		val right = game.playerToTheRightOf(player)
 		val theyGained = game.lastTurnOf(right)?.gainedBy(right).orEmpty().map { it.def }.toSet()
-		gainCard("Gain a copy of a card costing up to \$6 that $right gained on their last turn") {
-			it in theyGained && costOf(it) <= 6
-		}
+		gainCard((AnyCard costing upTo(6)).where("that $right gained on their last turn") { it in theyGained })
 	}
 }
 
@@ -488,7 +490,7 @@ object Embargo : CardDef("Embargo", 2), Action {
 /** Revealing a Province from your hand gains a Gold to your hand; otherwise a Silver to your hand. */
 object Explorer : CardDef("Explorer", 5), Action {
 	override suspend fun Play.effect() {
-		val province = chooseCard("You may reveal a Province from your hand", hand, Purpose.REVEAL, optional = true) { it.def == Province }
+		val province = chooseCard(named(Province), hand, Purpose.REVEAL, optional = true)
 		if (province != null) {
 			reveal(province)
 			gain(Gold, dest = hand)
@@ -508,7 +510,7 @@ object GhostShip : CardDef("Ghost Ship", 5, CardType.ATTACK), Action {
 		attack {
 			val excess = hand.size - 3
 			if (excess <= 0) return@attack
-			val chosen = chooseCards("Put $excess cards from your hand onto your deck", hand, Purpose.TOP_DECK, min = excess, max = excess)
+			val chosen = chooseCards(AnyCard, hand, Purpose.TOP_DECK, min = excess, max = excess)
 			putOnDeckInOrder("Put them onto your deck in any order", chosen)
 		}
 	}

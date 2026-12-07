@@ -1,0 +1,181 @@
+package dominion.game
+
+import dominion.card.CardDef
+import dominion.card.CardType
+
+/**
+ * Which cards a choice allows, as data rather than a lambda: it both tests a card ([matches]) and
+ * says in words what it allows ([noun]), so a prompt made from it can't disagree with its filter.
+ *
+ * A spec is a head noun, then qualifiers:
+ *  - the head is [AnyCard], a type ([TreasureCard], [ActionCard], [VictoryCard], [ofType]), or one
+ *    card by name ([named]);
+ *  - qualifiers narrow it: a cost ([costing], with [upTo], [exactly] or [lessThan]), a card left
+ *    out ([except]), or anything else with its own words ([where]).
+ *
+ * So `TreasureCard except Copper` is "a Treasure other than Copper", and `AnyCard costing upTo(4)`
+ * is "a card costing up to $4". Types are asked of the game, not the card's printed types, so with
+ * Charlatan a Curse is a [TreasureCard] too. Costs are compared when the choice is made, so cost
+ * changes (Bridge) count; the limit itself is worked out by the card code.
+ */
+class CardSpec private constructor(private val head: Head, private val qualifiers: List<Qualifier>) {
+	internal constructor(head: Head) : this(head, emptyList())
+
+	/** Whether [card], in the game, is allowed: its types as the game says they are now. */
+	fun matches(game: Game, card: CardInstance): Boolean =
+		head.matches(game, card.def, card) && qualifiers.all { it.matches(game, card.def) }
+
+	/** Whether [card], not yet in the game (a Supply pile's card), is allowed. */
+	fun matches(game: Game, card: CardDef): Boolean =
+		head.matches(game, card, null) && qualifiers.all { it.matches(game, card) }
+
+	/** Narrowed to cards whose cost passes [cost]: `AnyCard costing upTo(4)`. */
+	infix fun costing(cost: Cost): CardSpec = CardSpec(head, qualifiers + cost)
+
+	/** Without one card: `TreasureCard except Copper`. */
+	infix fun except(card: CardDef): CardSpec = CardSpec(head, qualifiers + Except(card))
+
+	/**
+	 * Narrowed by a test the other qualifiers can't say, with the words for it ([description],
+	 * which follows the noun: "that wasn't named for War Chest this turn").
+	 */
+	fun where(description: String, test: (CardDef) -> Boolean): CardSpec = CardSpec(head, qualifiers + Where(description, test))
+
+	/** The noun phrase, without an article: "Treasure other than Copper", "cards costing up to $4". */
+	fun noun(plural: Boolean = false): String =
+		(listOf(head.noun(plural)) + qualifiers.map { it.description }).joinToString(" ")
+
+	/** One of these, with its article: "a Treasure", "an Action card". */
+	fun one(): String = withArticle(noun())
+
+	override fun toString() = noun()
+
+	internal sealed interface Head {
+		fun matches(game: Game, card: CardDef, instance: CardInstance?): Boolean
+		fun noun(plural: Boolean): String
+	}
+
+	internal data object Anything : Head {
+		override fun matches(game: Game, card: CardDef, instance: CardInstance?) = true
+		override fun noun(plural: Boolean) = if (plural) "cards" else "card"
+	}
+
+	internal data class OfType(val type: CardType) : Head {
+		override fun matches(game: Game, card: CardDef, instance: CardInstance?) =
+			if (instance != null) game.isType(instance, type) else game.isType(card, type)
+
+		/** The rules say "a Treasure" and "a Curse", but "an Action card" and "a Victory card". */
+		override fun noun(plural: Boolean): String {
+			val word = if (type == CardType.TREASURE || type == CardType.CURSE) "$type" else "$type card"
+			return if (plural) "${word}s" else word
+		}
+	}
+
+	internal data class Named(val card: CardDef) : Head {
+		override fun matches(game: Game, card: CardDef, instance: CardInstance?) = card == this.card
+		override fun noun(plural: Boolean) = if (plural) pluralOf(card.name) else card.name
+	}
+
+	/** What narrows a spec: [Cost], or one of the kinds here. */
+	sealed interface Qualifier {
+		val description: String
+		fun matches(game: Game, card: CardDef): Boolean
+	}
+
+	internal data class Except(val card: CardDef) : Qualifier {
+		override val description get() = "other than ${card.name}"
+		override fun matches(game: Game, card: CardDef) = card != this.card
+	}
+
+	internal class Where(override val description: String, val test: (CardDef) -> Boolean) : Qualifier {
+		override fun matches(game: Game, card: CardDef) = test(card)
+	}
+}
+
+/** A limit on a card's cost, for [CardSpec.costing]: "costing up to $4". */
+class Cost internal constructor(val relation: CostRelation, val limit: Int) : CardSpec.Qualifier {
+	override val description get() = relation.describe(limit)
+	override fun matches(game: Game, card: CardDef) = relation.allows(game.costOf(card), limit)
+}
+
+fun upTo(limit: Int) = Cost(CostRelation.UP_TO, limit)
+fun exactly(limit: Int) = Cost(CostRelation.EXACTLY, limit)
+fun lessThan(limit: Int) = Cost(CostRelation.LESS, limit)
+
+/** Any card at all. */
+val AnyCard = CardSpec(CardSpec.Anything)
+
+// Named for what they match. They can't be `Treasure` or `Action`, which are the interfaces a
+// card's code implements (dominion.card.Treasure); the words shown are the rules' own.
+val TreasureCard = ofType(CardType.TREASURE)
+val ActionCard = ofType(CardType.ACTION)
+val VictoryCard = ofType(CardType.VICTORY)
+
+fun ofType(type: CardType) = CardSpec(CardSpec.OfType(type))
+
+/** One card, by name: `named(Copper)` is "a Copper". */
+fun named(card: CardDef) = CardSpec(CardSpec.Named(card))
+
+/** "a Treasure", "an Action card", "an Estate". */
+internal fun withArticle(noun: String) = (if (noun.first().uppercaseChar() in "AEIOU") "an " else "a ") + noun
+
+/** Card names add an "s" ("Coppers", "Throne Rooms"); the few that won't can be added here when they come. */
+internal fun pluralOf(name: String) = "${name}s"
+
+/**
+ * A prompt for choosing cards, worded from what the choice is: the verb from [purpose] (or
+ * [verb]), how many from [min], [max] and [optional], the cards from [what], where they are from
+ * [source], and anything the card adds ([suffix], "twice"). So "You may trash a Treasure from
+ * your hand", "Put a Victory card from your hand onto your deck", "Discard any number of cards".
+ */
+internal fun choicePrompt(
+	purpose: Purpose,
+	what: CardSpec,
+	min: Int,
+	max: Int,
+	optional: Boolean = false,
+	source: String? = null,
+	after: String? = null,
+	suffix: String? = null,
+	verb: String? = null,
+): String {
+	val (purposeVerb, purposeAfter) = phrasing(purpose)
+	val count = countOf(what, min, max)
+	val mayChooseNone = optional || (min == 0 && max == 1)
+	val start = verb ?: purposeVerb
+	val words = listOfNotNull(
+		if (mayChooseNone) "You may ${start.lowercase()}" else start,
+		count, source, after ?: purposeAfter, suffix,
+	)
+	return words.joinToString(" ")
+}
+
+/** "a Treasure", "2 cards", "up to 4 cards", "any number of Coppers". */
+private fun countOf(what: CardSpec, min: Int, max: Int): String {
+	fun cards(n: Int) = if (n == 1) what.one() else "$n ${what.noun(plural = true)}"
+	return when {
+		min == max -> cards(max)
+		max == ANY_NUMBER -> if (min == 0) "any number of ${what.noun(plural = true)}" else "at least $min ${what.noun(plural = true)}"
+		min == 0 && max == 1 -> cards(1)
+		min == 0 -> "up to ${cards(max)}"
+		else -> "$min to $max ${what.noun(plural = true)}"
+	}
+}
+
+/** The verb for [purpose], and what follows the cards ("onto your deck"). */
+private fun phrasing(purpose: Purpose): Pair<String, String?> = when (purpose) {
+	Purpose.PLAY -> "Play" to null
+	Purpose.GAIN -> "Gain" to null
+	Purpose.BUY -> "Buy" to null
+	Purpose.TRASH, Purpose.TRASH_FOR_OPPONENT -> "Trash" to null
+	Purpose.DISCARD, Purpose.DISCARD_FOR_OPPONENT -> "Discard" to null
+	Purpose.TOP_DECK -> "Put" to "onto your deck"
+	Purpose.REVEAL -> "Reveal" to null
+	Purpose.PASS -> "Pass" to null
+	Purpose.GIVE -> "Choose" to null
+	Purpose.SET_ASIDE -> "Set aside" to null
+	Purpose.REMOVE_FROM_DECK -> "Set aside" to null
+	Purpose.RETURN_TO_SUPPLY -> "Return" to "to the Supply"
+	Purpose.TAKE_INTO_HAND -> "Take" to "into your hand"
+	Purpose.REACT -> "Reveal" to null
+}

@@ -323,7 +323,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 		val cheapest = choice.options.minByOrNull { game.baseCoinValueOf(it.def) ?: 0 } ?: return emptyList()
 		if ((game.baseCoinValueOf(cheapest.def) ?: 0) > 1) return emptyList()
 		val gain = game.supply.topCards
-			.filter { thenGain.allows(cheapest.def, it.def, game::costOf) }
+			.filter { thenGain.allows(game, cheapest.def, it.def) }
 			.maxOfOrNull { gainPriority(game, player, it.def) } ?: 0
 		return if (gain > 0) listOf(cheapest) else emptyList()
 	}
@@ -392,7 +392,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 	 */
 	private fun tradeValue(game: Game, player: PlayerState, card: CardDef, thenGain: ThenGain): Int {
 		val gain = game.supply.topCards
-			.filter { thenGain.allows(card, it.def, game::costOf) }
+			.filter { thenGain.allows(game, card, it.def) }
 			.maxOfOrNull { gainPriority(game, player, it.def) } ?: 0
 		val keep = if (isJunk(game, player, card)) JUNK_KEEP_VALUE else gainPriority(game, player, card)
 		return gain - keep

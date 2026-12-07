@@ -7,16 +7,19 @@ import dominion.card.CardType
 import dominion.card.Treasure
 import dominion.card.Victory
 import dominion.game.ANY_NUMBER
+import dominion.game.ActionCard
+import dominion.game.AnyCard
+import dominion.game.CardInstance
+import dominion.game.CostRelation
 import dominion.game.Labeled
 import dominion.game.MoveReason
 import dominion.game.NameFor
-import dominion.game.CardInstance
 import dominion.game.Play
 import dominion.game.PlayerScope
-import dominion.game.ScoringScope
 import dominion.game.Purpose
-import dominion.game.CostRelation
+import dominion.game.ScoringScope
 import dominion.game.ThenGain
+import dominion.game.named
 
 // The kingdom cards of Intrigue (2nd edition), then the six removed in the 2nd edition.
 // Same conventions as BaseSet.kt: bold bonuses use plusX, costs are read with costOf().
@@ -27,10 +30,7 @@ object Baron : CardDef("Baron", 4), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		val estate = chooseCard(
-			"You may discard an Estate for +$4 (if you don't, you gain one)",
-			hand, Purpose.DISCARD, optional = true) {
-			it.def == Estate
-		}
+			named(Estate), hand, Purpose.DISCARD, optional = true, suffix = "for +$4 (if you don't, you gain one)")
 		if (estate != null && discard(estate)) plusCoins(4) else gain(Estate)
 	}
 }
@@ -83,10 +83,7 @@ object Courtier : CardDef("Courtier", 5), Action {
 object Courtyard : CardDef("Courtyard", 2), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
-		chooseCard(
-			"Put a card from your hand onto your deck",
-			hand, Purpose.TOP_DECK, optional = false
-		)?.let { putOnDeck(it) }
+		putOnDeckFromHand()
 	}
 }
 
@@ -131,14 +128,9 @@ object Lurker : CardDef("Lurker", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		when (val choice = choose("Choose one", Choice.entries)) {
-			Choice.TRASH -> chooseCard(
-				choice.toString(), game.supply.topCards, Purpose.TRASH, optional = false,
-				filter = { it.isAction }
-			)?.let { trash(it) }
-			Choice.GAIN -> chooseCard(
-				choice.toString(), game.trash, Purpose.GAIN, optional = false,
-				filter = { it.isAction }
-			)?.let { gain(it) }
+			Choice.TRASH -> chooseCard(ActionCard, game.supply.topCards, Purpose.TRASH, optional = false, source = "from the Supply")
+				?.let { trash(it) }
+			Choice.GAIN -> chooseCard(ActionCard, game.trash, Purpose.GAIN, optional = false)?.let { gain(it) }
 		}
 	}
 
@@ -157,10 +149,7 @@ object Masquerade : CardDef("Masquerade", 3), Action {
 		if (passers.size >= 2) {
 			val passes = passers.mapIndexed { i, from ->
 				val receiver = passers[(i + 1) % passers.size]
-				val card = from.chooseCard(
-					"Pass a card to ${receiver.player}",
-					from.hand, Purpose.PASS, optional = false
-				)!!
+				val card = from.chooseCard(AnyCard, from.hand, Purpose.PASS, optional = false, suffix = "to ${receiver.player}")!!
 				card to receiver.hand // `a to b` makes a Pair
 			}
 			// Passing isn't gaining: the card just moves to another player's hand. Its owner
@@ -265,7 +254,7 @@ object Pawn : CardDef("Pawn", 2), Action {
 object Replace : CardDef("Replace", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		val upgrade = ThenGain(+2)
-		val trashed = trashFromHand(upgrade) ?: return
+		val trashed = trashFromHand(thenGain = upgrade) ?: return
 		val gained = gainCardFor(trashed, upgrade) ?: return
 		val card = gained.card
 		// Both can happen: a Farm goes onto your deck *and* gives out Curses. If a when-gain
@@ -358,7 +347,7 @@ object Upgrade : CardDef("Upgrade", 5), Action {
 		plusCards(1)
 		plusActions(1)
 		val upgrade = ThenGain(+1, CostRelation.EXACTLY)
-		val trashed = trashFromHand(upgrade) ?: return
+		val trashed = trashFromHand(thenGain = upgrade) ?: return
 		gainCardFor(trashed, upgrade)
 	}
 }
@@ -432,9 +421,7 @@ object SecretChamber : CardDef("Secret Chamber", 2), Action, AttackReaction {
 
 	override suspend fun PlayerScope.reactToAttack(attack: Play): Boolean {
 		draw(2)
-		val toTop = chooseCards(
-			"Put 2 cards from your hand onto your deck",
-			hand, Purpose.TOP_DECK, 2, 2)
+		val toTop = chooseCards(AnyCard, hand, Purpose.TOP_DECK, 2, 2)
 		putOnDeckInOrder("Put them on your deck", toTop)
 		return false
 	}

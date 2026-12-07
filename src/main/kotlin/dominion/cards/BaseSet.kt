@@ -6,6 +6,8 @@ import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Victory
 import dominion.game.ANY_NUMBER
+import dominion.game.ActionCard
+import dominion.game.AnyCard
 import dominion.game.CardInstance
 import dominion.game.Zone
 import dominion.game.Play
@@ -13,6 +15,9 @@ import dominion.game.PlayerScope
 import dominion.game.ScoringScope
 import dominion.game.Purpose
 import dominion.game.ThenGain
+import dominion.game.TreasureCard
+import dominion.game.VictoryCard
+import dominion.game.named
 
 // The kingdom cards of Dominion (2nd edition), and at the end the six the 2nd edition removed.
 //
@@ -28,10 +33,7 @@ import dominion.game.ThenGain
 object Artisan : CardDef("Artisan", 6), Action {
 	override suspend fun Play.effect() {
 		gainCardCostingUpTo(5, dest = hand)
-		val toTopDeck = chooseCard(
-			"Put a card from your hand onto your deck",
-			hand, Purpose.TOP_DECK, optional = false)
-		if (toTopDeck != null) putOnDeck(toTopDeck)
+		putOnDeckFromHand()
 	}
 }
 
@@ -41,10 +43,8 @@ object Bandit : CardDef("Bandit", 5, CardType.ATTACK), Action {
 		attack {
 			val revealed = revealFromDeck(2)
 			val target = chooseCard(
-				"Trash a revealed Treasure other than Copper",
-				revealed, Purpose.TRASH, optional = false) {
-				it.isTreasure && it.def != Copper
-			}
+				TreasureCard except Copper,
+				revealed, Purpose.TRASH, optional = false)
 			if (target != null) trash(target)
 			discardAll(revealed)
 		}
@@ -55,11 +55,7 @@ object Bureaucrat : CardDef("Bureaucrat", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		gain(Silver, dest = deck)
 		attack {
-			val victoryCard = chooseCard(
-				"Put a Victory card from your hand onto your deck",
-				hand, Purpose.TOP_DECK, optional = false) {
-				it.isVictory
-			}
+			val victoryCard = chooseCard(VictoryCard, hand, Purpose.TOP_DECK, optional = false)
 			if (victoryCard != null) {
 				reveal(victoryCard)
 				putOnDeck(victoryCard)
@@ -111,9 +107,7 @@ object Harbinger : CardDef("Harbinger", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
-		val fromDiscard = chooseCard(
-			"You may put a card from your discard pile onto your deck",
-			discardPile, Purpose.TOP_DECK, optional = true)
+		val fromDiscard = chooseCard(AnyCard, discardPile, Purpose.TOP_DECK, optional = true)
 		if (fromDiscard != null) putOnDeck(fromDiscard)
 	}
 }
@@ -170,12 +164,8 @@ object Militia : CardDef("Militia", 4, CardType.ATTACK), Action {
 
 object Mine : CardDef("Mine", 5), Action {
 	override suspend fun Play.effect() {
-		val upgrade = ThenGain(+3, description = "a Treasure") { _, gained -> gained.isTreasure }
-		val treasure = chooseCard(
-			"You may trash a Treasure from your hand",
-			hand, Purpose.TRASH, optional = true, thenGain = upgrade,
-		) { it.isTreasure } ?: return
-		trash(treasure)
+		val upgrade = ThenGain(+3, gains = TreasureCard)
+		val treasure = trashFromHand(TreasureCard, upgrade, optional = true) ?: return
 		gainCardFor(treasure, upgrade, dest = hand)
 	}
 }
@@ -193,12 +183,7 @@ object Moat : CardDef("Moat", 2), Action, AttackReaction {
 
 object Moneylender : CardDef("Moneylender", 4), Action {
 	override suspend fun Play.effect() {
-		val copper = chooseCard(
-			"You may trash a Copper from your hand for +$3",
-			hand, Purpose.TRASH, optional = true) {
-			it.def == Copper
-		} ?: return
-		trash(copper)
+		trashFromHand(named(Copper), optional = true, suffix = "for +$3") ?: return
 		plusCoins(3)
 	}
 }
@@ -215,7 +200,7 @@ object Poacher : CardDef("Poacher", 4), Action {
 object Remodel : CardDef("Remodel", 4), Action {
 	override suspend fun Play.effect() {
 		val upgrade = ThenGain(+2)
-		val trashed = trashFromHand(upgrade) ?: return
+		val trashed = trashFromHand(thenGain = upgrade) ?: return
 		gainCardFor(trashed, upgrade)
 	}
 }
@@ -239,11 +224,7 @@ object Smithy : CardDef("Smithy", 4), Action {
 
 object ThroneRoom : CardDef("Throne Room", 4), Action {
 	override suspend fun Play.effect() {
-		val action = chooseCard(
-			"You may play an Action card from your hand twice",
-			hand, Purpose.PLAY, optional = true) {
-			it.isAction
-		} ?: return
+		val action = chooseCard(ActionCard, hand, Purpose.PLAY, optional = true, suffix = "twice") ?: return
 		playAsThroneRoom(action, times = 2)
 	}
 }

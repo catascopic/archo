@@ -6,6 +6,8 @@ import dominion.card.CardType
 import dominion.card.Trigger
 import dominion.card.Victory
 import dominion.card.WhenGainThis
+import dominion.game.ActionCard
+import dominion.game.AnyCard
 import dominion.game.Bonus
 import dominion.game.CardInstance
 import dominion.game.Occurrence
@@ -16,6 +18,7 @@ import dominion.game.Purpose
 import dominion.game.Response
 import dominion.game.ScoringScope
 import dominion.game.Tracked
+import dominion.game.lessThan
 
 /*
  * Preview: single cards from expansions we haven't implemented yet, each chosen because it
@@ -62,7 +65,7 @@ object BorderVillage : CardDef("Border Village", 6), Action, WhenGainThis {
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		val limit = costOf(BorderVillage)
-		gainCard("Gain a card costing less than \$$limit") { costOf(it) < limit }
+		gainCard(AnyCard costing lessThan(limit))
 	}
 }
 
@@ -101,13 +104,10 @@ object Tunnel : CardDef("Tunnel", 3, CardType.REACTION), Victory, Trigger {
 object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
 	override suspend fun Play.effect() {
 		val limit = costOf(BandOfMisfits)
+		val allowed = (ActionCard costing lessThan(limit)).where("that isn't a Command or Duration") { !it.isCommand && !it.isDuration }
 		val choice = chooseCard(
-			"Play an Action card from the Supply costing less than \$$limit (it stays there)",
-			game.supply.topCards,
-			Purpose.PLAY, optional = false,
-		) {
-			it.isAction && !it.isCommand && !it.isDuration && costOf(it.def) < limit
-		} ?: return
+			allowed, game.supply.topCards, Purpose.PLAY, optional = false,
+			source = "from the Supply", suffix = "(it stays there)") ?: return
 		playLeavingIt(choice)
 	}
 }

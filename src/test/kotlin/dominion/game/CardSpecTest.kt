@@ -1,0 +1,104 @@
+package dominion.game
+
+import dominion.bots.SimpleBot
+import dominion.card.CardDef
+import dominion.cards.Charlatan
+import dominion.cards.Copper
+import dominion.cards.Curse
+import dominion.cards.Duchy
+import dominion.cards.Estate
+import dominion.cards.Gold
+import dominion.cards.GreatHall
+import dominion.cards.Silver
+import dominion.cards.Smithy
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** What a [CardSpec] allows, and the words made from it: the noun phrases, and whole prompts. */
+class CardSpecTest {
+	private fun game(vararg kingdom: CardDef) =
+		Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom.toList(), Random(0))
+
+	private val game = game(Smithy, GreatHall)
+
+	private fun CardSpec.allows(vararg cards: CardDef) = cards.all { matches(game, it) }
+
+	// ---- Matching ----
+
+	@Test
+	fun `a type allows cards of that type, Action-Victory cards counting as both`() {
+		assertTrue(TreasureCard.allows(Copper, Silver, Gold))
+		assertFalse(TreasureCard.allows(Estate))
+		assertTrue(ActionCard.allows(Smithy, GreatHall))
+		assertTrue(VictoryCard.allows(Estate, GreatHall))
+		assertFalse(VictoryCard.allows(Smithy))
+	}
+
+	@Test
+	fun `types are the game's, so with Charlatan a Curse is a Treasure`() {
+		assertFalse(TreasureCard.matches(game, Curse))
+		assertTrue(TreasureCard.matches(game(Charlatan), Curse))
+	}
+
+	@Test
+	fun `qualifiers narrow the head`() {
+		assertTrue((TreasureCard except Copper).allows(Silver, Gold))
+		assertFalse((TreasureCard except Copper).allows(Copper))
+		assertTrue((AnyCard costing upTo(4)).allows(Copper, Estate, Silver, Smithy))
+		assertFalse((AnyCard costing upTo(4)).allows(Duchy))
+		assertTrue((AnyCard costing exactly(3)).allows(GreatHall, Silver))
+		assertFalse((ActionCard costing lessThan(4)).allows(Smithy))
+		assertTrue(named(Copper).allows(Copper))
+		assertFalse(named(Copper).allows(Silver))
+		assertFalse(AnyCard.where("that isn't Gold") { it != Gold }.allows(Gold))
+	}
+
+	// ---- Words ----
+
+	@Test
+	fun `nouns follow the rules' wording, with a or an`() {
+		assertEquals("a Treasure", TreasureCard.one())
+		assertEquals("an Action card", ActionCard.one())
+		assertEquals("a Victory card", VictoryCard.one())
+		assertEquals("an Estate", named(Estate).one())
+		assertEquals("a card", AnyCard.one())
+		assertEquals("a Treasure other than Copper", (TreasureCard except Copper).one())
+		assertEquals("a card costing up to \$4", (AnyCard costing upTo(4)).one())
+		assertEquals("an Action card costing less than \$5", (ActionCard costing lessThan(5)).one())
+	}
+
+	@Test
+	fun `plurals`() {
+		assertEquals("Treasures", TreasureCard.noun(plural = true))
+		assertEquals("Action cards", ActionCard.noun(plural = true))
+		assertEquals("Coppers", named(Copper).noun(plural = true))
+		assertEquals("cards costing up to \$4", (AnyCard costing upTo(4)).noun(plural = true))
+	}
+
+	@Test
+	fun `prompts are worded from the purpose, the numbers, the spec and where the cards are`() {
+		assertEquals("You may trash a Treasure from your hand", choicePrompt(Purpose.TRASH, TreasureCard, 0, 1, source = FROM_HAND))
+		assertEquals("Put a Victory card from your hand onto your deck", choicePrompt(Purpose.TOP_DECK, VictoryCard, 1, 1, source = FROM_HAND))
+		assertEquals(
+			"You may play an Action card from your hand twice",
+			choicePrompt(Purpose.PLAY, ActionCard, 0, 1, source = FROM_HAND, suffix = "twice"),
+		)
+		assertEquals("Trash up to 4 cards from your hand", choicePrompt(Purpose.TRASH, AnyCard, 0, 4, source = FROM_HAND))
+		assertEquals("You may discard 2 cards from your hand", choicePrompt(Purpose.DISCARD, AnyCard, 2, 2, optional = true, source = FROM_HAND))
+		assertEquals(
+			"Take any number of Coppers from your discard pile into your hand",
+			choicePrompt(Purpose.TAKE_INTO_HAND, named(Copper), 0, ANY_NUMBER, source = "from your discard pile"),
+		)
+		assertEquals("Gain a card costing up to \$5 to your hand", choicePrompt(Purpose.GAIN, AnyCard costing upTo(5), 1, 1, after = "to your hand"))
+	}
+
+	@Test
+	fun `a ThenGain's spec adds the cost the given-up card allows`() {
+		val mine = ThenGain(+3, gains = TreasureCard)
+		assertEquals("a Treasure costing up to \$6", mine.specFor(game, Silver).one())
+		assertEquals("a card costing up to \$4", ThenGain(fixedLimit = 4).specFor(game, Gold).one())
+	}
+}

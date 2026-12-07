@@ -1,7 +1,6 @@
 package dominion.bots
 
 import dominion.card.CardDef
-import dominion.card.CardType
 import dominion.cards.Copper
 import dominion.cards.Curse
 import dominion.cards.Duchy
@@ -15,6 +14,8 @@ import dominion.game.Game
 import dominion.game.Purpose
 import dominion.game.Seat
 import dominion.game.ThenGain
+import dominion.game.TreasureCard
+import dominion.game.AnyCard
 import dominion.game.put
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
@@ -36,7 +37,7 @@ class SimpleBotTradeTest {
 
 	private val remodel = ThenGain(+2)
 	private val upgrade = ThenGain(+1, CostRelation.EXACTLY)
-	private val mine = ThenGain(+3, description = "a Treasure") { _, gained -> gained.isType(CardType.TREASURE) }
+	private val mine = ThenGain(+3, gains = TreasureCard)
 
 	@Test
 	fun `Remodel turns Gold into a Province`() {
@@ -76,14 +77,16 @@ class SimpleBotTradeTest {
 
 	/** The Supply cards trashing [trashed] would allow gaining. */
 	private fun ThenGain.allowedFor(trashed: CardDef) =
-		game.supply.topCards.map { it.def }.filter { allows(trashed, it, game::costOf) }.toSet()
+		game.supply.topCards.map { it.def }.filter { allows(game, trashed, it) }.toSet()
 
 	@Test
-	fun `ThenGain allows cards by the trashed card's cost, then its condition`() {
+	fun `ThenGain allows cards by the trashed card's cost, then its spec`() {
 		assertEquals(setOf<CardDef>(Copper, Curse, Estate), remodel.allowedFor(Copper))
 		assertEquals(setOf<CardDef>(Silver), upgrade.allowedFor(Estate))
 		assertEquals(setOf<CardDef>(Copper, Silver, Gold), mine.allowedFor(Silver), "Treasures only: not Estate or Duchy")
-		val cheaperSharingAType = ThenGain(0, CostRelation.LESS) { trashed, gained -> trashed.types.any(gained::isType) }
+		val cheaperSharingAType = ThenGain(0, CostRelation.LESS, gainsFor = { trashed ->
+			AnyCard.where("sharing a type with it") { gained -> trashed.types.any(gained::isType) }
+		})
 		assertEquals(setOf<CardDef>(Estate), cheaperSharingAType.allowedFor(Duchy), "Locusts: a cheaper Victory card")
 	}
 }

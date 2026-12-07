@@ -129,24 +129,27 @@ enum class CostRelation {
  * up costs: Anvil discards a Treasure to gain a card costing up to $4, `ThenGain(fixedLimit = 4)`.
  *
  * The cost part is data, because the rules work it out the same way for every remodeler (and it
- * will be the one place to change when costs get Potions and Debt). Anything else the gained card
- * must be is [condition], which also sees the trashed card: Mine wants a Treasure, Locusts a card
- * sharing a type with the trashed one. [description] says the same in words for the prompt
- * ("a Treasure"), since a lambda can't describe itself.
+ * will be the one place to change when costs get Potions and Debt). What else the gained card
+ * must be is [gains], a [CardSpec], which also words the gain's prompt: Mine gains a
+ * `TreasureCard`. When that depends on the card given up (Locusts: a card sharing a type with
+ * it), [gainsFor] makes the spec from it instead.
  */
 data class ThenGain(
 	val costChange: Int = 0,
 	val relation: CostRelation = CostRelation.UP_TO,
-	val description: String? = null,
+	val gains: CardSpec = AnyCard,
 	val fixedLimit: Int? = null,
-	val condition: (trashed: CardDef, candidate: CardDef) -> Boolean = { _, _ -> true },
+	val gainsFor: ((given: CardDef) -> CardSpec)? = null,
 ) {
 	/** The cost the gain is compared to, for giving up [given]. */
 	fun limitFor(given: CardDef, costOf: (CardDef) -> Int): Int = fixedLimit ?: (costOf(given) + costChange)
 
-	/** Whether trashing [trashed] would allow gaining [candidate], with costs as [costOf] gives them now. */
-	fun allows(trashed: CardDef, candidate: CardDef, costOf: (CardDef) -> Int): Boolean =
-		relation.allows(costOf(candidate), limitFor(trashed, costOf)) && condition(trashed, candidate)
+	/** What giving up [given] allows gaining, cost included, with costs as [game] gives them now. */
+	fun specFor(game: Game, given: CardDef): CardSpec =
+		(gainsFor?.invoke(given) ?: gains) costing Cost(relation, limitFor(given, game::costOf))
+
+	/** Whether giving up [given] would allow gaining [candidate]. */
+	fun allows(game: Game, given: CardDef, candidate: CardDef): Boolean = specFor(game, given).matches(game, candidate)
 }
 
 /**

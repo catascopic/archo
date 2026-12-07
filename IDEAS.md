@@ -52,6 +52,24 @@ Remodel, Replace and Upgrade, SimpleBot went from 44 to 68 wins out of 200. Know
 an Action the bot wouldn't buy again (it has two) is worth 0 to keep, so it happily remodels
 its own Remodels and Upgrades into Gold. A real "worth keeping" score would fix that.
 
+**Prompts worded from the choice (started).** A `CardSpec` (game/CardSpec.kt) says which cards a
+choice allows as data, a head noun and qualifiers (`TreasureCard except Copper`, `AnyCard costing
+upTo(4)`, `named(Copper)`, `.where("words") { test }` for the rest), and both tests a card and
+describes it. `choicePrompt` words a whole prompt from the `Purpose` (the verb, and "onto your
+deck"), the numbers ("up to 4", "any number of", "You may"), the spec, the zone ("from your
+hand"), and a card's own `suffix` ("twice", "for +$3"). `PlayerScope.chooseCard(s)`, `gainCard`,
+`trashFromHand` and `putOnDeckFromHand` take a spec. `ThenGain` holds a spec for what it gains
+(`gains`, or `gainsFor` when that depends on the card given up, as Locusts' will), so the gain's
+prompt and filter come from one value too, and a bot can see what it allows.
+Every set is converted where it fits. A choice can also name where the cards are when the zone
+doesn't say (`source = "from the Supply"`, Lurker) and use another verb than its purpose's
+(`verb = "Reveal"`, Mint, whose purpose is the gain). Prompts that aren't a filtered pick keep
+their own words: yes/no questions about one card ("Trash the Gold you gained?"), ones naming a
+player (Thief, Pirate, Swindler), ones about cards set aside ("Trash any number of these",
+Sentry, Lookout), Secret Passage's "anywhere in your deck", and Ambassador's, whose "can be returned"
+is a rule rather than words. A spec could also say "revealed" or "these" for set-aside zones;
+Bandit's prompt lost "revealed" for now.
+
 **Revisit: playing around Corsair.** The bot plays every Treasure: those with abilities first
 (later ones reveal or draw), then Silver, then Copper and Gold. So under Corsair it loses a Silver rather
 than a Gold when it has both. That's all it does. Treasures that count what was played before
