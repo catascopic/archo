@@ -402,17 +402,14 @@ class Game(
 	 * trashing and discarding have routes of their own that raise occurrences, so a move to the
 	 * trash, or for one of those reasons, is refused. Putting a card into a discard pile is
 	 * fine: that isn't discarding it.
+	 *
+	 * [to] is a zone (its top), or a place in a deck: `deck.onBottom`, `deck.under(2)`.
 	 */
-	fun move(
-		tracked: Tracked,
-		to: Zone,
-		placement: Placement = Placement.Top,
-		reason: MoveReason = MoveReason.PUT,
-	): Boolean {
-		require(to !== trash && reason !in SETS_OFF_ABILITIES) {
+	fun move(tracked: Tracked, to: Destination, reason: MoveReason = MoveReason.PUT): Boolean {
+		require(to.zone !== trash && reason !in SETS_OFF_ABILITIES) {
 			"Moving $tracked to $to ($reason) would set off abilities: use PlayerScope's gain, trash or discard"
 		}
-		return relocate(tracked, to, placement, reason)
+		return relocate(tracked, to, reason)
 	}
 
 	/**
@@ -420,12 +417,8 @@ class Game(
 	 * revealed. If an effect holds on to a card across other things happening, it should hold a
 	 * [Tracked] and use the other overload.
 	 */
-	fun move(
-		card: CardInstance,
-		to: Zone,
-		placement: Placement = Placement.Top,
-		reason: MoveReason = MoveReason.PUT,
-	): Boolean = move(track(card), to, placement, reason)
+	fun move(card: CardInstance, to: Destination, reason: MoveReason = MoveReason.PUT): Boolean =
+		move(track(card), to, reason)
 
 	/**
 	 * Draws up to [count] cards. When the deck runs out, the discard pile is shuffled to form a
@@ -439,14 +432,9 @@ class Game(
 	 * Returns the gained card, or null if no Supply pile has one available.
 	 */
 	@BypassesTriggers
-	fun gain(
-		player: PlayerState,
-		def: CardDef,
-		to: Zone = player.discard,
-		placement: Placement = Placement.Top,
-	): CardInstance? {
+	fun gain(player: PlayerState, def: CardDef, to: Destination = player.discard): CardInstance? {
 		val card = supply.pileFor(def)?.top ?: return null
-		return gain(player, card, to, placement)
+		return gain(player, card, to)
 	}
 
 	/**
@@ -454,16 +442,12 @@ class Game(
 	 * Returns the card, or null if it couldn't be moved.
 	 */
 	@BypassesTriggers
-	fun gain(
-		player: PlayerState,
-		card: CardInstance,
-		to: Zone = player.discard,
-		placement: Placement = Placement.Top,
-	): CardInstance? = card.takeIf { relocate(track(it), to, placement, MoveReason.GAIN) }
+	fun gain(player: PlayerState, card: CardInstance, to: Destination = player.discard): CardInstance? =
+		card.takeIf { relocate(track(it), to, MoveReason.GAIN) }
 
 	// A function marked @BypassesTriggers may call others marked with it: the mark is its consent.
 	@BypassesTriggers
-	fun trash(tracked: Tracked): Boolean = relocate(tracked, trash, Placement.Top, MoveReason.TRASH)
+	fun trash(tracked: Tracked): Boolean = relocate(tracked, trash, MoveReason.TRASH)
 
 	/** Puts [card] back on top of the Supply pile it belongs to. False if it has none, or can't be moved. */
 	fun returnToSupply(card: CardInstance): Boolean {
@@ -497,7 +481,7 @@ class Game(
 	@BypassesTriggers
 	fun discard(tracked: Tracked): Boolean {
 		val owner = tracked.zone.owner ?: error("Can't discard $tracked: it's not in a player's zone")
-		return relocate(tracked, player(owner).discard, Placement.Top, MoveReason.DISCARD)
+		return relocate(tracked, player(owner).discard, MoveReason.DISCARD)
 	}
 
 	@BypassesTriggers
@@ -529,13 +513,13 @@ class Game(
 	}
 
 	/** Every move ends up here: [move] for the ones that set nothing off, the fenced-off primitives for the rest. */
-	private fun relocate(tracked: Tracked, to: Zone, placement: Placement, reason: MoveReason): Boolean {
+	private fun relocate(tracked: Tracked, to: Destination, reason: MoveReason): Boolean {
 		if (!isTrackable(tracked)) return false
 		val from = tracked.zone
 		val fromBottom = from is Deck && from.size > 1 && from.bottom == tracked.card
 		check(from.remove(tracked.card)) { "$tracked was tracked but not found in its zone" }
-		place(tracked.card, to, placement)
-		record(GameEvent.Moved(tracked.card, from, to, reason, placement, fromBottom))
+		place(tracked.card, to)
+		record(GameEvent.Moved(tracked.card, from, to.zone, reason, to.placement, fromBottom))
 		return true
 	}
 
@@ -545,16 +529,17 @@ class Game(
 	}
 
 	/** The only code that writes [positions]. */
-	private fun place(card: CardInstance, zone: Zone, placement: Placement) {
-		val covered = zone.insert(card, placement)
+	private fun place(card: CardInstance, to: Destination) {
+		val zone = to.zone
+		val covered = zone.insert(card, to.placement)
 		positions[card] = Position(zone)
 		for (other in covered) positions[other] = Position(zone)
 	}
 
 	/** Creates a new physical card. Used by setup, and by tests to arrange a scenario. */
-	internal fun createCard(def: CardDef, zone: Zone, placement: Placement = Placement.Top): CardInstance {
+	internal fun createCard(def: CardDef, zone: Zone): CardInstance {
 		val card = CardInstance(nextCardId++, def)
-		place(card, zone, placement)
+		place(card, zone)
 		return card
 	}
 

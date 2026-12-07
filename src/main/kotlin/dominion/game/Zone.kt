@@ -9,6 +9,9 @@ value class PlayerId(val index: Int)
 /**
  * Where a card goes in a zone. A sealed interface is a closed set of cases, like an enum, except
  * that a case can carry data ([Under] knows how deep). `when` over it must cover every case.
+ *
+ * Card code doesn't use this: it names a [Destination]. Placement is how the engine and the
+ * event log say where in the zone that was.
  */
 sealed interface Placement {
 	data object Top : Placement
@@ -18,6 +21,38 @@ sealed interface Placement {
 	/** Below [cardsAbove] cards: 0 is the top. For "put it anywhere in your deck" (Secret Passage). */
 	data class Under(val cardsAbove: Int) : Placement
 }
+
+/**
+ * Where a card is moved or gained to. Every [Zone] is one, meaning its top (for a hand or the
+ * play area, "top" just means "in it"). Only a deck has other places a card can go: its
+ * [Deck.onBottom] and [Deck.under], which are [DeckPosition]s.
+ *
+ * Sealed, so those are the only kinds there are, and the engine's `when` over one is exhaustive.
+ */
+sealed interface Destination
+
+/** A place in a [deck] other than its top: the bottom (Pearl Diver), or under some cards (Secret Passage). */
+class DeckPosition internal constructor(val deck: Deck, internal val placement: Placement) : Destination {
+	override fun toString() = when (placement) {
+		Placement.Top -> "top of $deck"
+		Placement.Bottom -> "bottom of $deck"
+		is Placement.Under -> "$deck, under ${placement.cardsAbove} cards"
+	}
+}
+
+/** The zone a card put at this destination ends up in. */
+internal val Destination.zone: Zone
+	get() = when (this) {
+		is Zone -> this
+		is DeckPosition -> deck
+	}
+
+/** Where in [zone] the card goes. */
+internal val Destination.placement: Placement
+	get() = when (this) {
+		is Zone -> Placement.Top
+		is DeckPosition -> placement
+	}
 
 /**
  * A place cards can be: a hand, a deck, the trash, a Supply pile, ….
@@ -33,7 +68,7 @@ open class Zone internal constructor(
 	val name: String,
 	/** The player this zone belongs to, or null for shared zones (trash, Supply). Never changes. */
 	val owner: PlayerId?,
-) : Iterable<CardInstance> {
+) : Iterable<CardInstance>, Destination {
 
 	protected val cards = ArrayList<CardInstance>()
 
@@ -87,6 +122,15 @@ open class Zone internal constructor(
  * the middle of the deck covers nothing.
  */
 class Deck internal constructor(owner: PlayerId) : Zone("deck", owner) {
+	/**
+	 * The bottom of this deck, as a place to put a card (Pearl Diver). The deck itself is its top.
+	 * Not to be confused with [bottom], the card that's there now.
+	 */
+	val onBottom: Destination = DeckPosition(this, Placement.Bottom)
+
+	/** The place under [cardsAbove] cards of this deck: 0 is the top (Secret Passage). */
+	fun under(cardsAbove: Int): Destination = DeckPosition(this, Placement.Under(cardsAbove))
+
 	override fun insert(card: CardInstance, placement: Placement): List<CardInstance> {
 		val covered = top?.takeIf { indexFor(placement) == size } // only a card put on top covers one
 		super.insert(card, placement)

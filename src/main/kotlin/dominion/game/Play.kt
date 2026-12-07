@@ -60,7 +60,7 @@ class Play internal constructor(
 	suspend fun trashThis(): Boolean = trash(self)
 
 	/** Moves this card to [to] (a Reserve to the Tavern mat), unless it has already moved since it was played. */
-	fun moveThis(to: Zone): Boolean = game.move(self, to)
+	fun moveThis(to: Destination): Boolean = game.move(self, to)
 
 	suspend fun play(card: CardInstance, times: Int = 1): List<PlayOutcome> = turn.play(card, times, by = player)
 

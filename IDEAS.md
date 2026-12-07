@@ -83,6 +83,12 @@ rather than words.
  - `putIntoHand`, `putBackInAnyOrder` (revealed or looked-at cards), `putOnDeckFromHand(n)`
    (Ghost Ship, Secret Chamber), and a `suffix` for `discardFromHand` ("for +$1 each") replace
    `game.move(…, hand)` and hand-written prompts.
+ - Where a card goes is one value, a `Destination` (game/Zone.kt), not a zone plus a placement.
+   Every zone is a destination, meaning its top; a deck also has `deck.onBottom` and
+   `deck.under(n)`, the only places a card can go other than a top. So `gain(card, hand)`,
+   `game.move(card, deck.onBottom)`, and no `placement` argument that only ever mattered for a
+   deck. `Placement` is what the engine and the `Moved` event use to say where in the zone that
+   was. (`onBottom`, because `Zone.bottom` is already the card on the bottom.)
 
 Still to do, in order of value: one choice about where a card goes (Watchtower, Tiara, Loan,
 Crystal Ball, Pearl Diver, Navigator all ask "trash it, discard it or put it back?" in their own

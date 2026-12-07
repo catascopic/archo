@@ -129,7 +129,7 @@ class AlchemyTest : CardTest(
 	}
 
 	@Test
-	fun `Talisman doesn't copy a card with a Potion in its cost, which isn't "$4 or less"`() {
+	fun `Talisman doesn't copy a card with a Potion in its cost, which isn't $4 or less`() {
 		play(Talisman)
 		play(Potion)
 		play(Gold)

@@ -53,18 +53,18 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	// `@OptIn` is this function's consent to call Game's fenced-off gain; see [BypassesTriggers].
 	@OptIn(BypassesTriggers::class)
-	suspend fun gain(card: CardDef, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? {
+	suspend fun gain(card: CardDef, dest: Destination = discardPile): Tracked? {
 		if (controllerGains { gain(card) }) return null
 		val from = game.supply.pileFor(card) ?: return null
-		return afterGaining(game.gain(player, card, dest, placement), from)
+		return afterGaining(game.gain(player, card, dest), from)
 	}
 
 	/** Gains this particular card from wherever it is (the trash, for Lurker). See the other [gain]. */
 	@OptIn(BypassesTriggers::class)
-	suspend fun gain(card: CardInstance, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? {
+	suspend fun gain(card: CardInstance, dest: Destination = discardPile): Tracked? {
 		if (controllerGains { gain(card) }) return null
 		val from = game.zoneOf(card) ?: return null
-		return afterGaining(game.gain(player, card, dest, placement), from)
+		return afterGaining(game.gain(player, card, dest), from)
 	}
 
 	/** Gains a [card] because it was just bought: a gain like any other, except that it counts as bought (Hoard). */
@@ -169,11 +169,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun putAnywhereInDeck(card: CardInstance): Boolean {
 		val places = (0..deck.size).toList() // how many cards go above it
 		val cardsAbove = if (deck.isEmpty()) 0 else choose("Where in your deck should ${card.def} go?", places, card) { placeInDeck(it) }
-		return game.move(card, deck, Placement.Under(cardsAbove))
+		return game.move(card, deck.under(cardsAbove))
 	}
 
 	/** Puts [card] on the bottom of the deck (Pearl Diver, putting back the card it looked at). */
-	fun putOnBottomOfDeck(card: CardInstance): Boolean = game.move(card, deck, Placement.Bottom)
+	fun putOnBottomOfDeck(card: CardInstance): Boolean = game.move(card, deck.onBottom)
 
 	/** A name for the place in the deck under [cardsAbove] cards. */
 	private fun placeInDeck(cardsAbove: Int): String = when (cardsAbove) {
@@ -464,13 +464,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** Asks the player to choose a card from the Supply that passes [filter], and gains it. */
 	suspend fun gainCard(
 		prompt: String,
-		dest: Zone = discardPile,
-		placement: Placement = Placement.Top,
+		dest: Destination = discardPile,
 		optional: Boolean = false,
 		filter: (CardDef) -> Boolean,
 	): Tracked? {
 		val choice = chooseFromSupply(prompt, Purpose.GAIN, optional, filter) ?: return null
-		return gain(choice, dest, placement)
+		return gain(choice, dest)
 	}
 
 	/**
@@ -479,17 +478,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	suspend fun gainCard(
 		what: CardSpec,
-		dest: Zone = discardPile,
-		placement: Placement = Placement.Top,
+		dest: Destination = discardPile,
 		optional: Boolean = false,
 	): Tracked? {
 		val prompt = choicePrompt(Purpose.GAIN, what, 1, 1, optional, after = toWhere(dest))
 		val choice = chooseFromSupply(prompt, Purpose.GAIN, optional) { what.matches(game, it) } ?: return null
-		return gain(choice, dest, placement)
+		return gain(choice, dest)
 	}
 
 	/** "Gain a card costing up to $[limit]", the most common gain. */
-	suspend fun gainCardCostingUpTo(limit: Int, dest: Zone = discardPile, optional: Boolean = false): Tracked? =
+	suspend fun gainCardCostingUpTo(limit: Int, dest: Destination = discardPile, optional: Boolean = false): Tracked? =
 		gainCard(AnyCard costing upTo(limit), dest, optional = optional)
 
 	/**
@@ -497,13 +495,14 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * (Anvil's discard), as [thenGain] describes it: the same value the player was shown when
 	 * choosing the card, so the two can't differ.
 	 */
-	suspend fun gainCardFor(trashed: CardInstance, thenGain: ThenGain, dest: Zone = discardPile): Tracked? =
+	suspend fun gainCardFor(trashed: CardInstance, thenGain: ThenGain, dest: Destination = discardPile): Tracked? =
 		gainCard(thenGain.specFor(game, trashed.def), dest)
 
 	/** "to your hand" or "onto your deck" for a gain's prompt; nothing for the usual discard pile. */
-	private fun toWhere(dest: Zone): String? = when {
+	private fun toWhere(dest: Destination): String? = when {
 		dest === hand -> "to your hand"
 		dest === deck -> "onto your deck"
+		dest === deck.onBottom -> "to the bottom of your deck"
 		else -> null
 	}
 
