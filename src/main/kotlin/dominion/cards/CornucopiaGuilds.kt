@@ -232,7 +232,7 @@ object YoungWitch : CardDef("Young Witch", 4, CardType.ATTACK), Action {
 	 * object's properties are set in the order they're written, and one used before it's set
 	 * would still be null.
 	 */
-	val Bane = GameRule.ExtraKingdomPile("Bane", inSupply = true) { it.printedCost in 2..3 && !it.potion }
+	val Bane = GameRule.ExtraKingdomPile("Bane", inSupply = true) { it.printedCostIn(2..3) }
 
 	override val inGamesUsingThis = listOf(Bane)
 
@@ -296,7 +296,7 @@ object Carnival : CardDef("Carnival", 5), Action {
  */
 object Ferryman : CardDef("Ferryman", 5), Action, WhenGainThis {
 	/** Ferryman's pile, chosen at setup. Before [inGamesUsingThis], as for [YoungWitch.Bane]. */
-	val Pile = GameRule.ExtraKingdomPile("Ferryman's pile", inSupply = false) { it.printedCost in 3..4 && !it.potion }
+	val Pile = GameRule.ExtraKingdomPile("Ferryman's pile", inSupply = false) { it.printedCostIn(3..4) }
 
 	override val inGamesUsingThis = listOf(Pile)
 

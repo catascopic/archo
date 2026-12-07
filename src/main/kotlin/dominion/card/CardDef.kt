@@ -80,6 +80,13 @@ abstract class CardDef(
 	fun isType(type: CardType) = type in types
 
 	/**
+	 * Whether the printed cost is one of [coins] and has no Potion in it: "costing $2 or $3" is
+	 * `printedCostIn(2..3)`, which a card costing $2P isn't. For setup, which looks at the cards
+	 * themselves (Young Witch's Bane); in a game, costs change (Bridge), so ask the game instead.
+	 */
+	fun printedCostIn(coins: IntRange): Boolean = printedCost in coins && !potion
+
+	/**
 	 * What this card changes for the whole game when it's in the kingdom ("In games using this":
 	 * Charlatan). The game collects these when it's set up.
 	 */
