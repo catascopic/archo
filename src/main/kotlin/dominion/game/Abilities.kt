@@ -126,10 +126,30 @@ class AtStartOfTurn(private val effect: suspend Play.() -> Unit) : Triggered {
 	override val once = true
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
-		if (occurrence !is Occurrence.TurnStarting || occurrence.player != ability.owner || resolver != ability.owner) return null
+		if (!ability.isOwnersNextTurnStarting(occurrence, resolver, game)) return null
 		return ability.response(game) {
 			game.record(GameEvent.LaterAbilityResolved(ability.owner.id, ability.card))
 			ability.resolveAsPlay(game, effect)
+		}
+	}
+}
+
+/**
+ * At the start of the owner's next turn, they play the ability's card, set aside until then
+ * (Farmhands: see [PlayerScope.playAtStartOfNextTurn]). The card is the ability's [Ability.source],
+ * so it's what the player sees when ordering it among other start-of-turn abilities, and two
+ * set-aside copies of one card resolve without asking. Once.
+ *
+ * It needs the card where it was set aside: if something has moved it, there's nothing to play.
+ * Nothing ties it to the card that set it aside, which isn't a Duration (and wasn't played).
+ */
+data object PlayAtStartOfTurn : Triggered {
+	override val once = true
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+		if (!ability.isOwnersNextTurnStarting(occurrence, resolver, game)) return null
+		return ability.response(game, needs = listOf(ability.source)) {
+			TriggerScope(game, ability.owner, ability).playNow(ability.source)
 		}
 	}
 }
@@ -318,7 +338,10 @@ class AfterPlays(
  */
 class Ability internal constructor(
 	val owner: PlayerState,
-	/** Its card, as the play that set it up had it: a later play of it can only move it while it's still there. */
+	/**
+	 * Its card, as the play that set it up had it: a later play of it can only move it while it's
+	 * still there. For an ability no play set up, the card it's about (Farmhands' set-aside card).
+	 */
 	internal val source: Tracked,
 	val lifetime: Lifetime,
 	/** What it does while it lasts. */
@@ -347,6 +370,17 @@ class Ability internal constructor(
 		// `.card` needs no cast. This is called a smart cast.
 		if (lifetime is Lifetime.WhileRemains) tiedTo += lifetime.card
 	}
+
+	/**
+	 * Whether [occurrence] is the start of a turn of the owner's after the one this was set up in,
+	 * and [resolver] is the owner: what "at the start of your next turn" waits for. A card played
+	 * at the start of a turn (Farmhands' set-aside card) is played during that turn's start, but
+	 * what it sets up for the start of the next turn mustn't happen in this one (Rules § "Play a
+	 * card at the start of your turn").
+	 */
+	internal fun isOwnersNextTurnStarting(occurrence: Occurrence, resolver: PlayerState, game: Game): Boolean =
+		occurrence is Occurrence.TurnStarting && occurrence.player == owner && resolver == owner &&
+			game.currentTurnNumber != setUpIn
 
 	/** Ties this to [handle]'s card as well: once that's lost track of, this ends with the turn. */
 	fun alsoRequire(handle: Tracked) {

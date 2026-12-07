@@ -32,6 +32,23 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	/** Narrowed to cards whose cost passes [cost]: `AnyCard costing upTo(4)`. */
 	infix fun costing(cost: Cost): CardSpec = CardSpec(head, qualifiers + cost)
 
+	/**
+	 * A card of either type: `ActionCard or TreasureCard` is "an Action or Treasure" (Farmhands).
+	 * Only for plain types, before any qualifier: what "a Treasure costing $4 or an Action card"
+	 * should say is a question for a card that needs it.
+	 */
+	infix fun or(other: CardSpec): CardSpec {
+		val types = listOf(this, other).flatMap { spec ->
+			require(spec.qualifiers.isEmpty()) { "Only plain types can be joined with or: $spec" }
+			when (val head = spec.head) {
+				is OfType -> listOf(head.type)
+				is OfAnyType -> head.types
+				else -> throw IllegalArgumentException("Only types can be joined with or: $spec")
+			}
+		}
+		return CardSpec(OfAnyType(types.distinct()))
+	}
+
 	/** Without one card: `TreasureCard except Copper`. */
 	infix fun except(card: CardDef): CardSpec = CardSpec(head, qualifiers + Except(card))
 
@@ -68,6 +85,21 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 		override fun noun(plural: Boolean): String {
 			val word = if (type == CardType.TREASURE || type == CardType.CURSE) "$type" else "$type card"
 			return if (plural) "${word}s" else word
+		}
+	}
+
+	/**
+	 * Any of several types ([or]). The words name each type once, and the noun of the last one
+	 * ends it: "Action or Treasure", "Action or Victory card", in the plural "Action or Treasure cards".
+	 */
+	internal data class OfAnyType(val types: List<CardType>) : Head {
+		override fun matches(game: Game, card: CardDef, instance: CardInstance?) =
+			types.any { OfType(it).matches(game, card, instance) }
+
+		override fun noun(plural: Boolean): String {
+			val last = OfType(types.last()).noun(plural = false)
+			val words = types.dropLast(1).joinToString(" or ") { "$it" } + " or $last"
+			return if (!plural) words else if (words.endsWith(" card")) "${words}s" else "$words cards"
 		}
 	}
 

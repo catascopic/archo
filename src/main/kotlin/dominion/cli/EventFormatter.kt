@@ -117,8 +117,9 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 					else "  ${subject(who, "put", "puts")} a card from their ${event.from.name} into their hand"
 				else -> null
 			}
-			// Face down: only the player who set it aside sees which card it is.
+			// Face down: only the player who set it aside sees which card it is. Face up, everyone does (Farmhands).
 			MoveReason.SET_ASIDE -> when {
+				event.to is FaceUpZone -> "  ${subject(who, "set", "sets")} aside $card"
 				event.to is FaceDownMat ->
 					if (who == viewer) "  You put $card on your ${event.to.name}"
 					else "  ${subject(who, "put", "puts")} a card on their ${event.to.name}"

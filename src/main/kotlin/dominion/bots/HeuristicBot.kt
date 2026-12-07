@@ -14,7 +14,9 @@ import dominion.cards.Curse
 import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.GrandMarket
+import dominion.cards.HornOfPlenty
 import dominion.cards.Investment
+import dominion.cards.Jester
 import dominion.cards.Lurker
 import dominion.cards.NativeVillage
 import dominion.cards.PearlDiver
@@ -40,6 +42,7 @@ import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.SupplyPile
 import dominion.game.ThenGain
+import dominion.game.differentlyNamedCount
 
 /**
  * A bot that plays by rules of thumb: one for each kind of choice, and [buyRules] for what to
@@ -89,8 +92,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			// one, and [fitToLimits] picks the cheapest.
 			Purpose.RETURN_TO_SUPPLY -> options.filter { isJunk(game, player, it.def) }.sortedByDescending { returnPriority(it.def) }
 			Purpose.TRASH_FOR_OPPONENT -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
-			// Spy: they lose a card worth drawing; junk stays on top for them to draw.
+			// Spy: they lose a card worth drawing; junk stays on top for them to draw. Advisor: the best one.
 			Purpose.DISCARD_FOR_OPPONENT -> options.filterNot { game.isType(it, CardType.VICTORY) || it.def == Curse || it.def == Copper }
+				.sortedByDescending { game.costOf(it.def) }
 			Purpose.TAKE_INTO_HAND -> options // Counting House: every Copper
 			Purpose.REACT -> listOfNotNull(
 				options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
@@ -128,6 +132,11 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		// Investment: cash it in for VP once that's worth losing a Treasure for, or near the end.
 		if (Investment.Choice.VP in values) {
 			return values.indexOf(if (cashesInInvestment(game, player)) Investment.Choice.VP else Investment.Choice.COINS)
+		}
+		// Jester: take a copy it would buy itself; otherwise the other player gets it, which helps them less.
+		if (Jester.Choice.YOU_GAIN in values && subject != null) {
+			val wantsIt = gainPriority(game, player, subject.def) > 0
+			return values.indexOf(if (wantsIt) Jester.Choice.YOU_GAIN else Jester.Choice.THEY_GAIN)
 		}
 		// Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
 		// know what the others want.
@@ -200,6 +209,13 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				game.cardsOf(about).filterNot { it in seen }.groupingBy { it.def }.eachCount().maxByOrNull { it.value }?.key
 			}
 			NameFor.BLOCK_GAIN -> choice.suggestions.maxByOrNull { gainPriority(game, about, it) }
+			// Journeyman: what it would least like to draw, of what's still in its deck: the junk it has most of.
+			NameFor.SKIP -> {
+				val seen = (about.hand + about.inPlay + about.discard).toSet()
+				game.cardsOf(about).filterNot { it in seen }
+					.filter { isJunk(game, about, it.def) || it.def == Copper || isOnlyVictory(game, it.def) }
+					.groupingBy { it.def }.eachCount().maxByOrNull { it.value }?.key ?: Copper
+			}
 			NameFor.BLOCK_BUY -> {
 				val budget = (game.currentTurn?.coins ?: 0) + about.hand.size
 				choice.suggestions.filter { game.costOf(it) <= budget }.maxByOrNull { gainPriority(game, about, it) }
@@ -221,8 +237,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		if (chosen.size < choice.min) {
 			if (choice.optional) return emptyList()
 			val rest = choice.options.filterNot { it in chosen }
-			val fill = if (choice.purpose == Purpose.GAIN || choice.purpose == Purpose.BUY) {
-				rest.sortedByDescending { game.costOf(it.def) } // must gain something: take the best
+			val fill = if (choice.purpose in TAKES_THE_BEST) {
+				rest.sortedByDescending { game.costOf(it.def) } // must gain something (or take it from another player): the best
 			} else {
 				rest.sortedBy { game.costOf(it.def) } // must give something up: give up the least
 			}
@@ -268,13 +284,13 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 *    what they find can then be played too.
 	 *  - Then Silver, then the rest of the plain money (Copper and Gold, in hand order): under
 	 *    Corsair the first Silver or Gold played is trashed, and a Silver is the cheaper loss.
-	 *  - Treasures that count what was played before them (Bank; later Fortune) last.
+	 *  - Treasures that count what was played before them (Bank, Horn of Plenty; later Fortune) last.
 	 * A heuristic for now: see "Revisit: playing around Corsair" in IDEAS.md.
 	 */
 	private fun treasureOrder(card: CardDef): Int = when (card) {
 		Silver -> 1
 		Copper, Gold -> 2
-		Bank -> 4
+		Bank, HornOfPlenty -> 4
 		else -> 0
 	}
 
@@ -300,7 +316,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	/** Investment's VP are worth losing it for at 3 or more, or 1 or more near the end. */
 	private fun cashesInInvestment(game: Game, player: PlayerState): Boolean {
-		val vp = player.hand.filter { game.isType(it, CardType.TREASURE) }.distinctBy { it.def.name }.size
+		val vp = player.hand.filter { game.isType(it, CardType.TREASURE) }.differentlyNamedCount()
 		return vp >= 3 || vp >= 1 && nearEnd(game, 3)
 	}
 
@@ -437,6 +453,10 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		else -> 1
 	}
 
+	/** A Victory card that does nothing when it's drawn (Estate, Duchy; not Mill or Nobles). */
+	private fun isOnlyVictory(game: Game, card: CardDef): Boolean =
+		game.isType(card, CardType.VICTORY) && !game.isType(card, CardType.ACTION) && !game.isType(card, CardType.TREASURE)
+
 	/** Cards the bot is happy to trash when it has the choice. */
 	private fun isJunk(game: Game, player: PlayerState, card: CardDef): Boolean = when (card) {
 		Curse -> true
@@ -455,6 +475,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		}
 
 	private companion object {
+		/** Choices where, made to choose more than it likes, the bot takes the most expensive card rather than the cheapest. */
+		val TAKES_THE_BEST = setOf(Purpose.GAIN, Purpose.BUY, Purpose.DISCARD_FOR_OPPONENT, Purpose.TRASH_FOR_OPPONENT)
+
 		/** Actions that must trash a card from the hand, if there's one. */
 		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute)
 

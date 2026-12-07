@@ -198,6 +198,9 @@ enum class NameFor {
 
 	/** The player it's about can't buy it this turn (Contraband): name what they'd most like to buy. */
 	BLOCK_BUY,
+
+	/** Cards with this name are skipped (Journeyman): name the card you'd least like to draw. */
+	SKIP,
 }
 
 /**

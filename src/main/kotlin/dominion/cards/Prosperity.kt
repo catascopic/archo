@@ -27,6 +27,7 @@ import dominion.game.SupplyPile
 import dominion.game.ThenGain
 import dominion.game.Tracked
 import dominion.game.TreasureCard
+import dominion.game.differentlyNamedCount
 import dominion.game.exactly
 import dominion.game.named
 import dominion.game.upTo
@@ -392,7 +393,7 @@ object Investment : CardDef("Investment", 4), Treasure {
 
 	/** The Treasures in [cards], counting each name once. */
 	private fun CardQueries.differentTreasuresIn(cards: Iterable<CardInstance>): Int =
-		cards.filter { it.isTreasure }.distinctBy { it.def.name }.size
+		cards.filter { it.isTreasure }.differentlyNamedCount()
 
 	enum class Choice(override val label: String) : Labeled {
 		COINS("+\$1"),

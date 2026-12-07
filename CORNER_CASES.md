@@ -424,6 +424,41 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Bots can drive a possessed turn** (whole games, `PossessionTest`), though they play it as if
   for the possessed player (see Expected).
 
+### Cornucopia & Guilds
+*Rules: each card's Card Reference entry; Copy of a card / Differently named cards; Play a card
+at the start of your turn; Not optional "if you do".* (`CornucopiaGuildsTest`)
+
+- **Differently named means by name**: copies are cards with the same name, so "Knight" and
+  "Castle" (later) will be types, not names. `oneOfEachName`, `differentlyNamedCount`.
+- **Menagerie with an empty hand draws 3**: no two cards in it share a name.
+- **Shop checks what's in play as you choose**, Shop included, so it never plays another Shop.
+  Its play uses no Action.
+- **Advisor's left-hand player picks even from fewer than 3** revealed cards; with one, it's
+  discarded and nothing goes into the hand. *Get from deck, then discard.*
+- **Farmhands sets aside on anyone's turn**, from the hand, possibly itself (gained to the hand
+  by Artisan), and the card is played at the start of its owner's next turn, using no Action. A
+  Treasure played then makes its $. Two set-aside cards are played in the order their owner
+  chooses; two copies of one card need no choice. It's face up: the log names it to everyone.
+- **A Duration played at the start of a turn** (by Farmhands) does its next-turn part on the turn
+  after, not in the turn it's played in, though that turn is still starting. The same goes for
+  any "at the start of your next turn" ability. *Play a card at the start of your turn.*
+- **Remake trashes and gains one card at a time**: the first gain's when-gain abilities (Farmhands
+  setting a card aside) come before the second card is chosen. Nothing costing exactly $1 more
+  means no gain. *Triggered ability.*
+- **Horn of Plenty counts the cards in play as it's played**, itself included, and makes no $.
+  It's trashed if the card it gained is a Victory card, even if Watchtower then moved that card;
+  if nothing was gained (none affordable, or Possession), it stays. Played twice (Tiara), the
+  second play doesn't count it once it's trashed. *Horn of Plenty 5–6.*
+- **Hunting Party reveals the hand after drawing**, then digs for a card not named like any in
+  it. Finding none, it discards everything it revealed.
+- **Jester**: a Victory card gives the victim a Curse; anything else, Jester's player chooses who
+  gains a copy, Potion cards included. With no copy in the Supply (an empty pile, or a card
+  that has none), nobody gains one and nothing is asked.
+- **Journeyman** digs for 3 cards not of the named name and discards the rest; it isn't drawing.
+- **Soothsayer's "if they did"**: a victim draws only if they gained a Curse. One that Watchtower
+  trashes was gained; none left means none gained. The others gain Curses even with no Gold left.
+- **Fairgrounds** gives 2 VP per 5 differently named cards, rounded down, itself included.
+
 ## Expected
 
 Not handled yet. Each will need care when the cards that cause it arrive.
@@ -448,8 +483,8 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   when-discard abilities (Alchemist, Herbalist). Today they go in the order they're in play,
   without asking; ask only when a card's ability could care, or every turn gets a question.
   *Clean-up phase.*
-- **Monastery, Remake and Sewers trash one card at a time**, not at once, so they'll use `trash`
-  for each card, not `trashAll`. *Triggered ability.*
+- **Monastery and Sewers trash one card at a time**, not at once, so they'll use `trash` for
+  each card, not `trashAll`, as Remake does. *Triggered ability.*
 - **"Instead" gains replace the gain; exchanges come after it** (the "Blue Dog" question).
   First-edition Trader and Possession are *when-would-gain*: the original card is never gained,
   so Ironworks, Replace and "if you do" get nothing, not even for the substitute. (Possession's

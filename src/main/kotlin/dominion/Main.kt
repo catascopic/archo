@@ -38,16 +38,17 @@ Usage:
   dominion --colonies               play with Platinum and Colony (--no-colonies: without)
 
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
-Random cards come from Base Set, Intrigue, Seaside, Prosperity and Alchemy. The 1st-edition cards (Base
-set's six, Coppersmith, Great Hall, Saboteur, Scout, Secret Chamber, Tribute, Seaside's eight,
-Prosperity's nine) are only used if you name them. Preview cards (Distant Lands, Snowy Village,
-Border Village, Band of Misfits, Tunnel) are used if you name them, or at random with --preview.
+Random cards come from Base Set, Intrigue, Seaside, Prosperity, Alchemy and Cornucopia & Guilds (the
+cards we have so far). The 1st-edition cards (Base set's six, Coppersmith, Great Hall, Saboteur, Scout,
+Secret Chamber, Tribute, Seaside's eight, Prosperity's nine) are only used if you name them. Preview
+cards (Distant Lands, Snowy Village, Border Village, Band of Misfits, Tunnel) are used if you name them,
+or at random with --preview.
 
 Whether to play with Platinum and Colony is random, more likely the more Prosperity cards are in
 the kingdom (never with none), unless --colonies or --no-colonies says.
 
---expansions (or -x) takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy and Preview, and random
-cards come only from the ones named. Without it, they come from all but Preview.
+--expansions (or -x) takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds
+and Preview, and random cards come only from the ones named. Without it, they come from all but Preview.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
       balanced buys money and a mix of Actions, with villages to play them."""
@@ -128,7 +129,7 @@ private fun parseArgs(args: Array<String>): Options {
 			"--expansions", "-x" -> {
 				val before = expansionWords.size
 				while (i + 1 < args.size && !args[i + 1].startsWith("-")) expansionWords += args[++i]
-				if (expansionWords.size == before) throw IllegalArgumentException("--expansions needs names: BaseSet, Intrigue, Seaside, Prosperity or Preview.")
+				if (expansionWords.size == before) throw IllegalArgumentException("--expansions needs names: BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds or Preview.")
 			}
 			"--seed" -> seed = args.getOrNull(++i)?.toIntOrNull() ?: throw IllegalArgumentException("--seed needs a number.")
 			// Everything up to the next --option is card names: PowerShell splits `witch,moat` into two arguments.

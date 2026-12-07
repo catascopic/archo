@@ -308,6 +308,21 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		return true
 	}
 
+	/**
+	 * Sets [card] aside face up, to be played at the start of this player's next turn (Farmhands,
+	 * when gained): then it's played as [playNow] plays a card, using no Action, in the Action
+	 * phase's place, so a Treasure can be played there too. It's an ability no play set up, so
+	 * nothing ties it to the card that set this up. Returns false, and sets nothing up, if [card]
+	 * couldn't be moved.
+	 */
+	fun playAtStartOfNextTurn(card: CardInstance): Boolean {
+		val zone = newFaceUpZone("set aside to play next turn")
+		if (!game.move(card, zone, reason = MoveReason.SET_ASIDE)) return false
+		val setUpIn = game.currentTurnNumber ?: 0
+		game.abilities.add(Ability(player, game.track(card), Lifetime.Unlimited, PlayAtStartOfTurn, setUpIn))
+		return true
+	}
+
 	/** A fresh zone for cards an effect sets aside (Library). */
 	fun newSetAsideZone(name: String = "set aside"): Zone = Zone(name, player.id)
 

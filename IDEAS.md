@@ -270,7 +270,10 @@ Still needed:
   doing anything else. Sailor does both; "the next time" Durations (Cage, Search) will end
   theirs too.
 
-  Still to come: abilities that aren't set up by a play. A card whose ability triggers while it's
+  Abilities that aren't set up by a play: the first is Farmhands' (`PlayerScope.playAtStartOfNextTurn`,
+  from a when-gain ability). Its source is the set-aside card it will play, not the Farmhands, so
+  that's what the player sees when ordering it, and two set-aside copies of one card need no
+  choice. Still to come: a card whose ability triggers while it's
   somewhere (Royal Seal while in play) is a `Trigger` on the card, but one that *changes*
   something while it's somewhere (first-edition Highway: "while this is in play, cards cost $1
   less") has nowhere to go yet: `Game.modifiers` only reads the registry. Projects, Landmarks,
@@ -477,3 +480,41 @@ only with junk in hand. Herbalist asks with `Purpose.TOP_DECK`, so the bot keeps
 drawing. Balanced avoids Possession: see "A bot possessing someone" in CORNER_CASES.md.
 Ideas: value Familiar above Golem (it's the stronger card); a second Potion in an Alchemy-heavy
 kingdom; Vineyard and Philosopher's Stone, which no bot buys.
+
+## Cornucopia & Guilds
+
+The 2024 second edition, which combined the two sets, in cards/CornucopiaGuilds.kt; the cards it
+removed will go in a "1st edition only" section, as for the other sets. It's being done in
+rounds, by what each part needs from the engine:
+
+1. **Cards that needed little (done):** Hamlet, Menagerie, Shop, Advisor, Farmhands, Remake,
+   Carnival, Horn of Plenty, Hunting Party, Jester, Journeyman, Soothsayer and Fairgrounds. New:
+   - `oneOfEachName` and `differentlyNamedCount` (game/CardInstance.kt) for "differently named
+     cards" (Investment uses them too); "a copy of a card in play" is `card !in inPlay`.
+   - `ActionCard or TreasureCard`, a `CardSpec` of either type, "an Action or Treasure".
+   - `playAtStartOfNextTurn` (Farmhands; see "Trigger windows" above), with a fix it showed up:
+     an "at the start of your next turn" ability set up while a turn is starting waited for that
+     same start (`Ability.isOwnersNextTurnStarting`). Nothing could play a Duration at the start
+     of a turn before.
+   - `NameFor.SKIP` (Journeyman): the bot names the junk it has most of still in its deck.
+   - The log shows a card set aside face up to everyone.
+   Bots: Horn of Plenty is played last among Treasures, like Bank; Jester's copy goes to the bot
+   if it would buy one, else to the other player; picking another player's card to discard
+   (Advisor) takes the most expensive. Neither bot buys Fairgrounds (no kingdom Victory card
+   that isn't an Action is bought), and none of these cards has a buy rule of its own yet.
+   Herald waits for overpaying (round 3), so that it's whole when it comes.
+2. **Coffers:** Candlestick Maker, Baker (its setup gives everyone +1 Coffers), Plaza, Merchant
+   Guild, Butcher, Footpad (its "in games using this" is a `GameRule.Responds` on gains in an
+   Action phase). Coffers are a mechanic the rules talk about in general, so a field on
+   `PlayerState` like VP tokens. Open question: the rules let you spend them at any time in
+   your turn, even while resolving an ability (Butcher spends them for its gain; Huge Turnip
+   counts them). Offering that at every decision is faithful but noisy; offering it at the start
+   of the Buy phase and where a card asks (Butcher) is simpler.
+3. **Overpaying:** Stonemason, Herald, Farrier, Infirmary; the 1st edition's Doctor and
+   Masterpiece. In current versions you choose how much to overpay while paying, and the
+   overpay ability is a when-gain ability that knows the amount, so `CardBought`/`CardGained`
+   would carry it. Costs ignore the "+".
+4. **Piles outside the Supply:** Joust and its six Rewards (Coronet, Courser, Demesne, Housecarl,
+   Huge Turnip, Renown), Young Witch's Bane pile (an extra kingdom pile, chosen at setup),
+   Ferryman's pile (an unused one, outside the Supply); the 1st edition's Tournament and Prizes.
+5. **The rest of the 1st edition:** Horse Traders, Fortune Teller, Farming Village, Harvest, Taxman.

@@ -17,6 +17,17 @@ class CardInstance internal constructor(
 }
 
 /**
+ * One card of each name among these, the first of each: "one of each differently named card"
+ * (Carnival). Copies of a card are cards with the same name (Rules § "Copy of a card /
+ * Differently named cards"), so this goes by name, which later split piles (Knights) will need:
+ * there "Knight" is a type, and each Knight has its own name.
+ */
+fun Iterable<CardInstance>.oneOfEachName(): List<CardInstance> = distinctBy { it.def.name }
+
+/** How many differently named cards are among these (Menagerie, Horn of Plenty, Fairgrounds). */
+fun Iterable<CardInstance>.differentlyNamedCount(): Int = oneOfEachName().size
+
+/**
  * One continuous stay of a card in a zone. [Game] creates a new `Position` whenever a card stops
  * being trackable where it is: when it moves, when it's covered on top of a deck, or when its
  * deck is shuffled. So comparing positions by identity answers "is this still where I left it?".

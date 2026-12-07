@@ -71,6 +71,21 @@ class CardSpecTest {
 	}
 
 	@Test
+	fun `types joined with or allow either, and name each`() {
+		val spec = ActionCard or TreasureCard
+		assertTrue(spec.allows(Smithy, Copper, GreatHall))
+		assertFalse(spec.matches(game, Estate))
+		assertEquals("an Action or Treasure", spec.one())
+		assertEquals("Action or Treasure cards", spec.noun(plural = true))
+		assertEquals("a Treasure or Victory card", (TreasureCard or VictoryCard).one())
+		assertEquals("Treasure or Victory cards", (TreasureCard or VictoryCard).noun(plural = true))
+		assertEquals(
+			"You may set aside an Action or Treasure from your hand to play at the start of your next turn",
+			choicePrompt(Purpose.SET_ASIDE, spec, 0, 1, source = FROM_HAND, suffix = "to play at the start of your next turn"),
+		)
+	}
+
+	@Test
 	fun `plurals`() {
 		assertEquals("Treasures", TreasureCard.noun(plural = true))
 		assertEquals("Action cards", ActionCard.noun(plural = true))
