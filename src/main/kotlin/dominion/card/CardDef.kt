@@ -144,17 +144,15 @@ sealed interface GameRule {
 	}
 
 	/**
-	 * "Setup: choose an unused Kingdom card pile costing $2 or $3" ([costs], no Potion). With
-	 * [inSupply] it's added to the Supply (Young Witch's Bane); without, it's put outside it,
-	 * where only a card that says so gains from it (Ferryman). The game is told which card was
-	 * chosen when it's created ([dominion.game.Game]'s `extraPiles`, chosen at random by
-	 * [dominion.cli.chooseExtraPiles]); cards ask `game.cardChosenFor(rule)`. That card is in
-	 * the game, so its own setup happens too (Rules § I, "Special setup", Cornucopia).
+	 * "Setup: choose an unused Kingdom card pile costing $2 or $3": [allows] says which cards
+	 * can be chosen, by what's printed on them (Young Witch's Bane: costing $2 or $3; later
+	 * Approaching Army's: an Attack). With [inSupply] the pile is added to the Supply (the Bane);
+	 * without, it's put outside it, where only a card that says so gains from it (Ferryman). The
+	 * game is told which card was chosen when it's created ([dominion.game.Game]'s `extraPiles`,
+	 * chosen at random by [dominion.cli.chooseExtraPiles]); cards ask `game.cardChosenFor(rule)`.
+	 * That card is in the game, so its own setup happens too (Rules § I, "Special setup").
 	 */
-	class ExtraKingdomPile(val name: String, val costs: Set<Int>, val inSupply: Boolean) : GameRule {
-		/** Whether [card] can be chosen, cost aside from being unused. */
-		fun allows(card: CardDef): Boolean = card.printedCost in costs && !card.potion
-
+	class ExtraKingdomPile(val name: String, val inSupply: Boolean, val allows: (CardDef) -> Boolean) : GameRule {
 		override fun toString() = name
 	}
 }

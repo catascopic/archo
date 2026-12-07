@@ -553,6 +553,10 @@ rounds, by what each part needs from the engine:
      Ferryman's pile being Young Witch) and hands them to `Game` (`extraPiles`), as it does with
      Colonies; tests name them. The game insists on one for each, and checks them. The chosen
      cards' own rules apply too.
+     Which cards can be chosen is a filter on the printed card, not just costs, since others
+     choose by type: Approaching Army adds an Attack pile to the Supply. Way of the Mouse and
+     Riverboat choose the same way but set aside a single copy instead of a pile; when they
+     come, that's a third place the chosen card can go (and maybe a better name for the rule).
    - `CardType.REWARD` and `PRIZE`; `NON_KINGDOM_CARDS` (for naming cards, and summaries).
    - The console's `supply` lists the piles outside the Supply and marks the Bane; `cards` shows
      their cards; the setup line names the extra piles.
