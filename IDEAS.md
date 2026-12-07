@@ -45,7 +45,7 @@ questions that start with "Trash".
 3. **Per-card overrides in the bot** for choices outcomes can't capture: Secret Passage's depth, which card Courtier reveals. Strong Dominion simulators are mostly
    per-card rules like these.
 
-**Started:** card choices can carry `ThenGain` (game/Decider.kt), saying what a trashed card turns
+**Started:** card choices can carry `GainLimit` (game/Decider.kt), saying what a trashed card turns
 into (Remodel +2, Upgrade exactly +1, Mine +3 Treasure). The bot values each trade by buy
 priority: the best gain minus what the card is worth keeping. Against Big Money in kingdoms with
 Remodel, Replace and Upgrade, HeuristicBot went from 44 to 68 wins out of 200. Known weakness:
@@ -58,7 +58,7 @@ upTo(4)`, `named(Copper)`, `.where("words") { test }` for the rest), and both te
 describes it. `choicePrompt` words a whole prompt from the `Purpose` (the verb, and "onto your
 deck"), the numbers ("up to 4", "any number of", "You may"), the spec, the zone ("from your
 hand"), and a card's own `suffix` ("twice", "for +$3"). `PlayerScope.chooseCard(s)`, `gainCard`,
-`trashFromHand` and `putOnDeckFromHand` take a spec. `ThenGain` holds a spec for what it gains
+`trashFromHand` and `putOnDeckFromHand` take a spec. `GainLimit` holds a spec for what it gains
 (`gains`, or `gainsFor` when that depends on the card given up, as Locusts' will), so the gain's
 prompt and filter come from one value too, and a bot can see what it allows.
 Every set is converted where it fits. A choice can also name where the cards are when the zone
@@ -149,6 +149,49 @@ single root with no back-references (tests check this), so copying it is feasibl
 abilities hold card code as lambdas, which can't be copied field by field. They use only their
 receivers and plain values, so a copy can share them, as long as the cards, players and handles
 they hold are mapped to the copy's. Only worth it for a strong bot.
+
+## The log: what each player sees (planned)
+
+The goal: one log, written for each viewer, with exactly what they could see at the table.
+"You draw Silver, Gold", but "Bob draws 2 cards". `EventFormatter` already writes for one viewer,
+but case by case: draws are left out, a few moves have hand-written redaction (Pearl Diver,
+face-down mats, passing, setting aside), two memory variables remember what was just seen
+(`justGained`, `lookedAtFromBottom`), and "revealed" and "looking at" zones are told apart by name.
+
+**What's open information** (Rules § "Open information"). Everyone: the trash, the play area,
+cards set aside face up (mats too), pile sizes, how many cards are set aside face down, hand
+sizes, and only the top card of each discard pile. Only you: your hand, your face-down cards,
+how many cards are in your deck. Nobody: the cards in a deck.
+
+**The rule, from the Java version's `Access`.** Each zone says who sees the cards in it:
+everyone, its owner, or nobody. A viewer sees which card moved if they can see it at either end;
+otherwise the line still says what happened, with "a card" for the name. That covers most cases
+on its own: a gain onto a deck (the Supply is public), Artisan putting a card from the hand on
+the deck (owner only), Treasury from play (public), Haven back to the hand (owner only), and
+Masquerade (the giver and the receiver, nobody else). `describeMove` becomes a phrase for what
+happened plus the card's name or "a card".
+
+**Cases the rule doesn't cover on its own:**
+1. *The discard pile* shows only its top card. Discarding one card is public; discarding several
+   at once shows only how many (Rules § "Discarding cards"), so Cellar is "Bob discards 3
+   cards". Chancellor's deck going into it shows nothing. A card taken off the top was visible
+   (Watchtower moving a card just gained): a `fromTop` on `Moved`, like `fromBottom`, would say so
+   and replace `justGained`.
+2. *Batches.* A draw of 5 is five `Moved` events: group adjacent moves with the same player,
+   reason and zones into one line. A shuffle in the middle splits the run, which is right.
+3. *Public position, private card* (Pearl Diver): the line says top or bottom from `fromBottom`
+   and `placement`, and the rule decides the name.
+4. *Possession.* The possessing player sees whatever the possessed one does, the hand drawn in
+   that turn's Clean-up included (Possession's entry). The formatter has to know the controller
+   at the time of each event, not when it prints: follow `TurnStarted.controlledBy` the way it
+   follows `turnPlayer`.
+
+**What it takes.** In the engine, a visibility on `Zone` (the real need is set-aside zones:
+`revealFromDeck`'s are public, `lookAtFromDeck`'s owner only, in place of comparing names; hands,
+decks and discard piles are fixed per kind) and `fromTop` on `Moved`. The zone subclasses can
+stay for now. The rest is `EventFormatter`, with a test per case above. It's display only: bots
+read the game state directly, and if they should ever play fair, the same "who sees this zone"
+answer is what to limit them by.
 
 ## Rules corner cases
 
@@ -413,7 +456,7 @@ they did before):
   Mountebank and Goons out). Its tiers are 100 apart, so the whitelist has a band of its own
   (2001 to 2999) however long it grows, and `onlyOne` lists the cards it buys a single copy of
   (Chapel, Mine, Courtier, Clerk).
-- Anvil's discard carries a `ThenGain` like a remodeler's trash, with a `fixedLimit` of $4 since
+- Anvil's discard carries a `GainLimit` like a remodeler's trash, with a `fixedLimit` of $4 since
   its limit doesn't depend on the card discarded. The bot discards a Treasure making at most $1
   (a Copper) when the gain is worth having.
 - Coppers stay in hand when the rest of the Treasures can buy a Grand Market the bot wants more
@@ -435,7 +478,7 @@ Possession, and Potion in Basic.kt.
 types, so it's given by name). `Game.costOf` stays the $ part, which cost changes work on, and
 `Game.potionsIn` gives the Potion part, which nothing changes. A `Cost` qualifier has both parts
 and `CostRelation.allows` compares them part by part, so every "costing up to $5" in the cards
-already excluded Potion cards without being touched. `ThenGain.specFor` keeps the given-up
+already excluded Potion cards without being touched. `GainLimit.specFor` keeps the given-up
 card's Potion in the limit, unless the limit is fixed. `costText` writes "$4P" for prompts, the
 Supply and the log. The turn keeps `potions` beside `coins`; a played Potion adds one
 (`Play.producePotion`) and buying spends them.

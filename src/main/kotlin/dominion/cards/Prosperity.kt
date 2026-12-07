@@ -24,7 +24,7 @@ import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
 import dominion.game.SupplyPile
-import dominion.game.ThenGain
+import dominion.game.GainLimit
 import dominion.game.Tracked
 import dominion.game.TreasureCard
 import dominion.game.differentlyNamedCount
@@ -218,7 +218,7 @@ object Anvil : CardDef("Anvil", 3), Treasure {
 	override val coinValue = 1
 
 	/** The gain, told to the player choosing the discard too, so a bot can weigh it. */
-	private val upToFour = ThenGain(fixedLimit = 4)
+	private val upToFour = GainLimit(fixedLimit = 4)
 
 	override suspend fun Play.effect() {
 		produceCoins()
@@ -321,7 +321,7 @@ object Vault : CardDef("Vault", 5), Action {
 /** Trash a card from your hand, and gain a card costing up to $3 more than it. */
 object Expand : CardDef("Expand", 7), Action {
 	override suspend fun Play.effect() {
-		val upgrade = ThenGain(+3)
+		val upgrade = GainLimit(+3)
 		val trashed = trashFromHand(thenGain = upgrade) ?: return
 		gainCardFor(trashed, upgrade)
 	}

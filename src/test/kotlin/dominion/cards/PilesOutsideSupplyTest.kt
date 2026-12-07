@@ -67,16 +67,16 @@ class PilesOutsideSupplyTest {
 	@Test
 	fun `Ferryman's pile is outside the Supply, and a card chosen for it brings its own setup`() {
 		// Young Witch as Ferryman's pile is in the game, so there's a Bane too.
-		val game = scriptedGame(kingdom = listOf(Ferryman), extraPiles = mapOf(Ferryman.Pile to YoungWitch, YoungWitch.Bane to Moat))
+		val game = scriptedGame(kingdom = listOf(Ferryman), extraPiles = mapOf(Ferryman.FerrymanPile to YoungWitch, YoungWitch.Bane to Moat))
 		assertNull(game.supply.pileFor(YoungWitch))
-		assertEquals(10, game.pile(Ferryman.Pile)!!.count { it.def == YoungWitch })
+		assertEquals(10, game.pile(Ferryman.FerrymanPile)!!.count { it.def == YoungWitch })
 		assertNotNull(game.supply.pileFor(Moat))
 	}
 
 	@Test
 	fun `setup chooses each extra pile from unused cards of the right cost, the ones those cards ask for too`() {
 		val chosen = chooseExtraPiles(listOf(Ferryman), pool = listOf(Ferryman, YoungWitch, Moat, Witch), Random(0))
-		assertEquals(mapOf(Ferryman.Pile to YoungWitch, YoungWitch.Bane to Moat), chosen)
+		assertEquals(mapOf(Ferryman.FerrymanPile to YoungWitch, YoungWitch.Bane to Moat), chosen)
 	}
 
 	@Test
@@ -274,7 +274,7 @@ class YoungWitchTest : CardTest(players = 3, kingdom = listOf(YoungWitch), extra
  *
  * Rules: Ferryman's Card Reference entry.
  */
-class FerrymanTest : CardTest(players = 2, kingdom = listOf(Ferryman), extraPiles = mapOf(Ferryman.Pile to Village)) {
+class FerrymanTest : CardTest(players = 2, kingdom = listOf(Ferryman), extraPiles = mapOf(Ferryman.FerrymanPile to Village)) {
 	@Test
 	fun `Ferryman gives +2 Cards and +1 Action, then discards a card`() {
 		game.put(alice.deck, Copper, Copper)
@@ -291,12 +291,12 @@ class FerrymanTest : CardTest(players = 2, kingdom = listOf(Ferryman), extraPile
 		assertNull(game.supply.pileFor(Village))
 		alice.gains(Ferryman)
 		assertEquals(listOf<CardDef>(Ferryman, Village), alice.discard.defs())
-		assertEquals(9, game.pile(Ferryman.Pile)!!.size)
+		assertEquals(9, game.pile(Ferryman.FerrymanPile)!!.size)
 	}
 
 	@Test
 	fun `with the pile empty, gaining a Ferryman gains nothing more`() = runBlocking {
-		repeat(10) { PlayerScope(game, bob).gainFrom(game.pile(Ferryman.Pile)!!) }
+		repeat(10) { PlayerScope(game, bob).gainFrom(game.pile(Ferryman.FerrymanPile)!!) }
 		alice.gains(Ferryman)
 		assertEquals(listOf<CardDef>(Ferryman), alice.discard.defs())
 	}

@@ -12,7 +12,6 @@ import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.CardInstance
 import dominion.game.CardSpec
-import dominion.game.CostRelation
 import dominion.game.Labeled
 import dominion.game.NameFor
 import dominion.game.Occurrence
@@ -23,7 +22,7 @@ import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
 import dominion.game.ScoringScope
-import dominion.game.ThenGain
+import dominion.game.GainLimit
 import dominion.game.Tracked
 import dominion.game.TreasureCard
 import dominion.game.costText
@@ -85,7 +84,7 @@ object Hamlet : CardDef("Hamlet", 2), Action {
  */
 object Stonemason : CardDef("Stonemason", 2), Action, Overpay {
 	override suspend fun Play.effect() {
-		val cheaper = ThenGain(0, CostRelation.LESS)
+		val cheaper = GainLimit.cheaper()
 		val trashed = trashFromHand(thenGain = cheaper) ?: return
 		repeat(2) { gainCardFor(trashed, cheaper) }
 	}
@@ -213,7 +212,7 @@ object Plaza : CardDef("Plaza", 4), Action {
  */
 object Remake : CardDef("Remake", 4), Action {
 	override suspend fun Play.effect() {
-		val upgrade = ThenGain(+1, CostRelation.EXACTLY)
+		val upgrade = GainLimit(+1, exact = true)
 		// `repeat(2) { … }` runs the block twice; `return@repeat` ends only this time through,
 		// as `continue` would in a loop: with nothing to trash, there's nothing to gain.
 		repeat(2) {
@@ -242,12 +241,12 @@ object YoungWitch : CardDef("Young Witch", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		discardFromHand(2)
-		val bane = game.cardChosenFor(Bane)
+		// Game's setup requires a Bane in every game with Young Witch, so there's always one.
+		val bane = checkNotNull(game.cardChosenFor(Bane)) { "A game with Young Witch has no Bane" }
 		attack {
 			val revealed = reveal(
-				named(bane), from = hand, optional = true, 
+				named(bane), from = hand, optional = true,
 				suffix = "(the Bane), or gain a Curse")
-			// removed `if (bane != null)`?
 			if (revealed == null) gain(Curse)
 		}
 	}
@@ -262,7 +261,7 @@ object Baker : CardDef("Baker", 5), Action {
 	}
 
 	override val inGamesUsingThis = listOf(
-		GameRule.Setup { players.forEach { plusCoffers(1) } },
+		GameRule.Setup { players.forEach { PlayerScope(this, it).plusCoffers(1) } },
 	)
 }
 
@@ -275,11 +274,11 @@ object Baker : CardDef("Baker", 5), Action {
 object Butcher : CardDef("Butcher", 5), Action {
 	override suspend fun Play.effect() {
 		plusCoffers(2)
-		val trashed = trashFromHand(thenGain = ThenGain(+spendableCoffers), optional = true) ?: return
+		val trashed = trashFromHand(thenGain = GainLimit(+spendableCoffers), optional = true) ?: return
 		val spent = spendAnyCoffers("Spend Coffers: gain a card costing up to \$1 more than ${trashed.def} per Coffers", subject = trashed) {
 			Spend(it, "Spend $it (gain a card costing up to ${costText(costOf(trashed.def) + it, potionsIn(trashed.def))})")
 		}
-		gainCardFor(trashed, ThenGain(+spent))
+		gainCardFor(trashed, GainLimit(+spent))
 	}
 
 	/** One answer to "how many Coffers?": the number, and its wording. */
@@ -313,7 +312,7 @@ object Ferryman : CardDef("Ferryman", 5), Action, WhenGainThis {
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-		val pile = game.pile(FerrymanPile) ?: return
+		val pile = checkNotNull(game.pile(FerrymanPile)) { "A game with Ferryman has no Ferryman pile" }
 		gainFrom(pile)
 	}
 }
@@ -421,7 +420,7 @@ object Joust : CardDef("Joust", 5), Action {
 		)?: return
 		val provinceAside = setAsideFaceUp(province, "set aside with Joust")
 		atStartOfCleanUp { discard(provinceAside) }
-		val rewards = game.pile(Rewards) ?: return
+		val rewards = checkNotNull(game.pile(Rewards)) { "A game with Joust has no Rewards" }
 		val reward = chooseCard(
 			ofType(CardType.REWARD), rewards.oneOfEachName(), Purpose.GAIN,
 			optional = false, suffix = "to your hand", source = null

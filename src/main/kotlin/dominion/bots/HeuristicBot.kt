@@ -60,7 +60,7 @@ import dominion.game.Overpayment
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.SupplyPile
-import dominion.game.ThenGain
+import dominion.game.GainLimit
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
 
@@ -216,7 +216,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		// that tie is the one spending fewest), or none if there's no such card.
 		if (values.all { it is Butcher.Spend } && subject != null) {
 			fun bestGain(coffers: Int): Int = game.supply.topCards
-				.filter { ThenGain(+coffers).allows(game, subject.def, it.def) }
+				.filter { GainLimit(+coffers).allows(game, subject.def, it.def) }
 				.maxOfOrNull { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
 			return values.indices.maxBy { bestGain((values[it] as Butcher.Spend).coffers) }
 		}
@@ -439,7 +439,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * if that makes at most $1 this turn and the gain is worth having. A bigger loss of $ now is
 	 * worth more than a card costing $4.
 	 */
-	private fun discardForGain(game: Game, player: PlayerState, choice: CardChoice, thenGain: ThenGain): List<CardInstance> {
+	private fun discardForGain(game: Game, player: PlayerState, choice: CardChoice, thenGain: GainLimit): List<CardInstance> {
 		val cheapest = choice.options.minByOrNull { game.baseCoinValueOf(it.def) ?: 0 } ?: return emptyList()
 		if ((game.baseCoinValueOf(cheapest.def) ?: 0) > 1) return emptyList()
 		val gain = game.supply.topCards
@@ -514,7 +514,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * For a trash that turns into a gain (Remodel, Upgrade, Mine): the card whose trade is best,
 	 * if any trade helps. When the choice is compulsory, the least bad one, cheapest on a tie.
 	 */
-	private fun bestTrade(game: Game, player: PlayerState, choice: CardChoice, thenGain: ThenGain): List<CardInstance> {
+	private fun bestTrade(game: Game, player: PlayerState, choice: CardChoice, thenGain: GainLimit): List<CardInstance> {
 		val best = choice.options.maxWithOrNull(
 			compareBy<CardInstance> { tradeValue(game, player, it.def, thenGain) }.thenByDescending { game.costOf(it.def) },
 		) ?: return emptyList()
@@ -527,7 +527,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * [card] is worth keeping, both by [buyRules]. Junk is worth less than nothing to keep. So late
 	 * on, Remodel turns Gold (50) into a Province (100); early, an Estate into a Silver or an Action.
 	 */
-	private fun tradeValue(game: Game, player: PlayerState, card: CardDef, thenGain: ThenGain): Int {
+	private fun tradeValue(game: Game, player: PlayerState, card: CardDef, thenGain: GainLimit): Int {
 		val gain = game.supply.topCards
 			.filter { thenGain.allows(game, card, it.def) }
 			.maxOfOrNull { gainPriority(game, player, it.def) } ?: 0

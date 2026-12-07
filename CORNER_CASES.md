@@ -373,7 +373,10 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Cost changes touch only $** (Bridge), and **"+1 Card per $1"** (Apprentice) or "+$ equal to
   its cost" (Salvager) reads only $. Apprentice adds 2 Cards for a Potion, by its own text.
 - **A remodel keeps the Potion part**: trashing Golem, Remodel can gain up to $6P, and Saboteur's
-  "$2 less" is up to $2P. A fixed limit has none (Anvil). `ThenGain.specFor`.
+  "$2 less" is up to $2P. A fixed limit has none (Anvil). `GainLimit.specFor`.
+- **"A cheaper card" isn't "$1 less"** (Stonemason, Locusts): a lower cost is no part higher and
+  one lower, so trashing Golem ($4P) allows a $4 card, which "up to $3P" wouldn't.
+  `GainLimit.cheaper`.
 - **The same cost includes the Potion** (Swindler: Golem for Golem, never Familiar for Silver).
 - **The Potion pile** (16) is in the Supply only when a kingdom card has a Potion in its cost,
   after Platinum among the basic Treasures. Herbalist (2022) and Apprentice don't.

@@ -60,7 +60,7 @@ data class CardChoice(
 	 * trash a card, gain one costing up to $2 more). The purpose still says what happens to the
 	 * chosen card; this says what it turns into, so a bot can value the trade.
 	 */
-	val thenGain: ThenGain? = null,
+	val thenGain: GainLimit? = null,
 	/**
 	 * Whether choosing nothing is also allowed, although [min] is above 0: "you may discard 2
 	 * cards" is 0 or 2, which a range can't say (Mill). Only set when it matters, so it implies
@@ -130,10 +130,13 @@ enum class CostRelation {
 fun costText(coins: Int, potions: Int = 0): String = "\$$coins" + "P".repeat(potions)
 
 /**
- * The gain of a "remodel" card: trash a card, then gain one whose cost is the trashed card's
- * plus [costChange] (which can be negative), compared by [relation]. Remodel is `ThenGain(+2)`.
- * A few cards give up a card for a gain with a limit of its own instead, whatever the card given
- * up costs: Anvil discards a Treasure to gain a card costing up to $4, `ThenGain(fixedLimit = 4)`.
+ * The limit on the gain of a "remodel" card: trash a card, then gain one costing up to the
+ * trashed card's cost plus [costChange] (which can be negative), or with `exact = true` exactly
+ * that. Remodel is `GainLimit(+2)`, Upgrade `GainLimit(+1, exact = true)`. "A cheaper card"
+ * (Stonemason) is [cheaper]: not the same as $1 less, once a cost has a Potion (see
+ * [CostRelation]). A few cards give up a card for a gain with a limit of its own instead, whatever
+ * the card given up costs: Anvil discards a Treasure to gain a card costing up to $4,
+ * `GainLimit(fixedLimit = 4)`.
  *
  * The cost part is data, because the rules work it out the same way for every remodeler: the
  * change is to $, and a Potion in the given-up card's cost stays in the limit (trashing Golem,
@@ -142,13 +145,33 @@ fun costText(coins: Int, potions: Int = 0): String = "\$$coins" + "P".repeat(pot
  * `TreasureCard`. When that depends on the card given up (Locusts: a card sharing a type with
  * it), [gainsFor] makes the spec from it instead.
  */
-data class ThenGain(
-	val costChange: Int = 0,
-	val relation: CostRelation = CostRelation.UP_TO,
-	val gains: CardSpec = AnyCard,
-	val fixedLimit: Int? = null,
-	val gainsFor: ((given: CardDef) -> CardSpec)? = null,
+// The primary constructor is private, so card code never names a CostRelation: it uses the public
+// constructor below, or [cheaper]. `@ConsistentCopyVisibility` makes the data class's generated
+// `copy` private too, since `copy` would otherwise be a way round the private constructor.
+@ConsistentCopyVisibility
+data class GainLimit private constructor(
+	val costChange: Int,
+	internal val relation: CostRelation,
+	val gains: CardSpec,
+	val fixedLimit: Int?,
+	val gainsFor: ((given: CardDef) -> CardSpec)?,
 ) {
+	constructor(
+		costChange: Int = 0,
+		exact: Boolean = false,
+		gains: CardSpec = AnyCard,
+		fixedLimit: Int? = null,
+		gainsFor: ((given: CardDef) -> CardSpec)? = null,
+	) : this(costChange, if (exact) CostRelation.EXACTLY else CostRelation.UP_TO, gains, fixedLimit, gainsFor)
+
+	// A companion object's members are called on the class itself, `GainLimit.cheaper()`, like
+	// Java's static methods: here, a constructor with a name.
+	companion object {
+		/** A card costing less than the one given up (Stonemason; Locusts, with [gainsFor]). */
+		fun cheaper(gains: CardSpec = AnyCard, gainsFor: ((given: CardDef) -> CardSpec)? = null) =
+			GainLimit(0, CostRelation.LESS, gains, null, gainsFor)
+	}
+
 	/** The cost the gain is compared to, for giving up [given]. */
 	fun limitFor(given: CardDef, costOf: (CardDef) -> Int): Int = fixedLimit ?: (costOf(given) + costChange)
 

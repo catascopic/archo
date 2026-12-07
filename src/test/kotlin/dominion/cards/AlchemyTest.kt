@@ -6,6 +6,7 @@ import dominion.game.CostRelation
 import dominion.game.CostRelation.EXACTLY
 import dominion.game.CostRelation.LESS
 import dominion.game.CostRelation.UP_TO
+import dominion.game.GainLimit
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
@@ -54,6 +55,15 @@ class AlchemyTest : CardTest(
 		assertTrue(allows(LESS, 3, 1, 4, 1))
 		assertFalse(allows(LESS, 4, 1, 4, 1))
 		assertEquals("costing up to \$6P", upTo(6, potions = 1).description)
+	}
+
+	@Test
+	fun `a cheaper card isn't one costing $1 less, so trashing Golem allows a $4 card`() {
+		val cheaper = GainLimit.cheaper() // Stonemason's
+		assertTrue(cheaper.allows(game, Golem, Smithy), "\$4 is cheaper than \$4P")
+		assertTrue(cheaper.allows(game, Golem, Familiar), "and so is \$3P")
+		assertFalse(cheaper.allows(game, Golem, Golem))
+		assertFalse(GainLimit(-1).allows(game, Golem, Smithy), "\$1 less is up to \$3P, which \$4 isn't")
 	}
 
 	@Test

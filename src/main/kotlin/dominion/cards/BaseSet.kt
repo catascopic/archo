@@ -14,7 +14,7 @@ import dominion.game.Play
 import dominion.game.ScoringScope
 import dominion.game.PlayerScope
 import dominion.game.Purpose
-import dominion.game.ThenGain
+import dominion.game.GainLimit
 import dominion.game.TreasureCard
 import dominion.game.VictoryCard
 import dominion.game.named
@@ -157,7 +157,7 @@ object Militia : CardDef("Militia", 4, CardType.ATTACK), Action {
 
 object Mine : CardDef("Mine", 5), Action {
 	override suspend fun Play.effect() {
-		val upgrade = ThenGain(+3, gains = TreasureCard)
+		val upgrade = GainLimit(+3, gains = TreasureCard)
 		val treasure = trashFromHand(TreasureCard, upgrade, optional = true) ?: return
 		gainCardFor(treasure, upgrade, dest = hand)
 	}
@@ -192,7 +192,7 @@ object Poacher : CardDef("Poacher", 4), Action {
 
 object Remodel : CardDef("Remodel", 4), Action {
 	override suspend fun Play.effect() {
-		val upgrade = ThenGain(+2)
+		val upgrade = GainLimit(+2)
 		val trashed = trashFromHand(thenGain = upgrade) ?: return
 		gainCardFor(trashed, upgrade)
 	}

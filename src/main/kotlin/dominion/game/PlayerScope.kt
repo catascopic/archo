@@ -492,7 +492,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		max: Int = Int.MAX_VALUE,
 		optional: Boolean = false,
 		subject: CardInstance? = null,
-		thenGain: ThenGain? = null,
+		thenGain: GainLimit? = null,
 		filter: (CardInstance) -> Boolean = { true },
 	): List<CardInstance> = chooseCards({ prompt }, from, purpose, min, max, optional, subject, thenGain, filter)
 
@@ -508,7 +508,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		max: Int = Int.MAX_VALUE,
 		optional: Boolean = false,
 		subject: CardInstance? = null,
-		thenGain: ThenGain? = null,
+		thenGain: GainLimit? = null,
 		filter: (CardInstance) -> Boolean = { true },
 	): List<CardInstance> {
 		while (true) {
@@ -561,7 +561,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		purpose: Purpose,
 		optional: Boolean,
 		subject: CardInstance? = null,
-		thenGain: ThenGain? = null,
+		thenGain: GainLimit? = null,
 		filter: (CardInstance) -> Boolean = { true },
 	): CardInstance? =
 		chooseCards(prompt, from, purpose, min = if (optional) 0 else 1, max = 1, subject = subject, thenGain = thenGain, filter = filter)
@@ -584,7 +584,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		max: Int = ANY_NUMBER,
 		optional: Boolean = false,
 		subject: CardInstance? = null,
-		thenGain: ThenGain? = null,
+		thenGain: GainLimit? = null,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
 		verb: String? = null,
@@ -600,7 +600,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		purpose: Purpose,
 		optional: Boolean,
 		subject: CardInstance? = null,
-		thenGain: ThenGain? = null,
+		thenGain: GainLimit? = null,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
 		verb: String? = null,
@@ -667,7 +667,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * (Anvil's discard), as [thenGain] describes it: the same value the player was shown when
 	 * choosing the card, so the two can't differ.
 	 */
-	suspend fun gainCardFor(trashed: CardInstance, thenGain: ThenGain, dest: Destination = discardPile): Tracked? =
+	suspend fun gainCardFor(trashed: CardInstance, thenGain: GainLimit, dest: Destination = discardPile): Tracked? =
 		gainCard(thenGain.specFor(game, trashed.def), dest)
 
 	/** "to your hand" or "onto your deck" for a gain's prompt; nothing for the usual discard pile. */
@@ -691,7 +691,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		what: CardSpec,
 		from: Iterable<CardInstance>,
 		optional: Boolean = false,
-		thenGain: ThenGain? = null,
+		thenGain: GainLimit? = null,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
 	): CardInstance? =
@@ -703,7 +703,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		what: CardSpec,
 		from: Iterable<CardInstance>,
 		optional: Boolean = false,
-		thenGain: ThenGain? = null,
+		thenGain: GainLimit? = null,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
 	): CardInstance? =
@@ -739,7 +739,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	suspend fun trashFromHand(
 		what: CardSpec = AnyCard,
-		thenGain: ThenGain? = null,
+		thenGain: GainLimit? = null,
 		optional: Boolean = false,
 		suffix: String? = null,
 	): CardInstance? = trash(what, from = hand, optional, thenGain, suffix)

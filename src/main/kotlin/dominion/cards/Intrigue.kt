@@ -10,7 +10,6 @@ import dominion.game.ANY_NUMBER
 import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.CardInstance
-import dominion.game.CostRelation
 import dominion.game.Labeled
 import dominion.game.MoveReason
 import dominion.game.NameFor
@@ -18,7 +17,7 @@ import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.ScoringScope
-import dominion.game.ThenGain
+import dominion.game.GainLimit
 import dominion.game.exactly
 import dominion.game.named
 import dominion.game.upTo
@@ -250,7 +249,7 @@ object Pawn : CardDef("Pawn", 2), Action {
 
 object Replace : CardDef("Replace", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
-		val upgrade = ThenGain(+2)
+		val upgrade = GainLimit(+2)
 		val trashed = trashFromHand(thenGain = upgrade) ?: return
 		val gained = gainCardFor(trashed, upgrade) ?: return
 		val card = gained.card
@@ -341,7 +340,7 @@ object Upgrade : CardDef("Upgrade", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
-		val upgrade = ThenGain(+1, CostRelation.EXACTLY)
+		val upgrade = GainLimit(+1, exact = true)
 		val trashed = trashFromHand(thenGain = upgrade) ?: return
 		gainCardFor(trashed, upgrade)
 	}

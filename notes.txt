@@ -1,20 +1,5 @@
 PileOutsideSupply -> NonSupplyPile
 
-Ferryman's Pile -> FerrymanPile
-
-I'd like to rename ThenGain -> CostCompare
-I'd also like to get rid of CostRelation, and just have an optional exact field. For example:
-Remodel: CostCompare(+2)
-Stonemason: CostCompare(-1)
-Upgrade: CostCompare(+1, exact = true)
-
-
-Young Witch: can we remove `if (bane != null)`?
-
-
-Baker:
-GameRule.Setup { forEachPlayer { plusCoffers(1) } }
-
 
 for (card in revealed) putIntoHand(card)
 vs

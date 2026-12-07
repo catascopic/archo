@@ -10,11 +10,10 @@ import dominion.cards.Province
 import dominion.cards.Silver
 import dominion.game.AnyCard
 import dominion.game.CardChoice
-import dominion.game.CostRelation
 import dominion.game.Game
 import dominion.game.Purpose
 import dominion.game.Seat
-import dominion.game.ThenGain
+import dominion.game.GainLimit
 import dominion.game.TreasureCard
 import dominion.game.chosen
 import dominion.game.put
@@ -30,15 +29,15 @@ class HeuristicBotTradeTest {
 	private val bot = game.players[0]
 
 	/** What the bot trashes from a hand of [hand] for [thenGain]; [optional] like Mine, otherwise like Remodel. */
-	private fun trades(thenGain: ThenGain, vararg hand: CardDef, optional: Boolean = false): CardDef? = runBlocking {
+	private fun trades(thenGain: GainLimit, vararg hand: CardDef, optional: Boolean = false): CardDef? = runBlocking {
 		val options = game.put(bot.hand, *hand)
 		val choice = CardChoice("Trash a card", Purpose.TRASH, options, if (optional) 0 else 1, 1, thenGain = thenGain)
 		HeuristicBot().chooseCards(game, bot, choice).chosen().singleOrNull()?.def
 	}
 
-	private val remodel = ThenGain(+2)
-	private val upgrade = ThenGain(+1, CostRelation.EXACTLY)
-	private val mine = ThenGain(+3, gains = TreasureCard)
+	private val remodel = GainLimit(+2)
+	private val upgrade = GainLimit(+1, exact = true)
+	private val mine = GainLimit(+3, gains = TreasureCard)
 
 	@Test
 	fun `Remodel turns Gold into a Province`() {
@@ -77,15 +76,15 @@ class HeuristicBotTradeTest {
 	}
 
 	/** The Supply cards trashing [trashed] would allow gaining. */
-	private fun ThenGain.allowedFor(trashed: CardDef) =
+	private fun GainLimit.allowedFor(trashed: CardDef) =
 		game.supply.topCards.map { it.def }.filter { allows(game, trashed, it) }.toSet()
 
 	@Test
-	fun `ThenGain allows cards by the trashed card's cost, then its spec`() {
+	fun `GainLimit allows cards by the trashed card's cost, then its spec`() {
 		assertEquals(setOf<CardDef>(Copper, Curse, Estate), remodel.allowedFor(Copper))
 		assertEquals(setOf<CardDef>(Silver), upgrade.allowedFor(Estate))
 		assertEquals(setOf<CardDef>(Copper, Silver, Gold), mine.allowedFor(Silver), "Treasures only: not Estate or Duchy")
-		val cheaperSharingAType = ThenGain(0, CostRelation.LESS, gainsFor = { trashed ->
+		val cheaperSharingAType = GainLimit.cheaper(gainsFor = { trashed ->
 			AnyCard.where("sharing a type with it") { gained -> trashed.types.any(gained::isType) }
 		})
 		assertEquals(setOf<CardDef>(Estate), cheaperSharingAType.allowedFor(Duchy), "Locusts: a cheaper Victory card")

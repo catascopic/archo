@@ -111,9 +111,9 @@ class CardSpecTest {
 	}
 
 	@Test
-	fun `a ThenGain's spec adds the cost the given-up card allows`() {
-		val mine = ThenGain(+3, gains = TreasureCard)
+	fun `a GainLimit's spec adds the cost the given-up card allows`() {
+		val mine = GainLimit(+3, gains = TreasureCard)
 		assertEquals("a Treasure costing up to \$6", mine.specFor(game, Silver).one())
-		assertEquals("a card costing up to \$4", ThenGain(fixedLimit = 4).specFor(game, Gold).one())
+		assertEquals("a card costing up to \$4", GainLimit(fixedLimit = 4).specFor(game, Gold).one())
 	}
 }
