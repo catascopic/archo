@@ -17,6 +17,7 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Province to "6 VP.",
 	Platinum to "\$5.",
 	Colony to "10 VP.",
+	Potion to "Makes a Potion, for buying cards with a Potion in their cost.",
 	Curse to "-1 VP.",
 
 	Artisan to "Gain a card costing up to \$5 into your hand, then put a card from your hand on top of your deck.",
@@ -157,6 +158,19 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Goons to "+1 Buy, +\$2. The others discard down to 3 cards. While this is in play, +1 VP when you buy a card.",
 	TradeRoute to "+1 Buy. Trash a card from your hand. +\$1 per token on the Trade Route mat (one moves there from each Victory pile when first gained from).",
 	RoyalSeal to "\$2. While this is in play, when you gain a card, you may put it onto your deck.",
+
+	Transmute to "Trash a card from your hand. For each type it has, gain: Action, a Duchy; Treasure, a Transmute; Victory, a Gold.",
+	Vineyard to "1 VP for every 3 Action cards you have (rounded down).",
+	Apothecary to "+1 Card, +1 Action. Reveal your top 4 cards; put the Coppers and Potions into your hand and the rest back in any order.",
+	Herbalist to "+1 Buy, +\$1. Once this turn, when you discard a Treasure from play, you may put it onto your deck.",
+	ScryingPool to "+1 Action. Everyone reveals their top card; you choose discard or put back. Then reveal cards until a non-Action and put them all into your hand.",
+	University to "+2 Actions. You may gain an Action card costing up to \$5.",
+	Alchemist to "+2 Cards, +1 Action. At the start of Clean-up, if you have a Potion in play, you may put this onto your deck.",
+	Familiar to "+1 Card, +1 Action. Each other player gains a Curse.",
+	PhilosophersStone to "+\$1 for every 5 cards in your deck and discard pile together (rounded down).",
+	Golem to "Reveal cards until 2 Action cards other than Golem; discard the rest and play those two in either order.",
+	Apprentice to "+1 Action. Trash a card from your hand: +1 Card per \$1 it costs, +2 Cards if it costs a Potion.",
+	Possession to "The player to your left takes an extra turn after this one (not a 2nd in a row), in which you decide everything and gain what they would gain.",
 
 	DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
 	BorderVillage to "+1 Card, +2 Actions. When you gain this, gain a card costing less than it.",

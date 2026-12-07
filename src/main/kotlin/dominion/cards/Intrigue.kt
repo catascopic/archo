@@ -19,7 +19,9 @@ import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.ScoringScope
 import dominion.game.ThenGain
+import dominion.game.exactly
 import dominion.game.named
+import dominion.game.upTo
 
 // The kingdom cards of Intrigue (2nd edition), then the six removed in the 2nd edition.
 // Same conventions as BaseSet.kt: bold bonuses use plusX, costs are read with costOf().
@@ -299,11 +301,11 @@ object Swindler : CardDef("Swindler", 3, CardType.ATTACK), Action {
 		plusCoins(2)
 		attack {
 			val trashed = trashFromDeck() ?: return@attack // `return@attack` leaves just this lambda
-			val cost = costOf(trashed.def)
+			val sameCost = exactly(costOf(trashed.def), potionsIn(trashed.def)) // the Potion too: Golem for Golem
 			val replacement = attacker.chooseFromSupply(
-				"Choose a card costing $$cost for $player to gain",
+				"Choose a card ${sameCost.description} for $player to gain",
 				Purpose.GIVE) {
-				costOf(it) == cost
+				sameCost.matches(game, it)
 			} ?: return@attack
 			gain(replacement)
 		}
@@ -388,7 +390,8 @@ object Saboteur : CardDef("Saboteur", 5, CardType.ATTACK), Action {
 			val target = dig.found.firstOrNull()
 			if (target != null) {
 				trash(target)
-				gainCardCostingUpTo(costOf(target.def) - 2, optional = true)
+				// $2 less, keeping any Potion in its cost, like Remodel
+				gainCard(AnyCard costing upTo(costOf(target.def) - 2, potionsIn(target.def)), optional = true)
 			}
 			discardAll(dig.others)
 		}

@@ -91,6 +91,11 @@ sealed interface Occurrence {
 		override val firstPlayer: PlayerState get() = player
 	}
 
+	/** [player]'s Clean-up is starting, before anything is discarded: what was set up for then happens now (Alchemist). */
+	class CleanUpStarting(val player: PlayerState) : Occurrence {
+		override val firstPlayer: PlayerState get() = player
+	}
+
 	/** [player]'s turn is starting: what Durations set up for it happens now. */
 	class TurnStarting(val player: PlayerState) : Occurrence {
 		override val firstPlayer: PlayerState get() = player
@@ -296,7 +301,7 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
 				is Occurrence.CardTrashed -> onCardTrashed(occurrence, card)
 				is Occurrence.CardDiscarded -> onCardDiscarded(occurrence, card)
 				is Occurrence.TurnStarting -> onTurnStarting(occurrence, card)
-				is Occurrence.BuyPhaseEnded -> null
+				is Occurrence.BuyPhaseEnded, is Occurrence.CleanUpStarting -> null
 				// No card responds between turns: only abilities set up for then (Outpost's).
 				is Occurrence.TurnEnded -> null
 			}
@@ -330,6 +335,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		is Occurrence.CardDiscarded -> "${who(occurrence.discarder)} discarded ${names(occurrences)}. $next"
 		is Occurrence.TurnStarting -> "Start of your turn. $next"
 		is Occurrence.BuyPhaseEnded -> "End of your Buy phase. Choose which ability resolves next"
+		is Occurrence.CleanUpStarting -> "Start of your Clean-up. Choose which ability resolves next"
 		is Occurrence.TurnEnded -> "End of your turn. Choose which ability resolves next"
 	}
 	// The card the choice is about, for bots: only when there's just the one.
@@ -341,7 +347,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 			is Occurrence.CardGained -> it.gained.card
 			is Occurrence.CardTrashed -> it.trashed.card
 			is Occurrence.CardDiscarded -> it.discarded.card
-			is Occurrence.TurnStarting, is Occurrence.TurnEnded, is Occurrence.BuyPhaseEnded -> null
+			is Occurrence.TurnStarting, is Occurrence.TurnEnded, is Occurrence.BuyPhaseEnded, is Occurrence.CleanUpStarting -> null
 		}
 	}
 	val sources = offers.map { it.response.source }.distinct()

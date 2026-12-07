@@ -41,6 +41,8 @@ import dominion.cards.Mountebank
 import dominion.cards.Outpost
 import dominion.cards.Pirate
 import dominion.cards.Platinum
+import dominion.cards.Possession
+import dominion.cards.Potion
 import dominion.cards.Province
 import dominion.cards.Rabble
 import dominion.cards.TreasureMap
@@ -99,6 +101,14 @@ internal fun needsCopper(game: Game, player: PlayerState): Boolean =
 internal const val MONEY_WITHOUT_COPPER = 3
 
 /**
+ * Whether [player] has no Potion yet, and the Supply has a card with a Potion in its cost that
+ * [wants] picks out: the first Potion is what makes those cards buyable. One is enough for bots
+ * that buy few of them.
+ */
+internal fun wantsFirstPotion(game: Game, player: PlayerState, wants: (CardDef) -> Boolean): Boolean =
+	game.cardsOf(player).none { it.def == Potion } && game.supply.topCards.any { game.potionsIn(it.def) > 0 && wants(it.def) }
+
+/**
  * Money and Victory cards, plus up to two copies of any Action costing $3+ that the deck has
  * room for (see [fitsDeck]).
  */
@@ -112,9 +122,10 @@ object BalancedBuyRules : BuyRules {
 		WishingWell, // it guesses only by what its deck has most of
 		TreasureMap, // it only works with two in hand at once
 		Lookout,     // it must trash a card each time, and once the junk is gone it trashes Golds and Provinces
+		Possession,  // it would play the other player's turn as if for them, not for itself
 	)
 
-	/** From this printed cost up, an Action is strong enough that the first one beats Gold. */
+	/** From this printed cost up (a Potion counting as $2), an Action is strong enough that the first one beats Gold. */
 	private const val STRONG_ACTION_COST = 6
 
 	override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
@@ -129,6 +140,7 @@ object BalancedBuyRules : BuyRules {
 			Bank -> 55 // only at $7, where it usually beats Gold in a deck of money
 			Gold -> 50
 			Estate if nearEnd(game, 2) -> 20
+			Potion if wantsFirstPotion(game, player) { it !in avoids && game.isType(it, CardType.ACTION) } -> 16 // above any $4 or $5 Action
 			Mint if mintWouldTrashMoney(game, player) -> 0
 			Hoard -> if (copiesOwned == 0) 51 else 9 // one is worth more than a Gold, as it brings Golds while greening; more are Silvers
 			else if game.isType(card, CardType.ACTION) -> actionPriority(game, player, card, copiesOwned)
@@ -150,14 +162,22 @@ object BalancedBuyRules : BuyRules {
 	/**
 	 * Any Action not named above: up to two copies costing $3 or more, if the deck has room for
 	 * them ([fitsDeck]). The first of a strong one (Grand Market, Goons, King's Court) beats Gold,
-	 * or Bank at $7.
+	 * or Bank at $7. A Potion in the cost counts as $2 more, about what it's worth (Familiar,
+	 * $3P, is valued like a $5).
 	 */
-	private fun actionPriority(game: Game, player: PlayerState, card: CardDef, copiesOwned: Int): Int = when {
-		!fitsDeck(game, player, card) -> 0
-		card.printedCost >= STRONG_ACTION_COST && copiesOwned == 0 -> 56 + card.printedCost - STRONG_ACTION_COST
-		game.costOf(card) >= 3 && copiesOwned < 2 -> 10 + game.costOf(card)
-		else -> 0
+	private fun actionPriority(game: Game, player: PlayerState, card: CardDef, copiesOwned: Int): Int {
+		val printed = card.printedCost + POTION_WORTH * game.potionsIn(card)
+		val now = game.costOf(card) + POTION_WORTH * game.potionsIn(card)
+		return when {
+			!fitsDeck(game, player, card) -> 0
+			printed >= STRONG_ACTION_COST && copiesOwned == 0 -> 56 + printed - STRONG_ACTION_COST
+			now >= 3 && copiesOwned < 2 -> 10 + now
+			else -> 0
+		}
 	}
+
+	/** What a Potion in a card's cost is worth in $, for valuing it against other cards. */
+	private const val POTION_WORTH = 2
 
 	/**
 	 * Whether gaining a Mint now would trash money worth keeping. It trashes the Treasures in
@@ -235,6 +255,7 @@ object BigMoneyBuyRules : BuyRules {
 			Gold -> 5000
 			Duchy if nearEnd(game, 5) -> 4000
 			Estate if nearEnd(game, 2) -> 3000
+			Potion if wantsFirstPotion(game, player) { it in whitelist } -> 2900 // just above the whitelist, whose Potion cards need it
 			in whitelist -> whitelistPriority(game, player, card)
 			Silver -> 1000
 			Copper if needsCopper(game, player) -> 100

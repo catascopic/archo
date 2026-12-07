@@ -92,15 +92,18 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	}
 }
 
-/** A limit on a card's cost, for [CardSpec.costing]: "costing up to $4". */
-class Cost internal constructor(val relation: CostRelation, val limit: Int) : CardSpec.Qualifier {
-	override val description get() = relation.describe(limit)
-	override fun matches(game: Game, card: CardDef) = relation.allows(game.costOf(card), limit)
+/**
+ * A limit on a card's cost, for [CardSpec.costing]: "costing up to $4", or with [potions] "up to
+ * $6P". Both parts are compared (see [CostRelation]), so `upTo(5)` never allows a Potion card.
+ */
+class Cost internal constructor(val relation: CostRelation, val limit: Int, val potions: Int = 0) : CardSpec.Qualifier {
+	override val description get() = relation.describe(limit, potions)
+	override fun matches(game: Game, card: CardDef) = relation.allows(game.costOf(card), game.potionsIn(card), limit, potions)
 }
 
-fun upTo(limit: Int) = Cost(CostRelation.UP_TO, limit)
-fun exactly(limit: Int) = Cost(CostRelation.EXACTLY, limit)
-fun lessThan(limit: Int) = Cost(CostRelation.LESS, limit)
+fun upTo(limit: Int, potions: Int = 0) = Cost(CostRelation.UP_TO, limit, potions)
+fun exactly(limit: Int, potions: Int = 0) = Cost(CostRelation.EXACTLY, limit, potions)
+fun lessThan(limit: Int, potions: Int = 0) = Cost(CostRelation.LESS, limit, potions)
 
 /** Any card at all. */
 val AnyCard = CardSpec(CardSpec.Anything)

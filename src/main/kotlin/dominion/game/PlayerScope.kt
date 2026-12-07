@@ -54,6 +54,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	// `@OptIn` is this function's consent to call Game's fenced-off gain; see [BypassesTriggers].
 	@OptIn(BypassesTriggers::class)
 	suspend fun gain(card: CardDef, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? {
+		if (gainedInstead { gain(card) }) return null
 		val from = game.supply.pileFor(card) ?: return null
 		return afterGaining(game.gain(player, card, dest, placement), from)
 	}
@@ -61,6 +62,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** Gains this particular card from wherever it is (the trash, for Lurker). See the other [gain]. */
 	@OptIn(BypassesTriggers::class)
 	suspend fun gain(card: CardInstance, dest: Zone = discardPile, placement: Placement = Placement.Top): Tracked? {
+		if (gainedInstead { gain(card) }) return null
 		val from = game.zoneOf(card) ?: return null
 		return afterGaining(game.gain(player, card, dest, placement), from)
 	}
@@ -68,8 +70,20 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** Gains a [card] because it was just bought: a gain like any other, except that it counts as bought (Hoard). */
 	@OptIn(BypassesTriggers::class)
 	internal suspend fun gainBought(card: CardDef): Tracked? {
+		if (gainedInstead { gain(card) }) return null
 		val from = game.supply.pileFor(card) ?: return null
 		return afterGaining(game.gain(player, card), from, bought = true)
+	}
+
+	/**
+	 * On a turn of this player's that someone else is playing for them (Possession), that decides
+	 * what happens instead of this player's gain ([TurnControl.insteadOfGaining]), and this returns
+	 * true: they gain nothing. [gain] is the gain, for whoever it ends up with.
+	 */
+	private suspend fun gainedInstead(gain: suspend PlayerScope.() -> Unit): Boolean {
+		val control = game.controlOf(player) ?: return false
+		with(control) { this@PlayerScope.insteadOfGaining(gain) }
+		return true
 	}
 
 	private suspend fun afterGaining(gained: CardInstance?, from: Zone, bought: Boolean = false): Tracked? {
@@ -103,6 +117,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			Occurrence.CardTrashed(player, game.track(card.card), from = card.zone)
 		}
 		game.respondTo(trashed)
+		// On a turn someone else is playing for its player (Possession), that has its say.
+		val turnPlayer = game.currentTurn?.player
+		val control = turnPlayer?.let(game::controlOf)
+		if (control != null) with(control) { PlayerScope(game, turnPlayer).afterTrashing(trashed) }
 		return trashed.map { it.trashed.card }
 	}
 
@@ -251,6 +269,21 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		return Dig(found.toList(), others)
 	}
 
+	/**
+	 * Reveals the top card of the deck (shuffling first if needed), and [chooser] decides whether
+	 * this player discards it or puts it back (Spy, Scrying Pool): this player, or the one whose
+	 * Attack it is.
+	 */
+	suspend fun discardOrPutBackTopCard(chooser: PlayerScope = this) {
+		val revealed = revealFromDeck(1)
+		val own = chooser.player == player
+		val toDiscard = chooser.chooseCard(
+			"Discard ${if (own) "your" else "$player's"} revealed card? (Enter puts it back)",
+			revealed, if (own) Purpose.DISCARD else Purpose.DISCARD_FOR_OPPONENT, optional = true)
+		if (toDiscard != null) discard(toDiscard)
+		for (card in revealed.toList()) putOnDeck(card)
+	}
+
 	/** Reveals up to [count] cards from the top of the deck, setting them aside while they're handled. */
 	fun revealFromDeck(count: Int): Zone =
 		takeFromDeck(count, REVEALED).also { reveal(it.toList()) }
@@ -289,6 +322,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** What [card] costs right now (see [Game.costOf]). */
 	fun costOf(card: CardDef): Int = game.costOf(card)
+
+	/** How many Potions [card] costs (see [Game.potionsIn]). */
+	fun potionsIn(card: CardDef): Int = game.potionsIn(card)
 
 	fun reveal(card: CardInstance) = reveal(listOf(card))
 
@@ -332,7 +368,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		if (most == 0) return emptyList()
 		val mayChooseNone = optional && least > 0
 		val choice = CardChoice(prompt, purpose, options, least, most, subject, thenGain, mayChooseNone)
-		val chosen = player.decider.chooseCards(game, player, choice)
+		val chosen = game.deciderFor(player).chooseCards(game, player, choice)
 		require(chosen.size in least..most || mayChooseNone && chosen.isEmpty()) {
 			"$player chose ${chosen.size} cards for \"$prompt\"; needed ${if (mayChooseNone) "none, or " else ""}$least to $most"
 		}
@@ -570,7 +606,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	): T {
 		require(options.isNotEmpty()) { "Nothing to choose from for \"$prompt\"" }
 		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject)
-		val index = player.decider.chooseOption(game, player, choice)
+		val index = game.deciderFor(player).chooseOption(game, player, choice)
 		require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }
 		return options[index]
 	}
@@ -586,7 +622,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		about: PlayerState = player,
 		suggestions: List<CardDef> = game.cardsInGame,
 	): CardDef {
-		val named = player.decider.nameCard(game, player, NameChoice(prompt, why, about, suggestions))
+		val named = game.deciderFor(player).nameCard(game, player, NameChoice(prompt, why, about, suggestions))
 		game.record(GameEvent.CardNamed(player.id, named))
 		return named
 	}
@@ -612,7 +648,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		if (count <= 0) return emptyList()
 		if (count >= options.size) return options // no choice to make
 		val choice = OptionChoice(prompt, options.map { Option(label(it), it) })
-		val chosen = player.decider.chooseOptions(game, player, choice, count)
+		val chosen = game.deciderFor(player).chooseOptions(game, player, choice, count)
 		require(chosen.size == count && chosen.toSet().size == count && chosen.all { it in options.indices }) {
 			"$player chose options $chosen for \"$prompt\"; needed $count different ones of ${options.size}"
 		}
@@ -621,7 +657,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** Puts [cards] onto the deck in an order the player chooses. */
 	suspend fun putOnDeckInOrder(prompt: String, cards: List<CardInstance>) {
-		val order = if (cards.size <= 1) cards else player.decider.orderCards(game, player, prompt, cards)
+		val order = if (cards.size <= 1) cards else game.deciderFor(player).orderCards(game, player, prompt, cards)
 		require(order.size == cards.size && order.toSet() == cards.toSet()) { "$player's order isn't a rearrangement of $cards" }
 		for (card in order.asReversed()) putOnDeck(card) // last one put down ends up on top
 	}

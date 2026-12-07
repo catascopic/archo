@@ -14,6 +14,7 @@ import dominion.cards.Duchy
 import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Platinum
+import dominion.cards.Potion
 import dominion.cards.Province
 import dominion.cards.Silver
 import kotlin.random.Random
@@ -137,8 +138,8 @@ class Game(
 	/** What cards keep for the whole game that the engine doesn't track itself. See [Extension]. */
 	val extensions = Extensions()
 
-	private val log = mutableListOf<GameEvent>()
-	val events: List<GameEvent> get() = log
+	val events: List<GameEvent>
+		field = mutableListOf<GameEvent>()
 
 	/** What the kingdom's cards change for the whole game ("In games using this": Charlatan). */
 	private val rules: List<GameRule> = kingdom.flatMap { it.inGamesUsingThis }
@@ -216,11 +217,11 @@ class Game(
 	 * turn). An extra turn is taken through here too, so what *it* sets up for between turns
 	 * resolves when it ends, before anything left over from the turn before.
 	 */
-	internal suspend fun takeTurn(player: PlayerState, extra: Boolean) {
+	internal suspend fun takeTurn(player: PlayerState, extra: Boolean, control: TurnControl? = null) {
 		turnNumber += 1
 		currentPlayer = player
-		record(GameEvent.TurnStarted(player.id, turnNumber, extra))
-		val turn = beginTurn(player)
+		record(GameEvent.TurnStarted(player.id, turnNumber, extra, control?.controller?.id))
+		val turn = beginTurn(player, control)
 		try {
 			turn.take()
 		} finally {
@@ -236,6 +237,21 @@ class Game(
 	internal suspend fun betweenTurns(player: PlayerState) = respondTo(Occurrence.TurnEnded(player))
 
 	/**
+	 * Who makes [player]'s decisions right now: themself, except on a turn of theirs another
+	 * player controls (Possession), when it's that player. Every question card code asks goes
+	 * through here ([PlayerScope]), and the decider is still told it's deciding for [player].
+	 */
+	internal fun deciderFor(player: PlayerState): Decider = controlOf(player)?.controller?.decider ?: player.decider
+
+	/**
+	 * Who is playing [player]'s turn for them, if it's [player]'s turn and someone else is
+	 * (Possession). Never [player] themself: Possession played alone would make it so, and then
+	 * nothing changes.
+	 */
+	internal fun controlOf(player: PlayerState): TurnControl? =
+		current?.takeIf { it.player == player }?.control?.takeIf { it.controller != player }
+
+	/**
 	 * How many turns in a row [player] has just had, counting back from the latest: between
 	 * turns, the one that just ended is included. 0 if the latest turn was someone else's.
 	 */
@@ -248,8 +264,8 @@ class Game(
 	fun lastTurnOf(player: PlayerState): TurnState? = turns.lastOrNull { it.player == player && it !== current }
 
 	/** Starts [player]'s turn. Separate from [playTurn] so tests can play cards in a turn of their own. */
-	internal fun beginTurn(player: PlayerState): Turn {
-		val state = TurnState(player, number = turns.size + 1)
+	internal fun beginTurn(player: PlayerState, control: TurnControl? = null): Turn {
+		val state = TurnState(player, number = turns.size + 1, control)
 		current = state
 		turns += state
 		return Turn(this, state)
@@ -277,7 +293,14 @@ class Game(
 	// (Bridge, Coppersmith): see [Modifier]. Changes that come from a card being somewhere rather
 	// than from a play (Highway while in play) will need adding here too.
 
-	/** What [card] costs right now. Never less than 0. */
+	/**
+	 * How many Potions [card] costs: 1 for Alchemy's Potion cards, else 0. Cost changes (Bridge)
+	 * change only $, so this is always the printed amount. Comparing costs takes both parts: see
+	 * [CostRelation].
+	 */
+	fun potionsIn(card: CardDef): Int = if (card.potion) 1 else 0
+
+	/** What [card] costs right now, in $: the Potion in its cost, if any, is [potionsIn]. Never less than 0. */
 	fun costOf(card: CardDef): Int {
 		// `fold` threads a value through a list: start with the printed cost, apply each change in turn.
 		// Made fresh each time, not kept: the game holds nothing that points back at it.
@@ -480,7 +503,7 @@ class Game(
 	// ---- Internals ----
 
 	internal fun record(event: GameEvent) {
-		log += event
+		events += event
 	}
 
 	/**
@@ -564,6 +587,7 @@ class Game(
 			Gold to 30,
 		)
 		if (usesColonies) sizes[Platinum] = 12
+		if (kingdom.any { it.potion }) sizes[Potion] = 16
 		sizes[Estate] = victoryPileSize
 		sizes[Duchy] = victoryPileSize
 		sizes[Province] = provincePileSize

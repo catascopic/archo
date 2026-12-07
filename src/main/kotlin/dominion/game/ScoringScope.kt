@@ -11,7 +11,7 @@ import dominion.card.Scored
  * which is what lets a card ask where it ended the game (Distant Lands). Every card counts as
  * "in your deck" for scoring, wherever it is: [cards] includes mats and set-aside cards.
  */
-class ScoringScope internal constructor(val game: Game, val player: PlayerState) {
+class ScoringScope internal constructor(override val game: Game, val player: PlayerState) : CardQueries {
 	/** Every card [player] has, wherever it is. */
 	val cards: List<CardInstance> = game.cardsOf(player)
 

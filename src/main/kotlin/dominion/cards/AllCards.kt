@@ -12,6 +12,7 @@ val ALL_KINGDOM_CARDS: List<CardDef> = buildList {
 	addAll(SEASIDE_FIRST_EDITION)
 	addAll(PROSPERITY)
 	addAll(PROSPERITY_FIRST_EDITION)
+	addAll(ALCHEMY)
 	addAll(PREVIEW)
 }
 
@@ -21,6 +22,7 @@ val CURRENT_KINGDOM_CARDS: List<CardDef> = buildList {
 	addAll(INTRIGUE)
 	addAll(SEASIDE)
 	addAll(PROSPERITY)
+	addAll(ALCHEMY)
 }
 
 /**
@@ -32,5 +34,6 @@ val EXPANSIONS: Map<String, List<CardDef>> = mapOf(
 	"Intrigue" to INTRIGUE,
 	"Seaside" to SEASIDE,
 	"Prosperity" to PROSPERITY,
+	"Alchemy" to ALCHEMY,
 	"Preview" to PREVIEW,
 )

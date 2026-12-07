@@ -20,6 +20,7 @@ import dominion.game.OptionChoice
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.SupplyPile
+import dominion.game.costText
 
 /** Thrown when the person at the console types `quit`, or their input ends. */
 class QuitGame : Exception("The player left the game")
@@ -277,15 +278,18 @@ class ConsoleDecider(
 		val def = copies.first().def
 		if (!fromSupply) return if (copies.size == 1) def.name else "${def.name} x${copies.size}"
 		val left = game.zoneOf(copies.first())?.size ?: 0
-		return "${def.name.padEnd(13)} \$${game.costOf(def)}  ($left left)"
+		return "${def.name.padEnd(13)} ${costOf(game, def)}  ($left left)"
 	}
+
+	/** What [def] costs now, Potion included: "$4", "$4P". */
+	private fun costOf(game: Game, def: CardDef): String = costText(game.costOf(def), game.potionsIn(def))
 
 	/** Your counters on your own turn, how close the game is to ending, then your hand. */
 	private fun showStatus(game: Game, player: PlayerState) {
 		val turn = game.currentTurn
 		if (turn != null && turn.player == player) {
 			val ignored = if (turn.adjustBonus(Bonus.ACTIONS, 1) == 0) " (more +Actions ignored)" else ""
-			line("Actions ${turn.actions}$ignored | Buys ${turn.buys} | \$${turn.coins}    ${endOfGameStatus(game)}")
+			line("Actions ${turn.actions}$ignored | Buys ${turn.buys} | ${costText(turn.coins, turn.potions)}    ${endOfGameStatus(game)}")
 			if (!player.inPlay.isEmpty()) line("In play: ${grouped(game, player.inPlay)}")
 		}
 		line("Hand: ${grouped(game, player.hand).ifEmpty { "(empty)" }}")
@@ -335,7 +339,7 @@ class ConsoleDecider(
 			val top = pile.top
 			val shown = pile.extensions.shown()
 			val tokens = if (shown.isEmpty()) "" else "  (${shown.joinToString()})"
-			line((if (top == null) "  ${pile.name.padEnd(13)} (empty)" else "  ${pile.name.padEnd(13)} \$${game.costOf(top.def)}  ${pile.size} left") + tokens)
+			line((if (top == null) "  ${pile.name.padEnd(13)} (empty)" else "  ${pile.name.padEnd(13)} ${costOf(game, top.def)}  ${pile.size} left") + tokens)
 		}
 		for (text in game.extensions.shown()) line("  $text") // shared mats (Trade Route)
 	}
@@ -344,7 +348,7 @@ class ConsoleDecider(
 		line()
 		for (pile in game.supply.piles) {
 			val def = pile.top?.def ?: continue
-			line("  ${def.name} (\$${game.costOf(def)}, ${game.typesOf(def).joinToString("-")}): ${summaryOf(def)}")
+			line("  ${def.name} (${costOf(game, def)}, ${game.typesOf(def).joinToString("-")}): ${summaryOf(def)}")
 		}
 	}
 

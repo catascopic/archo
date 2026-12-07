@@ -12,7 +12,13 @@ enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE, 
  */
 sealed interface GameEvent {
 	/** [extra]: an extra turn (Outpost's), which doesn't count for the tie-breaker. */
-	data class TurnStarted(val player: PlayerId, val turnNumber: Int, val extra: Boolean = false) : GameEvent
+	data class TurnStarted(
+		val player: PlayerId,
+		val turnNumber: Int,
+		val extra: Boolean = false,
+		/** Who controls it, if not [player] (Possession). */
+		val controlledBy: PlayerId? = null,
+	) : GameEvent
 
 	/**
 	 * [card] moved from [from] to [to]. Where in a deck is public, though which card often isn't:

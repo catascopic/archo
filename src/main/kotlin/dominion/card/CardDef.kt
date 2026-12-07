@@ -47,6 +47,12 @@ abstract class CardDef(
 	 */
 	val printedCost: Int,
 	vararg extraTypes: CardType,
+	/**
+	 * Whether a Potion is part of the cost (Alchemy: Golem costs $4 and a Potion). Nothing
+	 * changes this part, so it's read as it's printed; rules code asks `game.potionsIn(card)`
+	 * all the same. A parameter after a `vararg` can only be given by name: `potion = true`.
+	 */
+	val potion: Boolean = false,
 ) {
 	val types: Set<CardType> by lazy {
 		val found = buildSet {

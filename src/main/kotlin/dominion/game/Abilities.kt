@@ -127,11 +127,29 @@ class AtEndOfBuyPhase(private val effect: suspend Play.() -> Unit) : Triggered {
 }
 
 /**
+ * At the start of the owner's Clean-up (Alchemist), [effect] happens as a play of its card
+ * again, with the same handle to it, like [AtEndOfBuyPhase]. Once.
+ */
+class AtStartOfCleanUp(private val effect: suspend Play.() -> Unit) : Triggered {
+	override val once = true
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+		if (occurrence !is Occurrence.CleanUpStarting || occurrence.player != ability.owner || resolver != ability.owner) return null
+		return ability.response(game) { ability.resolveAsPlay(game, effect) }
+	}
+}
+
+/**
  * Right after the turn it was set up in, whoever's that was: [taker] takes an extra turn, if
  * [onlyIf] still holds then (see [Play.takeExtraTurn]). Every after-turn ability in today's cards
  * is an extra turn. Once.
  */
-class AfterTurn(private val taker: PlayerState, private val onlyIf: Game.(taker: PlayerState) -> Boolean) : Triggered {
+class AfterTurn(
+	private val taker: PlayerState,
+	/** Someone else playing the extra turn for [taker] (Possession). */
+	private val control: TurnControl?,
+	private val onlyIf: Game.(taker: PlayerState) -> Boolean,
+) : Triggered {
 	override val once = true
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
@@ -139,7 +157,9 @@ class AfterTurn(private val taker: PlayerState, private val onlyIf: Game.(taker:
 		// So it doesn't trigger then, and checks again as it resolves: it may have triggered
 		// before another one's extra turn, and the game ended during that turn.
 		if (occurrence !is Occurrence.TurnEnded || resolver != ability.owner || game.isOver) return null
-		return ability.response(game) { if (!game.isOver && game.onlyIf(taker)) game.takeTurn(taker, extra = true) }
+		return ability.response(game) {
+			if (!game.isOver && game.onlyIf(taker)) game.takeTurn(taker, extra = true, control = control)
+		}
 	}
 }
 
@@ -167,6 +187,29 @@ class WhenGains(
 		return ability.response(game, needs) {
 			game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
 			TriggerScope(game, doneBy, ability).effect(occurrence.gained)
+		}
+	}
+}
+
+/**
+ * When [discarder] discards a card that [onlyIf] picks out, they do [effect] to it (Herbalist).
+ * See [OngoingScope.whenDiscards].
+ */
+class WhenDiscards(
+	private val discarder: PlayerState,
+	private val onlyIf: PlayerScope.(discarded: Tracked, from: Zone) -> Boolean,
+	private val movesDiscardedCard: Boolean,
+	private val effect: suspend TriggerScope.(discarded: Tracked) -> Unit,
+) : Triggered {
+	override val once = false
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
+		if (occurrence !is Occurrence.CardDiscarded || occurrence.discarder != discarder || resolver != discarder) return null
+		if (!PlayerScope(game, discarder).onlyIf(occurrence.discarded, occurrence.from)) return null
+		val needs = if (movesDiscardedCard) listOf(occurrence.discarded) else emptyList()
+		return ability.response(game, needs) {
+			game.record(GameEvent.OngoingAbilityResolved(discarder.id, ability.card))
+			TriggerScope(game, discarder, ability).effect(occurrence.discarded)
 		}
 	}
 }

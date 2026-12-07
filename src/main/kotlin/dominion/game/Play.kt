@@ -47,6 +47,9 @@ class Play internal constructor(
 	 */
 	fun produceCoins() = plusCoins(game.coinValueOf(card))
 
+	/** This Treasure produces a Potion (Alchemy's Potion), to spend on a card with a Potion in its cost. */
+	fun producePotion() = turn.producePotion(this)
+
 	/** This card as it was when it entered play, for effects that move it later. */
 	val thisCard: Tracked get() = self
 
@@ -96,10 +99,15 @@ class Play internal constructor(
 	 *
 	 * From a Duration (Outpost), it's that Duration's later ability: the card stays in play until
 	 * then, and the turn doesn't happen if this play has lost track of it (2025 rule). From any
-	 * other card (Possession), neither.
+	 * other card (Possession), neither. With [control], someone else plays the turn for [taker]
+	 * (Possession; see [TurnControl]).
 	 */
-	fun takeExtraTurn(taker: PlayerState, onlyIf: Game.(taker: PlayerState) -> Boolean = { true }) {
-		setUpAbility(Lifetime.Unlimited, AfterTurn(taker, onlyIf))
+	fun takeExtraTurn(
+		taker: PlayerState,
+		control: TurnControl? = null,
+		onlyIf: Game.(taker: PlayerState) -> Boolean = { true },
+	) {
+		setUpAbility(Lifetime.Unlimited, AfterTurn(taker, control, onlyIf))
 	}
 
 	/**
@@ -107,6 +115,13 @@ class Play internal constructor(
 	 * (Treasury). If there are several Buy phases (Villa, later), at the end of the first.
 	 */
 	fun atEndOfBuyPhase(effect: suspend Play.() -> Unit): Ability = setUpAbility(Lifetime.ThisTurn, AtEndOfBuyPhase(effect))
+
+	/**
+	 * At the start of Clean-up this turn, before anything is discarded, [effect] happens as a play
+	 * of this card again (Alchemist), with the same handle to it, so a card that has left play
+	 * can't be moved.
+	 */
+	fun atStartOfCleanUp(effect: suspend Play.() -> Unit): Ability = setUpAbility(Lifetime.ThisTurn, AtStartOfCleanUp(effect))
 
 	/**
 	 * Sets up ongoing abilities that last until your next turn starts, on anyone's turn
@@ -138,6 +153,24 @@ class Play internal constructor(
 		}
 		game.abilities.add(ability)
 		return ability
+	}
+
+	/**
+	 * Plays [cards] one at a time, in the order the player chooses as they go (Golem: "play them
+	 * in either order"). Each is played fully before the next is chosen, and one that has moved
+	 * meanwhile isn't played. Copies of one card need no choice.
+	 */
+	suspend fun playInAnyOrder(cards: List<CardInstance>) {
+		val left = cards.map(game::track).toMutableList()
+		while (true) {
+			left.retainAll { game.isTrackable(it) }
+			if (left.isEmpty()) return
+			val options = left.map { it.card }
+			val next = if (options.distinctBy { it.def }.size == 1) options.first()
+				else chooseCard("Play which card first?", options, Purpose.PLAY, optional = false)!!
+			left.removeAll { it.card == next }
+			play(next)
+		}
 	}
 
 	/** See [Turn.playLeavingIt]. */
@@ -257,6 +290,20 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 		onlyIfBought: Boolean = false,
 		effect: suspend TriggerScope.(gained: Tracked) -> Unit,
 	) = setUp(WhenGains(gainer, onlyIf, doneBy, movesGainedCard, onlyIfBought, effect))
+
+	/**
+	 * Whenever [discarder] discards a card that [onlyIf] picks out, given the card and the zone it
+	 * was discarded from, they do [effect] to it (Herbalist: a Treasure discarded from play may
+	 * go onto the deck). Like [whenGains]: [onlyIf] and [effect] get the discarder's scope as
+	 * `this`, so they needn't use anything from the block around them, and [movesDiscardedCard]
+	 * means once something else has moved the card, there's nothing to do.
+	 */
+	fun whenDiscards(
+		discarder: PlayerState,
+		onlyIf: PlayerScope.(discarded: Tracked, from: Zone) -> Boolean = { _, _ -> true },
+		movesDiscardedCard: Boolean = false,
+		effect: suspend TriggerScope.(discarded: Tracked) -> Unit,
+	) = setUp(WhenDiscards(discarder, onlyIf, movesDiscardedCard, effect))
 
 	/**
 	 * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] (Corsair: trash it;

@@ -5,6 +5,7 @@ import dominion.card.CardType
 import dominion.card.Scored
 import dominion.card.Treasure
 import dominion.card.Victory
+import dominion.game.Play
 
 // The Basic cards, present in every game.
 
@@ -50,3 +51,14 @@ object Colony : CardDef("Colony", 11), Victory {
 
 /** The basic cards a game with Colonies adds. */
 val COLONY_CARDS: List<CardDef> = listOf(Platinum, Colony)
+
+// Alchemy's basic card, in the Supply only in games with a card that has a Potion in its cost.
+
+/** Makes a Potion to spend on a card with a Potion in its cost, instead of $. */
+object Potion : CardDef("Potion", 4), Treasure {
+	override val coinValue = 0
+
+	override suspend fun Play.effect() {
+		producePotion()
+	}
+}

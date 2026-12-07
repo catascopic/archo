@@ -396,3 +396,53 @@ they did before):
   game ran to the turn limit on VP tokens.
 - A bug found along the way: with one Treasure left in hand the bot took the choice for Tiara's
   "choose one" and played it whatever its rules said.
+
+## Alchemy
+
+All twelve cards, in cards/Alchemy.kt, with the 2022 Herbalist and Alchemist and the 2023
+Possession, and Potion in Basic.kt.
+
+**Potion costs.** A card says `potion = true` (`CardDef`'s last parameter, after the vararg of
+types, so it's given by name). `Game.costOf` stays the $ part, which cost changes work on, and
+`Game.potionsIn` gives the Potion part, which nothing changes. A `Cost` qualifier has both parts
+and `CostRelation.allows` compares them part by part, so every "costing up to $5" in the cards
+already excluded Potion cards without being touched. `ThenGain.specFor` keeps the given-up
+card's Potion in the limit, unless the limit is fixed. `costText` writes "$4P" for prompts, the
+Supply and the log. The turn keeps `potions` beside `coins`; a played Potion adds one
+(`Play.producePotion`) and buying spends them.
+
+**Cards that said "$" before Alchemy.** Swindler (same cost, Potion included), Saboteur (its gain
+keeps the Potion) and Talisman ("$4 or less" has no Potion) changed; War Chest's suggestions
+now use its own spec. The rest were right already, since their limits have no Potion.
+
+**Possession is a one-off, kept in the card.** It's the only card that has someone else play a
+turn, and its rules are unlike anything else, so they're in `Possession.Possessed` rather than
+spread through the engine. The engine has one small hook, `TurnControl`, and calls it where the
+card says something happens:
+- `Play.takeExtraTurn(taker, control)` hands it to the extra turn (`TurnState.control`);
+- every decision goes through `Game.deciderFor(player)`, the controller's decider on that turn.
+  Nothing is swapped, so there's nothing to restore if the turn ends early;
+- `gain` asks `insteadOfGaining` first thing, so the possessed player's gain never happens;
+- `trashAtOnce` calls `afterTrashing` once when-trash abilities are done, and Clean-up calls
+  `atEndOfTurn` after the draw.
+Possession's "not a 2nd extra turn in a row" is its `onlyIf`, like Outpost's limit.
+
+Possession's gain rule is *when-would-gain*: the card is never gained, rather than gained and
+then given away. The only other card like that is the 1st-edition Trader (Hinterlands). If it
+comes, a when-would-gain window for everyone may be worth it, and Possession could move onto it;
+until then the hook does.
+
+**New abilities and helpers**, general rather than per card: `atStartOfCleanUp` (Alchemist, with
+`Occurrence.CleanUpStarting`), `whenDiscards` in `OngoingScope` (Herbalist), `playInAnyOrder`
+(Golem), and `discardOrPutBackTopCard`, moved out of Spy for Scrying Pool. `ScoringScope` is now
+a `CardQueries`, so scoring code can ask `it.isAction` (Vineyard).
+
+**Bots.** A Potion in a cost counts as $2 when valuing an Action (`POTION_WORTH`), so Familiar
+ranks like a $5 and Golem like a $6 (a "strong" Action whose first copy beats Gold). Both bots
+buy one Potion when the Supply has a Potion card they'd want (`wantsFirstPotion`): Balanced at
+16, above any $4 or $5 Action; Big Money just above its whitelist, which has no Potion cards
+yet, so it never does until one is added. Apprentice and Transmute must trash, so they're played
+only with junk in hand. Herbalist asks with `Purpose.TOP_DECK`, so the bot keeps a Treasure worth
+drawing. Balanced avoids Possession: see "A bot possessing someone" in CORNER_CASES.md.
+Ideas: value Familiar above Golem (it's the stronger card); a second Potion in an Alchemy-heavy
+kingdom; Vineyard and Philosopher's Stone, which no bot buys.

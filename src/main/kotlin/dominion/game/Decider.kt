@@ -103,24 +103,31 @@ data class OptionChoice(
 }
 
 /**
- * How a "remodel" gain's cost compares with the trashed card's cost plus the change. The rules
- * name these three: "up to", "exactly", and "less" (cheaper).
+ * How a cost compares with a limit: "up to", "exactly", and "less" (cheaper), as the rules name
+ * them. A cost has two parts, $ and Potions, and the rules compare them part by part ("Card
+ * costs"): "up to $6P" is at most $6 and at most one Potion; "exactly $4P" is both equal; and
+ * "less" (a lower cost) is no part higher and at least one lower. So a limit without a Potion
+ * ("up to $5", University) never allows a card with one, and two costs can be neither: Golem
+ * ($4P) is neither cheaper nor dearer than Gold ($6).
  */
 enum class CostRelation {
 	UP_TO, EXACTLY, LESS;
 
-	fun allows(cost: Int, limit: Int): Boolean = when (this) {
-		UP_TO -> cost <= limit
-		EXACTLY -> cost == limit
-		LESS -> cost < limit
+	fun allows(cost: Int, potions: Int, limit: Int, limitPotions: Int): Boolean = when (this) {
+		UP_TO -> cost <= limit && potions <= limitPotions
+		EXACTLY -> cost == limit && potions == limitPotions
+		LESS -> cost <= limit && potions <= limitPotions && (cost < limit || potions < limitPotions)
 	}
 
-	fun describe(limit: Int): String = when (this) {
-		UP_TO -> "costing up to \$$limit"
-		EXACTLY -> "costing exactly \$$limit"
-		LESS -> "costing less than \$$limit"
+	fun describe(limit: Int, potions: Int = 0): String = when (this) {
+		UP_TO -> "costing up to ${costText(limit, potions)}"
+		EXACTLY -> "costing exactly ${costText(limit, potions)}"
+		LESS -> "costing less than ${costText(limit, potions)}"
 	}
 }
+
+/** A cost in words: "$4", or "$4P" with a Potion. */
+fun costText(coins: Int, potions: Int = 0): String = "\$$coins" + "P".repeat(potions)
 
 /**
  * The gain of a "remodel" card: trash a card, then gain one whose cost is the trashed card's
@@ -128,8 +135,9 @@ enum class CostRelation {
  * A few cards give up a card for a gain with a limit of its own instead, whatever the card given
  * up costs: Anvil discards a Treasure to gain a card costing up to $4, `ThenGain(fixedLimit = 4)`.
  *
- * The cost part is data, because the rules work it out the same way for every remodeler (and it
- * will be the one place to change when costs get Potions and Debt). What else the gained card
+ * The cost part is data, because the rules work it out the same way for every remodeler: the
+ * change is to $, and a Potion in the given-up card's cost stays in the limit (trashing Golem,
+ * $4P, Remodel gains a card costing up to $6P). A [fixedLimit] has no Potion. What else the gained card
  * must be is [gains], a [CardSpec], which also words the gain's prompt: Mine gains a
  * `TreasureCard`. When that depends on the card given up (Locusts: a card sharing a type with
  * it), [gainsFor] makes the spec from it instead.
@@ -145,8 +153,10 @@ data class ThenGain(
 	fun limitFor(given: CardDef, costOf: (CardDef) -> Int): Int = fixedLimit ?: (costOf(given) + costChange)
 
 	/** What giving up [given] allows gaining, cost included, with costs as [game] gives them now. */
-	fun specFor(game: Game, given: CardDef): CardSpec =
-		(gainsFor?.invoke(given) ?: gains) costing Cost(relation, limitFor(given, game::costOf))
+	fun specFor(game: Game, given: CardDef): CardSpec {
+		val potions = if (fixedLimit != null) 0 else game.potionsIn(given)
+		return (gainsFor?.invoke(given) ?: gains) costing Cost(relation, limitFor(given, game::costOf), potions)
+	}
 
 	/** Whether giving up [given] would allow gaining [candidate]. */
 	fun allows(game: Game, given: CardDef, candidate: CardDef): Boolean = specFor(game, given).matches(game, candidate)

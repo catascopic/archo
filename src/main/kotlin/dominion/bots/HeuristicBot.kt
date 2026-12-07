@@ -4,6 +4,7 @@ import dominion.card.AttackReaction
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.GainReaction
+import dominion.cards.Apprentice
 import dominion.cards.Bank
 import dominion.cards.Bishop
 import dominion.cards.Clerk
@@ -22,6 +23,7 @@ import dominion.cards.RoyalSeal
 import dominion.cards.Silver
 import dominion.cards.SnowyVillage
 import dominion.cards.TradeRoute
+import dominion.cards.Transmute
 import dominion.cards.TreasureMap
 import dominion.cards.Tunnel
 import dominion.game.Bonus
@@ -331,7 +333,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	/**
 	 * Treasure Map does nothing useful without a second one in hand. A card that must trash a card
-	 * from the hand (Bishop, Trade Route) is worth it only with junk there to trash: otherwise it
+	 * from the hand (Bishop, Trade Route, Apprentice) is worth it only with junk there to trash: otherwise it
 	 * trashes the deck's money, and bots that always played one thinned their decks down to a few
 	 * cards that could never buy a Province.
 	 */
@@ -454,7 +456,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	private companion object {
 		/** Actions that must trash a card from the hand, if there's one. */
-		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute)
+		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute)
 
 		/** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */
 		const val MONEY_TO_KEEP = 6

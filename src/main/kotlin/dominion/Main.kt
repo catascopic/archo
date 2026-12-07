@@ -21,6 +21,7 @@ import dominion.cli.grouped
 import dominion.game.Decider
 import dominion.game.Game
 import dominion.game.Seat
+import dominion.game.costText
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 
@@ -37,7 +38,7 @@ Usage:
   dominion --colonies               play with Platinum and Colony (--no-colonies: without)
 
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
-Random cards come from Base Set, Intrigue, Seaside and Prosperity. The 1st-edition cards (Base
+Random cards come from Base Set, Intrigue, Seaside, Prosperity and Alchemy. The 1st-edition cards (Base
 set's six, Coppersmith, Great Hall, Saboteur, Scout, Secret Chamber, Tribute, Seaside's eight,
 Prosperity's nine) are only used if you name them. Preview cards (Distant Lands, Snowy Village,
 Border Village, Band of Misfits, Tunnel) are used if you name them, or at random with --preview.
@@ -45,7 +46,7 @@ Border Village, Band of Misfits, Tunnel) are used if you name them, or at random
 Whether to play with Platinum and Colony is random, more likely the more Prosperity cards are in
 the kingdom (never with none), unless --colonies or --no-colonies says.
 
---expansions (or -x) takes any of BaseSet, Intrigue, Seaside, Prosperity and Preview, and random
+--expansions (or -x) takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy and Preview, and random
 cards come only from the ones named. Without it, they come from all but Preview.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
@@ -64,7 +65,7 @@ private enum class BotKind(val title: String, val make: () -> Decider) {
 
 /** The kingdom, and whether the game is with Colonies. */
 private class Setup(val kingdom: List<CardDef>, val colonies: Boolean) {
-	override fun toString() = "Kingdom: " + kingdom.joinToString { "${it.name} \$${it.printedCost}" } +
+	override fun toString() = "Kingdom: " + kingdom.joinToString { "${it.name} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
 		if (colonies) "\nWith Platinum and Colony." else ""
 }
 

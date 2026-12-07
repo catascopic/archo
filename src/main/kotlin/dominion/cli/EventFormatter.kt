@@ -37,7 +37,8 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 		val text = when (event) {
 			is GameEvent.TurnStarted -> {
 				turnPlayer = event.player
-				"\n=== Turn ${event.turnNumber}: ${nameOf(event.player)}${if (event.extra) " (extra turn)" else ""} ==="
+				val controlled = event.controlledBy?.let { ", controlled by ${nameOf(it)}" } ?: ""
+				"\n=== Turn ${event.turnNumber}: ${nameOf(event.player)}${if (event.extra) " (extra turn$controlled)" else ""} ==="
 			}
 			is GameEvent.Played -> {
 				justGained = null

@@ -11,8 +11,8 @@ import dominion.game.AnyCard
 import dominion.game.CardInstance
 import dominion.game.Zone
 import dominion.game.Play
-import dominion.game.PlayerScope
 import dominion.game.ScoringScope
+import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.ThenGain
 import dominion.game.TreasureCard
@@ -301,19 +301,8 @@ object Spy : CardDef("Spy", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
-		revealTopFor(this, Purpose.DISCARD)
-		attack { revealTopFor(attacker, Purpose.DISCARD_FOR_OPPONENT) }
-	}
-
-	/** This player reveals their top card, and [spy] decides whether they discard it or put it back. */
-	private suspend fun PlayerScope.revealTopFor(spy: PlayerScope, purpose: Purpose) {
-		val revealed = revealFromDeck(1)
-		val whose = if (spy.player == player) "your" else "$player's"
-		val toDiscard = spy.chooseCard(
-			"Discard $whose revealed card? (Enter puts it back)",
-			revealed, purpose, optional = true)
-		if (toDiscard != null) discard(toDiscard)
-		for (card in revealed.toList()) putOnDeck(card)
+		discardOrPutBackTopCard()
+		attack { discardOrPutBackTopCard(chooser = attacker) }
 	}
 }
 

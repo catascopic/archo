@@ -2,11 +2,15 @@ package dominion.bots
 
 import dominion.card.Action
 import dominion.card.CardDef
+import dominion.cards.Alchemist
+import dominion.cards.Apothecary
+import dominion.cards.Apprentice
 import dominion.cards.Bazaar
 import dominion.cards.BorderVillage
 import dominion.cards.Caravan
 import dominion.cards.Cellar
 import dominion.cards.City
+import dominion.cards.Familiar
 import dominion.cards.Festival
 import dominion.cards.FishingVillage
 import dominion.cards.GrandMarket
@@ -30,6 +34,7 @@ import dominion.cards.Peddler
 import dominion.cards.Poacher
 import dominion.cards.Sailor
 import dominion.cards.Scout
+import dominion.cards.ScryingPool
 import dominion.cards.SeaChart
 import dominion.cards.SecretPassage
 import dominion.cards.Sentry
@@ -39,6 +44,7 @@ import dominion.cards.Spy
 import dominion.cards.ThroneRoom
 import dominion.cards.TidePools
 import dominion.cards.Treasury
+import dominion.cards.University
 import dominion.cards.Upgrade
 import dominion.cards.Village
 import dominion.cards.Warehouse
@@ -52,6 +58,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	GreatHall, Scout, SnowyVillage, Spy, BorderVillage, Caravan, Haven,
 	Bazaar, FishingVillage, NativeVillage, Lighthouse, Lookout, PearlDiver, Sailor, SeaChart, TidePools, Treasury, Warehouse,
 	Peddler, GrandMarket, WorkersVillage, City, KingsCourt,
+	Apothecary, ScryingPool, University, Alchemist, Familiar, Apprentice,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
@@ -60,7 +67,7 @@ internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt)
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
 internal val VILLAGES: Set<CardDef> = setOf(
 	Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
-	WorkersVillage, City,
+	WorkersVillage, City, University,
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */

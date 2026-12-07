@@ -360,6 +360,65 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   Tunnel's Gold comes before the Treasure is played; Loan trashes or discards the Treasure first.
   *Venture; Loan; "Dig for" cards.* (`ProsperityTreasuresTest`)
 
+### Potion costs (Alchemy)
+*Rules: Card costs; Potions; Swindler; Saboteur; Talisman; Remodel.* (`AlchemyTest`)
+
+- **A cost has two parts, compared part by part.** "Up to" is every part at most the limit's,
+  "exactly" every part equal, and a lower cost is no part higher and at least one lower. So
+  Golem ($4P) is neither cheaper nor dearer than Gold ($6), and a limit with no Potion ("up to
+  $5": University, Workshop, War Chest; "less than" Border Village or Band of Misfits; Forge's
+  "exactly") never allows a Potion card. `CostRelation.allows`.
+- **"$X or more" checks only $** (Saboteur digs past Transmute), and **so does "$4 or less"**
+  in reverse: it has no Potion, so Talisman doesn't copy a Potion card.
+- **Cost changes touch only $** (Bridge), and **"+1 Card per $1"** (Apprentice) or "+$ equal to
+  its cost" (Salvager) reads only $. Apprentice adds 2 Cards for a Potion, by its own text.
+- **A remodel keeps the Potion part**: trashing Golem, Remodel can gain up to $6P, and Saboteur's
+  "$2 less" is up to $2P. A fixed limit has none (Anvil). `ThenGain.specFor`.
+- **The same cost includes the Potion** (Swindler: Golem for Golem, never Familiar for Silver).
+- **The Potion pile** (16) is in the Supply only when a kingdom card has a Potion in its cost,
+  after Platinum among the basic Treasures. Herbalist (2022) and Apprentice don't.
+- **Buying a Potion card spends a Potion** as well as the $. A Potion played on someone else's
+  turn makes nothing to spend, like their +$.
+
+### Alchemy's cards
+*Rules: each card's Card Reference entry.* (`AlchemyTest`)
+
+- **Transmute gains a card per type** of the trashed card, in the card's order: Mill (Action and
+  Victory) gives a Duchy, then a Gold. A Curse gives nothing.
+- **Vineyard counts Action cards by type**, so Action-Victory cards (Mill) count.
+- **Apothecary draws first**, then reveals 4.
+- **Herbalist (2022) sets up a this-turn ability**: when you discard a Treasure from play, once.
+  It's asked about each Treasure as it's discarded until one goes onto the deck; played twice it
+  saves two. A Duration Treasure that stays in play isn't discarded, so it can't be chosen.
+- **Alchemist (2022) sets up a start-of-Clean-up ability**, so a Potion in play counts whether or
+  not it was spent. Played twice, the first ability moves it and the second can't.
+- **Scrying Pool's first part is for everyone, you first**, and Moat protects from it; the dig is
+  only yours. A top card you put back is the first card the dig reveals. The revealed cards go
+  into the hand in the order they were revealed.
+- **Golem digs past Golems** for 2 Actions, discards the rest first, then plays the two in the
+  order you choose, each fully before the next; the plays use no Actions. Two copies of one card
+  need no choice. If only one Action turns up, it plays that one.
+- **Apprentice checks the cost once the card is trashed**, so a cost reduction draws fewer.
+
+### Possession
+*Rules: Possession (current version, 2023), and its detailed timing.* (`PossessionTest`)
+
+- **The possessed player takes the turn; the possessing player decides.** Every question to the
+  possessed player goes to the controller's decider (`Game.deciderFor`). Their Attacks affect the
+  possessing player as usual, who answers as themself.
+- **Every gain is redirected** (`Possession.Possessed`): the possessing player gains the
+  card, to their discard pile. The possessed player gains nothing, so their when-gain abilities
+  don't happen and effects about "the gained card" find none: Ironworks gives no bonus.
+- **Their trashed cards are set aside**, once when-trash abilities have had their turn, and go to
+  their discard pile at the end of the turn, after the new hand is drawn.
+- **VP tokens stay theirs.** Only Debt goes to the possessing player, and we have none.
+- **The extra turn is their next turn**: their Durations (Caravan) resolve on it. They still take
+  their own turn after it.
+- **Not a 2nd extra turn in a row** (2023): two Possessions, or Throne Room + Possession, give one.
+  The check is between turns: `turnsInARow(taker) == 0`.
+- **Bots can drive a possessed turn** (whole games, `PossessionTest`), though they play it as if
+  for the possessed player (see Expected).
+
 ## Expected
 
 Not handled yet. Each will need care when the cards that cause it arrive.
@@ -388,7 +447,9 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   for each card, not `trashAll`. *Triggered ability.*
 - **"Instead" gains replace the gain; exchanges come after it** (the "Blue Dog" question).
   First-edition Trader and Possession are *when-would-gain*: the original card is never gained,
-  so Ironworks, Replace and "if you do" get nothing, not even for the substitute. Current Trader
+  so Ironworks, Replace and "if you do" get nothing, not even for the substitute. (Possession's
+  is handled, by a hook at the start of `gain` that Possession's own code answers; Trader will
+  need a when-would-gain window.) Current Trader
   and Changeling *exchange* a card already gained: Ironworks counts the original (checking its
   types back in the Supply), and the Silver or Changeling wasn't gained at all. *Trader (1V);
   Trader; Possession; Exchanging.* So `gain` returning `null` must mean "didn't gain", and a
@@ -411,6 +472,11 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   tie-breaker yet.
 - **Several players' after-turn abilities** (Possession) resolve starting with the player who
   last had a turn, which may not be the one whose regular turn it was.
+- **Possession and Outpost in one turn**: Outpost's extra turn comes first, then the Possession.
+  Untested; it depends on the order of after-turn abilities.
+- **A bot possessing someone plays their turn as if for them**: it gets the possessed player's
+  decisions and judges them by that player's deck. It should trash their good cards, play their
+  junk and buy what it wants itself. Balanced avoids buying Possession for now.
 
 ### Costs and values
 - **Costs are clamped to $0 once, after all changes apply.** Revisit if anything raises a cost

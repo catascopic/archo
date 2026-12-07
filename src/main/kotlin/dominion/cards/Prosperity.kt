@@ -429,11 +429,12 @@ object WarChest : CardDef("War Chest", 5), Treasure {
 
 	override suspend fun Play.effect() {
 		val named = turn.extensions[namedThisTurn]
+		val affordable = AnyCard costing upTo(5)
 		named += playerToLeft.nameACard(
 			"Name a card $player can't gain with War Chest", NameFor.BLOCK_GAIN, about = player,
-			suggestions = game.supply.topCards.map { it.def }.filter { costOf(it) <= 5 && it !in named },
+			suggestions = game.supply.topCards.map { it.def }.filter { affordable.matches(game, it) && it !in named },
 		)
-		gainCard((AnyCard costing upTo(5)).where("that wasn't named for War Chest this turn") { it !in named })
+		gainCard(affordable.where("that wasn't named for War Chest this turn") { it !in named })
 	}
 }
 
@@ -570,7 +571,7 @@ object Talisman : CardDef("Talisman", 4), Treasure, Trigger {
 	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: CardInstance): Response? {
 		if (occurrence.buyer != player || card !in inPlay) return null
 		val bought = occurrence.bought
-		if (occurrence.cost > 4 || bought.isVictory) return null
+		if (occurrence.cost > 4 || potionsIn(bought.def) > 0 || bought.isVictory) return null // "$4 or less" has no Potion
 		return Response(card, mandatory = true, orderCantMatter = true) { gain(bought.def) }
 	}
 }

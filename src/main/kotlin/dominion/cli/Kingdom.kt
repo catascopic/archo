@@ -50,7 +50,7 @@ private fun squash(name: String) = name.lowercase().filter { it.isLetter() }
 fun buildKingdom(chosen: List<CardDef>, pool: List<CardDef>, random: Random, size: Int = 10): List<CardDef> {
 	val missing = size - chosen.size
 	val fill = if (missing <= 0) emptyList() else (pool - chosen.toSet()).shuffled(random).take(missing)
-	return (chosen + fill).sortedWith(compareBy({ it.printedCost }, { it.name }))
+	return (chosen + fill).sortedWith(compareBy({ it.printedCost }, { it.potion }, { it.name }))
 }
 
 /**
