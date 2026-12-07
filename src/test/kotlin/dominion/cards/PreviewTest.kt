@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.Treasure
@@ -227,7 +227,7 @@ class PreviewBotGameTest {
 	@Test
 	fun `the bot plays Snowy Village after its other villages`() = runBlocking {
 		val game = Game(
-			listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())),
+			listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())),
 			kingdom = listOf(SnowyVillage, Village, Smithy), Random(0), startingDeck = emptyList(),
 		)
 		val bot = game.players[0]
@@ -242,7 +242,7 @@ class PreviewBotGameTest {
 
 	@Test
 	fun `the bot gains a cheaper card with Border Village and uses Royal Seal on good cards`() = runBlocking {
-		val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom = listOf(BorderVillage, RoyalSeal), Random(0))
+		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = listOf(BorderVillage, RoyalSeal), Random(0))
 		val bot = game.players[0]
 		val scope = PlayerScope(game, bot)
 		val before = game.cardsOf(bot).size
@@ -259,7 +259,7 @@ class PreviewBotGameTest {
 	@Test
 	fun `the bot reveals Tunnel for a Gold, even when it's discarded along with other cards`() = runBlocking {
 		val game = Game(
-			listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())),
+			listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())),
 			kingdom = listOf(Tunnel), Random(0), startingDeck = emptyList(),
 		)
 		val bot = game.players[0]
@@ -275,7 +275,7 @@ class PreviewBotGameTest {
 	fun `bots can play games with every preview card`() = runBlocking<Unit> {
 		for (seed in 1..10) {
 			val kingdom = PREVIEW + CURRENT_KINGDOM_CARDS.shuffled(Random(seed)).take(10 - PREVIEW.size)
-			val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom, Random(seed))
+			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed))
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 		}
@@ -285,7 +285,7 @@ class PreviewBotGameTest {
 	fun `bots can play games with Distant Lands, and only played ones score`() = runBlocking<Unit> {
 		for (seed in 1..10) {
 			val kingdom = listOf(DistantLands) + CURRENT_KINGDOM_CARDS.shuffled(Random(seed)).take(9)
-			val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom, Random(seed))
+			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed))
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 			for (player in game.players) {

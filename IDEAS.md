@@ -6,7 +6,7 @@ Things we've decided are worth doing, but not yet. Rules corner cases live in
 ## Bot choices between options
 
 **Problem.** An option (Steward's "+2 Cards / +$2 / trash 2") says nothing about what it does.
-`SimpleBot` guesses from the wording ("Gold" beats "+$" beats "+Cards"…) and refuses yes/no
+`HeuristicBot` guesses from the wording ("Gold" beats "+$" beats "+Cards"…) and refuses yes/no
 questions that start with "Trash".
 
 **Plan, in this order:**
@@ -16,7 +16,7 @@ questions that start with "Trash".
    return the chosen value, so the card's `when` is exhaustive and nothing is matched by index
    or wording. Cards and Supply piles can be options too (Embargo). The `Decider`
    gets an `OptionChoice`: each option's label and value, and a `subject` card (Crystal Ball's
-   top card). It still answers with an index. `SimpleBot` compares values for the cards it knows
+   top card). It still answers with an index. `HeuristicBot` compares values for the cards it knows
    (Crystal Ball, Pearl Diver, Native Village, Pirate Ship, Embargo); the rest still go by wording.
    An enum's wording is its `label`, through the `Labeled` interface, not its `toString()`, which
    stays the constant's name for debugging; values that aren't `Labeled` are shown by `toString()`.
@@ -48,7 +48,7 @@ questions that start with "Trash".
 **Started:** card choices can carry `ThenGain` (game/Decider.kt), saying what a trashed card turns
 into (Remodel +2, Upgrade exactly +1, Mine +3 Treasure). The bot values each trade by buy
 priority: the best gain minus what the card is worth keeping. Against Big Money in kingdoms with
-Remodel, Replace and Upgrade, SimpleBot went from 44 to 68 wins out of 200. Known weakness:
+Remodel, Replace and Upgrade, HeuristicBot went from 44 to 68 wins out of 200. Known weakness:
 an Action the bot wouldn't buy again (it has two) is worth 0 to keep, so it happily remodels
 its own Remodels and Upgrades into Gold. A real "worth keeping" score would fix that.
 
@@ -100,7 +100,7 @@ only lead with a Silver when a Corsair is actually affecting it; when it has no 
 Gold back if the rest already pay for what it means to buy (which means choosing the buy before
 playing Treasures); and weigh Corsair when deciding whether to buy Silver and Gold at all.
 
-Meanwhile `SimpleBuyRules.avoids` lists cards it plays badly and never buys (Lurker, Wishing Well,
+Meanwhile `BalancedBuyRules.avoids` lists cards it plays badly and never buys (Lurker, Wishing Well,
 Treasure Map, Lookout). Some first-edition Seaside choices are matched by their wording, as
 Native Village's is: Embargo always goes on the Curse pile, Pirate Ship raids until the mat
 has 3 tokens, Pearl Diver moves only an Action or a non-Copper Treasure to the top, and Navigator
@@ -108,7 +108,7 @@ never discards (option 0 by default). The first-edition Base set cards ask with 
 they can: Spy asks the Spy's player to pick the revealed card to discard, as `DISCARD` for
 their own (junk goes) and `DISCARD_THEIRS` for another's (good cards go), and Thief's gain is a
 `GAIN` choice that may take several (the bot takes every one it would buy, best first).
-Chancellor is a yes/no, and the bot always says yes. SimpleBuyRules never buys cards under $3, so it never buys
+Chancellor is a yes/no, and the bot always says yes. BalancedBuyRules never buys cards under $3, so it never buys
 Embargo or Pearl Diver at all. Neither buy rule buys a kingdom Victory card that isn't an Action
 (Gardens, Duke, Farm, Tunnel), so the bots only use Tunnel's Gold if they're handed one
 (Masquerade). Lookout is the forced-trash problem: with no junk among the 3 cards it
@@ -379,8 +379,11 @@ Then the bots learned the Prosperity cards they had been leaving alone (the note
 they did before):
 - The first copy of a strong Action (printed $6 or more: Grand Market, Goons, King's Court,
   Forge, Expand) beats Gold, and Bank at $7, if the deck has room for it; the first Hoard beats
-  Gold too. Investment, Collection and Anvil rank a little above Silver. Big Money's list gains
-  Mountebank, Goons and Rabble.
+  Gold too. Investment, Collection and Anvil rank a little above Silver. Big Money's whitelist
+  has since been reworked by hand (Charlatan, Monument, Magnate, Tiara, Clerk and Rabble in;
+  Mountebank and Goons out). Its tiers are 100 apart, so the whitelist has a band of its own
+  (2001 to 2999) however long it grows, and `onlyOne` lists the cards it buys a single copy of
+  (Chapel, Mine, Courtier, Clerk).
 - Anvil's discard carries a `ThenGain` like a remodeler's trash, with a `fixedLimit` of $4 since
   its limit doesn't depend on the card discarded. The bot discards a Treasure making at most $1
   (a Copper) when the gain is worth having.

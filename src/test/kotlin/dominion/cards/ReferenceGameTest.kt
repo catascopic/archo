@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.game.Game
 import dominion.game.Seat
 import kotlinx.coroutines.runBlocking
@@ -16,13 +16,13 @@ import kotlin.test.assertEquals
  * rules fix that touches these cards): if so, check the new result makes sense and update the
  * numbers. If not, something broke.
  *
- * To watch it: dominion demo --bot simple --seed 42 --cards cellar moat merchant village militia remodel smithy throne market witch
+ * To watch it: dominion demo --bot balanced --seed 42 --cards cellar moat merchant village militia remodel smithy throne market witch
  */
 class ReferenceGameTest {
 	@Test
 	fun `the reference game ends the same way`() = runBlocking {
 		val game = Game(
-			listOf(Seat("Alice", SimpleBot()), Seat("Bob", SimpleBot())),
+			listOf(Seat("Alice", HeuristicBot()), Seat("Bob", HeuristicBot())),
 			kingdom = listOf(Cellar, Moat, Merchant, Village, Militia, Remodel, Smithy, ThroneRoom, Market, Witch),
 			random = Random(42),
 		)

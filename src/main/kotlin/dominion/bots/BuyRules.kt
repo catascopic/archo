@@ -60,7 +60,7 @@ import dominion.game.Game
 import dominion.game.PlayerState
 
 /**
- * What a bot wants to gain. [SimpleBot] makes every other decision itself and asks these rules
+ * What a bot wants to gain. [HeuristicBot] makes every other decision itself and asks these rules
  * only which card to buy or gain (and, for Masquerade, which card it minds losing least).
  */
 interface BuyRules {
@@ -102,7 +102,7 @@ internal const val MONEY_WITHOUT_COPPER = 3
  * Money and Victory cards, plus up to two copies of any Action costing $3+ that the deck has
  * room for (see [fitsDeck]).
  */
-object SimpleBuyRules : BuyRules {
+object BalancedBuyRules : BuyRules {
 	/**
 	 * Cards this bot plays badly, so it never buys or gains them by choice. (It still plays them
 	 * if it ends up with one, from Masquerade say.) A smarter bot would need a shorter list.
@@ -119,36 +119,44 @@ object SimpleBuyRules : BuyRules {
 
 	override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
 		val copiesOwned = game.cardsOf(player).count { it.def == card }
-		val isAction = game.isType(card, CardType.ACTION)
-		return when {
-			card in avoids -> 0
-			card == Colony -> 110
-			card == Province && provinceWaits(game) -> 45
-			card == Province -> 100
-			card == Platinum -> 70
-			card == Duchy && nearEnd(game, 4) -> 60
-			card == Bank -> 55 // only at $7, where it usually beats Gold in a deck of money
-			card == Gold -> 50
-			card == Estate && nearEnd(game, 2) -> 20
-			card == Mint && mintWouldTrashMoney(game, player) -> 0
-			card == Hoard -> if (copiesOwned == 0) 51 else 9 // one is worth more than a Gold, as it brings Golds while greening; more are Silvers
-			// The first of a strong Action (Grand Market, Goons, King's Court) beats Gold, or Bank at $7.
-			isAction && card.printedCost >= STRONG_ACTION_COST && copiesOwned == 0 && fitsDeck(game, player, card) ->
-				56 + card.printedCost - STRONG_ACTION_COST
-			isAction && game.costOf(card) >= 3 && copiesOwned < 2 && fitsDeck(game, player, card) -> 10 + game.costOf(card)
-			card == Investment && copiesOwned < 2 -> 13 // trashes junk, and later cashes in for VP
-			card == Collection && copiesOwned < 2 -> 13 // a Silver with +1 Buy, and VP for the Actions it buys
-			card == Anvil && copiesOwned < 2 -> 11 // $1, and a Copper discarded for a Silver or a $4 Action
-			card == Venture -> 12 // a Silver that finds another Treasure
-			card == RoyalSeal -> 11 // a Silver that can put good gains on the deck
-			card == Tiara || card == CrystalBall -> 11
-			card == Contraband -> 12 // $3 and +1 Buy, though the others choose what it can't buy
-			card == WarChest -> 11 // gains a $5, though not the one the others name
-			card == Talisman -> 11 // $1, and its copies of cheap cards are mostly Silvers
-			card == Silver -> 10
-			card == Copper && needsCopper(game, player) -> 1
+		return when (card) {
+			in avoids -> 0
+			Colony -> 110
+			Province if provinceWaits(game) -> 45
+			Province -> 100
+			Platinum -> 70
+			Duchy if nearEnd(game, 4) -> 60
+			Bank -> 55 // only at $7, where it usually beats Gold in a deck of money
+			Gold -> 50
+			Estate if nearEnd(game, 2) -> 20
+			Mint if mintWouldTrashMoney(game, player) -> 0
+			Hoard -> if (copiesOwned == 0) 51 else 9 // one is worth more than a Gold, as it brings Golds while greening; more are Silvers
+			else if game.isType(card, CardType.ACTION) -> actionPriority(game, player, card, copiesOwned)
+			Investment if copiesOwned < 2 -> 13 // trashes junk, and later cashes in for VP
+			Collection if copiesOwned < 2 -> 13 // a Silver with +1 Buy, and VP for the Actions it buys
+			Anvil if copiesOwned < 2 -> 11 // $1, and a Copper discarded for a Silver or a $4 Action
+			Venture -> 12 // a Silver that finds another Treasure
+			RoyalSeal -> 11 // a Silver that can put good gains on the deck
+			Tiara, CrystalBall -> 11
+			Contraband -> 12 // $3 and +1 Buy, though the others choose what it can't buy
+			WarChest -> 11 // gains a $5, though not the one the others name
+			Talisman -> 11 // $1, and its copies of cheap cards are mostly Silvers
+			Silver -> 10
+			Copper if needsCopper(game, player) -> 1
 			else -> 0
 		}
+	}
+
+	/**
+	 * Any Action not named above: up to two copies costing $3 or more, if the deck has room for
+	 * them ([fitsDeck]). The first of a strong one (Grand Market, Goons, King's Court) beats Gold,
+	 * or Bank at $7.
+	 */
+	private fun actionPriority(game: Game, player: PlayerState, card: CardDef, copiesOwned: Int): Int = when {
+		!fitsDeck(game, player, card) -> 0
+		card.printedCost >= STRONG_ACTION_COST && copiesOwned == 0 -> 56 + card.printedCost - STRONG_ACTION_COST
+		game.costOf(card) >= 3 && copiesOwned < 2 -> 10 + game.costOf(card)
+		else -> 0
 	}
 
 	/**
@@ -215,21 +223,21 @@ object BigMoneyBuyRules : BuyRules {
 	 * stays below a late Estate (3000).
 	 */
 	override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
-		return when {
-			card == Colony -> 11000
-			card == Province -> 10000
-			card == Platinum -> 7000
-			card == Duchy && nearEnd(game, 4) -> 6000
-			card == Bank -> 5500
+		return when (card) {
+			Colony -> 11000
+			Province if provinceWaits(game) -> 4500 // before the plain Province: the first branch that matches wins
+			Province -> 10000
+			Platinum -> 7000
+			Duchy if nearEnd(game, 4) -> 6000
+			Bank -> 5500
 			// card == Farm && nearEnd(game, 4) -> 5200
-			card == Hoard && game.cardsOf(player).none { it.def == Hoard } -> 5100
-			card == Gold -> 5000
-			card == Province && provinceWaits(game) -> 4500
-			card == Duchy && nearEnd(game, 5) -> 4000
-			card == Estate && nearEnd(game, 2) -> 3000
-			card in whitelist -> whitelistPriority(game, player, card)
-			card == Silver -> 1000
-			card == Copper && needsCopper(game, player) -> 100
+			Hoard if game.cardsOf(player).none { it.def == Hoard } -> 5100
+			Gold -> 5000
+			Duchy if nearEnd(game, 5) -> 4000
+			Estate if nearEnd(game, 2) -> 3000
+			in whitelist -> whitelistPriority(game, player, card)
+			Silver -> 1000
+			Copper if needsCopper(game, player) -> 100
 			else -> 0 // never Curse or anything else, nor Copper unless the deck has almost no money
 		}
 	}

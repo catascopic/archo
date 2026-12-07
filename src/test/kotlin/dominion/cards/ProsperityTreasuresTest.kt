@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.game.CardTest
 import dominion.game.Game
@@ -248,10 +248,10 @@ class ProsperityTreasuresTest : CardTest(
 	}
 }
 
-/** How [SimpleBot] plays these Treasures, in games of its own. */
+/** How [HeuristicBot] plays these Treasures, in games of its own. */
 class ProsperityTreasuresBotTest {
 	private fun botGame(vararg kingdom: CardDef) =
-		Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom.toList(), Random(0))
+		Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom.toList(), Random(0))
 
 	/** The $ the bot made this turn: what's left, plus what it spent on buying. */
 	private fun Game.coinsMade(turn: Turn) =

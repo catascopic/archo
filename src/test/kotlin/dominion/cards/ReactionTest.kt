@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.game.CardChoice
 import dominion.game.Game
 import dominion.game.GameEvent
@@ -78,7 +78,7 @@ class ReactionTest : CardTest() {
 
 class BotChoiceTest {
 	private fun botGame(): Game =
-		Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom = listOf(Pawn, Smithy, WishingWell), Random(0), startingDeck = emptyList())
+		Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = listOf(Pawn, Smithy, WishingWell), Random(0), startingDeck = emptyList())
 
 	@Test
 	fun `the bot takes +1 Action from Pawn when it has another Action to play`() = runBlocking {
@@ -98,14 +98,14 @@ class BotChoiceTest {
 		val game = botGame()
 		val bot = game.players[0]
 		val choices = listOfNotNull(game.supply.pileFor(WishingWell)?.top, game.supply.pileFor(Silver)?.top)
-		val bought = SimpleBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, choices, 0, 1))
+		val bought = HeuristicBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, choices, 0, 1))
 		assertEquals(listOf(Silver), bought.defs())
 	}
 
 	@Test
 	fun `bots reacting with Secret Chamber don't react forever`() = runBlocking<Unit> {
 		val game = Game(
-			listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())),
+			listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())),
 			kingdom = listOf(Militia, SecretChamber, Diplomat, Moat), Random(1),
 			startingDeck = List(6) { Copper } + listOf(Estate, Militia, SecretChamber, Diplomat),
 		)

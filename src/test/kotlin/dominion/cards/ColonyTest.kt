@@ -2,8 +2,8 @@ package dominion.cards
 
 import dominion.bots.BigMoneyBot
 import dominion.bots.BigMoneyBuyRules
-import dominion.bots.SimpleBot
-import dominion.bots.SimpleBuyRules
+import dominion.bots.HeuristicBot
+import dominion.bots.BalancedBuyRules
 import dominion.cli.decideColonies
 import dominion.game.Game
 import dominion.game.Seat
@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 /** Platinum and Colony: games "with Colonies", how setup decides on them, and how bots value them. */
 class ColonyTest {
 	private fun game(players: Int = 2, colonies: Boolean = true) =
-		Game(List(players) { Seat("P$it", SimpleBot()) }, kingdom = listOf(Bank), Random(0), usesColonies = colonies)
+		Game(List(players) { Seat("P$it", HeuristicBot()) }, kingdom = listOf(Bank), Random(0), usesColonies = colonies)
 
 	private fun emptyPile(game: Game, name: String) {
 		val pile = game.supply.pileNamed(name)!!
@@ -83,7 +83,7 @@ class ColonyTest {
 	fun `bots want Colony most, and Platinum over Gold`() {
 		val game = game()
 		val bot = game.players[0]
-		for (rules in listOf(SimpleBuyRules, BigMoneyBuyRules)) {
+		for (rules in listOf(BalancedBuyRules, BigMoneyBuyRules)) {
 			assertTrue(rules.priority(game, bot, Colony) > rules.priority(game, bot, Province), "$rules")
 			assertTrue(rules.priority(game, bot, Platinum) > rules.priority(game, bot, Gold), "$rules")
 		}
@@ -93,10 +93,10 @@ class ColonyTest {
 	fun `with Colonies an early Province waits for Gold, but not near the end`() {
 		val game = game()
 		val bot = game.players[0]
-		assertTrue(SimpleBuyRules.priority(game, bot, Gold) > SimpleBuyRules.priority(game, bot, Province))
+		assertTrue(BalancedBuyRules.priority(game, bot, Gold) > BalancedBuyRules.priority(game, bot, Province))
 		val colonies = game.supply.pileNamed(Colony.name)!!
 		for (card in colonies.toList().drop(3)) game.trash(card) // 3 Colonies left
-		assertTrue(SimpleBuyRules.priority(game, bot, Province) > SimpleBuyRules.priority(game, bot, Gold))
+		assertTrue(BalancedBuyRules.priority(game, bot, Province) > BalancedBuyRules.priority(game, bot, Gold))
 	}
 
 	@Test

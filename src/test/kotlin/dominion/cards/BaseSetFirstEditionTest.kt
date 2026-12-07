@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.CardChoice
@@ -185,14 +185,14 @@ class BaseSetFirstEditionTest : CardTest(players = 3, kingdom = listOf(Moat, Tun
 	}
 }
 
-/** How SimpleBot answers the questions these cards ask. */
+/** How HeuristicBot answers the questions these cards ask. */
 class BaseSetFirstEditionBotTest {
-	private val game = Game(listOf(Seat("Bot", SimpleBot()), Seat("Other", SimpleBot())), kingdom = emptyList(), Random(0), startingDeck = emptyList())
+	private val game = Game(listOf(Seat("Bot", HeuristicBot()), Seat("Other", HeuristicBot())), kingdom = emptyList(), Random(0), startingDeck = emptyList())
 	private val bot = game.players[0]
 
 	private fun choose(purpose: Purpose, options: List<CardDef>, min: Int = 0, max: Int = 1) = runBlocking {
 		val cards = game.put(game.players[1].hand, *options.toTypedArray())
-		SimpleBot().chooseCards(game, bot, CardChoice("?", purpose, cards, min, max)).defs()
+		HeuristicBot().chooseCards(game, bot, CardChoice("?", purpose, cards, min, max)).defs()
 	}
 
 	@Test

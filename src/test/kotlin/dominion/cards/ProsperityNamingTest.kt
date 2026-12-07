@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.CardTest
@@ -118,17 +118,17 @@ class ProsperityNamingTest : CardTest(
 	}
 }
 
-/** How SimpleBot names cards. */
+/** How HeuristicBot names cards. */
 class ProsperityNamingBotTest {
 	private val game = Game(
-		listOf(Seat("Bot", SimpleBot()), Seat("Other", SimpleBot())),
+		listOf(Seat("Bot", HeuristicBot()), Seat("Other", HeuristicBot())),
 		kingdom = listOf(Laboratory, Village), Random(0), startingDeck = emptyList(),
 	)
 	private val bot = game.players[0]
 	private val other = game.players[1]
 
 	private fun name(why: NameFor, about: PlayerState, suggestions: List<CardDef>) = runBlocking {
-		SimpleBot().nameCard(game, bot, NameChoice("?", why, about, suggestions))
+		HeuristicBot().nameCard(game, bot, NameChoice("?", why, about, suggestions))
 	}
 
 	@Test

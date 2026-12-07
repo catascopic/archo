@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
 /** How the bots buy and play the Prosperity cards they used to leave alone or misplay. */
 class ProsperityBotTest {
 	private val game = Game(
-		listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())),
+		listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())),
 		kingdom = listOf(Anvil, Bishop, Collection, Expand, Goons, GrandMarket, Hoard, Investment, KingsCourt, Bank),
 		Random(0),
 	)
@@ -48,7 +48,7 @@ class ProsperityBotTest {
 		return turn
 	}
 
-	private fun priority(card: CardDef) = SimpleBuyRules.priority(game, bot, card)
+	private fun priority(card: CardDef) = BalancedBuyRules.priority(game, bot, card)
 
 	// ---- Buying ----
 
@@ -123,9 +123,9 @@ class ProsperityBotTest {
 		val bishop = game.put(bot.hand, Bishop).first()
 		val choice = CardChoice("Play an Action", Purpose.PLAY, listOf(bishop), 0, 1)
 		game.put(bot.hand, Silver, Gold)
-		assertTrue(SimpleBot().chooseCards(game, bot, choice).isEmpty(), "it would trash the Silver")
+		assertTrue(HeuristicBot().chooseCards(game, bot, choice).isEmpty(), "it would trash the Silver")
 		game.put(bot.hand, Curse)
-		assertEquals(listOf(bishop), SimpleBot().chooseCards(game, bot, choice))
+		assertEquals(listOf(bishop), HeuristicBot().chooseCards(game, bot, choice))
 	}
 
 	@Test
@@ -147,7 +147,7 @@ class ProsperityBotTest {
 	fun `bots play whole games with these cards`() = runBlocking<Unit> {
 		for (seed in 1..6) {
 			val kingdom = listOf(Anvil, Bishop, Collection, Expand, Goons, GrandMarket, Hoard, Investment, Smithy, Village)
-			val players = listOf(Seat("A", SimpleBot()), Seat("B", BigMoneyBot()))
+			val players = listOf(Seat("A", HeuristicBot()), Seat("B", BigMoneyBot()))
 			val game = Game(players, kingdom, Random(seed), usesColonies = seed % 2 == 0)
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "seed $seed")

@@ -1,8 +1,8 @@
 package dominion.cards
 
 import dominion.bots.BigMoneyBuyRules
-import dominion.bots.SimpleBot
-import dominion.bots.SimpleBuyRules
+import dominion.bots.HeuristicBot
+import dominion.bots.BalancedBuyRules
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.cli.EventFormatter
@@ -260,7 +260,7 @@ class ProsperityTest : CardTest(
 class ProsperityBotGameTest {
 	@Test
 	fun `the bot trashes junk and top-decks good cards with Watchtower`() = runBlocking {
-		val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom = listOf(Watchtower), Random(0))
+		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = listOf(Watchtower), Random(0))
 		val bot = game.players[0]
 		game.put(bot.hand, Watchtower)
 		val scope = PlayerScope(game, bot)
@@ -275,7 +275,7 @@ class ProsperityBotGameTest {
 
 	@Test
 	fun `the bot copies its best Treasure with Mint`() = runBlocking {
-		val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom = listOf(Mint), Random(0))
+		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = listOf(Mint), Random(0))
 		val bot = game.players[0]
 		val turn = game.beginTurn(bot)
 		for (card in bot.hand) game.trash(card)
@@ -286,9 +286,9 @@ class ProsperityBotGameTest {
 
 	@Test
 	fun `the bot buys Mint only when it would trash nothing but Coppers`() = runBlocking {
-		val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom = listOf(Mint), Random(0))
+		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = listOf(Mint), Random(0))
 		val bot = game.players[0]
-		val rules = SimpleBuyRules
+		val rules = BalancedBuyRules
 		game.put(bot.inPlay, Copper, Copper, Copper, Copper, Copper)
 		assertTrue(rules.priority(game, bot, Mint) > 0, "trashing Coppers is what Mint is for")
 		game.put(bot.inPlay, Silver)
@@ -304,7 +304,7 @@ class ProsperityBotGameTest {
 			val ours = List(5) { prosperity[(seed * 5 + it) % prosperity.size] }.distinct()
 			val kingdom = ours + (CURRENT_KINGDOM_CARDS - ours.toSet()).shuffled(Random(seed)).take(10 - ours.size)
 			// Half the games with Platinum and Colony.
-			val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom, Random(seed), usesColonies = seed % 2 == 0)
+			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), usesColonies = seed % 2 == 0)
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 			cursesPlayed += game.events.count { it is GameEvent.Played && it.card.def == Curse }
@@ -314,7 +314,7 @@ class ProsperityBotGameTest {
 
 	@Test
 	fun `bots play a Curse for $1 with Charlatan, but never buy one`() = runBlocking {
-		val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom = listOf(Charlatan), Random(0))
+		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = listOf(Charlatan), Random(0))
 		val bot = game.players[0]
 		val turn = game.beginTurn(bot)
 		for (card in bot.hand) game.trash(card)
@@ -322,7 +322,7 @@ class ProsperityBotGameTest {
 		turn.buyPhase()
 		assertEquals(listOf<CardDef>(Curse, Silver), bot.inPlay.defs().sortedBy { it.name })
 		assertEquals(1, game.cardsOf(bot).count { it.def == Curse }, "it bought something else, or nothing")
-		assertEquals(0, SimpleBuyRules.priority(game, bot, Curse))
+		assertEquals(0, BalancedBuyRules.priority(game, bot, Curse))
 		assertEquals(0, BigMoneyBuyRules.priority(game, bot, Curse))
 	}
 }

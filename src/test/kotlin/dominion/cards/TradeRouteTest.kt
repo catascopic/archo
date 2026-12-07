@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.CardTest
@@ -94,7 +94,7 @@ class TradeRouteBotTest {
 	@Test
 	fun `bots can play a game with Trade Route, and the mat fills up`() = runBlocking {
 		val kingdom = listOf(TradeRoute, Gardens, GreatHall, Smithy, Village, Market, Moat, Cellar, Workshop, Militia)
-		val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom, Random(1))
+		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(1))
 		game.playToEnd(turnLimit = 300)
 		assertTrue(game.isOver)
 		assertTrue(game.extensions[TradeRoute.mat] >= 1)

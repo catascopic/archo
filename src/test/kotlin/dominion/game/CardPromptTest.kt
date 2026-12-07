@@ -1,6 +1,6 @@
 package dominion.game
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.cards.Baron
 import dominion.cards.Cellar
@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 /** The prompts cards worded from their choices ([CardSpec]), as a player sees them when the card is played. */
 class CardPromptTest {
 	/** A bot that keeps the prompt of every card choice it's asked. */
-	private class Recorder(private val bot: SimpleBot = SimpleBot()) : Decider by bot {
+	private class Recorder(private val bot: HeuristicBot = HeuristicBot()) : Decider by bot {
 		val prompts = mutableListOf<String>()
 
 		override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
@@ -37,7 +37,7 @@ class CardPromptTest {
 
 	private val recorder = Recorder()
 	private val game = Game(
-		listOf(Seat("A", recorder), Seat("B", SimpleBot())),
+		listOf(Seat("A", recorder), Seat("B", HeuristicBot())),
 		kingdom = listOf(CountingHouse, KingsCourt, Lurker, Mine, Moneylender, Smithy, WarChest),
 		Random(0),
 	)

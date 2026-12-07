@@ -40,12 +40,13 @@ import dominion.game.SupplyPile
 import dominion.game.ThenGain
 
 /**
- * A deliberately simple bot: crude rules of thumb for every choice, and [buyRules] for what to
+ * A bot that plays by rules of thumb: one for each kind of choice, and [buyRules] for what to
  * buy or gain. It makes legal, mostly sensible choices, which is enough to play whole games
- * while the engine is being built. The default rules buy money plus up to two of each Action
- * the deck has room for; [BigMoneyBot] uses the same bot with stricter rules.
+ * while the engine is being built. Every bot is this one with its own buy rules: by default
+ * [BalancedBuyRules], money plus up to two of each Action the deck has room for (`--bot
+ * balanced`); [BigMoneyBot] uses [BigMoneyBuyRules].
  */
-class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
+class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider {
 	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
 		val options = choice.options
 		val preferred: List<CardInstance> = when (choice.purpose) {

@@ -39,7 +39,7 @@ private class Watcher(private val bot: Decider) : Decider by bot {
 class BotHealthTest {
 	@Test
 	fun `bots rarely draw Actions they can't play`() = runBlocking {
-		for ((name, make) in listOf("SimpleBot" to { SimpleBot() }, "Big Money" to { BigMoneyBot() })) {
+		for ((name, make) in listOf("HeuristicBot" to { HeuristicBot() }, "Big Money" to { BigMoneyBot() })) {
 			val watchers = mutableListOf<Watcher>()
 			var actionsOwned = 0
 			var cardsOwned = 0
@@ -62,7 +62,7 @@ class BotHealthTest {
 				"(${"%.2f".format(watchers.sumOf { it.strandedActions }.toDouble() / turns)} per turn); " +
 				"final decks ${100 * actionsOwned / cardsOwned}% Actions"
 			println(report)
-			// SimpleBot stranded Actions on 26% of turns when it bought two of every Action.
+			// HeuristicBot stranded Actions on 26% of turns when it bought two of every Action.
 			assertTrue(100 * stuck / turns < 10, report)
 		}
 	}

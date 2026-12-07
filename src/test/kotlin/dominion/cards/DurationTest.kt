@@ -4,7 +4,7 @@ import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.cli.EventFormatter
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.game.CardChoice
 import dominion.game.CardTest
 import dominion.game.FaceDownZone
@@ -269,7 +269,7 @@ private object Troll : CardDef("Troll", 5, CardType.DURATION), Action {
 }
 
 class HavenBotTest {
-	private val game = Game(listOf(Seat("Bot", SimpleBot()), Seat("Other", SimpleBot())), kingdom = listOf(Smithy, Haven), random = Random(0))
+	private val game = Game(listOf(Seat("Bot", HeuristicBot()), Seat("Other", HeuristicBot())), kingdom = listOf(Smithy, Haven), random = Random(0))
 	private val bot = game.players[0]
 
 	/** What the bot sets aside from [hand] with one Action left to play. */
@@ -277,7 +277,7 @@ class HavenBotTest {
 		game.beginTurn(bot)
 		for (card in bot.hand) game.trash(card)
 		val options = game.put(bot.hand, *hand)
-		SimpleBot().chooseCards(game, bot, CardChoice("Set aside", Purpose.SET_ASIDE, options, 1, 1)).single().def
+		HeuristicBot().chooseCards(game, bot, CardChoice("Set aside", Purpose.SET_ASIDE, options, 1, 1)).single().def
 	}
 
 	@Test

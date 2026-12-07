@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.CardChoice
@@ -274,7 +274,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 	fun `bots finish games with the removed Seaside cards`() = runBlocking {
 		for (seed in 1..10) {
 			val game = Game(
-				listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot()), Seat("C", SimpleBot())),
+				listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot()), Seat("C", HeuristicBot())),
 				kingdom = listOf(Ambassador, Embargo, Explorer, GhostShip, Navigator, PearlDiver, PirateShip, SeaHag, Moat, Smithy),
 				random = Random(seed),
 			)
@@ -287,7 +287,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 	fun `bots finish games with Ghost Ship, Pirate Ship and Sea Hag, which they skip when Explorer is there`() = runBlocking {
 		for (seed in 1..10) {
 			val game = Game(
-				listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot()), Seat("C", SimpleBot())),
+				listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot()), Seat("C", HeuristicBot())),
 				kingdom = listOf(GhostShip, PirateShip, SeaHag, Moat, Village),
 				random = Random(seed),
 			)
@@ -299,17 +299,17 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 
 /** The bot's choices for these cards, asked directly: it never buys Embargo or Pearl Diver ($2) itself. */
 class SeasideFirstEditionBotTest {
-	private val game = Game(listOf(Seat("Bot", SimpleBot()), Seat("Other", SimpleBot())), kingdom = listOf(Embargo, PirateShip), Random(0), startingDeck = emptyList())
+	private val game = Game(listOf(Seat("Bot", HeuristicBot()), Seat("Other", HeuristicBot())), kingdom = listOf(Embargo, PirateShip), Random(0), startingDeck = emptyList())
 	private val bot = game.players[0]
 
 	private fun choose(purpose: Purpose, options: List<CardDef>, min: Int = 1, max: Int = 1) = runBlocking {
 		val cards = game.put(game.players[1].hand, *options.toTypedArray())
-		SimpleBot().chooseCards(game, bot, CardChoice("?", purpose, cards, min, max)).defs()
+		HeuristicBot().chooseCards(game, bot, CardChoice("?", purpose, cards, min, max)).defs()
 	}
 
 	/** The index of the option the bot picks of [options], each shown as its `toString()`. */
 	private fun <T> option(options: List<T>, subject: CardInstance? = null) = runBlocking {
-		SimpleBot().chooseOption(game, bot, OptionChoice("?", options.map { Option(it.toString(), it) }, subject))
+		HeuristicBot().chooseOption(game, bot, OptionChoice("?", options.map { Option(it.toString(), it) }, subject))
 	}
 
 	@Test

@@ -103,16 +103,16 @@ class BigMoneyBotTest {
 	}
 
 	@Test
-	fun `SimpleBot still uses its own rules`() = runBlocking {
+	fun `HeuristicBot on its own still uses the balanced rules`() = runBlocking {
 		val options = listOf(Silver, Smithy).map { game.supply.pileFor(it)!!.top!! }
-		val bought = SimpleBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1))
+		val bought = HeuristicBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1))
 		assertEquals(listOf(Smithy), bought.map { it.def })
 	}
 }
 
-class SimpleBuyRulesTest {
+class BalancedBuyRulesTest {
 	private val game = Game(
-		listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())),
+		listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())),
 		kingdom = listOf(Smithy, Witch, Village, Market),
 		random = Random(0),
 	)
@@ -120,7 +120,7 @@ class SimpleBuyRulesTest {
 
 	private fun buys(vararg cards: CardDef): CardDef? = runBlocking {
 		val options = cards.map { game.supply.pileFor(it)!!.top!! }
-		SimpleBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).singleOrNull()?.def
+		HeuristicBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).singleOrNull()?.def
 	}
 
 	@Test
@@ -148,8 +148,8 @@ class SimpleBuyRulesTest {
 }
 
 /**
- * Big Money against SimpleBot on random kingdoms, each kingdom played twice so both bots get to
- * go first. The bots don't use randomness, so this always gives the same result.
+ * Big Money against the balanced bot (HeuristicBot with its default rules) on random kingdoms,
+ * each kingdom played twice so both bots get to go first. The bots don't use randomness, so this always gives the same result.
  */
 class BotComparisonTest {
 	private fun play(seed: Int, first: Pair<String, Decider>, second: Pair<String, Decider>): String? = runBlocking {
@@ -162,17 +162,17 @@ class BotComparisonTest {
 	}
 
 	@Test
-	fun `Big Money beats SimpleBot most of the time`() {
+	fun `Big Money beats the balanced bot most of the time`() {
 		val games = 100
 		val winners = (1..games / 2).flatMap { seed ->
 			listOf(
-				play(seed, "big" to BigMoneyBot(), "simple" to SimpleBot()),
-				play(seed, "simple" to SimpleBot(), "big" to BigMoneyBot()),
+				play(seed, "big" to BigMoneyBot(), "balanced" to HeuristicBot()),
+				play(seed, "balanced" to HeuristicBot(), "big" to BigMoneyBot()),
 			)
 		}
 		val big = winners.count { it == "big" }
-		val simple = winners.count { it == "simple" }
-		println("Big Money won $big, SimpleBot won $simple, ${games - big - simple} ties")
-		assertTrue(big > simple, "Big Money won $big, SimpleBot won $simple")
+		val balanced = winners.count { it == "balanced" }
+		println("Big Money won $big, the balanced bot won $balanced, ${games - big - balanced} ties")
+		assertTrue(big > balanced, "Big Money won $big, the balanced bot won $balanced")
 	}
 }

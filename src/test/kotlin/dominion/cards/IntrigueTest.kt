@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.game.Game
 import dominion.game.Seat
 import dominion.game.CardTest
@@ -461,7 +461,7 @@ class IntrigueBotGameTest {
 		for (seed in 1..40) {
 			val kingdom = (INTRIGUE + INTRIGUE_FIRST_EDITION).shuffled(Random(seed)).take(6) + BASE_SET.shuffled(Random(seed)).take(4)
 			check(kingdom.all { it in pool })
-			val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot()), Seat("C", SimpleBot())), kingdom, Random(seed))
+			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot()), Seat("C", HeuristicBot())), kingdom, Random(seed))
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 			assertFalse(game.currentTurn != null, "no turn should be left running")

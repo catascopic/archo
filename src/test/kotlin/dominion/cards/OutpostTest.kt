@@ -2,7 +2,7 @@ package dominion.cards
 
 import dominion.card.Action
 import dominion.card.CardDef
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.cli.EventFormatter
 import dominion.game.Game
 import dominion.game.GameEvent
@@ -266,7 +266,7 @@ class OutpostBotTest {
 		var games = 0
 		for (seed in 1..20) {
 			val game = Game(
-				listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())),
+				listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())),
 				kingdom = listOf(Outpost, Village, Smithy, Caravan, Market, Militia, Moat, Cellar, Workshop, Festival),
 				random = Random(seed),
 			)

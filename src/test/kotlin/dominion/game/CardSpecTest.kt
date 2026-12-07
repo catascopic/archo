@@ -1,6 +1,6 @@
 package dominion.game
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.cards.Charlatan
 import dominion.cards.Copper
@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 /** What a [CardSpec] allows, and the words made from it: the noun phrases, and whole prompts. */
 class CardSpecTest {
 	private fun game(vararg kingdom: CardDef) =
-		Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom.toList(), Random(0))
+		Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom.toList(), Random(0))
 
 	private val game = game(Smithy, GreatHall)
 

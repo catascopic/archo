@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.CardChoice
@@ -225,14 +225,14 @@ class ProsperityVpTest : CardTest(
 	}
 }
 
-/** How SimpleBot answers these cards' questions. */
+/** How HeuristicBot answers these cards' questions. */
 class ProsperityVpBotTest {
-	private val game = Game(listOf(Seat("Bot", SimpleBot()), Seat("Other", SimpleBot())), kingdom = emptyList(), Random(0), startingDeck = emptyList())
+	private val game = Game(listOf(Seat("Bot", HeuristicBot()), Seat("Other", HeuristicBot())), kingdom = emptyList(), Random(0), startingDeck = emptyList())
 	private val bot = game.players[0]
 
 	private fun investmentChoice(): Investment.Choice = runBlocking {
 		val options = Investment.Choice.entries.map { Option(it.toString(), it) }
-		Investment.Choice.entries[SimpleBot().chooseOption(game, bot, OptionChoice("Investment: choose one", options))]
+		Investment.Choice.entries[HeuristicBot().chooseOption(game, bot, OptionChoice("Investment: choose one", options))]
 	}
 
 	@Test
@@ -246,8 +246,8 @@ class ProsperityVpBotTest {
 	@Test
 	fun `the bot takes every Copper with Counting House, and discards a Curse to Mountebank`() = runBlocking {
 		val coppers = game.put(bot.discard, Copper, Copper)
-		assertEquals(coppers, SimpleBot().chooseCards(game, bot, CardChoice("?", Purpose.TAKE_INTO_HAND, coppers, 0, Int.MAX_VALUE)))
+		assertEquals(coppers, HeuristicBot().chooseCards(game, bot, CardChoice("?", Purpose.TAKE_INTO_HAND, coppers, 0, Int.MAX_VALUE)))
 		val curse = game.put(bot.hand, Curse)
-		assertEquals(curse, SimpleBot().chooseCards(game, bot, CardChoice("?", Purpose.DISCARD, curse, 0, 1)))
+		assertEquals(curse, HeuristicBot().chooseCards(game, bot, CardChoice("?", Purpose.DISCARD, curse, 0, 1)))
 	}
 }

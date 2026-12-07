@@ -1,7 +1,7 @@
 package dominion.cards
 
 import dominion.card.CardDef
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.cli.EventFormatter
 import dominion.game.Game
 import dominion.game.GameEvent
@@ -145,7 +145,7 @@ class BandOfMisfitsTest : CardTest(
 class BandOfMisfitsBotTest {
 	/** Has the bot play Band of Misfits with [inHand] in hand, and returns the Supply card it chose. */
 	private fun botPlaysBandOfMisfits(kingdom: List<CardDef>, vararg inHand: CardDef): CardDef = runBlocking {
-		val game = Game(listOf(Seat("Bot", SimpleBot()), Seat("Other", SimpleBot())), kingdom, Random(0), startingDeck = emptyList())
+		val game = Game(listOf(Seat("Bot", HeuristicBot()), Seat("Other", HeuristicBot())), kingdom, Random(0), startingDeck = emptyList())
 		val bot = game.players[0]
 		val turn = game.beginTurn(bot)
 		game.put(bot.deck, Copper, Copper, Copper, Copper, Copper, Copper, Copper)

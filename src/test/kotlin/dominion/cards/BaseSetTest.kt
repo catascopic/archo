@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.Seat
@@ -336,7 +336,7 @@ class BotGameTest {
 	fun `bots can play whole games with every base set card`() = runBlocking<Unit> {
 		for (seed in 1..20) {
 			val kingdom = BASE_SET.shuffled(Random(seed)).take(10)
-			val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot()), Seat("C", SimpleBot())), kingdom, Random(seed))
+			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot()), Seat("C", HeuristicBot())), kingdom, Random(seed))
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 		}

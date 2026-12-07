@@ -24,15 +24,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /** Trashing a card to gain a better one (Remodel, Upgrade, Mine): the bot values the trade. */
-class SimpleBotTradeTest {
-	private val game = Game(listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot())), kingdom = emptyList(), random = Random(0))
+class HeuristicBotTradeTest {
+	private val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = emptyList(), random = Random(0))
 	private val bot = game.players[0]
 
 	/** What the bot trashes from a hand of [hand] for [thenGain]; [optional] like Mine, otherwise like Remodel. */
 	private fun trades(thenGain: ThenGain, vararg hand: CardDef, optional: Boolean = false): CardDef? = runBlocking {
 		val options = game.put(bot.hand, *hand)
 		val choice = CardChoice("Trash a card", Purpose.TRASH, options, if (optional) 0 else 1, 1, thenGain = thenGain)
-		SimpleBot().chooseCards(game, bot, choice).singleOrNull()?.def
+		HeuristicBot().chooseCards(game, bot, choice).singleOrNull()?.def
 	}
 
 	private val remodel = ThenGain(+2)

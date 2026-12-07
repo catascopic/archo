@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.CardChoice
@@ -874,7 +874,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 
 class SeasideBotTest {
 	private val game = Game(
-		listOf(Seat("Bot", SimpleBot()), Seat("Other", SimpleBot())),
+		listOf(Seat("Bot", HeuristicBot()), Seat("Other", HeuristicBot())),
 		kingdom = listOf(Island, NativeVillage, TreasureMap, Smithy),
 		random = Random(0),
 	)
@@ -888,7 +888,7 @@ class SeasideBotTest {
 	}
 
 	private fun choose(purpose: Purpose, options: List<dominion.game.CardInstance>, min: Int, max: Int) = runBlocking {
-		SimpleBot().chooseCards(game, bot, CardChoice("?", purpose, options, min, max)).defs()
+		HeuristicBot().chooseCards(game, bot, CardChoice("?", purpose, options, min, max)).defs()
 	}
 
 	@Test
@@ -899,16 +899,16 @@ class SeasideBotTest {
 	@Test
 	fun `the bot stashes with Native Village until the mat has 3 cards`() = runBlocking {
 		val choice = OptionChoice("Choose one", NativeVillage.Choice.entries.map { Option(it.name, it) })
-		assertEquals(0, SimpleBot().chooseOption(game, bot, choice))
+		assertEquals(0, HeuristicBot().chooseOption(game, bot, choice))
 		game.put(bot.nativeVillageMat, Silver, Silver, Gold)
-		assertEquals(1, SimpleBot().chooseOption(game, bot, choice))
+		assertEquals(1, HeuristicBot().chooseOption(game, bot, choice))
 	}
 
 	@Test
 	fun `bots finish games with Monkey, Corsair, Blockade, Pirate, Sailor, Treasury and Smugglers`() = runBlocking {
 		for (seed in 1..10) {
 			val game = Game(
-				listOf(Seat("A", SimpleBot()), Seat("B", SimpleBot()), Seat("C", SimpleBot())),
+				listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot()), Seat("C", HeuristicBot())),
 				kingdom = listOf(Monkey, Corsair, Blockade, Pirate, Sailor, Treasury, Smugglers, Caravan, Moat, Witch),
 				random = Random(seed),
 			)

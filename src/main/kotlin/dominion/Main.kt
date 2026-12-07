@@ -1,7 +1,7 @@
 package dominion
 
 import dominion.bots.BigMoneyBot
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.CardDef
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.CURRENT_KINGDOM_CARDS
@@ -29,9 +29,9 @@ Usage:
   dominion                          play against the bot on a random kingdom
   dominion --cards witch, moat      include these cards; the rest of the 10 are random
   dominion --seed 1234              replay a kingdom and shuffle (works with --cards too)
-  dominion --bot simple             choose the bot you play against: big (the default) or simple
+  dominion --bot balanced           choose the bot you play against: big (the default) or balanced
   dominion demo                     watch two bots play (takes --cards, --seed and --bot too)
-  dominion demo --bot big simple    Alice is Big Money, Bob is simple (the default for demo)
+  dominion demo --bot big balanced  Alice is Big Money, Bob is balanced (the default for demo)
   dominion --preview                random cards can also be preview cards
   dominion -x BaseSet Intrigue      random cards only from these expansions (see below)
   dominion --colonies               play with Platinum and Colony (--no-colonies: without)
@@ -49,16 +49,16 @@ the kingdom (never with none), unless --colonies or --no-colonies says.
 cards come only from the ones named. Without it, they come from all but Preview.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
-      simple buys money and a mix of Actions, with villages to play them."""
+      balanced buys money and a mix of Actions, with villages to play them."""
 
 /** The bots that can be named with --bot. */
 private enum class BotKind(val title: String, val make: () -> Decider) {
 	BIG("Big Money bot", ::BigMoneyBot),
-	SIMPLE("SimpleBot", { SimpleBot() });
+	BALANCED("Balanced bot", { HeuristicBot() });
 
 	companion object {
 		fun named(word: String): BotKind = entries.firstOrNull { it.name.equals(word, ignoreCase = true) }
-			?: throw IllegalArgumentException("No bot called \"$word\". Try big or simple.")
+			?: throw IllegalArgumentException("No bot called \"$word\". Try big or balanced.")
 	}
 }
 
@@ -97,9 +97,9 @@ fun main(args: Array<String>) = runBlocking {
 	val kingdom = buildKingdom(options.cards, options.pool, random)
 	val setup = Setup(kingdom, options.colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random))
 	if (options.demo) {
-		// No --bot: Big Money against simple. One name: that bot in both seats.
+		// No --bot: Big Money against balanced. One name: that bot in both seats.
 		val alice = options.bots.getOrElse(0) { BotKind.BIG }
-		val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.SIMPLE else alice }
+		val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.BALANCED else alice }
 		watchBots(seed, setup, random, alice, bob)
 	} else {
 		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG)
@@ -135,7 +135,7 @@ private fun parseArgs(args: Array<String>): Options {
 			"--bot" -> {
 				val before = bots.size
 				while (i + 1 < args.size && !args[i + 1].startsWith("--")) bots += BotKind.named(args[++i])
-				if (bots.size == before) throw IllegalArgumentException("--bot needs a name: big or simple.")
+				if (bots.size == before) throw IllegalArgumentException("--bot needs a name: big or balanced.")
 			}
 			else -> throw IllegalArgumentException("Unknown option \"$arg\".")
 		}

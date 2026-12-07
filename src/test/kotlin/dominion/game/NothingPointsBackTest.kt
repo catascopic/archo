@@ -1,6 +1,6 @@
 package dominion.game
 
-import dominion.bots.SimpleBot
+import dominion.bots.HeuristicBot
 import dominion.card.Action
 import dominion.card.CardDef
 import dominion.cards.ALL_KINGDOM_CARDS
@@ -54,7 +54,7 @@ class NothingPointsBackInBotGamesTest {
 	@Test
 	fun `nothing points back at the game during bot games with every kingdom card`() = runBlocking {
 		for ((i, kingdom) in ALL_KINGDOM_CARDS.chunked(10).filter { it.size == 10 }.withIndex()) {
-			val seats = listOf("A", "B", "C").map { Seat(it, Checking(SimpleBot())) }
+			val seats = listOf("A", "B", "C").map { Seat(it, Checking(HeuristicBot())) }
 			Game(seats, kingdom, Random(i)).playToEnd(turnLimit = 300)
 		}
 	}
