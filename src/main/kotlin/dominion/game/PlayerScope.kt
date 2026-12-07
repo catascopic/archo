@@ -309,16 +309,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * [filter] (Adventurer: 2 Treasures; Saboteur: 1 costing $3 or more). Every revealed card is
 	 * set aside, so if the deck runs out, the discard pile is shuffled without them; if that's
 	 * empty too, the dig stops with what it found. Nothing is done with the cards: the card
-	 * that dug moves them, both [Dig.found] and [Dig.others], usually in that order.
+	 * that dug moves them, usually [Dig.found] first and then whatever is left (`discardAll(dig)`).
 	 */
 	fun digFor(count: Int = 1, filter: (CardInstance) -> Boolean): Dig {
-		val found = newSetAsideZone(REVEALED)
-		val others = newSetAsideZone(REVEALED)
+		val revealed = newSetAsideZone(REVEALED)
+		val found = mutableListOf<CardInstance>()
 		while (found.size < count) {
-			val card = revealNextFromDeck(into = others) ?: break
-			if (filter(card)) game.move(card, found)
+			val card = revealNextFromDeck(into = revealed) ?: break
+			if (filter(card)) found += card
 		}
-		return Dig(found.toList(), others)
+		return Dig(found, revealed)
 	}
 
 	/**
@@ -788,6 +788,17 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 /**
  * What [PlayerScope.digFor] turned up: [found], the cards that passed its filter, in the order
- * they were revealed; and [others], set aside where the rest of the revealed cards wait.
+ * they were revealed. All the revealed cards wait set aside together, and a [Dig] is itself
+ * the ones still there, in the order they were revealed: so after moving [found], `discardAll(dig)`
+ * discards the rest, and anything the card couldn't move too.
+ *
+ * `: Iterable<CardInstance>` is what lets a [Dig] go in a `for` loop, or anywhere a collection
+ * of cards is expected; [iterator] is the one function that interface asks for.
  */
-class Dig(val found: List<CardInstance>, val others: Zone)
+class Dig(val found: List<CardInstance>, private val revealed: Zone) : Iterable<CardInstance> {
+	/** The revealed cards still set aside that didn't pass the filter, for a card that moves them first (Venture). */
+	val others: List<CardInstance> get() = revealed.filter { it !in found }
+
+	/** A copy, so cards can be moved away while it's gone through. */
+	override fun iterator(): Iterator<CardInstance> = revealed.toList().iterator()
+}

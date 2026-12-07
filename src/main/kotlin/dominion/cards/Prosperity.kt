@@ -514,7 +514,7 @@ object Loan : CardDef("Loan", 3), Treasure {
 			) != null
 			if (trashIt) trash(treasure) else discard(treasure)
 		}
-		discardAll(dig.others)
+		discardAll(dig)
 	}
 }
 

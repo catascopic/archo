@@ -233,7 +233,7 @@ object HuntingParty : CardDef("Hunting Party", 5), Action {
 		revealHand()
 		val dig = digFor { it.def !in hand }
 		for (card in dig.found) putIntoHand(card)
-		discardAll(dig.others)
+		discardAll(dig)
 	}
 }
 
@@ -274,7 +274,7 @@ object Journeyman : CardDef("Journeyman", 5), Action {
 		val named = nameACard("Name a card for Journeyman to skip", NameFor.SKIP)
 		val dig = digFor(3) { it.def != named }
 		for (card in dig.found) putIntoHand(card)
-		discardAll(dig.others)
+		discardAll(dig)
 	}
 }
 

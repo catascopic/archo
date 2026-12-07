@@ -77,7 +77,7 @@ object ScryingPool : CardDef("Scrying Pool", 2, CardType.ATTACK, potion = true),
 		discardOrPutBackTopCard()
 		attack { discardOrPutBackTopCard(chooser = attacker) }
 		val dig = digFor { !it.isAction }
-		for (card in dig.others.toList() + dig.found) putIntoHand(card) // in the order they were revealed
+		for (card in dig) putIntoHand(card) // all of them, in the order they were revealed
 	}
 }
 

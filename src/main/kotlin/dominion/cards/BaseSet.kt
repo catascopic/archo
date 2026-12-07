@@ -269,7 +269,7 @@ object Adventurer : CardDef("Adventurer", 6), Action {
 	override suspend fun Play.effect() {
 		val dig = digFor(2) { it.isTreasure }
 		for (card in dig.found) putIntoHand(card)
-		discardAll(dig.others)
+		discardAll(dig)
 	}
 }
 

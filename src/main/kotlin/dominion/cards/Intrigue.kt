@@ -393,7 +393,7 @@ object Saboteur : CardDef("Saboteur", 5, CardType.ATTACK), Action {
 				// $2 less, keeping any Potion in its cost, like Remodel
 				gainCard(AnyCard costing upTo(costOf(target.def) - 2, potionsIn(target.def)), optional = true)
 			}
-			discardAll(dig.others)
+			discardAll(dig)
 		}
 	}
 }
