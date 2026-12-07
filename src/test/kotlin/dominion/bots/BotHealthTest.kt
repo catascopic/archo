@@ -2,6 +2,7 @@ package dominion.bots
 
 import dominion.card.Action
 import dominion.cards.CURRENT_KINGDOM_CARDS
+import dominion.game.Answer
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Decider
@@ -9,10 +10,10 @@ import dominion.game.Game
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.Seat
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /**
  * Watches a bot without changing what it does: at the start of each Buy phase, counts the Action
@@ -24,7 +25,7 @@ private class Watcher(private val bot: Decider) : Decider by bot {
 	var strandedActions = 0
 	private var lastTurn = -1
 
-	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
+	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
 		if (choice.purpose == Purpose.BUY && game.turnNumber != lastTurn) {
 			lastTurn = game.turnNumber
 			val stranded = player.hand.count { it.def is Action }

@@ -2,19 +2,20 @@ package dominion.cards
 
 import dominion.bots.HeuristicBot
 import dominion.game.CardChoice
+import dominion.game.CardTest
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.Purpose
 import dominion.game.Seat
-import dominion.game.CardTest
+import dominion.game.chosen
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /** The trigger window: reacting to an Attack until everyone is done. Alice attacks with Militia. */
 class ReactionTest : CardTest() {
@@ -98,7 +99,7 @@ class BotChoiceTest {
 		val game = botGame()
 		val bot = game.players[0]
 		val choices = listOfNotNull(game.supply.pileFor(WishingWell)?.top, game.supply.pileFor(Silver)?.top)
-		val bought = HeuristicBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, choices, 0, 1))
+		val bought = HeuristicBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, choices, 0, 1)).chosen()
 		assertEquals(listOf(Silver), bought.defs())
 	}
 

@@ -7,6 +7,7 @@ import dominion.cards.BASIC_CARDS
 import dominion.cards.COLONY_CARDS
 import dominion.cards.Colony
 import dominion.cards.Province
+import dominion.game.Answer
 import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.CardInstance
@@ -59,7 +60,7 @@ class ConsoleDecider(
 
 	// ---- The three kinds of question ----
 
-	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
+	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
 		catchUp(game, player)
 		val fromSupply = choice.options.all { game.zoneOf(it) is SupplyPile }
 		// One numbered line per distinct card. Supply piles stay in Supply order; other cards are sorted.
@@ -68,7 +69,7 @@ class ConsoleDecider(
 
 		forcedAnswer(choice, groups)?.let { forced ->
 			line("${choice.prompt}: ${forced.joinToString { it.def.name }}")
-			return forced
+			return Answer.Chosen(forced)
 		}
 
 		val playAllByDefault = choice.purpose == Purpose.PLAY && choice.min == 0 && choice.options.all { game.isType(it, CardType.TREASURE) }
@@ -83,7 +84,7 @@ class ConsoleDecider(
 		}) { text -> parseCards(text, groups, choice, playAllByDefault) }
 	}
 
-	override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Int {
+	override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Answer<Int> {
 		catchUp(game, player)
 		val prompt = choice.prompt
 		val options = choice.labels
@@ -106,7 +107,7 @@ class ConsoleDecider(
 		}
 	}
 
-	override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int> {
+	override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): Answer<List<Int>> {
 		catchUp(game, player)
 		val prompt = choice.prompt
 		val options = choice.labels
@@ -130,7 +131,7 @@ class ConsoleDecider(
 	 * Takes any card's name, typed: the full name, or the start of one (case and spaces don't
 	 * matter). A start that fits several cards is taken if it fits only one of the suggested ones.
 	 */
-	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): CardDef {
+	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): Answer<CardDef> {
 		catchUp(game, player)
 		val known = (choice.suggestions + ALL_KINGDOM_CARDS + BASIC_CARDS + COLONY_CARDS).distinct()
 		return ask(game, player, render = {
@@ -153,7 +154,7 @@ class ConsoleDecider(
 
 	private fun squash(name: String) = name.lowercase().filter { it.isLetter() }
 
-	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance> {
+	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): Answer<List<CardInstance>> {
 		catchUp(game, player)
 		return ask(game, player, render = {
 			line()
@@ -175,21 +176,24 @@ class ConsoleDecider(
 
 	/**
 	 * Shows a question with [render], then reads lines until [parse] accepts one. Commands like
-	 * `help` can be typed at any question; after one, the question is shown again.
+	 * `help` can be typed at any question; after one, the question is shown again. `coffers`
+	 * is answered instead of the question, which the engine then asks again.
 	 */
-	private fun <T> ask(game: Game, player: PlayerState, render: () -> Unit, parse: (String) -> T): T {
+	private fun <T> ask(game: Game, player: PlayerState, render: () -> Unit, parse: (String) -> T): Answer<T> {
 		render()
 		while (true) {
 			write("> ")
 			val text = (readLine() ?: throw QuitGame()).trim()
-			when (text.lowercase()) {
-				"quit", "exit" -> throw QuitGame()
-				"help", "?" -> showHelp()
-				"cards" -> showCards(game)
-				"supply" -> showSupply(game)
-				"status" -> showFullStatus(game, player)
+			val words = tokens(text.lowercase())
+			when {
+				text.lowercase() in setOf("quit", "exit") -> throw QuitGame()
+				text.lowercase() in setOf("help", "?") -> showHelp()
+				text.lowercase() == "cards" -> showCards(game)
+				text.lowercase() == "supply" -> showSupply(game)
+				text.lowercase() == "status" -> showFullStatus(game, player)
 				else -> try {
-					return parse(text)
+					if (words.firstOrNull() == "coffers") return Answer.SpendCoffers(coffersToSpend(game, player, words.drop(1)))
+					return Answer.Chosen(parse(text))
 				} catch (e: BadInput) {
 					line(e.message ?: "Try again.")
 					continue
@@ -197,6 +201,21 @@ class ConsoleDecider(
 			}
 			render()
 		}
+	}
+
+	/** How many Coffers `coffers N` spends, checked here so a mistake is shown rather than failing the game: `coffers` alone spends all. */
+	private fun coffersToSpend(game: Game, player: PlayerState, args: List<String>): Int {
+		val spendable = game.coffersSpendableBy(player)
+		if (player.coffers == 0) bad("You have no Coffers.")
+		if (spendable == 0) bad("You can only spend Coffers on your own turn.")
+		val count = when (args.size) {
+			0 -> spendable
+			1 -> args[0].toIntOrNull() ?: bad("Type 'coffers' and a number, like 'coffers 2'.")
+			else -> bad("Type 'coffers' and a number, like 'coffers 2'.")
+		}
+		if (count < 1) bad("Spend at least 1.")
+		if (count > spendable) bad("You have only $spendable Coffers.")
+		return count
 	}
 
 	/** The answer when there's no real choice: every option is required, or they're all the same card. */
@@ -289,7 +308,8 @@ class ConsoleDecider(
 		val turn = game.currentTurn
 		if (turn != null && turn.player == player) {
 			val ignored = if (turn.adjustBonus(Bonus.ACTIONS, 1) == 0) " (more +Actions ignored)" else ""
-			line("Actions ${turn.actions}$ignored | Buys ${turn.buys} | ${costText(turn.coins, turn.potions)}    ${endOfGameStatus(game)}")
+			val coffers = if (player.coffers > 0) " | Coffers ${player.coffers}" else ""
+			line("Actions ${turn.actions}$ignored | Buys ${turn.buys} | ${costText(turn.coins, turn.potions)}$coffers    ${endOfGameStatus(game)}")
 			if (!player.inPlay.isEmpty()) line("In play: ${grouped(game, player.inPlay)}")
 		}
 		line("Hand: ${grouped(game, player.hand).ifEmpty { "(empty)" }}")
@@ -330,6 +350,7 @@ class ConsoleDecider(
 			}
 			for (text in each.extensions.shown()) line("$whose $text")
 			if (each.vpTokens > 0) line("$whose VP tokens: ${each.vpTokens}")
+			if (each.coffers > 0) line("$whose Coffers: ${each.coffers}")
 		}
 	}
 
@@ -362,6 +383,7 @@ class ConsoleDecider(
 		line("  cards    what each card in this game does")
 		line("  supply   how many of each card are left")
 		line("  status   your hand, deck, discard pile, cards and the score")
+		line("  coffers  on your turn, at any question: spend Coffers for +\$1 each (\"coffers 2\"; alone, all of them)")
 		line("  quit     leave the game")
 	}
 }

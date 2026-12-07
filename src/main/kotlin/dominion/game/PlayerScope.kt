@@ -211,6 +211,54 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		game.record(GameEvent.VpTokensTaken(player.id, amount, player.vpTokens))
 	}
 
+	/** How many Coffers this player could spend right now: all of them on their own turn, otherwise none. */
+	val spendableCoffers: Int get() = game.coffersSpendableBy(player)
+
+	/** "+N Coffers": puts N tokens on this player's Coffers mat, to spend for +$1 each on a turn of theirs. */
+	fun plusCoffers(amount: Int) {
+		if (amount <= 0) return
+		player.coffers += amount
+		game.record(GameEvent.CoffersTaken(player.id, amount, player.coffers))
+	}
+
+	/**
+	 * Spends [count] Coffers tokens for +$[count]: a decider's [Answer.SpendCoffers], or a card's
+	 * own question ([spendAnyCoffers]). Only on this player's own turn and no more than they have
+	 * ([Game.coffersSpendableBy]), so asking for more is a bug in the decider.
+	 */
+	private fun spendCoffers(count: Int) {
+		require(count in 1..game.coffersSpendableBy(player)) {
+			"$player can't spend $count Coffers now (they may spend ${game.coffersSpendableBy(player)})"
+		}
+		player.coffers -= count
+		game.currentTurn!!.state.coins += count // `!!`: there is one, or no Coffers could be spent
+		game.record(GameEvent.CoffersSpent(player.id, count, player.coffers))
+	}
+
+	/**
+	 * "Spend any number of Coffers" for what a card does with them (Butcher): asks how many, from
+	 * none to all this player may spend now, spends them, and returns how many. Each still gives
+	 * +$1, as spending always does. [option] makes the option for each number, for the card's
+	 * wording. If the player spends some the usual way instead, the options are made again for
+	 * what's left, and those don't count for the card. Not asked when none can be spent.
+	 */
+	suspend fun <T> spendAnyCoffers(prompt: String, subject: CardInstance? = null, option: (count: Int) -> T): Int {
+		while (true) {
+			val most = game.coffersSpendableBy(player)
+			if (most == 0) return 0
+			val choice = OptionChoice(prompt, (0..most).map(option).map { Option(labelOf(it), it) }, subject)
+			when (val answer = game.deciderFor(player).chooseOption(game, player, choice)) {
+				is Answer.SpendCoffers -> spendCoffers(answer.count)
+				is Answer.Chosen -> {
+					val count = answer.value
+					require(count in 0..most) { "$player chose option $count of ${most + 1} for \"$prompt\"" }
+					if (count > 0) spendCoffers(count)
+					return count
+				}
+			}
+		}
+	}
+
 	/** Puts a tracked card on the deck, unless it has moved since it was tracked. */
 	fun putOnDeck(card: Tracked): Boolean = game.move(card, deck)
 
@@ -380,21 +428,64 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		subject: CardInstance? = null,
 		thenGain: ThenGain? = null,
 		filter: (CardInstance) -> Boolean = { true },
+	): List<CardInstance> = chooseCards({ prompt }, from, purpose, min, max, optional, subject, thenGain, filter)
+
+	/**
+	 * Like the [chooseCards] above, with a prompt worded afresh each time the question is asked,
+	 * as it is again after the player spends Coffers: the Buy phase's "(you have $5)".
+	 */
+	internal suspend fun chooseCards(
+		prompt: () -> String,
+		from: Iterable<CardInstance>,
+		purpose: Purpose,
+		min: Int = 0,
+		max: Int = Int.MAX_VALUE,
+		optional: Boolean = false,
+		subject: CardInstance? = null,
+		thenGain: ThenGain? = null,
+		filter: (CardInstance) -> Boolean = { true },
 	): List<CardInstance> {
-		val options = from.filter(filter)
-		val most = minOf(max, options.size)
-		val least = minOf(min, most)
-		if (most == 0) return emptyList()
-		val mayChooseNone = optional && least > 0
-		val choice = CardChoice(prompt, purpose, options, least, most, subject, thenGain, mayChooseNone)
-		val chosen = game.deciderFor(player).chooseCards(game, player, choice)
-		require(chosen.size in least..most || mayChooseNone && chosen.isEmpty()) {
-			"$player chose ${chosen.size} cards for \"$prompt\"; needed ${if (mayChooseNone) "none, or " else ""}$least to $most"
+		while (true) {
+			// Made afresh each time round: spending Coffers can make more cards affordable.
+			val options = from.filter(filter)
+			val most = minOf(max, options.size)
+			val least = minOf(min, most)
+			if (most == 0) return emptyList()
+			val mayChooseNone = optional && least > 0
+			val text = prompt()
+			val choice = CardChoice(text, purpose, options, least, most, subject, thenGain, mayChooseNone)
+			val chosen = when (val answer = game.deciderFor(player).chooseCards(game, player, choice)) {
+				is Answer.Chosen -> answer.value
+				is Answer.SpendCoffers -> {
+					spendCoffers(answer.count)
+					continue
+				}
+			}
+			require(chosen.size in least..most || mayChooseNone && chosen.isEmpty()) {
+				"$player chose ${chosen.size} cards for \"$text\"; needed ${if (mayChooseNone) "none, or " else ""}$least to $most"
+			}
+			require(chosen.toSet().size == chosen.size && options.containsAll(chosen)) {
+				"$player chose cards that weren't options for \"$text\": $chosen"
+			}
+			return chosen
 		}
-		require(chosen.toSet().size == chosen.size && options.containsAll(chosen)) {
-			"$player chose cards that weren't options for \"$prompt\": $chosen"
+	}
+
+	/**
+	 * Asks this player's decider [question] until it answers it, spending Coffers each time
+	 * that's its answer instead. [question] is asked afresh each time, so it can make the
+	 * question again from what's true now.
+	 *
+	 * `inline` copies the function's body, lambda included, into each place that calls it, so the
+	 * lambda can call `suspend` functions (the decider's) without being a `suspend` lambda itself.
+	 */
+	private suspend inline fun <T> ask(question: (Decider) -> Answer<T>): T {
+		while (true) {
+			when (val answer = question(game.deciderFor(player))) {
+				is Answer.Chosen -> return answer.value
+				is Answer.SpendCoffers -> spendCoffers(answer.count)
+			}
 		}
-		return chosen
 	}
 
 	/** Asks for one card. Returns null if [optional] and the player declines, or if there's nothing to choose. */
@@ -624,7 +715,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	): T {
 		require(options.isNotEmpty()) { "Nothing to choose from for \"$prompt\"" }
 		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject)
-		val index = game.deciderFor(player).chooseOption(game, player, choice)
+		val index = ask { it.chooseOption(game, player, choice) }
 		require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }
 		return options[index]
 	}
@@ -640,7 +731,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		about: PlayerState = player,
 		suggestions: List<CardDef> = game.cardsInGame,
 	): CardDef {
-		val named = game.deciderFor(player).nameCard(game, player, NameChoice(prompt, why, about, suggestions))
+		val named = ask { it.nameCard(game, player, NameChoice(prompt, why, about, suggestions)) }
 		game.record(GameEvent.CardNamed(player.id, named))
 		return named
 	}
@@ -666,7 +757,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		if (count <= 0) return emptyList()
 		if (count >= options.size) return options // no choice to make
 		val choice = OptionChoice(prompt, options.map { Option(label(it), it) })
-		val chosen = game.deciderFor(player).chooseOptions(game, player, choice, count)
+		val chosen = ask { it.chooseOptions(game, player, choice, count) }
 		require(chosen.size == count && chosen.toSet().size == count && chosen.all { it in options.indices }) {
 			"$player chose options $chosen for \"$prompt\"; needed $count different ones of ${options.size}"
 		}
@@ -675,7 +766,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** Puts [cards] onto the deck in an order the player chooses. */
 	suspend fun putOnDeckInOrder(prompt: String, cards: List<CardInstance>) {
-		val order = if (cards.size <= 1) cards else game.deciderFor(player).orderCards(game, player, prompt, cards)
+		val order = if (cards.size <= 1) cards else ask { it.orderCards(game, player, prompt, cards) }
 		require(order.size == cards.size && order.toSet() == cards.toSet()) { "$player's order isn't a rearrangement of $cards" }
 		for (card in order.asReversed()) putOnDeck(card) // last one put down ends up on top
 	}

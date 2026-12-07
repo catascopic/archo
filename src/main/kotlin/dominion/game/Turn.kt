@@ -9,7 +9,16 @@ import dominion.cards.Curse
 enum class Bonus { CARDS, ACTIONS, BUYS, COINS }
 
 /** The parts of a turn. [START] is the start of the turn, before the Action phase. */
-enum class Phase { START, ACTION, BUY, CLEAN_UP }
+enum class Phase {
+	START, ACTION, BUY, CLEAN_UP;
+
+	/**
+	 * Whether this counts as the Action phase for a card that cares (Footpad: "when you gain a
+	 * card in an Action phase"). The start of the turn does: start-of-turn abilities happen at
+	 * the start of the Action phase (Rules § III, "Basic timing rules").
+	 */
+	val isActionPhase: Boolean get() = this == START || this == ACTION
+}
 
 /**
  * What one turn is and was: its player, its counters, its phase, and who played and gained what
@@ -252,9 +261,10 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 		}
 		while (buys > 0) {
 			val available = game.supply.topCards
-			val choice = you.chooseCard("Buy a card (you have ${costText(coins, potions)})", available, Purpose.BUY, optional = true) {
+			// The prompt is a lambda, worded again if the player spends Coffers and is asked again.
+			val choice = you.chooseCards({ "Buy a card (you have ${costText(coins, potions)})" }, available, Purpose.BUY, max = 1) {
 				game.costOf(it.def) <= coins && game.potionsIn(it.def) <= potions && game.canBuy(player, it.def)
-			} ?: break
+			}.singleOrNull() ?: break
 			val cost = game.costOf(choice.def)
 			state.buys -= 1
 			state.coins -= cost

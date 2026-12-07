@@ -10,14 +10,15 @@ import dominion.game.GameEvent
 import dominion.game.MoveReason
 import dominion.game.Purpose
 import dominion.game.Seat
+import dominion.game.chosen
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /**
  * The Base set cards the 2nd edition removed (Feast's tests are with the Base set's). Alice
@@ -192,7 +193,7 @@ class BaseSetFirstEditionBotTest {
 
 	private fun choose(purpose: Purpose, options: List<CardDef>, min: Int = 0, max: Int = 1) = runBlocking {
 		val cards = game.put(game.players[1].hand, *options.toTypedArray())
-		HeuristicBot().chooseCards(game, bot, CardChoice("?", purpose, cards, min, max)).defs()
+		HeuristicBot().chooseCards(game, bot, CardChoice("?", purpose, cards, min, max)).chosen().defs()
 	}
 
 	@Test

@@ -459,6 +459,30 @@ at the start of your turn; Not optional "if you do".* (`CornucopiaGuildsTest`)
   trashes was gained; none left means none gained. The others gain Curses even with no Gold left.
 - **Fairgrounds** gives 2 VP per 5 differently named cards, rounded down, itself included.
 
+### Coffers
+*Rules: Coffers and Villagers (§ IV); each card's Card Reference entry; Possession; "Do X to".*
+(`CoffersTest`, `FootpadTest`, `PossessionTest`, `ConsoleDeciderTest`)
+
+- **Coffers can be spent at any question on your own turn** (2022), even in the middle of a
+  card, for +$1 each; then the question is asked again, made afresh: in the Buy phase, the
+  dearer cards are now offered and the prompt gives the new total.
+- **Never on another player's turn, and never more than you have**: the engine refuses both.
+- **Possession**: the possessing player spends the possessed player's Coffers on that turn, and
+  can't spend their own. Coffers the possessed player takes stay theirs, like VP tokens.
+- **Plaza and Butcher are "do X for/to"**: no Treasure discarded, no Coffers; no card trashed,
+  no Coffers question and no gain (Butcher's +2 Coffers stay).
+- **Butcher** can spend none (gaining a card costing up to the trashed one's cost), or more than
+  the 2 it gives. The Coffers it spends still give +$1 each. Coffers spent the usual way while
+  its question is open don't count for its gain, and the question is asked again with what's left.
+- **Baker's setup** gives every player 1 Coffers, in games with Baker.
+- **Merchant Guild** counts every card gained in the Buy phase, bought or not, and gives its
+  Coffers at the end of that phase, too late to spend on a buy. Played twice, it gives them twice.
+  Under Possession the possessed player gains nothing, so gets nothing.
+- **Footpad's rule is in every game it's in**, whether anyone has a Footpad: anyone who gains a
+  card in an Action phase, on anyone's turn, draws a card, one per card gained. The start of a
+  turn counts as its Action phase; the Buy phase doesn't. Soothsayer's victims draw twice. A card
+  gained onto the deck can be the card drawn.
+
 ## Expected
 
 Not handled yet. Each will need care when the cards that cause it arrive.
@@ -526,6 +550,14 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   play sets up can already last any lifetime (`untilNextTurn { changeCosts { … } }`).
 - **A card whose cost changes after it's gained** (Fisherman, Destrier) still triggers by its
   cost at the time of the gain.
+
+### Choosing between copies
+- **Which copy of a card is chosen can matter**, but the console groups copies by name and takes
+  the first. Copies can differ: one is tracked by an ability and the other isn't (a Duration
+  played on a different turn, a card a Throne Room played), set-aside cards wait for different
+  abilities (two Havens), Outposts in play give different turns, and some are known to other
+  players while others aren't. The engine and bots already choose instances; the console and
+  later clients will need a way to tell copies apart where it matters. Something to revisit.
 
 ### Information
 - **Secret Passage's position is public**, but the game log doesn't show it.

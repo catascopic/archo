@@ -18,6 +18,7 @@ class ScriptedDecider : Decider {
 	private class Order(val defs: List<CardDef>) : Step
 	private class PickOptions(val labels: List<String>) : Step
 	private class Name(val def: CardDef) : Step
+	private class Spend(val count: Int) : Step
 
 	private val steps = ArrayDeque<Step>()
 
@@ -56,33 +57,56 @@ class ScriptedDecider : Decider {
 		steps += Name(def)
 	}
 
+	/**
+	 * Instead of answering the next question, whatever it is, spend [count] Coffers. The engine
+	 * then asks that question again, so the script goes on with its answer.
+	 */
+	fun spendCoffers(count: Int) {
+		steps += Spend(count)
+	}
+
 	val isFinished: Boolean get() = steps.isEmpty()
 
-	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
+	/** The prompt of every question answered so far, in order (not those a Coffers spend put off). */
+	val prompts = mutableListOf<String>()
+
+	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
+		spending()?.let { return it }
 		val step = next<PickCards>(player, choice.prompt)
-		return pickMatching(step.defs, choice.options, choice.prompt)
+		return Answer.Chosen(pickMatching(step.defs, choice.options, choice.prompt))
 	}
 
-	override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Int {
+	override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Answer<Int> {
+		spending()?.let { return it }
 		val step = next<PickOption>(player, choice.prompt)
-		return step.index ?: choice.labels.indexOf(step.label).takeIf { it >= 0 }
-			?: throw AssertionError("No option \"${step.label}\" for \"${choice.prompt}\": ${choice.labels}")
+		return Answer.Chosen(step.index ?: choice.labels.indexOf(step.label).takeIf { it >= 0 }
+			?: throw AssertionError("No option \"${step.label}\" for \"${choice.prompt}\": ${choice.labels}"))
 	}
 
-	override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int> =
-		next<PickOptions>(player, choice.prompt).labels.map { label ->
+	override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): Answer<List<Int>> {
+		spending()?.let { return it }
+		return Answer.Chosen(next<PickOptions>(player, choice.prompt).labels.map { label ->
 			choice.labels.indexOf(label).takeIf { it >= 0 }
 				?: throw AssertionError("No option \"$label\" for \"${choice.prompt}\": ${choice.labels}")
-		}
+		})
+	}
 
-	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): CardDef =
-		next<Name>(player, choice.prompt).def
+	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): Answer<CardDef> =
+		spending() ?: Answer.Chosen(next<Name>(player, choice.prompt).def)
 
-	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance> =
-		pickMatching(next<Order>(player, prompt).defs, cards, prompt)
+	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): Answer<List<CardInstance>> =
+		spending() ?: Answer.Chosen(pickMatching(next<Order>(player, prompt).defs, cards, prompt))
+
+	/** A Coffers spend, if that's what the script has next. */
+	private fun spending(): Answer.SpendCoffers? {
+		val step = steps.firstOrNull() as? Spend ?: return null
+		steps.removeFirst()
+		return Answer.SpendCoffers(step.count)
+	}
 
 	private inline fun <reified T : Step> next(player: PlayerState, prompt: String): T {
 		val step = steps.removeFirstOrNull() ?: throw AssertionError("$player wasn't scripted to answer \"$prompt\"")
+		prompts += prompt
 		return step as? T ?: throw AssertionError("$player was asked \"$prompt\" but the script had $step next")
 	}
 
@@ -95,6 +119,12 @@ class ScriptedDecider : Decider {
 			match
 		}
 	}
+}
+
+/** The answer to the question, for a test that asks a decider directly; failing if it spent Coffers instead. */
+fun <T> Answer<T>.chosen(): T = when (this) {
+	is Answer.Chosen -> value
+	is Answer.SpendCoffers -> throw AssertionError("Expected an answer, but it spent $count Coffers")
 }
 
 private val NAMES = listOf("Alice", "Bob", "Carol", "Dave")

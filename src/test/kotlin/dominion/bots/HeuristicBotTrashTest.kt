@@ -13,12 +13,13 @@ import dominion.game.CardChoice
 import dominion.game.Game
 import dominion.game.Purpose
 import dominion.game.Seat
+import dominion.game.chosen
 import dominion.game.put
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 class HeuristicBotTrashTest {
 	private val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = emptyList(), random = Random(0))
@@ -27,24 +28,24 @@ class HeuristicBotTrashTest {
 	/** What the bot trashes when it may trash any of these cards from its hand. */
 	private fun trashes() = runBlocking {
 		val options = bot.hand.toList()
-		HeuristicBot().chooseCards(game, bot, CardChoice("Trash any number", Purpose.TRASH, options, 0, options.size)).map { it.def }.toSet()
+		HeuristicBot().chooseCards(game, bot, CardChoice("Trash any number", Purpose.TRASH, options, 0, options.size)).chosen().map { it.def }.toSet()
 	}
 
 	@Test
 	fun `an optional discard of 2 is only made with 2 cards the bot wants to lose`() = runBlocking {
 		val options = game.put(bot.hand, Estate, Copper, Silver)
-		val one = HeuristicBot().chooseCards(game, bot, CardChoice("Discard 2", Purpose.DISCARD, options, 2, 2, optional = true))
+		val one = HeuristicBot().chooseCards(game, bot, CardChoice("Discard 2", Purpose.DISCARD, options, 2, 2, optional = true)).chosen()
 		assertEquals(emptyList(), one, "one Estate isn't enough, and it won't pad with Copper")
 
 		val twoEstates = game.put(bot.hand, Estate)
-		val two = HeuristicBot().chooseCards(game, bot, CardChoice("Discard 2", Purpose.DISCARD, options + twoEstates, 2, 2, optional = true))
+		val two = HeuristicBot().chooseCards(game, bot, CardChoice("Discard 2", Purpose.DISCARD, options + twoEstates, 2, 2, optional = true)).chosen()
 		assertEquals(listOf(Estate, Estate), two.map { it.def })
 	}
 
 	@Test
 	fun `Treasures with abilities are played first, then Silver, then the rest in hand order`() = runBlocking {
 		val options = game.put(bot.hand, Gold, Copper, Astrolabe, Silver)
-		val played = HeuristicBot().chooseCards(game, bot, CardChoice("Play Treasures", Purpose.PLAY, options, 0, options.size))
+		val played = HeuristicBot().chooseCards(game, bot, CardChoice("Play Treasures", Purpose.PLAY, options, 0, options.size)).chosen()
 		assertEquals(listOf(Astrolabe, Silver, Gold, Copper), played.map { it.def })
 	}
 

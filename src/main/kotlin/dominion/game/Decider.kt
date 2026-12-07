@@ -163,29 +163,53 @@ data class ThenGain(
 }
 
 /**
+ * A decider's reply to a question: either an answer to it ([Chosen]), or something the player
+ * may do whenever they're asked anything instead ([SpendCoffers]). After that, the engine asks the
+ * same question again, made afresh (spending Coffers can make more cards affordable).
+ *
+ * A `sealed interface` can only be implemented in this file, so a `when` over an [Answer] knows
+ * every kind there is and needs no `else`. The `out` in `Answer<out T>` makes an `Answer<Nothing>`
+ * count as an answer of every type: [SpendCoffers] says nothing about the question, and `Nothing`
+ * is the type that has no values, so it fits wherever any answer is expected.
+ */
+sealed interface Answer<out T> {
+	/** The answer to the question itself. */
+	data class Chosen<out T>(val value: T) : Answer<T>
+
+	/**
+	 * Spend [count] Coffers tokens, for +$1 each, before answering. Only on the player's own
+	 * turn, and only as many as they have: see [Game.coffersSpendableBy].
+	 */
+	data class SpendCoffers(val count: Int) : Answer<Nothing>
+}
+
+/**
  * Whoever makes a player's decisions: a bot, a test script, or later a remote client.
  *
  * Every method is `suspend`, so a decision can take as long as it needs (a person thinking,
  * a network round trip) without blocking a thread. The engine checks every answer, so a
  * decider can't make an illegal choice.
+ *
+ * Every method returns an [Answer]: the answer to the question, or a Coffers spend, after which
+ * the question is asked again.
  */
 interface Decider {
-	suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance>
+	suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>>
 
-	/** Returns the index of the chosen option. */
-	suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Int
+	/** Chooses an option by its index. */
+	suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Answer<Int>
 
 	/**
-	 * Returns the indexes of exactly [count] different options, chosen together ("Choose two",
+	 * Chooses the indexes of exactly [count] different options, chosen together ("Choose two",
 	 * Pawn; "one per type", Courtier). The choices are made before any of them happens.
 	 */
-	suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int>
+	suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): Answer<List<Int>>
 
 	/** Names a card (Wishing Well, War Chest, Contraband): any card, not only a suggested one. */
-	suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): CardDef
+	suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): Answer<CardDef>
 
-	/** Returns the same cards, ordered from the one that should end up on top downwards. */
-	suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance>
+	/** Orders the same cards, from the one that should end up on top downwards. */
+	suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): Answer<List<CardInstance>>
 }
 
 /** Why a card is being named, so a bot can name a good one. */

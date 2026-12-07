@@ -46,6 +46,13 @@ class PlayerState internal constructor(
 	var vpTokens = 0
 		internal set
 
+	/**
+	 * Coffers tokens on this player's Coffers mat (Guilds' Coin tokens): each can be spent for
+	 * +$1 at any time during their own turn. See [Game.coffersSpendableBy].
+	 */
+	var coffers = 0
+		internal set
+
 	override fun toString() = name
 }
 
@@ -243,6 +250,14 @@ class Game(
 	 * through here ([PlayerScope]), and the decider is still told it's deciding for [player].
 	 */
 	internal fun deciderFor(player: PlayerState): Decider = controllerOf(player)?.decider ?: player.decider
+
+	/**
+	 * How many Coffers tokens [player] could spend right now: all of them on their own turn, at
+	 * any time in it (the 2022 rule; before, only in the Buy phase before buying), and none on
+	 * anyone else's. A player Possessing [player] is asked [player]'s questions, so they spend
+	 * [player]'s tokens, never their own (Possession 8).
+	 */
+	fun coffersSpendableBy(player: PlayerState): Int = if (current?.player == player) player.coffers else 0
 
 	/**
 	 * Who controls [player] right now, if someone else does ([PlayerControl]: Possession). Never

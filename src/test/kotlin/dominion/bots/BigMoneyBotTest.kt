@@ -18,12 +18,13 @@ import dominion.game.Decider
 import dominion.game.Game
 import dominion.game.Purpose
 import dominion.game.Seat
+import dominion.game.chosen
 import dominion.game.put
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 class BigMoneyBotTest {
 	private val game = Game(
@@ -36,7 +37,7 @@ class BigMoneyBotTest {
 	/** What the bot buys when it could afford any of [cards]. */
 	private fun buys(vararg cards: CardDef): CardDef? = runBlocking {
 		val options = cards.map { game.supply.pileFor(it)!!.top!! }
-		BigMoneyBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).singleOrNull()?.def
+		BigMoneyBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).chosen().singleOrNull()?.def
 	}
 
 	private fun leaveProvinces(count: Int) {
@@ -105,7 +106,7 @@ class BigMoneyBotTest {
 	@Test
 	fun `HeuristicBot on its own still uses the balanced rules`() = runBlocking {
 		val options = listOf(Silver, Smithy).map { game.supply.pileFor(it)!!.top!! }
-		val bought = HeuristicBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1))
+		val bought = HeuristicBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).chosen()
 		assertEquals(listOf(Smithy), bought.map { it.def })
 	}
 }
@@ -120,7 +121,7 @@ class BalancedBuyRulesTest {
 
 	private fun buys(vararg cards: CardDef): CardDef? = runBlocking {
 		val options = cards.map { game.supply.pileFor(it)!!.top!! }
-		HeuristicBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).singleOrNull()?.def
+		HeuristicBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).chosen().singleOrNull()?.def
 	}
 
 	@Test

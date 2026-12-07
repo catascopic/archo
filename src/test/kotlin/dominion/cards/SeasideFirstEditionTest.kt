@@ -12,14 +12,15 @@ import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.Purpose
 import dominion.game.Seat
+import dominion.game.chosen
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /** The eight Seaside cards the 2nd edition removed. Alice plays; Bob and Carol are the others, in turn order. */
 class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassador, Embargo, ThroneRoom, Moat)) {
@@ -304,12 +305,12 @@ class SeasideFirstEditionBotTest {
 
 	private fun choose(purpose: Purpose, options: List<CardDef>, min: Int = 1, max: Int = 1) = runBlocking {
 		val cards = game.put(game.players[1].hand, *options.toTypedArray())
-		HeuristicBot().chooseCards(game, bot, CardChoice("?", purpose, cards, min, max)).defs()
+		HeuristicBot().chooseCards(game, bot, CardChoice("?", purpose, cards, min, max)).chosen().defs()
 	}
 
 	/** The index of the option the bot picks of [options], each shown as its `toString()`. */
 	private fun <T> option(options: List<T>, subject: CardInstance? = null) = runBlocking {
-		HeuristicBot().chooseOption(game, bot, OptionChoice("?", options.map { Option(it.toString(), it) }, subject))
+		HeuristicBot().chooseOption(game, bot, OptionChoice("?", options.map { Option(it.toString(), it) }, subject)).chosen()
 	}
 
 	@Test

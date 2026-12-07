@@ -503,13 +503,28 @@ rounds, by what each part needs from the engine:
    (Advisor) takes the most expensive. Neither bot buys Fairgrounds (no kingdom Victory card
    that isn't an Action is bought), and none of these cards has a buy rule of its own yet.
    Herald waits for overpaying (round 3), so that it's whole when it comes.
-2. **Coffers:** Candlestick Maker, Baker (its setup gives everyone +1 Coffers), Plaza, Merchant
-   Guild, Butcher, Footpad (its "in games using this" is a `GameRule.Responds` on gains in an
-   Action phase). Coffers are a mechanic the rules talk about in general, so a field on
-   `PlayerState` like VP tokens. Open question: the rules let you spend them at any time in
-   your turn, even while resolving an ability (Butcher spends them for its gain; Huge Turnip
-   counts them). Offering that at every decision is faithful but noisy; offering it at the start
-   of the Buy phase and where a card asks (Butcher) is simpler.
+2. **Coffers (done):** Candlestick Maker, Plaza, Baker, Butcher, Footpad, Merchant Guild. New:
+   - `PlayerState.coffers`, like VP tokens a field rather than an extension, since the rules
+     treat Coffers in general; `plusCoffers`, and `GameEvent.CoffersTaken`/`CoffersSpent`.
+   - **Spending at any question.** The 2022 rule lets a player spend Coffers at any time in
+     their own turn, even in the middle of resolving an ability. So every `Decider` method
+     returns an `Answer`: `Chosen(value)`, or `SpendCoffers(count)`, which the engine applies
+     (checking it's their turn and they have that many: `Game.coffersSpendableBy`) before asking
+     the same question again, made afresh: `PlayerScope.ask` and the loop in `chooseCards`
+     rebuild the options and the prompt, so the Buy phase's "(you have $6)" and its affordable
+     cards follow the spend. The console takes `coffers N` (`coffers` alone: all) at every
+     question; the bot spends only before buying, exactly what it takes to afford a card it
+     wants more than any it can already buy. The same answer will serve Villagers (Action
+     phase) and paying off Debt, which the rules also allow at any time in your turn.
+   - A question with nothing to choose isn't asked, so it offers no chance to spend. That
+     matters only if no card at all is affordable when buying (every $0 pile empty).
+   - `spendAnyCoffers` (Butcher): a card's own "spend any number" question, from 0 to all, with
+     options made again if the player spends some the usual way meanwhile. Butcher's spent
+     Coffers still give +$1 each, as spending always does ("Each spent token gives you +$").
+   - `GameRule.Setup` gives Baker's starting Coffers; `GameRule.Responds` is Footpad's draw on a
+     gain in an Action phase (`Phase.isActionPhase`: the start of the turn counts).
+   Bots: a Butcher spends just enough to gain the best card it wants. Plaza discards no
+   Treasure (its discard rule only discards Victory cards and Curses).
 3. **Overpaying:** Stonemason, Herald, Farrier, Infirmary; the 1st edition's Doctor and
    Masterpiece. In current versions you choose how much to overpay while paying, and the
    overpay ability is a when-gain ability that knows the amount, so `CardBought`/`CardGained`

@@ -3,6 +3,7 @@ package dominion.cards
 import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
+import dominion.card.GameRule
 import dominion.card.Treasure
 import dominion.card.Victory
 import dominion.card.WhenGainThis
@@ -12,22 +13,35 @@ import dominion.game.CardInstance
 import dominion.game.CostRelation
 import dominion.game.Labeled
 import dominion.game.NameFor
+import dominion.game.Occurrence
+import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
+import dominion.game.Response
 import dominion.game.ScoringScope
 import dominion.game.ThenGain
 import dominion.game.Tracked
 import dominion.game.TreasureCard
+import dominion.game.costText
 import dominion.game.differentlyNamedCount
 import dominion.game.oneOfEachName
 import dominion.game.upTo
 
 // Cornucopia & Guilds (2nd edition, 2024): the two small sets, combined into one. Cornucopia is
 // about variety, rewarding differently named cards; Guilds about Coffers and overpaying.
-// So far the cards that needed only a little from the engine: counting differently named cards,
-// and playing a set-aside card at the start of the next turn (Farmhands). The rest of the set,
-// and what each part needs, is in IDEAS.md.
+// So far the cards that needed only a little from the engine (counting differently named cards,
+// playing a set-aside card at the start of the next turn), and the Coffers cards. The rest of the
+// set, and what each part needs, is in IDEAS.md.
+
+/** +1 Action, +1 Buy, +1 Coffers. */
+object CandlestickMaker : CardDef("Candlestick Maker", 2), Action {
+	override suspend fun Play.effect() {
+		plusActions(1)
+		plusBuys(1)
+		plusCoffers(1)
+	}
+}
 
 /** +1 Card, +1 Action. You may discard a card for +1 Action, then you may discard a card for +1 Buy. */
 object Hamlet : CardDef("Hamlet", 2), Action {
@@ -102,6 +116,15 @@ object Farmhands : CardDef("Farmhands", 4), Action, WhenGainThis {
 	}
 }
 
+/** +1 Card, +2 Actions. You may discard a Treasure for +1 Coffers: no Treasure discarded, no Coffers. */
+object Plaza : CardDef("Plaza", 4), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(2)
+		if (discard(TreasureCard, from = hand, optional = true, suffix = "for +1 Coffers") != null) plusCoffers(1)
+	}
+}
+
 /**
  * Do this twice: trash a card from your hand, then gain a card costing exactly $1 more than it.
  * One card at a time, gain included, so when-trash and when-gain abilities from the first come
@@ -119,6 +142,39 @@ object Remake : CardDef("Remake", 4), Action {
 	}
 }
 
+/** +1 Card, +1 Action, +1 Coffers. In games using it, every player starts with 1 Coffers. */
+object Baker : CardDef("Baker", 5), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		plusCoffers(1)
+	}
+
+	override val inGamesUsingThis = listOf(
+		GameRule.Setup { for (each in players) PlayerScope(this, each).plusCoffers(1) },
+	)
+}
+
+/**
+ * +2 Coffers. You may trash a card from your hand, and if you do, spend any number of Coffers
+ * (none, or more than the 2 just taken) and gain a card costing up to $1 more than it per Coffers
+ * spent. Those Coffers still give +$1 each, as spending them always does. With none spent, the
+ * gain is still up to the trashed card's cost.
+ */
+object Butcher : CardDef("Butcher", 5), Action {
+	override suspend fun Play.effect() {
+		plusCoffers(2)
+		val trashed = trashFromHand(thenGain = ThenGain(+spendableCoffers), optional = true) ?: return
+		val spent = spendAnyCoffers("Spend Coffers: gain a card costing up to \$1 more than ${trashed.def} per Coffers", subject = trashed) {
+			Spend(it, "Spend $it (gain a card costing up to ${costText(costOf(trashed.def) + it, potionsIn(trashed.def))})")
+		}
+		gainCardFor(trashed, ThenGain(+spent))
+	}
+
+	/** One answer to "how many Coffers?": the number, and its wording. */
+	data class Spend(val coffers: Int, override val label: String) : Labeled
+}
+
 /** Reveal your top 4 cards. Put one of each differently named card among them into your hand, and discard the rest. */
 object Carnival : CardDef("Carnival", 5), Action {
 	override suspend fun Play.effect() {
@@ -126,6 +182,27 @@ object Carnival : CardDef("Carnival", 5), Action {
 		for (card in revealed.oneOfEachName()) putIntoHand(card)
 		discardAll(revealed)
 	}
+}
+
+/**
+ * +2 Coffers. Each other player discards down to 3 cards in hand. In games using it, whenever
+ * anyone gains a card in an Action phase, theirs or anyone else's, they draw a card: one per card
+ * gained, whether or not anyone has a Footpad. The start of a turn counts as its Action phase. A
+ * draw can take the gained card itself, if it was gained onto the deck.
+ */
+object Footpad : CardDef("Footpad", 5, CardType.ATTACK), Action {
+	override suspend fun Play.effect() {
+		plusCoffers(2)
+		attack { discardDownTo(3) }
+	}
+
+	override val inGamesUsingThis = listOf(
+		GameRule.Responds { occurrence ->
+			val inActionPhase = game.currentTurn?.phase?.isActionPhase == true
+			if (occurrence !is Occurrence.CardGained || occurrence.gainer != player || !inActionPhase) return@Responds emptyList()
+			listOf(Response(null, mandatory = true, ability = Footpad, label = "Footpad") { draw(1) })
+		},
+	)
 }
 
 /**
@@ -201,6 +278,19 @@ object Journeyman : CardDef("Journeyman", 5), Action {
 }
 
 /**
+ * +1 Buy, +$1. At the end of your Buy phase this turn, +1 Coffers for each card you gained in that
+ * Buy phase: bought or not, and before it was played too. Too late to spend them on a buy. Played
+ * twice (Throne Room), it gives them twice.
+ */
+object MerchantGuild : CardDef("Merchant Guild", 5), Action {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		plusCoins(1)
+		atEndOfBuyPhase { plusCoffers(gainedThisTurn(Phase.BUY).size) }
+	}
+}
+
+/**
  * Gain a Gold. Each other player gains a Curse, and if they did, draws a card: one at a time, each
  * finishing before the next. Gaining a Curse that Watchtower then trashes still counts; none left,
  * or Possession taking it, doesn't. The others gain their Curses even if there's no Gold.
@@ -221,6 +311,6 @@ object Fairgrounds : CardDef("Fairgrounds", 6), Victory {
 
 /** The Cornucopia & Guilds cards we have so far. */
 val CORNUCOPIA_GUILDS: List<CardDef> = listOf(
-	Hamlet, Menagerie, Shop, Advisor, Farmhands, Remake, Carnival, HornOfPlenty, HuntingParty, Jester, Journeyman,
-	Soothsayer, Fairgrounds,
+	CandlestickMaker, Hamlet, Menagerie, Shop, Advisor, Farmhands, Plaza, Remake, Baker, Butcher, Carnival, Footpad,
+	HornOfPlenty, HuntingParty, Jester, Journeyman, MerchantGuild, Soothsayer, Fairgrounds,
 )

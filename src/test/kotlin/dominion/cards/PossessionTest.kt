@@ -148,6 +148,21 @@ class PossessionTest {
 	}
 
 	@Test
+	fun `on the possessed turn Alice can spend Bob's Coffers, never her own`() {
+		PlayerScope(game, alice).plusCoffers(1)
+		PlayerScope(game, bob).plusCoffers(2)
+		alicePlays(Possession)
+		alice.script.spendCoffers(2) // Bob's
+		alice.script.pick(Estate) // his $2 buys an Estate, which Alice gains
+
+		playTurn()
+
+		assertTrue(Estate in alice.discard)
+		assertEquals(0, bob.coffers)
+		assertEquals(1, alice.coffers)
+	}
+
+	@Test
 	fun `two Possessions in one turn give one extra turn`() {
 		alicePlays(Village, Possession, Possession, treasuresInHand = true) // Village drew a Copper
 		alice.script.pickNothing() // the possessed turn: buy nothing

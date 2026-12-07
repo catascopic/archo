@@ -10,6 +10,7 @@ import dominion.cards.Silver
 import dominion.cards.Smithy
 import dominion.cards.ThroneRoom
 import dominion.cards.Village
+import dominion.game.Answer
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Game
@@ -17,16 +18,18 @@ import dominion.game.NameChoice
 import dominion.game.NameFor
 import dominion.game.Option
 import dominion.game.OptionChoice
+import dominion.game.PlayerScope
 import dominion.game.PlayerState
 import dominion.game.Purpose
+import dominion.game.chosen
 import dominion.game.put
 import dominion.game.scriptedGame
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 class ConsoleDeciderTest {
 	private val game: Game = scriptedGame(kingdom = listOf(Smithy, Village))
@@ -46,7 +49,7 @@ class ConsoleDeciderTest {
 		CardChoice("Choose", purpose, alice.hand.toList(), min, minOf(max, alice.hand.size))
 
 	private fun choose(console: ConsoleDecider, choice: CardChoice): List<CardInstance> =
-		runBlocking { console.chooseCards(game, alice, choice) }
+		runBlocking { console.chooseCards(game, alice, choice).chosen() }
 
 	private fun List<CardInstance>.names() = map { it.def.name }
 
@@ -153,8 +156,8 @@ class ConsoleDeciderTest {
 	fun `yes or no`() = runBlocking {
 		val console = console("maybe", "Y", "no")
 		val yesNo = OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))
-		assertEquals(0, console.chooseOption(game, alice, yesNo))
-		assertEquals(1, console.chooseOption(game, alice, yesNo))
+		assertEquals(0, console.chooseOption(game, alice, yesNo).chosen())
+		assertEquals(1, console.chooseOption(game, alice, yesNo).chosen())
 		assertContains(output, "Nothing here matches \"maybe\"")
 	}
 
@@ -162,7 +165,7 @@ class ConsoleDeciderTest {
 	fun `several options chosen at once`() = runBlocking {
 		val console = console("1 1", "2", "4, 1")
 		val pawn = OptionChoice("Choose two", Pawn.Choice.entries.map { Option(it.toString(), it) })
-		assertEquals(listOf(3, 0), console.chooseOptions(game, alice, pawn, 2))
+		assertEquals(listOf(3, 0), console.chooseOptions(game, alice, pawn, 2).chosen())
 		assertContains(output, "Choose two (pick 2, e.g. \"1 2\")")
 		assertContains(output, "The choices must be different.")
 		assertContains(output, "Choose exactly 2.")
@@ -172,8 +175,8 @@ class ConsoleDeciderTest {
 	fun `ordering cards, top first`() = runBlocking {
 		val cards = game.put(alice.hand, Copper, Silver, Gold)
 		val console = console("3 1", "")
-		assertEquals(listOf("Gold", "Copper", "Silver"), console.orderCards(game, alice, "Put them back", cards).names())
-		assertEquals(cards, console.orderCards(game, alice, "Put them back", cards))
+		assertEquals(listOf("Gold", "Copper", "Silver"), console.orderCards(game, alice, "Put them back", cards).chosen().names())
+		assertEquals(cards, console.orderCards(game, alice, "Put them back", cards).chosen())
 	}
 
 	@Test
@@ -191,8 +194,8 @@ class ConsoleDeciderTest {
 	fun `naming a card takes any card's name, or the start of one of the suggested ones`() = runBlocking {
 		val console = console("", "s", "smi", "throne room")
 		val choice = NameChoice("Name a card", NameFor.GUESS, alice, listOf(Smithy, Silver, Village))
-		assertEquals(Smithy, console.nameCard(game, alice, choice), "\"s\" fits Smithy and Silver, so it's asked again")
-		assertEquals(ThroneRoom, console.nameCard(game, alice, choice), "not suggested, but any card can be named")
+		assertEquals(Smithy, console.nameCard(game, alice, choice).chosen(), "\"s\" fits Smithy and Silver, so it's asked again")
+		assertEquals(ThroneRoom, console.nameCard(game, alice, choice).chosen(), "not suggested, but any card can be named")
 		assertContains(output, "Type a card's name.")
 		assertContains(output, "\"s\" could be")
 	}
@@ -203,9 +206,30 @@ class ConsoleDeciderTest {
 		alice.extensions[PirateShip.tokens] = 1
 		game.players[1].extensions[PirateShip.tokens] // asked for, but 0: nothing shown
 		val console = console("supply", "status", "y")
-		console.chooseOption(game, alice, OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false))))
+		console.chooseOption(game, alice, OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))).chosen()
 		assertContains(output, "(2 Embargo tokens)")
 		assertContains(output, "Your Pirate Ship mat: 1 Coin token(s)")
 		assertTrue("Bob's Pirate Ship mat" !in output, output.toString())
+	}
+
+	@Test
+	fun `'coffers N' at any question spends Coffers on your own turn, and the status shows them`() = runBlocking {
+		game.beginTurn(alice)
+		PlayerScope(game, alice).plusCoffers(3)
+		game.put(alice.hand, Copper)
+		assertEquals(Answer.SpendCoffers(2), console("coffers 2").chooseCards(game, alice, handChoice()))
+		assertContains(output, "Coffers 3")
+		assertEquals(Answer.SpendCoffers(3), console("coffers").chooseOption(game, alice, OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))), "alone: all of them")
+	}
+
+	@Test
+	fun `spending Coffers is refused when not your turn, or more than you have`() = runBlocking {
+		PlayerScope(game, alice).plusCoffers(2)
+		game.put(alice.hand, Copper)
+		assertEquals(listOf("Copper"), choose(console("coffers 1", "1"), handChoice()).names(), "no turn has begun")
+		assertContains(output, "You can only spend Coffers on your own turn.")
+		game.beginTurn(alice)
+		assertEquals(Answer.SpendCoffers(2), console("coffers 3", "coffers 2").chooseCards(game, alice, handChoice()))
+		assertContains(output, "You have only 2 Coffers.")
 	}
 }

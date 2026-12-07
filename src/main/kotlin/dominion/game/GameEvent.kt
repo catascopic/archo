@@ -63,6 +63,12 @@ sealed interface GameEvent {
 	/** [player] took [amount] VP tokens, and now has [total]. */
 	data class VpTokensTaken(val player: PlayerId, val amount: Int, val total: Int) : GameEvent
 
+	/** [player] took [amount] Coffers tokens, and now has [total]. */
+	data class CoffersTaken(val player: PlayerId, val amount: Int, val total: Int) : GameEvent
+
+	/** [player] spent [amount] Coffers tokens for +$[amount], and has [left]. */
+	data class CoffersSpent(val player: PlayerId, val amount: Int, val left: Int) : GameEvent
+
 	/**
 	 * [player] revealed [cards]. [wholeHand]: they revealed their hand, so [cards] is all of it,
 	 * and may be empty (Bureaucrat's victim with no Victory card, Shanty Town).

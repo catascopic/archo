@@ -15,16 +15,17 @@ import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.Seat
 import dominion.game.Turn
+import dominion.game.chosen
 import dominion.game.defs
 import dominion.game.isProtectedFromAttacks
 import dominion.game.put
 import dominion.game.script
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /**
  * Seaside cards other than Outpost (OutpostTest) and Caravan and Haven (DurationTest). Alice's
@@ -888,7 +889,7 @@ class SeasideBotTest {
 	}
 
 	private fun choose(purpose: Purpose, options: List<dominion.game.CardInstance>, min: Int, max: Int) = runBlocking {
-		HeuristicBot().chooseCards(game, bot, CardChoice("?", purpose, options, min, max)).defs()
+		HeuristicBot().chooseCards(game, bot, CardChoice("?", purpose, options, min, max)).chosen().defs()
 	}
 
 	@Test
@@ -899,9 +900,9 @@ class SeasideBotTest {
 	@Test
 	fun `the bot stashes with Native Village until the mat has 3 cards`() = runBlocking {
 		val choice = OptionChoice("Choose one", NativeVillage.Choice.entries.map { Option(it.name, it) })
-		assertEquals(0, HeuristicBot().chooseOption(game, bot, choice))
+		assertEquals(0, HeuristicBot().chooseOption(game, bot, choice).chosen())
 		game.put(bot.nativeVillageMat, Silver, Silver, Gold)
-		assertEquals(1, HeuristicBot().chooseOption(game, bot, choice))
+		assertEquals(1, HeuristicBot().chooseOption(game, bot, choice).chosen())
 	}
 
 	@Test

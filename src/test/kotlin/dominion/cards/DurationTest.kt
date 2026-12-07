@@ -1,10 +1,10 @@
 package dominion.cards
 
+import dominion.bots.HeuristicBot
 import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.cli.EventFormatter
-import dominion.bots.HeuristicBot
 import dominion.game.CardChoice
 import dominion.game.CardTest
 import dominion.game.FaceDownZone
@@ -14,15 +14,16 @@ import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.Seat
 import dominion.game.Turn
+import dominion.game.chosen
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /**
  * Durations, with Caravan: +1 Card +1 Action now, +1 Card at the start of the next turn. Alice
@@ -277,7 +278,7 @@ class HavenBotTest {
 		game.beginTurn(bot)
 		for (card in bot.hand) game.trash(card)
 		val options = game.put(bot.hand, *hand)
-		HeuristicBot().chooseCards(game, bot, CardChoice("Set aside", Purpose.SET_ASIDE, options, 1, 1)).single().def
+		HeuristicBot().chooseCards(game, bot, CardChoice("Set aside", Purpose.SET_ASIDE, options, 1, 1)).chosen().single().def
 	}
 
 	@Test

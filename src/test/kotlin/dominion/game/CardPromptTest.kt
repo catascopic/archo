@@ -29,7 +29,7 @@ class CardPromptTest {
 	private class Recorder(private val bot: HeuristicBot = HeuristicBot()) : Decider by bot {
 		val prompts = mutableListOf<String>()
 
-		override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
+		override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
 			prompts += choice.prompt
 			return bot.chooseCards(game, player, choice)
 		}

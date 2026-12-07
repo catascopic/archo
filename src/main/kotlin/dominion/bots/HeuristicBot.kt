@@ -7,6 +7,7 @@ import dominion.card.GainReaction
 import dominion.cards.Apprentice
 import dominion.cards.Bank
 import dominion.cards.Bishop
+import dominion.cards.Butcher
 import dominion.cards.Clerk
 import dominion.cards.Copper
 import dominion.cards.CrystalBall
@@ -28,6 +29,7 @@ import dominion.cards.TradeRoute
 import dominion.cards.Transmute
 import dominion.cards.TreasureMap
 import dominion.cards.Tunnel
+import dominion.game.Answer
 import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.CardInstance
@@ -52,7 +54,45 @@ import dominion.game.differentlyNamedCount
  * balanced`); [BigMoneyBot] uses [BigMoneyBuyRules].
  */
 class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider {
-	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
+	// The Decider's methods. Each answers its question, except that before buying, the bot may
+	// spend Coffers first ([coffersForBuy]); the rules of thumb are in the functions they call.
+
+	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
+		if (choice.purpose == Purpose.BUY) coffersForBuy(game, player, choice)?.let { return Answer.SpendCoffers(it) }
+		return Answer.Chosen(pickCards(game, player, choice))
+	}
+
+	override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Answer<Int> =
+		Answer.Chosen(pickOption(game, player, choice))
+
+	override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): Answer<List<Int>> =
+		Answer.Chosen(pickOptions(game, player, choice, count))
+
+	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): Answer<CardDef> =
+		Answer.Chosen(pickName(game, choice))
+
+	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): Answer<List<CardInstance>> =
+		Answer.Chosen(cards.sortedByDescending { game.costOf(it.def) })
+
+	/**
+	 * Before buying: how many Coffers to spend to afford a card it wants more than any it can
+	 * afford already, or null to buy without spending. Just what that card needs, so the rest
+	 * stay for later turns.
+	 */
+	private fun coffersForBuy(game: Game, player: PlayerState, choice: CardChoice): Int? {
+		val spendable = game.coffersSpendableBy(player)
+		val turn = game.currentTurn ?: return null
+		if (spendable == 0) return null
+		val bestNow = choice.options.maxOfOrNull { gainPriority(game, player, it.def) } ?: 0
+		val target = game.supply.topCards.map { it.def }
+			.filter { game.costOf(it) in turn.coins + 1..turn.coins + spendable }
+			.filter { game.potionsIn(it) <= turn.potions && game.canBuy(player, it) }
+			.maxByOrNull { gainPriority(game, player, it) } ?: return null
+		if (gainPriority(game, player, target) <= maxOf(bestNow, 0)) return null
+		return game.costOf(target) - turn.coins
+	}
+
+	private fun pickCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
 		val options = choice.options
 		val preferred: List<CardInstance> = when (choice.purpose) {
 			Purpose.PLAY -> when {
@@ -109,7 +149,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * whose wording sounds best ([optionScore]), the crudest part of the bot. It says yes to
 	 * everything except trashing its own cards (Mining Village).
 	 */
-	override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Int {
+	private fun pickOption(game: Game, player: PlayerState, choice: OptionChoice): Int {
 		val values = choice.options.map { it.value }
 		val subject = choice.subject
 		if (values == listOf(true, false)) return if (choice.prompt.startsWith("Trash")) 1 else 0
@@ -138,6 +178,14 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			val wantsIt = gainPriority(game, player, subject.def) > 0
 			return values.indexOf(if (wantsIt) Jester.Choice.YOU_GAIN else Jester.Choice.THEY_GAIN)
 		}
+		// Butcher: spend just enough Coffers to gain the best card it wants (the first option of any
+		// that tie is the one spending fewest), or none if there's no such card.
+		if (values.all { it is Butcher.Spend } && subject != null) {
+			fun bestGain(coffers: Int): Int = game.supply.topCards
+				.filter { ThenGain(+coffers).allows(game, subject.def, it.def) }
+				.maxOfOrNull { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
+			return values.indices.maxBy { bestGain((values[it] as Butcher.Spend).coffers) }
+		}
 		// Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
 		// know what the others want.
 		if (values.all { it is SupplyPile }) return values.indexOfFirst { (it as SupplyPile).name == Curse.name }.coerceAtLeast(0)
@@ -145,8 +193,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		return values.indices.maxBy { optionScore(choice.options[it], actionScore, player) } // the first of any ties
 	}
 
-	/** The [count] best-sounding options, by the same scores as [chooseOption]. */
-	override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int> {
+	/** The [count] best-sounding options, by the same scores as [pickOption]. */
+	private fun pickOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int> {
 		val actionScore = actionScore(game, player)
 		return choice.options.indices.sortedByDescending { optionScore(choice.options[it], actionScore, player) }.take(count) // stable: ties keep card order
 	}
@@ -201,7 +249,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * Contraband), what this bot would want most in their place; for a buy, only among the cards
 	 * they could afford with their $ so far plus $1 per card in hand, a guess at their Treasures.
 	 */
-	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): CardDef {
+	private fun pickName(game: Game, choice: NameChoice): CardDef {
 		val about = choice.about
 		val named = when (choice.why) {
 			NameFor.GUESS -> {
@@ -217,15 +265,12 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 					.groupingBy { it.def }.eachCount().maxByOrNull { it.value }?.key ?: Copper
 			}
 			NameFor.BLOCK_BUY -> {
-				val budget = (game.currentTurn?.coins ?: 0) + about.hand.size
+				val budget = (game.currentTurn?.coins ?: 0) + about.hand.size + about.coffers
 				choice.suggestions.filter { game.costOf(it) <= budget }.maxByOrNull { gainPriority(game, about, it) }
 			}
 		}
 		return named ?: choice.suggestions.firstOrNull() ?: Copper
 	}
-
-	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>) =
-		cards.sortedByDescending { game.costOf(it.def) }
 
 	/**
 	 * Trims to [CardChoice.max], or tops up to [CardChoice.min] with the cheapest remaining

@@ -45,7 +45,7 @@ class NothingPointsBackTest : CardTest(players = 2, kingdom = listOf(Outpost)) {
  */
 class NothingPointsBackInBotGamesTest {
 	private class Checking(private val bot: Decider) : Decider by bot {
-		override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
+		override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
 			if (choice.purpose == Purpose.BUY) assertNothingPointsBack(game)
 			return bot.chooseCards(game, player, choice)
 		}

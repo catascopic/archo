@@ -23,14 +23,15 @@ import dominion.game.Game
 import dominion.game.Purpose
 import dominion.game.Seat
 import dominion.game.Turn
+import dominion.game.chosen
 import dominion.game.defs
 import dominion.game.put
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /** How the bots buy and play the Prosperity cards they used to leave alone or misplay. */
 class ProsperityBotTest {
@@ -123,9 +124,9 @@ class ProsperityBotTest {
 		val bishop = game.put(bot.hand, Bishop).first()
 		val choice = CardChoice("Play an Action", Purpose.PLAY, listOf(bishop), 0, 1)
 		game.put(bot.hand, Silver, Gold)
-		assertTrue(HeuristicBot().chooseCards(game, bot, choice).isEmpty(), "it would trash the Silver")
+		assertTrue(HeuristicBot().chooseCards(game, bot, choice).chosen().isEmpty(), "it would trash the Silver")
 		game.put(bot.hand, Curse)
-		assertEquals(listOf(bishop), HeuristicBot().chooseCards(game, bot, choice))
+		assertEquals(listOf(bishop), HeuristicBot().chooseCards(game, bot, choice).chosen())
 	}
 
 	@Test

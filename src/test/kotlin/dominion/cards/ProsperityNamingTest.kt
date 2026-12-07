@@ -9,16 +9,17 @@ import dominion.game.NameChoice
 import dominion.game.NameFor
 import dominion.game.PlayerState
 import dominion.game.Seat
+import dominion.game.chosen
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /**
  * The cards that have a card named: War Chest, and the 1st edition's Contraband. Alice plays
@@ -128,7 +129,7 @@ class ProsperityNamingBotTest {
 	private val other = game.players[1]
 
 	private fun name(why: NameFor, about: PlayerState, suggestions: List<CardDef>) = runBlocking {
-		HeuristicBot().nameCard(game, bot, NameChoice("?", why, about, suggestions))
+		HeuristicBot().nameCard(game, bot, NameChoice("?", why, about, suggestions)).chosen()
 	}
 
 	@Test

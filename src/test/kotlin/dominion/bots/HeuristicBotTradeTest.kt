@@ -8,6 +8,7 @@ import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Province
 import dominion.cards.Silver
+import dominion.game.AnyCard
 import dominion.game.CardChoice
 import dominion.game.CostRelation
 import dominion.game.Game
@@ -15,13 +16,13 @@ import dominion.game.Purpose
 import dominion.game.Seat
 import dominion.game.ThenGain
 import dominion.game.TreasureCard
-import dominion.game.AnyCard
+import dominion.game.chosen
 import dominion.game.put
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlinx.coroutines.runBlocking
 
 /** Trashing a card to gain a better one (Remodel, Upgrade, Mine): the bot values the trade. */
 class HeuristicBotTradeTest {
@@ -32,7 +33,7 @@ class HeuristicBotTradeTest {
 	private fun trades(thenGain: ThenGain, vararg hand: CardDef, optional: Boolean = false): CardDef? = runBlocking {
 		val options = game.put(bot.hand, *hand)
 		val choice = CardChoice("Trash a card", Purpose.TRASH, options, if (optional) 0 else 1, 1, thenGain = thenGain)
-		HeuristicBot().chooseCards(game, bot, choice).singleOrNull()?.def
+		HeuristicBot().chooseCards(game, bot, choice).chosen().singleOrNull()?.def
 	}
 
 	private val remodel = ThenGain(+2)
