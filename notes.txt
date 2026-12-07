@@ -1,0 +1,86 @@
+PileOutsideSupply -> NonSupplyPile
+
+Ferryman's Pile -> FerrymanPile
+
+I'd like to rename ThenGain -> CostCompare
+I'd also like to get rid of CostRelation, and just have an optional exact field. For example:
+Remodel: CostCompare(+2)
+Stonemason: CostCompare(-1)
+Upgrade: CostCompare(+1, exact = true)
+
+
+Young Witch: can we remove `if (bane != null)`?
+
+
+Baker:
+GameRule.Setup { forEachPlayer { plusCoffers(1) } }
+
+
+for (card in revealed) putIntoHand(card)
+vs
+putAllIntoHand(revealed)
+
+
+Butcher: I don't understand:
+val spent = spendAnyCoffers("Spend Coffers: gain a card costing up to \$1 more than ${trashed.def} per Coffers", subject = trashed) {
+	Spend(it, "Spend $it (gain a card costing up to ${costText(costOf(trashed.def) + it, potionsIn(trashed.def))})")
+}
+
+
+trashThis -> trashSelf
+
+
+Gain dataclass: use CardDef rather than CardInstance?
+
+
+🪙 instead of $ (or 🟡)
+
+
+thisTurn { changeCosts { _, cost -> cost - 2 } }
+vs
+thisTurn { changeCosts(-2) }
+or even
+thisTurn { reduceCosts(2) }
+No card increases the cost of cards, and the game's creator said there are rules problems with this so he probably wouldn't do it. So it's cleaner to not need the negative sign.
+For Quarry, could we do:
+thisTurn { reduceCosts(2) { it.isAction) } }
+
+
+Militia: does it ask people to discard in turn order?
+I think ideally it would work like this: the game asks all players simultaneously, but the discards happen in turn order. However, it's possible that a discard could trigger some effect that changes a player's decision, or even changes what cards they have in hand. In that case, the game asks the player something like "are you sure? things have happened that might change your mind" or something. How hard would this be to do?
+
+
+for (each in players) PlayerScope(this, each).plusCoffers(1)
+each is a weird name! I would have gone with player. Is this a kotlin standard?
+
+Web console client
+color-coded card names
+Action: white/gray
+Treasure: gold/yellow
+Victory: green
+Curse: purple
+Duration: orange
+Attack
+Reaction: blue
+Night: slate
+Reserve: tan
+Shelter: red
+
+Event: white/gray
+Landmark: green
+Project: pink
+Trait: lavender
+Way: light blue
+
+Ally: light tan
+Flag: light brown
+Boon: yellow
+Hex: purple
+Prophecy: cyan
+State: white/gray
+
+
+
+tab completion
+click a card to paste into console
+shift + mouseover card to see details

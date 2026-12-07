@@ -149,7 +149,8 @@ object Advisor : CardDef("Advisor", 4), Action {
 		plusActions(1)
 		val revealed = revealFromDeck(3)
 		val chosen = playerToLeft.chooseCard(
-			"Choose a card $player revealed for them to discard", revealed, Purpose.DISCARD_FOR_OPPONENT, optional = false)
+			"Choose a card $player revealed for them to discard", 
+			revealed, Purpose.DISCARD_FOR_OPPONENT, optional = false)
 		if (chosen != null) discard(chosen)
 		for (card in revealed) putIntoHand(card)
 	}
@@ -199,7 +200,9 @@ object Plaza : CardDef("Plaza", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
-		if (discard(TreasureCard, from = hand, optional = true, suffix = "for +1 Coffers") != null) plusCoffers(1)
+		if (discard(
+			TreasureCard, from = hand, optional = true, 
+			suffix = "for +1 Coffers") != null) plusCoffers(1)
 	}
 }
 
@@ -241,7 +244,10 @@ object YoungWitch : CardDef("Young Witch", 4, CardType.ATTACK), Action {
 		discardFromHand(2)
 		val bane = game.cardChosenFor(Bane)
 		attack {
-			val revealed = if (bane != null) reveal(named(bane), from = hand, optional = true, suffix = "(the Bane), or gain a Curse") else null
+			val revealed = reveal(
+				named(bane), from = hand, optional = true, 
+				suffix = "(the Bane), or gain a Curse")
+			// removed `if (bane != null)`?
 			if (revealed == null) gain(Curse)
 		}
 	}
@@ -256,7 +262,7 @@ object Baker : CardDef("Baker", 5), Action {
 	}
 
 	override val inGamesUsingThis = listOf(
-		GameRule.Setup { for (each in players) PlayerScope(this, each).plusCoffers(1) },
+		GameRule.Setup { players.forEach { plusCoffers(1) } },
 	)
 }
 
@@ -296,9 +302,9 @@ object Carnival : CardDef("Carnival", 5), Action {
  */
 object Ferryman : CardDef("Ferryman", 5), Action, WhenGainThis {
 	/** Ferryman's pile, chosen at setup. Before [inGamesUsingThis], as for [YoungWitch.Bane]. */
-	val Pile = GameRule.ExtraKingdomPile("Ferryman's pile", inSupply = false) { it.printedCostIn(3..4) }
+	val FerrymanPile = GameRule.ExtraKingdomPile("Ferryman's pile", inSupply = false) { it.printedCostIn(3..4) }
 
-	override val inGamesUsingThis = listOf(Pile)
+	override val inGamesUsingThis = listOf(FerrymanPile)
 
 	override suspend fun Play.effect() {
 		plusCards(2)
@@ -307,7 +313,7 @@ object Ferryman : CardDef("Ferryman", 5), Action, WhenGainThis {
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-		val pile = game.pile(Pile) ?: return
+		val pile = game.pile(FerrymanPile) ?: return
 		gainFrom(pile)
 	}
 }
@@ -409,14 +415,17 @@ object Joust : CardDef("Joust", 5), Action {
 		plusCards(1)
 		plusActions(1)
 		plusCoins(1)
-		val province = chooseCard(named(Province), hand, Purpose.SET_ASIDE, optional = true, suffix = "to gain any Reward to your hand")
-			?: return
+		val province = chooseCard(
+			named(Province), hand, Purpose.SET_ASIDE, optional = true, 
+			suffix = "to gain any Reward to your hand"
+		)?: return
 		val provinceAside = setAsideFaceUp(province, "set aside with Joust")
-		// Kept until Clean-up, so it uses only its own receiver and `provinceAside`, not this play.
 		atStartOfCleanUp { discard(provinceAside) }
 		val rewards = game.pile(Rewards) ?: return
-		val reward = chooseCard(ofType(CardType.REWARD), rewards.oneOfEachName(), Purpose.GAIN, optional = false, suffix = "to your hand", source = null)
-			?: return
+		val reward = chooseCard(
+			ofType(CardType.REWARD), rewards.oneOfEachName(), Purpose.GAIN,
+			optional = false, suffix = "to your hand", source = null
+		)?: return
 		gain(reward, dest = hand)
 	}
 }
@@ -574,7 +583,9 @@ object Doctor : CardDef("Doctor", 3), Action, Overpay {
 	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
 		repeat(overpaid.coins) {
 			val top = lookAtTopOfDeck() ?: return
-			when (choose("You look at your top card, ${top.def}: what do you do with it?", Choice.entries, subject = top)) {
+			when (choose(
+				"You look at your top card, ${top.def}: what do you do with it?", 
+				Choice.entries, subject = top)) {
 				Choice.TRASH -> trash(top)
 				Choice.DISCARD -> discard(top)
 				Choice.PUT_BACK -> putOnDeck(top)
@@ -603,15 +614,17 @@ object Tournament : CardDef("Tournament", 4), Action {
 
 	override suspend fun Play.effect() {
 		plusActions(1)
-		val mine = reveal(named(Province), from = hand, optional = true)
+		val revealedProvince = reveal(named(Province), from = hand, optional = true)
 		// `count`, not `any`: `any` would stop asking at the first player who reveals one.
 		val othersRevealing = others.count { it.reveal(named(Province), from = it.hand, optional = true) != null }
-		if (mine != null) {
-			discard(mine)
+		if (revealedProvince != null) {
+			discard(revealedProvince)
 			val prizes = game.pile(Prizes)?.oneOfEachName().orEmpty()
 			val duchy = listOfNotNull(game.supply.pileFor(Duchy)?.top)
-			chooseCard("Gain a Prize or a Duchy onto your deck", prizes + duchy, Purpose.GAIN, optional = false)
-				?.let { gain(it, dest = deck) }
+			chooseCard(
+				"Gain a Prize or a Duchy onto your deck", 
+				prizes + duchy, Purpose.GAIN, optional = false
+			)?.let { gain(it, dest = deck) }
 		}
 		if (othersRevealing == 0) {
 			plusCards(1)
