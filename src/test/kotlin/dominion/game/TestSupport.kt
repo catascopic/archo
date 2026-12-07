@@ -17,6 +17,7 @@ class ScriptedDecider : Decider {
 	private class PickOption(val index: Int? = null, val label: String? = null) : Step
 	private class Order(val defs: List<CardDef>) : Step
 	private class PickOptions(val labels: List<String>) : Step
+	private class Name(val def: CardDef) : Step
 
 	private val steps = ArrayDeque<Step>()
 
@@ -50,6 +51,11 @@ class ScriptedDecider : Decider {
 		steps += Order(defs.toList())
 	}
 
+	/** The next card to name (Wishing Well, War Chest): any card, suggested or not. */
+	fun name(def: CardDef) {
+		steps += Name(def)
+	}
+
 	val isFinished: Boolean get() = steps.isEmpty()
 
 	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
@@ -68,6 +74,9 @@ class ScriptedDecider : Decider {
 			choice.labels.indexOf(label).takeIf { it >= 0 }
 				?: throw AssertionError("No option \"$label\" for \"${choice.prompt}\": ${choice.labels}")
 		}
+
+	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): CardDef =
+		next<Name>(player, choice.prompt).def
 
 	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance> =
 		pickMatching(next<Order>(player, prompt).defs, cards, prompt)

@@ -7,6 +7,7 @@ import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Response
 import dominion.game.ScoringScope
+import dominion.game.SupplyPile
 import dominion.game.Tracked
 
 /** Dominion's card types, in the order they're printed on a card ("Action–Attack"). */
@@ -100,6 +101,15 @@ sealed interface GameRule {
 	 * keeps its other types and abilities; playing it just makes its $.
 	 */
 	data class AlsoTreasure(val card: CardDef, val coins: Int) : GameRule
+
+	/**
+	 * Whenever anyone buys a card, after paying and before gaining it, [effect] happens for the
+	 * buyer, given the card and its pile (Embargo's tokens: a Curse each). A stand-in until
+	 * buying is an occurrence the trigger window handles.
+	 */
+	class WhenBuying(val effect: suspend PlayerScope.(bought: CardInstance, pile: SupplyPile) -> Unit) : GameRule {
+		suspend fun PlayerScope.whenBuying(bought: CardInstance, pile: SupplyPile) = effect(bought, pile)
+	}
 }
 
 /** A card that does something when played: Actions and Treasures. */

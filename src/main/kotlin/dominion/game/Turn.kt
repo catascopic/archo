@@ -66,6 +66,9 @@ class TurnState internal constructor(
 
 	fun timesPlayed(card: CardDef): Int = played.count { it.def == card }
 
+	/** What cards keep for this turn only (War Chest's names), gone with the turn. See [Extension]. */
+	val extensions = Extensions()
+
 	override fun toString() = "$player's turn $number"
 }
 
@@ -96,6 +99,8 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 	fun playedBy(by: PlayerState): List<CardInstance> = state.playedBy(by)
 
 	fun timesPlayed(card: CardDef): Int = state.timesPlayed(card)
+
+	val extensions: Extensions get() = state.extensions
 
 	/**
 	 * What +[amount] [bonus] would give this turn's player right now, after the [BonusChange]s in
@@ -243,14 +248,13 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 
 	/**
 	 * When-buy abilities, which happen after a card is bought and before it's gained. The only
-	 * ones so far are Embargo tokens on [bought]'s pile: a Curse each, so buying the last Curse
-	 * from an Embargoed Curse pile gains it from the token, and the buy then gains nothing.
-	 * A when-buy occurrence with a window will be needed when cards have when-buy abilities
-	 * (Haggler, Hoard) and the player orders them with the tokens'.
+	 * ones so far are the kingdom's [GameRule.WhenBuying] rules (Embargo's tokens), in kingdom
+	 * order. A when-buy occurrence with a window will be needed when cards have when-buy
+	 * abilities (Haggler, Hoard) and the player orders them with the tokens'.
 	 */
 	private suspend fun whenBuying(bought: CardInstance) {
 		val pile = game.zoneOf(bought) as? SupplyPile ?: return
-		repeat(game.supply.embargoTokensOn(pile)) { you.gain(Curse) }
+		for (rule in game.whenBuyingRules) with(rule) { you.whenBuying(bought, pile) }
 	}
 
 	/**

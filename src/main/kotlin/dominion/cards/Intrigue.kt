@@ -8,6 +8,7 @@ import dominion.card.Treasure
 import dominion.card.Victory
 import dominion.game.ANY_NUMBER
 import dominion.game.MoveReason
+import dominion.game.NameFor
 import dominion.game.CardInstance
 import dominion.game.Play
 import dominion.game.PlayerScope
@@ -379,9 +380,9 @@ object WishingWell : CardDef("Wishing Well", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
-		// You can name any card. Offering the Supply and your own cards covers every useful guess.
-		val names = (game.supply.topCards.map { it.def } + game.cardsOf(player).map { it.def }).distinct()
-		val named = choose("Name a card", names)
+		// Any card can be named; your own cards are the only useful guesses.
+		val named = nameACard("Name a card, hoping it's your top card", NameFor.GUESS,
+			suggestions = game.cardsOf(player).map { it.def }.distinct())
 		for (card in revealFromDeck(1)) {
 			if (card.def == named) game.move(card, hand) else putOnDeck(card)
 		}

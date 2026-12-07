@@ -11,6 +11,8 @@ import dominion.card.WhenGainThis
 import dominion.game.ANY_NUMBER
 import dominion.game.CardInstance
 import dominion.game.CardQueries
+import dominion.game.Extension
+import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.Phase
 import dominion.game.Play
@@ -25,7 +27,7 @@ import dominion.game.Tracked
 // Charlatan for types that depend on the game; then the Treasures that do things when played,
 // the cards with their own cost or buy rule (Peddler, Grand Market), the cards that needed
 // nothing new (Anvil, Clerk, City, King's Court…), and the VP token cards (Monument, Bishop,
-// Investment, Collection).
+// Investment, Collection), and War Chest, which has a card named.
 // What the rest of the set needs from the engine is in IDEAS.md.
 //
 // Then the cards the 2nd edition removed, in their last printed versions.
@@ -421,10 +423,33 @@ object Collection : CardDef("Collection", 5), Treasure {
 	}
 }
 
+/**
+ * The player to your left names a card; then gain a card costing up to $5 that hasn't been named
+ * for any War Chest this turn. It makes no $. The names add up through the turn, but only block
+ * War Chest's gains: the named cards can still be bought or gained other ways.
+ */
+object WarChest : CardDef("War Chest", 5), Treasure {
+	override val coinValue = 0 // it gains instead
+
+	/** The cards named for War Chests this turn, by every War Chest played in it. */
+	val namedThisTurn = Extension("cards named for War Chest") { mutableListOf<CardDef>() }
+
+	override suspend fun Play.effect() {
+		val named = turn.extensions[namedThisTurn]
+		named += playerToLeft.nameACard(
+			"Name a card $player can't gain with War Chest", NameFor.BLOCK_GAIN, about = player,
+			suggestions = game.supply.topCards.map { it.def }.filter { costOf(it) <= 5 && it !in named },
+		)
+		gainCard("Gain a card costing up to \$5 that wasn't named for War Chest this turn") {
+			costOf(it) <= 5 && it !in named
+		}
+	}
+}
+
 /** The Prosperity cards we have so far. */
 val PROSPERITY: List<CardDef> = listOf(
 	Anvil, Watchtower, Bishop, Clerk, Investment, Monument, Quarry, Tiara, WorkersVillage, Charlatan, City, Collection,
-	CrystalBall, Magnate, Mint, Rabble, Vault, GrandMarket, Bank, Expand, Forge, KingsCourt, Peddler,
+	CrystalBall, Magnate, Mint, Rabble, Vault, WarChest, GrandMarket, Bank, Expand, Forge, KingsCourt, Peddler,
 )
 
 // ---- 1st edition only ----
@@ -513,5 +538,23 @@ object Mountebank : CardDef("Mountebank", 5, CardType.ATTACK), Action {
 	}
 }
 
+/**
+ * $3, +1 Buy. The player to your left names a card, and you can't buy it this turn, though you
+ * can still gain it other ways. It isn't offered to buy at all.
+ */
+object Contraband : CardDef("Contraband", 5), Treasure {
+	override val coinValue = 3
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		plusBuys(1)
+		val named = playerToLeft.nameACard(
+			"Name a card $player can't buy this turn", NameFor.BLOCK_BUY, about = player,
+			suggestions = game.supply.topCards.map { it.def },
+		)
+		thisTurn { forbidBuying(named) }
+	}
+}
+
 /** The Prosperity cards the 2nd edition (2022) removed. */
-val PROSPERITY_FIRST_EDITION: List<CardDef> = listOf(CountingHouse, Loan, Mountebank, RoyalSeal, Venture)
+val PROSPERITY_FIRST_EDITION: List<CardDef> = listOf(Contraband, CountingHouse, Loan, Mountebank, RoyalSeal, Venture)

@@ -14,7 +14,7 @@ questions that start with "Trash".
 1. **Typed choices in card code. Done.** Each card with options has its own nested
    `enum class Choice` (`Steward.Choice.CARDS`), and `PlayerScope.choose` / `chooseSeveral`
    return the chosen value, so the card's `when` is exhaustive and nothing is matched by index
-   or wording. Cards and Supply piles can be options too (Wishing Well, Embargo). The `Decider`
+   or wording. Cards and Supply piles can be options too (Embargo). The `Decider`
    gets an `OptionChoice`: each option's label and value, and a `subject` card (Crystal Ball's
    top card). It still answers with an index. `SimpleBot` compares values for the cards it knows
    (Crystal Ball, Pearl Diver, Native Village, Pirate Ship, Embargo); the rest still go by wording.
@@ -39,8 +39,7 @@ questions that start with "Trash".
    - Labels can be generated from outcomes ("+2 Cards"), like `CardDef.types` is derived from
      interfaces, so the text and the data can't disagree. Odd options can still give their own label.
 
-3. **Per-card overrides in the bot** for choices outcomes can't capture: Wishing Well's name,
-   Secret Passage's depth, which card Courtier reveals. Strong Dominion simulators are mostly
+3. **Per-card overrides in the bot** for choices outcomes can't capture: Secret Passage's depth, which card Courtier reveals. Strong Dominion simulators are mostly
    per-card rules like these.
 
 **Started:** card choices can carry `ThenGain` (game/Decider.kt), saying what a trashed card turns
@@ -111,7 +110,8 @@ ability that each card sets off ("when you trash a card": Priest) resolves once 
 the player orders all the abilities together. Gains are never batched: each has its own window.
 
 Not yet an occurrence: when-buy. Buying calls `Turn.whenBuying` between the purchase and the
-gain, which gives Embargo tokens' Curses. When a card with a when-buy ability arrives (Haggler,
+gain, which runs the kingdom's `GameRule.WhenBuying` rules: so far only Embargo's, which gives a
+Curse per token on the bought card's pile. When a card with a when-buy ability arrives (Haggler,
 Hoard), that becomes an `Occurrence`, and the tokens become responses; `Response.source` is a
 card today, so a token will need some other way to be shown and picked.
 
@@ -255,6 +255,29 @@ Still needed:
   response, a Merchant played while a Silver's after-play abilities are resolving would still
   see that Silver, as the rules say. Nothing can do that yet, so it's untested.
 
+## Data cards keep: extensions
+
+Data a card needs that the engine has no reason to track goes in an `Extensions` bag
+(game/Extensions.kt), keyed by an `Extension<T>` object the card declares, so the card's data is
+defined next to the card and the engine grows no card-specific fields. There are three bags: the
+turn's (`TurnState.extensions`, which ends with the turn: War Chest's names), each player's
+(Pirate Ship's tokens), each Supply pile's (Embargo's tokens), and the game's. The key carries the value's type, so `turn.extensions[WarChest.namedThisTurn]` is a
+`MutableList<CardDef>` with no cast in card code. Unlike Guava's class-to-instance map, two keys
+can hold the same type. Values are plain data, never a scope, which `assertNothingPointsBack`
+checks.
+
+A key may say how players see its value (`show`, returning null to show nothing): the console
+prints a player's bag in `status` and a pile's in the Supply listing (`Extensions.shown`), so it
+needs no code for each card. Data players don't see leaves `show` out.
+
+The rule for what goes where: a mechanic several cards share, which the rules talk about in
+general, is an engine field (VP tokens; later Coffers, Villagers, Debt, the Tavern mat); data one
+card owns goes in a bag, printed or not. Mats stay fields for now even when one card owns them
+(Island, Native Village): they're zones, which the game must know to track cards. Embargo still
+needs the engine to call it at the right moment, which `GameRule.WhenBuying` does until buying is
+an occurrence. Trade Route, and later sets' tokens on piles, Bane and Obelisk piles, are the
+next users.
+
 ## Prosperity
 
 Started in cards/Prosperity.kt with the cards that needed the engine to change first: Mint (its
@@ -277,6 +300,16 @@ cards that give them: Monument, Bishop, Investment and Collection, with the 1st 
 Counting House and Mountebank, which needed nothing new. The bots buy the Actions among them by
 the usual rules, but never Investment or Collection (Treasures they have no rule for); Investment
 is cashed in for VP at 3 or more, or near the end.
+Then naming a card, for War Chest and the 1st edition's Contraband. It's its own question,
+`Decider.nameCard`, since any card may be named, even one not in the game: a `NameChoice` has
+suggestions (the cards that could matter), the player the name affects, and a `NameFor` reason
+(`GUESS`, `BLOCK_GAIN`, `BLOCK_BUY`) so a bot can name well. The console takes a typed name.
+`PlayerScope.nameACard` logs the name; War Chest keeps the names said for War Chests this turn
+in the turn's extensions (below).
+Contraband's ban is a this-turn `BuyBan` modifier (`OngoingScope.forbidBuying`) that
+`Game.canBuy` reads alongside `mayBuyThis`. Wishing Well now names through the same question,
+and the bot guesses the card it has most of in its deck rather than always Gold. The bots buy
+Contraband and War Chest a little above Silver.
 
 Prosperity stays out of random kingdoms (`CURRENT_KINGDOM_CARDS`) until it's done, since its
 kingdoms may need Platinum and Colony. What the rest needs, hardest first:
@@ -285,15 +318,11 @@ kingdoms may need Platinum and Colony. What the rest needs, hardest first:
   edition has Talisman and Goons (while in play, when you buy; Goons gives VP with `plusVp`), and Hoard: 1st edition is
   when-buy while in play; 2022 is a this-turn ability on gaining a Victory card *you bought*,
   so `Occurrence.CardGained` needs to say whether the gain came from a buy.
-- **Naming a card.** Wishing Well names with `choose` over the cards it offers. War Chest and
-  Contraband have the player to your left name a card, which then can't be gained (War Chest,
-  all the names this turn) or bought (Contraband) this turn. A general "name a card" choice,
-  with a `Purpose` saying why, lets the bot block the card the player most wants. Contraband's
-  restriction is a this-turn `Modifier` that `Game.canBuy` reads alongside `mayBuyThis`.
 - **Platinum and Colony.** Setup: whether to use them is random, in proportion to the Prosperity
   cards in the kingdom (one way: whether one kingdom card picked at random is from Prosperity);
   12 Platinum, and 12 Colonies (8 with two players). Ending: `Game.isOver` checks
   only the Province pile, so it needs the Colony pile too. Bots: Colony and Platinum at the top
   of both buy rules, and Province valued lower while Colonies are left.
 - **Trade Route (1st edition).** A token on each Victory pile, moving to a shared mat when a card
-  is first gained from it. Embargo tokens (`Game.embargoTokensOn`) are the precedent.
+  is first gained from it: a pile extension, as Embargo's tokens are, plus the shared mat in the
+  game's bag.

@@ -1,6 +1,9 @@
 package dominion.cli
 
+import dominion.card.CardDef
 import dominion.card.CardType
+import dominion.cards.ALL_KINGDOM_CARDS
+import dominion.cards.BASIC_CARDS
 import dominion.cards.Province
 import dominion.game.Bonus
 import dominion.game.CardChoice
@@ -10,6 +13,7 @@ import dominion.game.FaceDownMat
 import dominion.game.FaceDownZone
 import dominion.game.FaceUpZone
 import dominion.game.Game
+import dominion.game.NameChoice
 import dominion.game.OptionChoice
 import dominion.game.PlayerState
 import dominion.game.Purpose
@@ -118,6 +122,33 @@ class ConsoleDecider(
 			picked
 		}
 	}
+
+	/**
+	 * Takes any card's name, typed: the full name, or the start of one (case and spaces don't
+	 * matter). A start that fits several cards is taken if it fits only one of the suggested ones.
+	 */
+	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): CardDef {
+		catchUp(game, player)
+		val known = (choice.suggestions + ALL_KINGDOM_CARDS + BASIC_CARDS).distinct()
+		return ask(game, player, render = {
+			line()
+			line("${choice.prompt} (type any card's name; 'supply' shows the Supply)")
+		}) { text ->
+			val key = squash(text)
+			if (key.isEmpty()) bad("Type a card's name.")
+			known.firstOrNull { squash(it.name) == key }
+				?: choice.suggestions.filter { squash(it.name).startsWith(key) }.singleOrNull()
+				?: known.filter { squash(it.name).startsWith(key) }.let { matches ->
+					when (matches.size) {
+						1 -> matches.single()
+						0 -> bad("No card called \"$text\".")
+						else -> bad("\"$text\" could be ${matches.joinToString(" or ")}.")
+					}
+				}
+		}
+	}
+
+	private fun squash(name: String) = name.lowercase().filter { it.isLetter() }
 
 	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance> {
 		catchUp(game, player)
@@ -290,7 +321,7 @@ class ConsoleDecider(
 			if (!village.isEmpty()) {
 				line("$whose ${village.name}: " + if (each == player) grouped(game, village) else "${village.size} card(s)")
 			}
-			if (each.pirateShipTokens > 0) line("$whose Pirate Ship mat: ${each.pirateShipTokens} Coin token(s)")
+			for (text in each.extensions.shown()) line("$whose $text")
 			if (each.vpTokens > 0) line("$whose VP tokens: ${each.vpTokens}")
 		}
 	}
@@ -299,8 +330,8 @@ class ConsoleDecider(
 		line()
 		for (pile in game.supply.piles) {
 			val top = pile.top
-			val embargoes = game.supply.embargoTokensOn(pile)
-			val tokens = if (embargoes > 0) "  ($embargoes Embargo token${if (embargoes > 1) "s" else ""})" else ""
+			val shown = pile.extensions.shown()
+			val tokens = if (shown.isEmpty()) "" else "  (${shown.joinToString()})"
 			line((if (top == null) "  ${pile.name.padEnd(13)} (empty)" else "  ${pile.name.padEnd(13)} \$${game.costOf(top.def)}  ${pile.size} left") + tokens)
 		}
 	}

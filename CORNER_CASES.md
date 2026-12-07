@@ -143,6 +143,13 @@ Each has a test; the test name is given where it isn't obvious.
 - **Mountebank**: a victim who doesn't discard a Curse gains a Curse, then a Copper, each even
   if the other pile is empty. *Mountebank.* (`ProsperityVpTest`)
 
+- **Naming a card**: any card may be named, even one not in the game. *Name a card.*
+  **War Chest**: the player to your left names; you gain a card costing up to $5 that wasn't
+  named for any War Chest this turn (the names add up), and it makes no $. The named cards can
+  still be bought or gained other ways, and next turn starts afresh. *War Chest.*
+  **Contraband**: you can't buy the named card this turn, and it isn't offered; you can still
+  gain it other ways, and other players can buy it. *Contraband.* (`ProsperityNamingTest`)
+
 ### Trashing and discarding
 *Rules: Basic timing rules: When-trash abilities, When-discard abilities; Clean-up phase.*
 (`WhenTrashAndDiscardTest`, with Tunnel and stand-ins for Fortress, Market Square and Alchemist,

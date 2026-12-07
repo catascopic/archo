@@ -3,10 +3,13 @@ package dominion.cards
 import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
+import dominion.card.GameRule
 import dominion.card.Treasure
 import dominion.card.Trigger
 import dominion.card.Victory
 import dominion.game.CardInstance
+import dominion.game.Extension
+import dominion.game.GameEvent
 import dominion.game.Occurrence
 import dominion.game.Phase
 import dominion.game.Play
@@ -453,14 +456,25 @@ object Ambassador : CardDef("Ambassador", 3, CardType.ATTACK), Action {
 /**
  * +$2, and if it trashed itself, an Embargo token on any Supply pile, even an empty one (2019
  * version). So played without entering play (Band of Misfits), or a second time by Throne Room,
- * it gives +$2 and no token. See [dominion.game.Supply.embargoTokensOn] for what the tokens do.
+ * it gives +$2 and no token. The tokens stay all game, and each is its own when-buy ability:
+ * whoever buys a card from the pile gains a Curse per token, before gaining the card. So buying
+ * the last Curse from an Embargoed Curse pile gains it from the token, and the buy gains nothing.
  */
 object Embargo : CardDef("Embargo", 2), Action {
+	/** The Embargo tokens on a Supply pile. */
+	val tokens = Extension<Int>("Embargo tokens", show = { if (it > 0) "$it Embargo token${if (it > 1) "s" else ""}" else null }) { 0 }
+
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		if (!trashThis()) return
-		addEmbargoToken(choose("Add an Embargo token to a Supply pile", game.supply.piles) { it.name })
+		val pile = choose("Add an Embargo token to a Supply pile", game.supply.piles) { it.name }
+		pile.extensions[tokens] += 1
+		game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, pile.extensions[tokens]))
 	}
+
+	override val inGamesUsingThis = listOf(
+		GameRule.WhenBuying { _, pile -> repeat(pile.extensions[tokens]) { gain(Curse) } },
+	)
 }
 
 /** Revealing a Province from your hand gains a Gold to your hand; otherwise a Silver to your hand. */
@@ -551,8 +565,11 @@ object PearlDiver : CardDef("Pearl Diver", 2), Action {
  * choice. The +$ is counted when chosen, so Throne Room's second play sees a token the first added.
  */
 object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
+	/** The Coin tokens on a player's Pirate Ship mat. They're never spent. */
+	val tokens = Extension<Int>("Pirate Ship mat", show = { if (it > 0) "Pirate Ship mat: $it Coin token(s)" else null }) { 0 }
+
 	override suspend fun Play.effect() {
-		val tokens = player.pirateShipTokens
+		val tokens = player.extensions[PirateShip.tokens]
 		val choice = choose("Choose one", Choice.entries) {
 			when (it) {
 				Choice.COINS -> "+\$$tokens"
@@ -574,7 +591,10 @@ object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
 			if (target != null && trash(target)) anyTrashed = true
 			discardAll(revealed)
 		}
-		if (anyTrashed) addPirateShipToken()
+		if (anyTrashed) {
+			player.extensions[PirateShip.tokens] += 1
+			game.record(GameEvent.PirateShipTokenAdded(player.id, player.extensions[PirateShip.tokens]))
+		}
 	}
 
 	enum class Choice { COINS, RAID }

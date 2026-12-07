@@ -155,18 +155,6 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** Takes the top card of the deck to look at privately (Crystal Ball). See [lookAtFromDeck]. */
 	fun lookAtTopOfDeck(): CardInstance? = lookAtFromDeck(1).singleOrNull()
 
-	/** Puts an Embargo token on [pile] (Embargo). See [Supply.embargoTokensOn]. */
-	fun addEmbargoToken(pile: SupplyPile) {
-		val total = game.supply.addEmbargoToken(pile)
-		game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, total))
-	}
-
-	/** Puts a Coin token on this player's Pirate Ship mat. */
-	fun addPirateShipToken() {
-		player.pirateShipTokens += 1
-		game.record(GameEvent.PirateShipTokenAdded(player.id, player.pirateShipTokens))
-	}
-
 	/**
 	 * "+N VP": takes N Victory point tokens (Monument, Bishop). They count towards the score at
 	 * the end of the game, and nothing takes them away.
@@ -452,6 +440,25 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }
 		return options[index]
 	}
+
+	/**
+	 * Asks this player to name a card, which goes into the log. [about] is the player the name
+	 * affects, and [why] says how, for a bot's sake. [suggestions] are the cards worth naming,
+	 * by default every card in the game, but any card may be named.
+	 */
+	suspend fun nameACard(
+		prompt: String,
+		why: NameFor,
+		about: PlayerState = player,
+		suggestions: List<CardDef> = game.cardsInGame,
+	): CardDef {
+		val named = player.decider.nameCard(game, player, NameChoice(prompt, why, about, suggestions))
+		game.record(GameEvent.CardNamed(player.id, named))
+		return named
+	}
+
+	/** The player to this one's left, who is next in turn order (or this player, playing alone). */
+	val playerToLeft: PlayerScope get() = others.firstOrNull() ?: this
 
 	suspend fun yesNo(prompt: String, subject: CardInstance? = null): Boolean =
 		choose(prompt, listOf(true, false), subject) { if (it) "Yes" else "No" }

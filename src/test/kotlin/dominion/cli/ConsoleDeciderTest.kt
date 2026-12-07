@@ -1,15 +1,20 @@
 package dominion.cli
 
 import dominion.cards.Copper
+import dominion.cards.Embargo
 import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Pawn
+import dominion.cards.PirateShip
 import dominion.cards.Silver
 import dominion.cards.Smithy
+import dominion.cards.ThroneRoom
 import dominion.cards.Village
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Game
+import dominion.game.NameChoice
+import dominion.game.NameFor
 import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.PlayerState
@@ -180,5 +185,27 @@ class ConsoleDeciderTest {
 		choose(console(""), handChoice())
 		assertTrue("Bob gains Silver" in output, output.toString())
 		assertTrue("Smithy" !in output.toString().substringBefore("Hand:"), "Draws are private:\n$output")
+	}
+
+	@Test
+	fun `naming a card takes any card's name, or the start of one of the suggested ones`() = runBlocking {
+		val console = console("", "s", "smi", "throne room")
+		val choice = NameChoice("Name a card", NameFor.GUESS, alice, listOf(Smithy, Silver, Village))
+		assertEquals(Smithy, console.nameCard(game, alice, choice), "\"s\" fits Smithy and Silver, so it's asked again")
+		assertEquals(ThroneRoom, console.nameCard(game, alice, choice), "not suggested, but any card can be named")
+		assertContains(output, "Type a card's name.")
+		assertContains(output, "\"s\" could be")
+	}
+
+	@Test
+	fun `cards' data in extensions shows in the Supply listing and the status`() = runBlocking {
+		game.supply.pileNamed(Smithy.name)!!.extensions[Embargo.tokens] = 2
+		alice.extensions[PirateShip.tokens] = 1
+		game.players[1].extensions[PirateShip.tokens] // asked for, but 0: nothing shown
+		val console = console("supply", "status", "y")
+		console.chooseOption(game, alice, OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false))))
+		assertContains(output, "(2 Embargo tokens)")
+		assertContains(output, "Your Pirate Ship mat: 1 Coin token(s)")
+		assertTrue("Bob's Pirate Ship mat" !in output, output.toString())
 	}
 }

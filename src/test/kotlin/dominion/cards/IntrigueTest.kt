@@ -230,7 +230,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	@Test
 	fun `Wishing Well puts the top card in hand if it was named`() {
 		game.put(alice.deck, Gold, Copper)
-		alice.script.option("Gold")
+		alice.script.name(Gold)
 
 		play(WishingWell)
 

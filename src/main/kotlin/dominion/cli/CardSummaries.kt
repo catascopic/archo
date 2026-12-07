@@ -148,6 +148,8 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Expand to "Trash a card from your hand. Gain a card costing up to \$3 more than it.",
 	Forge to "Trash any number of cards from your hand. Gain a card costing exactly their total cost.",
 	KingsCourt to "You may play an Action card from your hand three times.",
+	WarChest to "The player to your left names a card. Gain a card costing up to \$5 not named for War Chest this turn.",
+	Contraband to "\$3, +1 Buy. The player to your left names a card; you can't buy it this turn.",
 	RoyalSeal to "\$2. While this is in play, when you gain a card, you may put it onto your deck.",
 
 	DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",

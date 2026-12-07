@@ -7,6 +7,7 @@ import dominion.cards.Bank
 import dominion.cards.Bridge
 import dominion.cards.Chapel
 import dominion.cards.Copper
+import dominion.cards.Contraband
 import dominion.cards.Corsair
 import dominion.cards.CouncilRoom
 import dominion.cards.Courtier
@@ -36,6 +37,7 @@ import dominion.cards.Smithy
 import dominion.cards.Tiara
 import dominion.cards.Torturer
 import dominion.cards.Venture
+import dominion.cards.WarChest
 import dominion.cards.Wharf
 import dominion.cards.Witch
 import dominion.cards.WishingWell
@@ -77,7 +79,7 @@ object SimpleBuyRules : BuyRules {
 	 */
 	private val avoids = setOf(
 		Lurker,      // it can't tell which option helps, so it trashes Supply cards for nothing
-		WishingWell, // it names Gold, whatever is likely to be on top
+		WishingWell, // it guesses only by what its deck has most of
 		TreasureMap, // it only works with two in hand at once
 		Lookout,     // it must trash a card each time, and once the junk is gone it trashes Golds and Provinces
 	)
@@ -97,6 +99,8 @@ object SimpleBuyRules : BuyRules {
 			card == Venture -> 12 // a Silver that finds another Treasure
 			card == RoyalSeal -> 11 // a Silver that can put good gains on the deck
 			card == Tiara || card == CrystalBall -> 11
+			card == Contraband -> 12 // $3 and +1 Buy, though the others choose what it can't buy
+			card == WarChest -> 11 // gains a $5, though not the one the others name
 			card == Silver -> 10
 			card == Copper && needsCopper(game, player) -> 1
 			else -> 0

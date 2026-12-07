@@ -112,6 +112,9 @@ class FaceDownMat internal constructor(name: String, owner: PlayerId) : FaceDown
 /**
  * One Supply pile. The pile's [name] is the card it's named after; split and mixed piles
  * (Knights, Castles, …) can hold several different cards, so ask for [top] to see what's
- * available.
+ * available. Tokens and other things cards put on a pile (Embargo) are in its [extensions].
  */
-class SupplyPile internal constructor(name: String) : Zone(name, null)
+class SupplyPile internal constructor(name: String) : Zone(name, null) {
+	/** What cards keep on this pile (Embargo tokens). See [Extension]. */
+	val extensions = Extensions()
+}

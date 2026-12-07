@@ -73,7 +73,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		play(Embargo)
 		assertEquals(2, turn.coins)
 		assertEquals(listOf<CardDef>(Embargo), game.trash.defs())
-		assertEquals(1, game.supply.embargoTokensOn(pile(Estate)))
+		assertEquals(1, pile(Estate).extensions[Embargo.tokens])
 
 		alice.script.pick(Estate)
 		turn.buyPhase()
@@ -96,7 +96,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		alice.script.option(Estate.name)
 		play(ThroneRoom)
 		assertEquals(4, turn.coins)
-		assertEquals(1, game.supply.embargoTokensOn(pile(Estate)))
+		assertEquals(1, pile(Estate).extensions[Embargo.tokens])
 	}
 
 	@Test
@@ -225,7 +225,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		assertEquals(listOf<CardDef>(Gold, Silver), game.trash.defs())
 		assertEquals(listOf<CardDef>(Copper), bob.discard.defs())
 		assertEquals(listOf<CardDef>(Estate), carol.discard.defs())
-		assertEquals(1, alice.pirateShipTokens, "one token, though two players trashed")
+		assertEquals(1, alice.extensions[PirateShip.tokens], "one token, though two players trashed")
 	}
 
 	@Test
@@ -233,7 +233,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		game.put(bob.deck, Estate)
 		alice.script.option(raid)
 		play(PirateShip)
-		assertEquals(0, alice.pirateShipTokens)
+		assertEquals(0, alice.extensions[PirateShip.tokens])
 	}
 
 	@Test
@@ -328,7 +328,7 @@ class SeasideFirstEditionBotTest {
 	fun `the bot raids with Pirate Ship until it has 3 tokens`() {
 		val choices = PirateShip.Choice.entries
 		assertEquals(PirateShip.Choice.RAID, choices[option(choices)])
-		bot.pirateShipTokens = 3
+		bot.extensions[PirateShip.tokens] = 3
 		assertEquals(PirateShip.Choice.COINS, choices[option(choices)])
 	}
 

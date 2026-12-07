@@ -35,9 +35,8 @@ class PlayerState internal constructor(
 	/** Where Native Village sets cards aside face down until it takes them all back. */
 	val nativeVillageMat = FaceDownMat("Native Village mat", id)
 
-	/** The Coin tokens on this player's Pirate Ship mat: only Pirate Ship uses them, and they're never spent. */
-	var pirateShipTokens = 0
-		internal set
+	/** What cards keep for this player that the engine doesn't track itself. See [Extension]. */
+	val extensions = Extensions()
 
 	/** Victory point tokens taken so far (Bishop, Monument): each is worth 1 VP at the end. */
 	var vpTokens = 0
@@ -65,16 +64,6 @@ class Supply internal constructor(val piles: List<SupplyPile>) {
 	 * will need each card to remember the pile it started in instead.
 	 */
 	fun homePileOf(def: CardDef): SupplyPile? = pileNamed(def.name)
-
-	private val embargoTokens = HashMap<SupplyPile, Int>()
-
-	/**
-	 * The Embargo tokens on [pile]. They stay all game, and each one is a separate when-buy
-	 * ability: whoever buys a card from the pile gains a Curse per token.
-	 */
-	fun embargoTokensOn(pile: SupplyPile): Int = embargoTokens[pile] ?: 0
-
-	internal fun addEmbargoToken(pile: SupplyPile): Int = (embargoTokensOn(pile) + 1).also { embargoTokens[pile] = it }
 
 	val emptyPileCount: Int get() = piles.count { it.isEmpty() }
 }
@@ -137,11 +126,17 @@ class Game(
 	/** What plays have set up to work for a while or happen later, until it ends. See [Ability]. */
 	internal val abilities = Abilities()
 
+	/** What cards keep for the whole game that the engine doesn't track itself. See [Extension]. */
+	val extensions = Extensions()
+
 	private val log = mutableListOf<GameEvent>()
 	val events: List<GameEvent> get() = log
 
 	/** What the kingdom's cards change for the whole game ("In games using this": Charlatan). */
 	private val rules: List<GameRule> = kingdom.flatMap { it.inGamesUsingThis }
+
+	/** The when-buy rules the kingdom's cards add (Embargo's tokens), in kingdom order. */
+	internal val whenBuyingRules: List<GameRule.WhenBuying> get() = rules.filterIsInstance<GameRule.WhenBuying>()
 
 	val supply: Supply = buildSupply(kingdom)
 
@@ -259,6 +254,9 @@ class Game(
 	fun cardsOf(player: PlayerState): List<CardInstance> =
 		positions.filterValues { it.zone.owner == player.id }.keys.toList()
 
+	/** Every different card in this game, wherever it is, the Supply included: what naming a card suggests. */
+	val cardsInGame: List<CardDef> get() = positions.keys.map { it.def }.distinct()
+
 	fun score(player: PlayerState): Int = ScoringScope(this, player).total()
 
 	// ---- Values other cards can change ----
@@ -281,9 +279,11 @@ class Game(
 
 	/**
 	 * Whether [player] may buy [card] right now, cost aside: what the card says (Grand Market).
-	 * Later, this turn's restrictions too (Contraband).
+	 * and this turn's bans on buying it (Contraband).
 	 */
-	fun canBuy(player: PlayerState, card: CardDef): Boolean = with(card) { PlayerScope(this@Game, player).mayBuyThis() }
+	fun canBuy(player: PlayerState, card: CardDef): Boolean =
+		with(card) { PlayerScope(this@Game, player).mayBuyThis() } &&
+			modifiers<BuyBan>(owner = player).none { it.card == card }
 
 	/** How much $ playing the Treasure [card] makes right now. */
 	fun coinValueOf(card: CardInstance): Int {
@@ -313,6 +313,7 @@ class Game(
 		val added = rules.mapNotNull { rule ->
 			when (rule) {
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
+				is GameRule.WhenBuying -> null
 			}
 		}
 		if (added.isEmpty()) return card.types

@@ -206,6 +206,9 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	 */
 	fun changeCosts(change: CardQueries.(card: CardDef, cost: Int) -> Int) = setUp(CostChange(change))
 
+	/** You can't buy [card] (Contraband). */
+	fun forbidBuying(card: CardDef) = setUp(BuyBan(card))
+
 	/** Changes how much $ Treasures make (Coppersmith), given the $ so far. */
 	fun changeCoinValues(change: (card: CardInstance, value: Int) -> Int) = setUp(CoinValueChange(change))
 

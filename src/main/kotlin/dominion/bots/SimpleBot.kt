@@ -26,6 +26,8 @@ import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Decider
 import dominion.game.Game
+import dominion.game.NameChoice
+import dominion.game.NameFor
 import dominion.game.GameEvent
 import dominion.game.Option
 import dominion.game.OptionChoice
@@ -136,7 +138,7 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 		// Native Village: take the mat's cards back once there are a few, else keep stashing.
 		if (option.value == NativeVillage.Choice.TAKE) return if (player.nativeVillageMat.size >= 3) 7 else -1
 		// Pirate Ship: raid until the mat makes $3, then take the money.
-		if (option.value == PirateShip.Choice.RAID) return if (player.pirateShipTokens < 3) 5 else -1
+		if (option.value == PirateShip.Choice.RAID) return if (player.extensions[PirateShip.tokens] < 3) 5 else -1
 		return labelScore(option.label, actionScore)
 	}
 
@@ -175,6 +177,28 @@ class SimpleBot(private val buyRules: BuyRules = SimpleBuyRules) : Decider {
 			.filterIsInstance<GameEvent.Revealed>()
 			.filter { it.player == player.id }
 			.flatMapTo(HashSet()) { it.cards }
+
+	/**
+	 * For its own top card (Wishing Well), the card it has most of in its deck: what it has that
+	 * isn't in its hand, in play or in its discard pile. To block another player (War Chest,
+	 * Contraband), what this bot would want most in their place; for a buy, only among the cards
+	 * they could afford with their $ so far plus $1 per card in hand, a guess at their Treasures.
+	 */
+	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): CardDef {
+		val about = choice.about
+		val named = when (choice.why) {
+			NameFor.GUESS -> {
+				val seen = (about.hand + about.inPlay + about.discard).toSet()
+				game.cardsOf(about).filterNot { it in seen }.groupingBy { it.def }.eachCount().maxByOrNull { it.value }?.key
+			}
+			NameFor.BLOCK_GAIN -> choice.suggestions.maxByOrNull { gainPriority(game, about, it) }
+			NameFor.BLOCK_BUY -> {
+				val budget = (game.currentTurn?.coins ?: 0) + about.hand.size
+				choice.suggestions.filter { game.costOf(it) <= budget }.maxByOrNull { gainPriority(game, about, it) }
+			}
+		}
+		return named ?: choice.suggestions.firstOrNull() ?: Copper
+	}
 
 	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>) =
 		cards.sortedByDescending { game.costOf(it.def) }

@@ -71,6 +71,9 @@ class CoinValueChange(val change: (card: CardInstance, value: Int) -> Int) : Mod
  */
 class BonusChange(val change: (bonus: Bonus, amount: Int) -> Int) : Modifier
 
+/** The owner can't buy [card] (Contraband), though they may still gain it other ways. See [Game.canBuy]. */
+class BuyBan(val card: CardDef) : Modifier
+
 /** The owner's Clean-up draws [count] cards instead of 5 (Outpost). */
 class CleanUpDraw(val count: Int) : Modifier
 

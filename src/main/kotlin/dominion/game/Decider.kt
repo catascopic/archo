@@ -149,9 +149,36 @@ interface Decider {
 	 */
 	suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int>
 
+	/** Names a card (Wishing Well, War Chest, Contraband): any card, not only a suggested one. */
+	suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): CardDef
+
 	/** Returns the same cards, ordered from the one that should end up on top downwards. */
 	suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): List<CardInstance>
 }
+
+/** Why a card is being named, so a bot can name a good one. */
+enum class NameFor {
+	/** Guessing the top card of your own deck (Wishing Well): name the likeliest. */
+	GUESS,
+
+	/** The player it's about can't gain it with this card (War Chest): name what they'd most like to gain. */
+	BLOCK_GAIN,
+
+	/** The player it's about can't buy it this turn (Contraband): name what they'd most like to buy. */
+	BLOCK_BUY,
+}
+
+/**
+ * A request to name a card. Any card at all may be named, even one that isn't in the game, so
+ * the answer needn't be one of [suggestions]: those are the cards that could make a difference
+ * (for War Chest, the ones the player could gain). [about] is the player the name affects.
+ */
+data class NameChoice(
+	val prompt: String,
+	val why: NameFor,
+	val about: PlayerState,
+	val suggestions: List<CardDef>,
+)
 
 /** A player joining a game: a name and who makes their decisions. */
 class Seat(val name: String, val decider: Decider)
