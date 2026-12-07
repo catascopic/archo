@@ -483,6 +483,33 @@ at the start of your turn; Not optional "if you do".* (`CornucopiaGuildsTest`)
   turn counts as its Action phase; the Buy phase doesn't. Soothsayer's victims draw twice. A card
   gained onto the deck can be the card drawn.
 
+### Overpaying
+*Rules: Overpay (§ IV); each card's Card Reference entry; Possession.*
+(`OverpayTest`, `PossessionTest`)
+
+- **How much to overpay is chosen while paying**, before the card is bought, from $0 up to all
+  that's left after its cost, Potions included. Coffers can be spent at that question, and are
+  why it's asked even with nothing left over. When-buy abilities that give $ come too late.
+- **The overpay ability is a when-gain ability** that only a card that was bought, and overpaid
+  for, has: gaining it any other way, or overpaying $0, does nothing. It can be ordered among
+  the other when-gain abilities like any of them.
+- **The "+" in "$2+" is ignored for costs**: Stonemason is $2.
+- **Possession**: the possessed player isn't asked and gets no overpay ability (the possessing
+  player gains the card, but didn't buy it).
+- **Stonemason** gains 2 cards costing less than the trashed one, which can be different cards
+  (a $0 card gains nothing). Overpaid, it gains 2 Action cards costing exactly the overpaid
+  amount, Potion included: overpaying $0P gains Potion-cost Actions such as Transmute.
+- **Herald** plays an Action on top of the deck; any other card stays there. Overpaid, it must
+  put a card per $1 from the discard pile onto the deck, in any order; the Herald itself is in
+  the discard pile by then and can be one. With too few, it puts all of them.
+- **Farrier**'s overpay draws a card per $1 at the end of the turn, after the Clean-up hand.
+- **Infirmary** plays itself once per $1 overpaid, each play finished before the next, moving it
+  into play. A card that moves it first (Watchtower trashing it) stops the plays.
+- **Doctor** (1st edition) names a card, trashes the revealed ones among the top 3 that match,
+  and puts the rest back in any order. Overpaid, it looks at the top card once per $1, one at a
+  time: a card put back is the one looked at next.
+- **Masterpiece** (1st edition) gains a Silver per $1 overpaid.
+
 ## Expected
 
 Not handled yet. Each will need care when the cards that cause it arrive.

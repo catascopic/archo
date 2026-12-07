@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
  * Rules: Possession's Card Reference entry, and its detailed timing.
  */
 class PossessionTest {
-	private val game = scriptedGame(players = 2, kingdom = listOf(Possession, Village, Chapel, Ironworks, Monument, Caravan, Outpost))
+	private val game = scriptedGame(players = 2, kingdom = listOf(Possession, Village, Chapel, Ironworks, Monument, Caravan, Outpost, Masterpiece))
 	private val alice = game.players[0]
 	private val bob = game.players[1]
 
@@ -160,6 +160,19 @@ class PossessionTest {
 		assertTrue(Estate in alice.discard)
 		assertEquals(0, bob.coffers)
 		assertEquals(1, alice.coffers)
+	}
+
+	@Test
+	fun `a card bought on the possessed turn can't be overpaid for`() {
+		PlayerScope(game, bob).plusCoffers(5)
+		alicePlays(Possession)
+		alice.script.spendCoffers(5)
+		alice.script.pick(Masterpiece) // with $2 to spare, but no question
+
+		playTurn()
+
+		assertTrue(Masterpiece in alice.discard)
+		assertTrue(alice.discard.none { it.def == Silver })
 	}
 
 	@Test

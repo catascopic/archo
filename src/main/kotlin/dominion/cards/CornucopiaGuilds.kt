@@ -4,6 +4,7 @@ import dominion.card.Action
 import dominion.card.CardDef
 import dominion.card.CardType
 import dominion.card.GameRule
+import dominion.card.Overpay
 import dominion.card.Treasure
 import dominion.card.Victory
 import dominion.card.WhenGainThis
@@ -14,6 +15,7 @@ import dominion.game.CostRelation
 import dominion.game.Labeled
 import dominion.game.NameFor
 import dominion.game.Occurrence
+import dominion.game.Overpayment
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
@@ -25,14 +27,15 @@ import dominion.game.Tracked
 import dominion.game.TreasureCard
 import dominion.game.costText
 import dominion.game.differentlyNamedCount
+import dominion.game.exactly
 import dominion.game.oneOfEachName
 import dominion.game.upTo
 
 // Cornucopia & Guilds (2nd edition, 2024): the two small sets, combined into one. Cornucopia is
 // about variety, rewarding differently named cards; Guilds about Coffers and overpaying.
 // So far the cards that needed only a little from the engine (counting differently named cards,
-// playing a set-aside card at the start of the next turn), and the Coffers cards. The rest of the
-// set, and what each part needs, is in IDEAS.md.
+// playing a set-aside card at the start of the next turn), the Coffers cards and the overpay
+// cards. The rest of the set, and what each part needs, is in IDEAS.md.
 
 /** +1 Action, +1 Buy, +1 Coffers. */
 object CandlestickMaker : CardDef("Candlestick Maker", 2), Action {
@@ -40,6 +43,23 @@ object CandlestickMaker : CardDef("Candlestick Maker", 2), Action {
 		plusActions(1)
 		plusBuys(1)
 		plusCoffers(1)
+	}
+}
+
+/**
+ * +1 Card, +1 Action, +1 Buy. Overpay: +1 Card per $1 overpaid at the end of this turn, after
+ * Clean-up has drawn the new hand.
+ */
+object Farrier : CardDef("Farrier", 2), Action, Overpay {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		plusBuys(1)
+	}
+
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+		val cards = overpaid.coins
+		if (cards > 0) atEndOfThisTurn(card.card) { draw(cards) }
 	}
 }
 
@@ -51,6 +71,41 @@ object Hamlet : CardDef("Hamlet", 2), Action {
 		// "Discard a card for +1 Action" is "if you do": no card discarded, no bonus.
 		if (discard(AnyCard, from = hand, optional = true, suffix = "for +1 Action") != null) plusActions(1)
 		if (discard(AnyCard, from = hand, optional = true, suffix = "for +1 Buy") != null) plusBuys(1)
+	}
+}
+
+/**
+ * Trash a card from your hand, then gain 2 cards each costing less than it, one at a time (they
+ * can differ). Overpay: gain 2 Action cards each costing exactly what was overpaid, a Potion
+ * included, also one at a time. Costs are as they are when each card is gained.
+ */
+object Stonemason : CardDef("Stonemason", 2), Action, Overpay {
+	override suspend fun Play.effect() {
+		val cheaper = ThenGain(0, CostRelation.LESS)
+		val trashed = trashFromHand(thenGain = cheaper) ?: return
+		repeat(2) { gainCardFor(trashed, cheaper) }
+	}
+
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+		repeat(2) { gainCard(ActionCard costing exactly(overpaid.coins, overpaid.potions)) }
+	}
+}
+
+/**
+ * +1 Card. You may trash a card from your hand. Overpay: play this once per $1 overpaid, moving
+ * it into play (in the Buy phase, if it was bought then, too late to play Treasures it draws).
+ * If something has moved it first (Watchtower), it can't play itself.
+ */
+object Infirmary : CardDef("Infirmary", 3), Action, Overpay {
+	override val overpayMovesThis = true
+
+	override suspend fun Play.effect() {
+		plusCards(1)
+		trashFromHand(optional = true)
+	}
+
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+		if (overpaid.coins > 0) playNow(card, times = overpaid.coins)
 	}
 }
 
@@ -113,6 +168,25 @@ object Farmhands : CardDef("Farmhands", 4), Action, WhenGainThis {
 			ActionCard or TreasureCard, hand, Purpose.SET_ASIDE, optional = true,
 			suffix = "to play at the start of your next turn") ?: return
 		playAtStartOfNextTurn(chosen)
+	}
+}
+
+/**
+ * +1 Card, +1 Action. Reveal your top card: if it's an Action, play it (not optional); otherwise
+ * it stays there. Overpay: per $1 overpaid, put a card from your discard pile onto your deck,
+ * any card (this Herald is there by then), in any order: as many as there are, if fewer.
+ */
+object Herald : CardDef("Herald", 4), Action, Overpay {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		val top = revealFromDeck(1).singleOrNull() ?: return
+		if (top.isAction) play(top) else putOnDeck(top)
+	}
+
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+		val chosen = chooseCards(AnyCard, discardPile, Purpose.TOP_DECK, min = overpaid.coins, max = overpaid.coins)
+		putOnDeckInOrder("Put them onto your deck in any order", chosen)
 	}
 }
 
@@ -312,6 +386,53 @@ object Fairgrounds : CardDef("Fairgrounds", 6), Victory {
 
 /** The Cornucopia & Guilds cards we have so far. */
 val CORNUCOPIA_GUILDS: List<CardDef> = listOf(
-	CandlestickMaker, Hamlet, Menagerie, Shop, Advisor, Farmhands, Plaza, Remake, Baker, Butcher, Carnival, Footpad,
-	HornOfPlenty, HuntingParty, Jester, Journeyman, MerchantGuild, Soothsayer, Fairgrounds,
+	CandlestickMaker, Farrier, Hamlet, Stonemason, Infirmary, Menagerie, Shop, Advisor, Farmhands, Herald, Plaza, Remake,
+	Baker, Butcher, Carnival, Footpad, HornOfPlenty, HuntingParty, Jester, Journeyman, MerchantGuild, Soothsayer,
+	Fairgrounds,
 )
+
+// ---- 1st edition only ----
+// Their overpay abilities follow the 2022 rules, as when-gain abilities, like the 2nd edition's.
+
+/**
+ * Name a card. Reveal your top 3 cards, trash the ones with that name (all at once), and put the
+ * rest back in any order. Overpay: per $1 overpaid, look at your top card and trash it, discard
+ * it or put it back: one at a time, so a card put back is looked at again.
+ */
+object Doctor : CardDef("Doctor", 3), Action, Overpay {
+	override suspend fun Play.effect() {
+		val named = nameACard("Name a card for Doctor to trash", NameFor.TRASH)
+		val revealed = revealFromDeck(3)
+		trashAll(revealed.filter { it.def == named })
+		putBackInAnyOrder(revealed)
+	}
+
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+		repeat(overpaid.coins) {
+			val top = lookAtTopOfDeck() ?: return
+			when (choose("You look at your top card, ${top.def}: what do you do with it?", Choice.entries, subject = top)) {
+				Choice.TRASH -> trash(top)
+				Choice.DISCARD -> discard(top)
+				Choice.PUT_BACK -> putOnDeck(top)
+			}
+		}
+	}
+
+	enum class Choice(override val label: String) : Labeled {
+		TRASH("Trash it"),
+		DISCARD("Discard it"),
+		PUT_BACK("Put it back"),
+	}
+}
+
+/** $1. Overpay: gain a Silver per $1 overpaid. */
+object Masterpiece : CardDef("Masterpiece", 3), Treasure, Overpay {
+	override val coinValue = 1
+
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+		repeat(overpaid.coins) { gain(Silver) }
+	}
+}
+
+/** The Cornucopia and Guilds cards the 2nd edition (2024) removed. */
+val CORNUCOPIA_GUILDS_FIRST_EDITION: List<CardDef> = listOf(Doctor, Masterpiece)

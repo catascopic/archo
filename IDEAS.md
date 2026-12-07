@@ -484,7 +484,7 @@ kingdom; Vineyard and Philosopher's Stone, which no bot buys.
 ## Cornucopia & Guilds
 
 The 2024 second edition, which combined the two sets, in cards/CornucopiaGuilds.kt; the cards it
-removed will go in a "1st edition only" section, as for the other sets. It's being done in
+removed are in a "1st edition only" section, as for the other sets. It's being done in
 rounds, by what each part needs from the engine:
 
 1. **Cards that needed little (done):** Hamlet, Menagerie, Shop, Advisor, Farmhands, Remake,
@@ -525,10 +525,20 @@ rounds, by what each part needs from the engine:
      gain in an Action phase (`Phase.isActionPhase`: the start of the turn counts).
    Bots: a Butcher spends just enough to gain the best card it wants. Plaza discards no
    Treasure (its discard rule only discards Victory cards and Curses).
-3. **Overpaying:** Stonemason, Herald, Farrier, Infirmary; the 1st edition's Doctor and
-   Masterpiece. In current versions you choose how much to overpay while paying, and the
-   overpay ability is a when-gain ability that knows the amount, so `CardBought`/`CardGained`
-   would carry it. Costs ignore the "+".
+3. **Overpaying (done):** Stonemason, Herald, Farrier, Infirmary; the 1st edition's Doctor and
+   Masterpiece. New:
+   - The `Overpay` card interface: a card has `whenOverpaid`, run from its when-gain ability,
+     which it has only when bought with something overpaid. `overpayMovesThis` says the ability
+     moves the card (Infirmary plays it), so it can lose track of it.
+   - `Overpayment` (coins and Potions). The Buy phase asks for it (`chooseOverpayment`) before
+     paying, and `GameEvent.Bought` and `Occurrence.CardGained` carry it. The question is skipped
+     under Possession, and when there's nothing to spare and no Coffers to spend.
+   - `atEndOfThisTurn` (Farrier), and `playNow` with `times` (Infirmary).
+   - `NameFor.TRASH` (Doctor). The bot names the junk it has most of in its deck.
+   Bots: they overpay all they have left on their last Buy and nothing before it, except for
+   Stonemason, where they choose the amount whose Action they want most. Herald's overpay puts
+   the dearest cards on top. Doctor's overpay trashes junk, discards Victory cards and puts
+   back the rest. None of these cards has a buy rule of its own yet.
 4. **Piles outside the Supply:** Joust and its six Rewards (Coronet, Courser, Demesne, Housecarl,
    Huge Turnip, Renown), Young Witch's Bane pile (an extra kingdom pile, chosen at setup),
    Ferryman's pile (an unused one, outside the Supply); the 1st edition's Tournament and Prizes.

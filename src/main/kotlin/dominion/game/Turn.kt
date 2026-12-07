@@ -2,11 +2,31 @@ package dominion.game
 
 import dominion.card.CardDef
 import dominion.card.CardType
+import dominion.card.Overpay
 import dominion.card.Playable
 import dominion.cards.Curse
 
 /** The four bonuses printed in bold on cards. */
 enum class Bonus { CARDS, ACTIONS, BUYS, COINS }
+
+/**
+ * What a player paid beyond a card's cost when buying it, for a card that allows it ("$4+":
+ * [dominion.card.Overpay]): [coins], and [potions], since a Potion can be overpaid too (Rules §
+ * IV, "Overpaying"). Shown as a cost: "$2", "$0P".
+ */
+data class Overpayment(val coins: Int, val potions: Int = 0) {
+	val isNone: Boolean get() = coins == 0 && potions == 0
+
+	override fun toString() = costText(coins, potions)
+
+	/**
+	 * A `companion object` holds what belongs to the class rather than to one value of it, like
+	 * Java's `static`: `Overpayment.NONE`.
+	 */
+	companion object {
+		val NONE = Overpayment(0)
+	}
+}
 
 /** The parts of a turn. [START] is the start of the turn, before the Action phase. */
 enum class Phase {
@@ -249,6 +269,9 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 	 * again after each answer, until they choose none or have none left: a Treasure that
 	 * reaches the hand meanwhile can be played too. One answer may name several, played in the
 	 * order given, so "play them all" is still one answer.
+	 *
+	 * Buying a card that can be overpaid for asks how much to overpay as it's paid for, before
+	 * it's bought: so when-buy abilities that give $ or Coffers come too late for it.
 	 */
 	internal suspend fun buyPhase() {
 		state.phase = Phase.BUY
@@ -265,13 +288,14 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 			val choice = you.chooseCards({ "Buy a card (you have ${costText(coins, potions)})" }, available, Purpose.BUY, max = 1) {
 				game.costOf(it.def) <= coins && game.potionsIn(it.def) <= potions && game.canBuy(player, it.def)
 			}.singleOrNull() ?: break
+			val overpaid = if (choice.def is Overpay) you.chooseOverpayment(choice) else Overpayment.NONE
 			val cost = game.costOf(choice.def)
 			state.buys -= 1
-			state.coins -= cost
-			state.potions -= game.potionsIn(choice.def)
-			game.record(GameEvent.Bought(player.id, choice.def))
+			state.coins -= cost + overpaid.coins
+			state.potions -= game.potionsIn(choice.def) + overpaid.potions
+			game.record(GameEvent.Bought(player.id, choice.def, overpaid))
 			game.respondTo(Occurrence.CardBought(player, choice, game.zoneOf(choice) as SupplyPile, cost))
-			you.gainBought(choice.def)
+			you.gainBought(choice.def, overpaid)
 		}
 		game.respondTo(Occurrence.BuyPhaseEnded(player))
 	}

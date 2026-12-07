@@ -11,6 +11,7 @@ import dominion.cards.Butcher
 import dominion.cards.Clerk
 import dominion.cards.Copper
 import dominion.cards.CrystalBall
+import dominion.cards.Doctor
 import dominion.cards.Curse
 import dominion.cards.Estate
 import dominion.cards.Gold
@@ -25,10 +26,12 @@ import dominion.cards.PirateShip
 import dominion.cards.RoyalSeal
 import dominion.cards.Silver
 import dominion.cards.SnowyVillage
+import dominion.cards.Stonemason
 import dominion.cards.TradeRoute
 import dominion.cards.Transmute
 import dominion.cards.TreasureMap
 import dominion.cards.Tunnel
+import dominion.game.ActionCard
 import dominion.game.Answer
 import dominion.game.Bonus
 import dominion.game.CardChoice
@@ -40,11 +43,13 @@ import dominion.game.NameFor
 import dominion.game.GameEvent
 import dominion.game.Option
 import dominion.game.OptionChoice
+import dominion.game.Overpayment
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.SupplyPile
 import dominion.game.ThenGain
 import dominion.game.differentlyNamedCount
+import dominion.game.exactly
 
 /**
  * A bot that plays by rules of thumb: one for each kind of choice, and [buyRules] for what to
@@ -118,6 +123,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				null -> options.filter { game.isType(it, CardType.VICTORY) || it.def == Curse }
 				else -> discardForGain(game, player, choice, thenGain)
 			}
+			// From its discard pile, when it must (Herald's overpay): the best ones, to draw next.
+			Purpose.TOP_DECK if choice.min > 0 && options.all { it in player.discard } -> options.sortedByDescending { game.costOf(it.def) }
 			// When it may put none back (Harbinger, Tiara's gains), only a card worth drawing next turn.
 			Purpose.TOP_DECK -> {
 				val worthIt = if (choice.min == 0) options.filter { worthTopDecking(game, player, it) } else options
@@ -159,6 +166,17 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				game.isType(subject, CardType.TREASURE) && subject.def != Copper && subject.def != Curse
 			return values.indexOf(if (worthDrawing) PearlDiver.Choice.TOP else PearlDiver.Choice.BOTTOM)
 		}
+		// Doctor's overpay: trash junk, discard Victory cards, else put it back.
+		if (Doctor.Choice.TRASH in values && subject != null) {
+			val pick = when {
+				isJunk(game, player, subject.def) -> Doctor.Choice.TRASH
+				game.isType(subject, CardType.VICTORY) -> Doctor.Choice.DISCARD
+				else -> Doctor.Choice.PUT_BACK
+			}
+			return values.indexOf(pick)
+		}
+		// How much to overpay ([overpayment]).
+		if (values.all { it is Overpayment } && subject != null) return overpayment(game, player, subject, values.map { it as Overpayment })
 		// Crystal Ball: trash junk, play what can be played, discard Victory cards, else put it back.
 		if (CrystalBall.Choice.TRASH in values && subject != null) {
 			val pick = when {
@@ -191,6 +209,22 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		if (values.all { it is SupplyPile }) return values.indexOfFirst { (it as SupplyPile).name == Curse.name }.coerceAtLeast(0)
 		val actionScore = actionScore(game, player)
 		return values.indices.maxBy { optionScore(choice.options[it], actionScore, player) } // the first of any ties
+	}
+
+	/**
+	 * Which of [amounts] to overpay for [card] (none is first). Stonemason: the amount that gains
+	 * 2 of the best Action it wants, if any. Anything else: all the $ left, but only on the last
+	 * Buy, so that the other Buys keep theirs; never a Potion.
+	 */
+	private fun overpayment(game: Game, player: PlayerState, card: CardInstance, amounts: List<Overpayment>): Int {
+		if (card.def == Stonemason) {
+			fun bestAction(amount: Overpayment): Int = game.supply.topCards
+				.filter { (ActionCard costing exactly(amount.coins, amount.potions)).matches(game, it.def) }
+				.maxOfOrNull { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
+			return amounts.indices.maxBy { bestAction(amounts[it]) } // the first of any ties: none, if nothing's wanted
+		}
+		val lastBuy = (game.currentTurn?.buys ?: 1) <= 1
+		return if (lastBuy) amounts.indices.filter { amounts[it].potions == 0 }.maxBy { amounts[it].coins } else 0
 	}
 
 	/** The [count] best-sounding options, by the same scores as [pickOption]. */
@@ -258,6 +292,12 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			}
 			NameFor.BLOCK_GAIN -> choice.suggestions.maxByOrNull { gainPriority(game, about, it) }
 			// Journeyman: what it would least like to draw, of what's still in its deck: the junk it has most of.
+			// Doctor: the junk it has most of still in its deck.
+			NameFor.TRASH -> {
+				val seen = (about.hand + about.inPlay + about.discard).toSet()
+				game.cardsOf(about).filterNot { it in seen }.filter { isJunk(game, about, it.def) }
+					.groupingBy { it.def }.eachCount().maxByOrNull { it.value }?.key ?: Curse
+			}
 			NameFor.SKIP -> {
 				val seen = (about.hand + about.inPlay + about.discard).toSet()
 				game.cardsOf(about).filterNot { it in seen }

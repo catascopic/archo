@@ -52,9 +52,15 @@ sealed interface Occurrence {
 	 * watch them (Monkey, Pirate). [from] is where it was gained from: a Supply pile (Trade
 	 * Route's tokens move from it), or the trash (Lurker). [bought]: this is the gain that buying
 	 * it led to, for "when you gain a card, if you bought it" (Hoard). A copy gained on when-buy
-	 * (Talisman) wasn't.
+	 * (Talisman) wasn't. [overpaid]: what the buyer paid beyond its cost, for its overpay ability.
 	 */
-	class CardGained(val gainer: PlayerState, val gained: Tracked, val from: Zone, val bought: Boolean = false) : Occurrence {
+	class CardGained(
+		val gainer: PlayerState,
+		val gained: Tracked,
+		val from: Zone,
+		val bought: Boolean = false,
+		val overpaid: Overpayment = Overpayment.NONE,
+	) : Occurrence {
 		override val firstPlayer: PlayerState get() = gainer
 		override val subjects: List<CardInstance> get() = listOf(gained.card)
 	}

@@ -67,12 +67,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		return afterGaining(game.gain(player, card, dest), from)
 	}
 
-	/** Gains a [card] because it was just bought: a gain like any other, except that it counts as bought (Hoard). */
+	/**
+	 * Gains a [card] because it was just bought: a gain like any other, except that it counts as
+	 * bought (Hoard), and carries what was [overpaid] for it, for its overpay ability.
+	 */
 	@OptIn(BypassesTriggers::class)
-	internal suspend fun gainBought(card: CardDef): Tracked? {
+	internal suspend fun gainBought(card: CardDef, overpaid: Overpayment = Overpayment.NONE): Tracked? {
 		if (controllerGains { gain(card) }) return null
 		val from = game.supply.pileFor(card) ?: return null
-		return afterGaining(game.gain(player, card), from, bought = true)
+		return afterGaining(game.gain(player, card), from, bought = true, overpaid)
 	}
 
 	/**
@@ -88,10 +91,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		return true
 	}
 
-	private suspend fun afterGaining(gained: CardInstance?, from: Zone, bought: Boolean = false): Tracked? {
+	private suspend fun afterGaining(
+		gained: CardInstance?,
+		from: Zone,
+		bought: Boolean = false,
+		overpaid: Overpayment = Overpayment.NONE,
+	): Tracked? {
 		val tracked = game.track(gained ?: return null)
 		game.currentTurn?.state?.recordGain(player, tracked.card)
-		game.respondTo(Occurrence.CardGained(player, tracked, from, bought))
+		game.respondTo(Occurrence.CardGained(player, tracked, from, bought, overpaid))
 		return tracked
 	}
 
@@ -349,10 +357,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * play area and uses no Action. Does nothing and returns false if [card] has been lost track
 	 * of (Sailor can't play a gained card that Watchtower moved, nor play one card twice).
 	 */
-	suspend fun playNow(card: Tracked): Boolean {
+	suspend fun playNow(card: Tracked, times: Int = 1): Boolean {
 		val turn = game.currentTurn ?: return false
 		if (!game.isTrackable(card)) return false
-		turn.play(card.card, by = player)
+		turn.play(card.card, times, by = player)
 		return true
 	}
 
@@ -369,6 +377,45 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		val setUpIn = game.currentTurnNumber ?: 0
 		game.abilities.add(Ability(player, game.track(card), Lifetime.Unlimited, PlayAtStartOfTurn, setUpIn))
 		return true
+	}
+
+	/**
+	 * At the end of this turn, after Clean-up's draw, this player does [effect] (Farrier's
+	 * overpay). It's an ability no play set up, about [card], which the log names when it
+	 * happens. Inside [effect], `this` is this player's [TriggerScope]: use only that, so the
+	 * kept lambda doesn't keep this scope (see [Ability]).
+	 */
+	fun atEndOfThisTurn(card: CardInstance, effect: suspend TriggerScope.() -> Unit) {
+		val turn = game.currentTurnNumber ?: return
+		game.abilities.add(Ability(player, game.track(card), Lifetime.ThisTurn, AtEndOfTurn(player, effect), turn))
+	}
+
+	/**
+	 * How much to overpay for [card], which is being bought ([dominion.card.Overpay]): from
+	 * nothing up to all the $ and Potions left beyond its cost. Not asked when nothing is left
+	 * over, nor while someone else controls this player (Possession), since then they gain
+	 * nothing and the overpay ability can't happen. Spending Coffers here is allowed, and makes
+	 * the options again.
+	 */
+	internal suspend fun chooseOverpayment(card: CardInstance): Overpayment {
+		if (game.controllerOf(player) != null) return Overpayment.NONE
+		while (true) {
+			val turn = game.currentTurn ?: return Overpayment.NONE
+			val spareCoins = turn.coins - costOf(card.def)
+			val sparePotions = turn.potions - potionsIn(card.def)
+			// Coffers not yet spent count too: they can be spent at this question.
+			if (spareCoins == 0 && sparePotions == 0 && spendableCoffers == 0) return Overpayment.NONE
+			val options = (0..sparePotions).flatMap { potions -> (0..spareCoins).map { coins -> Overpayment(coins, potions) } }
+			val prompt = "Overpay for ${card.def}? (it costs ${costText(costOf(card.def), potionsIn(card.def))}; you have ${costText(turn.coins, turn.potions)})"
+			val choice = OptionChoice(prompt, options.map { Option(it.toString(), it) }, subject = card)
+			when (val answer = game.deciderFor(player).chooseOption(game, player, choice)) {
+				is Answer.SpendCoffers -> spendCoffers(answer.count)
+				is Answer.Chosen -> {
+					require(answer.value in options.indices) { "$player chose option ${answer.value} of ${options.size} for \"$prompt\"" }
+					return options[answer.value]
+				}
+			}
+		}
 	}
 
 	/** A fresh zone for cards an effect sets aside (Library). */

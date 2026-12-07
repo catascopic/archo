@@ -225,6 +225,9 @@ enum class NameFor {
 
 	/** Cards with this name are skipped (Journeyman): name the card you'd least like to draw. */
 	SKIP,
+
+	/** Cards with this name are trashed (Doctor): name the junk you'd most like to be rid of. */
+	TRASH,
 }
 
 /**

@@ -4,6 +4,7 @@ import dominion.game.CardInstance
 import dominion.game.CardQueries
 import dominion.game.Game
 import dominion.game.Occurrence
+import dominion.game.Overpayment
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Response
@@ -268,6 +269,35 @@ interface GainReaction : Trigger {
 			reactToGain(occurrence.gained)
 		}
 	}
+}
+
+/**
+ * A card you may overpay for when you buy it: its cost is printed with a "+" ("$4+", Herald),
+ * which nothing else that looks at its cost sees. How much is chosen while paying, before it's
+ * bought; its overpay ability, [whenOverpaid], is then a when-gain ability for the gain that
+ * buying it leads to, and only if something was overpaid. Gaining it any other way gives none
+ * (Rules § IV, "Overpaying").
+ */
+interface Overpay : Trigger {
+	/**
+	 * Whether the overpay ability moves this card (Infirmary plays itself). Then once something
+	 * else has moved it (Watchtower), it can't, so it isn't offered. As [WhenGainThis.movesThis].
+	 */
+	val overpayMovesThis: Boolean get() = false
+
+	/** The overpay ability. Inside, `this` is the buyer's scope, [card] is this card, and [overpaid] isn't none. */
+	suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment)
+
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? =
+		if (occurrence.gained.card == card && occurrence.gainer == player && !occurrence.overpaid.isNone) {
+			val gained = occurrence.gained
+			val overpaid = occurrence.overpaid
+			Response(card, mandatory = true, needs = if (overpayMovesThis) listOf(gained) else emptyList()) {
+				whenOverpaid(gained, overpaid)
+			}
+		} else {
+			null
+		}
 }
 
 /**
