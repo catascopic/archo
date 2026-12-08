@@ -399,11 +399,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * At the end of this turn, after Clean-up's draw, this player does [effect] (Farrier's
 	 * overpay). It's an ability no play set up, about [card], which the log names when it
 	 * happens. Inside [effect], `this` is this player's [TriggerScope]: use only that, so the
-	 * kept lambda doesn't keep this scope (see [Ability]).
+	 * kept lambda doesn't keep this scope (see [Ability]). [about] says what it does, for the
+	 * status ([Ability.about]).
 	 */
-	fun atEndOfThisTurn(card: CardInstance, effect: suspend TriggerScope.() -> Unit) {
+	fun atEndOfThisTurn(card: CardInstance, about: String, effect: suspend TriggerScope.() -> Unit) {
 		val turn = game.currentTurnNumber ?: return
-		game.abilities.add(Ability(player, game.track(card), Lifetime.ThisTurn, AtEndOfTurn(player, effect), turn))
+		game.abilities.add(Ability(player, game.track(card), Lifetime.ThisTurn, AtEndOfTurn(player, effect), turn, about))
 	}
 
 	/**

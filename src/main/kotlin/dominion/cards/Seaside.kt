@@ -63,7 +63,10 @@ object Blockade : CardDef("Blockade", 4, CardType.ATTACK, CardType.DURATION), Ac
 			val victim = player
 			attacker.whileRemains(gained) {
 				val copy = gained.card.def
-				whenGains(victim, onlyIf = { it.card.def == copy && game.isTurnOf(victim) }, doneBy = victim) { gain(Curse) }
+				whenGains(
+					victim, about = "$victim gains a Curse on gaining a $copy on their own turn",
+					onlyIf = { it.card.def == copy && game.isTurnOf(victim) }, doneBy = victim,
+				) { gain(Curse) }
 			}
 		}
 	}
@@ -105,7 +108,9 @@ object Corsair : CardDef("Corsair", 5, CardType.ATTACK, CardType.DURATION), Acti
 			// player, so the victim gets a name first.
 			val victim = player
 			attacker.untilNextTurn {
-				afterPlays(victim, onlyIf = { isFirstSilverOrGoldThisTurn() }) { trashThis() }
+				afterPlays(victim, about = "$victim trashes the first Silver or Gold they play in a turn", onlyIf = { isFirstSilverOrGoldThisTurn() }) {
+					trashThis()
+				}
 			}
 		}
 	}
@@ -208,7 +213,10 @@ object Lookout : CardDef("Lookout", 3), Action {
  */
 object Monkey : CardDef("Monkey", 3, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
-		untilNextTurn { whenGains(game.playerToTheRightOf(player)) { draw(1) } }
+		untilNextTurn {
+			val right = game.playerToTheRightOf(player)
+			whenGains(right, about = "+1 Card each time $right gains a card") { draw(1) }
+		}
 		atStartOfNextTurn { plusCards(1) }
 	}
 }
@@ -293,7 +301,7 @@ object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
 		plusActions(1)
 		thisTurn {
 			// Playing it moves it, so once something else has moved it, Sailor isn't asked.
-			whenGains(player, onlyIf = { it.card.isDuration }, movesGainedCard = true) { gained ->
+			whenGains(player, about = "may play a gained Duration card, once", onlyIf = { it.card.isDuration }, movesGainedCard = true) { gained ->
 				if (mayDo(Purpose.PLAY, gained.card, "Play the ${gained.card.def} you gained?")) {
 					endThisAbility() // first, so whatever the Duration does can't trigger it again
 					playNow(gained)

@@ -361,7 +361,9 @@ class Game(
 		val queries = GameQueries(this)
 		// `with(card) { … }` makes the card's member extensions (`ownCost`) callable on `queries`.
 		val own = with(card) { queries.ownCost() }
-		val cost = modifiers<CostChange>().fold(own) { soFar, modifier -> modifier.change(queries, card, soFar) }
+		val cost = modifiers<CostChange>().fold(own) { soFar, change ->
+			if (change.which.matches(this, card)) soFar - change.amount else soFar
+		}
 		return maxOf(0, cost)
 	}
 

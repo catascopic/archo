@@ -104,7 +104,7 @@ class Play internal constructor(
 	 * Returns a handle to the turn, to set up abilities for it with [during] (Possession).
 	 */
 	fun takeExtraTurn(taker: PlayerState, onlyIf: Game.(taker: PlayerState) -> Boolean = { true }): ExtraTurn =
-		ExtraTurn(setUpAbility(Lifetime.Unlimited, AfterTurn(taker, onlyIf)))
+		ExtraTurn(setUpAbility(Lifetime.Unlimited, AfterTurn(taker, onlyIf)), taker)
 
 	/**
 	 * At the end of your Buy phase this turn, [effect] happens, as a play of this card again
@@ -145,10 +145,11 @@ class Play internal constructor(
 	/**
 	 * Sets up an ability of this card that lasts [lifetime] and [does] something. A Duration's
 	 * ability that outlasts this turn is tied to it (2025 rule) and keeps it in play until it
-	 * ends; it's also part of this play's outcome, for a throne-room to look at.
+	 * ends; it's also part of this play's outcome, for a throne-room to look at. [about] is what
+	 * it does in words, where [does] is code (see [Ability.about]).
 	 */
-	internal fun setUpAbility(lifetime: Lifetime, does: Behavior): Ability {
-		val ability = Ability(player, self, lifetime, does, setUpIn = turn.state.number)
+	internal fun setUpAbility(lifetime: Lifetime, does: Behavior, about: String? = null): Ability {
+		val ability = Ability(player, self, lifetime, does, setUpIn = turn.state.number, about = about)
 		if (card.isDuration && lifetime != Lifetime.ThisTurn) {
 			ability.alsoRequire(self)
 			ability.keepInPlay(self)
@@ -234,9 +235,13 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	override val game: Game get() = play.game
 	val player: PlayerState get() = play.player
 
-	private fun setUp(does: Behavior) {
-		play.setUpAbility(lifetime, does)
+	private fun setUp(does: Behavior, about: String? = null) {
+		play.setUpAbility(lifetime, does, about)
 	}
+
+	// The abilities below whose behavior is a lambda take [about]: what they do, in a few words,
+	// for the console's status ("+1 VP per Action card gained"). It's a plain String, so keeping
+	// it keeps nothing else. The others can say what they do themselves.
 
 	// ---- Abilities that change how something works (see [Modifier]) ----
 
@@ -245,32 +250,29 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 
 	/**
 	 * Cards cost $[amount] less (Bridge: `reduceCosts(1)`), or only those [which] allows (Quarry:
-	 * `reduceCosts(2) { it.isAction }`). Only $ changes, never a Potion. [Game.costOf] applies every
+	 * `reduceCosts(2, ActionCard)`). Only $ changes, never a Potion. [Game.costOf] applies every
 	 * reduction, then stops at 0. No card raises other cards' costs (Rules § "Cost reduction" lists
 	 * only reductions), so the amount is how much less, and can't be negative.
 	 *
-	 * `CardQueries.(card: CardDef) -> Boolean` is a function type with a receiver: [which] runs as
-	 * if it were a member of a [CardQueries], so it can ask `it.isAction` of the game it's in.
-	 * Its default, `{ true }`, is every card.
+	 * [which] is a [CardSpec], not a lambda, so the reduction can say which cards it's for
+	 * ("Action cards cost $2 less"). Types are asked of the game, as with any spec.
 	 */
-	fun reduceCosts(amount: Int, which: CardQueries.(card: CardDef) -> Boolean = { true }) {
+	fun reduceCosts(amount: Int, which: CardSpec = AnyCard) {
 		require(amount >= 0) { "A cost reduction can't be negative: $amount" }
-		// `which(this, card)`: `this` is the cost change's own receiver, so the function kept here
-		// holds only `amount` and `which`, never this scope.
-		setUp(CostChange { card, cost -> if (which(this, card)) cost - amount else cost })
+		setUp(CostChange(amount, which))
 	}
 
 	/** You can't buy [card] (Contraband). */
 	fun forbidBuying(card: CardDef) = setUp(BuyBan(card))
 
 	/** Changes how much $ Treasures make (Coppersmith), given the $ so far. */
-	fun changeCoinValues(change: (card: CardInstance, value: Int) -> Int) = setUp(CoinValueChange(change))
+	fun changeCoinValues(about: String, change: (card: CardInstance, value: Int) -> Int) = setUp(CoinValueChange(change), about)
 
 	/**
 	 * Changes the bonuses you get (Snowy Village: +Actions become 0). [change] gets each bonus and
 	 * its amount so far, and returns the new amount. Bonuses already given aren't touched.
 	 */
-	fun changeBonuses(change: (bonus: Bonus, amount: Int) -> Int) = setUp(BonusChange(change))
+	fun changeBonuses(about: String, change: (bonus: Bonus, amount: Int) -> Int) = setUp(BonusChange(change), about)
 
 	/**
 	 * You make [whom]'s decisions, and gain whatever they would gain, instead of them (Possession).
@@ -300,12 +302,13 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	 */
 	fun whenGains(
 		gainer: PlayerState,
+		about: String,
 		onlyIf: PlayerScope.(gained: Tracked) -> Boolean = { true },
 		doneBy: PlayerState = player,
 		movesGainedCard: Boolean = false,
 		onlyIfBought: Boolean = false,
 		effect: suspend TriggerScope.(gained: Tracked) -> Unit,
-	) = setUp(WhenGains(gainer, onlyIf, doneBy, movesGainedCard, onlyIfBought, effect))
+	) = setUp(WhenGains(gainer, onlyIf, doneBy, movesGainedCard, onlyIfBought, effect), about)
 
 	/**
 	 * Whenever [discarder] discards a card that [onlyIf] picks out, given the card and the zone it
@@ -316,10 +319,11 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	 */
 	fun whenDiscards(
 		discarder: PlayerState,
+		about: String,
 		onlyIf: PlayerScope.(discarded: Tracked, from: Zone) -> Boolean = { _, _ -> true },
 		movesDiscardedCard: Boolean = false,
 		effect: suspend TriggerScope.(discarded: Tracked) -> Unit,
-	) = setUp(WhenDiscards(discarder, onlyIf, movesDiscardedCard, effect))
+	) = setUp(WhenDiscards(discarder, onlyIf, movesDiscardedCard, effect), about)
 
 	/**
 	 * Whenever a card that [onlyIf] picks out is trashed, by anyone, [doneBy] does [effect] to it
@@ -330,17 +334,19 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	 * ability, so [doneBy] orders it with their own (Fortress's), as they would any two.
 	 */
 	fun whenTrashed(
+		about: String,
 		onlyIf: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean,
 		doneBy: PlayerState = player,
 		movesTrashedCard: Boolean = false,
 		effect: suspend TriggerScope.(trashed: Tracked) -> Unit,
-	) = setUp(WhenTrashed(onlyIf, doneBy, movesTrashedCard, effect))
+	) = setUp(WhenTrashed(onlyIf, doneBy, movesTrashedCard, effect), about)
 
 	/**
 	 * At the end of the turn, after Clean-up has drawn the new hand, [doneBy] does [effect]
 	 * (Possession). Once. `this` in [effect] is [doneBy]'s scope.
 	 */
-	fun atEndOfTurn(doneBy: PlayerState = player, effect: suspend TriggerScope.() -> Unit) = setUp(AtEndOfTurn(doneBy, effect))
+	fun atEndOfTurn(doneBy: PlayerState = player, about: String, effect: suspend TriggerScope.() -> Unit) =
+		setUp(AtEndOfTurn(doneBy, effect), about)
 
 	/**
 	 * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] (Corsair: trash it;
@@ -348,8 +354,8 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	 * up. For an Attack, set this up inside [Play.attack], so players it doesn't affect (Moat,
 	 * Lighthouse) get none.
 	 */
-	fun afterPlays(playedBy: PlayerState, onlyIf: Play.() -> Boolean, effect: suspend Play.() -> Unit) =
-		setUp(AfterPlays(playedBy, onlyIf, effect))
+	fun afterPlays(playedBy: PlayerState, about: String, onlyIf: Play.() -> Boolean, effect: suspend Play.() -> Unit) =
+		setUp(AfterPlays(playedBy, onlyIf, effect), about)
 }
 
 /**

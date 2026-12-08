@@ -304,7 +304,7 @@ Still needed:
 
   Card code says the lifetime once, as a block, and the abilities inside it:
   `untilNextTurn { protectFromAttacks() }` (Lighthouse), `thisTurn { reduceCosts(1) }`
-  (Bridge), `untilNextTurn { whenGains(right) { draw(1) } }` (Monkey),
+  (Bridge), `untilNextTurn { whenGains(right, about = "…") { draw(1) } }` (Monkey),
   `whileRemains(gained) { whenGains(…, doneBy = victim) { gain(Curse) } }` (Blockade).
   `atStartOfNextTurn`, `atEndOfBuyPhase` and `takeExtraTurn` set up one triggered ability each.
   So any change can last any lifetime: Bridge Troll's "this turn and your next turn, cards cost
@@ -319,6 +319,24 @@ Still needed:
   "once this turn" is the effect ending its own ability (`TriggerScope.endThisAbility`), before
   doing anything else. Sailor does both; "the next time" Durations (Cage, Search) will end
   theirs too.
+
+  **Abilities in the status.** The console's `status` lists every ability not yet ended, one
+  line each, as the viewer sees it (`cli/AbilityText.kt`): "This turn: Cards cost $1 less
+  (Bridge)", "Until Alice's next turn: Attacks don't affect Alice (Alice's Lighthouse)". Most of
+  the line is generated. When it works comes from the lifetime, or from the kind of trigger for
+  one that happens at a moment ("At the start of your next turn"). The card and whose it is come
+  from the ability. What it does comes from the behavior where that's data: a cost reduction
+  takes a `CardSpec` rather than a lambda (`reduceCosts(2, ActionCard)`), so it can say "Action
+  cards cost $2 less". Where the behavior is a lambda (the `when…` triggers, `afterPlays`,
+  `changeCoinValues`, `changeBonuses`, `atEndOfTurn`), the card code gives a few words as a
+  required `about` ("+1 VP per Action card gained"). The at-a-moment ones (`atStartOfNextTurn`,
+  `atEndOfBuyPhase`, `atStartOfCleanUp`) need none: "At the start of your next turn: Caravan"
+  says enough. Both `when`s in the wording have no `else`, so a new kind of ability or lifetime
+  won't compile until it's worded. The `about` texts are fixed when the ability is set up, so
+  they name players rather than saying "you" ("$victim trashes the first Silver or Gold…"), and
+  read the same to everyone. A "once" ability (Herbalist, Sailor) says "once" in its `about`,
+  since it ends itself inside its lambda. The log's line for an ability resolving
+  (`OngoingAbilityResolved`) could show its `about` too.
 
   Abilities that aren't set up by a play: the first is Farmhands' (`PlayerScope.playAtStartOfNextTurn`,
   from a when-gain ability). Its source is the set-aside card it will play, not the Farmhands, so
@@ -414,8 +432,8 @@ when-gain ability happens even after the Mint has been moved), Watchtower, and R
 edition) for the trigger window; Charlatan for types that depend on the game (see "The game
 decides a card's types" above). Then the Treasures that do things when played: Crystal Ball
 (plays an Action in the Buy phase), Tiara (plays a Treasure twice, as a throne-room), Quarry
-(a cost reduction that asks the card's types: `reduceCosts(2) { it.isAction }`, whose filter gets
-`CardQueries` as its receiver), Bank, and the 1st edition's Venture and Loan. Then cards with their own cost or buy
+(a cost reduction that asks the card's types: `reduceCosts(2, ActionCard)`, a `CardSpec`, which
+asks the game for types and says which cards it's for in the status), Bank, and the 1st edition's Venture and Loan. Then cards with their own cost or buy
 rule: Peddler overrides `CardDef.ownCost`, where `Game.costOf` starts before applying changes,
 and Grand Market overrides `CardDef.mayBuyThis`, which `Game.canBuy` asks and `Turn.buyPhase`
 uses to filter what's offered (so bots never see what they can't buy). The bots play every

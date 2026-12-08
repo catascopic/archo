@@ -58,7 +58,7 @@ sealed interface Lifetime {
  * `during(extraTurn) { … }`. Only a handle: the turn may never be taken. It's the ability that
  * will give the turn, which the turn remembers ([TurnState.startedBy]) when it's taken.
  */
-class ExtraTurn internal constructor(internal val ability: Ability)
+class ExtraTurn internal constructor(internal val ability: Ability, val taker: PlayerState)
 
 /**
  * What an [Ability] does while it lasts. As the rules describe ongoing abilities, it either
@@ -73,8 +73,11 @@ sealed interface Behavior
  */
 sealed interface Modifier : Behavior
 
-/** Cards cost what [change] says, given the cost so far (Bridge: $1 less). For everyone. See [Game.costOf]. */
-class CostChange(val change: CardQueries.(card: CardDef, cost: Int) -> Int) : Modifier
+/**
+ * The cards [which] allows cost $[amount] less (Bridge: $1, any card; Quarry: $2, Action cards).
+ * For everyone. Data, not code, so it can say what it does. See [Game.costOf].
+ */
+class CostChange(val amount: Int, val which: CardSpec) : Modifier
 
 /** Treasures make what [change] says, given the $ so far (Coppersmith). See [Game.coinValueOf]. */
 class CoinValueChange(val change: (card: CardInstance, value: Int) -> Int) : Modifier
@@ -203,7 +206,7 @@ class AtEndOfTurn(private val doneBy: PlayerState, private val effect: suspend T
  * ([Lifetime.DuringTurn]) know it's theirs.
  */
 class AfterTurn(
-	private val taker: PlayerState,
+	internal val taker: PlayerState,
 	private val onlyIf: Game.(taker: PlayerState) -> Boolean,
 ) : Triggered {
 	override val once = true
@@ -352,6 +355,12 @@ class Ability internal constructor(
 	 * the game's turns.
 	 */
 	private val setUpIn: Int,
+	/**
+	 * What it does, in a few words from the card code, for the console's status ("+1 VP per
+	 * Action card gained"): only where its behavior is code, which can't say. Null when the
+	 * behavior says it ([CostChange]), or the card's name is enough (Caravan's next turn).
+	 */
+	val about: String? = null,
 ) {
 	/** The card that set this up. */
 	val card: CardInstance get() = source.card
@@ -472,6 +481,9 @@ class Abilities internal constructor() {
 	 * what `ability in abilities` calls.
 	 */
 	internal operator fun contains(ability: Ability): Boolean = ability in all
+
+	/** Every one not yet ended, working right now or not, oldest first (the console's status). */
+	internal fun toList(): List<Ability> = all.toList()
 
 	/** Whether there are none at all, working or not. */
 	internal fun isEmpty(): Boolean = all.isEmpty()

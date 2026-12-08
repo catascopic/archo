@@ -53,7 +53,7 @@ object Herbalist : CardDef("Herbalist", 2), Action {
 		plusBuys(1)
 		plusCoins(1)
 		thisTurn {
-			whenDiscards(player, onlyIf = {
+			whenDiscards(player, about = "may put a Treasure discarded from play onto the deck, once", onlyIf = {
 				treasure, from -> from == inPlay && treasure.card.isTreasure
 			}, movesDiscardedCard = true) { treasure ->
 				if (mayPutOnDeck(treasure)) endThisAbility()
@@ -160,10 +160,13 @@ object Possession : CardDef("Possession", 6, potion = true), Action {
 		val extraTurn = takeExtraTurn(possessed) { taker -> turnsInARow(taker) == 0 }
 		during(extraTurn) {
 			controlPlayer(possessed)
-			whenTrashed(onlyIf = { _, from -> from.owner == possessed.id }, doneBy = possessed, movesTrashedCard = true) { trashed ->
+			whenTrashed(
+				about = "$possessed's trashed cards are set aside",
+				onlyIf = { _, from -> from.owner == possessed.id }, doneBy = possessed, movesTrashedCard = true,
+			) { trashed ->
 				setAside(trashed, setAsideCards)
 			}
-			atEndOfTurn(doneBy = possessed) {
+			atEndOfTurn(doneBy = possessed, about = "$possessed's cards set aside by Possession go to their discard pile") {
 				for (card in setAsideCards.toList()) putIntoDiscardPile(card)
 			}
 		}

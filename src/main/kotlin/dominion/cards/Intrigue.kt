@@ -365,7 +365,7 @@ val INTRIGUE: List<CardDef> = listOf(
 
 object Coppersmith : CardDef("Coppersmith", 4), Action {
 	override suspend fun Play.effect() {
-		thisTurn { changeCoinValues { card, value -> if (card.def == Copper) value + 1 else value } }
+		thisTurn { changeCoinValues(about = "Copper makes \$1 more") { card, value -> if (card.def == Copper) value + 1 else value } }
 	}
 }
 

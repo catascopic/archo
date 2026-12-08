@@ -144,7 +144,7 @@ object Tiara : CardDef("Tiara", 4), Treasure {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		thisTurn {
-			whenGains(player, movesGainedCard = true) { gained -> mayPutOnDeck(gained) }
+			whenGains(player, about = "may put each gained card onto the deck", movesGainedCard = true) { gained -> mayPutOnDeck(gained) }
 		}
 		val treasure = chooseCard(TreasureCard, hand, Purpose.PLAY, optional = true, suffix = "twice") ?: return
 		playAsThroneRoom(treasure, times = 2)
@@ -157,7 +157,7 @@ object Quarry : CardDef("Quarry", 4), Treasure {
 
 	override suspend fun Play.effect() {
 		produceCoins()
-		thisTurn { reduceCosts(2) { it.isAction } }
+		thisTurn { reduceCosts(2, ActionCard) }
 	}
 }
 
@@ -407,7 +407,7 @@ object Collection : CardDef("Collection", 5), Treasure {
 		produceCoins()
 		plusBuys(1)
 		thisTurn {
-			whenGains(player, onlyIf = { it.card.isAction }) { plusVp(1) }
+			whenGains(player, about = "+1 VP per Action card gained", onlyIf = { it.card.isAction }) { plusVp(1) }
 		}
 	}
 }
@@ -445,7 +445,7 @@ object Hoard : CardDef("Hoard", 6), Treasure {
 	override suspend fun Play.effect() {
 		produceCoins()
 		thisTurn {
-			whenGains(player, onlyIf = { it.card.isVictory }, onlyIfBought = true) { gain(Gold) }
+			whenGains(player, about = "a Gold per Victory card bought", onlyIf = { it.card.isVictory }, onlyIfBought = true) { gain(Gold) }
 		}
 	}
 }

@@ -62,7 +62,7 @@ object Farrier : CardDef("Farrier", 2), Action, Overpay {
 
 	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
 		val cards = overpaid.coins
-		if (cards > 0) atEndOfThisTurn(card.card) { draw(cards) }
+		if (cards > 0) atEndOfThisTurn(card.card, about = "+$cards ${if (cards == 1) "Card" else "Cards"}") { draw(cards) }
 	}
 }
 
