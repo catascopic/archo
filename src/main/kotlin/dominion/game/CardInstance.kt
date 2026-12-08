@@ -28,11 +28,11 @@ fun Iterable<CardInstance>.oneOfEachName(): List<CardInstance> = distinctBy { it
 fun Iterable<CardInstance>.differentlyNamedCount(): Int = oneOfEachName().size
 
 /**
- * One continuous stay of a card in a zone. [Game] creates a new `Position` whenever a card stops
+ * One continuous stay of a card in a zone. [Game] creates a new [Location] whenever a card stops
  * being trackable where it is: when it moves, when it's covered on top of a deck, or when its
  * deck is shuffled. So comparing positions by identity answers "is this still where I left it?".
  */
-class Position internal constructor(val zone: Zone)
+class Location internal constructor(val zone: Zone)
 
 /**
  * A handle to a card as it was at one moment. An effect that wants to move a card *later*
@@ -41,9 +41,9 @@ class Position internal constructor(val zone: Zone)
  */
 class Tracked internal constructor(
 	val card: CardInstance,
-	internal val position: Position,
+	internal val location: Location,
 ) {
-	val zone: Zone get() = position.zone
+	val zone: Zone get() = location.zone
 
 	override fun toString() = "$card in $zone"
 }

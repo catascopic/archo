@@ -162,7 +162,7 @@ class Game(
 	val trash = Zone("trash", owner = null)
 
 	/** Where each card is right now. The only writer is [place]. */
-	private val positions = HashMap<CardInstance, Position>()
+	private val locations = HashMap<CardInstance, Location>()
 	private var nextCardId = 0
 
 	/** What plays have set up to work for a while or happen later, until it ends. See [Ability]. */
@@ -382,10 +382,10 @@ class Game(
 
 	/** Every card [player] has, wherever it is. */
 	fun cardsOf(player: PlayerState): List<CardInstance> =
-		positions.filterValues { it.zone.owner == player.id }.keys.toList()
+		locations.filterValues { it.zone.owner == player.id }.keys.toList()
 
 	/** Every different card in this game, wherever it is, the Supply included: what naming a card suggests. */
-	val cardsInGame: List<CardDef> get() = positions.keys.map { it.def }.distinct()
+	val cardsInGame: List<CardDef> get() = locations.keys.map { it.def }.distinct()
 
 	fun score(player: PlayerState): Int = ScoringScope(this, player).total()
 
@@ -471,7 +471,7 @@ class Game(
 
 	// ---- Where cards are ----
 
-	fun zoneOf(card: CardInstance): Zone? = positions[card]?.zone
+	fun zoneOf(card: CardInstance): Zone? = locations[card]?.zone
 
 	/**
 	 * Who has [card] right now. Derived from where it is, never stored: when Masquerade passes a
@@ -481,18 +481,18 @@ class Game(
 
 	/** A handle to [card] where it is now, for an effect that may want to move it later. */
 	fun track(card: CardInstance): Tracked =
-		Tracked(card, positions[card] ?: error("$card is not in any zone"))
+		Tracked(card, locations[card] ?: error("$card is not in any zone"))
 
 	/**
-	 * A handle to [card] that has lost track of it from the start: its position is a new one
-	 * that [positions] never holds. For a card played where it is (Band of Misfits playing a card
+	 * A handle to [card] that has lost track of it from the start: its location is a new one
+	 * that [locations] never holds. For a card played where it is (Band of Misfits playing a card
 	 * from the Supply): it never entered play, so "this" can't be moved.
 	 */
 	internal fun lostTrackOf(card: CardInstance): Tracked =
-		Tracked(card, Position(zoneOf(card) ?: error("$card is not in any zone")))
+		Tracked(card, Location(zoneOf(card) ?: error("$card is not in any zone")))
 
 	/** True if [tracked]'s card hasn't moved, been covered on a deck, or been shuffled since. */
-	fun isTrackable(tracked: Tracked): Boolean = positions[tracked.card] === tracked.position
+	fun isTrackable(tracked: Tracked): Boolean = locations[tracked.card] === tracked.location
 
 	// ---- Primitives ----
 
@@ -630,12 +630,12 @@ class Game(
 		if (player.deck.isEmpty() && !player.discard.isEmpty()) shuffleDiscardIntoDeck(player)
 	}
 
-	/** The only code that writes [positions]. */
+	/** The only code that writes [locations]. */
 	private fun place(card: CardInstance, to: Destination) {
 		val zone = to.zone
 		val covered = zone.insert(card, to.placement)
-		positions[card] = Position(zone)
-		for (other in covered) positions[other] = Position(zone)
+		locations[card] = Location(zone)
+		for (other in covered) locations[other] = Location(zone)
 	}
 
 	/** Creates a new physical card. Used by setup, and by tests to arrange a scenario. */
@@ -659,7 +659,7 @@ class Game(
 	/** Shuffling loses track of every card in the deck. */
 	private fun shuffleDeck(player: PlayerState) {
 		player.deck.shuffle(random)
-		for (card in player.deck) positions[card] = Position(player.deck)
+		for (card in player.deck) locations[card] = Location(player.deck)
 	}
 
 	private fun buildSupply(kingdom: List<CardDef>): Supply {

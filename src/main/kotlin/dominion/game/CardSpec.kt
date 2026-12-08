@@ -160,7 +160,7 @@ internal fun pluralOf(name: String) = "${name}s"
 /**
  * A prompt for choosing cards, worded from what the choice is: the verb from [purpose] (or
  * [verb]), how many from [min], [max] and [optional], the cards from [what], where they are from
- * [source], and anything the card adds ([suffix], "twice"). So "You may trash a Treasure from
+ * [source], and anything the card adds ([suffix], "for +1 Action"). So "You may trash a Treasure from
  * your hand", "Put a Victory card from your hand onto your deck", "Discard any number of cards".
  */
 internal fun choicePrompt(
@@ -178,15 +178,10 @@ internal fun choicePrompt(
 	val count = countOf(what, min, max)
 	val mayChooseNone = optional || (min == 0 && max == 1)
 	val start = verb ?: purposeVerb
-	val words = listOfNotNull(
+	return listOfNotNull(
 		if (mayChooseNone) "You may ${start.lowercase()}" else start,
-		count, source, after ?: purposeAfter,
+		count, source, after ?: purposeAfter, suffix,
 	).joinToString(" ")
-	return when {
-		suffix == null -> words
-		suffix.startsWith(",") -> words + suffix // ", then draw that many"
-		else -> "$words $suffix"
-	}
 }
 
 /** A yes/no question about doing [purpose] to [card]: "Trash Mining Village?", "Put Treasury onto your deck?". */
