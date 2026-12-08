@@ -128,4 +128,4 @@ private fun says(player: PlayerState, viewer: PlayerState, verb: String) =
 	if (player == viewer) "you $verb" else "$player ${verb}s"
 
 /** `replaceFirstChar` changes only the first character, here to a capital: "you can't" to "You can't". */
-private fun String.capitalized() = replaceFirstChar { it.uppercaseChar() }
+internal fun String.capitalized() = replaceFirstChar { it.uppercaseChar() }

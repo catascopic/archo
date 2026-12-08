@@ -67,18 +67,7 @@ data class CardChoice(
 	 * `min > 0`; a choice with `min == 0` already allows nothing.
 	 */
 	val optional: Boolean = false,
-	/**
-	 * What giving up each chosen card gets the chooser, for a choice that trades cards for
-	 * something (Plaza: discard a Treasure for +1 Coffers). The prompt says it ("for +1
-	 * Coffers"), and a bot weighs the trade by it, as it does a [thenGain].
-	 */
-	val reward: Reward? = null,
 )
-
-/** What a card gives for each card given up in a [CardChoice] (Plaza). [label] says it in a prompt. */
-enum class Reward(override val label: String) : Labeled {
-	COFFERS("+1 Coffers"),
-}
 
 /**
  * One option in an [OptionChoice]: what it says ([label], for people) and the [value] the card

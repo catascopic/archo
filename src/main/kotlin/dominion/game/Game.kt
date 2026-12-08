@@ -27,7 +27,13 @@ class PlayerState internal constructor(
 ) {
 	val deck = Deck(id)
 	val hand = Zone("hand", id)
-	val inPlay = Zone("in play", id)
+	/**
+	 * "from play", not "from your in play". `object : Zone(…) { … }` makes a one-off subclass on
+	 * the spot (an object expression), here just to say how it reads.
+	 */
+	val inPlay: Zone = object : Zone("in play", id) {
+		override fun describe(whose: String) = "play"
+	}
 	val discard = Zone("discard pile", id)
 
 	/** Where Reserve cards wait (Adventures). Cards on it are still this player's. */
@@ -213,6 +219,13 @@ class Game(
 
 	/** The Kingdom card chosen for [rule] (Young Witch's Bane), or null if no card in this game asks for one. */
 	fun cardChosenFor(rule: GameRule.ExtraKingdomPile): CardDef? = extraPiles[rule]
+
+	/**
+	 * The extra-pile rules [pile] was chosen for at setup: Young Witch's Bane, Ferryman's pile.
+	 * Each rule's name says what the pile is ("Bane"), so the display can mark it without knowing
+	 * which cards ask for extra piles.
+	 */
+	fun extraPileRulesOf(pile: Zone): List<GameRule.ExtraKingdomPile> = extraPiles.keys.filter { pile(it) == pile }
 
 	var turnNumber = 0
 		private set

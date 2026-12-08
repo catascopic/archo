@@ -150,6 +150,9 @@ Each has a test; the test name is given where it isn't obvious.
 - **Anvil**: "discard a Treasure to gain" is "if you do", so declining (or having no Treasure)
   gains nothing. **Vault**: another player may discard their only card but draws nothing; it
   isn't an Attack, so Moat isn't offered. *Do X to.* (`ProsperityActionsTest`)
+- **Cellar** as printed now gives "+1 Card per card discarded", a +Cards bonus, so changes to
+  +Cards (Way of the Chameleon) change it. Some 2016–18 printings said "draw that many" instead,
+  which they wouldn't. *Way of the Chameleon 4.* (`BaseSetTest`)
 - **Forge** totals the trashed cards' costs as they are once trashed (Bridge lowers them), and
   must gain a card costing exactly that: trashing nothing gains a $0 card; if nothing costs the
   total, nothing is gained. *Forge.*

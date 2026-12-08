@@ -21,7 +21,6 @@ import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
-import dominion.game.Reward
 import dominion.game.ScoringScope
 import dominion.game.GainLimit
 import dominion.game.Tracked
@@ -199,7 +198,7 @@ object Plaza : CardDef("Plaza", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
-		if (discard(TreasureCard, from = hand, optional = true, reward = Reward.COFFERS) != null) plusCoffers(1)
+		if (discard(TreasureCard, from = hand, optional = true, suffix = "for +1 Coffers") != null) plusCoffers(1)
 	}
 }
 

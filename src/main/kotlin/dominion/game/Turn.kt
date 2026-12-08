@@ -285,9 +285,10 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 		while (buys > 0) {
 			val available = game.supply.topCards
 			// The prompt is a lambda, worded again if the player spends Coffers and is asked again.
-			val choice = you.chooseCards({ "Buy a card (you have ${costText(coins, potions)})" }, available, Purpose.BUY, max = 1) {
+			val prompt = { "Buy a card (you have ${costText(coins, potions)})" }
+			val choice = you.chooseCards(CardPick(AnyCard, available, Purpose.BUY, max = 1, prompt = prompt) {
 				game.costOf(it.def) <= coins && game.potionsIn(it.def) <= potions && game.canBuy(player, it.def)
-			}.singleOrNull() ?: break
+			}).singleOrNull() ?: break
 			val overpaid = if (choice.def is Overpay) you.chooseOverpayment(choice) else Overpayment.NONE
 			val cost = game.costOf(choice.def)
 			state.buys -= 1

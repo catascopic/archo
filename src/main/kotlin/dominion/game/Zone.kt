@@ -114,6 +114,14 @@ open class Zone internal constructor(
 	internal fun shuffle(random: Random) = cards.shuffle(random)
 
 	override fun toString() = if (owner == null) name else "$name (player ${owner.index})"
+
+	/**
+	 * How text names this zone, after [whose], its owner's possessive ("your", "Bob's", "their"):
+	 * "your hand", "their Tavern mat". A zone no one owns is "the trash". `open`, so a zone whose
+	 * name doesn't read that way says itself: play, a Supply pile. Zones that cards are only set
+	 * aside in for a moment ("revealed") aren't named this way: a prompt says "you revealed".
+	 */
+	open fun describe(whose: String): String = if (owner == null) "the $name" else "$whose $name"
 }
 
 /**
@@ -168,6 +176,9 @@ class FaceDownMat internal constructor(name: String, owner: PlayerId) : FaceDown
 class SupplyPile internal constructor(name: String) : Zone(name, null) {
 	/** What cards keep on this pile (Embargo tokens). See [Extension]. */
 	val extensions = Extensions()
+
+	/** "Trashes a Duchy from the Supply": text names the Supply, not the pile. */
+	override fun describe(whose: String) = "the Supply"
 }
 
 /**
@@ -176,3 +187,12 @@ class SupplyPile internal constructor(name: String) : Zone(name, null) {
  * Supply pile. Everyone can see what's in it.
  */
 class NonSupplyPile internal constructor(name: String) : Zone(name, null)
+
+/**
+ * How [viewer] reads [this] zone's name ([Zone.describe]): "your hand" for their own, "Bob's hand"
+ * for another player's, "the trash". With no viewer (a bots-only game's log), by its owner's name.
+ */
+fun Zone.describe(game: Game, viewer: PlayerId?): String {
+	val owner = owner ?: return describe("")
+	return describe(if (owner == viewer) "your" else "${game.player(owner).name}'s")
+}

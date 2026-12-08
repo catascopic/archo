@@ -3,8 +3,10 @@ package dominion.cli
 import dominion.cards.Copper
 import dominion.cards.Embargo
 import dominion.cards.Estate
+import dominion.cards.Ferryman
 import dominion.cards.Gold
 import dominion.cards.Joust
+import dominion.cards.Moat
 import dominion.cards.Pawn
 import dominion.cards.PirateShip
 import dominion.cards.REWARDS
@@ -12,6 +14,7 @@ import dominion.cards.Silver
 import dominion.cards.Smithy
 import dominion.cards.ThroneRoom
 import dominion.cards.Village
+import dominion.cards.YoungWitch
 import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.CardChoice
@@ -141,6 +144,14 @@ class ConsoleDeciderTest {
 		runBlocking { console("cards", "1").chooseOption(game, game.players[0], OptionChoice("Reveal Moat?", listOf(Option("Yes", true)))) }
 		assertContains(output, "Smithy (")
 		for (reward in REWARDS) assertContains(output, "${reward.name} (")
+	}
+
+	@Test
+	fun `the Supply listing marks each extra pile with what it was chosen for`() {
+		val game = scriptedGame(kingdom = listOf(Ferryman), extraPiles = mapOf(Ferryman.FerrymanPile to YoungWitch, YoungWitch.Bane to Moat))
+		runBlocking { console("supply", "1").chooseOption(game, game.players[0], OptionChoice("Reveal Moat?", listOf(Option("Yes", true)))) }
+		assertContains(output, Regex("""Moat .* left  \(Bane\)"""))
+		assertContains(output, Regex("""Young Witch .* left  \(Ferryman's pile, not in the Supply\)"""))
 	}
 
 	@Test

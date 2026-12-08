@@ -8,7 +8,6 @@ import dominion.cards.COLONY_CARDS
 import dominion.cards.Colony
 import dominion.cards.NON_KINGDOM_CARDS
 import dominion.cards.Province
-import dominion.cards.YoungWitch
 import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.Bonus
@@ -25,6 +24,7 @@ import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.SupplyPile
 import dominion.game.costText
+import dominion.game.describe
 import dominion.game.oneOfEachName
 
 /** Thrown when the person at the console types `quit`, or their input ends. */
@@ -375,12 +375,12 @@ class ConsoleDecider(
 		for (each in game.players) {
 			val whose = if (each == player) "Your" else "${each.name}'s"
 			for (mat in listOf(each.tavernMat, each.islandMat)) {
-				if (!mat.isEmpty()) line("$whose ${mat.name}: ${grouped(game, mat)}")
+				if (!mat.isEmpty()) line("${mat.describe(game, player.id).capitalized()}: ${grouped(game, mat)}")
 			}
 			// Face down: only its owner sees what's there.
 			val village = each.nativeVillageMat
 			if (!village.isEmpty()) {
-				line("$whose ${village.name}: " + if (each == player) grouped(game, village) else "${village.size} card(s)")
+				line("${village.describe(game, player.id).capitalized()}: " + if (each == player) grouped(game, village) else "${village.size} card(s)")
 			}
 			for (text in each.extensions.shown()) line("$whose $text")
 			if (each.vpTokens > 0) line("$whose VP tokens: ${each.vpTokens}")
@@ -395,10 +395,9 @@ class ConsoleDecider(
 
 	private fun showSupply(game: Game) {
 		line()
-		val bane = game.cardChosenFor(YoungWitch.Bane)?.name
 		for (pile in game.supply.piles) {
 			val top = pile.top
-			val shown = pile.extensions.shown() + listOfNotNull("Bane".takeIf { pile.name == bane })
+			val shown = pile.extensions.shown() + game.extraPileRulesOf(pile).map { it.name } // "Bane"
 			val tokens = if (shown.isEmpty()) "" else "  (${shown.joinToString()})"
 			line((if (top == null) "  ${pile.name.padEnd(13)} (empty)" else "  ${pile.name.padEnd(13)} ${costOf(game, top.def)}  ${pile.size} left") + tokens)
 		}
@@ -407,7 +406,8 @@ class ConsoleDecider(
 		for (pile in game.pilesOutsideSupply) {
 			val kinds = pile.oneOfEachName()
 			val contents = if (kinds.size == 1) "${costOf(game, kinds.single().def)}  ${pile.size} left" else grouped(game, pile).ifEmpty { "(empty)" }
-			line("  ${pile.name.padEnd(13)} $contents  (not in the Supply)")
+			val notes = game.extraPileRulesOf(pile).map { it.name } + "not in the Supply" // "Ferryman's pile"
+			line("  ${pile.name.padEnd(13)} $contents  (${notes.joinToString()})")
 		}
 	}
 

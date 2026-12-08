@@ -275,4 +275,16 @@ class ZoneTest {
 		assertSame(silver, alice.inPlay.find(Silver))
 		assertNull(alice.inPlay.find(Gold))
 	}
+
+	@Test
+	fun `a zone says how it reads to a player, whether it's theirs, someone else's, or no one's`() {
+		val game = emptyGame()
+		val (alice, bob) = game.players
+		assertEquals("your hand", alice.hand.describe(game, alice.id))
+		assertEquals("${bob.name}'s Tavern mat", bob.tavernMat.describe(game, alice.id))
+		assertEquals("the trash", game.trash.describe(game, alice.id))
+		assertEquals("the Supply", game.supply.piles.first().describe(game, alice.id))
+		assertEquals("play", alice.inPlay.describe(game, alice.id), "not \"your in play\"")
+		assertEquals("their deck", bob.deck.describe("their"), "the log's form, after a subject")
+	}
 }

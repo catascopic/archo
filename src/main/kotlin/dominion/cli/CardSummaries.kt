@@ -23,7 +23,7 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Artisan to "Gain a card costing up to \$5 into your hand, then put a card from your hand on top of your deck.",
 	Bandit to "Gain a Gold. Others reveal their top 2 cards, trash a revealed Treasure other than Copper, and discard the rest.",
 	Bureaucrat to "Gain a Silver onto your deck. Others put a Victory card from their hand onto their deck (or reveal a hand with none).",
-	Cellar to "+1 Action. Discard any number of cards, then draw that many.",
+	Cellar to "+1 Action. Discard any number of cards, then +1 Card for each one.",
 	Chapel to "Trash up to 4 cards from your hand.",
 	CouncilRoom to "+4 Cards, +1 Buy. Each other player draws a card.",
 	Festival to "+2 Actions, +1 Buy, +\$2.",

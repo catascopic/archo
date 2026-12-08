@@ -11,6 +11,7 @@ import dominion.game.PlayerId
 import dominion.game.Placement
 import dominion.game.PlayerMat
 import dominion.game.SupplyPile
+import dominion.game.Zone
 
 /**
  * Turns the game's event log into lines of text, as one player ([viewer]) would see the game:
@@ -65,10 +66,12 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			is GameEvent.Revealed -> when {
 				!event.wholeHand -> "  ${subject(event.player, "reveal", "reveals")} ${event.cards.joinToString { it.def.name }}"
 				event.cards.isEmpty() -> "  ${subject(event.player, "reveal", "reveals")} an empty hand"
-				else -> "  ${subject(event.player, "reveal", "reveals")} ${possessive(event.player)} hand: ${event.cards.joinToString { it.def.name }}"
+				else -> "  ${subject(event.player, "reveal", "reveals")} ${hand(event.player)}: ${event.cards.joinToString { it.def.name }}"
 			}
 			is GameEvent.DeckPutIntoDiscardPile ->
-				"  ${subject(event.player, "put", "puts")} ${possessive(event.player)} deck (${event.count} cards) into ${possessive(event.player)} discard pile"
+				game.player(event.player).let { player ->
+					"  ${subject(event.player, "put", "puts")} ${zone(player.deck)} (${event.count} cards) into ${zone(player.discard)}"
+				}
 			is GameEvent.Shuffled -> "  ${subject(event.player, "shuffle", "shuffles")}"
 			is GameEvent.Moved -> describeMove(event)
 		}
@@ -87,47 +90,47 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			// Curse an Embargo token gives first.)
 			MoveReason.GAIN -> when {
 				(previous as? GameEvent.Bought)?.card == card -> null
-				event.from === game.trash -> "  ${subject(who, "gain", "gains")} $card from the trash"
+				event.from === game.trash -> "  ${subject(who, "gain", "gains")} $card from ${zone(event.from)}"
 				event.to is FaceUpZone -> "  ${subject(who, "gain", "gains")} $card, setting it aside"
 				else -> "  ${subject(who, "gain", "gains")} $card"
 			}
 			MoveReason.TRASH ->
-				"  ${subject(who, "trash", "trashes")} $card" + if (event.from is SupplyPile) " from the Supply" else ""
+				"  ${subject(who, "trash", "trashes")} $card" + if (event.from is SupplyPile) " from ${zone(event.from)}" else ""
 			// Discards in clean-up aren't interesting; discards forced by an Attack (Militia) are.
 			MoveReason.DISCARD -> if (who == turnPlayer) null else "  ${subject(who, "discard", "discards")} $card"
 			MoveReason.PASS -> describePass(event)
-			MoveReason.RETURN -> "  ${subject(who, "return", "returns")} $card to the Supply"
+			MoveReason.RETURN -> "  ${subject(who, "return", "returns")} $card to ${zone(event.to)}"
 			// Mats are public, and so is a card everyone just saw gained (Watchtower putting it on
 			// a deck). Anything else put somewhere (back on a deck, Courtyard) may be hidden.
 			MoveReason.PUT -> when {
-				event.to is PlayerMat -> "  ${subject(who, "put", "puts")} $card on the ${event.to.name}"
+				event.to is PlayerMat -> "  ${subject(who, "put", "puts")} $card on ${zone(event.to)}"
 				// Not from the hand: Artisan putting a card from your hand on your deck keeps which one secret.
-				event.card == justGained && event.to is Deck && event.from !== game.player(who).hand -> "  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
+				event.card == justGained && event.to is Deck && event.from !== game.player(who).hand -> "  ${subject(who, "put", "puts")} $card onto ${zone(event.to)}"
 				// Everyone sees a card taken from the bottom of a deck and where it goes, but only
 				// its owner sees which (Pearl Diver).
 				event.from is Deck && event.fromBottom ->
-					if (who == viewer) "  You look at the bottom card of your deck, $card"
-					else "  ${subject(who, "look", "looks")} at the bottom card of their deck"
+					if (who == viewer) "  You look at the bottom card of ${zone(event.from)}, $card"
+					else "  ${subject(who, "look", "looks")} at the bottom card of ${zone(event.from)}"
 				event.card == lookedAtFromBottom && event.to is Deck ->
 					if (event.placement == Placement.Bottom) "  ${subject(who, "put", "puts")} it back on the bottom"
-					else "  ${subject(who, "put", "puts")} it on top of ${possessive(who)} deck"
+					else "  ${subject(who, "put", "puts")} it on top of ${zone(event.to)}"
 				// From play, as everyone saw it (Treasury).
 				event.from === game.player(who).inPlay && event.to is Deck ->
-					"  ${subject(who, "put", "puts")} $card onto ${if (who == viewer) "your" else "their"} deck"
+					"  ${subject(who, "put", "puts")} $card onto ${zone(event.to)}"
 				event.from is FaceUpZone && event.to === game.player(who).hand ->
-					"  ${subject(who, "put", "puts")} the set-aside $card into ${if (who == viewer) "your" else "their"} hand"
+					"  ${subject(who, "put", "puts")} the set-aside $card into ${zone(event.to)}"
 				// Taking cards back from a face-down mat: everyone sees how many, only the owner which.
 				event.from is FaceDownMat && event.to === game.player(who).hand ->
-					if (who == viewer) "  You put $card from your ${event.from.name} into your hand"
-					else "  ${subject(who, "put", "puts")} a card from their ${event.from.name} into their hand"
+					if (who == viewer) "  You put $card from ${zone(event.from)} into ${zone(event.to)}"
+					else "  ${subject(who, "put", "puts")} a card from ${zone(event.from)} into ${zone(event.to)}"
 				else -> null
 			}
 			// Face down: only the player who set it aside sees which card it is. Face up, everyone does (Farmhands).
 			MoveReason.SET_ASIDE -> when {
 				event.to is FaceUpZone -> "  ${subject(who, "set", "sets")} aside $card"
 				event.to is FaceDownMat ->
-					if (who == viewer) "  You put $card on your ${event.to.name}"
-					else "  ${subject(who, "put", "puts")} a card on their ${event.to.name}"
+					if (who == viewer) "  You put $card on ${zone(event.to)}"
+					else "  ${subject(who, "put", "puts")} a card on ${zone(event.to)}"
 				who == viewer -> "  You set aside $card"
 				else -> "  ${subject(who, "set", "sets")} aside a card"
 			}
@@ -151,6 +154,14 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 	private fun nameOf(player: PlayerId) = if (player == viewer) "You" else game.player(player).name
 
 	private fun possessive(player: PlayerId) = if (player == viewer) "your" else "their"
+
+	/**
+	 * A zone as a line of the log names it: "your hand", "their deck", "the Supply". "Their", not
+	 * "Bob's": the line has just named Bob, as its subject.
+	 */
+	private fun zone(zone: Zone): String = zone.describe(zone.owner?.let(::possessive) ?: "")
+
+	private fun hand(player: PlayerId): String = zone(game.player(player).hand)
 
 	/** "You play" or "Bot plays". */
 	private fun subject(player: PlayerId, youVerb: String, theyVerb: String) =

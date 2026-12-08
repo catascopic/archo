@@ -157,7 +157,7 @@ class PreviewTest : CardTest(
 	fun `the log shows it going to the mat`() {
 		play(DistantLands)
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice puts Distant Lands on the Tavern mat" })
+		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice puts Distant Lands on their Tavern mat" })
 	}
 
 	// ---- Tunnel: a when-discard ability ----

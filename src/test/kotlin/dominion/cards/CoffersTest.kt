@@ -1,7 +1,6 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.Answer
 import dominion.game.CardChoice
@@ -13,7 +12,6 @@ import dominion.game.Phase
 import dominion.game.PlayerScope
 import dominion.game.PlayerState
 import dominion.game.Purpose
-import dominion.game.Reward
 import dominion.game.chosen
 import dominion.game.put
 import dominion.game.script
@@ -23,7 +21,6 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -256,19 +253,6 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		val affordable = game.supply.topCards.filter { game.costOf(it.def) <= 2 }
 		val answer = HeuristicBot().chooseCards(game, alice, CardChoice("Buy a card", Purpose.BUY, affordable, 0, 1))
 		assertEquals(Answer.SpendCoffers(3), answer, "Coffers are worth nothing once the game is over")
-	}
-
-	/** What the bot discards at Plaza, from a hand of [hand]. */
-	private fun plazaDiscards(vararg hand: CardDef): CardDef? = runBlocking {
-		val treasures = game.put(alice.hand, *hand)
-		val choice = CardChoice("Discard a Treasure for +1 Coffers", Purpose.DISCARD, treasures, 0, 1, reward = Reward.COFFERS)
-		HeuristicBot().chooseCards(game, alice, choice).chosen().singleOrNull()?.def
-	}
-
-	@Test
-	fun `the bot discards a Copper at Plaza for a Coffers, but nothing better`() {
-		assertEquals(Copper, plazaDiscards(Gold, Copper, Silver))
-		assertNull(plazaDiscards(Silver, Gold))
 	}
 
 	@Test

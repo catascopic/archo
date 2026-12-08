@@ -58,7 +58,6 @@ import dominion.game.OptionChoice
 import dominion.game.Overpayment
 import dominion.game.PlayerState
 import dominion.game.Purpose
-import dominion.game.Reward
 import dominion.game.SupplyPile
 import dominion.game.YesNoChoice
 import dominion.game.GainLimit
@@ -154,7 +153,6 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				val thenGain = choice.thenGain
 				when {
 					thenGain != null -> discardForGain(game, player, choice, thenGain)
-					choice.reward == Reward.COFFERS -> discardForCoffers(game, options)
 					else -> options.filter { game.isType(it, CardType.VICTORY) || it.def == Curse }
 				}
 			}
@@ -459,13 +457,6 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * if that makes at most $1 this turn and the gain is worth having. A bigger loss of $ now is
 	 * worth more than a card costing $4.
 	 */
-	/**
-	 * Plaza: a Treasure that makes at most $1 (a Copper) is worth less than a Coffers, which also
-	 * makes $1 but can wait for a turn that needs it. Anything that makes more stays.
-	 */
-	private fun discardForCoffers(game: Game, options: List<CardInstance>): List<CardInstance> =
-		listOfNotNull(options.filter { (game.baseCoinValueOf(it.def) ?: 0) <= 1 }.minByOrNull { game.baseCoinValueOf(it.def) ?: 0 })
-
 	private fun discardForGain(game: Game, player: PlayerState, choice: CardChoice, thenGain: GainLimit): List<CardInstance> {
 		val cheapest = choice.options.minByOrNull { game.baseCoinValueOf(it.def) ?: 0 } ?: return emptyList()
 		if ((game.baseCoinValueOf(cheapest.def) ?: 0) > 1) return emptyList()

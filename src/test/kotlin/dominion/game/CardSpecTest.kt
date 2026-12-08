@@ -81,7 +81,7 @@ class CardSpecTest {
 		assertEquals("Treasure or Victory cards", (TreasureCard or VictoryCard).noun(plural = true))
 		assertEquals(
 			"You may set aside an Action or Treasure from your hand to play at the start of your next turn",
-			choicePrompt(Purpose.SET_ASIDE, spec, 0, 1, source = FROM_HAND, suffix = "to play at the start of your next turn"),
+			choicePrompt(Purpose.SET_ASIDE, spec, 0, 1, source = "from your hand", suffix = "to play at the start of your next turn"),
 		)
 	}
 
@@ -95,14 +95,14 @@ class CardSpecTest {
 
 	@Test
 	fun `prompts are worded from the purpose, the numbers, the spec and where the cards are`() {
-		assertEquals("You may trash a Treasure from your hand", choicePrompt(Purpose.TRASH, TreasureCard, 0, 1, source = FROM_HAND))
-		assertEquals("Put a Victory card from your hand onto your deck", choicePrompt(Purpose.TOP_DECK, VictoryCard, 1, 1, source = FROM_HAND))
+		assertEquals("You may trash a Treasure from your hand", choicePrompt(Purpose.TRASH, TreasureCard, 0, 1, source = "from your hand"))
+		assertEquals("Put a Victory card from your hand onto your deck", choicePrompt(Purpose.TOP_DECK, VictoryCard, 1, 1, source = "from your hand"))
 		assertEquals(
 			"You may play an Action card from your hand twice",
-			choicePrompt(Purpose.PLAY, ActionCard, 0, 1, source = FROM_HAND, suffix = "twice"),
+			choicePrompt(Purpose.PLAY, ActionCard, 0, 1, source = "from your hand", suffix = "twice"),
 		)
-		assertEquals("Trash up to 4 cards from your hand", choicePrompt(Purpose.TRASH, AnyCard, 0, 4, source = FROM_HAND))
-		assertEquals("You may discard 2 cards from your hand", choicePrompt(Purpose.DISCARD, AnyCard, 2, 2, optional = true, source = FROM_HAND))
+		assertEquals("Trash up to 4 cards from your hand", choicePrompt(Purpose.TRASH, AnyCard, 0, 4, source = "from your hand"))
+		assertEquals("You may discard 2 cards from your hand", choicePrompt(Purpose.DISCARD, AnyCard, 2, 2, optional = true, source = "from your hand"))
 		assertEquals(
 			"Take any number of Coppers from your discard pile into your hand",
 			choicePrompt(Purpose.TAKE_INTO_HAND, named(Copper), 0, ANY_NUMBER, source = "from your discard pile"),

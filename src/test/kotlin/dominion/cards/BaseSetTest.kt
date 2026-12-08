@@ -1,10 +1,14 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
+import dominion.card.Action
+import dominion.card.CardDef
+import dominion.game.Bonus
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.Seat
 import dominion.game.CardTest
+import dominion.game.Play
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
@@ -51,6 +55,18 @@ class BaseSetTest : CardTest() {
 
 		assertEquals(listOf(Feast), game.trash.defs())
 		assertEquals(listOf(Duchy, Duchy), alice.discard.defs())
+	}
+
+	@Test
+	fun `Cellar's draw is +Cards, so a change to +Cards changes it`() {
+		play(NoCards)
+		game.put(alice.deck, Silver)
+		game.put(alice.hand, Estate)
+		alice.script.pick(Estate)
+
+		play(Cellar)
+
+		assertEquals(emptyList(), alice.hand.defs(), "+1 Card per card discarded, and +Cards give nothing")
 	}
 
 	@Test
@@ -340,5 +356,15 @@ class BotGameTest {
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 		}
+	}
+}
+
+/**
+ * Test only: +Cards give nothing for the rest of the turn, standing in for Way of the Chameleon,
+ * which turns them into +$.
+ */
+private object NoCards : CardDef("No Cards", 0), Action {
+	override suspend fun Play.effect() {
+		thisTurn { changeBonuses(about = "+Cards give nothing") { bonus, amount -> if (bonus == Bonus.CARDS) 0 else amount } }
 	}
 }

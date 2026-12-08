@@ -88,6 +88,28 @@ says which card is asking, so a prompt needn't repeat the card's text: the playe
    `GainLimit`). Its default asks it as an ordinary option choice, so bots and test scripts answer
    as before; the console reads the amount typed ("2", "$2", "1P", "P"; Enter is none) instead of
    numbering a list, where "2" meaning "$1" was a trap.
+ - Card code still gives what a choice pays for itself, after the choice: Baron's
+   `val estate = discard(named(Estate), from = hand, optional = true, suffix = "for +$4 …")`, then
+   `if (estate != null) plusCoins(4) else gain(Estate)`. We tried a `Payoff` value instead
+   (`payoff = Payoff.coins(4)`), said once, which worded the prompt, told the bot what the choice
+   was for, and was given by the engine. It went: the explicit form reads more like the card, and
+   the payoff existed mostly for the bots. Card knowledge for bots belongs in the bots, as a
+   guide to each card some day ("Baron: play it only with an Estate in hand"; "Plaza: discard a
+   Copper"), not in the engine's choices.
+ - Every choice of cards is one value, a `CardPick`: which cards, how many, what for, and the
+   prompt's words. The verbs (`trash`, `discard`, `putOnDeck`, `reveal`, `discardFromHand`) and
+   `chooseCard(s)` each build one from their parameters and hand it to `chooseCards(pick)`, the one
+   place a card choice is asked. Before, the parameters went down through `chooseCard` and two more
+   `chooseCards`, each listing them all again. Card code is unchanged: building the pick in card
+   code (`pick(named(Estate), from = hand).discard()`) would remove the verbs' parameter lists too,
+   but every choice would read a little worse.
+ - Zones say how they read: `Zone.describe(whose)` is "your hand", "their Tavern mat", "the
+   trash", and `describe(game, viewer)` picks "your" or "Bob's" for a player reading it. Play
+   reads as "play" and a Supply pile as "the Supply". Prompts ("from your hand", "onto your deck"),
+   the log (which says "their", having just named the player) and the status ("Bob's Tavern mat")
+   all word zones this way, and each adds its own preposition. Which zones a prompt names at all
+   is still the prompt's choice (`sourceOf`): the hand, the discard pile and the trash, plus
+   cards you revealed or are looking at, which read as "you revealed" rather than as a zone.
 
 **Money symbols are the console's (done).** Everything writes amounts the plain-text Dominion
 way, "+$3" and "$4P": card code, prompts, card summaries, the log, tests. The console rewrites
@@ -634,10 +656,9 @@ rounds, by what each part needs from the engine:
      Coffers still give +$1 each, as spending always does ("Each spent token gives you +$").
    - `GameRule.Setup` gives Baker's starting Coffers; `GameRule.GameTrigger` is Footpad's draw on a
      gain in an Action phase (`Phase.isActionPhase`: the start of the turn counts).
-   Bots: a Butcher spends just enough to gain the best card it wants. Plaza's discard says what
-   it pays, as data (`CardChoice.reward`, `Reward.COFFERS`, which also words the prompt's "for +1
-   Coffers"), so the bot discards a Copper there (a Coffers makes $1 too, and can wait) and
-   nothing better. Once the game will end after this turn (`Game.isOver` during the Buy phase),
+   Bots: a Butcher spends just enough to gain the best card it wants. Plaza's discard is a plain
+   discard to the bot, so it discards only Victory cards and Curses, which a Treasure never is:
+   it keeps its Coppers (that waits for the guide to each card above). Once the game will end after this turn (`Game.isOver` during the Buy phase),
    the bot spends every Coffers before buying, since any left are worth nothing.
    Still to do: weighing spending now against saving for a big turn (it spends for any card it
    ranks higher); Coffers for overpaying; valuing Coffers cards when buying.
@@ -674,7 +695,8 @@ rounds, by what each part needs from the engine:
      Riverboat choose the same way but set aside a single copy instead of a pile; when they
      come, that's a third place the chosen card can go (and maybe a better name for the rule).
    - `CardType.REWARD` and `PRIZE`; `NON_KINGDOM_CARDS` (for naming cards, and summaries).
-   - The console's `supply` lists the piles outside the Supply and marks the Bane; `cards` shows
+   - The console's `supply` lists the piles outside the Supply and marks each extra pile with its
+     rule's name, "Bane" or "Ferryman's pile" (`Game.extraPileRulesOf`), knowing no card; `cards` shows
      their cards; the setup line names the extra piles. `cards` lists what the piles started
      with (`Game.startingPileCards`), not what's left: once it read the top of each pile, and
      dropped the Rewards when they were all gained, and any Supply pile that ran out.
