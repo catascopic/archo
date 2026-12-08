@@ -96,6 +96,19 @@ abstract class CardDef(
 	 */
 	open fun PlayerScope.mayBuyThis(): Boolean = true
 
+	/**
+	 * What this card does while it's in play, said as a play says abilities that last
+	 * (`whenGains`, `whenBuys`): Royal Seal lets each card you gain then go onto your deck.
+	 * Inside, `player` is whoever has it in play. Nothing sets these up:
+	 * the game works them out from the cards in play whenever it looks ([Game.abilitiesInEffect]),
+	 * so they work exactly while the card is in play. Once one has triggered, though, it still
+	 * resolves after the card leaves (the Mint gained trashes Royal Seal first).
+	 *
+	 * Say here only which abilities there are. What sets each one off goes in its condition,
+	 * which is checked as it's asked: worked out here, it would be stale by then.
+	 */
+	open fun OngoingScope.whileInPlay() {}
+
 	override fun toString() = name
 }
 
@@ -120,18 +133,24 @@ sealed interface GameRule {
 	}
 
 	/**
-	 * Abilities of things that aren't cards, which the card puts into the game (Embargo's
-	 * tokens): for each occurrence, [responses] gives the ones the scope's player could resolve,
-	 * as a [Trigger]'s methods do for a card. Each needs its own [Response.ability] key, the same
-	 * every time it's asked, and a [Response.label] if the key's `toString()` won't do. [about]
-	 * says what it does, for the console's status, as [Ability.about] does.
+	 * Abilities that aren't any card's, which the card gives every player for the whole game
+	 * (Footpad's draw, Embargo's tokens). [setUp] says them as a play says abilities that last
+	 * (`whenGains`, `whenBuys`), with `player` as each player in turn. Like a card's abilities
+	 * while in play ([CardDef.whileInPlay]), they're worked out afresh whenever the game looks, so
+	 * they can follow the game as it is: one per Embargo token. Each time, [setUp] must say the
+	 * same ones in the same order, as long as the things they're about are still there: that's how
+	 * the game knows one from the next (Trade Route's say one per pile that started with a token,
+	 * whether it's still there or not). Read the game without changing it here
+	 * (`extensions.get<T>()`, not `getOrPut`): the game looks often, on every cost.
+	 *
+	 * [name] is what a player chooses them by among other abilities, by default the card's name.
+	 * [about] says what they do, for the console's status.
 	 */
-	class GameTrigger(
+	class GlobalAbilities(
 		val about: String,
-		private val responses: PlayerScope.(occurrence: Occurrence) -> List<Response>,
-	) : GameRule {
-		fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> = responses(occurrence)
-	}
+		internal val name: String? = null,
+		internal val setUp: OngoingScope.() -> Unit,
+	) : GameRule
 
 	/**
 	 * A pile of non-Kingdom cards outside the Supply (Joust's Rewards): [cards] says what's in it
@@ -202,8 +221,9 @@ interface Victory : Scored
 
 /**
  * A card with an ability that responds to something happening: a Reaction in hand (Moat,
- * Watchtower), an ability of a card in play (Royal Seal), or an ability of the card the
- * occurrence is about ("when you gain this": Border Village).
+ * Watchtower), or an ability of the card the occurrence is about ("when you gain this": Border
+ * Village). A card's abilities while in play (Royal Seal) aren't said here, but as abilities that
+ * last: see [CardDef.whileInPlay].
  *
  * The trigger window ([respondTo]) asks each player's cards in hand and in play,
  * and the cards the occurrence is about, for the response they offer right now. There's one
@@ -213,11 +233,11 @@ interface Victory : Scored
  *
  * Each method is about [card], one copy of this card, and the scope's player. It's called again
  * every time anything in the window resolves, and says whether the ability triggers *now*, from
- * the current state: Royal Seal only while it's in play. Once a once-only response has been
- * offered, though, its ability has triggered, and the window keeps it on offer until it resolves,
- * whatever the method says later (a Royal Seal trashed by the Mint it's about to put on the
- * deck). What it can still do then goes in [Response.needs]: once Watchtower has moved the gained
- * card, Royal Seal has nothing left to do. A Reaction revealed from hand isn't once-only, so it's
+ * the current state. Once a once-only response has been offered, though, its ability has
+ * triggered, and the window keeps it on offer until it resolves, whatever the method says later.
+ * What it can still do then goes in [Response.needs]: a when-trash ability that takes the card
+ * back (Fortress) has nothing left to do once something else has moved it. A Reaction revealed
+ * from hand isn't once-only, so it's
  * offered only while the method offers it: a Moat isn't offered once you're protected, a
  * Watchtower once the gained card has moved. A card with a choice to make (Watchtower: trash
  * it, or put it onto your deck) makes it inside its one [Response].
@@ -229,7 +249,7 @@ interface Trigger {
 	/** Another player (or this one) has just played an Attack, which hasn't done anything yet. */
 	fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? = null
 
-	/** Someone has just bought a card, and hasn't gained it yet (Talisman, Goons: while this is in play). */
+	/** Someone has just bought a card, and hasn't gained it yet (for "when you buy this"). */
 	fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: Card): Response? = null
 
 	/** Someone has just gained a card, which is where it was gained to. */

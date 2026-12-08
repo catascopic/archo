@@ -502,15 +502,12 @@ object Embargo : CardDef("Embargo", 2), Action {
 	}
 
 	override val inGamesUsingThis = listOf(
-		// Each token on the bought card's pile is its own when-buy ability for the buyer.
-		GameRule.GameTrigger(about = "buying a card gains a Curse per Embargo token on its pile") { occurrence ->
-			if (occurrence is Occurrence.CardBought && occurrence.buyer == player) {
-				val pile = occurrence.pile
-				List(pile.extensions.getOrPut(::Tokens).count) { i ->
-					Response(null, mandatory = true, ability = Triple(Embargo, pile, i), label = "Embargo token on ${pile.name}") { gain(Curse) }
+		// Each token is its own when-buy ability, for whoever buys from its pile.
+		GameRule.GlobalAbilities(about = "buying a card gains a Curse per Embargo token on its pile", name = "Embargo token") {
+			for (pile in game.supply.piles) {
+				repeat(pile.extensions.get<Tokens>()?.count ?: 0) {
+					whenBuys(player, about = "gains a Curse", condition = { purchase -> purchase.pile == pile }) { gain(Curse) }
 				}
-			} else {
-				emptyList()
 			}
 		},
 	)

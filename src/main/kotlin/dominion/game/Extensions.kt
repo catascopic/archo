@@ -49,6 +49,17 @@ class Extensions internal constructor() {
 	@PublishedApi
 	internal fun <T : Extension> getOrPut(type: KClass<T>, create: () -> T): T = type.cast(values.getOrPut(type, create))
 
+	/**
+	 * The [T] in this bag, or null if nothing has put one there: for reading without adding one
+	 * (whether a pile has Embargo tokens, while working out abilities). `get<Embargo.Tokens>()`:
+	 * with no constructor to pass, the type goes in the angle brackets.
+	 */
+	inline fun <reified T : Extension> get(): T? = get(T::class)
+
+	/** See the other [get]. `?.let` casts only when there's a value. */
+	@PublishedApi
+	internal fun <T : Extension> get(type: KClass<T>): T? = values[type]?.let(type::cast)
+
 	/** What players can see of this bag: what each value shows, in the order they were first used. */
 	fun shown(): List<String> = values.values.mapNotNull { it.shown() }
 

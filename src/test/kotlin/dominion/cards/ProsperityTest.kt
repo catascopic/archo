@@ -202,12 +202,24 @@ class ProsperityTest : CardTest(
 	fun `Royal Seal makes $2 and can put a gained card onto the deck`() = runBlocking {
 		play(RoyalSeal)
 		assertEquals(2, turn.coins)
-		alice.script.pick(RoyalSeal)
+		alice.script.yes() // it triggers by itself, and asks whether to put the card onto the deck
 		alice.gains(Gold)
 		assertEquals(Gold, alice.deck.top?.def)
-		alice.script.pickNothing()
+		alice.script.no()
 		alice.gains(Silver)
 		assertEquals(Silver, alice.discard.top?.def, "it's optional")
+	}
+
+	@Test
+	fun `with two Royal Seals in play, once one has put the card onto the deck the other has nothing to do`() = runBlocking {
+		game.put(alice.inPlay, RoyalSeal, RoyalSeal)
+		alice.script.yes() // the second isn't asked: it can't find the card any more
+		alice.gains(Gold)
+		assertEquals(Gold, alice.deck.top?.def)
+		alice.script.no()
+		alice.script.yes() // declining one leaves the card where it is, so the other asks too
+		alice.gains(Silver)
+		assertEquals(Silver, alice.deck.top?.def)
 	}
 
 	@Test
@@ -222,6 +234,7 @@ class ProsperityTest : CardTest(
 		game.put(alice.inPlay, RoyalSeal)
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(RoyalSeal) // Royal Seal first: Watchtower then can't find the card, so isn't offered
+		alice.script.yes()
 		alice.gains(Silver)
 		assertEquals(Silver, alice.deck.top?.def)
 	}
@@ -240,6 +253,7 @@ class ProsperityTest : CardTest(
 	fun `Royal Seal first puts the Mint onto the deck, then the Mint trashes the Royal Seal`() = runBlocking {
 		game.put(alice.inPlay, RoyalSeal, Silver)
 		alice.script.pick(RoyalSeal)
+		alice.script.yes()
 		alice.gains(Mint) // then Mint's ability, without asking
 		assertEquals(Mint, alice.deck.top?.def)
 		assertEquals(listOf<CardDef>(RoyalSeal, Silver), game.trash.defs())
@@ -251,7 +265,7 @@ class ProsperityTest : CardTest(
 		// what let it trigger (Royal Seal being in play) has changed by then.
 		game.put(alice.inPlay, RoyalSeal, Silver)
 		alice.script.pick(Mint) // Mint's ability first: it trashes the Royal Seal
-		alice.script.pick(RoyalSeal) // which is still offered, from the trash
+		alice.script.yes() // whose ability still resolves, from the trash
 		alice.gains(Mint)
 		assertEquals(Mint, alice.deck.top?.def)
 		assertEquals(listOf<CardDef>(RoyalSeal, Silver), game.trash.defs())

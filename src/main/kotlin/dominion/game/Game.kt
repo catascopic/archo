@@ -199,9 +199,6 @@ class Game(
 		require(extraPiles.values.toSet().size == extraPiles.size) { "Two extra piles of the same card: $extraPiles" }
 	}
 
-	/** The rules that give things other than cards abilities (Embargo's tokens), in kingdom order. */
-	internal val gameTriggers: List<GameRule.GameTrigger> get() = rules.filterIsInstance<GameRule.GameTrigger>()
-
 	val supply: Supply = buildSupply(kingdom + extraPiles.filterKeys { it.inSupply }.values)
 
 	/** The piles outside the Supply, each made for the rule that asked for it. */
@@ -447,7 +444,7 @@ class Game(
 		val added = rules.mapNotNull { rule ->
 			when (rule) {
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
-				is GameRule.GameTrigger, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile -> null
+				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile -> null
 			}
 		}
 		if (added.isEmpty()) return card.types
@@ -702,7 +699,7 @@ class Game(
 					val def = extraPiles.getValue(rule)
 					piles[rule] = NonSupplyPile(def.name).also { pile -> repeat(kingdomPileSize(def)) { createCard(def, pile) } }
 				}
-				is GameRule.AlsoTreasure, is GameRule.GameTrigger, is GameRule.Setup -> {}
+				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup -> {}
 			}
 		}
 		return piles

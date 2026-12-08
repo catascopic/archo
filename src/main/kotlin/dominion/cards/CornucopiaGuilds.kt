@@ -322,12 +322,11 @@ object Footpad : CardDef("Footpad", 5, CardType.ATTACK), Action {
 	const val FOOTPAD_EFFECT = "anyone who gains a card in an Action phase draws a card"
 
 	override val inGamesUsingThis = listOf(
-		GameRule.GameTrigger(about = FOOTPAD_EFFECT) { occurrence ->
-			if (occurrence is Occurrence.CardGained && occurrence.gainer == player && game.currentTurn?.phase?.isActionPhase == true) {
-				listOf(Response(null, mandatory = true, ability = Footpad) { draw(1) })
-			} else {
-				emptyList()
-			}
+		GameRule.GlobalAbilities(about = FOOTPAD_EFFECT) {
+			whenGains(
+				player, about = "draws a card",
+				condition = { game.currentTurn?.phase?.isActionPhase == true }
+			) { draw(1) }
 		},
 	)
 }

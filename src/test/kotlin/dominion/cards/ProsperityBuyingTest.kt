@@ -89,7 +89,7 @@ class ProsperityBuyingTest : CardTest(
 		play(Talisman)
 		gold(1)
 		alice.script.pick(Silver)
-		alice.script.option("Embargo token on Silver") // its Curse first, then Talisman's Silver
+		alice.script.option("Embargo token") // its Curse first, then Talisman's Silver
 		runBlocking { turn.buyPhase() }
 		assertEquals(listOf<CardDef>(Curse, Silver, Silver), alice.discard.defs())
 	}

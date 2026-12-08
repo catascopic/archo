@@ -126,8 +126,9 @@ sealed interface Occurrence {
 /**
  * One thing a player could do about an occurrence. [source] is the card it comes from, and what
  * the player picks to choose it: a Reaction in hand, a card in play, or the card the occurrence
- * is about. Or null, for an ability that isn't a card's (an Embargo token): then [ability] must
- * be given, and [label] says what it is, if its `toString()` doesn't (Footpad's rule).
+ * is about. Card code makes these only for its own card ([Trigger]); every [Ability] makes its
+ * own with [Ability.response], which is the only one to give [ability], [label] and
+ * [orderCantMatter], and the only one with no card (an Embargo token).
  */
 class Response(
 	val source: Card?,
@@ -154,28 +155,25 @@ class Response(
 	/**
 	 * What counts as the same ability, for [oncePerOccurrence]: the source card, unless one card
 	 * has several abilities that each trigger (Throne Room + Monkey: two [Ability]s, each drawing
-	 * a card).
+	 * a card). An [Ability] kept in [Abilities] is its own key; one worked out afresh each time
+	 * it's asked (Royal Seal's, an Embargo token's) gives what makes it the same each time.
 	 */
-	internal val ability: Any = source ?: error("A response that isn't a card's needs an ability key"),
-	/**
-	 * What the player picks to choose this: its card's name, or for one that isn't a card's, its
-	 * [ability] key's `toString()` unless given here ("Embargo token on Estate").
-	 */
-	val label: String = source?.def?.name ?: ability.toString(),
+	internal val ability: Any = source ?: error("A response that isn't a card's comes from an Ability"),
+	/** What the player picks to choose this: its card's name, or the [Ability]'s ("Embargo token"). */
+	val label: String = source?.def?.name ?: error("A response that isn't a card's comes from an Ability"),
 	/**
 	 * Resolving this before or after a copy's (from another copy of its card) makes no
-	 * difference, so the player isn't asked to order them (two Goons: +1 VP each).
+	 * difference, so the player isn't asked to order them (two Goons: +1 VP each). See
+	 * [Ability.orderCantMatter].
 	 */
-	orderCantMatter: Boolean = false,
+	internal val orderCantMatter: Boolean = false,
 	val resolve: suspend () -> Unit,
 ) {
 
-	/** Whether resolving this before or after a copy's makes no difference: declared, or see [Ability.orderCantMatter]. */
-	internal val orderCantMatter: Boolean = orderCantMatter || (ability as? Ability)?.orderCantMatter ?: false
-
 	/**
 	 * Whether resolving this could still do anything: everything it [needs] is where it was, and
-	 * if it's an [Ability]'s, the ability hasn't ended. A once-only ability ends as it resolves,
+	 * if it's an [Ability]'s kept in [Abilities], the ability hasn't ended (one worked out afresh,
+	 * Royal Seal's, can't end: once triggered, it resolves). A once-only ability ends as it resolves,
 	 * and it can resolve in a window opened while this one was (an extra turn's ending, taken
 	 * while the turn before it is still ending), so a response kept from earlier mustn't resolve
 	 * it again.
@@ -288,9 +286,10 @@ private fun Game.offersNow(player: Player, occurrences: List<Occurrence>, used: 
 
 /**
  * Every response this player could make right now: one at most from each card in their hand,
- * their play area, and the occurrence's own cards; and one from each ability in effect that the
- * occurrence sets off for them. This is the one place that looks at which kind of occurrence it
- * is for cards; they just override the method for the kinds they care about.
+ * their play area, and the occurrence's own cards ([Trigger]); and one from each ability in effect
+ * that the occurrence sets off for them: those set up, those of cards in play, and the game
+ * rules' ([Game.abilitiesInEffect]). This is the one place that looks at which kind of occurrence
+ * it is for cards; they just override the method for the kinds they care about.
  */
 private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
 	val candidates = LinkedHashSet<Card>().apply {
@@ -317,13 +316,11 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
 			}
 		}
 	}
-	// Abilities set up earlier, whoever's they are, that the occurrence sets off for this player
-	// to resolve. Each must resolve, once per occurrence. (Two from one card, Throne Room +
-	// Caravan, are two responses with the same source.)
-	val fromAbilities = game.abilities.inEffect(game).mapNotNull { it.responseTo(occurrence, player, game) }
-	// Abilities the kingdom's cards give things that aren't cards (Embargo tokens).
-	val fromRules = game.gameTriggers.flatMap { with(it) { responsesTo(occurrence) } }
-	return fromCards + fromAbilities + fromRules
+	// Abilities in effect, whoever's they are, that the occurrence sets off for this player to
+	// resolve. Each must resolve, once per occurrence. (Two from one card, Throne Room + Caravan,
+	// are two responses with the same source.)
+	val fromAbilities = game.abilitiesInEffect().mapNotNull { it.responseTo(occurrence, player, game) }
+	return fromCards + fromAbilities
 }
 
 /**

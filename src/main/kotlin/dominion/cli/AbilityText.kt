@@ -21,6 +21,7 @@ import dominion.game.Modifier
 import dominion.game.PlayAtStartOfTurn
 import dominion.game.PlayerControl
 import dominion.game.Player
+import dominion.game.WhenBuys
 import dominion.game.WhenDiscards
 import dominion.game.WhenGains
 import dominion.game.WhenTrashed
@@ -43,7 +44,7 @@ internal fun inEffect(game: Game, viewer: Player): List<String> =
 internal fun describe(rule: GameRule, card: CardDef): String? {
 	val what = when (rule) {
 		is GameRule.AlsoTreasure -> "${pluralOf(rule.card.name)} are also Treasures that make \$${rule.coins}"
-		is GameRule.GameTrigger -> rule.about
+		is GameRule.GlobalAbilities -> rule.about
 		is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile -> null
 	}
 	// `?.let { }` runs the block only when `what` isn't null; otherwise the result is null.
@@ -61,7 +62,7 @@ internal fun describe(rule: GameRule, card: CardDef): String? {
  */
 internal fun describe(ability: Ability, viewer: Player): String {
 	val owner = ability.owner
-	val card = if (owner == viewer) "${ability.card.def}" else "$owner's ${ability.card.def}"
+	val card = if (owner == viewer) ability.name else "$owner's ${ability.name}"
 	val what = ability.about ?: whatItDoes(ability, viewer)
 	return when {
 		what == null -> "${whenItWorks(ability, viewer)}: $card"
@@ -91,7 +92,7 @@ private fun whenItWorks(ability: Ability, viewer: Player): String {
 			if (lifetime is Lifetime.DuringTurn) "At the end of ${whose(lifetime.turn.taker, viewer)} extra turn"
 			else "At the end of this turn"
 		is AfterTurn -> "After this turn"
-		is Modifier, is WhenGains, is WhenDiscards, is WhenTrashed, is AfterPlays -> when (lifetime) {
+		is Modifier, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> when (lifetime) {
 			Lifetime.ThisTurn -> "This turn"
 			Lifetime.UntilNextTurn -> "Until $whose next turn"
 			is Lifetime.WhileRemains -> "While the ${lifetime.card.card.def} stays where it is"
@@ -111,9 +112,9 @@ private fun whatItDoes(ability: Ability, viewer: Player): String? {
 		is CleanUpDraw -> "${whose(owner, viewer)} Clean-up draws ${does.count} cards"
 		is PlayerControl -> "${says(does.controller, viewer, "make")} ${whose(does.controlled, viewer)} decisions"
 		is AfterTurn -> "${says(does.taker, viewer, "take")} an extra turn"
-		PlayAtStartOfTurn -> "play ${ability.card.def}"
+		PlayAtStartOfTurn -> "play ${ability.name}"
 		is CoinValueChange, is BonusChange, is AtStartOfTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
-		is WhenGains, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
+		is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
 	}
 }
 

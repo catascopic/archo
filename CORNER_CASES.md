@@ -122,8 +122,13 @@ Each has a test; the test name is given where it isn't obvious.
   the card has been trashed meanwhile; **one-time triggers resolve once per occurrence**, while
   Reactions in hand can be revealed again. *Watchtower 1; Move gained card.*
 - **A triggered ability resolves even if what let it trigger changes first.** Gain a Mint with
-  Royal Seal in play and resolve Mint's ability first: it trashes the Royal Seal, which still
-  puts the Mint onto your deck. *Mint 5; Resolve all triggered abilities.* (`ProsperityTest`)
+  Royal Seal in play and resolve Mint's ability first: it trashes the Royal Seal, whose ability
+  still resolves and can put the Mint onto your deck. *Mint 5; Resolve all triggered abilities.*
+  (`ProsperityTest`)
+- **Royal Seal's "may" is a question inside its ability, not a choice to use it**: as a
+  triggered ability it always resolves, then asks. With two in play, once one has put the card
+  onto the deck the other has nothing left to do and isn't asked; declining one leaves the card
+  where it is, so the other asks too. *Royal Seal; Triggered ability.* (`ProsperityTest`)
 - **It resolves to the extent possible, so one with nothing left to do isn't offered.** Once
   Watchtower has trashed the gained card, Royal Seal isn't asked; once it has trashed a gained
   Duration, Sailor isn't asked, and its "once this turn" is kept for the next Duration. A
@@ -631,8 +636,10 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 - **Costs are clamped to $0 once, after all changes apply.** Revisit if anything raises a cost
   after a reduction.
 - **Changes that come from where a card is, not from a play** (first-edition Highway while in
-  play) aren't in the ability registry, so they need a second source of modifiers. Changes a
-  play sets up can already last any lifetime (`untilNextTurn { reduceCosts(…) }`).
+  play) would be `whileInPlay { reduceCosts(1) }`: the game reads modifiers from every ability in
+  effect, the cards in play's included (`Game.abilitiesInEffect`). No card does this yet, so it
+  has no test. Changes a play sets up can already last any lifetime
+  (`untilNextTurn { reduceCosts(…) }`).
 - **A card whose cost changes after it's gained** (Fisherman, Destrier) still triggers by its
   cost at the time of the gain.
 

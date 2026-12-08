@@ -13,6 +13,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
@@ -25,7 +26,8 @@ class TradeRouteTest : CardTest(
 	kingdom = listOf(TradeRoute, Gardens, GreatHall, Lurker, Watchtower, Workshop),
 ) {
 	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
-	private fun hasToken(card: CardDef) = game.supply.pileNamed(card.name)!!.extensions.getOrPut(TradeRoute::Token).onPile
+	private fun tokenOf(card: CardDef) = game.supply.pileNamed(card.name)!!.extensions.get<TradeRoute.Token>()
+	private fun hasToken(card: CardDef) = tokenOf(card)?.onPile == true
 	private val mat get() = game.extensions.getOrPut(TradeRoute::Mat).tokens
 
 	@Test
@@ -33,6 +35,12 @@ class TradeRouteTest : CardTest(
 		for (card in listOf(Estate, Duchy, Province, Gardens, GreatHall)) assertTrue(hasToken(card), "$card")
 		for (card in listOf(Copper, Curse, Workshop, TradeRoute)) assertFalse(hasToken(card), "$card")
 		assertEquals(0, mat)
+	}
+
+	@Test
+	fun `looking for abilities puts no token on the other piles`() = runBlocking {
+		alice.gains(Silver) // a gain's window works out the rule's abilities
+		for (card in listOf(Copper, Silver, Curse, Workshop, TradeRoute)) assertNull(tokenOf(card), "$card")
 	}
 
 	@Test

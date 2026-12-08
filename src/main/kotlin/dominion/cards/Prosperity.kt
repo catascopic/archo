@@ -13,12 +13,12 @@ import dominion.game.GameEvent
 import dominion.game.Labeled
 import dominion.game.NameFor
 import dominion.game.Occurrence
+import dominion.game.OngoingScope
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
-import dominion.game.SupplyPile
 import dominion.game.GainLimit
 import dominion.game.GainReaction
 import dominion.game.GameRule
@@ -462,19 +462,16 @@ val PROSPERITY: List<CardDef> = listOf(
 /**
  * Makes $2, and as long as it's in play, each card you gain can go onto your deck instead. Being
  * in play is what sets it off: once set off, it still resolves after leaving play (the Mint you
- * gain trashes it first). It competes with Watchtower for the same gained card: whichever moves
- * the card first leaves the other with nothing to do, so it isn't offered.
+ * gain trashes it first). It's a triggered ability, so it always resolves, and "may" is the
+ * question it asks then. It competes with Watchtower for the same gained card: whichever moves
+ * the card first leaves the other with nothing to do, so it isn't asked.
  */
-object RoyalSeal : CardDef("Royal Seal", 5), Treasure, Trigger {
+object RoyalSeal : CardDef("Royal Seal", 5), Treasure {
 	override val coinValue = 2
 
-	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? =
-		if (occurrence.gainer == player && card in inPlay) {
-			val gained = occurrence.gained
-			Response(card, needs = listOf(gained)) { putOnDeck(gained) }
-		} else {
-			null
-		}
+	override fun OngoingScope.whileInPlay() {
+		whenGains(player, about = "may put each gained card onto the deck", movesGainedCard = true) { gained -> mayPutOnDeck(gained) }
+	}
 }
 
 /**
@@ -561,17 +558,16 @@ object Contraband : CardDef("Contraband", 5), Treasure {
  * gone). Only buying counts, and each Talisman in play gains one; playing one twice (Tiara)
  * doesn't make two.
  */
-object Talisman : CardDef("Talisman", 4), Treasure, Trigger {
+object Talisman : CardDef("Talisman", 4), Treasure {
 	override val coinValue = 1
 
-	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: Card): Response? {
-		val bought = occurrence.bought
-		val cheapEnough = occurrence.cost <= 4 && potionsIn(bought.def) == 0 // "$4 or less" has no Potion
-		return if (occurrence.buyer == player && card in inPlay && cheapEnough && !bought.isVictory) {
-			Response(card, mandatory = true, orderCantMatter = true) { gain(bought.def) }
-		} else {
-			null
-		}
+	override fun OngoingScope.whileInPlay() {
+		whenBuys(
+			player,
+			about = "gains a copy of each non-Victory card bought for \$4 or less",
+			// "$4 or less" has no Potion in it.
+			condition = { it.cost <= 4 && potionsIn(it.bought.def) == 0 && !it.bought.isVictory },
+		) { purchase -> gain(purchase.bought.def) }
 	}
 }
 
@@ -580,19 +576,16 @@ object Talisman : CardDef("Talisman", 4), Treasure, Trigger {
  * each time you buy a card: from each Goons in play, but only once however many times it was
  * played (Throne Room). Gaining without buying gives nothing.
  */
-object Goons : CardDef("Goons", 6, CardType.ATTACK), Action, Trigger {
+object Goons : CardDef("Goons", 6, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(2)
 		attack { discardDownTo(3) }
 	}
 
-	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: Card): Response? =
-		if (occurrence.buyer == player && card in inPlay) {
-			Response(card, mandatory = true, orderCantMatter = true) { plusVp(1) }
-		} else {
-			null
-		}
+	override fun OngoingScope.whileInPlay() {
+		whenBuys(player, about = "+1 VP per card bought") { plusVp(1) }
+	}
 }
 
 /**
@@ -628,18 +621,20 @@ object TradeRoute : CardDef("Trade Route", 3), Action {
 				if (pile.top?.let { isType(it, CardType.VICTORY) } == true) pile.extensions.getOrPut(::Token).onPile = true
 			}
 		},
-		GameRule.GameTrigger(about = "the first card gained from a pile with a Trade Route token moves it to the mat") { occurrence ->
-			val pile = (occurrence as? Occurrence.CardGained)?.from as? SupplyPile
-			val token = pile?.extensions?.getOrPut(::Token)
-			if (occurrence is Occurrence.CardGained && occurrence.gainer == player && pile != null && token?.onPile == true) {
-				listOf(Response(null, mandatory = true, ability = TradeRoute to pile, label = "Trade Route token on ${pile.name}") {
+		GameRule.GlobalAbilities(
+			about = "the first card gained from a pile with a Trade Route token moves it to the mat",
+			name = "Trade Route token",
+		) {
+			// One for every pile setup put a token on, so they're the same ones each time, whichever
+			// tokens have moved since.
+			for (pile in game.supply.piles) {
+				val token = pile.extensions.get<Token>() ?: continue
+				whenGains(player, about = "moves the ${pile.name} pile's token to the mat", from = pile, condition = { token.onPile }) {
 					token.onPile = false
 					val mat = game.extensions.getOrPut(::Mat)
 					mat.tokens += 1
 					game.record(GameEvent.TradeRouteTokenMoved(pile.name, mat.tokens))
-				})
-			} else {
-				emptyList()
+				}
 			}
 		},
 	)

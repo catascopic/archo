@@ -122,23 +122,27 @@ class Play internal constructor(
 	 * (Lighthouse, Monkey, Corsair): inside [setUp], say what they do. From a Duration they're
 	 * its later abilities, keeping it in play; see [Lifetime.UntilNextTurn].
 	 */
-	fun untilNextTurn(setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.UntilNextTurn).setUp()
+	fun untilNextTurn(setUp: OngoingScope.() -> Unit) = abilitiesLasting(Lifetime.UntilNextTurn).setUp()
 
 	/**
 	 * Sets up ongoing abilities that work only during [extraTurn], an extra turn still to come
 	 * from [takeExtraTurn] (Possession), and end with it. If the turn never happens, neither do
 	 * they. Inside [setUp], `player` is still you, not whoever takes the turn.
 	 */
-	fun during(extraTurn: ExtraTurn, setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.DuringTurn(extraTurn)).setUp()
+	fun during(extraTurn: ExtraTurn, setUp: OngoingScope.() -> Unit) = abilitiesLasting(Lifetime.DuringTurn(extraTurn)).setUp()
 
 	/** Sets up ongoing abilities that last for the rest of this turn (Merchant, Bridge). */
-	fun thisTurn(setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.ThisTurn).setUp()
+	fun thisTurn(setUp: OngoingScope.() -> Unit) = abilitiesLasting(Lifetime.ThisTurn).setUp()
 
 	/**
 	 * Sets up ongoing abilities that last while [card] stays where it is now, across turns
 	 * (Blockade: while the gained card is set aside). See [Lifetime.WhileRemains].
 	 */
-	fun whileRemains(card: Tracked, setUp: OngoingScope.() -> Unit) = OngoingScope(this, Lifetime.WhileRemains(card)).setUp()
+	fun whileRemains(card: Tracked, setUp: OngoingScope.() -> Unit) = abilitiesLasting(Lifetime.WhileRemains(card)).setUp()
+
+	/** Where this play says abilities that last [lifetime]: each one said is set up ([setUpAbility]). */
+	private fun abilitiesLasting(lifetime: Lifetime) =
+		OngoingScope(game, player, lifetime) { does, about -> setUpAbility(lifetime, does, about) }
 
 	/**
 	 * Sets up an ability of this card that lasts [lifetime] and [does] something. A Duration's
@@ -225,17 +229,22 @@ class AttackScope internal constructor(game: Game, victim: Player, val attacker:
  * choices combine freely, and card code reads like the card: `untilNextTurn { protectFromAttacks() }`,
  * `thisTurn { reduceCosts(1) }`.
  *
- * [player] is whoever played the card ("you"), and [game] the game, so the block can say whom
- * an ability is about without reaching outside it.
+ * The same words say what a card does while it's in play ([CardDef.whileInPlay]: Royal Seal) and
+ * what a game rule gives each player ([GameRule.GlobalAbilities]: Footpad's draw). Only where each
+ * ability said goes differs, which is [add]'s business.
+ *
+ * [player] is whoever played the card ("you"), has it in play, or gets the rule's abilities, and
+ * [game] the game, so the block can say whom an ability is about without reaching outside it.
  */
 @CardCode
-class OngoingScope internal constructor(private val play: Play, val lifetime: Lifetime) : CardQueries {
-	override val game: Game get() = play.game
-	val player: Player get() = play.player
-
-	private fun setUp(does: Behavior, about: String? = null) {
-		play.setUpAbility(lifetime, does, about)
-	}
+class OngoingScope internal constructor(
+	override val game: Game,
+	val player: Player,
+	val lifetime: Lifetime,
+	/** Takes each ability said here: a play sets it up, and the game collects a card's or a rule's. */
+	private val add: (does: Behavior, about: String?) -> Unit,
+) : CardQueries {
+	private fun setUp(does: Behavior, about: String? = null) = add(does, about)
 
 	// The abilities below whose behavior is a lambda take [about]: what they do, in a few words,
 	// for the console's status ("+1 VP per Action card gained"). It's a plain String, so keeping
@@ -296,7 +305,8 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	 * even if that stops being true. Set [movesGainedCard] if [effect] moves the gained card
 	 * (Sailor plays it): then once something else has moved it first, there's nothing left to
 	 * do, and the player isn't asked. Set [onlyIfBought] for "if you bought it" (Hoard): only the
-	 * gain that buying a card leads to sets it off.
+	 * gain that buying a card leads to sets it off. Give [from] for only cards gained from there
+	 * (Trade Route's token: from its pile).
 	 */
 	fun whenGains(
 		gainer: Player,
@@ -305,8 +315,23 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 		doneBy: Player = player,
 		movesGainedCard: Boolean = false,
 		onlyIfBought: Boolean = false,
+		from: Zone? = null,
 		effect: suspend TriggerScope.(gained: Tracked) -> Unit,
-	) = setUp(WhenGains(gainer, condition, doneBy, movesGainedCard, onlyIfBought, effect), about)
+	) = setUp(WhenGains(gainer, condition, doneBy, movesGainedCard, onlyIfBought, from, effect), about)
+
+	/**
+	 * Whenever [buyer] buys a card that [condition] picks out, they do [effect] (Talisman: gain a
+	 * copy; Goons: +1 VP), after buying it and before gaining it. Both are given the purchase:
+	 * `bought`, the card still on its `pile`, and `cost`, what it cost when bought, which is what
+	 * "when you buy a card costing up to $4" asks. As in [whenGains], `this` in both is [buyer]'s
+	 * scope, and "you may" is a question inside [effect].
+	 */
+	fun whenBuys(
+		buyer: Player,
+		about: String,
+		condition: PlayerScope.(purchase: Occurrence.CardBought) -> Boolean = { true },
+		effect: suspend TriggerScope.(purchase: Occurrence.CardBought) -> Unit,
+	) = setUp(WhenBuys(buyer, condition, effect), about)
 
 	/**
 	 * Whenever [discarder] discards a card that [condition] picks out, given the card and the zone it
@@ -372,7 +397,10 @@ annotation class CardCode
  */
 class TriggerScope internal constructor(game: Game, player: Player, private val ability: Ability) :
 	PlayerScope(game, player) {
-	/** This ability won't trigger again. Others from the same card (a Throne Room's replay) carry on. */
+	/**
+	 * This ability won't trigger again. Others from the same card (a Throne Room's replay) carry on.
+	 * Only for one a play set up: a card's ability while in play, or a rule's, isn't kept to end.
+	 */
 	fun endThisAbility() {
 		game.abilities.remove(ability)
 	}

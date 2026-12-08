@@ -35,7 +35,6 @@ import dominion.cards.PearlDiver
 import dominion.cards.PirateShip
 import dominion.cards.Princess
 import dominion.cards.Renown
-import dominion.cards.RoyalSeal
 import dominion.cards.Silver
 import dominion.cards.SnowyVillage
 import dominion.cards.Stonemason
@@ -562,7 +561,6 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 *  - the gained card's own ability ("when you gain this": Border Village) always;
 	 *  - a Watchtower for a gained card it will want to trash (a Curse), or one worth drawing
 	 *    next turn (Gold, an Action). Its next question, "trash it?", asks [isJunk] again;
-	 *  - Royal Seal only for a card worth drawing next turn, since it can't trash;
 	 *  - Tunnel always: a free Gold. It needs its own rule because when it's discarded along with
 	 *    other cards (Militia), the choice is about all of them, so there's no single [subject].
 	 * The engine stops offering a response that could no longer move the card, so these need
@@ -575,7 +573,6 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		val gained = subject ?: return false
 		return when {
 			source.def is GainReaction -> isJunk(game, player, gained.def) || worthTopDecking(game, player, gained)
-			source.def == RoyalSeal -> worthTopDecking(game, player, gained)
 			else -> true
 		}
 	}

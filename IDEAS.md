@@ -193,10 +193,8 @@ isn't among the cards Possession's entry names, and there's no ruling either way
 
 Still to do, in order of value: one choice about where a card goes (Watchtower, Tiara, Loan,
 Crystal Ball, Pearl Diver, Navigator all ask "trash it, discard it or put it back?" in their own
-way), which would also let bots judge it in one place; then `whileInPlay { whenBuys { … } }` for
-the triggers that check `card !in inPlay` first (Talisman, Goons, Royal Seal), and a general token
-mechanism (Embargo, Pirate Ship, Trade Route each record their own event), both best done when a
-set needs more of them.
+way), which would also let bots judge it in one place; then a general token mechanism (Embargo,
+Pirate Ship, Trade Route each record their own event), best done when a set needs more of them.
 
 **Revisit: playing around Corsair.** The bot plays every Treasure: those with abilities first
 (later ones reveal or draw), then Silver, then Copper and Gold. So under Corsair it loses a Silver rather
@@ -305,19 +303,22 @@ the player orders all the abilities together. Gains are never batched: each has 
 `Occurrence.CardBought`, which carries the cost paid (Talisman asks it) and the pile; then the
 card is gained from that pile, if one's left. That gain's `CardGained` says it was `bought`
 (Hoard's "if you bought it", `whenGains(onlyIfBought = true)`); a copy gained on when-buy isn't.
-Cards respond through `Trigger.onCardBought` (Talisman, Goons while in play). Abilities that
-aren't cards' respond too: a `Response` may have no `source`, with a `label` and its own
-`ability` key instead. Embargo's tokens are these, given by the card's `GameRule.GameTrigger`
-("in games using this"). When a non-card response is among the choices, the player picks by
-name (`choose`) rather than from the cards. A response can also declare `orderCantMatter`, so
-copies of one card (two Goons) resolve without asking.
+When-buy abilities are `whenBuys` (Talisman and Goons in `whileInPlay`, Embargo's tokens in a
+`GameRule.GlobalAbilities`), given the purchase: what was bought, from which pile, and its cost then.
+`Trigger.onCardBought` stays for "when you buy this", which no card has yet. An ability that
+isn't a card's (an Embargo token) makes a `Response` with no `source`, named by its `label` (the
+rule's `name`, "Embargo token"). When one is among the choices, the player picks by name
+(`choose`) rather than from the cards. Copies of one ability resolve without asking when the
+order can't matter (two Goons, two Embargo tokens): see `Ability.orderCantMatter` below.
 
-Any card with an ability that responds implements `Trigger` (game/CardDef.kt), which has one
+A card with an ability that responds from hand, or as what the occurrence is about, implements
+`Trigger` (game/CardDef.kt); what it does while in play is `whileInPlay` (see "Abilities while in
+play, and the game's own" below). `Trigger` has one
 method per kind of occurrence (`onAttackPlayed`, `onCardGained`), each returning `null` by
 default. A card overrides the ones it cares about and returns the one response it offers right
 now, or `null`; it decides whose occurrence and where it has to be. The window asks each player's
 hand and play area, plus the occurrence's `subjects` (the gained card, for "when you gain this"),
-and every ability in the registry (below). `AttackReaction` and `GainReaction` are shortcuts that
+and every ability in effect (`Game.abilitiesInEffect`, below). `AttackReaction` and `GainReaction` are shortcuts that
 write the method for "reveal from your hand" Reactions, and `WhenGainThis` writes it for "when
 you gain this" (Mint, Border Village). That one matters for more than length: every player is
 asked about the occurrence's `subjects`, so a card that forgot to check who gained it would
@@ -336,7 +337,7 @@ A card that enters play *while an occurrence is still being resolved* can trigge
 occurrence (Innovation + Livery; see CORNER_CASES.md, "Triggers").
 
 The window re-checks what each player could do on every pass, so this mostly falls out. Done:
-cards in play (Royal Seal) and the occurrence's own card (Border Village) as sources,
+cards in play (Royal Seal's `whileInPlay`) and the occurrence's own card (Border Village) as sources,
 once-per-occurrence triggers, mandatory triggers, the player choosing the order, and abilities
 staying triggered (next paragraph).
 
@@ -348,10 +349,11 @@ each player, the once-per-occurrence responses they've been offered and haven't 
 by occurrence and ability. On each pass what a card offers now wins, and what it offered earlier
 fills in for one it no longer offers. A kept response is dropped only when it couldn't do
 anything (`Response.canResolve`, "to the extent possible"):
-- `Response.needs` lists the cards it has to find where they were. Royal Seal needs the gained
-  card, so once Watchtower has trashed it, Royal Seal isn't offered. `whenGains(movesGainedCard =
-  true)` adds the gained card for an ability (Sailor plays it). Pirate needs itself in hand.
-- An ability from the registry must still be in it. A once-only ability is removed as it
+- `Response.needs` lists the cards it has to find where they were. `whenGains(movesGainedCard =
+  true)` adds the gained card for an ability that moves it (Royal Seal, Sailor), so once
+  Watchtower has trashed it, Royal Seal isn't offered. Pirate needs itself in hand.
+- An ability from the registry must still be in it. (One worked out afresh, Royal Seal's or a
+  rule's, can't end, so it isn't checked.) A once-only ability is removed as it
   resolves, and that can happen in a window nested inside this one: two extra turns trigger as
   a turn ends, the first is taken, and the second triggers again as that one ends and is taken
   there. The outer window, which kept it as triggered, mustn't then take it again.
@@ -397,7 +399,7 @@ Still needed:
   **What's in effect, in the status.** The console's `status` ends with an "In effect" list
   (`cli/AbilityText.kt`, `inEffect`), as the viewer sees it. First the whole game's rules, each
   with the card that brought it (`Game.rulesFrom`): "All game: Curses are also Treasures that
-  make $1 (Charlatan)", and for a `GameRule.GameTrigger`, its required `about` ("All game: Anyone
+  make $1 (Charlatan)", and for a `GameRule.GlobalAbilities`, its required `about` ("All game: Anyone
   who gains a card in an Action phase draws a card (Footpad)"). Setups and piles get no line.
   Then the current turn's extensions that have a `show` ("This turn: Cards named for War Chest:
   Duchy"), so a card's turn data shows once its key says how. Then every ability not yet ended,
@@ -420,13 +422,32 @@ Still needed:
   Abilities that aren't set up by a play: the first is Farmhands' (`PlayerScope.playAtStartOfNextTurn`,
   from a when-gain ability). Its source is the set-aside card it will play, not the Farmhands, so
   that's what the player sees when ordering it, and two set-aside copies of one card need no
-  choice. Still to come: a card whose ability triggers while it's
-  somewhere (Royal Seal while in play) is a `Trigger` on the card, but one that *changes*
-  something while it's somewhere (first-edition Highway: "while this is in play, cards cost $1
-  less") has nowhere to go yet: `Game.modifiers` only reads the registry. Projects, Landmarks,
-  States and Embargo tokens will need an `Ability` whose source isn't a card, and
-  `Response.source` (a card) will need to change with them. Next behaviors: when-trash (Priest:
-  the occurrence exists, so it needs a `whenTrashes` in `OngoingScope`), when-buy.
+  choice. Next behavior: when-trash (Priest: the occurrence exists, so it needs a `whenTrashes`
+  in `OngoingScope`).
+
+  **Abilities while in play, and the game's own.** What a card does while it's in play is said in
+  `CardDef.whileInPlay`, with the words a play uses (`whenGains`, `whenBuys`, and any modifier):
+  Royal Seal, Talisman, Goons. What a card gives every player for the whole game is a
+  `GameRule.GlobalAbilities` whose `setUp` says the same way, with `player` as each player: Footpad's
+  draw, Embargo's tokens, Trade Route's tokens. Both are `Ability`s, so they work exactly like
+  the registry's, but nothing sets them up or keeps them: `Game.abilitiesInEffect` works them out
+  from the cards in play and the rules every time it's asked, and both the trigger window and
+  `Game.modifiers` read only that. So they come and go with the card, or the tokens, with no
+  bookkeeping, and first-edition Highway ("while this is in play, cards cost $1 less") is just
+  `whileInPlay { reduceCosts(1) }`. A card's abilities have `Lifetime.WhileRemains` (its place in
+  play) and its card as `source`; a rule's have `Lifetime.Unlimited`, no `source` (so the log
+  names none: `recordResolved`), and the rule's `name` for choosing.
+
+  Being worked out afresh, they aren't the same objects from one ask to the next, but the window
+  must count each once per occurrence. So each carries `sameAs`: where it comes from (the card,
+  or the rule), whose it is, and its place in what that source said. For that to hold, a source
+  must say the same abilities in the same order each time while a window is open: Trade Route's
+  rule says one per pile that setup put a token on, each checking in its condition whether the
+  token is still there, rather than one per pile that still has it. And `whileInPlay` and a
+  rule's `setUp` should only say which abilities there are, leaving every check to the
+  abilities' conditions: they run on every modifier lookup (every cost), and anything they
+  check there would be stale by the time the ability is asked. They read data without adding
+  any (`extensions.get<T>()`, not `getOrPut`), since looking mustn't change the game. Projects, Landmarks and States can be rules or abilities the same way.
 - **Any player can play a card on any turn** (Pirate). `Turn.play(card, by = …)` puts it in that
   player's play area, and the `Play`'s player is theirs, not the turn's. `PlayerScope.playNow`
   is the card-side way in. The turn keeps who played what (`Turn.playedBy`, `Play.playedThisTurn`),
@@ -487,7 +508,8 @@ in its card (`WarChest.BlockedCards`, `Embargo.Tokens`, `PirateShip.Mat`, `Trade
 `TradeRoute.Mat`), and the class is its key, as in Guava's class-to-instance map: a bag holds at
 most one of each. `turn.extensions.getOrPut(::BlockedCards)` (`WarChest::BlockedCards` outside
 the card) returns that turn's, made with the constructor the first time; `reified` makes the class known at runtime, so the lookup's cast is
-a checked one, and card code never casts. There are four bags: the turn's (`Turn.extensions`,
+a checked one, and card code never casts. `extensions.get<Embargo.Tokens>()` reads without
+making one (null if there's none), for code that only looks, such as working out abilities. There are four bags: the turn's (`Turn.extensions`,
 which ends with the turn: War Chest's names), each player's (Pirate Ship's tokens), each Supply
 pile's (Embargo's tokens), and the game's (Trade Route's mat). Values are plain data, never a
 scope, which `assertNothingPointsBack` checks. (Earlier, an `Extension<T>` key object held a
@@ -502,10 +524,11 @@ The rule for what goes where: a mechanic several cards share, which the rules ta
 general, is an engine field (VP tokens; later Coffers, Villagers, Debt, the Tavern mat); data one
 card owns goes in a bag, printed or not. Mats stay fields for now even when one card owns them
 (Island, Native Village): they're zones, which the game must know to track cards. Embargo's tokens
-act through `GameRule.GameTrigger`, which gives the trigger window responses that aren't any
-card's (see "Buying" under Trigger windows). Trade Route uses all of it: its tokens are pile
-extensions, its shared mat is in the game's bag (the console lists the game's bag under the
-Supply), the token moving is a `GameRule.GameTrigger` on gains (`CardGained.from` says which pile),
+act through `GameRule.GlobalAbilities`, abilities that aren't any card's (see "Abilities while in
+play, and the game's own"). Trade Route uses all of it: its tokens are pile extensions, its
+shared mat is in the game's bag (the console lists the game's bag under the Supply), the token
+moving is a gain ability in its `GameRule.GlobalAbilities` (`whenGains(from = pile)`, one per
+pile that started with a token),
 and putting the tokens out is a `GameRule.Setup`, run once before the first hands are dealt.
 Later sets' tokens on piles, and Bane and Obelisk piles (also setup), are the next users.
 
@@ -681,7 +704,7 @@ by what each part needed from the engine:
      options made again if the player spends some the usual way meanwhile. Each option's value is
      the `GainLimit` that spending that many allows (see "Prompts worded from the choice"). Butcher's spent
      Coffers still give +$1 each, as spending always does ("Each spent token gives you +$").
-   - `GameRule.Setup` gives Baker's starting Coffers; `GameRule.GameTrigger` is Footpad's draw on a
+   - `GameRule.Setup` gives Baker's starting Coffers; `GameRule.GlobalAbilities` gives Footpad's draw on a
      gain in an Action phase (`Phase.isActionPhase`: the start of the turn counts).
    Bots: a Butcher spends just enough to gain the best card it wants. Plaza's discard is a plain
    discard to the bot, so it discards only Victory cards and Curses, which a Treasure never is:

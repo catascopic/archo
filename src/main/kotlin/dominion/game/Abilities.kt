@@ -6,6 +6,11 @@ package dominion.game
  * The rules call these ongoing abilities and later abilities. Here they're one thing, an
  * [Ability], kept in one place, [Abilities].
  *
+ * What a card does while it's in play (Royal Seal) and what a card gives everyone for the whole
+ * game (Footpad's draw, Embargo's tokens) are said the same way and are [Ability]s too, though
+ * nothing sets them up: the game works them out from the cards in play and its rules whenever
+ * it looks ([Game.abilitiesInEffect]). So everything that reads abilities reads all of them alike.
+ *
  * An ability has two independent parts, which card code says separately: how long it lasts, its
  * [Lifetime], said once by a block (`untilNextTurn { … }`); and what it does, its [Behavior], said
  * by the function called inside the block (`protectFromAttacks()`). So the two combine freely.
@@ -31,14 +36,16 @@ sealed interface Lifetime {
 	/**
 	 * While [card] stays where it is, across turns (Blockade: while the gained card is set
 	 * aside). It doesn't end as its owner's turn starts, and it stops the moment the card moves,
-	 * even mid-turn: Watchtower trashing the card Blockade gained ends it at once.
+	 * even mid-turn: Watchtower trashing the card Blockade gained ends it at once. Also what's
+	 * printed on a card for while it's in play (Royal Seal): see [CardDef.whileInPlay].
 	 */
 	class WhileRemains(val card: Tracked) : Lifetime
 
 	/**
 	 * No time limit. For an ability that happens once, at a moment still to come (Caravan's start
-	 * of next turn, Outpost's extra turn), it lasts until it has happened. Later, abilities for
-	 * the rest of the game (Champion) will have it too.
+	 * of next turn, Outpost's extra turn), it lasts until it has happened. A game rule's abilities
+	 * have it too ([GameRule.GlobalAbilities]: Footpad's draw), and later, abilities for the rest of
+	 * the game (Champion) will.
 	 */
 	data object Unlimited : Lifetime
 
@@ -137,7 +144,7 @@ class AtStartOfTurn(private val effect: suspend Play.() -> Unit) : Triggered {
 
 /**
  * At the start of the owner's next turn, they play the ability's card, set aside until then
- * (Farmhands: see [PlayerScope.playAtStartOfNextTurn]). The card is the ability's [Ability.source],
+ * (Farmhands: see [PlayerScope.playAtStartOfNextTurn]). The card is the ability's [Ability.handle],
  * so it's what the player sees when ordering it among other start-of-turn abilities, and two
  * set-aside copies of one card resolve without asking. Once.
  *
@@ -149,8 +156,9 @@ data object PlayAtStartOfTurn : Triggered {
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
 		if (!ability.isOwnersNextTurnStarting(occurrence, resolver, game)) return null
-		return ability.response(game, needs = listOf(ability.source)) {
-			TriggerScope(game, ability.owner, ability).playNow(ability.source)
+		val card = ability.handle
+		return ability.response(game, needs = listOf(card)) {
+			TriggerScope(game, ability.owner, ability).playNow(card)
 		}
 	}
 }
@@ -190,10 +198,7 @@ class AtEndOfTurn(private val doneBy: Player, private val effect: suspend Trigge
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
 		if (occurrence !is Occurrence.TurnEnding || resolver != doneBy) return null
-		return ability.response(game) {
-			game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
-			TriggerScope(game, doneBy, ability).effect()
-		}
+		return ability.resolvedBy(doneBy, game) { effect() }
 	}
 }
 
@@ -221,10 +226,11 @@ class AfterTurn(
 }
 
 /**
- * When [gainer] gains a card that [condition] picks out (and bought it, if [onlyIfBought]), [doneBy] does [effect]: the owner for
- * Monkey's +1 Card, the gainer for Blockade's Curse. Whoever does it resolves it, so that's who
- * the window asks. If it [movesGainedCard] (Sailor plays it), it needs that card where it was
- * gained to. See [OngoingScope.whenGains].
+ * When [gainer] gains a card that [condition] picks out (and bought it, if [onlyIfBought]; from
+ * [from], if given), [doneBy] does [effect]: the owner for Monkey's +1 Card, the gainer for
+ * Blockade's Curse. Whoever does it resolves it, so that's who the window asks. If it
+ * [movesGainedCard] (Sailor plays it), it needs that card where it was gained to. See
+ * [OngoingScope.whenGains].
  */
 class WhenGains(
 	private val gainer: Player,
@@ -232,6 +238,7 @@ class WhenGains(
 	private val doneBy: Player,
 	private val movesGainedCard: Boolean,
 	private val onlyIfBought: Boolean,
+	private val from: Zone?,
 	private val effect: suspend TriggerScope.(gained: Tracked) -> Unit,
 ) : Triggered {
 	override val once = false
@@ -239,12 +246,29 @@ class WhenGains(
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
 		if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
 		if (onlyIfBought && !occurrence.bought) return null
+		if (from != null && occurrence.from !== from) return null
 		if (!PlayerScope(game, doneBy).condition(occurrence.gained)) return null
 		val needs = if (movesGainedCard) listOf(occurrence.gained) else emptyList()
-		return ability.response(game, needs) {
-			game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
-			TriggerScope(game, doneBy, ability).effect(occurrence.gained)
-		}
+		return ability.resolvedBy(doneBy, game, needs) { effect(occurrence.gained) }
+	}
+}
+
+/**
+ * When [buyer] buys a card that [condition] picks out, they do [effect] (Talisman's copy, Goons'
+ * VP, an Embargo token's Curse): after buying it, before gaining it. Both are given the purchase:
+ * what was bought, from which pile, and what it cost then. See [OngoingScope.whenBuys].
+ */
+class WhenBuys(
+	private val buyer: Player,
+	private val condition: PlayerScope.(purchase: Occurrence.CardBought) -> Boolean,
+	private val effect: suspend TriggerScope.(purchase: Occurrence.CardBought) -> Unit,
+) : Triggered {
+	override val once = false
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
+		if (occurrence !is Occurrence.CardBought || occurrence.buyer != buyer || resolver != buyer) return null
+		if (!PlayerScope(game, buyer).condition(occurrence)) return null
+		return ability.resolvedBy(buyer, game) { effect(occurrence) }
 	}
 }
 
@@ -264,10 +288,7 @@ class WhenTrashed(
 		if (occurrence !is Occurrence.CardTrashed || resolver != doneBy) return null
 		if (!PlayerScope(game, doneBy).condition(occurrence.trashed, occurrence.from)) return null
 		val needs = if (movesTrashedCard) listOf(occurrence.trashed) else emptyList()
-		return ability.response(game, needs) {
-			game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
-			TriggerScope(game, doneBy, ability).effect(occurrence.trashed)
-		}
+		return ability.resolvedBy(doneBy, game, needs) { effect(occurrence.trashed) }
 	}
 }
 
@@ -287,10 +308,7 @@ class WhenDiscards(
 		if (occurrence !is Occurrence.CardDiscarded || occurrence.discarder != discarder || resolver != discarder) return null
 		if (!PlayerScope(game, discarder).condition(occurrence.discarded, occurrence.from)) return null
 		val needs = if (movesDiscardedCard) listOf(occurrence.discarded) else emptyList()
-		return ability.response(game, needs) {
-			game.record(GameEvent.OngoingAbilityResolved(discarder.id, ability.card))
-			TriggerScope(game, discarder, ability).effect(occurrence.discarded)
-		}
+		return ability.resolvedBy(discarder, game, needs) { effect(occurrence.discarded) }
 	}
 }
 
@@ -311,17 +329,21 @@ class AfterPlays(
 		val play = occurrence.play
 		if (play.player != playedBy || !play.condition()) return null
 		return ability.response(game) {
-			game.record(GameEvent.OngoingAbilityResolved(playedBy.id, ability.card))
+			ability.recordResolved(game, playedBy)
 			play.effect()
 		}
 	}
 }
 
 /**
- * An ability a play set up, to work for a while or to happen later. See the top of this file.
+ * An ability that works for a while or happens later. See the top of this file.
  *
- * It belongs to the game, kept in [Abilities], not to the card: [card] is only where it came
- * from. [owner] is who set it up ("you" on the card), not necessarily who resolves it.
+ * Most are set up by a play. Those belong to the game, kept in [Abilities], not to the card:
+ * [card] is only where they came from. The others nothing sets up or keeps: what a card does
+ * while it's in play (Royal Seal), and what a game rule gives each player (Footpad's draw). The
+ * game works those out afresh each time it looks ([Game.abilitiesInEffect]), so they come and go
+ * with the card or the rule's tokens. [owner] is who set it up or has it ("you" on the card),
+ * not necessarily who resolves it.
  *
  * **Tied to cards** (2025 rule). A Duration's abilities that outlast the turn are tied to it: if
  * the play that set them up loses track of it (it left play, or never entered it), they still
@@ -341,9 +363,11 @@ class Ability internal constructor(
 	val owner: Player,
 	/**
 	 * Its card, as the play that set it up had it: a later play of it can only move it while it's
-	 * still there. For an ability no play set up, the card it's about (Farmhands' set-aside card).
+	 * still there. For an ability no play set up, the card it's about (Farmhands' set-aside card),
+	 * or the card in play it's printed on (Royal Seal). Null for a game rule's (an Embargo
+	 * token's), which isn't any card's.
 	 */
-	internal val source: Tracked,
+	internal val source: Tracked?,
 	val lifetime: Lifetime,
 	/** What it does while it lasts. */
 	internal val does: Behavior,
@@ -359,9 +383,25 @@ class Ability internal constructor(
 	 * behavior says it ([CostChange]), or the card's name is enough (Caravan's next turn).
 	 */
 	val about: String? = null,
+	/** What it's called, which players choose it by: its card's name, or a rule's own ("Embargo token"). */
+	val name: String = source?.card?.def?.name ?: error("An ability that isn't a card's needs a name"),
+	/**
+	 * For one worked out afresh each time it's looked for ([Game.abilitiesInEffect]), what makes it
+	 * the same ability each time, so the trigger window counts it once per occurrence: where it
+	 * comes from, whose it is, and which of that source's abilities it is. Null for one kept in
+	 * [Abilities], which is the same object all along.
+	 */
+	private val sameAs: Any? = null,
 ) {
-	/** The card that set this up. */
-	val card: Card get() = source.card
+	/**
+	 * [source], for what only a card's ability does: be played as its card ([resolveAsPlay]), or
+	 * play it (Farmhands). `checkNotNull` gives its argument back, typed as not null, or fails
+	 * with the message.
+	 */
+	internal val handle: Tracked get() = checkNotNull(source) { "$name isn't a card's ability" }
+
+	/** The card that set this up, or has it printed. Only for a card's ability: see [handle]. */
+	val card: Card get() = handle.card
 
 	/** Cards that must stay where they were for this to go on after the current turn. */
 	private val tiedTo = mutableListOf<Tracked>()
@@ -437,24 +477,45 @@ class Ability internal constructor(
 	 * it first means nothing it sets off can set it off again. See [Response.needs] for [needs].
 	 */
 	internal fun response(game: Game, needs: List<Tracked> = emptyList(), resolve: suspend () -> Unit) =
-		Response(card, mandatory = true, needs = needs, ability = this) {
+		Response(
+			source?.card, mandatory = true, needs = needs, ability = sameAs ?: this, label = name,
+			orderCantMatter = orderCantMatter,
+		) {
 			if ((does as? Triggered)?.once == true) game.abilities.remove(this)
 			resolve()
 		}
+
+	/**
+	 * A response in which [by] resolves this: the log says so, then [by] does [effect], in their
+	 * [TriggerScope]. What most triggered behaviors do. See [response] for [needs].
+	 */
+	internal fun resolvedBy(by: Player, game: Game, needs: List<Tracked> = emptyList(), effect: suspend TriggerScope.() -> Unit) =
+		response(game, needs) {
+			recordResolved(game, by)
+			TriggerScope(game, by, this).effect()
+		}
+
+	/**
+	 * Logs that [by] resolves this, naming its card. A rule's (an Embargo token's) logs nothing of
+	 * its own: what it does (the Curse gained) says enough.
+	 */
+	internal fun recordResolved(game: Game, by: Player) {
+		if (source != null) game.record(GameEvent.OngoingAbilityResolved(by.id, source.card))
+	}
 
 	/** Runs [effect] as a play of this ability's card, in its owner's turn. */
 	internal suspend fun resolveAsPlay(game: Game, effect: suspend Play.() -> Unit) {
 		val turn = game.currentTurn?.takeIf { it.player == owner } ?: error("$card's ability resolved outside $owner's turn")
 		// A value of a function type with a receiver is called like an extension function.
-		Play(turn, card, source).effect()
+		Play(turn, card, handle).effect()
 	}
 }
 
 /**
  * Every ability set up and not yet ended, whoever set it up: the one place they're kept, and the
  * only code that changes the list. Plays add to it ([Play.atStartOfNextTurn], [Play.untilNextTurn]
- * and the rest); turns end what they should ([endAtStartOfTurn], [endOfTurn]); the game reads
- * modifiers through [Game.modifiers], and the trigger window asks the triggered ones.
+ * and the rest); turns end what they should ([endAtStartOfTurn], [endOfTurn]). The game reads
+ * them, with the abilities of cards in play and of its rules, through [Game.abilitiesInEffect].
  *
  * Like everything else the game keeps, it holds no reference to the game, so what needs to know
  * where cards are is handed it. That includes the code inside each ability: see [Ability].
@@ -513,6 +574,54 @@ class Abilities internal constructor() {
 }
 
 /**
+ * Every ability working right now, whatever it came from: those set up and kept in [Abilities],
+ * oldest first; then what's printed on each player's cards in play ([CardDef.whileInPlay]); then
+ * what the game's rules give each player ([GameRule.GlobalAbilities]). The trigger window asks these
+ * for responses, and [modifiers] reads them, so an ability works the same way wherever it's from.
+ *
+ * The last two kinds aren't kept anywhere: they're worked out now, from where the cards are and
+ * what the rules say, so a card's abilities work exactly while it's in play, and a rule's follow
+ * its tokens.
+ */
+internal fun Game.abilitiesInEffect(): List<Ability> {
+	val printed = players.flatMap { player ->
+		player.inPlay.flatMap { card ->
+			val here = track(card)
+			// `with(card.def)` makes the card's definition a receiver, so its member extension
+			// `whileInPlay` can be called on the scope, as the window calls a Trigger's methods.
+			abilitiesSaid(player, here, Lifetime.WhileRemains(here), card.def.name, from = card) { with(card.def) { whileInPlay() } }
+		}
+	}
+	// A `Map` can be gone through as entries, and `(rule, card)` takes each entry apart.
+	val fromRules = rulesFrom.flatMap { (rule, card) ->
+		if (rule !is GameRule.GlobalAbilities) emptyList()
+		else players.flatMap { player -> abilitiesSaid(player, null, Lifetime.Unlimited, rule.name ?: card.name, from = rule, say = rule.setUp) }
+	}
+	return abilities.inEffect(this) + printed + fromRules
+}
+
+/**
+ * The abilities [say] says for [owner], worked out now ([Game.abilitiesInEffect]). [from] is what
+ * they come from (the card in play, or the rule): with each one's place among them, it makes the
+ * same ability each time they're worked out, for as long as [say] says the same ones.
+ */
+private fun Game.abilitiesSaid(
+	owner: Player,
+	source: Tracked?,
+	lifetime: Lifetime,
+	name: String,
+	from: Any,
+	say: OngoingScope.() -> Unit,
+): List<Ability> {
+	val found = mutableListOf<Ability>()
+	val now = currentTurnNumber ?: 0
+	OngoingScope(this, owner, lifetime) { does, about ->
+		found += Ability(owner, source, lifetime, does, now, about, name, sameAs = Triple(from, owner, found.size))
+	}.say()
+	return found
+}
+
+/**
  * The [T] modifiers in effect right now, oldest first; only [owner]'s, if given.
  *
  * Kotlin forgets type arguments when the program runs, so an ordinary function couldn't check
@@ -520,7 +629,7 @@ class Abilities internal constructor() {
  * says to use it there: `modifiers<CostChange>()` checks for CostChange.
  */
 internal inline fun <reified T : Modifier> Game.modifiers(owner: Player? = null): List<T> =
-	abilities.inEffect(this).filter { owner == null || it.owner == owner }.mapNotNull { it.does as? T }
+	abilitiesInEffect().filter { owner == null || it.owner == owner }.mapNotNull { it.does as? T }
 
 /** Whether an ability makes [player] unaffected by other players' Attacks right now (Lighthouse). */
 internal fun Game.isProtectedFromAttacks(player: Player): Boolean = modifiers<AttackProtection>(player).isNotEmpty()
