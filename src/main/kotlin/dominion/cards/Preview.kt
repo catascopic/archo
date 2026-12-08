@@ -32,7 +32,7 @@ import dominion.game.lessThan
 /** Adventures. A Reserve that never gets called: it only scores if it's been played to the mat. */
 object DistantLands : CardDef("Distant Lands", 5, CardType.RESERVE), Action, Victory {
 	override suspend fun Play.effect() {
-		moveThis(tavernMat) // does nothing if it has already left play (Stop-Moving rule)
+		moveSelf(tavernMat) // does nothing if it has already left play (Stop-Moving rule)
 	}
 
 	override fun ScoringScope.victoryPoints(card: Card) = if (zoneOf(card) == tavernMat) 4 else 0

@@ -688,7 +688,7 @@ object HorseTraders : CardDef("Horse Traders", 4, CardType.REACTION), Action, Tr
 			val setAside = setAsideFaceUp(card, "set aside with Horse Traders")
 			atStartOfNextTurn(setAside) {
 				plusCards(1)
-				moveThis(hand)
+				moveSelf(hand)
 			}
 		}
 	}

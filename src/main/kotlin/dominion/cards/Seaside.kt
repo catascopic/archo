@@ -174,7 +174,7 @@ object Island : CardDef("Island", 4), Action, Victory {
 	override val victoryPointValue = 2
 
 	override suspend fun Play.effect() {
-		moveThis(player.islandMat)
+		moveSelf(player.islandMat)
 		val card = chooseCard(AnyCard, hand, Purpose.REMOVE_FROM_DECK, optional = false, verb = "Put", suffix = "on your Island mat")
 			?: return
 		game.move(card, player.islandMat)

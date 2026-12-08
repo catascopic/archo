@@ -1,7 +1,11 @@
 Design overhaul
 
 
-coffers with no argument: coffers 1
+I have a general question. So when I was writing this project in Java, I think the way that I handled card tracking was that cards did not know where they were. And I think this is a product of my singleton card design. But the idea was to test if a card has been lost track of. It didn't compare its true location to where the tracked object thought it was, because the game didn't have a concept of its true location. Instead, I think the tracker object kept a counter of how many times the card had been moved.
+
+
+what is name suggestions for?
+
 
 
 Militia: does it ask people to discard in turn order?
@@ -39,3 +43,48 @@ State: white/gray
 tab completion
 click a card to paste into console
 shift + mouseover card to see details
+
+
+
+Looking through the Kotlin code now for repeated pairs like the old zone-plus-placement one: overloads, near-identical behaviors, and zone subclasses.
+
+I found two ideas with the same shape as the Destination change, one smaller cleanup, and two that should wait for later cards. Some come from the Java version; I've also listed the Java tricks I'd leave behind.
+
+**1. One parameter type for "a card" or "a handle to a card".** This one is closest to Destination. Seven verbs exist twice, once taking a `CardInstance` and once taking a `Tracked`: `Game.move`, `Game.trash`, `Game.discard`, and in `PlayerScope` `trash`, `discard`, `putOnDeck` and `putIntoHand`.
+- Both overloads mean the same thing. A bare card means "wherever it is now", and a `Tracked` means "only if it hasn't moved since".
+- Both classes could implement one sealed interface. The game would turn it into a `Tracked` in one place: `when (card) { is CardInstance -> track(card); is Tracked -> card }`.
+- Then each verb exists once, and the Stop-Moving distinction is explained once rather than at every pair.
+- You'd pick the name (`CardRef`, say).
+- It's small and mechanical. I'd start here.
+
+**2. Visibility as a property of a zone, from the Java version's `Access`.** Java gave each zone PUBLIC, PRIVATE or HIDDEN. Its move log was meant to use one rule: you see which card moved if you can see it at either end.
+- Here, visibility is spread out instead:
+  - four `Zone` subclasses (`PlayerMat`, `FaceUpZone`, `FaceDownZone`, `FaceDownMat`) exist only so the display can tell what's visible;
+  - "revealed" and "looking at" are told apart by comparing zone names as strings ([PlayerScope.kt:448](game/PlayerScope.kt:448));
+  - the `PUT` and `SET_ASIDE` branches of `EventFormatter` handle cases one at a time ([EventFormatter.kt:97](cli/EventFormatter.kt:97)).
+- Java's rule gets most of those cases right on its own:
+  - a gained card put on a deck: everyone saw it in the Supply, so everyone sees it;
+  - Artisan putting a card from the hand on the deck: only the owner sees which;
+  - Treasury going from play onto the deck: everyone sees it;
+  - the face-down mat going to the hand: only the owner sees which;
+  - Pearl Diver's bottom card: only the owner sees it.
+- A few cases would keep their own rule. The discard pile is the main one: only its top card is public, which is what the formatter's `justGained` handles.
+- It's a bigger change, and it would remove those four classes, so it's your call.
+
+**3. Merge the timed behaviors.** `AtStartOfTurn`, `AtEndOfBuyPhase` and `AtStartOfCleanUp` ([Abilities.kt:125](game/Abilities.kt:125)) are the same class except for which `Occurrence` they wait for.
+- One behavior that takes the moment would do. The card-facing functions (`atStartOfCleanUp { }`) would stay, since they read like the cards.
+- It's only internal tidying, but each new "at the start of X" moment in later sets becomes one line.
+
+**4. Later: a destination that can be redirected, from Java's `MoveEvent.setDestination`.** In Java, a move was an event carrying its destination, and handlers could change it before the move happened.
+- Now that `Destination` is a value, a when-would-gain window could do the same: change `to`, or cancel the gain.
+- That's the general form of Possession's `controllerGains` and the 1st-edition Trader. As IDEAS.md already says, it's worth it when Hinterlands arrives, not before.
+
+**5. Later: the "trash it, discard it or put it back" choice.** This is already on the IDEAS.md list (Watchtower, Loan, Crystal Ball, Navigator…). Destination makes it easier: the options can be a small sealed type, something like `Trash`, `Discard` or `PutAt(Destination)`, and bots can judge it in one place.
+
+**Java tricks I'd leave behind:**
+- `getAct` worked out the verb from the zones: a move to the trash counted as trashing, and a move from the Supply as gaining. That's what "one route per verb" was built to replace.
+- `Deck` held references to the hand and discard pile so it could draw and shuffle by itself. That's the kind of back-reference this design avoids.
+- The `@Reducing` and `@Triggering` annotations found card abilities by reflection. The abilities registry already does that job.
+- Java skipped questions whose answer was forced. `ConsoleDecider.forcedAnswer` already does that here, and on the client side, which is the right place for it, since test scripts need every decision.
+
+Want me to make the first one, the single card-or-handle parameter?

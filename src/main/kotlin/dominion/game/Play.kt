@@ -15,7 +15,7 @@ class Play internal constructor(
 	val turn: Turn,
 	/** The card being played. */
 	val card: Card,
-	internal val self: Tracked,
+	internal val tracked: Tracked,
 	player: Player = turn.player,
 ) : PlayerScope(turn.game, player) {
 
@@ -49,16 +49,16 @@ class Play internal constructor(
 	fun producePotion() = turn.producePotion(this)
 
 	/** This card as it was when it entered play, for effects that move it later. */
-	val thisCard: Tracked get() = self
+	val thisCard: Tracked get() = tracked
 
 	/** False once this card has moved since it was played, so "trash this" would do nothing. */
-	val canMoveThis: Boolean get() = game.isTrackable(self)
+	val canMoveSelf: Boolean get() = game.isTrackable(tracked)
 
 	/** Trashes this card, unless it has already moved since it was played (Stop-Moving rule). */
-	suspend fun trashSelf(): Boolean = trash(self)
+	suspend fun trashSelf(): Boolean = trash(tracked)
 
 	/** Moves this card to [to] (a Reserve to the Tavern mat), unless it has already moved since it was played. */
-	fun moveThis(to: Destination): Boolean = game.move(self, to)
+	fun moveSelf(to: Destination): Boolean = game.move(tracked, to)
 
 	suspend fun play(card: Card, times: Int = 1): List<PlayOutcome> = turn.play(card, times, by = player)
 
@@ -147,10 +147,10 @@ class Play internal constructor(
 	 * it does in words, where [does] is code (see [Ability.about]).
 	 */
 	internal fun setUpAbility(lifetime: Lifetime, does: Behavior, about: String? = null): Ability {
-		val ability = Ability(player, self, lifetime, does, setUpIn = turn.number, about = about)
+		val ability = Ability(player, tracked, lifetime, does, setUpIn = turn.number, about = about)
 		if (card.isDuration && lifetime != Lifetime.ThisTurn) {
-			ability.alsoRequire(self)
-			ability.keepInPlay(self)
+			ability.alsoRequire(tracked)
+			ability.keepInPlay(tracked)
 			setUpHere += ability
 		}
 		game.abilities.add(ability)
