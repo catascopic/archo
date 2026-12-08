@@ -192,7 +192,7 @@ class Response(
  * starting again from the first player. The window closes when a whole round passes with nobody
  * responding.
  *
- * What triggers is worked out again every time, so abilities can join while the window is open:
+ * What triggers is worked out again after every response, so abilities can join while the window is open:
  * a Moat that Diplomat just drew can be revealed, a Watchtower gained to the hand can react to
  * its own gain. And once an ability has triggered, it stays triggered until it resolves, even if
  * what let it trigger has changed in the meantime ("Resolve all triggered abilities"): a Royal
@@ -230,15 +230,23 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 	// they triggered. Each keeps the latest response offered for it, so when its card stops
 	// offering one (a Royal Seal that left play), the last one stands.
 	val triggered = order.associateWith { LinkedHashMap<Pair<Occurrence, Any>, Offer>() }
+	// What everyone could respond with, worked out only when it could have changed: at the start,
+	// and after each response resolves. A player passing changes nothing, so the next player is
+	// asked from the same look. Null means look again.
+	var now: Map<Player, List<Offer>>? = null
 	var i = 0
 	while (i < order.size) {
 		// Everyone's abilities trigger as things happen, not only when it's their go to resolve.
-		val now = order.associateWith { offersNow(it, occurrences, used) }
-		for ((player, offers) in now) {
-			for (offer in offers.filter { it.response.oncePerOccurrence }) triggered.getValue(player)[offer.key] = offer
+		// `?:` uses the left side unless it's null; `also` runs its block on a value and gives the
+		// value back, so a fresh look is kept in `now` for the next player.
+		val offersByPlayer = now ?: lookForOffers(order, occurrences, used).also { fresh ->
+			now = fresh
+			for ((player, offers) in fresh) {
+				for (offer in offers.filter { it.response.oncePerOccurrence }) triggered.getValue(player)[offer.key] = offer
+			}
 		}
 		val scope = PlayerScope(this, order[i])
-		val current = now.getValue(scope.player)
+		val current = offersByPlayer.getValue(scope.player)
 		val earlier = triggered.getValue(scope.player).values.filter { offer -> current.none { it.key == offer.key } }
 		val offers = (current + earlier).filter { it.response.canResolve(this) }
 		val responses = offers.map { it.response }
@@ -262,6 +270,7 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 				triggered.getValue(scope.player).remove(chosen.key)
 			}
 			chosen.response.resolve()
+			now = null // something happened, so what anyone could respond with may have changed
 			i = 0
 		}
 	}
@@ -276,12 +285,23 @@ private data class Offer(val occurrence: Occurrence, val response: Response) {
 	val key: Pair<Occurrence, Any> get() = occurrence to response.ability
 }
 
-/** What [player] could respond with right now, to any of [occurrences], leaving out once-only abilities [used] already. */
-private fun Game.offersNow(player: Player, occurrences: List<Occurrence>, used: Set<Pair<Occurrence, Any>>): List<Offer> {
-	val scope = PlayerScope(this, player)
-	return occurrences
-		.flatMap { occurrence -> scope.responsesTo(occurrence).map { Offer(occurrence, it) } }
-		.filterNot { it.response.oncePerOccurrence && it.key in used }
+/**
+ * What each player in [order] could respond with right now, to any of [occurrences], leaving out
+ * once-only abilities [used] already. The abilities in effect are worked out once for all of
+ * them: that's the costly part ([Game.abilitiesInEffect]), and it's the same for everyone.
+ */
+private fun Game.lookForOffers(
+	order: List<Player>,
+	occurrences: List<Occurrence>,
+	used: Set<Pair<Occurrence, Any>>,
+): Map<Player, List<Offer>> {
+	val inEffect = abilitiesInEffect()
+	return order.associateWith { player ->
+		val scope = PlayerScope(this, player)
+		occurrences
+			.flatMap { occurrence -> scope.responsesTo(occurrence, inEffect).map { Offer(occurrence, it) } }
+			.filterNot { it.response.oncePerOccurrence && it.key in used }
+	}
 }
 
 /**
@@ -291,7 +311,7 @@ private fun Game.offersNow(player: Player, occurrences: List<Occurrence>, used: 
  * rules' ([Game.abilitiesInEffect]). This is the one place that looks at which kind of occurrence
  * it is for cards; they just override the method for the kinds they care about.
  */
-private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
+private fun PlayerScope.responsesTo(occurrence: Occurrence, inEffect: List<Ability>): List<Response> {
 	val candidates = LinkedHashSet<Card>().apply {
 		addAll(hand)
 		addAll(inPlay)
@@ -319,7 +339,7 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
 	// Abilities in effect, whoever's they are, that the occurrence sets off for this player to
 	// resolve. Each must resolve, once per occurrence. (Two from one card, Throne Room + Caravan,
 	// are two responses with the same source.)
-	val fromAbilities = game.abilitiesInEffect().mapNotNull { it.responseTo(occurrence, player, game) }
+	val fromAbilities = inEffect.mapNotNull { it.responseTo(occurrence, player, game) }
 	return fromCards + fromAbilities
 }
 

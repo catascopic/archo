@@ -336,7 +336,7 @@ underway), add a `game.resolving` stack that `respondTo` pushes and pops with tr
 A card that enters play *while an occurrence is still being resolved* can trigger on that same
 occurrence (Innovation + Livery; see CORNER_CASES.md, "Triggers").
 
-The window re-checks what each player could do on every pass, so this mostly falls out. Done:
+The window re-checks what each player could do after every response, so this mostly falls out. Done:
 cards in play (Royal Seal's `whileInPlay`) and the occurrence's own card (Border Village) as sources,
 once-per-occurrence triggers, mandatory triggers, the player choosing the order, and abilities
 staying triggered (next paragraph).
@@ -457,6 +457,16 @@ Still needed:
   abilities' conditions: they run on every modifier lookup (every cost), and anything they
   check there would be stale by the time the ability is asked. They read data without adding
   any (`extensions.get<T>()`, not `getOrPut`), since looking mustn't change the game. Projects, Landmarks and States can be rules or abilities the same way.
+
+  **What working them out costs.** Every look builds the list anew, running each card in play's
+  `whileInPlay` and each rule's `setUp` for each player. At first the trigger window looked once
+  per player at every step, though a player passing changes nothing: about 10,000 of the 14,500
+  looks in a 3-player bot game, which made bot games about 60% slower than before (12 to 20 ms).
+  Now it looks once for everyone (`lookForOffers`), and again only after a response resolves:
+  about 1,100 looks, and bot games are back to 12 ms. Most looks left are cost lookups (about
+  2,400 a game, then `canBuy`). If those ever matter: a batch `costsOf(cards)` that gathers the
+  cost changes once for a whole buy decision, rather than a cache, which would have to know
+  when card code changes extension data directly.
 - **Any player can play a card on any turn** (Pirate). `Turn.play(card, by = …)` puts it in that
   player's play area, and the `Play`'s player is theirs, not the turn's. `PlayerScope.playNow`
   is the card-side way in. The turn keeps who played what (`Turn.playedBy`, `Play.playedThisTurn`),
