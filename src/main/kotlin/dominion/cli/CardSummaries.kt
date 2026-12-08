@@ -199,7 +199,12 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Soothsayer to "Gain a Gold. Each other player gains a Curse, and draws a card if they did.",
 	Fairgrounds to "2 VP for every 5 differently named cards you have (rounded down).",
 	Doctor to "Name a card. Reveal your top 3 cards: trash the ones with that name, put the rest back in any order. Overpay: per \$1, look at your top card and trash, discard or put it back.",
+	FarmingVillage to "+2 Actions. Reveal cards until an Action or Treasure; take it into your hand and discard the rest.",
+	FortuneTeller to "+\$2. Others reveal cards until a Victory card or Curse, put it on top and discard the rest.",
+	Harvest to "Reveal and discard your top 4 cards; +\$1 per differently named one.",
+	HorseTraders to "+1 Buy, +\$3. Discard 2 cards. When another player plays an Attack, you may set this aside from your hand: at the start of your next turn, +1 Card and take it back.",
 	Masterpiece to "\$1. Overpay: gain a Silver per \$1 overpaid.",
+	Taxman to "You may trash a Treasure. Others with 5+ cards in hand discard a copy of it (or reveal their hand). Gain a Treasure costing up to \$3 more onto your deck.",
 	Tournament to "+1 Action. Each player may reveal a Province. If you do, discard it and gain a Prize or a Duchy onto your deck. If no one else does, +1 Card and +\$1.",
 
 	Coronet to "Action and Treasure. You may play a non-Reward Action from your hand twice, then a non-Reward Treasure from your hand twice.",

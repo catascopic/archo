@@ -395,6 +395,18 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
+	 * At the start of this player's next turn, [effect] happens as a play of [card], which was set
+	 * aside until then, for an ability no play set up (Horse Traders, set aside as a Reaction on
+	 * someone else's turn). So "+1 Card" there is +Cards, and "this" is [card] where it was set
+	 * aside: if something has moved it, it can't be moved again, but the rest still happens. Inside
+	 * [effect], use only its receiver, so the kept lambda doesn't keep this scope (see [Ability]).
+	 */
+	fun atStartOfNextTurn(card: Tracked, effect: suspend Play.() -> Unit) {
+		val setUpIn = game.currentTurnNumber ?: 0
+		game.abilities.add(Ability(player, card, Lifetime.Unlimited, AtStartOfTurn(effect), setUpIn))
+	}
+
+	/**
 	 * At the end of this turn, after Clean-up's draw, this player does [effect] (Farrier's
 	 * overpay). It's an ability no play set up, about [card], which the log names when it
 	 * happens. Inside [effect], `this` is this player's [TriggerScope]: use only that, so the

@@ -623,8 +623,8 @@ kingdom; Vineyard and Philosopher's Stone, which no bot buys.
 ## Cornucopia & Guilds
 
 The 2024 second edition, which combined the two sets, in cards/CornucopiaGuilds.kt; the cards it
-removed are in a "1st edition only" section, as for the other sets. It's being done in
-rounds, by what each part needs from the engine:
+removed are in a "1st edition only" section, as for the other sets. It was done in rounds,
+by what each part needed from the engine:
 
 1. **Cards that needed little (done):** Hamlet, Menagerie, Shop, Advisor, Farmhands, Remake,
    Carnival, Horn of Plenty, Hunting Party, Jester, Journeyman, Soothsayer and Fairgrounds. New:
@@ -711,4 +711,12 @@ rounds, by what each part needs from the engine:
    take Rewards and Prizes by a fixed ranking (Followers, Trusty Steed and Courser first;
    Demesne and Tournament's Duchy near the end). They don't
    buy Joust much (it competes with the other $5s), so its games are mostly tested by hand.
-5. **The rest of the 1st edition:** Horse Traders, Fortune Teller, Farming Village, Harvest, Taxman.
+5. **The rest of the 1st edition (done):** Farming Village, Fortune Teller, Harvest, Horse Traders,
+   Taxman. Four needed nothing new (`digFor`, `differentlyNamedCount`, Mine's `GainLimit`). New:
+   - `PlayerScope.atStartOfNextTurn(card, effect)`: "at the start of your next turn" for an
+     ability no play set up, as a play of the set-aside card (Horse Traders, set aside as a
+     Reaction on someone else's turn). Its +1 Card is +Cards, and "this" is the set-aside card.
+   - Horse Traders' Reaction is a plain `Trigger` (`onAttackPlayed`), not an `AttackReaction`:
+     it's set aside, not revealed, and doesn't protect. So `CardType.REACTION` is given outright.
+   Bots: they set Horse Traders aside for every Attack. None of these cards has a buy rule of its
+   own yet.

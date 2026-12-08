@@ -546,6 +546,28 @@ and each Reward and Prize; Crown 3.*
   discard yours. You choose a Prize or a Duchy, gained onto your deck, so the +1 Card (if no one
   else revealed) draws it. **Diadem** counts Actions left, not Action cards.
 
+### The rest of the 1st edition
+*Rules: the Card Reference entries for Farming Village, Fortune Teller, Harvest, Horse Traders and
+Taxman; "Dig for" cards; Differently named cards; Copy of a card; Reaction to Attack; Detailed
+timing for certain cards (Horse Traders).* (`CornucopiaGuildsFirstEditionTest`)
+
+- **Farming Village and Fortune Teller dig** one card at a time for the first card of either type
+  (an Action or Treasure; a Victory card or Curse), shuffling without the cards revealed so far;
+  finding none, everything revealed is discarded. Farming Village's card goes into the hand
+  without being drawn (*Farming Village 2*). Fortune Teller's goes back on top, then the rest
+  are discarded.
+- **Harvest counts the cards it revealed**, by name, before discarding them: fewer than 4 if the
+  deck and discard pile ran out.
+- **Horse Traders** discards 2 cards, or the 1 left, and gives its +1 Buy and +$3 either way. **Its
+  Reaction sets it aside from the hand instead of revealing it**, when another player plays an
+  Attack; it isn't offered for your own. Several can be set aside for one Attack, alongside
+  Moat, and one drawn by Diplomat can still react to it. At the start of the owner's next turn,
+  each gives +1 Card (a +Cards bonus) and comes back to the hand: an ability no play set up, as
+  Farmhands' is. Two need no choice of order.
+- **Taxman** trashes first, after any Reactions; then each other player with 5 or more cards in
+  hand discards a copy of it or reveals their hand to show they have none; then you gain the
+  Treasure onto your deck. Trashing nothing, the others aren't touched and nothing is gained.
+
 ## Expected
 
 Not handled yet. Each will need care when the cards that cause it arrive.

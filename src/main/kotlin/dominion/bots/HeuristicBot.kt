@@ -17,6 +17,7 @@ import dominion.cards.Curse
 import dominion.cards.Demesne
 import dominion.cards.Diadem
 import dominion.cards.Doctor
+import dominion.cards.HorseTraders
 import dominion.cards.Duchy
 import dominion.cards.Estate
 import dominion.cards.Followers
@@ -556,6 +557,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	/**
 	 * Whether to use [source]'s response to an occurrence about [subject]:
 	 *  - an Attack Reaction once per Attack (Secret Chamber could otherwise be revealed forever);
+	 *  - Horse Traders whenever it can: a card and Horse Traders back next turn, for one fewer card
+	 *    in hand now;
 	 *  - the gained card's own ability ("when you gain this": Border Village) always;
 	 *  - a Watchtower for a gained card it will want to trash (a Curse), or one worth drawing
 	 *    next turn (Gold, an Action). Its next question, "trash it?", asks [isJunk] again;
@@ -567,6 +570,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 */
 	private fun wantsToRespond(game: Game, player: Player, source: Card, subject: Card?): Boolean {
 		if (source.def is AttackReaction) return source !in revealedSinceLastPlay(game, player)
+		if (source.def == HorseTraders) return true
 		if (source == subject || source.def == Tunnel || source.def == Clerk) return true // Clerk: always worth playing
 		val gained = subject ?: return false
 		return when {

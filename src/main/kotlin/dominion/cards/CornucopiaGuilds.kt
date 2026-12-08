@@ -23,6 +23,7 @@ import dominion.game.Overpay
 import dominion.game.Tracked
 import dominion.game.Treasure
 import dominion.game.TreasureCard
+import dominion.game.Trigger
 import dominion.game.Victory
 import dominion.game.WhenGainThis
 import dominion.game.differentlyNamedCount
@@ -34,10 +35,9 @@ import dominion.game.upTo
 
 // Cornucopia & Guilds (2nd edition, 2024): the two small sets, combined into one. Cornucopia is
 // about variety, rewarding differently named cards; Guilds about Coffers and overpaying.
-// So far the cards that needed only a little from the engine (counting differently named cards,
-// playing a set-aside card at the start of the next turn), the Coffers cards, the overpay cards
-// and the cards with piles of their own (Joust's Rewards, Young Witch's Bane, Ferryman's pile).
-// The rest of the set, and what each part needs, is in IDEAS.md.
+// All of it, with the 1st edition's cards. It was done in rounds, by what each part needed from
+// the engine (counting differently named cards, playing a set-aside card at the start of the next
+// turn, Coffers, overpaying, piles of their own): see IDEAS.md.
 
 /** +1 Action, +1 Buy, +1 Coffers. */
 object CandlestickMaker : CardDef("Candlestick Maker", 2), Action {
@@ -628,8 +628,94 @@ object Masterpiece : CardDef("Masterpiece", 3), Treasure, Overpay {
 	}
 }
 
+/**
+ * +2 Actions. Reveal cards from your deck until an Action or a Treasure turns up: put it into your
+ * hand and discard the rest. It isn't drawing, so nothing that changes draws applies (Farming
+ * Village 2).
+ */
+object FarmingVillage : CardDef("Farming Village", 4), Action {
+	override suspend fun Play.effect() {
+		plusActions(2)
+		val dig = digFor { it.isAction || it.isTreasure }
+		putAllIntoHand(dig.found)
+		discardAll(dig)
+	}
+}
+
+/**
+ * +$2. Each other player reveals cards from their deck until a Victory card or a Curse turns up,
+ * puts it back on top and discards the rest. One who finds neither discards everything revealed.
+ */
+object FortuneTeller : CardDef("Fortune Teller", 3, CardType.ATTACK), Action {
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		attack {
+			val dig = digFor { it.isVictory || it.isCurse }
+			for (card in dig.found) putOnDeck(card)
+			discardAll(dig)
+		}
+	}
+}
+
+/**
+ * Reveal your top 4 cards and discard them, then +$1 for each differently named card among them.
+ * With fewer than 4 to reveal (after shuffling), it counts the ones there were.
+ */
+object Harvest : CardDef("Harvest", 5), Action {
+	override suspend fun Play.effect() {
+		val revealed = revealFromDeck(4)
+		val names = revealed.differentlyNamedCount()
+		discardAll(revealed)
+		plusCoins(names)
+	}
+}
+
+/**
+ * +1 Buy, +$3. Discard 2 cards (just 1 if that's all you have). When another player plays an
+ * Attack, you may first set this aside from your hand: then at the start of your next turn, +1
+ * Card and it comes back to your hand. Setting it aside isn't revealing it, and several can be.
+ */
+object HorseTraders : CardDef("Horse Traders", 4, CardType.REACTION), Action, Trigger {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		plusCoins(3)
+		discardFromHand(2)
+	}
+
+	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? {
+		if (player == occurrence.attack.player || card !in hand) return null
+		return Response(card) {
+			val setAside = setAsideFaceUp(card, "set aside with Horse Traders")
+			atStartOfNextTurn(setAside) {
+				plusCards(1)
+				moveThis(hand)
+			}
+		}
+	}
+}
+
+/**
+ * You may trash a Treasure from your hand. Each other player with 5 or more cards in hand then
+ * discards a copy of it, or reveals their hand to show they have none. You gain a Treasure costing
+ * up to $3 more than it onto your deck. Trashing nothing, nothing else happens.
+ */
+object Taxman : CardDef("Taxman", 4, CardType.ATTACK), Action {
+	override suspend fun Play.effect() {
+		val upgrade = GainLimit(+3, gains = TreasureCard)
+		val treasure = trashFromHand(TreasureCard, upgrade, optional = true) ?: return
+		attack {
+			if (hand.size >= 5) {
+				val copy = hand.find(treasure.def)
+				if (copy != null) discard(copy) else revealHand()
+			}
+		}
+		gainCardFor(treasure, upgrade, dest = deck)
+	}
+}
+
 /** The Cornucopia and Guilds cards the 2nd edition (2024) removed. */
-val CORNUCOPIA_GUILDS_FIRST_EDITION: List<CardDef> = listOf(Doctor, Masterpiece, Tournament)
+val CORNUCOPIA_GUILDS_FIRST_EDITION: List<CardDef> =
+	listOf(Doctor, FarmingVillage, FortuneTeller, Harvest, HorseTraders, Masterpiece, Taxman, Tournament)
 
 // ---- Prizes (1st edition) ----
 // Not Kingdom cards: Tournament's Prize pile, outside the Supply, one of each. Each costs $0,
