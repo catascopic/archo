@@ -347,7 +347,7 @@ object HornOfPlenty : CardDef("Horn of Plenty", 5), Treasure {
 
 	override suspend fun Play.effect() {
 		val gained = gainCard(AnyCard costing upTo(inPlay.differentlyNamedCount())) ?: return
-		if (gained.card.isVictory) trashThis()
+		if (gained.card.isVictory) trashSelf()
 	}
 }
 

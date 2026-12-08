@@ -287,7 +287,7 @@ object Chancellor : CardDef("Chancellor", 3), Action {
 /** 1st edition only. Kept because Throne Room + Feast is the classic Stop-Moving test. */
 object Feast : CardDef("Feast", 4), Action {
 	override suspend fun Play.effect() {
-		trashThis() // does nothing the second time under Throne Room: the card has already moved
+		trashSelf() // does nothing the second time under Throne Room: the card has already moved
 		gainCardCostingUpTo(5)
 	}
 }

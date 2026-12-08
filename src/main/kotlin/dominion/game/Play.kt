@@ -57,7 +57,7 @@ class Play internal constructor(
 	val canMoveThis: Boolean get() = game.isTrackable(self)
 
 	/** Trashes this card, unless it has already moved since it was played (Stop-Moving rule). */
-	suspend fun trashThis(): Boolean = trash(self)
+	suspend fun trashSelf(): Boolean = trash(self)
 
 	/** Moves this card to [to] (a Reserve to the Tavern mat), unless it has already moved since it was played. */
 	fun moveThis(to: Destination): Boolean = game.move(self, to)

@@ -109,7 +109,7 @@ object Corsair : CardDef("Corsair", 5, CardType.ATTACK, CardType.DURATION), Acti
 			val victim = player
 			attacker.untilNextTurn {
 				afterPlays(victim, about = "$victim trashes the first Silver or Gold they play in a turn", onlyIf = { isFirstSilverOrGoldThisTurn() }) {
-					trashThis()
+					trashSelf()
 				}
 			}
 		}
@@ -381,10 +381,10 @@ object TidePools : CardDef("Tide Pools", 4, CardType.DURATION), Action {
  */
 object TreasureMap : CardDef("Treasure Map", 4), Action {
 	override suspend fun Play.effect() {
-		val trashedThis = trashThis()
+		val trashedSelf = trashSelf()
 		val other = hand.find(TreasureMap) // all alike: nothing to choose
 		val trashedOther = other != null && trash(other)
-		if (trashedThis && trashedOther) repeat(4) { gain(Gold, dest = deck) }
+		if (trashedSelf && trashedOther) repeat(4) { gain(Gold, dest = deck) }
 	}
 }
 
@@ -484,7 +484,7 @@ object Embargo : CardDef("Embargo", 2), Action {
 
 	override suspend fun Play.effect() {
 		plusCoins(2)
-		if (trashThis()) {
+		if (trashSelf()) {
 			val pile = choose(game.supply.piles, "Add an Embargo token to a Supply pile") { it.name }
 			pile.extensions[tokens] += 1
 			game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, pile.extensions[tokens]))

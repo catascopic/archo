@@ -373,7 +373,7 @@ object Investment : CardDef("Investment", 4), Treasure {
 		trashFromHand()
 		when (choose(Choice.entries)) {
 			Choice.COINS -> plusCoins(1)
-			Choice.VP -> if (trashThis()) {
+			Choice.VP -> if (trashSelf()) {
 				revealHand()
 				plusVp(differentTreasuresIn(hand))
 			}

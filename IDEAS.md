@@ -228,7 +228,7 @@ handle it.
 **One route per verb.** Gaining, trashing and discarding each have one implementation, in
 `PlayerScope` (`gain`, `trash`/`trashAll`, `discard`/`discardAll`): it moves the cards, then
 raises the occurrences and opens the window. Everything else that gains, trashes or discards
-(`Play.trashThis`, `trashFromDeck`, `discardFromDeck`, Clean-up, Watchtower) calls those.
+(`Play.trashSelf`, `trashFromDeck`, `discardFromDeck`, Clean-up, Watchtower) calls those.
 `Game`'s own `gain`, `trash` and `discard` only move cards, and are marked `@BypassesTriggers`,
 a Kotlin opt-in requirement: calling one without `@OptIn` is a compile error, so card code can't
 skip the window by accident. (`internal` can't do that: cards and engine are one module.) Tests
