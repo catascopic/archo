@@ -401,7 +401,7 @@ object Collection : CardDef("Collection", 5), Treasure {
 		produceCoins()
 		plusBuys(1)
 		thisTurn {
-			whenGains(player, about = "+1 VP per Action card gained", onlyIf = { it.card.isAction }) { plusVp(1) }
+			whenGains(player, about = "+1 VP per Action card gained", condition = { it.card.isAction }) { plusVp(1) }
 		}
 	}
 }
@@ -442,7 +442,7 @@ object Hoard : CardDef("Hoard", 6), Treasure {
 	override suspend fun Play.effect() {
 		produceCoins()
 		thisTurn {
-			whenGains(player, about = "a Gold per Victory card bought", onlyIf = { it.card.isVictory }, onlyIfBought = true) { gain(Gold) }
+			whenGains(player, about = "a Gold per Victory card bought", condition = { it.card.isVictory }, onlyIfBought = true) { gain(Gold) }
 		}
 	}
 }

@@ -201,13 +201,13 @@ class AtEndOfTurn(private val doneBy: PlayerState, private val effect: suspend T
 
 /**
  * Right after the turn it was set up in, whoever's that was: [taker] takes an extra turn, if
- * [onlyIf] still holds then (see [Play.takeExtraTurn]). Every after-turn ability in today's cards
+ * [condition] still holds then (see [Play.takeExtraTurn]). Every after-turn ability in today's cards
  * is an extra turn. Once. The turn remembers this ability, which is how abilities set up for it
  * ([Lifetime.DuringTurn]) know it's theirs.
  */
 class AfterTurn(
 	internal val taker: PlayerState,
-	private val onlyIf: Game.(taker: PlayerState) -> Boolean,
+	private val condition: Game.(taker: PlayerState) -> Boolean,
 ) : Triggered {
 	override val once = true
 
@@ -217,20 +217,20 @@ class AfterTurn(
 		// before another one's extra turn, and the game ended during that turn.
 		if (occurrence !is Occurrence.TurnEnded || resolver != ability.owner || game.isOver) return null
 		return ability.response(game) {
-			if (!game.isOver && game.onlyIf(taker)) game.takeTurn(taker, extra = true, startedBy = ability)
+			if (!game.isOver && game.condition(taker)) game.takeTurn(taker, extra = true, startedBy = ability)
 		}
 	}
 }
 
 /**
- * When [gainer] gains a card that [onlyIf] picks out (and bought it, if [onlyIfBought]), [doneBy] does [effect]: the owner for
+ * When [gainer] gains a card that [condition] picks out (and bought it, if [onlyIfBought]), [doneBy] does [effect]: the owner for
  * Monkey's +1 Card, the gainer for Blockade's Curse. Whoever does it resolves it, so that's who
  * the window asks. If it [movesGainedCard] (Sailor plays it), it needs that card where it was
  * gained to. See [OngoingScope.whenGains].
  */
 class WhenGains(
 	private val gainer: PlayerState,
-	private val onlyIf: PlayerScope.(gained: Tracked) -> Boolean,
+	private val condition: PlayerScope.(gained: Tracked) -> Boolean,
 	private val doneBy: PlayerState,
 	private val movesGainedCard: Boolean,
 	private val onlyIfBought: Boolean,
@@ -241,7 +241,7 @@ class WhenGains(
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
 		if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
 		if (onlyIfBought && !occurrence.bought) return null
-		if (!PlayerScope(game, doneBy).onlyIf(occurrence.gained)) return null
+		if (!PlayerScope(game, doneBy).condition(occurrence.gained)) return null
 		val needs = if (movesGainedCard) listOf(occurrence.gained) else emptyList()
 		return ability.response(game, needs) {
 			game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
@@ -251,11 +251,11 @@ class WhenGains(
 }
 
 /**
- * When a card that [onlyIf] picks out is trashed, by anyone, [doneBy] does [effect] to it
+ * When a card that [condition] picks out is trashed, by anyone, [doneBy] does [effect] to it
  * (Possession: the possessed player's cards are set aside). See [OngoingScope.whenTrashed].
  */
 class WhenTrashed(
-	private val onlyIf: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean,
+	private val condition: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean,
 	private val doneBy: PlayerState,
 	private val movesTrashedCard: Boolean,
 	private val effect: suspend TriggerScope.(trashed: Tracked) -> Unit,
@@ -264,7 +264,7 @@ class WhenTrashed(
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
 		if (occurrence !is Occurrence.CardTrashed || resolver != doneBy) return null
-		if (!PlayerScope(game, doneBy).onlyIf(occurrence.trashed, occurrence.from)) return null
+		if (!PlayerScope(game, doneBy).condition(occurrence.trashed, occurrence.from)) return null
 		val needs = if (movesTrashedCard) listOf(occurrence.trashed) else emptyList()
 		return ability.response(game, needs) {
 			game.record(GameEvent.OngoingAbilityResolved(doneBy.id, ability.card))
@@ -274,12 +274,12 @@ class WhenTrashed(
 }
 
 /**
- * When [discarder] discards a card that [onlyIf] picks out, they do [effect] to it (Herbalist).
+ * When [discarder] discards a card that [condition] picks out, they do [effect] to it (Herbalist).
  * See [OngoingScope.whenDiscards].
  */
 class WhenDiscards(
 	private val discarder: PlayerState,
-	private val onlyIf: PlayerScope.(discarded: Tracked, from: Zone) -> Boolean,
+	private val condition: PlayerScope.(discarded: Tracked, from: Zone) -> Boolean,
 	private val movesDiscardedCard: Boolean,
 	private val effect: suspend TriggerScope.(discarded: Tracked) -> Unit,
 ) : Triggered {
@@ -287,7 +287,7 @@ class WhenDiscards(
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
 		if (occurrence !is Occurrence.CardDiscarded || occurrence.discarder != discarder || resolver != discarder) return null
-		if (!PlayerScope(game, discarder).onlyIf(occurrence.discarded, occurrence.from)) return null
+		if (!PlayerScope(game, discarder).condition(occurrence.discarded, occurrence.from)) return null
 		val needs = if (movesDiscardedCard) listOf(occurrence.discarded) else emptyList()
 		return ability.response(game, needs) {
 			game.record(GameEvent.OngoingAbilityResolved(discarder.id, ability.card))
@@ -297,13 +297,13 @@ class WhenDiscards(
 }
 
 /**
- * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] to that play: Corsair
- * makes its victim trash it, Merchant gives +$1. [onlyIf] is the trigger condition, so plays it
+ * After [playedBy] plays a card that [condition] picks out, they do [effect] to that play: Corsair
+ * makes its victim trash it, Merchant gives +$1. [condition] is the trigger condition, so plays it
  * doesn't pick out don't set the ability off at all. See [OngoingScope.afterPlays].
  */
 class AfterPlays(
 	private val playedBy: PlayerState,
-	private val onlyIf: Play.() -> Boolean,
+	private val condition: Play.() -> Boolean,
 	private val effect: suspend Play.() -> Unit,
 ) : Triggered {
 	override val once = false
@@ -311,7 +311,7 @@ class AfterPlays(
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: PlayerState, game: Game): Response? {
 		if (occurrence !is Occurrence.CardPlayed || resolver != playedBy) return null
 		val play = occurrence.play
-		if (play.player != playedBy || !play.onlyIf()) return null
+		if (play.player != playedBy || !play.condition()) return null
 		return ability.response(game) {
 			game.record(GameEvent.OngoingAbilityResolved(playedBy.id, ability.card))
 			play.effect()

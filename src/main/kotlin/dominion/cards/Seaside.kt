@@ -65,7 +65,7 @@ object Blockade : CardDef("Blockade", 4, CardType.ATTACK, CardType.DURATION), Ac
 				val copy = gained.card.def
 				whenGains(
 					victim, about = "$victim gains a Curse on gaining a $copy on their own turn",
-					onlyIf = { it.card.def == copy && game.isTurnOf(victim) }, doneBy = victim,
+					condition = { it.card.def == copy && game.isTurnOf(victim) }, doneBy = victim,
 				) { gain(Curse) }
 			}
 		}
@@ -108,7 +108,10 @@ object Corsair : CardDef("Corsair", 5, CardType.ATTACK, CardType.DURATION), Acti
 			// player, so the victim gets a name first.
 			val victim = player
 			attacker.untilNextTurn {
-				afterPlays(victim, about = "$victim trashes the first Silver or Gold they play in a turn", onlyIf = { isFirstSilverOrGoldThisTurn() }) {
+				afterPlays(
+					victim, about = "$victim trashes the first Silver or Gold they play in a turn",
+					condition = { isFirstSilverOrGoldThisTurn() }
+				) {
 					trashSelf()
 				}
 			}
@@ -301,7 +304,10 @@ object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
 		plusActions(1)
 		thisTurn {
 			// Playing it moves it, so once something else has moved it, Sailor isn't asked.
-			whenGains(player, about = "may play a gained Duration card, once", onlyIf = { it.card.isDuration }, movesGainedCard = true) { gained ->
+			whenGains(
+				player, about = "may play a gained Duration card, once",
+				condition = { it.card.isDuration }, movesGainedCard = true
+			) { gained ->
 				if (mayDo(Purpose.PLAY, gained.card)) {
 					endThisAbility() // first, so whatever the Duration does can't trigger it again
 					playNow(gained)

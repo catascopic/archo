@@ -35,7 +35,7 @@ class NothingPointsBackTest : CardTest(players = 2, kingdom = listOf(Outpost)) {
 	/** Keeps hold of its own play (`this@effect`) in an ability that lasts the turn. */
 	private object Clingy : CardDef("Clingy", 3), Action {
 		override suspend fun Play.effect() {
-			thisTurn { afterPlays(player, about = "+\$1 per Silver", onlyIf = { card.def == Silver }) { this@effect.plusCoins(1) } }
+			thisTurn { afterPlays(player, about = "+\$1 per Silver", condition = { card.def == Silver }) { this@effect.plusCoins(1) } }
 		}
 	}
 }

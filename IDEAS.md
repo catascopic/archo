@@ -544,7 +544,7 @@ possessed player's trashed cards set aside until the end of the turn. The card s
 - `whenTrashed` sets their cards aside, an ordinary when-trash ability (so it's ordered with
   Fortress, as the rules say), and `atEndOfTurn` (`Occurrence.TurnEnding`, after Clean-up's
   draw) puts them into their discard pile.
-"Not a 2nd extra turn in a row" is the extra turn's `onlyIf`, like Outpost's limit. The two
+"Not a 2nd extra turn in a row" is the extra turn's `condition`, like Outpost's limit. The two
 abilities share the set-aside zone by capturing it, a plain value like a player.
 
 The gain rule is *when-would-gain*: the card is never gained, rather than gained and then given

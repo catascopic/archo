@@ -91,9 +91,9 @@ class Play internal constructor(
 
 	/**
 	 * [taker] takes an extra turn after this one: extra turns always come between turns. Each
-	 * card says when it doesn't happen, as [onlyIf], checked then rather than now: Outpost and
+	 * card says when it doesn't happen, as [condition], checked then rather than now: Outpost and
 	 * the other 2023 extra-turn cards give at most a second turn in a row, Possession at most one
-	 * extra turn in a row, and Seize the Day has no limit at all. [onlyIf]
+	 * extra turn in a row, and Seize the Day has no limit at all. [condition]
 	 * is handed the taker, so it needn't use this play's `player`: it's kept until then, and a
 	 * lambda keeps whatever it uses (see [Ability]).
 	 *
@@ -103,8 +103,8 @@ class Play internal constructor(
 	 *
 	 * Returns a handle to the turn, to set up abilities for it with [during] (Possession).
 	 */
-	fun takeExtraTurn(taker: PlayerState, onlyIf: Game.(taker: PlayerState) -> Boolean = { true }): ExtraTurn =
-		ExtraTurn(setUpAbility(Lifetime.Unlimited, AfterTurn(taker, onlyIf)), taker)
+	fun takeExtraTurn(taker: PlayerState, condition: Game.(taker: PlayerState) -> Boolean = { true }): ExtraTurn =
+		ExtraTurn(setUpAbility(Lifetime.Unlimited, AfterTurn(taker, condition)), taker)
 
 	/**
 	 * At the end of your Buy phase this turn, [effect] happens, as a play of this card again
@@ -286,15 +286,15 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	// ---- Abilities that trigger (see [Triggered]) ----
 
 	/**
-	 * Whenever [gainer] gains a card that [onlyIf] picks out, [doneBy] does [effect]: by default
+	 * Whenever [gainer] gains a card that [condition] picks out, [doneBy] does [effect]: by default
 	 * you (Monkey's +1 Card), or someone else (Blockade: the gainer gains a Curse). Whoever does
 	 * it resolves it, which decides its timing among other abilities. Inside [effect], `this` is
 	 * [doneBy], who can also end the ability ([TriggerScope.endThisAbility]: "once this turn"),
 	 * and its parameter is the gained card. "You may" is a question inside [effect]. Inside
-	 * [onlyIf], `this` is [doneBy]'s scope too, so `game` and `isDuration` come from it rather
+	 * [condition], `this` is [doneBy]'s scope too, so `game` and `isDuration` come from it rather
 	 * than from this block, which the ability would otherwise keep (see [Ability]).
 	 *
-	 * [onlyIf] says what sets it off, checked as the card is gained: once set off, it resolves
+	 * [condition] says what sets it off, checked as the card is gained: once set off, it resolves
 	 * even if that stops being true. Set [movesGainedCard] if [effect] moves the gained card
 	 * (Sailor plays it): then once something else has moved it first, there's nothing left to
 	 * do, and the player isn't asked. Set [onlyIfBought] for "if you bought it" (Hoard): only the
@@ -303,30 +303,30 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	fun whenGains(
 		gainer: PlayerState,
 		about: String,
-		onlyIf: PlayerScope.(gained: Tracked) -> Boolean = { true },
+		condition: PlayerScope.(gained: Tracked) -> Boolean = { true },
 		doneBy: PlayerState = player,
 		movesGainedCard: Boolean = false,
 		onlyIfBought: Boolean = false,
 		effect: suspend TriggerScope.(gained: Tracked) -> Unit,
-	) = setUp(WhenGains(gainer, onlyIf, doneBy, movesGainedCard, onlyIfBought, effect), about)
+	) = setUp(WhenGains(gainer, condition, doneBy, movesGainedCard, onlyIfBought, effect), about)
 
 	/**
-	 * Whenever [discarder] discards a card that [onlyIf] picks out, given the card and the zone it
+	 * Whenever [discarder] discards a card that [condition] picks out, given the card and the zone it
 	 * was discarded from, they do [effect] to it (Herbalist: a Treasure discarded from play may
-	 * go onto the deck). Like [whenGains]: [onlyIf] and [effect] get the discarder's scope as
+	 * go onto the deck). Like [whenGains]: [condition] and [effect] get the discarder's scope as
 	 * `this`, so they needn't use anything from the block around them, and [movesDiscardedCard]
 	 * means once something else has moved the card, there's nothing to do.
 	 */
 	fun whenDiscards(
 		discarder: PlayerState,
 		about: String,
-		onlyIf: PlayerScope.(discarded: Tracked, from: Zone) -> Boolean = { _, _ -> true },
+		condition: PlayerScope.(discarded: Tracked, from: Zone) -> Boolean = { _, _ -> true },
 		movesDiscardedCard: Boolean = false,
 		effect: suspend TriggerScope.(discarded: Tracked) -> Unit,
-	) = setUp(WhenDiscards(discarder, onlyIf, movesDiscardedCard, effect), about)
+	) = setUp(WhenDiscards(discarder, condition, movesDiscardedCard, effect), about)
 
 	/**
-	 * Whenever a card that [onlyIf] picks out is trashed, by anyone, [doneBy] does [effect] to it
+	 * Whenever a card that [condition] picks out is trashed, by anyone, [doneBy] does [effect] to it
 	 * (Possession: the possessed player's cards are set aside). Given the card and the zone it was
 	 * trashed from, whose `owner` says whose card it was. Like [whenDiscards]: `this` in both
 	 * lambdas is [doneBy]'s scope, and [movesTrashedCard] means that once something else has moved
@@ -335,11 +335,11 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 	 */
 	fun whenTrashed(
 		about: String,
-		onlyIf: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean,
+		condition: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean,
 		doneBy: PlayerState = player,
 		movesTrashedCard: Boolean = false,
 		effect: suspend TriggerScope.(trashed: Tracked) -> Unit,
-	) = setUp(WhenTrashed(onlyIf, doneBy, movesTrashedCard, effect), about)
+	) = setUp(WhenTrashed(condition, doneBy, movesTrashedCard, effect), about)
 
 	/**
 	 * At the end of the turn, after Clean-up has drawn the new hand, [doneBy] does [effect]
@@ -349,13 +349,13 @@ class OngoingScope internal constructor(private val play: Play, val lifetime: Li
 		setUp(AtEndOfTurn(doneBy, effect), about)
 
 	/**
-	 * After [playedBy] plays a card that [onlyIf] picks out, they do [effect] (Corsair: trash it;
+	 * After [playedBy] plays a card that [condition] picks out, they do [effect] (Corsair: trash it;
 	 * Merchant: +$1). Inside both, `this` is that play: the Silver's, not the card that set this
 	 * up. For an Attack, set this up inside [Play.attack], so players it doesn't affect (Moat,
 	 * Lighthouse) get none.
 	 */
-	fun afterPlays(playedBy: PlayerState, about: String, onlyIf: Play.() -> Boolean, effect: suspend Play.() -> Unit) =
-		setUp(AfterPlays(playedBy, onlyIf, effect), about)
+	fun afterPlays(playedBy: PlayerState, about: String, condition: Play.() -> Boolean, effect: suspend Play.() -> Unit) =
+		setUp(AfterPlays(playedBy, condition, effect), about)
 }
 
 /**

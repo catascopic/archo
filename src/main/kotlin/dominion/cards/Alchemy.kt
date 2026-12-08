@@ -53,7 +53,7 @@ object Herbalist : CardDef("Herbalist", 2), Action {
 		plusBuys(1)
 		plusCoins(1)
 		thisTurn {
-			whenDiscards(player, about = "may put a Treasure discarded from play onto the deck, once", onlyIf = {
+			whenDiscards(player, about = "may put a Treasure discarded from play onto the deck, once", condition = {
 				treasure, from -> from == inPlay && treasure.card.isTreasure
 			}, movesDiscardedCard = true) { treasure ->
 				if (mayPutOnDeck(treasure)) endThisAbility()
@@ -162,7 +162,7 @@ object Possession : CardDef("Possession", 6, potion = true), Action {
 			controlPlayer(possessed)
 			whenTrashed(
 				about = "$possessed's trashed cards are set aside",
-				onlyIf = { _, from -> from.owner == possessed.id }, doneBy = possessed, movesTrashedCard = true,
+				condition = { _, from -> from.owner == possessed.id }, doneBy = possessed, movesTrashedCard = true,
 			) { trashed ->
 				setAside(trashed, setAsideCards)
 			}

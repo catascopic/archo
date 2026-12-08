@@ -143,7 +143,10 @@ object Merchant : CardDef("Merchant", 3), Action {
 		// to Merchant's own play (`this@effect`) would also work, but the ability is kept until
 		// the turn ends, and it would keep that play, and through it the game, along with it.
 		thisTurn {
-			afterPlays(player, about = "+\$1 for the first Silver played", onlyIf = { card.def == Silver && timesPlayed(Silver) == 1 }) {
+			afterPlays(
+				player, about = "+\$1 for the first Silver played",
+				condition = { card.def == Silver && timesPlayed(Silver) == 1 }
+			) {
 				plusCoins(1)
 			}
 		}
