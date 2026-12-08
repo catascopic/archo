@@ -112,6 +112,8 @@ private class Options(
 	val colors: NameColors,
 	/** The folder every game's log file is written to. */
 	val logDir: Path,
+	/** What the human player is called in the scores. */
+	val name: String,
 )
 
 /**
@@ -155,6 +157,9 @@ private class DominionCommand : CliktCommand() {
 	private val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
 		.path(canBeFile = false)
 
+	private val name by option("-n", "--name", help = "Your name in the scores (default: You). Games with bots only.")
+		.default("You")
+
 	override fun run() {
 		val options = try {
 			options()
@@ -167,6 +172,7 @@ private class DominionCommand : CliktCommand() {
 
 	private fun options(): Options {
 		if (withColonies && withoutColonies) throw UsageError("--colonies and --no-colonies can't both be given.")
+		if (name.isBlank()) throw UsageError("--name can't be empty.")
 		val cards = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
 		val bots = botWords.map(BotKind::named)
 		// Without --expansions, random cards come from the expansions in print (the default: all of them).
@@ -179,6 +185,7 @@ private class DominionCommand : CliktCommand() {
 			colonies = colonies, symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
 			// System.getProperty reads a Java system property; "user.home" is the user's home folder.
 			logDir = logDir ?: Path.of(System.getProperty("user.home"), "dominion-logs"),
+			name = name.trim(),
 		)
 	}
 }
@@ -206,16 +213,16 @@ private suspend fun play(options: Options) {
 		val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.BALANCED else alice }
 		watchBots(seed, setup, random, alice, bob, options.symbols, options.colors, options.logDir)
 	} else {
-		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols, options.colors, options.logDir)
+		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols, options.colors, options.logDir, options.name)
 	}
 }
 
-private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind, symbols: Symbols, colors: NameColors, logDir: Path) {
+private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind, symbols: Symbols, colors: NameColors, logDir: Path, name: String) {
 	val title = "Dominion: you against the ${bot.title} (seed $seed)"
 	// Every game is logged, as the person playing it saw it (seat 0: "You play Smithy").
 	val log = GameLog.start(logDir, seed, listOf(title, setup.describe(NameColors.OFF)), viewerSeat = 0)
 	val console = ConsoleDecider(symbols = symbols, colors = colors)
-	val game = setup.game(listOf(Seat("You", LoggingDecider(console, log)), Seat("Bot", LoggingDecider(bot.make(), log))), random)
+	val game = setup.game(listOf(Seat(name, LoggingDecider(console, log)), Seat("Bot", LoggingDecider(bot.make(), log))), random)
 	val you = game.players.first()
 
 	println(title)

@@ -28,7 +28,8 @@ internal fun resultLines(game: Game, colors: NameColors = NameColors.OFF, viewer
 	for (player in game.players) {
 		val cards = game.cardsOf(player)
 		add("")
-		add("${player.name}'s deck (${cards.size} cards):")
+		val owner = if (player == viewer) "Your" else "${player.name}'s"
+		add("$owner deck (${cards.size} cards):")
 		add("  ${grouped(game, cards, colors)}")
 	}
 }
