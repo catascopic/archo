@@ -2,8 +2,8 @@ package dominion
 
 import dominion.bots.BigMoneyBot
 import dominion.bots.HeuristicBot
-import dominion.card.CardDef
-import dominion.card.GameRule
+import dominion.game.CardDef
+import dominion.game.GameRule
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.EXPANSIONS

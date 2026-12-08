@@ -1,7 +1,7 @@
 package dominion.cards
 
-import dominion.card.CardDef
 import dominion.cli.EventFormatter
+import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Turn
 import dominion.game.defs

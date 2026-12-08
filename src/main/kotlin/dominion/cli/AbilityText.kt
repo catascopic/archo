@@ -1,7 +1,7 @@
 package dominion.cli
 
-import dominion.card.CardDef
-import dominion.card.GameRule
+import dominion.game.CardDef
+import dominion.game.GameRule
 import dominion.game.Ability
 import dominion.game.AfterPlays
 import dominion.game.AfterTurn
@@ -20,7 +20,7 @@ import dominion.game.Lifetime
 import dominion.game.Modifier
 import dominion.game.PlayAtStartOfTurn
 import dominion.game.PlayerControl
-import dominion.game.PlayerState
+import dominion.game.Player
 import dominion.game.WhenDiscards
 import dominion.game.WhenGains
 import dominion.game.WhenTrashed
@@ -31,7 +31,7 @@ import dominion.game.pluralOf
  * turn's cards keep (War Chest's names), then the abilities set up, oldest first. Everyone's,
  * since another player's can matter to you (Lighthouse, Corsair).
  */
-internal fun inEffect(game: Game, viewer: PlayerState): List<String> =
+internal fun inEffect(game: Game, viewer: Player): List<String> =
 	game.rulesFrom.mapNotNull { (rule, card) -> describe(rule, card) } +
 		game.currentTurn?.extensions?.shown().orEmpty().map { "This turn: ${it.capitalized()}" } +
 		game.abilities.toList().map { describe(it, viewer) }
@@ -59,7 +59,7 @@ internal fun describe(rule: GameRule, card: CardDef): String? {
  * lambda. The rest comes from the ability: when it works from its lifetime and kind, and what it
  * does from its behavior where that's data (a cost reduction, a ban), or else the card's name.
  */
-internal fun describe(ability: Ability, viewer: PlayerState): String {
+internal fun describe(ability: Ability, viewer: Player): String {
 	val owner = ability.owner
 	val card = if (owner == viewer) "${ability.card.def}" else "$owner's ${ability.card.def}"
 	val what = ability.about ?: whatItDoes(ability, viewer)
@@ -80,7 +80,7 @@ internal fun describe(ability: Ability, viewer: PlayerState): String {
  * kinds are listed one by one. Kotlin follows a sealed interface down into sealed interfaces
  * inside it to check that every case is covered.
  */
-private fun whenItWorks(ability: Ability, viewer: PlayerState): String {
+private fun whenItWorks(ability: Ability, viewer: Player): String {
 	val whose = whose(ability.owner, viewer)
 	val lifetime = ability.lifetime
 	return when (ability.does) {
@@ -102,7 +102,7 @@ private fun whenItWorks(ability: Ability, viewer: PlayerState): String {
 }
 
 /** What it does, where its behavior can say; null where that's code, which only [Ability.about] can word. */
-private fun whatItDoes(ability: Ability, viewer: PlayerState): String? {
+private fun whatItDoes(ability: Ability, viewer: Player): String? {
 	val owner = ability.owner
 	return when (val does = ability.does) {
 		AttackProtection -> "Attacks don't affect ${who(owner, viewer)}"
@@ -118,13 +118,13 @@ private fun whatItDoes(ability: Ability, viewer: PlayerState): String? {
 }
 
 /** "you", or the player's name. */
-private fun who(player: PlayerState, viewer: PlayerState) = if (player == viewer) "you" else "$player"
+private fun who(player: Player, viewer: Player) = if (player == viewer) "you" else "$player"
 
 /** "your", or "Bob's". */
-private fun whose(player: PlayerState, viewer: PlayerState) = if (player == viewer) "your" else "$player's"
+private fun whose(player: Player, viewer: Player) = if (player == viewer) "your" else "$player's"
 
 /** "you take", or "Bob takes". */
-private fun says(player: PlayerState, viewer: PlayerState, verb: String) =
+private fun says(player: Player, viewer: Player, verb: String) =
 	if (player == viewer) "you $verb" else "$player ${verb}s"
 
 /** `replaceFirstChar` changes only the first character, here to a capital: "you can't" to "You can't". */

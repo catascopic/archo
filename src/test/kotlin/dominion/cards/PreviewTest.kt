@@ -1,17 +1,17 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.Treasure
 import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
+import dominion.game.CardDef
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.PlayerScope
 import dominion.game.Zone
 import dominion.game.Seat
 import dominion.game.CardTest
+import dominion.game.CardType
+import dominion.game.Treasure
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script

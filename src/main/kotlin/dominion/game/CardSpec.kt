@@ -1,8 +1,5 @@
 package dominion.game
 
-import dominion.card.CardDef
-import dominion.card.CardType
-
 /**
  * Which cards a choice allows, as data rather than a lambda: it both tests a card ([matches]) and
  * says in words what it allows ([noun]), so a prompt made from it can't disagree with its filter.
@@ -22,7 +19,7 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	internal constructor(head: Head) : this(head, emptyList())
 
 	/** Whether [card], in the game, is allowed: its types as the game says they are now. */
-	fun matches(game: Game, card: CardInstance): Boolean =
+	fun matches(game: Game, card: Card): Boolean =
 		head.matches(game, card.def, card) && qualifiers.all { it.matches(game, card.def) }
 
 	/** Whether [card], not yet in the game (a Supply pile's card), is allowed. */
@@ -68,17 +65,17 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	override fun toString() = noun()
 
 	internal sealed interface Head {
-		fun matches(game: Game, card: CardDef, instance: CardInstance?): Boolean
+		fun matches(game: Game, card: CardDef, instance: Card?): Boolean
 		fun noun(plural: Boolean): String
 	}
 
 	internal data object Anything : Head {
-		override fun matches(game: Game, card: CardDef, instance: CardInstance?) = true
+		override fun matches(game: Game, card: CardDef, instance: Card?) = true
 		override fun noun(plural: Boolean) = if (plural) "cards" else "card"
 	}
 
 	internal data class OfType(val type: CardType) : Head {
-		override fun matches(game: Game, card: CardDef, instance: CardInstance?) =
+		override fun matches(game: Game, card: CardDef, instance: Card?) =
 			if (instance != null) game.isType(instance, type) else game.isType(card, type)
 
 		/** The rules say "a Treasure" and "a Curse", but "an Action card" and "a Victory card". */
@@ -93,7 +90,7 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	 * ends it: "Action or Treasure", "Action or Victory card", in the plural "Action or Treasure cards".
 	 */
 	internal data class OfAnyType(val types: List<CardType>) : Head {
-		override fun matches(game: Game, card: CardDef, instance: CardInstance?) =
+		override fun matches(game: Game, card: CardDef, instance: Card?) =
 			types.any { OfType(it).matches(game, card, instance) }
 
 		override fun noun(plural: Boolean): String {
@@ -104,7 +101,7 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	}
 
 	internal data class Named(val card: CardDef) : Head {
-		override fun matches(game: Game, card: CardDef, instance: CardInstance?) = card == this.card
+		override fun matches(game: Game, card: CardDef, instance: Card?) = card == this.card
 		override fun noun(plural: Boolean) = if (plural) pluralOf(card.name) else card.name
 	}
 
@@ -141,7 +138,7 @@ fun lessThan(limit: Int, potions: Int = 0) = Cost(CostRelation.LESS, limit, poti
 val AnyCard = CardSpec(CardSpec.Anything)
 
 // Named for what they match. They can't be `Treasure` or `Action`, which are the interfaces a
-// card's code implements (dominion.card.Treasure); the words shown are the rules' own.
+// card's code implements (dominion.game.Treasure); the words shown are the rules' own.
 val TreasureCard = ofType(CardType.TREASURE)
 val ActionCard = ofType(CardType.ACTION)
 val VictoryCard = ofType(CardType.VICTORY)

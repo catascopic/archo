@@ -10,7 +10,7 @@ import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.Phase
 import dominion.game.PlayerScope
-import dominion.game.PlayerState
+import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.chosen
 import dominion.game.put
@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
  */
 class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, Village)) {
 
-	private fun PlayerState.takesCoffers(count: Int) = PlayerScope(game, this).plusCoffers(count)
+	private fun Player.takesCoffers(count: Int) = PlayerScope(game, this).plusCoffers(count)
 
 	// ---- Spending ----
 
@@ -52,7 +52,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	@Test
 	fun `in the Buy phase, spending Coffers makes dearer cards affordable, and the prompt gives the new total`() {
 		alice.takesCoffers(3)
-		turn.state.coins = 3
+		turn.record.coins = 3
 		alice.script.spendCoffers(3)
 		alice.script.pick(Gold)
 		runBlocking { turn.buyPhase() }
@@ -229,7 +229,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	@Test
 	fun `the bot spends just the Coffers it needs to buy a card it wants more`() = runBlocking {
 		alice.takesCoffers(3)
-		turn.state.coins = 6
+		turn.record.coins = 6
 		val affordable = game.supply.topCards.filter { game.costOf(it.def) <= 6 }
 		val answer = HeuristicBot().chooseCards(game, alice, CardChoice("Buy a card", Purpose.BUY, affordable, 0, 1))
 		assertEquals(Answer.SpendCoffers(2), answer, "for a Province")
@@ -238,7 +238,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	@Test
 	fun `the bot keeps its Coffers when it can already buy what it wants most`() = runBlocking {
 		alice.takesCoffers(3)
-		turn.state.coins = 8
+		turn.record.coins = 8
 		val affordable = game.supply.topCards.filter { game.costOf(it.def) <= 8 }
 		val answer = HeuristicBot().chooseCards(game, alice, CardChoice("Buy a card", Purpose.BUY, affordable, 0, 1))
 		assertEquals(Province, answer.chosen().single().def)
@@ -247,7 +247,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	@Test
 	fun `the bot spends all its Coffers once the game will end after this turn`() = runBlocking {
 		alice.takesCoffers(3)
-		turn.state.coins = 2
+		turn.record.coins = 2
 		val provinces = game.supply.pileNamed(Province.name)!!
 		while (!provinces.isEmpty()) game.trash(provinces.top!!)
 		val affordable = game.supply.topCards.filter { game.costOf(it.def) <= 2 }
@@ -286,7 +286,7 @@ class FootpadTest : CardTest(players = 3, kingdom = listOf(Footpad)) {
 
 	@Test
 	fun `gaining a card in an Action phase draws a card, on anyone's turn`() {
-		turn.state.phase = Phase.ACTION
+		turn.record.phase = Phase.ACTION
 		game.put(alice.deck, Copper)
 		game.put(bob.deck, Copper)
 		runBlocking {
@@ -307,7 +307,7 @@ class FootpadTest : CardTest(players = 3, kingdom = listOf(Footpad)) {
 
 	@Test
 	fun `gaining a card in the Buy phase draws nothing`() {
-		turn.state.phase = Phase.BUY
+		turn.record.phase = Phase.BUY
 		game.put(alice.deck, Copper)
 		runBlocking { alice.gains(Silver) }
 		assertTrue(alice.hand.isEmpty())

@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.card.CardDef
+import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.GameEvent
 import dominion.game.MoveReason

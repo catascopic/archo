@@ -1,8 +1,6 @@
 package dominion.game
 
 import dominion.bots.HeuristicBot
-import dominion.card.Action
-import dominion.card.CardDef
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.Outpost
 import dominion.cards.Silver
@@ -46,7 +44,7 @@ class NothingPointsBackTest : CardTest(players = 2, kingdom = listOf(Outpost)) {
  */
 class NothingPointsBackInBotGamesTest {
 	private class Checking(private val bot: Decider) : Decider by bot {
-		override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
+		override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 			if (choice.purpose == Purpose.BUY) assertNothingPointsBack(game)
 			return bot.chooseCards(game, player, choice)
 		}

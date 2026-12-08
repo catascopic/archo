@@ -1,7 +1,5 @@
 package dominion.game
 
-import dominion.card.Trigger
-
 /**
  * Something that happened that players may (or must) respond to: an Attack being played, a card
  * having been played, bought, gained, trashed or discarded, a turn starting or ending.
@@ -11,17 +9,17 @@ import dominion.card.Trigger
  */
 sealed interface Occurrence {
 	/** The player whose responses come first. */
-	val firstPlayer: PlayerState
+	val firstPlayer: Player
 
 	/**
 	 * Cards the occurrence is about, asked for responses wherever they are, in addition to every
 	 * player's hand and play area: the gained card, for "when you gain this" (Border Village).
 	 */
-	val subjects: List<CardInstance> get() = emptyList()
+	val subjects: List<Card> get() = emptyList()
 
 	/** [attack] was just played and hasn't done anything yet. Other players may react (Moat). */
 	class AttackPlayed(val attack: Play) : Occurrence {
-		override val firstPlayer: PlayerState get() = attack.player
+		override val firstPlayer: Player get() = attack.player
 	}
 
 	/**
@@ -29,7 +27,7 @@ sealed interface Occurrence {
 	 * play of a card, so Throne Room's two plays are two of these.
 	 */
 	class CardPlayed(val play: Play) : Occurrence {
-		override val firstPlayer: PlayerState get() = play.player
+		override val firstPlayer: Player get() = play.player
 	}
 
 	/**
@@ -41,9 +39,9 @@ sealed interface Occurrence {
 	 * [cost] is what it cost when bought, which is what "when you buy a card costing up to $4"
 	 * asks, even if its cost changes before the ability resolves.
 	 */
-	class CardBought(val buyer: PlayerState, val bought: CardInstance, val pile: SupplyPile, val cost: Int) : Occurrence {
-		override val firstPlayer: PlayerState get() = buyer
-		override val subjects: List<CardInstance> get() = listOf(bought)
+	class CardBought(val buyer: Player, val bought: Card, val pile: SupplyPile, val cost: Int) : Occurrence {
+		override val firstPlayer: Player get() = buyer
+		override val subjects: List<Card> get() = listOf(bought)
 	}
 
 	/**
@@ -55,14 +53,14 @@ sealed interface Occurrence {
 	 * (Talisman) wasn't. [overpaid]: what the buyer paid beyond its cost, for its overpay ability.
 	 */
 	class CardGained(
-		val gainer: PlayerState,
+		val gainer: Player,
 		val gained: Tracked,
 		val from: Zone,
 		val bought: Boolean = false,
 		val overpaid: Overpayment = Overpayment.NONE,
 	) : Occurrence {
-		override val firstPlayer: PlayerState get() = gainer
-		override val subjects: List<CardInstance> get() = listOf(gained.card)
+		override val firstPlayer: Player get() = gainer
+		override val subjects: List<Card> get() = listOf(gained.card)
 	}
 
 	/**
@@ -74,9 +72,9 @@ sealed interface Occurrence {
 	 * Several cards trashed by one effect (Chapel) are trashed at once, and their abilities
 	 * resolve together afterwards, in one window: one of these per card.
 	 */
-	class CardTrashed(val trasher: PlayerState, val trashed: Tracked, val from: Zone) : Occurrence {
-		override val firstPlayer: PlayerState get() = trasher
-		override val subjects: List<CardInstance> get() = listOf(trashed.card)
+	class CardTrashed(val trasher: Player, val trashed: Tracked, val from: Zone) : Occurrence {
+		override val firstPlayer: Player get() = trasher
+		override val subjects: List<Card> get() = listOf(trashed.card)
 	}
 
 	/**
@@ -87,19 +85,19 @@ sealed interface Occurrence {
 	 * Several cards discarded by one effect (Militia, Cellar, the hand in Clean-up) are discarded
 	 * at once, and their abilities resolve together afterwards, as for [CardTrashed].
 	 */
-	class CardDiscarded(val discarder: PlayerState, val discarded: Tracked, val from: Zone) : Occurrence {
-		override val firstPlayer: PlayerState get() = discarder
-		override val subjects: List<CardInstance> get() = listOf(discarded.card)
+	class CardDiscarded(val discarder: Player, val discarded: Tracked, val from: Zone) : Occurrence {
+		override val firstPlayer: Player get() = discarder
+		override val subjects: List<Card> get() = listOf(discarded.card)
 	}
 
 	/** [player]'s Buy phase is ending: what was set up for then happens now (Treasury). */
-	class BuyPhaseEnded(val player: PlayerState) : Occurrence {
-		override val firstPlayer: PlayerState get() = player
+	class BuyPhaseEnded(val player: Player) : Occurrence {
+		override val firstPlayer: Player get() = player
 	}
 
 	/** [player]'s Clean-up is starting, before anything is discarded: what was set up for then happens now (Alchemist). */
-	class CleanUpStarting(val player: PlayerState) : Occurrence {
-		override val firstPlayer: PlayerState get() = player
+	class CleanUpStarting(val player: Player) : Occurrence {
+		override val firstPlayer: Player get() = player
 	}
 
 	/**
@@ -107,21 +105,21 @@ sealed interface Occurrence {
 	 * ended yet. What was set up for the end of the turn happens now (Possession's set-aside
 	 * cards). Not [TurnEnded], which comes after, between turns.
 	 */
-	class TurnEnding(val player: PlayerState) : Occurrence {
-		override val firstPlayer: PlayerState get() = player
+	class TurnEnding(val player: Player) : Occurrence {
+		override val firstPlayer: Player get() = player
 	}
 
 	/** [player]'s turn is starting: what Durations set up for it happens now. */
-	class TurnStarting(val player: PlayerState) : Occurrence {
-		override val firstPlayer: PlayerState get() = player
+	class TurnStarting(val player: Player) : Occurrence {
+		override val firstPlayer: Player get() = player
 	}
 
 	/**
 	 * [player]'s turn just ended, and the next hasn't started: what was set up for between turns
 	 * happens now (Outpost's extra turn). [player] counts as the current player.
 	 */
-	class TurnEnded(val player: PlayerState) : Occurrence {
-		override val firstPlayer: PlayerState get() = player
+	class TurnEnded(val player: Player) : Occurrence {
+		override val firstPlayer: Player get() = player
 	}
 }
 
@@ -132,7 +130,7 @@ sealed interface Occurrence {
  * be given, and [label] says what it is, if its `toString()` doesn't (Footpad's rule).
  */
 class Response(
-	val source: CardInstance?,
+	val source: Card?,
 	/**
 	 * Must resolve before the window closes ("when you gain this, gain a card": Border Village).
 	 * Optional responses ("you may reveal": Moat) can be declined.
@@ -281,7 +279,7 @@ private data class Offer(val occurrence: Occurrence, val response: Response) {
 }
 
 /** What [player] could respond with right now, to any of [occurrences], leaving out once-only abilities [used] already. */
-private fun Game.offersNow(player: PlayerState, occurrences: List<Occurrence>, used: Set<Pair<Occurrence, Any>>): List<Offer> {
+private fun Game.offersNow(player: Player, occurrences: List<Occurrence>, used: Set<Pair<Occurrence, Any>>): List<Offer> {
 	val scope = PlayerScope(this, player)
 	return occurrences
 		.flatMap { occurrence -> scope.responsesTo(occurrence).map { Offer(occurrence, it) } }
@@ -295,7 +293,7 @@ private fun Game.offersNow(player: PlayerState, occurrences: List<Occurrence>, u
  * is for cards; they just override the method for the kinds they care about.
  */
 private fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> {
-	val candidates = LinkedHashSet<CardInstance>().apply {
+	val candidates = LinkedHashSet<Card>().apply {
 		addAll(hand)
 		addAll(inPlay)
 		addAll(occurrence.subjects)
@@ -378,7 +376,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 }
 
 /** "You", or the other player's name, to start a prompt. */
-private fun PlayerScope.who(other: PlayerState): String = if (other == player) "You" else other.name
+private fun PlayerScope.who(other: Player): String = if (other == player) "You" else other.name
 
 /** The cards a batch of trash or discard occurrences is about, for a prompt: "Copper, Estate". */
 private fun names(occurrences: List<Occurrence>): String = occurrences.joinToString { occurrence ->

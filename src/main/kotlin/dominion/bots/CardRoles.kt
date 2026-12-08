@@ -1,7 +1,7 @@
 package dominion.bots
 
-import dominion.card.Action
-import dominion.card.CardDef
+import dominion.game.Action
+import dominion.game.CardDef
 import dominion.cards.Alchemist
 import dominion.cards.Apothecary
 import dominion.cards.Apprentice

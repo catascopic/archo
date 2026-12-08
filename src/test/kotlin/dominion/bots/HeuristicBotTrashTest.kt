@@ -1,7 +1,7 @@
 package dominion.bots
 
-import dominion.card.CardDef
-import dominion.card.Treasure
+import dominion.game.CardDef
+import dominion.game.Treasure
 import dominion.cards.Astrolabe
 import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.Copper

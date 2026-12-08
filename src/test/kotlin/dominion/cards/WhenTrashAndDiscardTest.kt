@@ -1,9 +1,8 @@
 package dominion.cards
 
-import dominion.card.Action
-import dominion.card.CardDef
-import dominion.card.Trigger
-import dominion.game.CardInstance
+import dominion.game.Action
+import dominion.game.Card
+import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.GameEvent
 import dominion.game.MoveReason
@@ -11,6 +10,7 @@ import dominion.game.Occurrence
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Response
+import dominion.game.Trigger
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
@@ -158,7 +158,7 @@ private object Fort : CardDef("Fort", 4), Action, Trigger {
 		plusActions(2)
 	}
 
-	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: CardInstance): Response? {
+	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: Card): Response? {
 		if (occurrence.trashed.card != card || occurrence.trasher != player) return null
 		return Response(card, mandatory = true) { game.move(occurrence.trashed, hand) }
 	}
@@ -175,7 +175,7 @@ private object Marketplace : CardDef("Marketplace", 3), Action, Trigger {
 		plusBuys(1)
 	}
 
-	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: CardInstance): Response? {
+	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: Card): Response? {
 		if (card !in hand || occurrence.from.owner != player.id) return null
 		return Response(card, oncePerOccurrence = false) { if (discard(card)) gain(Gold) }
 	}
@@ -185,7 +185,7 @@ private object Marketplace : CardDef("Marketplace", 3), Action, Trigger {
 private object Pigeon : CardDef("Pigeon", 2), Action, Trigger {
 	override suspend fun Play.effect() = plusActions(1)
 
-	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: CardInstance): Response? {
+	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: Card): Response? {
 		if (occurrence.discarded.card != card || occurrence.discarder != player || occurrence.from !== inPlay) return null
 		return Response(card) { putOnDeck(occurrence.discarded) }
 	}

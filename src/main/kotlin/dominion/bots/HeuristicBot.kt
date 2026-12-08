@@ -1,9 +1,9 @@
 package dominion.bots
 
-import dominion.card.AttackReaction
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.GainReaction
+import dominion.game.AttackReaction
+import dominion.game.CardDef
+import dominion.game.CardType
+import dominion.game.GainReaction
 import dominion.cards.Apprentice
 import dominion.cards.BagOfGold
 import dominion.cards.Bank
@@ -47,7 +47,7 @@ import dominion.game.ActionCard
 import dominion.game.Answer
 import dominion.game.Bonus
 import dominion.game.CardChoice
-import dominion.game.CardInstance
+import dominion.game.Card
 import dominion.game.Decider
 import dominion.game.Game
 import dominion.game.NameChoice
@@ -56,7 +56,7 @@ import dominion.game.GameEvent
 import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.Overpayment
-import dominion.game.PlayerState
+import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.SupplyPile
 import dominion.game.YesNoChoice
@@ -75,12 +75,12 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	// The Decider's methods. Each answers its question, except that before buying, the bot may
 	// spend Coffers first ([coffersForBuy]); the rules of thumb are in the functions they call.
 
-	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
+	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		if (choice.purpose == Purpose.BUY) coffersForBuy(game, player, choice)?.let { return Answer.SpendCoffers(it) }
 		return Answer.Chosen(pickCards(game, player, choice))
 	}
 
-	override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Answer<Int> =
+	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> =
 		Answer.Chosen(pickOption(game, player, choice))
 
 	/**
@@ -88,20 +88,20 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * it's worth drawing next, is trashed only if it's junk, and is played or set aside always
 	 * (Sailor, Vassal, Library: an Action it can't play now).
 	 */
-	override suspend fun confirm(game: Game, player: PlayerState, choice: YesNoChoice): Answer<Boolean> =
+	override suspend fun confirm(game: Game, player: Player, choice: YesNoChoice): Answer<Boolean> =
 		Answer.Chosen(when (choice.purpose) {
 			Purpose.TOP_DECK -> worthTopDecking(game, player, choice.card)
 			Purpose.TRASH -> isJunk(game, player, choice.card.def) || surplus(game, player, choice.card.def) > 0
 			else -> true
 		})
 
-	override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): Answer<List<Int>> =
+	override suspend fun chooseOptions(game: Game, player: Player, choice: OptionChoice, count: Int): Answer<List<Int>> =
 		Answer.Chosen(pickOptions(game, player, choice, count))
 
-	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): Answer<CardDef> =
+	override suspend fun nameCard(game: Game, player: Player, choice: NameChoice): Answer<CardDef> =
 		Answer.Chosen(pickName(game, choice))
 
-	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): Answer<List<CardInstance>> =
+	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>): Answer<List<Card>> =
 		Answer.Chosen(cards.sortedByDescending { game.costOf(it.def) })
 
 	/**
@@ -110,7 +110,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * stay for later turns. But all of them once the game will end after this turn (the
 	 * Provinces or enough piles are gone): then any left over are worth nothing.
 	 */
-	private fun coffersForBuy(game: Game, player: PlayerState, choice: CardChoice): Int? {
+	private fun coffersForBuy(game: Game, player: Player, choice: CardChoice): Int? {
 		val spendable = game.coffersSpendableBy(player)
 		val turn = game.currentTurn ?: return null
 		if (spendable == 0) return null
@@ -124,9 +124,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		return game.costOf(target) - turn.coins
 	}
 
-	private fun pickCards(game: Game, player: PlayerState, choice: CardChoice): List<CardInstance> {
+	private fun pickCards(game: Game, player: Player, choice: CardChoice): List<Card> {
 		val options = choice.options
-		val preferred: List<CardInstance> = when (choice.purpose) {
+		val preferred: List<Card> = when (choice.purpose) {
 			Purpose.PLAY -> when {
 				options.all { game.isType(it, CardType.TREASURE) } -> {
 					val playable = treasuresToPlay(game, player, options)
@@ -189,7 +189,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * whose wording sounds best ([optionScore]), the crudest part of the bot. It says yes to
 	 * everything except trashing its own cards (Mining Village).
 	 */
-	private fun pickOption(game: Game, player: PlayerState, choice: OptionChoice): Int {
+	private fun pickOption(game: Game, player: Player, choice: OptionChoice): Int {
 		val values = choice.options.map { it.value }
 		val subject = choice.subject
 		if (values == listOf(true, false)) return 0 // a plain yes/no, not about a card (Chancellor): yes
@@ -250,7 +250,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * 2 of the best Action it wants, if any. Anything else: all the $ left, but only on the last
 	 * Buy, so that the other Buys keep theirs; never a Potion.
 	 */
-	private fun overpayment(game: Game, player: PlayerState, card: CardInstance, amounts: List<Overpayment>): Int {
+	private fun overpayment(game: Game, player: Player, card: Card, amounts: List<Overpayment>): Int {
 		if (card.def == Stonemason) {
 			fun bestAction(amount: Overpayment): Int = game.supply.topCards
 				.filter { (ActionCard costing exactly(amount.coins, amount.potions)).matches(game, it.def) }
@@ -262,12 +262,12 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	}
 
 	/** The [count] best-sounding options, by the same scores as [pickOption]. */
-	private fun pickOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): List<Int> {
+	private fun pickOptions(game: Game, player: Player, choice: OptionChoice, count: Int): List<Int> {
 		val actionScore = actionScore(game, player)
 		return choice.options.indices.sortedByDescending { optionScore(choice.options[it], actionScore, player) }.take(count) // stable: ties keep card order
 	}
 
-	private fun optionScore(option: Option, actionScore: Int, player: PlayerState): Int {
+	private fun optionScore(option: Option, actionScore: Int, player: Player): Int {
 		// Native Village: take the mat's cards back once there are a few, else keep stashing.
 		if (option.value == NativeVillage.Choice.TAKE) return if (player.nativeVillageMat.size >= 3) 7 else -1
 		// Pirate Ship: raid until the mat makes $3, then take the money.
@@ -290,7 +290,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * Actions with Action cards still to play (Pawn, Nobles); worthless once +Actions are being
 	 * ignored (after Snowy Village); otherwise middling.
 	 */
-	private fun actionScore(game: Game, player: PlayerState): Int {
+	private fun actionScore(game: Game, player: Player): Int {
 		val turn = game.currentTurn?.takeIf { it.player == player } ?: return 2
 		return when {
 			turn.adjustBonus(Bonus.ACTIONS, 1) == 0 -> -1
@@ -304,7 +304,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * can go on as long as players like (Secret Chamber can be revealed again and again), so the
 	 * bot reveals each Reaction once per Attack.
 	 */
-	private fun revealedSinceLastPlay(game: Game, player: PlayerState): Set<CardInstance> =
+	private fun revealedSinceLastPlay(game: Game, player: Player): Set<Card> =
 		game.events.asReversed()
 			.takeWhile { it !is GameEvent.Played }
 			.filterIsInstance<GameEvent.Revealed>()
@@ -351,7 +351,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * options. If choosing nothing is allowed ([CardChoice.optional]) and the bot doesn't like
 	 * enough cards, it chooses nothing rather than topping up.
 	 */
-	private fun fitToLimits(game: Game, preferred: List<CardInstance>, choice: CardChoice): List<CardInstance> {
+	private fun fitToLimits(game: Game, preferred: List<Card>, choice: CardChoice): List<Card> {
 		val chosen = preferred.take(choice.max).toMutableList()
 		if (chosen.size < choice.min) {
 			if (choice.optional) return emptyList()
@@ -386,7 +386,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * expensive card, which is usually the stronger one. Lurker is never worth it: the bot can't
 	 * tell which of its options helps.
 	 */
-	private fun supplyPlayPriority(game: Game, player: PlayerState, card: CardDef): Int {
+	private fun supplyPlayPriority(game: Game, player: Player, card: CardDef): Int {
 		val actionsInHand = player.hand.any { game.isType(it, CardType.ACTION) }
 		return when {
 			card == Lurker -> -100
@@ -420,7 +420,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * Investment stays in hand too unless it's worth playing ([investmentWorthPlaying]).
 	 * The $ is counted as printed, so Treasures that do more than make $ (Venture, Bank) are guesses.
 	 */
-	private fun treasuresToPlay(game: Game, player: PlayerState, options: List<CardInstance>): List<CardInstance> {
+	private fun treasuresToPlay(game: Game, player: Player, options: List<Card>): List<Card> {
 		val all = options.filter { it.def != Investment || investmentWorthPlaying(game, player) }.sortedBy { treasureOrder(it.def) }
 		val coppers = options.filter { it.def == Copper }
 		return if (coppers.isNotEmpty() && holdsCoppersFor(game, player, options)) all - coppers.toSet() else all
@@ -430,16 +430,16 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * Investment must trash a card from the hand, so like the Actions in [MUST_TRASH] it's worth
 	 * playing only with junk to trash, or else to cash it in for VP.
 	 */
-	private fun investmentWorthPlaying(game: Game, player: PlayerState): Boolean =
+	private fun investmentWorthPlaying(game: Game, player: Player): Boolean =
 		hasJunkToTrash(game, player, Investment) || cashesInInvestment(game, player)
 
 	/** Investment's VP are worth losing it for at 3 or more, or 1 or more near the end. */
-	private fun cashesInInvestment(game: Game, player: PlayerState): Boolean {
+	private fun cashesInInvestment(game: Game, player: Player): Boolean {
 		val vp = player.hand.filter { game.isType(it, CardType.TREASURE) }.differentlyNamedCount()
 		return vp >= 3 || vp >= 1 && nearEnd(game, 3)
 	}
 
-	private fun holdsCoppersFor(game: Game, player: PlayerState, treasures: List<CardInstance>): Boolean {
+	private fun holdsCoppersFor(game: Game, player: Player, treasures: List<Card>): Boolean {
 		val turn = game.currentTurn?.takeIf { it.player == player } ?: return false
 		if (player.inPlay.any { it.def == Copper }) return false // too late
 		val grandMarket = game.supply.topCards.firstOrNull { it.def == GrandMarket }?.def ?: return false
@@ -457,7 +457,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * if that makes at most $1 this turn and the gain is worth having. A bigger loss of $ now is
 	 * worth more than a card costing $4.
 	 */
-	private fun discardForGain(game: Game, player: PlayerState, choice: CardChoice, thenGain: GainLimit): List<CardInstance> {
+	private fun discardForGain(game: Game, player: Player, choice: CardChoice, thenGain: GainLimit): List<Card> {
 		val cheapest = choice.options.minByOrNull { game.baseCoinValueOf(it.def) ?: 0 } ?: return emptyList()
 		if ((game.baseCoinValueOf(cheapest.def) ?: 0) > 1) return emptyList()
 		val gain = game.supply.topCards
@@ -472,23 +472,23 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * trashes the deck's money, and bots that always played one thinned their decks down to a few
 	 * cards that could never buy a Province.
 	 */
-	private fun worthPlaying(game: Game, player: PlayerState, card: CardDef): Boolean = when (card) {
+	private fun worthPlaying(game: Game, player: Player, card: CardDef): Boolean = when (card) {
 		TreasureMap -> player.hand.count { it.def == TreasureMap } >= 2
 		in MUST_TRASH -> hasJunkToTrash(game, player, card)
 		else -> true
 	}
 
 	/** Whether the hand holds junk for [trasher] (in hand or not) to trash, other than [trasher] itself. */
-	private fun hasJunkToTrash(game: Game, player: PlayerState, trasher: CardDef): Boolean =
+	private fun hasJunkToTrash(game: Game, player: Player, trasher: CardDef): Boolean =
 		player.hand.any { it.def != trasher && isJunk(game, player, it.def) }
 
-	private fun gainPriority(game: Game, player: PlayerState, card: CardDef) = buyRules.priority(game, player, card)
+	private fun gainPriority(game: Game, player: Player, card: CardDef) = buyRules.priority(game, player, card)
 
 	/**
 	 * What to take out of the deck for good, keeping it (Island): a Victory card first, since it
 	 * keeps its VP; then a Curse; then other junk; otherwise the cheapest card.
 	 */
-	private fun removePriority(game: Game, player: PlayerState, card: CardDef): Int = when {
+	private fun removePriority(game: Game, player: Player, card: CardDef): Int = when {
 		game.isType(card, CardType.VICTORY) && !game.isType(card, CardType.ACTION) -> 300
 		card == Curse -> 200
 		isJunk(game, player, card) -> 100
@@ -517,7 +517,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * this turn (the one it would play last); then a card that's no use either turn (Victory,
 	 * Curse), which at least doesn't cost anything now; then the cheapest Treasure.
 	 */
-	private fun setAsidePriority(game: Game, player: PlayerState, card: CardDef): Int {
+	private fun setAsidePriority(game: Game, player: Player, card: CardDef): Int {
 		val actionsLeft = game.currentTurn?.takeIf { it.player == player }?.actions ?: 0
 		val actionsInHand = player.hand.count { game.isType(it, CardType.ACTION) }
 		return when {
@@ -532,9 +532,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * For a trash that turns into a gain (Remodel, Upgrade, Mine): the card whose trade is best,
 	 * if any trade helps. When the choice is compulsory, the least bad one, cheapest on a tie.
 	 */
-	private fun bestTrade(game: Game, player: PlayerState, choice: CardChoice, thenGain: GainLimit): List<CardInstance> {
+	private fun bestTrade(game: Game, player: Player, choice: CardChoice, thenGain: GainLimit): List<Card> {
 		val best = choice.options.maxWithOrNull(
-			compareBy<CardInstance> { tradeValue(game, player, it.def, thenGain) }.thenByDescending { game.costOf(it.def) },
+			compareBy<Card> { tradeValue(game, player, it.def, thenGain) }.thenByDescending { game.costOf(it.def) },
 		) ?: return emptyList()
 		val helps = tradeValue(game, player, best.def, thenGain) > 0
 		return if (helps || choice.min > 0) listOf(best) else emptyList()
@@ -545,7 +545,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * [card] is worth keeping, both by [buyRules]. Junk is worth less than nothing to keep. So late
 	 * on, Remodel turns Gold (50) into a Province (100); early, an Estate into a Silver or an Action.
 	 */
-	private fun tradeValue(game: Game, player: PlayerState, card: CardDef, thenGain: GainLimit): Int {
+	private fun tradeValue(game: Game, player: Player, card: CardDef, thenGain: GainLimit): Int {
 		val gain = game.supply.topCards
 			.filter { thenGain.allows(game, card, it.def) }
 			.maxOfOrNull { gainPriority(game, player, it.def) } ?: 0
@@ -565,7 +565,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * The engine stops offering a response that could no longer move the card, so these need
 	 * no once-only rule.
 	 */
-	private fun wantsToRespond(game: Game, player: PlayerState, source: CardInstance, subject: CardInstance?): Boolean {
+	private fun wantsToRespond(game: Game, player: Player, source: Card, subject: Card?): Boolean {
 		if (source.def is AttackReaction) return source !in revealedSinceLastPlay(game, player)
 		if (source == subject || source.def == Tunnel || source.def == Clerk) return true // Clerk: always worth playing
 		val gained = subject ?: return false
@@ -577,7 +577,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	}
 
 	/** Whether [card] is worth drawing next turn, rather than where it is: an Action or real money, not in hand. */
-	private fun worthTopDecking(game: Game, player: PlayerState, card: CardInstance): Boolean =
+	private fun worthTopDecking(game: Game, player: Player, card: Card): Boolean =
 		game.zoneOf(card) != player.hand &&
 			((game.isType(card, CardType.TREASURE) && card.def != Copper) || game.isType(card, CardType.ACTION)) &&
 			!isJunk(game, player, card.def)
@@ -599,7 +599,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * keeps the ones it wants. The filter counts down as it goes: `getOrPut` reads a card's
 	 * count, making it the first time.
 	 */
-	private fun junkAndSurplus(game: Game, player: PlayerState, options: List<CardInstance>): List<CardInstance> {
+	private fun junkAndSurplus(game: Game, player: Player, options: List<Card>): List<Card> {
 		val spare = mutableMapOf<CardDef, Int>()
 		return options.filter { card ->
 			if (isJunk(game, player, card.def)) return@filter true
@@ -610,13 +610,13 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	}
 
 	/** How many copies of [card] the player has beyond the most its [buyRules] want: 0 if none, or no limit. */
-	private fun surplus(game: Game, player: PlayerState, card: CardDef): Int {
+	private fun surplus(game: Game, player: Player, card: CardDef): Int {
 		val most = buyRules.mostWanted(card) ?: return 0
 		return maxOf(0, game.cardsOf(player).count { it.def == card } - most)
 	}
 
 	/** Cards the bot is happy to trash when it has the choice. */
-	private fun isJunk(game: Game, player: PlayerState, card: CardDef): Boolean = when (card) {
+	private fun isJunk(game: Game, player: Player, card: CardDef): Boolean = when (card) {
 		Curse -> true
 		Estate -> !nearEnd(game, 4)
 		// Copper is only junk once there's better money to replace it. Without this check the bot
@@ -627,7 +627,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	}
 
 	/** The $ the player's Treasures other than Copper (and Curse) make, as printed (Silver 2, Gold 3, Farm 2). */
-	private fun betterMoney(player: PlayerState, game: Game): Int =
+	private fun betterMoney(player: Player, game: Game): Int =
 		game.cardsOf(player).sumOf { card ->
 			if (card.def == Copper || card.def == Curse) 0 else game.baseCoinValueOf(card.def) ?: 0
 		}

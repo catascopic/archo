@@ -1,9 +1,9 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.card.CardDef
 import dominion.cli.chooseExtraPiles
 import dominion.game.CardChoice
+import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.FaceUpZone
 import dominion.game.PlayerScope
@@ -364,7 +364,7 @@ class TournamentTest : CardTest(players = 3, kingdom = listOf(Tournament)) {
 
 	@Test
 	fun `Diadem makes $2, and $1 more per Action left`() {
-		turn.state.actions = 2
+		turn.record.actions = 2
 		play(Diadem)
 		assertEquals(4, turn.coins)
 	}

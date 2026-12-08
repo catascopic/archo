@@ -1,7 +1,7 @@
 package dominion.cli
 
-import dominion.card.CardDef
-import dominion.card.GameRule
+import dominion.game.CardDef
+import dominion.game.GameRule
 import kotlin.random.Random
 
 /**

@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.card.CardDef
+import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Phase
 import dominion.game.defs
@@ -40,28 +40,28 @@ class ProsperityCostsTest : CardTest(
 	@Test
 	fun `in a Buy phase Peddler costs $2 less per Action card in play`() {
 		game.put(alice.inPlay, Village, Smithy, Gold)
-		turn.state.phase = Phase.BUY
+		turn.record.phase = Phase.BUY
 		assertEquals(8 - 2 * 2, game.costOf(Peddler))
 	}
 
 	@Test
 	fun `Peddler never costs less than $0`() {
 		game.put(alice.inPlay, Village, Village, Village, Village, Village)
-		turn.state.phase = Phase.BUY
+		turn.record.phase = Phase.BUY
 		assertEquals(0, game.costOf(Peddler))
 	}
 
 	@Test
 	fun `only the Actions of the player whose Buy phase it is count`() {
 		game.put(bob.inPlay, Village, Village, Village)
-		turn.state.phase = Phase.BUY
+		turn.record.phase = Phase.BUY
 		assertEquals(8, game.costOf(Peddler))
 	}
 
 	@Test
 	fun `Bridge's reduction adds to Peddler's own`() {
 		play(Bridge) // in play, and cards cost $1 less this turn
-		turn.state.phase = Phase.BUY
+		turn.record.phase = Phase.BUY
 		assertEquals(8 - 2 - 1, game.costOf(Peddler))
 	}
 

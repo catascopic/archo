@@ -1,13 +1,13 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.card.CardDef
 import dominion.cli.EventFormatter
+import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.NameFor
-import dominion.game.PlayerState
+import dominion.game.Player
 import dominion.game.Seat
 import dominion.game.chosen
 import dominion.game.defs
@@ -128,7 +128,7 @@ class ProsperityNamingBotTest {
 	private val bot = game.players[0]
 	private val other = game.players[1]
 
-	private fun name(why: NameFor, about: PlayerState, suggestions: List<CardDef>) = runBlocking {
+	private fun name(why: NameFor, about: Player, suggestions: List<CardDef>) = runBlocking {
 		HeuristicBot().nameCard(game, bot, NameChoice("?", why, about, suggestions)).chosen()
 	}
 

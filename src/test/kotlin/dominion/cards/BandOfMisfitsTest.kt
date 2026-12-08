@@ -1,8 +1,8 @@
 package dominion.cards
 
-import dominion.card.CardDef
 import dominion.bots.HeuristicBot
 import dominion.cli.EventFormatter
+import dominion.game.CardDef
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.Seat

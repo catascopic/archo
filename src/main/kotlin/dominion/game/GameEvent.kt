@@ -1,7 +1,5 @@
 package dominion.game
 
-import dominion.card.CardDef
-
 /** Why a card moved, for the game log. Triggers don't key off this: see [Occurrence]. */
 enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE, RETURN }
 
@@ -26,7 +24,7 @@ sealed interface GameEvent {
 	 * where in [to] it went.
 	 */
 	data class Moved(
-		val card: CardInstance,
+		val card: Card,
 		val from: Zone,
 		val to: Zone,
 		val reason: MoveReason,
@@ -35,18 +33,18 @@ sealed interface GameEvent {
 	) : GameEvent
 
 	/** [leftIn] is where the card was played from and stayed (the Supply, for Band of Misfits); null if it was put into play. */
-	data class Played(val player: PlayerId, val card: CardInstance, val leftIn: Zone? = null) : GameEvent
+	data class Played(val player: PlayerId, val card: Card, val leftIn: Zone? = null) : GameEvent
 
 	/** An ability [card] set up earlier happened now (Caravan's +1 Card at the start of the next turn). */
-	data class LaterAbilityResolved(val player: PlayerId, val card: CardInstance) : GameEvent
+	data class LaterAbilityResolved(val player: PlayerId, val card: Card) : GameEvent
 
 	/**
 	 * Something set off [card]'s ongoing ability, and [player] is resolving it: Monkey's owner
 	 * drawing, or Corsair's victim about to trash a Silver. Logged because a draw isn't.
 	 */
-	data class OngoingAbilityResolved(val player: PlayerId, val card: CardInstance) : GameEvent
+	data class OngoingAbilityResolved(val player: PlayerId, val card: Card) : GameEvent
 
-	/** [player] bought [card], paying [overpaid] more than it cost ([dominion.card.Overpay]). */
+	/** [player] bought [card], paying [overpaid] more than it cost ([Overpay]). */
 	data class Bought(val player: PlayerId, val card: CardDef, val overpaid: Overpayment = Overpayment.NONE) : GameEvent
 
 	/** [player] put an Embargo token on the Supply pile named [pile], which now has [total]. */
@@ -74,7 +72,7 @@ sealed interface GameEvent {
 	 * [player] revealed [cards]. [wholeHand]: they revealed their hand, so [cards] is all of it,
 	 * and may be empty (Bureaucrat's victim with no Victory card, Shanty Town).
 	 */
-	data class Revealed(val player: PlayerId, val cards: List<CardInstance>, val wholeHand: Boolean = false) : GameEvent
+	data class Revealed(val player: PlayerId, val cards: List<Card>, val wholeHand: Boolean = false) : GameEvent
 
 	/** [player] put their whole deck, [count] cards, into their discard pile (Chancellor), unseen. */
 	data class DeckPutIntoDiscardPile(val player: PlayerId, val count: Int) : GameEvent

@@ -1,15 +1,13 @@
 package dominion.cards
 
-import dominion.card.Action
-import dominion.card.AttackReaction
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.Treasure
-import dominion.card.Victory
 import dominion.game.ANY_NUMBER
+import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
-import dominion.game.CardInstance
+import dominion.game.AttackReaction
+import dominion.game.Card
+import dominion.game.CardDef
+import dominion.game.CardType
 import dominion.game.Labeled
 import dominion.game.MoveReason
 import dominion.game.NameFor
@@ -18,6 +16,8 @@ import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.ScoringScope
 import dominion.game.GainLimit
+import dominion.game.Treasure
+import dominion.game.Victory
 import dominion.game.exactly
 import dominion.game.named
 import dominion.game.upTo
@@ -98,7 +98,7 @@ object Diplomat : CardDef("Diplomat", 4), Action, AttackReaction {
 }
 
 object Duke : CardDef("Duke", 5), Victory {
-	override fun ScoringScope.victoryPoints(card: CardInstance) = count(Duchy)
+	override fun ScoringScope.victoryPoints(card: Card) = count(Duchy)
 }
 
 /** Called Harem in older printings. */

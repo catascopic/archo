@@ -1,7 +1,5 @@
 package dominion.game
 
-import dominion.card.CardDef
-import dominion.card.GameRule
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.AfterTest
@@ -71,20 +69,20 @@ class ScriptedDecider : Decider {
 	/** The prompt of every question answered so far, in order (not those a Coffers spend put off). */
 	val prompts = mutableListOf<String>()
 
-	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
+	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		spending()?.let { return it }
 		val step = next<PickCards>(player, choice.prompt)
 		return Answer.Chosen(pickMatching(step.defs, choice.options, choice.prompt))
 	}
 
-	override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Answer<Int> {
+	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> {
 		spending()?.let { return it }
 		val step = next<PickOption>(player, choice.prompt)
 		return Answer.Chosen(step.index ?: choice.labels.indexOf(step.label).takeIf { it >= 0 }
 			?: throw AssertionError("No option \"${step.label}\" for \"${choice.prompt}\": ${choice.labels}"))
 	}
 
-	override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): Answer<List<Int>> {
+	override suspend fun chooseOptions(game: Game, player: Player, choice: OptionChoice, count: Int): Answer<List<Int>> {
 		spending()?.let { return it }
 		return Answer.Chosen(next<PickOptions>(player, choice.prompt).labels.map { label ->
 			choice.labels.indexOf(label).takeIf { it >= 0 }
@@ -92,10 +90,10 @@ class ScriptedDecider : Decider {
 		})
 	}
 
-	override suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): Answer<CardDef> =
+	override suspend fun nameCard(game: Game, player: Player, choice: NameChoice): Answer<CardDef> =
 		spending() ?: Answer.Chosen(next<Name>(player, choice.prompt).def)
 
-	override suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): Answer<List<CardInstance>> =
+	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>): Answer<List<Card>> =
 		spending() ?: Answer.Chosen(pickMatching(next<Order>(player, prompt).defs, cards, prompt))
 
 	/** A Coffers spend, if that's what the script has next. */
@@ -105,13 +103,13 @@ class ScriptedDecider : Decider {
 		return Answer.SpendCoffers(step.count)
 	}
 
-	private inline fun <reified T : Step> next(player: PlayerState, prompt: String): T {
+	private inline fun <reified T : Step> next(player: Player, prompt: String): T {
 		val step = steps.removeFirstOrNull() ?: throw AssertionError("$player wasn't scripted to answer \"$prompt\"")
 		prompts += prompt
 		return step as? T ?: throw AssertionError("$player was asked \"$prompt\" but the script had $step next")
 	}
 
-	private fun pickMatching(defs: List<CardDef>, options: List<CardInstance>, prompt: String): List<CardInstance> {
+	private fun pickMatching(defs: List<CardDef>, options: List<Card>, prompt: String): List<Card> {
 		val remaining = options.toMutableList()
 		return defs.map { def ->
 			val match = remaining.firstOrNull { it.def == def }
@@ -134,13 +132,13 @@ private val NAMES = listOf("Alice", "Bob", "Carol", "Dave")
 fun scriptedGame(players: Int = 2, kingdom: List<CardDef> = emptyList(), extraPiles: Map<GameRule.ExtraKingdomPile, CardDef> = emptyMap()) =
 	Game(List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList(), extraPiles = extraPiles)
 
-val PlayerState.script: ScriptedDecider get() = decider as ScriptedDecider
+val Player.script: ScriptedDecider get() = decider as ScriptedDecider
 
 /** Creates cards in [zone], in order (so for a deck, the last one ends up on top). */
-fun Game.put(zone: Zone, vararg defs: CardDef): List<CardInstance> = defs.map { createCard(it, zone) }
+fun Game.put(zone: Zone, vararg defs: CardDef): List<Card> = defs.map { createCard(it, zone) }
 
 /** What these cards are, for comparing a zone with a list like `listOf(Copper, Estate)`. */
-fun Iterable<CardInstance>.defs(): List<CardDef> = map { it.def }
+fun Iterable<Card>.defs(): List<CardDef> = map { it.def }
 
 /**
  * The setup most card tests share: a game with empty zones and scripted players, on Alice's
@@ -155,16 +153,16 @@ abstract class CardTest(
 	extraPiles: Map<GameRule.ExtraKingdomPile, CardDef> = emptyMap(),
 ) {
 	protected val game = scriptedGame(players, kingdom, extraPiles)
-	protected val alice: PlayerState get() = game.players[0]
-	protected val bob: PlayerState get() = game.players[1]
+	protected val alice: Player get() = game.players[0]
+	protected val bob: Player get() = game.players[1]
 
 	/** Only in games of 3 or more players. */
-	protected val carol: PlayerState get() = game.players[2]
+	protected val carol: Player get() = game.players[2]
 
 	protected val turn = game.beginTurn(alice)
 
 	/** This player gains [card], as if from something outside any play: `bob.gains(Silver)`. */
-	protected suspend fun PlayerState.gains(card: CardDef) {
+	protected suspend fun Player.gains(card: CardDef) {
 		PlayerScope(game, this).gain(card)
 	}
 

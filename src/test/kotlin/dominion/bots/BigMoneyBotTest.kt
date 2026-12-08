@@ -1,6 +1,6 @@
 package dominion.bots
 
-import dominion.card.CardDef
+import dominion.game.CardDef
 import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.Chapel
 import dominion.cards.Copper

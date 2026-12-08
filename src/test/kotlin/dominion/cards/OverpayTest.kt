@@ -1,8 +1,8 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.card.CardDef
 import dominion.cli.EventFormatter
+import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Option
 import dominion.game.OptionChoice
@@ -41,7 +41,7 @@ class OverpayTest : CardTest(
 
 	@Test
 	fun `buying a card that allows it asks how much to overpay, and the overpay ability uses the amount`() {
-		turn.state.coins = 5
+		turn.record.coins = 5
 		alice.script.pick(Masterpiece)
 		alice.script.option("\$2")
 		runBlocking { turn.buyPhase() }
@@ -53,7 +53,7 @@ class OverpayTest : CardTest(
 
 	@Test
 	fun `with nothing to spare beyond the cost, there's no question`() {
-		turn.state.coins = 3
+		turn.record.coins = 3
 		alice.script.pick(Masterpiece)
 		runBlocking { turn.buyPhase() }
 		assertEquals(0, count(Silver))
@@ -61,7 +61,7 @@ class OverpayTest : CardTest(
 
 	@Test
 	fun `overpaying nothing gives nothing`() {
-		turn.state.coins = 5
+		turn.record.coins = 5
 		alice.script.pick(Masterpiece)
 		alice.script.option("\$0")
 		runBlocking { turn.buyPhase() }
@@ -72,7 +72,7 @@ class OverpayTest : CardTest(
 	@Test
 	fun `Coffers can be spent at the overpay question, which then offers more`() {
 		PlayerScope(game, alice).plusCoffers(2)
-		turn.state.coins = 3
+		turn.record.coins = 3
 		alice.script.pick(Masterpiece)
 		alice.script.spendCoffers(2)
 		alice.script.option("\$2")
@@ -88,8 +88,8 @@ class OverpayTest : CardTest(
 
 	@Test
 	fun `a Potion can be overpaid, and Stonemason then gains cards with a Potion in their cost`() {
-		turn.state.coins = 2
-		turn.state.potions = 1
+		turn.record.coins = 2
+		turn.record.potions = 1
 		alice.script.pick(Stonemason)
 		alice.script.option("\$0P")
 		alice.script.pick(Transmute)
@@ -262,9 +262,9 @@ class OverpayTest : CardTest(
 
 	@Test
 	fun `the bot overpays all it has left on its last Buy, and nothing while it has more`() {
-		turn.state.buys = 1
+		turn.record.buys = 1
 		assertEquals(Overpayment(3), botOverpays(Masterpiece, upTo = 3))
-		turn.state.buys = 2
+		turn.record.buys = 2
 		assertEquals(Overpayment.NONE, botOverpays(Masterpiece, upTo = 3))
 	}
 

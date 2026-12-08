@@ -1,6 +1,5 @@
 package dominion.game
 
-import dominion.card.CardDef
 import kotlin.random.Random
 
 @JvmInline
@@ -68,36 +67,36 @@ open class Zone internal constructor(
 	val name: String,
 	/** The player this zone belongs to, or null for shared zones (trash, Supply). Never changes. */
 	val owner: PlayerId?,
-) : Iterable<CardInstance>, Destination {
+) : Iterable<Card>, Destination {
 
-	protected val cards = ArrayList<CardInstance>()
+	protected val cards = ArrayList<Card>()
 
 	val size: Int get() = cards.size
 
 	fun isEmpty() = cards.isEmpty()
 
-	operator fun contains(card: CardInstance) = card in cards
+	operator fun contains(card: Card) = card in cards
 
 	/** Whether a card named [card] is here: `Copper in inPlay`. */
 	operator fun contains(card: CardDef) = cards.any { it.def == card }
 
 	/** A card named [card] here, if there is one (Cutpurse's Copper): for when any of them will do. */
-	fun find(card: CardDef): CardInstance? = cards.lastOrNull { it.def == card }
+	fun find(card: CardDef): Card? = cards.lastOrNull { it.def == card }
 
 	/** The top card, or null if the zone is empty. */
-	val top: CardInstance? get() = cards.lastOrNull()
+	val top: Card? get() = cards.lastOrNull()
 
 	/** The bottom card (Pearl Diver), or null if the zone is empty. With one card, it's also the top. */
-	val bottom: CardInstance? get() = cards.firstOrNull()
+	val bottom: Card? get() = cards.firstOrNull()
 
 	/** Iterates over a snapshot, so the zone can change while a caller is looping over it. */
-	override fun iterator(): Iterator<CardInstance> = cards.toList().iterator()
+	override fun iterator(): Iterator<Card> = cards.toList().iterator()
 
 	/**
 	 * Adds [card] and returns the cards that lose track because of it. Each kind of zone decides
 	 * its own rule; by default nothing loses track.
 	 */
-	internal open fun insert(card: CardInstance, placement: Placement): List<CardInstance> {
+	internal open fun insert(card: Card, placement: Placement): List<Card> {
 		cards.add(indexFor(placement), card)
 		return emptyList()
 	}
@@ -109,7 +108,7 @@ open class Zone internal constructor(
 		is Placement.Under -> (cards.size - placement.cardsAbove).coerceIn(0, cards.size)
 	}
 
-	internal fun remove(card: CardInstance): Boolean = cards.remove(card)
+	internal fun remove(card: Card): Boolean = cards.remove(card)
 
 	internal fun shuffle(random: Random) = cards.shuffle(random)
 
@@ -139,7 +138,7 @@ class Deck internal constructor(owner: PlayerId) : Zone("deck", owner) {
 	/** The place under [cardsAbove] cards of this deck: 0 is the top (Secret Passage). */
 	fun under(cardsAbove: Int): Destination = DeckPosition(this, Placement.Under(cardsAbove))
 
-	override fun insert(card: CardInstance, placement: Placement): List<CardInstance> {
+	override fun insert(card: Card, placement: Placement): List<Card> {
 		val covered = top?.takeIf { indexFor(placement) == size } // only a card put on top covers one
 		super.insert(card, placement)
 		return listOfNotNull(covered)
@@ -182,7 +181,7 @@ class SupplyPile internal constructor(name: String) : Zone(name, null) {
 }
 
 /**
- * A pile outside the Supply ([dominion.card.GameRule.PileOutsideSupply]: Joust's Rewards; and
+ * A pile outside the Supply ([GameRule.PileOutsideSupply]: Joust's Rewards; and
  * Ferryman's pile). Only a card that says to gain from it can, and it never counts as an empty
  * Supply pile. Everyone can see what's in it.
  */

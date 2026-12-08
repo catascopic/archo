@@ -1,7 +1,6 @@
 package dominion.game
 
 import dominion.bots.HeuristicBot
-import dominion.card.CardDef
 import dominion.cards.Charlatan
 import dominion.cards.Copper
 import dominion.cards.Curse

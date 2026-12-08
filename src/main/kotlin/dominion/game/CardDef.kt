@@ -1,15 +1,4 @@
-package dominion.card
-
-import dominion.game.CardInstance
-import dominion.game.CardQueries
-import dominion.game.Game
-import dominion.game.Occurrence
-import dominion.game.Overpayment
-import dominion.game.Play
-import dominion.game.PlayerScope
-import dominion.game.Response
-import dominion.game.ScoringScope
-import dominion.game.Tracked
+package dominion.game
 
 /** Dominion's card types, in the order they're printed on a card ("Action–Attack"). */
 enum class CardType(private val label: String) {
@@ -38,7 +27,7 @@ enum class CardType(private val label: String) {
  * The immutable definition of a card: its printed name, cost and rules.
  *
  * There is exactly one `CardDef` per card name, usually a Kotlin `object`. The physical copies
- * in a game are [dominion.game.CardInstance]s that point at their definition, so two Silvers
+ * in a game are [Card]s that point at their definition, so two Silvers
  * share one `CardDef` but are still distinct objects.
  *
  * What a card can *do* comes from the capability interfaces it implements ([Action],
@@ -135,7 +124,7 @@ sealed interface GameRule {
 	 * tokens): for each occurrence, [responses] gives the ones the scope's player could resolve,
 	 * as a [Trigger]'s methods do for a card. Each needs its own [Response.ability] key, the same
 	 * every time it's asked, and a [Response.label] if the key's `toString()` won't do. [about]
-	 * says what it does, for the console's status, as [dominion.game.Ability.about] does.
+	 * says what it does, for the console's status, as [Ability.about] does.
 	 */
 	class GameTrigger(
 		val about: String,
@@ -159,7 +148,7 @@ sealed interface GameRule {
 	 * can be chosen, by what's printed on them (Young Witch's Bane: costing $2 or $3; later
 	 * Approaching Army's: an Attack). With [inSupply] the pile is added to the Supply (the Bane);
 	 * without, it's put outside it, where only a card that says so gains from it (Ferryman). The
-	 * game is told which card was chosen when it's created ([dominion.game.Game]'s `extraPiles`,
+	 * game is told which card was chosen when it's created ([Game]'s `extraPiles`,
 	 * chosen at random by [dominion.cli.chooseExtraPiles]); cards ask `game.cardChosenFor(rule)`.
 	 * That card is in the game, so its own setup happens too (Rules § I, "Special setup").
 	 */
@@ -201,11 +190,11 @@ interface Scored {
 	val victoryPointValue: Int get() = 0
 
 	/**
-	 * What [card], one copy of this card, is worth to the [ScoringScope.player] who has it. Inside,
+	 * What [card], one copy of this card, is worth to the [player] who has it. Inside,
 	 * `this` is the scope: all that player's cards and where they are (Gardens counts them,
 	 * Distant Lands checks where it is).
 	 */
-	fun ScoringScope.victoryPoints(card: CardInstance): Int = victoryPointValue
+	fun ScoringScope.victoryPoints(card: Card): Int = victoryPointValue
 }
 
 /** A card with the Victory type. */
@@ -216,7 +205,7 @@ interface Victory : Scored
  * Watchtower), an ability of a card in play (Royal Seal), or an ability of the card the
  * occurrence is about ("when you gain this": Border Village).
  *
- * The trigger window ([dominion.game.respondTo]) asks each player's cards in hand and in play,
+ * The trigger window ([respondTo]) asks each player's cards in hand and in play,
  * and the cards the occurrence is about, for the response they offer right now. There's one
  * method per kind of occurrence, each offering nothing by default, so a card overrides only the
  * ones it cares about. Inside, it decides whether it applies: whose occurrence, and where the
@@ -238,31 +227,31 @@ interface Victory : Scored
  */
 interface Trigger {
 	/** Another player (or this one) has just played an Attack, which hasn't done anything yet. */
-	fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: CardInstance): Response? = null
+	fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? = null
 
 	/** Someone has just bought a card, and hasn't gained it yet (Talisman, Goons: while this is in play). */
-	fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: CardInstance): Response? = null
+	fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: Card): Response? = null
 
 	/** Someone has just gained a card, which is where it was gained to. */
-	fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? = null
+	fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? = null
 
 	/**
 	 * Someone has just trashed a card (Fortress: "when you trash this"; Market Square: "when one
 	 * of your cards is trashed"). If one effect trashed several, they're all in the trash by now.
 	 */
-	fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: CardInstance): Response? = null
+	fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: Card): Response? = null
 
 	/**
 	 * Someone has just discarded a card (Tunnel: "when you discard this"; Alchemist: "when you
 	 * discard this from play"). If one effect discarded several, they're all discarded by now.
 	 */
-	fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: CardInstance): Response? = null
+	fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: Card): Response? = null
 
 	/**
 	 * A turn is starting. (Durations don't need this: what they set up is asked for separately.
 	 * It's for cards that do something at the start of every turn while somewhere.)
 	 */
-	fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: CardInstance): Response? = null
+	fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: Card): Response? = null
 }
 
 /**
@@ -276,7 +265,7 @@ interface AttackReaction : Trigger {
 	/** Called after the player reveals this card. Return true to be unaffected by [attack]. */
 	suspend fun PlayerScope.reactToAttack(attack: Play): Boolean
 
-	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: CardInstance): Response? {
+	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? {
 		val attack = occurrence.attack
 		if (player == attack.player || card !in hand || !canReveal(attack)) return null
 		// A Reaction can be revealed again and again (Secret Chamber), so it isn't once only.
@@ -301,7 +290,7 @@ interface GainReaction : Trigger {
 	/** Called after the player reveals this card. */
 	suspend fun PlayerScope.reactToGain(gained: Tracked)
 
-	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? {
 		// In hand when asked: so a Watchtower gained to the hand can react to its own gain.
 		if (player != occurrence.gainer || card !in hand || !canReveal(occurrence.gained)) return null
 		return Response(card, oncePerOccurrence = false) {
@@ -328,7 +317,7 @@ interface Overpay : Trigger {
 	/** The overpay ability. Inside, `this` is the buyer's scope, [card] is this card, and [overpaid] isn't none. */
 	suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment)
 
-	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? =
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? =
 		if (occurrence.gained.card == card && occurrence.gainer == player && !occurrence.overpaid.isNone) {
 			val gained = occurrence.gained
 			val overpaid = occurrence.overpaid
@@ -360,7 +349,7 @@ interface WhenGainThis : Trigger {
 	/** The ability. Inside, `this` is the gaining player's scope, and [card] is this card. */
 	suspend fun PlayerScope.whenGainThis(card: Tracked)
 
-	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? {
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? {
 		if (occurrence.gained.card != card || player != occurrence.gainer) return null
 		val gained = occurrence.gained
 		return Response(card, mandatory = true, needs = if (movesThis) listOf(gained) else emptyList()) {

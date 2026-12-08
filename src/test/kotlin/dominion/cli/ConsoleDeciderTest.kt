@@ -18,7 +18,7 @@ import dominion.cards.YoungWitch
 import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.CardChoice
-import dominion.game.CardInstance
+import dominion.game.Card
 import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.NameFor
@@ -26,7 +26,7 @@ import dominion.game.Overpayment
 import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.PlayerScope
-import dominion.game.PlayerState
+import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.chosen
 import dominion.game.put
@@ -40,7 +40,7 @@ import kotlinx.coroutines.runBlocking
 
 class ConsoleDeciderTest {
 	private val game: Game = scriptedGame(kingdom = listOf(Smithy, Village))
-	private val alice: PlayerState = game.players[0]
+	private val alice: Player = game.players[0]
 	private val output = StringBuilder()
 
 	/** A console that answers with [lines], then fails the test if asked anything more. */
@@ -55,10 +55,10 @@ class ConsoleDeciderTest {
 	private fun handChoice(min: Int = 0, max: Int = Int.MAX_VALUE, purpose: Purpose = Purpose.DISCARD) =
 		CardChoice("Choose", purpose, alice.hand.toList(), min, minOf(max, alice.hand.size))
 
-	private fun choose(console: ConsoleDecider, choice: CardChoice): List<CardInstance> =
+	private fun choose(console: ConsoleDecider, choice: CardChoice): List<Card> =
 		runBlocking { console.chooseCards(game, alice, choice).chosen() }
 
-	private fun List<CardInstance>.names() = map { it.def.name }
+	private fun List<Card>.names() = map { it.def.name }
 
 	@Test
 	fun `numbers pick options, sorted Actions first`() {
@@ -268,8 +268,9 @@ class ConsoleDeciderTest {
 		game.put(alice.hand, Copper)
 		assertEquals(Answer.SpendCoffers(2), console("coffers 2").chooseCards(game, alice, handChoice()))
 		assertContains(output, "Coffers 3")
-		assertEquals(Answer.SpendCoffers(3), console("coffers", "coffers 3").chooseOption(game, alice, OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))))
-		assertContains(output, "like 'coffers 2' (you can spend 3)", message = "alone, it asks for the number rather than spending them all")
+		assertEquals(Answer.SpendCoffers(1), console("coffers").chooseOption(game, alice, OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))), "alone: one")
+		assertEquals(Answer.SpendCoffers(3), console("coffers 2 3", "coffers 3").chooseOption(game, alice, OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))))
+		assertContains(output, "like 'coffers 2' (you can spend 3)", message = "two numbers: it asks again")
 	}
 
 	@Test

@@ -1,6 +1,6 @@
 package dominion.bots
 
-import dominion.card.CardDef
+import dominion.game.CardDef
 import dominion.cards.Anvil
 import dominion.cards.Bank
 import dominion.cards.Bishop

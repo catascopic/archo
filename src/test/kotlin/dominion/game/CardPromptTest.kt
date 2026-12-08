@@ -1,7 +1,6 @@
 package dominion.game
 
 import dominion.bots.HeuristicBot
-import dominion.card.CardDef
 import dominion.cards.Baron
 import dominion.cards.Cellar
 import dominion.cards.CountingHouse
@@ -29,7 +28,7 @@ class CardPromptTest {
 	private class Recorder(private val bot: HeuristicBot = HeuristicBot()) : Decider by bot {
 		val prompts = mutableListOf<String>()
 
-		override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
+		override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 			prompts += choice.prompt
 			return bot.chooseCards(game, player, choice)
 		}

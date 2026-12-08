@@ -1,10 +1,10 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.CardChoice
-import dominion.game.CardInstance
+import dominion.game.Card
+import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Game
 import dominion.game.GameEvent
@@ -309,7 +309,7 @@ class SeasideFirstEditionBotTest {
 	}
 
 	/** The index of the option the bot picks of [options], each shown as its `toString()`. */
-	private fun <T> option(options: List<T>, subject: CardInstance? = null) = runBlocking {
+	private fun <T> option(options: List<T>, subject: Card? = null) = runBlocking {
 		HeuristicBot().chooseOption(game, bot, OptionChoice("?", options.map { Option(it.toString(), it) }, subject)).chosen()
 	}
 

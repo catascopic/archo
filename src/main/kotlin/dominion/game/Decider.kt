@@ -1,7 +1,5 @@
 package dominion.game
 
-import dominion.card.CardDef
-
 /**
  * What a card choice is for. The prompt is for people; this is for bots (and later the UI),
  * so they don't have to parse English to know whether picking a card is good or bad for them.
@@ -47,14 +45,14 @@ enum class Purpose {
 data class CardChoice(
 	val prompt: String,
 	val purpose: Purpose,
-	val options: List<CardInstance>,
+	val options: List<Card>,
 	val min: Int,
 	val max: Int,
 	/**
 	 * The card the choice is about, if it isn't one of the options: the gained card a Watchtower
 	 * would move. Lets a bot judge the choice without reading the prompt.
 	 */
-	val subject: CardInstance? = null,
+	val subject: Card? = null,
 	/**
 	 * What follows choosing a card, for a choice whose card is then replaced by a gain (Remodel:
 	 * trash a card, gain one costing up to $2 more). The purpose still says what happens to the
@@ -97,7 +95,7 @@ internal fun labelOf(value: Any?): String = (value as? Labeled)?.label ?: value.
 data class OptionChoice(
 	val prompt: String,
 	val options: List<Option>,
-	val subject: CardInstance? = null,
+	val subject: Card? = null,
 ) {
 	val labels: List<String> get() = options.map { it.label }
 }
@@ -108,7 +106,7 @@ data class OptionChoice(
  * bot can judge the question without reading [prompt], as it does a [CardChoice]. See
  * [PlayerScope.mayDo].
  */
-data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: CardInstance)
+data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: Card)
 
 /**
  * "How much?": one of [amounts], from none up (how much to overpay, how many Coffers Butcher
@@ -116,7 +114,7 @@ data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: CardI
  * type it, and its value is what it means, for a bot (an [Overpayment], a [GainLimit]). The first
  * is always none. [subject] is the card it's about. See [Decider.chooseAmount].
  */
-data class AmountChoice(val prompt: String, val amounts: List<Option>, val subject: CardInstance? = null)
+data class AmountChoice(val prompt: String, val amounts: List<Option>, val subject: Card? = null)
 
 /**
  * How a cost compares with a limit: "up to", "exactly", and "less" (cheaper), as the rules name
@@ -233,22 +231,22 @@ sealed interface Answer<out T> {
  * the question is asked again.
  */
 interface Decider {
-	suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>>
+	suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>>
 
 	/** Chooses an option by its index. */
-	suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Answer<Int>
+	suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int>
 
 	/**
 	 * Chooses the indexes of exactly [count] different options, chosen together ("Choose two",
 	 * Pawn; "one per type", Courtier). The choices are made before any of them happens.
 	 */
-	suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): Answer<List<Int>>
+	suspend fun chooseOptions(game: Game, player: Player, choice: OptionChoice, count: Int): Answer<List<Int>>
 
 	/** Names a card (Wishing Well, War Chest, Contraband): any card, not only a suggested one. */
-	suspend fun nameCard(game: Game, player: PlayerState, choice: NameChoice): Answer<CardDef>
+	suspend fun nameCard(game: Game, player: Player, choice: NameChoice): Answer<CardDef>
 
 	/** Orders the same cards, from the one that should end up on top downwards. */
-	suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): Answer<List<CardInstance>>
+	suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>): Answer<List<Card>>
 
 	/**
 	 * Answers a yes/no question about a card: true for yes. By default it's asked as an option
@@ -257,7 +255,7 @@ interface Decider {
 	 *
 	 * An interface function can have a body: a default that implementations may keep or override.
 	 */
-	suspend fun confirm(game: Game, player: PlayerState, choice: YesNoChoice): Answer<Boolean> {
+	suspend fun confirm(game: Game, player: Player, choice: YesNoChoice): Answer<Boolean> {
 		val asOptions = OptionChoice(choice.prompt, listOf(Option("Yes", true), Option("No", false)), choice.card)
 		return when (val answer = chooseOption(game, player, asOptions)) {
 			is Answer.Chosen -> Answer.Chosen(answer.value == 0)
@@ -271,7 +269,7 @@ interface Decider {
 	 * and a test script picks one by its label (`option("$2")`). The console overrides it to read
 	 * the amount typed, rather than a number from a list, which for amounts is easy to confuse.
 	 */
-	suspend fun chooseAmount(game: Game, player: PlayerState, choice: AmountChoice): Answer<Int> =
+	suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int> =
 		chooseOption(game, player, OptionChoice(choice.prompt, choice.amounts, choice.subject))
 }
 
@@ -301,7 +299,7 @@ enum class NameFor {
 data class NameChoice(
 	val prompt: String,
 	val why: NameFor,
-	val about: PlayerState,
+	val about: Player,
 	val suggestions: List<CardDef>,
 )
 

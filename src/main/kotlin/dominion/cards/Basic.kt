@@ -1,11 +1,11 @@
 package dominion.cards
 
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.Scored
-import dominion.card.Treasure
-import dominion.card.Victory
+import dominion.game.CardDef
+import dominion.game.CardType
 import dominion.game.Play
+import dominion.game.Scored
+import dominion.game.Treasure
+import dominion.game.Victory
 
 // The Basic cards, present in every game.
 

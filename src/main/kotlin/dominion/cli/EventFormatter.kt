@@ -1,6 +1,6 @@
 package dominion.cli
 
-import dominion.game.CardInstance
+import dominion.game.Card
 import dominion.game.Deck
 import dominion.game.FaceDownMat
 import dominion.game.FaceUpZone
@@ -28,10 +28,10 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 	private var turnPlayer: PlayerId? = null
 
 	/** The card last gained, until something else is played: everyone saw it, so moving it can be shown. */
-	private var justGained: CardInstance? = null
+	private var justGained: Card? = null
 
 	/** The card last taken from the bottom of a deck (Pearl Diver), so where it goes next can be shown. */
-	private var lookedAtFromBottom: CardInstance? = null
+	private var lookedAtFromBottom: Card? = null
 
 	/** One line for [event], or null if it isn't worth showing. */
 	fun describe(event: GameEvent): String? {

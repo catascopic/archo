@@ -1,9 +1,9 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.CardChoice
+import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.FaceUpZone
 import dominion.game.Game
@@ -11,7 +11,7 @@ import dominion.game.GameEvent
 import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.PlayerScope
-import dominion.game.PlayerState
+import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.Seat
 import dominion.game.Turn
@@ -197,7 +197,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 	// ---- Monkey and Corsair: ongoing abilities that trigger ----
 
 	/** Ends Alice's turn and starts [player]'s (the turns in between don't matter here). */
-	private fun turnOf(player: PlayerState): Turn {
+	private fun turnOf(player: Player): Turn {
 		runBlocking { turn.cleanUp() }
 		return game.beginTurn(player)
 	}
@@ -343,9 +343,9 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 
 	// ---- Blockade: an ongoing ability that lasts while a card is set aside ----
 
-	private fun setAsideBy(player: PlayerState) = game.cardsOf(player).filter { game.zoneOf(it) is FaceUpZone }.defs()
+	private fun setAsideBy(player: Player) = game.cardsOf(player).filter { game.zoneOf(it) is FaceUpZone }.defs()
 
-	private fun cursesOf(player: PlayerState) = game.cardsOf(player).count { it.def == Curse }
+	private fun cursesOf(player: Player) = game.cardsOf(player).count { it.def == Curse }
 
 	@Test
 	fun `Blockade sets the gained card aside, and it comes to Alice's hand next turn`() {
@@ -836,7 +836,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		game.put(alice.deck, Gold)
 		alice.script.option("Put your top card face down on your Native Village mat")
 		play(NativeVillage)
-		fun lines(viewer: PlayerState?) = EventFormatter(game, viewer?.id).let { log -> game.events.mapNotNull(log::describe).map { it.trim() } }
+		fun lines(viewer: Player?) = EventFormatter(game, viewer?.id).let { log -> game.events.mapNotNull(log::describe).map { it.trim() } }
 		assertTrue("You put Gold on your Native Village mat" in lines(alice))
 		assertTrue("Alice puts a card on their Native Village mat" in lines(bob))
 	}
@@ -888,7 +888,7 @@ class SeasideBotTest {
 		game.put(bot.hand, *cards)
 	}
 
-	private fun choose(purpose: Purpose, options: List<dominion.game.CardInstance>, min: Int, max: Int) = runBlocking {
+	private fun choose(purpose: Purpose, options: List<dominion.game.Card>, min: Int, max: Int) = runBlocking {
 		HeuristicBot().chooseCards(game, bot, CardChoice("?", purpose, options, min, max)).chosen().defs()
 	}
 

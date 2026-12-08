@@ -1,15 +1,12 @@
 package dominion.cards
 
-import dominion.card.Action
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.Trigger
-import dominion.card.Victory
-import dominion.card.WhenGainThis
+import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Bonus
-import dominion.game.CardInstance
+import dominion.game.Card
+import dominion.game.CardDef
+import dominion.game.CardType
 import dominion.game.Occurrence
 import dominion.game.Phase
 import dominion.game.Play
@@ -18,6 +15,9 @@ import dominion.game.Purpose
 import dominion.game.Response
 import dominion.game.ScoringScope
 import dominion.game.Tracked
+import dominion.game.Trigger
+import dominion.game.Victory
+import dominion.game.WhenGainThis
 import dominion.game.lessThan
 
 /*
@@ -35,7 +35,7 @@ object DistantLands : CardDef("Distant Lands", 5, CardType.RESERVE), Action, Vic
 		moveThis(tavernMat) // does nothing if it has already left play (Stop-Moving rule)
 	}
 
-	override fun ScoringScope.victoryPoints(card: CardInstance) = if (zoneOf(card) == tavernMat) 4 else 0
+	override fun ScoringScope.victoryPoints(card: Card) = if (zoneOf(card) == tavernMat) 4 else 0
 }
 
 /**
@@ -85,7 +85,7 @@ object Tunnel : CardDef("Tunnel", 3, CardType.REACTION), Victory, Trigger {
 	override val victoryPointValue = 2
 
 	/** "When you discard this": only this very card, only for whoever discarded it, and not in Clean-up. */
-	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: CardInstance): Response? =
+	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: Card): Response? =
 		// Not in anyone's Clean-up, not just yours.
 		if (occurrence.discarded.card == card && occurrence.discarder == player && game.currentTurn?.phase != Phase.CLEAN_UP) {
 			Response(card) {

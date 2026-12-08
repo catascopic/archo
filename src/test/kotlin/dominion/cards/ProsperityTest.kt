@@ -3,11 +3,11 @@ package dominion.cards
 import dominion.bots.BigMoneyBuyRules
 import dominion.bots.HeuristicBot
 import dominion.bots.BalancedBuyRules
-import dominion.card.CardDef
-import dominion.card.CardType
 import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
+import dominion.game.CardDef
 import dominion.game.CardTest
+import dominion.game.CardType
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.PlayerScope

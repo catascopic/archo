@@ -13,7 +13,7 @@ import dominion.cards.Quarry
 import dominion.cards.Silver
 import dominion.cards.WarChest
 import dominion.game.CardTest
-import dominion.game.PlayerState
+import dominion.game.Player
 import dominion.game.script
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
  * works, what it does, and its card), as each player sees them.
  */
 class AbilityTextTest : CardTest(players = 2, kingdom = listOf(Footpad, Charlatan, WarChest)) {
-	private fun linesFor(viewer: PlayerState) = game.abilities.toList().map { describe(it, viewer) }
+	private fun linesFor(viewer: Player) = game.abilities.toList().map { describe(it, viewer) }
 
 	@Test
 	fun `modifiers say what they do themselves`() {

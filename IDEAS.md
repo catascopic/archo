@@ -167,7 +167,7 @@ given" from "the discard pile", and no window is needed: one optional member on 
 check in `Game.gain`, which every gain goes through (buying included):
 
 ```kotlin
-open fun gainedInsteadOfDiscardPile(gainer: PlayerState): Destination? = null  // Den of Sin: gainer.hand
+open fun gainedInsteadOfDiscardPile(gainer: Player): Destination? = null  // Den of Sin: gainer.hand
 val dest = if (to === player.discard) card.def.gainedInsteadOfDiscardPile(player) ?: to else to
 ```
 
@@ -297,7 +297,7 @@ aren't cards' respond too: a `Response` may have no `source`, with a `label` and
 name (`choose`) rather than from the cards. A response can also declare `orderCantMatter`, so
 copies of one card (two Goons) resolve without asking.
 
-Any card with an ability that responds implements `Trigger` (card/CardDef.kt), which has one
+Any card with an ability that responds implements `Trigger` (game/CardDef.kt), which has one
 method per kind of occurrence (`onAttackPlayed`, `onCardGained`), each returning `null` by
 default. A card overrides the ones it cares about and returns the one response it offers right
 now, or `null`; it decides whose occurrence and where it has to be. The window asks each player's
@@ -427,7 +427,7 @@ Still needed:
   are the printed types only, and `def is Treasure` is for using a Treasure's own members
   (`coinValue`). A card that's a Treasure only by a rule has no `effect()`: playing it makes its
   $ (`Turn.instructionsFor`). Today every copy of a card has the same types; when an effect
-  changes some copies only, while it lasts (Inheritance: your Estates), the `CardInstance`
+  changes some copies only, while it lasts (Inheritance: your Estates), the `Card`
   versions of `typesOf` and `isType` are where that goes. One place still reads the
   definition: the bots' `actionRole`, since no rule makes anything an Action yet.
 - **`@CardCode` (a `@DslMarker`) marks the card scopes**: inside nested blocks (an `attack { }`,
@@ -441,9 +441,9 @@ Still needed:
   abilities keep, and ties its replays' abilities to itself. Cards that stay for the rest of the
   game (Champion, Hireling) will have `Unlimited` abilities that keep them.
 - **Turns are kept** (`Game.lastTurnOf`), and each records who gained what in which phase
-  (`TurnState.gainedBy`, `Play.gainedThisTurn`), for Smugglers and Treasury. What the game keeps
-  is a `TurnState`: plain data (player, number, counters, phase, plays, gains), with no
-  reference to the game. A `Turn` is that state plus the game, made when it's needed
+  (`Turn.gainedBy`, `Play.gainedThisTurn`), for Smugglers and Treasury. What the game keeps
+  is a `TurnRecord`: plain data (player, number, counters, phase, plays, gains), with no
+  reference to the game. A `Turn` is that record plus the game, made when it's needed
   (`Game.currentTurn`), as a `PlayerScope` is: it plays the phases, and holds a `PlayerScope`
   for their choices, draws and gains rather than being one. (It used to extend `PlayerScope`,
   which let anything holding a turn, even an old one, act for its player.) Card code reaches
@@ -468,7 +468,7 @@ Still needed:
 Data a card needs that the engine has no reason to track goes in an `Extensions` bag
 (game/Extensions.kt), keyed by an `Extension<T>` object the card declares, so the card's data is
 defined next to the card and the engine grows no card-specific fields. There are three bags: the
-turn's (`TurnState.extensions`, which ends with the turn: War Chest's names), each player's
+turn's (`Turn.extensions`, which ends with the turn: War Chest's names), each player's
 (Pirate Ship's tokens), each Supply pile's (Embargo's tokens), and the game's. The key carries the value's type, so `turn.extensions[WarChest.namedThisTurn]` is a
 `MutableList<CardDef>` with no cast in card code. Unlike Guava's class-to-instance map, two keys
 can hold the same type. Values are plain data, never a scope, which `assertNothingPointsBack`
@@ -506,7 +506,7 @@ buy before playing Treasures (see "playing around Corsair") would fix that. Then
 fitted as they were: Anvil, Worker's Village, Clerk (`Trigger.onTurnStarting` and `playNow`),
 City, Magnate, Rabble, Vault, Expand, Forge and King's Court. The bots don't use them well yet:
 they never buy the $7 cards (Gold comes first), and they never discard a Treasure to Anvil.
-Then VP tokens (`PlayerState.vpTokens`, `PlayerScope.plusVp`, counted in `Game.score`) and the
+Then VP tokens (`Player.vpTokens`, `PlayerScope.plusVp`, counted in `Game.score`) and the
 cards that give them: Monument, Bishop, Investment and Collection, with the 1st edition's
 Counting House and Mountebank, which needed nothing new. The bots buy the Actions among them by
 the usual rules, but never Investment or Collection (Treasures they have no rule for); Investment
@@ -587,7 +587,7 @@ now use its own spec. The rest were right already, since their limits have no Po
 turn, someone else controlling it, that player gaining what the possessed one would, and the
 possessed player's trashed cards set aside until the end of the turn. The card says all four:
 - `takeExtraTurn` returns an `ExtraTurn`, a handle to the turn (it's the ability that will give
-  it, and the turn remembers it as `TurnState.startedBy`). `during(extraTurn) { … }` sets up
+  it, and the turn remembers it as `TurnRecord.startedBy`). `during(extraTurn) { … }` sets up
   abilities with `Lifetime.DuringTurn`: they work only while that turn is played, and end with
   it, or once it won't happen (the ability that would give it is gone);
 - `controlPlayer(possessed)` is a modifier, `PlayerControl`. Only two places read it, through
@@ -628,7 +628,7 @@ rounds, by what each part needs from the engine:
 
 1. **Cards that needed little (done):** Hamlet, Menagerie, Shop, Advisor, Farmhands, Remake,
    Carnival, Horn of Plenty, Hunting Party, Jester, Journeyman, Soothsayer and Fairgrounds. New:
-   - `oneOfEachName` and `differentlyNamedCount` (game/CardInstance.kt) for "differently named
+   - `oneOfEachName` and `differentlyNamedCount` (game/Card.kt) for "differently named
      cards" (Investment uses them too); "a copy of a card in play" is `card !in inPlay`.
    - `ActionCard or TreasureCard`, a `CardSpec` of either type, "an Action or Treasure".
    - `playAtStartOfNextTurn` (Farmhands; see "Trigger windows" above), with a fix it showed up:
@@ -643,7 +643,7 @@ rounds, by what each part needs from the engine:
    that isn't an Action is bought), and none of these cards has a buy rule of its own yet.
    Herald waits for overpaying (round 3), so that it's whole when it comes.
 2. **Coffers (done):** Candlestick Maker, Plaza, Baker, Butcher, Footpad, Merchant Guild. New:
-   - `PlayerState.coffers`, like VP tokens a field rather than an extension, since the rules
+   - `Player.coffers`, like VP tokens a field rather than an extension, since the rules
      treat Coffers in general; `plusCoffers`, and `GameEvent.CoffersTaken`/`CoffersSpent`.
    - **Spending at any question.** The 2022 rule lets a player spend Coffers at any time in
      their own turn, even in the middle of resolving an ability. So every `Decider` method
@@ -651,8 +651,8 @@ rounds, by what each part needs from the engine:
      (checking it's their turn and they have that many: `Game.coffersSpendableBy`) before asking
      the same question again, made afresh: `PlayerScope.ask` and the loop in `chooseCards`
      rebuild the options and the prompt, so the Buy phase's "(you have $6)" and its affordable
-     cards follow the spend. The console takes `coffers N` at every question (the number is
-     required: `coffers` alone spending all was too easy to do by mistake); the bot spends only before buying, exactly what it takes to afford a card it
+     cards follow the spend. The console takes `coffers N` at every question (`coffers` alone
+     spends one; spending all, as it once did, was too easy to do by mistake); the bot spends only before buying, exactly what it takes to afford a card it
      wants more than any it can already buy. The same answer will serve Villagers (Action
      phase) and paying off Debt, which the rules also allow at any time in your turn.
    - A question with nothing to choose isn't asked, so it offers no chance to spend. That

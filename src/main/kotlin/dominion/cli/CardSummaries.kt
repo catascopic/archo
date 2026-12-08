@@ -1,6 +1,6 @@
 package dominion.cli
 
-import dominion.card.CardDef
+import dominion.game.CardDef
 import dominion.cards.*
 import dominion.cards.Collection // named outright: otherwise Kotlin's own Collection interface wins over the * import
 

@@ -1,17 +1,11 @@
 package dominion.game
 
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.Overpay
-import dominion.card.Playable
-import dominion.cards.Curse
-
 /** The four bonuses printed in bold on cards. */
 enum class Bonus { CARDS, ACTIONS, BUYS, COINS }
 
 /**
  * What a player paid beyond a card's cost when buying it, for a card that allows it ("$4+":
- * [dominion.card.Overpay]): [coins], and [potions], since a Potion can be overpaid too (Rules §
+ * [Overpay]): [coins], and [potions], since a Potion can be overpaid too (Rules §
  * IV, "Overpaying"). Shown as a cost: "$2", "$0P".
  */
 data class Overpayment(val coins: Int, val potions: Int = 0) {
@@ -42,12 +36,12 @@ enum class Phase {
 
 /**
  * What one turn is and was: its player, its counters, its phase, and who played and gained what
- * in it. Plain data, like [PlayerState]: it holds no reference to the game, so the game can keep
+ * in it. Plain data, like [Player]: it holds no reference to the game, so the game can keep
  * every one ([Game.lastTurnOf]) without anything pointing back at it. [Turn] is how the game
  * plays a turn with it.
  */
-class TurnState internal constructor(
-	val player: PlayerState,
+class TurnRecord internal constructor(
+	val player: Player,
 	/** Which turn of the game this is, counting from 1, extra turns included. Never reused. */
 	val number: Int,
 	/**
@@ -56,7 +50,7 @@ class TurnState internal constructor(
 	 */
 	internal val startedBy: Ability? = null,
 ) {
-	// Readable by anyone, changed only through [Turn.giveBonus] and the turn's own phases.
+	// Readable by anyone, changed only through [Turn]: its bonuses, Coffers and phases.
 	var actions = 1
 		internal set
 	var buys = 1
@@ -73,19 +67,19 @@ class TurnState internal constructor(
 		internal set
 
 	/** Who played what, in order: other players can play cards on this turn too (Pirate). */
-	private val playLog = mutableListOf<Pair<PlayerState, CardInstance>>()
+	private val playLog = mutableListOf<Pair<Player, Card>>()
 
-	internal fun recordPlay(player: PlayerState, card: CardInstance) {
+	internal fun recordPlay(player: Player, card: Card) {
 		playLog += player to card
 	}
 
 	/** One card gained on this turn: by whom, and in which phase. */
-	private class Gain(val player: PlayerState, val card: CardInstance, val phase: Phase)
+	private class Gain(val player: Player, val card: Card, val phase: Phase)
 
 	/** Every card gained on this turn, by anyone, in order. */
 	private val gainLog = mutableListOf<Gain>()
 
-	internal fun recordGain(player: PlayerState, card: CardInstance) {
+	internal fun recordGain(player: Player, card: Card) {
 		gainLog += Gain(player, card, phase)
 	}
 
@@ -93,14 +87,14 @@ class TurnState internal constructor(
 	 * The cards [by] gained on this turn, in order, or only those gained in [inPhase] (Treasury:
 	 * this Buy phase). Each is the card itself, wherever it is now.
 	 */
-	fun gainedBy(by: PlayerState, inPhase: Phase? = null): List<CardInstance> =
+	fun gainedBy(by: Player, inPhase: Phase? = null): List<Card> =
 		gainLog.filter { it.player == by && (inPhase == null || it.phase == inPhase) }.map { it.card }
 
 	/** Every card this turn's player played this turn, once per play (Throne Room counts twice). */
-	val played: List<CardInstance> get() = playedBy(player)
+	val played: List<Card> get() = playedBy(player)
 
 	/** Every card [by] played this turn, once per play: "this turn" for them too, on someone else's turn. */
-	fun playedBy(by: PlayerState): List<CardInstance> = playLog.filter { it.first == by }.map { it.second }
+	fun playedBy(by: Player): List<Card> = playLog.filter { it.first == by }.map { it.second }
 
 	fun timesPlayed(card: CardDef): Int = played.count { it.def == card }
 
@@ -111,35 +105,36 @@ class TurnState internal constructor(
 }
 
 /**
- * A turn being played: its [state] plus the game, which is what playing it needs. Like
+ * A turn being played: its [record] plus the game, which is what playing it needs. Like
  * [PlayerScope], it's a short-lived view, made whenever it's needed ([Game.currentTurn]) and not
  * kept by the game, so the game's own state never points back at the game. Two views of one
- * turn share its state, so either can be used.
+ * turn share its record, so either can be used.
  *
  * It isn't a scope card code runs in: the player's choices, draws and gains in its phases go
  * through a [PlayerScope] it holds.
  */
-class Turn internal constructor(internal val game: Game, internal val state: TurnState) {
-	val player: PlayerState get() = state.player
+class Turn internal constructor(internal val game: Game, internal val record: TurnRecord) {
+	val player: Player get() = record.player
 
 	/** This turn's player, for the choosing, drawing, gaining and discarding the phases do. */
 	private val you = PlayerScope(game, player)
 
-	// The state's, read here for convenience.
-	val actions: Int get() = state.actions
-	val buys: Int get() = state.buys
-	val coins: Int get() = state.coins
-	val potions: Int get() = state.potions
-	val phase: Phase get() = state.phase
-	val played: List<CardInstance> get() = state.played
+	// The record's, read here for convenience.
+	val number: Int get() = record.number
+	val actions: Int get() = record.actions
+	val buys: Int get() = record.buys
+	val coins: Int get() = record.coins
+	val potions: Int get() = record.potions
+	val phase: Phase get() = record.phase
+	val played: List<Card> get() = record.played
 
-	fun gainedBy(by: PlayerState, inPhase: Phase? = null): List<CardInstance> = state.gainedBy(by, inPhase)
+	fun gainedBy(by: Player, inPhase: Phase? = null): List<Card> = record.gainedBy(by, inPhase)
 
-	fun playedBy(by: PlayerState): List<CardInstance> = state.playedBy(by)
+	fun playedBy(by: Player): List<Card> = record.playedBy(by)
 
-	fun timesPlayed(card: CardDef): Int = state.timesPlayed(card)
+	fun timesPlayed(card: CardDef): Int = record.timesPlayed(card)
 
-	val extensions: Extensions get() = state.extensions
+	val extensions: Extensions get() = record.extensions
 
 	/**
 	 * What +[amount] [bonus] would give this turn's player right now, after the [BonusChange]s in
@@ -165,10 +160,18 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 		val adjusted = adjustBonus(bonus, amount)
 		when (bonus) {
 			Bonus.CARDS -> you.draw(adjusted)
-			Bonus.ACTIONS -> state.actions += adjusted
-			Bonus.BUYS -> state.buys += adjusted
-			Bonus.COINS -> state.coins += adjusted
+			Bonus.ACTIONS -> record.actions += adjusted
+			Bonus.BUYS -> record.buys += adjusted
+			Bonus.COINS -> record.coins += adjusted
 		}
+	}
+
+	/**
+	 * +$[count] for spending that many Coffers. It isn't a bonus from a card, so no [BonusChange]
+	 * applies to it. [PlayerScope] checks that they can be spent.
+	 */
+	internal fun addCoinsFromCoffers(count: Int) {
+		record.coins += count
 	}
 
 	/**
@@ -176,7 +179,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 	 * does nothing for another player's card played on this turn.
 	 */
 	internal fun producePotion(from: Play) {
-		if (from.player == player) state.potions += 1
+		if (from.player == player) record.potions += 1
 	}
 
 	/**
@@ -187,7 +190,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 	 * [by] is usually this turn's player, but not always: Pirate is played by whoever reacts
 	 * with it. Their card is discarded in this turn's Clean-up, unless something keeps it.
 	 */
-	suspend fun play(card: CardInstance, times: Int = 1, by: PlayerState = player): List<PlayOutcome> {
+	suspend fun play(card: Card, times: Int = 1, by: Player = player): List<PlayOutcome> {
 		require(game.isPlayable(card)) { "${card.def} can't be played" }
 		if (game.zoneOf(card) !== by.inPlay) game.move(card, by.inPlay, reason = MoveReason.PLAY)
 		return resolve(card, game.track(card), times, leftIn = null, by)
@@ -199,15 +202,15 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 	 * fails, Mining Village doesn't offer to, and Clean-up doesn't discard it. It's still a play,
 	 * so it counts for Conspirator, and an Attack still lets others react.
 	 */
-	suspend fun playLeavingIt(card: CardInstance, by: PlayerState = player): PlayOutcome {
+	suspend fun playLeavingIt(card: Card, by: Player = player): PlayOutcome {
 		require(game.isPlayable(card)) { "${card.def} can't be played" }
 		return resolve(card, game.lostTrackOf(card), times = 1, leftIn = game.zoneOf(card), by).single()
 	}
 
-	private suspend fun resolve(card: CardInstance, self: Tracked, times: Int, leftIn: Zone?, by: PlayerState): List<PlayOutcome> =
+	private suspend fun resolve(card: Card, self: Tracked, times: Int, leftIn: Zone?, by: Player): List<PlayOutcome> =
 		(1..times).map {
 			val play = Play(this, card, self, by)
-			state.recordPlay(by, card)
+			record.recordPlay(by, card)
 			game.record(GameEvent.Played(by.id, card, leftIn))
 			// Reactions happen when an Attack is played, before it does anything. So Moat works
 			// against Minion and Replace even though they only sometimes attack.
@@ -246,17 +249,17 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 	 * up for the start of this turn (Durations), in the order the player chooses.
 	 */
 	internal suspend fun startOfTurn() {
-		state.phase = Phase.START
+		record.phase = Phase.START
 		game.abilities.endAtStartOfTurn(player)
 		game.respondTo(Occurrence.TurnStarting(player))
 	}
 
 	internal suspend fun actionPhase() {
-		state.phase = Phase.ACTION
+		record.phase = Phase.ACTION
 		while (actions > 0) {
 			val action = you.chooseCard("Play an Action card", you.hand, Purpose.PLAY, optional = true) { game.isType(it, CardType.ACTION) }
 				?: break
-			state.actions -= 1
+			record.actions -= 1
 			play(action)
 		}
 	}
@@ -274,7 +277,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 	 * it's bought: so when-buy abilities that give $ or Coffers come too late for it.
 	 */
 	internal suspend fun buyPhase() {
-		state.phase = Phase.BUY
+		record.phase = Phase.BUY
 		while (true) {
 			val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY) { game.isType(it, CardType.TREASURE) }
 			if (treasures.isEmpty()) break
@@ -291,9 +294,9 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 			}).singleOrNull() ?: break
 			val overpaid = if (choice.def is Overpay) you.chooseOverpayment(choice) else Overpayment.NONE
 			val cost = game.costOf(choice.def)
-			state.buys -= 1
-			state.coins -= cost + overpaid.coins
-			state.potions -= game.potionsIn(choice.def) + overpaid.potions
+			record.buys -= 1
+			record.coins -= cost + overpaid.coins
+			record.potions -= game.potionsIn(choice.def) + overpaid.potions
 			game.record(GameEvent.Bought(player.id, choice.def, overpaid))
 			game.respondTo(Occurrence.CardBought(player, choice, game.zoneOf(choice) as SupplyPile, cost))
 			you.gainBought(choice.def, overpaid)
@@ -318,7 +321,7 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 	 * For now the order is the order they're in play; the rules let the player choose.
 	 */
 	internal suspend fun cleanUp() {
-		state.phase = Phase.CLEAN_UP
+		record.phase = Phase.CLEAN_UP
 		game.respondTo(Occurrence.CleanUpStarting(player))
 		for (owner in listOf(player) + game.playersAfter(player)) {
 			val staying = game.abilities.keptInPlay(game, owner)
@@ -332,5 +335,5 @@ class Turn internal constructor(internal val game: Game, internal val state: Tur
 		game.abilities.endOfTurn(game)
 	}
 
-	override fun toString() = state.toString()
+	override fun toString() = record.toString()
 }

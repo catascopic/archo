@@ -1,18 +1,13 @@
 package dominion.cards
 
-import dominion.card.Action
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.GainReaction
-import dominion.card.GameRule
-import dominion.card.Treasure
-import dominion.card.Trigger
-import dominion.card.WhenGainThis
 import dominion.game.ANY_NUMBER
+import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
-import dominion.game.CardInstance
+import dominion.game.Card
+import dominion.game.CardDef
 import dominion.game.CardQueries
+import dominion.game.CardType
 import dominion.game.Extension
 import dominion.game.GameEvent
 import dominion.game.Labeled
@@ -25,8 +20,13 @@ import dominion.game.Purpose
 import dominion.game.Response
 import dominion.game.SupplyPile
 import dominion.game.GainLimit
+import dominion.game.GainReaction
+import dominion.game.GameRule
 import dominion.game.Tracked
+import dominion.game.Treasure
 import dominion.game.TreasureCard
+import dominion.game.Trigger
+import dominion.game.WhenGainThis
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
 import dominion.game.named
@@ -239,7 +239,7 @@ object Clerk : CardDef("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, 
 	}
 
 	/** Each Clerk in hand is its own offer, so several can be played, before or after Durations. */
-	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: CardInstance): Response? =
+	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: Card): Response? =
 		if (occurrence.player == player && card in hand) {
 			val inHand = game.track(card)
 			Response(card, needs = listOf(inHand)) { playNow(inHand) }
@@ -380,7 +380,7 @@ object Investment : CardDef("Investment", 4), Treasure {
 	}
 
 	/** The Treasures in [cards], counting each name once. */
-	private fun CardQueries.differentTreasuresIn(cards: Iterable<CardInstance>): Int =
+	private fun CardQueries.differentTreasuresIn(cards: Iterable<Card>): Int =
 		cards.filter { it.isTreasure }.differentlyNamedCount()
 
 	enum class Choice(override val label: String) : Labeled {
@@ -463,7 +463,7 @@ val PROSPERITY: List<CardDef> = listOf(
 object RoyalSeal : CardDef("Royal Seal", 5), Treasure, Trigger {
 	override val coinValue = 2
 
-	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? =
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? =
 		if (occurrence.gainer == player && card in inPlay) {
 			val gained = occurrence.gained
 			Response(card, needs = listOf(gained)) { putOnDeck(gained) }
@@ -559,7 +559,7 @@ object Contraband : CardDef("Contraband", 5), Treasure {
 object Talisman : CardDef("Talisman", 4), Treasure, Trigger {
 	override val coinValue = 1
 
-	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: CardInstance): Response? {
+	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: Card): Response? {
 		val bought = occurrence.bought
 		val cheapEnough = occurrence.cost <= 4 && potionsIn(bought.def) == 0 // "$4 or less" has no Potion
 		return if (occurrence.buyer == player && card in inPlay && cheapEnough && !bought.isVictory) {
@@ -582,7 +582,7 @@ object Goons : CardDef("Goons", 6, CardType.ATTACK), Action, Trigger {
 		attack { discardDownTo(3) }
 	}
 
-	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: CardInstance): Response? =
+	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: Card): Response? =
 		if (occurrence.buyer == player && card in inPlay) {
 			Response(card, mandatory = true, orderCantMatter = true) { plusVp(1) }
 		} else {

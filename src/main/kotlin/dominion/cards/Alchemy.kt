@@ -1,14 +1,14 @@
 package dominion.cards
 
-import dominion.card.Action
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.Treasure
-import dominion.card.Victory
+import dominion.game.Action
 import dominion.game.ActionCard
-import dominion.game.CardInstance
+import dominion.game.Card
+import dominion.game.CardDef
+import dominion.game.CardType
 import dominion.game.Play
 import dominion.game.ScoringScope
+import dominion.game.Treasure
+import dominion.game.Victory
 import dominion.game.upTo
 
 // Alchemy (2009, with the 2022 versions of Herbalist and Alchemist, and the 2023 Possession): the
@@ -28,7 +28,7 @@ object Transmute : CardDef("Transmute", 0, potion = true), Action {
 
 /** 1 VP for every 3 Action cards you have, rounded down. */
 object Vineyard : CardDef("Vineyard", 0, potion = true), Victory {
-	override fun ScoringScope.victoryPoints(card: CardInstance) = cards.count { it.isAction } / 3
+	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.isAction } / 3
 }
 
 /** +1 Card, +1 Action. Of your top 4 cards, the Coppers and Potions go into your hand, and the rest back on top in any order. */

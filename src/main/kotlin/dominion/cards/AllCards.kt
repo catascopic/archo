@@ -1,6 +1,6 @@
 package dominion.cards
 
-import dominion.card.CardDef
+import dominion.game.CardDef
 
 /** Every kingdom card we have, including the ones removed in 2nd editions and the [PREVIEW] cards. */
 val ALL_KINGDOM_CARDS: List<CardDef> = buildList {

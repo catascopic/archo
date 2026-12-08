@@ -1,7 +1,5 @@
 package dominion.game
 
-import dominion.card.CardDef
-
 /** For "any number of cards": a `max` that never limits the choice. */
 const val ANY_NUMBER = Int.MAX_VALUE
 
@@ -17,7 +15,7 @@ private const val LOOKING_AT = "looking at"
  * It's a short-lived view (game + player), not stored state, so creating one is free.
  */
 @CardCode
-open class PlayerScope internal constructor(override val game: Game, val player: PlayerState) : CardQueries {
+open class PlayerScope internal constructor(override val game: Game, val player: Player) : CardQueries {
 
 	val hand: Zone get() = player.hand
 	val deck: Deck get() = player.deck
@@ -30,7 +28,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	// ---- Moving cards ----
 
-	fun draw(count: Int = 1): List<CardInstance> = game.draw(player, count)
+	fun draw(count: Int = 1): List<Card> = game.draw(player, count)
 
 	// Gaining, trashing and discarding set off abilities ("when you gain / trash / discard…"),
 	// so each has one route, here: it moves the cards, then opens a trigger window. Every other
@@ -58,7 +56,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** Gains this particular card from wherever it is (the trash, for Lurker). See the other [gain]. */
 	@OptIn(BypassesTriggers::class)
-	suspend fun gain(card: CardInstance, dest: Destination = discardPile): Tracked? {
+	suspend fun gain(card: Card, dest: Destination = discardPile): Tracked? {
 		if (controllerGains { gain(card) }) return null
 		val from = game.zoneOf(card) ?: return null
 		return afterGaining(game.gain(player, card, dest), from)
@@ -98,13 +96,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	private suspend fun afterGaining(
-		gained: CardInstance?,
+		gained: Card?,
 		from: Zone,
 		bought: Boolean = false,
 		overpaid: Overpayment = Overpayment.NONE,
 	): Tracked? {
 		val tracked = game.track(gained ?: return null)
-		game.currentTurn?.state?.recordGain(player, tracked.card)
+		game.currentTurn?.record?.recordGain(player, tracked.card)
 		game.respondTo(Occurrence.CardGained(player, tracked, from, bought, overpaid))
 		return tracked
 	}
@@ -114,7 +112,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * who trashes it, even when another player's card says to (Swindler). False if it couldn't
 	 * be moved.
 	 */
-	suspend fun trash(card: CardInstance): Boolean = trash(game.track(card))
+	suspend fun trash(card: Card): Boolean = trash(game.track(card))
 
 	/** Trashes a tracked card, unless it has moved since it was tracked (Watchtower's "that card"). */
 	suspend fun trash(card: Tracked): Boolean = trashAtOnce(listOf(card)).isNotEmpty()
@@ -123,11 +121,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Trashes [cards] at once (Chapel), then lets when-trash abilities respond to all of them, in
 	 * one window. Returns the cards trashed.
 	 */
-	suspend fun trashAll(cards: Iterable<CardInstance>): List<CardInstance> = trashAtOnce(cards.map(game::track))
+	suspend fun trashAll(cards: Iterable<Card>): List<Card> = trashAtOnce(cards.map(game::track))
 
 	/** The one route for trashing: every card moves before anything responds. */
 	@OptIn(BypassesTriggers::class)
-	private suspend fun trashAtOnce(cards: List<Tracked>): List<CardInstance> {
+	private suspend fun trashAtOnce(cards: List<Tracked>): List<Card> {
 		val trashed = cards.mapNotNull { card ->
 			if (!game.trash(card)) return@mapNotNull null // lost track of, so it stays where it is
 			Occurrence.CardTrashed(player, game.track(card.card), from = card.zone)
@@ -137,7 +135,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** Discards [card] (from the hand, unless it says otherwise), then lets when-discard abilities respond (Tunnel). */
-	suspend fun discard(card: CardInstance): Boolean = discard(game.track(card))
+	suspend fun discard(card: Card): Boolean = discard(game.track(card))
 
 	/** Discards a tracked card, unless it has moved since it was tracked. */
 	suspend fun discard(card: Tracked): Boolean = discardAtOnce(listOf(card)).isNotEmpty()
@@ -147,11 +145,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * abilities respond to all of them, in one window. So a Watchtower discarded along with a
 	 * Tunnel has left the hand before Tunnel's Gold is gained. Returns the cards discarded.
 	 */
-	suspend fun discardAll(cards: Iterable<CardInstance>): List<CardInstance> = discardAtOnce(cards.map(game::track))
+	suspend fun discardAll(cards: Iterable<Card>): List<Card> = discardAtOnce(cards.map(game::track))
 
 	/** The one route for discarding: every card moves before anything responds. */
 	@OptIn(BypassesTriggers::class)
-	private suspend fun discardAtOnce(cards: List<Tracked>): List<CardInstance> {
+	private suspend fun discardAtOnce(cards: List<Tracked>): List<Card> {
 		val discarded = cards.mapNotNull { card ->
 			require(card.zone.owner == player.id) { "$player can't discard $card: it isn't theirs" }
 			if (!game.discard(card)) return@mapNotNull null
@@ -161,16 +159,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		return discarded.map { it.discarded.card }
 	}
 
-	fun putOnDeck(card: CardInstance): Boolean = game.move(card, deck)
+	fun putOnDeck(card: Card): Boolean = game.move(card, deck)
 
 	/** Puts [card] into the discard pile, which isn't discarding it: no when-discard abilities happen. */
-	fun putIntoDiscardPile(card: CardInstance): Boolean = game.move(card, discardPile)
+	fun putIntoDiscardPile(card: Card): Boolean = game.move(card, discardPile)
 
 	/** Sets a tracked card aside in [zone], unless it has moved since it was tracked (Possession's trashed cards). */
 	fun setAside(card: Tracked, zone: Zone): Boolean = game.move(card, zone, reason = MoveReason.SET_ASIDE)
 
 	/** Puts [card] into the hand: not drawing it, so nothing that changes draws applies (Patrol, Sea Chart). */
-	fun putIntoHand(card: CardInstance): Boolean = game.move(card, hand)
+	fun putIntoHand(card: Card): Boolean = game.move(card, hand)
 
 	/** Puts a tracked card into the hand, unless it has moved since it was tracked (Haven's card, next turn). */
 	fun putIntoHand(card: Tracked): Boolean = game.move(card, hand)
@@ -180,21 +178,21 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * time: unlike [discardAll], nothing responds to it, so there's no window to share. Returns the
 	 * cards put there.
 	 */
-	fun putAllIntoHand(cards: Iterable<CardInstance>): List<CardInstance> = cards.filter { putIntoHand(it) }
+	fun putAllIntoHand(cards: Iterable<Card>): List<Card> = cards.filter { putIntoHand(it) }
 
 	/**
 	 * Puts [card] wherever in the deck this player chooses: on top, under any number of cards,
 	 * or on the bottom (Secret Passage; Stash, when shuffled). With an empty deck there's only
 	 * one place, so nothing is asked.
 	 */
-	suspend fun putAnywhereInDeck(card: CardInstance): Boolean {
+	suspend fun putAnywhereInDeck(card: Card): Boolean {
 		val places = (0..deck.size).toList() // how many cards go above it
 		val cardsAbove = if (deck.isEmpty()) 0 else choose(places, "Where in your deck should ${card.def} go?", card) { placeInDeck(it) }
 		return game.move(card, deck.under(cardsAbove))
 	}
 
 	/** Puts [card] on the bottom of the deck (Pearl Diver, putting back the card it looked at). */
-	fun putOnBottomOfDeck(card: CardInstance): Boolean = game.move(card, deck.onBottom)
+	fun putOnBottomOfDeck(card: Card): Boolean = game.move(card, deck.onBottom)
 
 	/** A name for the place in the deck under [cardsAbove] cards. */
 	private fun placeInDeck(cardsAbove: Int): String = when (cardsAbove) {
@@ -205,7 +203,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** Returns [card] to the Supply pile it belongs to (Ambassador). False if it has none. */
-	fun returnToSupply(card: CardInstance): Boolean = game.returnToSupply(card)
+	fun returnToSupply(card: Card): Boolean = game.returnToSupply(card)
 
 	/** Whether a copy of [def] could go back to the Supply: it has a pile there, even an empty one. */
 	fun canReturnToSupply(def: CardDef): Boolean = game.supply.homePileOf(def) != null
@@ -216,11 +214,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * meanwhile (Rules § III, "Revealing or looking at cards"): it isn't in the deck until card
 	 * code puts it somewhere, usually back.
 	 */
-	fun lookAtBottomOfDeck(): CardInstance? =
+	fun lookAtBottomOfDeck(): Card? =
 		game.bottomOfDeck(player)?.also { game.move(it, newSetAsideZone(LOOKING_AT), reason = MoveReason.PUT) }
 
 	/** Takes the top card of the deck to look at privately (Crystal Ball). See [lookAtFromDeck]. */
-	fun lookAtTopOfDeck(): CardInstance? = lookAtFromDeck(1).singleOrNull()
+	fun lookAtTopOfDeck(): Card? = lookAtFromDeck(1).singleOrNull()
 
 	/**
 	 * "+N VP": takes N Victory point tokens (Monument, Bishop). They count towards the score at
@@ -252,7 +250,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			"$player can't spend $count Coffers now (they may spend ${game.coffersSpendableBy(player)})"
 		}
 		player.coffers -= count
-		game.currentTurn!!.state.coins += count // `!!`: there is one, or no Coffers could be spent
+		game.currentTurn!!.addCoinsFromCoffers(count) // `!!`: there is one, or no Coffers could be spent
 		game.record(GameEvent.CoffersSpent(player.id, count, player.coffers))
 	}
 
@@ -265,7 +263,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * some the usual way instead, the options are made again for what's left, and those don't
 	 * count for the card. Not asked when none can be spent.
 	 */
-	suspend fun spendAnyCoffers(subject: CardInstance, thenGain: (coffers: Int) -> GainLimit): Int {
+	suspend fun spendAnyCoffers(subject: Card, thenGain: (coffers: Int) -> GainLimit): Int {
 		while (true) {
 			val most = game.coffersSpendableBy(player)
 			if (most == 0) return 0
@@ -302,10 +300,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		optional: Boolean = false,
 		suffix: String? = null,
 		prompt: String = choicePrompt(Purpose.DISCARD, AnyCard, min, max, optional, sourceOf(hand), suffix = suffix),
-	): List<CardInstance> = discardAll(chooseCards(CardPick(AnyCard, hand, Purpose.DISCARD, min, max, optional, prompt = { prompt })))
+	): List<Card> = discardAll(chooseCards(CardPick(AnyCard, hand, Purpose.DISCARD, min, max, optional, prompt = { prompt })))
 
 	/** Sets the top card of the deck aside in [dest] (shuffling first if needed), unseen: Native Village. */
-	fun setAsideFromDeck(dest: Zone): CardInstance? =
+	fun setAsideFromDeck(dest: Zone): Card? =
 		game.moveFromDeck(player, 1, dest, MoveReason.SET_ASIDE).singleOrNull()
 
 	/**
@@ -320,13 +318,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** Discards the top card of the deck (shuffling first if needed) and returns it. */
-	suspend fun discardFromDeck(): CardInstance? = game.topOfDeck(player)?.also { discard(it) }
+	suspend fun discardFromDeck(): Card? = game.topOfDeck(player)?.also { discard(it) }
 
 	/** Trashes the top card of the deck (shuffling first if needed) and returns it (Swindler). */
-	suspend fun trashFromDeck(): CardInstance? = game.topOfDeck(player)?.also { trash(it) }
+	suspend fun trashFromDeck(): Card? = game.topOfDeck(player)?.also { trash(it) }
 
 	/** Reveals the top card of the deck into [into], for effects that reveal one at a time (Saboteur). */
-	fun revealNextFromDeck(into: Zone): CardInstance? =
+	fun revealNextFromDeck(into: Zone): Card? =
 		game.moveFromDeck(player, 1, into, MoveReason.PUT).singleOrNull()?.also { reveal(it) }
 
 	/**
@@ -336,9 +334,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * empty too, the dig stops with what it found. Nothing is done with the cards: the card
 	 * that dug moves them, usually [Dig.found] first and then whatever is left (`discardAll(dig)`).
 	 */
-	fun digFor(count: Int = 1, filter: (CardInstance) -> Boolean): Dig {
+	fun digFor(count: Int = 1, filter: (Card) -> Boolean): Dig {
 		val revealed = newSetAsideZone(REVEALED)
-		val found = mutableListOf<CardInstance>()
+		val found = mutableListOf<Card>()
 		while (found.size < count) {
 			val card = revealNextFromDeck(into = revealed) ?: break
 			if (filter(card)) found += card
@@ -388,7 +386,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * nothing ties it to the card that set this up. Returns false, and sets nothing up, if [card]
 	 * couldn't be moved.
 	 */
-	fun playAtStartOfNextTurn(card: CardInstance): Boolean {
+	fun playAtStartOfNextTurn(card: Card): Boolean {
 		val zone = newFaceUpZone("set aside to play next turn")
 		if (!game.move(card, zone, reason = MoveReason.SET_ASIDE)) return false
 		val setUpIn = game.currentTurnNumber ?: 0
@@ -403,19 +401,19 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * kept lambda doesn't keep this scope (see [Ability]). [about] says what it does, for the
 	 * status ([Ability.about]).
 	 */
-	fun atEndOfThisTurn(card: CardInstance, about: String, effect: suspend TriggerScope.() -> Unit) {
+	fun atEndOfThisTurn(card: Card, about: String, effect: suspend TriggerScope.() -> Unit) {
 		val turn = game.currentTurnNumber ?: return
 		game.abilities.add(Ability(player, game.track(card), Lifetime.ThisTurn, AtEndOfTurn(player, effect), turn, about))
 	}
 
 	/**
-	 * How much to overpay for [card], which is being bought ([dominion.card.Overpay]): from
+	 * How much to overpay for [card], which is being bought ([Overpay]): from
 	 * nothing up to all the $ and Potions left beyond its cost. Not asked when nothing is left
 	 * over, nor while someone else controls this player (Possession), since then they gain
 	 * nothing and the overpay ability can't happen. Spending Coffers here is allowed, and makes
 	 * the options again.
 	 */
-	internal suspend fun chooseOverpayment(card: CardInstance): Overpayment {
+	internal suspend fun chooseOverpayment(card: Card): Overpayment {
 		if (game.controllerOf(player) != null) return Overpayment.NONE
 		while (true) {
 			val turn = game.currentTurn ?: return Overpayment.NONE
@@ -446,7 +444,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Sets [card] aside face down in a zone of its own called [name] (Haven): still this player's
 	 * card, but only they know which it is. Returns a handle for getting it back later.
 	 */
-	fun setAsideFaceDown(card: CardInstance, name: String): Tracked {
+	fun setAsideFaceDown(card: Card, name: String): Tracked {
 		val zone = FaceDownZone(name, player.id)
 		game.move(card, zone, reason = MoveReason.SET_ASIDE)
 		return game.track(card)
@@ -457,7 +455,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Province). Returns a handle to it there: one taken before the move would have lost track of
 	 * it, since moving a card is what loses track.
 	 */
-	fun setAsideFaceUp(card: CardInstance, name: String): Tracked {
+	fun setAsideFaceUp(card: Card, name: String): Tracked {
 		game.move(card, newFaceUpZone(name), reason = MoveReason.SET_ASIDE)
 		return game.track(card)
 	}
@@ -468,9 +466,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** How many Potions [card] costs (see [Game.potionsIn]). */
 	fun potionsIn(card: CardDef): Int = game.potionsIn(card)
 
-	fun reveal(card: CardInstance) = reveal(listOf(card))
+	fun reveal(card: Card) = reveal(listOf(card))
 
-	fun reveal(cards: List<CardInstance>) {
+	fun reveal(cards: List<Card>) {
 		if (cards.isNotEmpty()) game.record(GameEvent.Revealed(player.id, cards))
 	}
 
@@ -495,22 +493,22 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	suspend fun chooseCards(
 		prompt: String,
-		from: Iterable<CardInstance>,
+		from: Iterable<Card>,
 		purpose: Purpose,
 		min: Int = 0,
 		max: Int = Int.MAX_VALUE,
 		optional: Boolean = false,
-		subject: CardInstance? = null,
+		subject: Card? = null,
 		thenGain: GainLimit? = null,
-		filter: (CardInstance) -> Boolean = { true },
-	): List<CardInstance> = chooseCards(CardPick(AnyCard, from, purpose, min, max, optional, subject, thenGain, prompt = { prompt }, filter = filter))
+		filter: (Card) -> Boolean = { true },
+	): List<Card> = chooseCards(CardPick(AnyCard, from, purpose, min, max, optional, subject, thenGain, prompt = { prompt }, filter = filter))
 
 	/**
 	 * Asks the question [pick] describes: the one place a choice of cards is asked, which every
 	 * other way of choosing cards comes to. Its options are made afresh each time it's asked, as
 	 * it is again after the player spends Coffers: that can make more cards affordable.
 	 */
-	internal suspend fun chooseCards(pick: CardPick): List<CardInstance> {
+	internal suspend fun chooseCards(pick: CardPick): List<Card> {
 		while (true) {
 			val options = pick.from.filter { pick.what.matches(game, it) && pick.filter(it) }
 			val most = minOf(pick.max, options.size)
@@ -540,7 +538,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Asks [pick] as a choice of one card, or of none if it's optional. `copy` is a data class's:
 	 * the same pick with the numbers changed.
 	 */
-	private suspend fun chooseOne(pick: CardPick): CardInstance? =
+	private suspend fun chooseOne(pick: CardPick): Card? =
 		chooseCards(pick.copy(min = if (pick.optional) 0 else 1, max = 1)).singleOrNull()
 
 	/**
@@ -563,13 +561,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** Asks for one card. Returns null if [optional] and the player declines, or if there's nothing to choose. */
 	suspend fun chooseCard(
 		prompt: String,
-		from: Iterable<CardInstance>,
+		from: Iterable<Card>,
 		purpose: Purpose,
 		optional: Boolean,
-		subject: CardInstance? = null,
+		subject: Card? = null,
 		thenGain: GainLimit? = null,
-		filter: (CardInstance) -> Boolean = { true },
-	): CardInstance? =
+		filter: (Card) -> Boolean = { true },
+	): Card? =
 		chooseOne(CardPick(AnyCard, from, purpose, optional = optional, subject = subject, thenGain = thenGain, prompt = { prompt }, filter = filter))
 
 	/**
@@ -583,37 +581,37 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	suspend fun chooseCards(
 		what: CardSpec,
-		from: Iterable<CardInstance>,
+		from: Iterable<Card>,
 		purpose: Purpose,
 		min: Int = 0,
 		max: Int = ANY_NUMBER,
 		optional: Boolean = false,
-		subject: CardInstance? = null,
+		subject: Card? = null,
 		thenGain: GainLimit? = null,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
 		verb: String? = null,
-	): List<CardInstance> = chooseCards(CardPick(what, from, purpose, min, max, optional, subject, thenGain, suffix, source, verb))
+	): List<Card> = chooseCards(CardPick(what, from, purpose, min, max, optional, subject, thenGain, suffix, source, verb))
 
 	/** Asks for one card that [what] allows, with a prompt worded from the choice ([chooseCards]). */
 	suspend fun chooseCard(
 		what: CardSpec,
-		from: Iterable<CardInstance>,
+		from: Iterable<Card>,
 		purpose: Purpose,
 		optional: Boolean,
-		subject: CardInstance? = null,
+		subject: Card? = null,
 		thenGain: GainLimit? = null,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
 		verb: String? = null,
-	): CardInstance? = chooseOne(CardPick(what, from, purpose, optional = optional, subject = subject, thenGain = thenGain, suffix = suffix, source = source, verb = verb))
+	): Card? = chooseOne(CardPick(what, from, purpose, optional = optional, subject = subject, thenGain = thenGain, suffix = suffix, source = source, verb = verb))
 
 	/**
 	 * Where [from] is, for a prompt: "from your hand", or for this player's cards set aside by
 	 * [revealFromDeck] and [lookAtFromDeck], "you revealed" and "you're looking at". Nothing for
 	 * zones a prompt needn't name.
 	 */
-	private fun sourceOf(from: Iterable<CardInstance>): String? = when {
+	private fun sourceOf(from: Iterable<Card>): String? = when {
 		from is Zone && (from === hand || from === discardPile || from === game.trash) -> "from ${from.phrase}"
 		from is SupplyTopCards -> "from ${from.describe()}"
 		from is Zone && from.owner == player.id && from.name == REVEALED -> "you revealed"
@@ -655,7 +653,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * (Anvil's discard), as [thenGain] describes it: the same value the player was shown when
 	 * choosing the card, so the two can't differ.
 	 */
-	suspend fun gainCardFor(trashed: CardInstance, thenGain: GainLimit, dest: Destination = discardPile): Tracked? =
+	suspend fun gainCardFor(trashed: Card, thenGain: GainLimit, dest: Destination = discardPile): Tracked? =
 		gainCard(thenGain.specFor(game, trashed.def), dest)
 
 	/** "to your hand" or "onto your deck" for a gain's prompt; nothing for the usual discard pile. */
@@ -684,46 +682,46 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** Trashes a card that [what] allows from [from]. [thenGain] tells the player what it will turn into (Remodel). */
 	suspend fun trash(
 		what: CardSpec,
-		from: Iterable<CardInstance>,
+		from: Iterable<Card>,
 		optional: Boolean = false,
 		thenGain: GainLimit? = null,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
-	): CardInstance? =
+	): Card? =
 		chooseOne(CardPick(what, from, Purpose.TRASH, optional = optional, thenGain = thenGain, suffix = suffix, source = source))
 			?.takeIf { trash(it) }
 
 	/** Discards a card that [what] allows from [from] (Baron's Estate). [thenGain] as for [trash] (Anvil). */
 	suspend fun discard(
 		what: CardSpec,
-		from: Iterable<CardInstance>,
+		from: Iterable<Card>,
 		optional: Boolean = false,
 		thenGain: GainLimit? = null,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
-	): CardInstance? =
+	): Card? =
 		chooseOne(CardPick(what, from, Purpose.DISCARD, optional = optional, thenGain = thenGain, suffix = suffix, source = source))
 			?.takeIf { discard(it) }
 
 	/** Puts a card that [what] allows from [from] onto the deck (Harbinger, from the discard pile). */
 	suspend fun putOnDeck(
 		what: CardSpec,
-		from: Iterable<CardInstance>,
+		from: Iterable<Card>,
 		optional: Boolean = false,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
-	): CardInstance? =
+	): Card? =
 		chooseOne(CardPick(what, from, Purpose.TOP_DECK, optional = optional, suffix = suffix, source = source))
 			?.takeIf { putOnDeck(it) }
 
 	/** Reveals a card that [what] allows from [from], which stays where it is (Explorer's Province). */
 	suspend fun reveal(
 		what: CardSpec,
-		from: Iterable<CardInstance>,
+		from: Iterable<Card>,
 		optional: Boolean = false,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
-	): CardInstance? =
+	): Card? =
 		chooseOne(CardPick(what, from, Purpose.REVEAL, optional = optional, suffix = suffix, source = source))
 			?.also { reveal(it) }
 
@@ -737,16 +735,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		thenGain: GainLimit? = null,
 		optional: Boolean = false,
 		suffix: String? = null,
-	): CardInstance? = trash(what, from = hand, optional, thenGain, suffix)
+	): Card? = trash(what, from = hand, optional, thenGain, suffix)
 
 	/** "Put a card from your hand onto your deck" (Artisan, Courtyard). Returns the card, or null with an empty hand. */
-	suspend fun putOnDeckFromHand(what: CardSpec = AnyCard): CardInstance? = putOnDeck(what, from = hand)
+	suspend fun putOnDeckFromHand(what: CardSpec = AnyCard): Card? = putOnDeck(what, from = hand)
 
 	/**
 	 * "Put [count] cards from your hand onto your deck" (Ghost Ship, Secret Chamber): chosen
 	 * together, then put there in the order the player chooses. Returns them.
 	 */
-	suspend fun putOnDeckFromHand(count: Int): List<CardInstance> {
+	suspend fun putOnDeckFromHand(count: Int): List<Card> {
 		val chosen = chooseCards(AnyCard, hand, Purpose.TOP_DECK, min = count, max = count)
 		putOnDeckInOrder(chosen)
 		return chosen
@@ -757,7 +755,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * hand is too small). Trashed all at once, so when-trash abilities resolve after every card is
 	 * gone. Returns the trashed cards. The prompt is worded from the numbers unless [prompt] is given.
 	 */
-	suspend fun trashFromHand(min: Int, max: Int = min, prompt: String = trashPrompt(min, max)): List<CardInstance> =
+	suspend fun trashFromHand(min: Int, max: Int = min, prompt: String = trashPrompt(min, max)): List<Card> =
 		trashAll(chooseCards(prompt, hand, Purpose.TRASH, min, max))
 
 	private fun trashPrompt(min: Int, max: Int): String = choicePrompt(Purpose.TRASH, AnyCard, min, max, source = sourceOf(hand))
@@ -772,7 +770,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun <T> choose(
 		options: List<T>,
 		prompt: String = "Choose one",
-		subject: CardInstance? = null,
+		subject: Card? = null,
 		label: (T) -> String = ::labelOf,
 	): T {
 		require(options.isNotEmpty()) { "Nothing to choose from for \"$prompt\"" }
@@ -790,7 +788,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun nameACard(
 		prompt: String,
 		why: NameFor,
-		about: PlayerState = player,
+		about: Player = player,
 		suggestions: List<CardDef> = game.cardsInGame,
 	): CardDef {
 		val named = ask { it.nameCard(game, player, NameChoice(prompt, why, about, suggestions)) }
@@ -808,7 +806,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Village?"): the log just above it says which card is asking. A question that isn't about
 	 * doing something to one card (Chancellor's) is a [yesNo].
 	 */
-	suspend fun mayDo(purpose: Purpose, card: CardInstance, prompt: String = yesNoPrompt(purpose, card.def)): Boolean =
+	suspend fun mayDo(purpose: Purpose, card: Card, prompt: String = yesNoPrompt(purpose, card.def)): Boolean =
 		ask { it.confirm(game, player, YesNoChoice(prompt, purpose, card)) }
 
 	/**
@@ -819,7 +817,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun mayPutOnDeck(card: Tracked): Boolean =
 		game.isTrackable(card) && mayDo(Purpose.TOP_DECK, card.card) && putOnDeck(card)
 
-	suspend fun yesNo(prompt: String, subject: CardInstance? = null): Boolean =
+	suspend fun yesNo(prompt: String, subject: Card? = null): Boolean =
 		choose(listOf(true, false), prompt, subject) { if (it) "Yes" else "No" }
 
 	/**
@@ -847,14 +845,14 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** Puts [cards] onto the deck in an order the player chooses. */
-	suspend fun putOnDeckInOrder(cards: List<CardInstance>, prompt: String = "Put them onto your deck in any order") {
+	suspend fun putOnDeckInOrder(cards: List<Card>, prompt: String = "Put them onto your deck in any order") {
 		val order = if (cards.size <= 1) cards else ask { it.orderCards(game, player, prompt, cards) }
 		require(order.size == cards.size && order.toSet() == cards.toSet()) { "$player's order isn't a rearrangement of $cards" }
 		for (card in order.asReversed()) putOnDeck(card) // last one put down ends up on top
 	}
 
 	/** Puts [cards] that were revealed or looked at back onto the deck, in the order the player chooses (Sentry's "the rest"). */
-	suspend fun putBackInAnyOrder(cards: Iterable<CardInstance>) =
+	suspend fun putBackInAnyOrder(cards: Iterable<Card>) =
 		putOnDeckInOrder(cards.toList(), prompt = "Put them back onto your deck in any order")
 
 	/** A small count as a word, for prompts ("Choose two"); larger ones as digits. */
@@ -878,15 +876,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
  * the ones still there, in the order they were revealed: so after moving [found], `discardAll(dig)`
  * discards the rest, and anything the card couldn't move too.
  *
- * `: Iterable<CardInstance>` is what lets a [Dig] go in a `for` loop, or anywhere a collection
+ * `: Iterable<Card>` is what lets a [Dig] go in a `for` loop, or anywhere a collection
  * of cards is expected; [iterator] is the one function that interface asks for.
  */
-class Dig(val found: List<CardInstance>, private val revealed: Zone) : Iterable<CardInstance> {
+class Dig(val found: List<Card>, private val revealed: Zone) : Iterable<Card> {
 	/** The revealed cards still set aside that didn't pass the filter, for a card that moves them first (Venture). */
-	val others: List<CardInstance> get() = revealed.filter { it !in found }
+	val others: List<Card> get() = revealed.filter { it !in found }
 
 	/** A copy, so cards can be moved away while it's gone through. */
-	override fun iterator(): Iterator<CardInstance> = revealed.toList().iterator()
+	override fun iterator(): Iterator<Card> = revealed.toList().iterator()
 }
 
 /**
@@ -906,18 +904,18 @@ class Dig(val found: List<CardInstance>, private val revealed: Zone) : Iterable<
  */
 internal data class CardPick(
 	val what: CardSpec,
-	val from: Iterable<CardInstance>,
+	val from: Iterable<Card>,
 	val purpose: Purpose,
 	val min: Int = 0,
 	val max: Int = ANY_NUMBER,
 	val optional: Boolean = false,
-	val subject: CardInstance? = null,
+	val subject: Card? = null,
 	val thenGain: GainLimit? = null,
 	val suffix: String? = null,
 	val source: String? = null,
 	val verb: String? = null,
 	val prompt: (() -> String)? = null,
-	val filter: (CardInstance) -> Boolean = { true },
+	val filter: (Card) -> Boolean = { true },
 ) {
 	/** The prompt as it reads now. `?.invoke()` calls a lambda that may be null. */
 	fun promptText(): String = prompt?.invoke() ?: choicePrompt(purpose, what, min, max, optional, source, suffix = suffix, verb = verb)

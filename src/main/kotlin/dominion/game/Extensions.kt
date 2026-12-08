@@ -21,8 +21,8 @@ class Extension<T>(
 }
 
 /**
- * The data cards keep in one place: a turn's ([TurnState.extensions], which ends with the turn),
- * a player's ([PlayerState.extensions]), a Supply pile's ([SupplyPile.extensions]), or the whole
+ * The data cards keep in one place: a turn's ([TurnRecord.extensions], which ends with the turn),
+ * a player's ([Player.extensions]), a Supply pile's ([SupplyPile.extensions]), or the whole
  * game's ([Game.extensions]). Read and written by key: `turn.extensions[namedThisTurn] += card`.
  */
 class Extensions internal constructor() {

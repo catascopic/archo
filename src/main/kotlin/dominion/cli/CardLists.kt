@@ -1,11 +1,11 @@
 package dominion.cli
 
-import dominion.card.CardDef
-import dominion.game.CardInstance
+import dominion.game.CardDef
+import dominion.game.Card
 import dominion.game.Game
 
 /** "Smithy, Copper x3, Estate": Actions first, then Treasures, then the rest, most expensive first. */
-fun grouped(game: Game, cards: Iterable<CardInstance>): String =
+fun grouped(game: Game, cards: Iterable<Card>): String =
 	cards.map { it.def }.sortedWith(displayOrder(game)).groupingBy { it }.eachCount().entries
 		.joinToString { (def, count) -> if (count == 1) def.name else "${def.name} x$count" }
 

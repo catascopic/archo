@@ -1,11 +1,10 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.card.Action
-import dominion.card.CardDef
-import dominion.card.Trigger
 import dominion.cli.EventFormatter
-import dominion.game.CardInstance
+import dominion.game.Action
+import dominion.game.Card
+import dominion.game.CardDef
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.MoveReason
@@ -14,6 +13,7 @@ import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Response
 import dominion.game.Seat
+import dominion.game.Trigger
 import dominion.game.Zone
 import dominion.game.defs
 import dominion.game.put
@@ -292,7 +292,7 @@ private object Keep : CardDef("Keep", 4), Action, Trigger {
 		plusActions(2)
 	}
 
-	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: CardInstance): Response? {
+	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: Card): Response? {
 		if (occurrence.trashed.card != card || occurrence.trasher != player) return null
 		return Response(card, mandatory = true) { game.move(occurrence.trashed, hand) }
 	}

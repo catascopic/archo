@@ -1,14 +1,13 @@
 package dominion.cards
 
-import dominion.card.Action
-import dominion.card.AttackReaction
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.Victory
 import dominion.game.ANY_NUMBER
+import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
-import dominion.game.CardInstance
+import dominion.game.AttackReaction
+import dominion.game.Card
+import dominion.game.CardDef
+import dominion.game.CardType
 import dominion.game.Zone
 import dominion.game.Play
 import dominion.game.ScoringScope
@@ -16,6 +15,7 @@ import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.GainLimit
 import dominion.game.TreasureCard
+import dominion.game.Victory
 import dominion.game.VictoryCard
 import dominion.game.named
 
@@ -94,7 +94,7 @@ object Festival : CardDef("Festival", 5), Action {
 }
 
 object Gardens : CardDef("Gardens", 4), Victory {
-	override fun ScoringScope.victoryPoints(card: CardInstance) = cards.size / 10
+	override fun ScoringScope.victoryPoints(card: Card) = cards.size / 10
 }
 
 object Harbinger : CardDef("Harbinger", 3), Action {
@@ -317,7 +317,7 @@ object Spy : CardDef("Spy", 4, CardType.ATTACK), Action {
  */
 object Thief : CardDef("Thief", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
-		val trashed = mutableListOf<CardInstance>()
+		val trashed = mutableListOf<Card>()
 		val revealedBy = mutableListOf<Pair<PlayerScope, Zone>>()
 		attack {
 			val revealed = revealFromDeck(2)

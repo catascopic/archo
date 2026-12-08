@@ -1,14 +1,14 @@
 package dominion.bots
 
-import dominion.card.Action
+import dominion.game.Action
 import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cli.chooseExtraPiles
 import dominion.game.Answer
 import dominion.game.CardChoice
-import dominion.game.CardInstance
+import dominion.game.Card
 import dominion.game.Decider
 import dominion.game.Game
-import dominion.game.PlayerState
+import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.Seat
 import kotlin.random.Random
@@ -26,7 +26,7 @@ private class Watcher(private val bot: Decider) : Decider by bot {
 	var strandedActions = 0
 	private var lastTurn = -1
 
-	override suspend fun chooseCards(game: Game, player: PlayerState, choice: CardChoice): Answer<List<CardInstance>> {
+	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		if (choice.purpose == Purpose.BUY && game.turnNumber != lastTurn) {
 			lastTurn = game.turnNumber
 			val stranded = player.hand.count { it.def is Action }

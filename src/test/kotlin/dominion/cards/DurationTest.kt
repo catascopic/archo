@@ -1,16 +1,16 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.card.Action
-import dominion.card.CardDef
-import dominion.card.CardType
 import dominion.cli.EventFormatter
+import dominion.game.Action
 import dominion.game.CardChoice
+import dominion.game.CardDef
 import dominion.game.CardTest
+import dominion.game.CardType
 import dominion.game.FaceDownZone
 import dominion.game.Game
 import dominion.game.Play
-import dominion.game.PlayerState
+import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.Seat
 import dominion.game.Turn
@@ -244,7 +244,7 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
 		game.put(alice.hand, Gold)
 		alice.script.pick(Gold)
 		play(Haven)
-		fun lines(viewer: PlayerState?) = EventFormatter(game, viewer?.id).let { log -> game.events.mapNotNull(log::describe).map { it.trim() } }
+		fun lines(viewer: Player?) = EventFormatter(game, viewer?.id).let { log -> game.events.mapNotNull(log::describe).map { it.trim() } }
 		assertTrue("You set aside Gold" in lines(alice))
 		assertTrue("Alice sets aside a card" in lines(bob))
 		assertTrue("Alice sets aside a card" in lines(null))

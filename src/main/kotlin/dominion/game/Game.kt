@@ -1,10 +1,5 @@
 package dominion.game
 
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.GameRule
-import dominion.card.Playable
-import dominion.card.Treasure
 import dominion.cards.BASIC_CARDS
 import dominion.cards.COLONY_CARDS
 import dominion.cards.Colony
@@ -20,7 +15,7 @@ import dominion.cards.Silver
 import kotlin.random.Random
 
 /** A player's own zones. Plain data: it doesn't know about the game it's in. */
-class PlayerState internal constructor(
+class Player internal constructor(
 	val id: PlayerId,
 	val name: String,
 	internal val decider: Decider,
@@ -66,12 +61,12 @@ class PlayerState internal constructor(
  * The card on top of each Supply pile ([Supply.topCards]): a list of cards that knows what it is,
  * as a zone does, so a prompt choosing from it says "from the Supply" by itself (Lurker).
  *
- * `: List<CardInstance> by cards` is class delegation: every `List` function (`size`, `filter`,
+ * `: List<Card> by cards` is class delegation: every `List` function (`size`, `filter`,
  * `map`, iterating) is passed on to [cards], so it's used like any list. What it adds is only
  * its type, which [describe] goes with. A list made from it (`topCards.filter { … }`) is a plain
  * list again, and doesn't name itself.
  */
-class SupplyTopCards internal constructor(private val cards: List<CardInstance>) : List<CardInstance> by cards {
+class SupplyTopCards internal constructor(private val cards: List<Card>) : List<Card> by cards {
 	/** How text names where these are: "the Supply", as a Supply pile does ([SupplyPile.describe]). */
 	fun describe(): String = THE_SUPPLY
 }
@@ -126,7 +121,7 @@ private val SETS_OFF_ABILITIES = setOf(MoveReason.GAIN, MoveReason.TRASH, MoveRe
 /**
  * The root of all game state. Everything else is reachable from here, and nothing stores a
  * reference back to it: behavior that needs the game is handed it. Scopes and [Turn] do hold the
- * game, so the game never keeps one: it keeps a turn's [TurnState] and makes a [Turn] when asked.
+ * game, so the game never keeps one: it keeps the [TurnRecord] and makes a [Turn] when asked.
  * The players' deciders are outside this rule (a console player keeps the game to show it).
  * Tests check it after every card test and during bot games (`assertNothingPointsBack`).
  *
@@ -158,11 +153,11 @@ class Game(
 		require(kingdom.none { it in BASIC_CARDS || it in COLONY_CARDS }) { "Basic cards are added to the Supply, not chosen" }
 	}
 
-	val players: List<PlayerState> = seats.mapIndexed { i, seat -> PlayerState(PlayerId(i), seat.name, seat.decider) }
+	val players: List<Player> = seats.mapIndexed { i, seat -> Player(PlayerId(i), seat.name, seat.decider) }
 	val trash = Zone("trash", owner = null)
 
 	/** Where each card is right now. The only writer is [place]. */
-	private val locations = HashMap<CardInstance, Location>()
+	private val locations = HashMap<Card, Location>()
 	private var nextCardId = 0
 
 	/** What plays have set up to work for a while or happen later, until it ends. See [Ability]. */
@@ -243,19 +238,19 @@ class Game(
 
 	var turnNumber = 0
 		private set
-	var currentPlayer: PlayerState = players.first()
+	var currentPlayer: Player = players.first()
 		private set
 
-	/** The state of the turn being played right now, or null between turns. */
-	private var current: TurnState? = null
+	/** The record of the turn being played right now, or null between turns. */
+	private var current: TurnRecord? = null
 
 	/**
 	 * The turn being played right now (for its actions, buys and $), or null between turns. A
-	 * fresh view each time (see [Turn]): the game keeps only the turn's [TurnState].
+	 * fresh view each time (see [Turn]): the game keeps only the [TurnRecord].
 	 */
 	val currentTurn: Turn? get() = current?.let { Turn(this, it) }
 
-	/** Which turn is being played right now ([TurnState.number]), or null between turns. */
+	/** Which turn is being played right now ([TurnRecord.number]), or null between turns. */
 	internal val currentTurnNumber: Int? get() = current?.number
 
 	init {
@@ -267,17 +262,17 @@ class Game(
 		}
 	}
 
-	fun player(id: PlayerId): PlayerState = players[id.index]
+	fun player(id: PlayerId): Player = players[id.index]
 
 	/** The other players, in turn order starting from the one on [player]'s left. */
-	fun playersAfter(player: PlayerState): List<PlayerState> =
+	fun playersAfter(player: Player): List<Player> =
 		(1 until players.size).map { players[(player.id.index + it) % players.size] }
 
 	/** Whether it's [player]'s own turn right now. Between turns it's nobody's. */
-	fun isTurnOf(player: PlayerState): Boolean = current?.player == player
+	fun isTurnOf(player: Player): Boolean = current?.player == player
 
 	/** The player whose turn comes just before [player]'s: turns pass to the left, so they sit on the right. */
-	fun playerToTheRightOf(player: PlayerState): PlayerState = playersAfter(player).last()
+	fun playerToTheRightOf(player: Player): Player = playersAfter(player).last()
 
 	// ---- Turns and the end of the game ----
 
@@ -294,7 +289,7 @@ class Game(
 	 * Every turn so far, in order, extra turns included, kept with what happened in it (who
 	 * gained what, for Smugglers). A game is a few dozen turns, so keeping them all is cheap.
 	 */
-	private val turns = mutableListOf<TurnState>()
+	private val turns = mutableListOf<TurnRecord>()
 
 	/** Plays the current player's turn, and any extra turns after it; then it's the next player's. */
 	suspend fun playTurn() {
@@ -309,7 +304,7 @@ class Game(
 	 * turn). An extra turn is taken through here too, so what *it* sets up for between turns
 	 * resolves when it ends, before anything left over from the turn before.
 	 */
-	internal suspend fun takeTurn(player: PlayerState, extra: Boolean, startedBy: Ability? = null) {
+	internal suspend fun takeTurn(player: Player, extra: Boolean, startedBy: Ability? = null) {
 		turnNumber += 1
 		currentPlayer = player
 		val turn = beginTurn(player, startedBy)
@@ -327,14 +322,14 @@ class Game(
 	 * After [player]'s turn: abilities set up for between turns resolve, [player]'s first (the
 	 * player who last had a turn counts as the current player). Not once the game is over.
 	 */
-	internal suspend fun betweenTurns(player: PlayerState) = respondTo(Occurrence.TurnEnded(player))
+	internal suspend fun betweenTurns(player: Player) = respondTo(Occurrence.TurnEnded(player))
 
 	/**
 	 * Who makes [player]'s decisions right now: themself, except on a turn of theirs another
 	 * player controls (Possession), when it's that player. Every question card code asks goes
 	 * through here ([PlayerScope]), and the decider is still told it's deciding for [player].
 	 */
-	internal fun deciderFor(player: PlayerState): Decider = controllerOf(player)?.decider ?: player.decider
+	internal fun deciderFor(player: Player): Decider = controllerOf(player)?.decider ?: player.decider
 
 	/**
 	 * How many Coffers tokens [player] could spend right now: all of them on their own turn, at
@@ -342,13 +337,13 @@ class Game(
 	 * anyone else's. A player Possessing [player] is asked [player]'s questions, so they spend
 	 * [player]'s tokens, never their own (Possession 8).
 	 */
-	fun coffersSpendableBy(player: PlayerState): Int = if (current?.player == player) player.coffers else 0
+	fun coffersSpendableBy(player: Player): Int = if (current?.player == player) player.coffers else 0
 
 	/**
 	 * Who controls [player] right now, if someone else does ([PlayerControl]: Possession). Never
 	 * [player] themself: Possession played alone would make it so, and then nothing changes.
 	 */
-	fun controllerOf(player: PlayerState): PlayerState? =
+	fun controllerOf(player: Player): Player? =
 		modifiers<PlayerControl>().lastOrNull { it.controlled == player && it.controller != player }?.controller
 
 	/** Whether the turn being played is the extra turn [turn] (see [Lifetime.DuringTurn]). */
@@ -358,36 +353,36 @@ class Game(
 	 * How many turns in a row [player] has just had, counting back from the latest: between
 	 * turns, the one that just ended is included. 0 if the latest turn was someone else's.
 	 */
-	fun turnsInARow(player: PlayerState): Int = turns.asReversed().takeWhile { it.player == player }.size
+	fun turnsInARow(player: Player): Int = turns.asReversed().takeWhile { it.player == player }.size
 
 	/**
 	 * [player]'s last completed turn, or null if they haven't had one: not the one going on now.
 	 * Extra turns count (an Outpost turn is the last one); what happened since doesn't.
 	 */
-	fun lastTurnOf(player: PlayerState): TurnState? = turns.lastOrNull { it.player == player && it !== current }
+	fun lastTurnOf(player: Player): TurnRecord? = turns.lastOrNull { it.player == player && it !== current }
 
 	/** Starts [player]'s turn. Separate from [playTurn] so tests can play cards in a turn of their own. */
-	internal fun beginTurn(player: PlayerState, startedBy: Ability? = null): Turn {
-		val state = TurnState(player, number = turns.size + 1, startedBy)
-		current = state
-		turns += state
-		return Turn(this, state)
+	internal fun beginTurn(player: Player, startedBy: Ability? = null): Turn {
+		val record = TurnRecord(player, number = turns.size + 1, startedBy)
+		current = record
+		turns += record
+		return Turn(this, record)
 	}
 
 	/** Plays turns until the game ends (or [turnLimit] turns, as a guard against stalls). Returns each player's score. */
-	suspend fun playToEnd(turnLimit: Int = 1000): Map<PlayerState, Int> {
+	suspend fun playToEnd(turnLimit: Int = 1000): Map<Player, Int> {
 		while (!isOver && turnNumber < turnLimit) playTurn()
 		return players.associateWith(::score)
 	}
 
 	/** Every card [player] has, wherever it is. */
-	fun cardsOf(player: PlayerState): List<CardInstance> =
+	fun cardsOf(player: Player): List<Card> =
 		locations.filterValues { it.zone.owner == player.id }.keys.toList()
 
 	/** Every different card in this game, wherever it is, the Supply included: what naming a card suggests. */
 	val cardsInGame: List<CardDef> get() = locations.keys.map { it.def }.distinct()
 
-	fun score(player: PlayerState): Int = ScoringScope(this, player).total()
+	fun score(player: Player): Int = ScoringScope(this, player).total()
 
 	// ---- Values other cards can change ----
 	//
@@ -420,12 +415,12 @@ class Game(
 	 * Whether [player] may buy [card] right now, cost aside: what the card says (Grand Market).
 	 * and this turn's bans on buying it (Contraband).
 	 */
-	fun canBuy(player: PlayerState, card: CardDef): Boolean =
+	fun canBuy(player: Player, card: CardDef): Boolean =
 		with(card) { PlayerScope(this@Game, player).mayBuyThis() } &&
 			modifiers<BuyBan>(owner = player).none { it.card == card }
 
 	/** How much $ playing the Treasure [card] makes right now. */
-	fun coinValueOf(card: CardInstance): Int {
+	fun coinValueOf(card: Card): Int {
 		val base = baseCoinValueOf(card.def) ?: error("${card.def} isn't a Treasure")
 		return modifiers<CoinValueChange>().fold(base) { soFar, modifier -> modifier.change(card, soFar) }
 	}
@@ -444,7 +439,7 @@ class Game(
 	// these, or [CardQueries] in card code, never `def.isType` or `def is Treasure`: a Curse with
 	// Charlatan is a Treasure, but its definition isn't one. (`def is Treasure` is still right for
 	// using a Treasure's own members.) Today every copy of a card has the same types; when an
-	// effect changes some copies only (Inheritance: your Estates), the [CardInstance] versions are
+	// effect changes some copies only (Inheritance: your Estates), the [Card] versions are
 	// where that goes.
 
 	/** [card]'s types in this game, in printed order ("Treasure–Curse"). */
@@ -460,27 +455,27 @@ class Game(
 		return CardType.entries.filterTo(LinkedHashSet()) { it in all }
 	}
 
-	fun typesOf(card: CardInstance): Set<CardType> = typesOf(card.def)
+	fun typesOf(card: Card): Set<CardType> = typesOf(card.def)
 
 	fun isType(card: CardDef, type: CardType): Boolean = type in typesOf(card)
 
-	fun isType(card: CardInstance, type: CardType): Boolean = type in typesOf(card)
+	fun isType(card: Card, type: CardType): Boolean = type in typesOf(card)
 
 	/** Whether [card] can be played: an Action or Treasure as printed, or a Treasure by a rule. */
-	fun isPlayable(card: CardInstance): Boolean = card.def is Playable || isType(card, CardType.TREASURE)
+	fun isPlayable(card: Card): Boolean = card.def is Playable || isType(card, CardType.TREASURE)
 
 	// ---- Where cards are ----
 
-	fun zoneOf(card: CardInstance): Zone? = locations[card]?.zone
+	fun zoneOf(card: Card): Zone? = locations[card]?.zone
 
 	/**
 	 * Who has [card] right now. Derived from where it is, never stored: when Masquerade passes a
 	 * card to another player, its owner changes with no extra bookkeeping.
 	 */
-	fun ownerOf(card: CardInstance): PlayerState? = zoneOf(card)?.owner?.let(::player)
+	fun ownerOf(card: Card): Player? = zoneOf(card)?.owner?.let(::player)
 
 	/** A handle to [card] where it is now, for an effect that may want to move it later. */
-	fun track(card: CardInstance): Tracked =
+	fun track(card: Card): Tracked =
 		Tracked(card, locations[card] ?: error("$card is not in any zone"))
 
 	/**
@@ -488,7 +483,7 @@ class Game(
 	 * that [locations] never holds. For a card played where it is (Band of Misfits playing a card
 	 * from the Supply): it never entered play, so "this" can't be moved.
 	 */
-	internal fun lostTrackOf(card: CardInstance): Tracked =
+	internal fun lostTrackOf(card: Card): Tracked =
 		Tracked(card, Location(zoneOf(card) ?: error("$card is not in any zone")))
 
 	/** True if [tracked]'s card hasn't moved, been covered on a deck, or been shuffled since. */
@@ -519,14 +514,14 @@ class Game(
 	 * revealed. If an effect holds on to a card across other things happening, it should hold a
 	 * [Tracked] and use the other overload.
 	 */
-	fun move(card: CardInstance, to: Destination, reason: MoveReason = MoveReason.PUT): Boolean =
+	fun move(card: Card, to: Destination, reason: MoveReason = MoveReason.PUT): Boolean =
 		move(track(card), to, reason)
 
 	/**
 	 * Draws up to [count] cards. When the deck runs out, the discard pile is shuffled to form a
 	 * new deck; if both are empty, drawing stops early.
 	 */
-	fun draw(player: PlayerState, count: Int = 1): List<CardInstance> =
+	fun draw(player: Player, count: Int = 1): List<Card> =
 		moveFromDeck(player, count, player.hand, MoveReason.DRAW)
 
 	/**
@@ -534,7 +529,7 @@ class Game(
 	 * Returns the gained card, or null if no Supply pile has one available.
 	 */
 	@BypassesTriggers
-	fun gain(player: PlayerState, def: CardDef, to: Destination = player.discard): CardInstance? {
+	fun gain(player: Player, def: CardDef, to: Destination = player.discard): Card? {
 		val card = supply.pileFor(def)?.top ?: return null
 		return gain(player, card, to)
 	}
@@ -544,7 +539,7 @@ class Game(
 	 * Returns the card, or null if it couldn't be moved.
 	 */
 	@BypassesTriggers
-	fun gain(player: PlayerState, card: CardInstance, to: Destination = player.discard): CardInstance? =
+	fun gain(player: Player, card: Card, to: Destination = player.discard): Card? =
 		card.takeIf { relocate(track(it), to, MoveReason.GAIN) }
 
 	// A function marked @BypassesTriggers may call others marked with it: the mark is its consent.
@@ -552,7 +547,7 @@ class Game(
 	fun trash(tracked: Tracked): Boolean = relocate(tracked, trash, MoveReason.TRASH)
 
 	/** Puts [card] back on top of the Supply pile it belongs to. False if it has none, or can't be moved. */
-	fun returnToSupply(card: CardInstance): Boolean {
+	fun returnToSupply(card: Card): Boolean {
 		val pile = supply.homePileOf(card.def) ?: return false
 		return move(card, pile, reason = MoveReason.RETURN)
 	}
@@ -561,7 +556,7 @@ class Game(
 	 * The bottom card of [player]'s deck, which stays where it is (Pearl Diver). If the deck is
 	 * empty, the discard pile is shuffled to form one first, as for drawing. Null if both are empty.
 	 */
-	internal fun bottomOfDeck(player: PlayerState): CardInstance? {
+	internal fun bottomOfDeck(player: Player): Card? {
 		refillDeckIfEmpty(player)
 		return player.deck.bottom
 	}
@@ -571,13 +566,13 @@ class Game(
 	 * or discards it (Swindler, Sea Hag). If the deck is empty, the discard pile is shuffled to
 	 * form one first, as for drawing. Null if both are empty.
 	 */
-	internal fun topOfDeck(player: PlayerState): CardInstance? {
+	internal fun topOfDeck(player: Player): Card? {
 		refillDeckIfEmpty(player)
 		return player.deck.top
 	}
 
 	@BypassesTriggers
-	fun trash(card: CardInstance): Boolean = trash(track(card))
+	fun trash(card: Card): Boolean = trash(track(card))
 
 	/** Discards a card to the discard pile of whoever has it now. */
 	@BypassesTriggers
@@ -587,7 +582,7 @@ class Game(
 	}
 
 	@BypassesTriggers
-	fun discard(card: CardInstance): Boolean = discard(track(card))
+	fun discard(card: Card): Boolean = discard(track(card))
 
 	// ---- Internals ----
 
@@ -600,8 +595,8 @@ class Game(
 	 * revealing and looking at cards all work this way: when the deck runs out, the discard pile
 	 * is shuffled to form a new one (cards already taken aren't included).
 	 */
-	internal fun moveFromDeck(player: PlayerState, count: Int, to: Zone, reason: MoveReason): List<CardInstance> {
-		val moved = mutableListOf<CardInstance>()
+	internal fun moveFromDeck(player: Player, count: Int, to: Zone, reason: MoveReason): List<Card> {
+		val moved = mutableListOf<Card>()
 		repeat(count) {
 			if (player.deck.isEmpty()) {
 				if (player.discard.isEmpty()) return moved
@@ -626,12 +621,12 @@ class Game(
 	}
 
 	/** Before taking a card from an empty deck: the discard pile is shuffled to form a new one. */
-	private fun refillDeckIfEmpty(player: PlayerState) {
+	private fun refillDeckIfEmpty(player: Player) {
 		if (player.deck.isEmpty() && !player.discard.isEmpty()) shuffleDiscardIntoDeck(player)
 	}
 
 	/** The only code that writes [locations]. */
-	private fun place(card: CardInstance, to: Destination) {
+	private fun place(card: Card, to: Destination) {
 		val zone = to.zone
 		val covered = zone.insert(card, to.placement)
 		locations[card] = Location(zone)
@@ -639,13 +634,13 @@ class Game(
 	}
 
 	/** Creates a new physical card. Used by setup, and by tests to arrange a scenario. */
-	internal fun createCard(def: CardDef, zone: Zone): CardInstance {
-		val card = CardInstance(nextCardId++, def)
+	internal fun createCard(def: CardDef, zone: Zone): Card {
+		val card = Card(nextCardId++, def)
 		place(card, zone)
 		return card
 	}
 
-	private fun shuffleDiscardIntoDeck(player: PlayerState) {
+	private fun shuffleDiscardIntoDeck(player: Player) {
 		val count = player.discard.size
 		for (card in player.discard) {
 			player.discard.remove(card)
@@ -657,7 +652,7 @@ class Game(
 	}
 
 	/** Shuffling loses track of every card in the deck. */
-	private fun shuffleDeck(player: PlayerState) {
+	private fun shuffleDeck(player: Player) {
 		player.deck.shuffle(random)
 		for (card in player.deck) locations[card] = Location(player.deck)
 	}

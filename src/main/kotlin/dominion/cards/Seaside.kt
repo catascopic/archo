@@ -1,16 +1,13 @@
 package dominion.cards
 
-import dominion.card.Action
-import dominion.card.CardDef
-import dominion.card.CardType
-import dominion.card.GameRule
-import dominion.card.Treasure
-import dominion.card.Trigger
-import dominion.card.Victory
+import dominion.game.Action
 import dominion.game.AnyCard
-import dominion.game.CardInstance
+import dominion.game.Card
+import dominion.game.CardDef
+import dominion.game.CardType
 import dominion.game.Extension
 import dominion.game.GameEvent
+import dominion.game.GameRule
 import dominion.game.Labeled
 import dominion.game.Occurrence
 import dominion.game.Phase
@@ -18,7 +15,10 @@ import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
+import dominion.game.Treasure
 import dominion.game.TreasureCard
+import dominion.game.Trigger
+import dominion.game.Victory
 import dominion.game.named
 import dominion.game.upTo
 
@@ -284,7 +284,7 @@ object Pirate : CardDef("Pirate", 5, CardType.DURATION, CardType.REACTION), Acti
 	}
 
 	/** "You may play this from your hand": so it needs to be still there when it resolves. */
-	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: CardInstance): Response? =
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? =
 		if (card in hand && occurrence.gained.card.isTreasure) {
 			val inHand = game.track(card)
 			Response(card, needs = listOf(inHand)) { playNow(inHand) }

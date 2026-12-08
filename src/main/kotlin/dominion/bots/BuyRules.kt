@@ -1,7 +1,7 @@
 package dominion.bots
 
-import dominion.card.CardDef
-import dominion.card.CardType
+import dominion.game.CardDef
+import dominion.game.CardType
 import dominion.cards.Anvil
 import dominion.cards.Bandit
 import dominion.cards.Bank
@@ -16,21 +16,17 @@ import dominion.cards.Contraband
 import dominion.cards.Corsair
 import dominion.cards.CouncilRoom
 import dominion.cards.Courtier
-import dominion.cards.Courtyard
 import dominion.cards.CrystalBall
 import dominion.cards.Curse
 import dominion.cards.Cutpurse
 import dominion.cards.Duchy
 import dominion.cards.Estate
-import dominion.cards.Farm
 import dominion.cards.Footpad
-import dominion.cards.Goons
 import dominion.cards.Gold
 import dominion.cards.Hoard
 import dominion.cards.Investment
 import dominion.cards.Jester
 import dominion.cards.Journeyman
-import dominion.cards.Laboratory
 import dominion.cards.Library
 import dominion.cards.Lookout
 import dominion.cards.Lurker
@@ -41,7 +37,6 @@ import dominion.cards.Militia
 import dominion.cards.Mine
 import dominion.cards.Mint
 import dominion.cards.Monument
-import dominion.cards.Mountebank
 import dominion.cards.Outpost
 import dominion.cards.Pirate
 import dominion.cards.Platinum
@@ -67,7 +62,7 @@ import dominion.cards.Witch
 import dominion.cards.WishingWell
 import dominion.cards.YoungWitch
 import dominion.game.Game
-import dominion.game.PlayerState
+import dominion.game.Player
 
 /**
  * What a bot wants to gain. [HeuristicBot] makes every other decision itself and asks these rules
@@ -75,7 +70,7 @@ import dominion.game.PlayerState
  */
 interface BuyRules {
 	/** How much [player] wants [card] right now: 0 or less means not at all, higher means more. */
-	fun priority(game: Game, player: PlayerState, card: CardDef): Int
+	fun priority(game: Game, player: Player, card: CardDef): Int
 
 	/**
 	 * The most copies of [card] these rules want in a deck, if there's a limit (Big Money: one
@@ -109,7 +104,7 @@ private fun provinceWaits(game: Game): Boolean = coloniesLeft(game) != null && !
  * lowest priority that's still a yes, so it's bought only when nothing else is, and only until
  * the deck makes $3 again.
  */
-internal fun needsCopper(game: Game, player: PlayerState): Boolean =
+internal fun needsCopper(game: Game, player: Player): Boolean =
 	game.cardsOf(player).sumOf { game.baseCoinValueOf(it.def) ?: 0 } < MONEY_WITHOUT_COPPER
 
 /** See [needsCopper]. */
@@ -120,7 +115,7 @@ internal const val MONEY_WITHOUT_COPPER = 3
  * [wants] picks out: the first Potion is what makes those cards buyable. One is enough for bots
  * that buy few of them.
  */
-internal fun wantsFirstPotion(game: Game, player: PlayerState, wants: (CardDef) -> Boolean): Boolean =
+internal fun wantsFirstPotion(game: Game, player: Player, wants: (CardDef) -> Boolean): Boolean =
 	game.cardsOf(player).none { it.def == Potion } && game.supply.topCards.any { game.potionsIn(it.def) > 0 && wants(it.def) }
 
 /**
@@ -143,7 +138,7 @@ object BalancedBuyRules : BuyRules {
 	/** From this printed cost up (a Potion counting as $2), an Action is strong enough that the first one beats Gold. */
 	private const val STRONG_ACTION_COST = 6
 
-	override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
+	override fun priority(game: Game, player: Player, card: CardDef): Int {
 		val copiesOwned = game.cardsOf(player).count { it.def == card }
 		return when (card) {
 			in avoids -> 0
@@ -180,7 +175,7 @@ object BalancedBuyRules : BuyRules {
 	 * or Bank at $7. A Potion in the cost counts as $2 more, about what it's worth (Familiar,
 	 * $3P, is valued like a $5).
 	 */
-	private fun actionPriority(game: Game, player: PlayerState, card: CardDef, copiesOwned: Int): Int {
+	private fun actionPriority(game: Game, player: Player, card: CardDef, copiesOwned: Int): Int {
 		val printed = card.printedCost + POTION_WORTH * game.potionsIn(card)
 		val now = game.costOf(card) + POTION_WORTH * game.potionsIn(card)
 		return when {
@@ -199,7 +194,7 @@ object BalancedBuyRules : BuyRules {
 	 * play (not Durations), which is what you want only when they're all Coppers (or Curses,
 	 * with Charlatan).
 	 */
-	private fun mintWouldTrashMoney(game: Game, player: PlayerState): Boolean =
+	private fun mintWouldTrashMoney(game: Game, player: Player): Boolean =
 		player.inPlay.any {
 			game.isType(it, CardType.TREASURE) && it.def != Copper && it.def != Curse && !game.isType(it, CardType.DURATION)
 		}
@@ -212,7 +207,7 @@ object BalancedBuyRules : BuyRules {
 	 *    per village;
 	 *  - a village fits only while there are more terminals than villages to play them with.
 	 */
-	private fun fitsDeck(game: Game, player: PlayerState, card: CardDef): Boolean {
+	private fun fitsDeck(game: Game, player: Player, card: CardDef): Boolean {
 		val cards = game.cardsOf(player)
 		val roles = cards.mapNotNull { actionRole(it.def) }
 		val terminals = roles.count { it == ActionRole.TERMINAL }
@@ -258,7 +253,7 @@ object BigMoneyBuyRules : BuyRules {
 	 * only ranks its cards against each other, and however long the list grows, the first card
 	 * stays below a late Estate (3000).
 	 */
-	override fun priority(game: Game, player: PlayerState, card: CardDef): Int {
+	override fun priority(game: Game, player: Player, card: CardDef): Int {
 		return when (card) {
 			Colony -> 11000
 			Province if provinceWaits(game) -> 4500 // before the plain Province: the first branch that matches wins
@@ -285,14 +280,14 @@ object BigMoneyBuyRules : BuyRules {
 	 * A listed card's place in the whitelist's band: higher the nearer the top. 0 if the deck
 	 * has no room for another Action, or [card] is in [onlyOne] and the deck already has one.
 	 */
-	private fun whitelistPriority(game: Game, player: PlayerState, card: CardDef): Int = when {
+	private fun whitelistPriority(game: Game, player: Player, card: CardDef): Int = when {
 		!roomForAnotherAction(game, player) -> 0
 		card in onlyOne && game.cardsOf(player).any { it.def == card } -> 0
 		else -> 2000 + (whitelist.size - whitelist.indexOf(card))
 	}
 
 	/** Counting the card about to be gained: so in the 10-card starting deck the first one is allowed (1 of 11). */
-	private fun roomForAnotherAction(game: Game, player: PlayerState): Boolean {
+	private fun roomForAnotherAction(game: Game, player: Player): Boolean {
 		val cards = game.cardsOf(player)
 		val actions = cards.count { game.isType(it, CardType.ACTION) }
 		return (actions + 1) * 100 <= MAX_ACTION_PERCENT * (cards.size + 1)
