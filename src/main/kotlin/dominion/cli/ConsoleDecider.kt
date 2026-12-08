@@ -27,6 +27,8 @@ import dominion.game.costText
 import dominion.game.describe
 import dominion.game.oneOfEachName
 
+private const val NAME_WIDTH = 18
+
 /** Thrown when the person at the console types `quit`, or their input ends. */
 class QuitGame : Exception("The player left the game")
 
@@ -36,12 +38,13 @@ class QuitGame : Exception("The player left the game")
  * Before each question it prints what has happened since the last one, as this player is allowed
  * to see it, then reads answers from [readLine] until it gets a legal one. Input and output are
  * parameters so tests can script a session; by default they're the console. Amounts of $ and
- * Potions are printed in [symbols].
+ * Potions are printed in [symbols], and the names of cards in lists (hand, Supply, options) in [colors].
  */
 class ConsoleDecider(
 	private val readLine: () -> String? = ::readlnOrNull,
 	private val write: (String) -> Unit = { print(it); System.out.flush() },
 	private val symbols: Symbols = Symbols.PLAIN,
+	private val colors: NameColors = NameColors.OFF,
 ) : Decider {
 
 	private var formatter: EventFormatter? = null
@@ -54,6 +57,9 @@ class ConsoleDecider(
 	private fun bad(message: String): Nothing = throw BadInput(message)
 
 	private fun line(text: String = "") = write(symbols.render(text) + "\n")
+
+	/** [grouped] with this console's colors. */
+	private fun listed(game: Game, cards: Iterable<Card>) = grouped(game, cards, colors)
 
 	/** Prints the events that happened since the last call. Main calls it once more at the end of the game. */
 	fun catchUp(game: Game, player: Player) {
@@ -332,9 +338,9 @@ class ConsoleDecider(
 
 	private fun describeOption(game: Game, copies: List<Card>, fromSupply: Boolean): String {
 		val def = copies.first().def
-		if (!fromSupply) return if (copies.size == 1) def.name else "${def.name} x${copies.size}"
+		if (!fromSupply) return colors.paint(def) + if (copies.size == 1) "" else " x${copies.size}"
 		val left = game.zoneOf(copies.first())?.size ?: 0
-		return "${def.name.padEnd(13)} ${costOf(game, def)}  ($left left)"
+		return "${colors.paint(def, def.name.padEnd(NAME_WIDTH))} ${costOf(game, def)}  ($left left)"
 	}
 
 	/** What [def] costs now, Potion included: "$4", "$4P". */
@@ -347,17 +353,17 @@ class ConsoleDecider(
 			val ignored = if (turn.adjustBonus(Bonus.ACTIONS, 1) == 0) " (more +Actions ignored)" else ""
 			val coffers = if (player.coffers > 0) " | Coffers ${player.coffers}" else ""
 			line("Actions ${turn.actions}$ignored | Buys ${turn.buys} | ${costText(turn.coins, turn.potions)}$coffers    ${endOfGameStatus(game)}")
-			if (!player.inPlay.isEmpty()) line("In play: ${grouped(game, player.inPlay)}")
+			if (!player.inPlay.isEmpty()) line("In play: ${listed(game, player.inPlay)}")
 		}
-		line("Hand: ${grouped(game, player.hand).ifEmpty { "(empty)" }}")
+		line("Hand: ${listed(game, player.hand).ifEmpty { "(empty)" }}")
 		// Face-down mats get their own line in the full status.
 		val setAside = game.cardsOf(player).filter { game.zoneOf(it).let { zone -> zone is FaceDownZone && zone !is FaceDownMat } }
-		if (setAside.isNotEmpty()) line("Set aside face down: ${grouped(game, setAside)}")
-		if (!player.nativeVillageMat.isEmpty()) line("Native Village mat: ${grouped(game, player.nativeVillageMat)}")
+		if (setAside.isNotEmpty()) line("Set aside face down: ${listed(game, setAside)}")
+		if (!player.nativeVillageMat.isEmpty()) line("Native Village mat: ${listed(game, player.nativeVillageMat)}")
 		// Everyone's, since they matter to everyone (Blockade: gaining a copy costs you a Curse).
 		for (each in game.players) {
 			val faceUp = game.cardsOf(each).filter { game.zoneOf(it) is FaceUpZone }
-			if (faceUp.isNotEmpty()) line("${if (each == player) "You have" else "${each.name} has"} set aside: ${grouped(game, faceUp)}")
+			if (faceUp.isNotEmpty()) line("${if (each == player) "You have" else "${each.name} has"} set aside: ${listed(game, faceUp)}")
 		}
 	}
 
@@ -373,17 +379,17 @@ class ConsoleDecider(
 		line("Deck: ${player.deck.size} cards | Discard pile: ${player.discard.size} cards" +
 			(player.discard.top?.let { " (${it.def} on top)" } ?: ""))
 		line("Score: " + game.players.joinToString { "${if (it == player) "You" else it.name} ${game.score(it)}" })
-		line("Hand: ${grouped(game, player.hand).ifEmpty { "(empty)" }}")
-		line("Your cards: ${grouped(game, game.cardsOf(player))}")
+		line("Hand: ${listed(game, player.hand).ifEmpty { "(empty)" }}")
+		line("Your cards: ${listed(game, game.cardsOf(player))}")
 		for (each in game.players) {
 			val whose = if (each == player) "Your" else "${each.name}'s"
 			for (mat in listOf(each.tavernMat, each.islandMat)) {
-				if (!mat.isEmpty()) line("${mat.describe(game, player.id).capitalized()}: ${grouped(game, mat)}")
+				if (!mat.isEmpty()) line("${mat.describe(game, player.id).capitalized()}: ${listed(game, mat)}")
 			}
 			// Face down: only its owner sees what's there.
 			val village = each.nativeVillageMat
 			if (!village.isEmpty()) {
-				line("${village.describe(game, player.id).capitalized()}: " + if (each == player) grouped(game, village) else "${village.size} card(s)")
+				line("${village.describe(game, player.id).capitalized()}: " + if (each == player) listed(game, village) else "${village.size} card(s)")
 			}
 			for (text in each.extensions.shown()) line("$whose $text")
 			if (each.vpTokens > 0) line("$whose VP tokens: ${each.vpTokens}")
@@ -402,15 +408,15 @@ class ConsoleDecider(
 			val top = pile.top
 			val shown = pile.extensions.shown() + game.extraPileRulesOf(pile).map { it.name } // "Bane"
 			val tokens = if (shown.isEmpty()) "" else "  (${shown.joinToString()})"
-			line((if (top == null) "  ${pile.name.padEnd(13)} (empty)" else "  ${pile.name.padEnd(13)} ${costOf(game, top.def)}  ${pile.size} left") + tokens)
+			line((if (top == null) "  ${pile.name.padEnd(NAME_WIDTH)} (empty)" else "  ${colors.paint(top.def, pile.name.padEnd(NAME_WIDTH))} ${costOf(game, top.def)}  ${pile.size} left") + tokens)
 		}
 		for (text in game.extensions.shown()) line("  $text") // shared mats (Trade Route)
 		// A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.
 		for (pile in game.pilesOutsideSupply) {
 			val kinds = pile.oneOfEachName()
-			val contents = if (kinds.size == 1) "${costOf(game, kinds.single().def)}  ${pile.size} left" else grouped(game, pile).ifEmpty { "(empty)" }
+			val contents = if (kinds.size == 1) "${costOf(game, kinds.single().def)}  ${pile.size} left" else listed(game, pile).ifEmpty { "(empty)" }
 			val notes = game.extraPileRulesOf(pile).map { it.name } + "not in the Supply" // "Ferryman's pile"
-			line("  ${pile.name.padEnd(13)} $contents  (${notes.joinToString()})")
+			line("  ${pile.name.padEnd(NAME_WIDTH)} $contents  (${notes.joinToString()})")
 		}
 	}
 

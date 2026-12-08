@@ -12,6 +12,7 @@ import dominion.cards.PROSPERITY
 import dominion.cards.PROSPERITY_FIRST_EDITION
 import dominion.cli.ConsoleDecider
 import dominion.cli.EventFormatter
+import dominion.cli.NameColors
 import dominion.cli.QuitGame
 import dominion.cli.Symbols
 import dominion.cli.buildKingdom
@@ -43,6 +44,8 @@ Usage:
   dominion -x BaseSet Intrigue      random cards only from these expansions (see below)
   dominion --colonies               play with Platinum and Colony (--no-colonies: without)
   dominion --symbols emoji          show $ as a coin after the number (+3🪙), Potions as 🧪 (plain: $)
+  dominion --colors                 color card names by type (Treasure gold, Victory green, Curse purple,
+                                    Reaction blue, Reserve tan, Duration orange, Action gray)
 
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
 Random cards come from Base Set, Intrigue, Seaside, Prosperity, Alchemy and Cornucopia & Guilds (the
@@ -73,7 +76,8 @@ private enum class BotKind(val title: String, val make: () -> Decider) {
 
 /** The kingdom, whether the game is with Colonies, and the extra piles its cards asked for (Young Witch's Bane). */
 private class Setup(val kingdom: List<CardDef>, val colonies: Boolean, val extraPiles: Map<GameRule.ExtraKingdomPile, CardDef>) {
-	override fun toString() = "Kingdom: " + kingdom.joinToString { "${it.name} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
+	/** What's printed before the game, the Kingdom's names in [colors]. */
+	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it)} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
 		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: $card" } +
 		if (colonies) "\nWith Platinum and Colony." else ""
 
@@ -92,6 +96,8 @@ private class Options(
 	val colonies: Boolean?,
 	/** How amounts of $ and Potions are printed. */
 	val symbols: Symbols,
+	/** Whether card names are colored. */
+	val colors: NameColors,
 )
 
 fun main(args: Array<String>) = runBlocking {
@@ -124,9 +130,9 @@ fun main(args: Array<String>) = runBlocking {
 		// No --bot: Big Money against balanced. One name: that bot in both seats.
 		val alice = options.bots.getOrElse(0) { BotKind.BIG }
 		val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.BALANCED else alice }
-		watchBots(seed, setup, random, alice, bob, options.symbols)
+		watchBots(seed, setup, random, alice, bob, options.symbols, options.colors)
 	} else {
-		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols)
+		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols, options.colors)
 	}
 }
 
@@ -140,6 +146,7 @@ private fun parseArgs(args: Array<String>): Options {
 	var preview = false
 	var colonies: Boolean? = null
 	var symbols = Symbols.PLAIN
+	var colors = NameColors.OFF
 	var i = 0
 	while (i < args.size) {
 		when (val arg = args[i]) {
@@ -149,6 +156,7 @@ private fun parseArgs(args: Array<String>): Options {
 			"--colonies" -> colonies = true
 			"--no-colonies" -> colonies = false
 			"--symbols" -> symbols = Symbols.named(args.getOrNull(++i))
+			"--colors" -> colors = NameColors.ON
 			// Like --cards, but the names stop at the next option, which starts with "-".
 			"--expansions", "-x" -> {
 				val before = expansionWords.size
@@ -172,16 +180,16 @@ private fun parseArgs(args: Array<String>): Options {
 	val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS
 		else parseExpansions(expansionWords.joinToString(" "), EXPANSIONS)
 	val pool = if (preview) (base + PREVIEW).distinct() else base
-	return Options(demo, help, seed, cards, bots, pool, colonies, symbols)
+	return Options(demo, help, seed, cards, bots, pool, colonies, symbols, colors)
 }
 
-private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind, symbols: Symbols) {
-	val console = ConsoleDecider(symbols = symbols)
+private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind, symbols: Symbols, colors: NameColors) {
+	val console = ConsoleDecider(symbols = symbols, colors = colors)
 	val game = setup.game(listOf(Seat("You", console), Seat("Bot", bot.make())), random)
 	val you = game.players.first()
 
 	println("Dominion: you against the ${bot.title} (seed $seed)")
-	println(symbols.render(setup.toString()))
+	println(symbols.render(setup.describe(colors)))
 	println("Commands you can type at any prompt: help, cards (what they do), supply, status, quit.")
 
 	try {
@@ -191,27 +199,27 @@ private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot:
 		return
 	}
 	console.catchUp(game, you)
-	printScores(game)
+	printScores(game, colors)
 }
 
 /** Plays one game between two bots and prints what happened. */
-private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: BotKind, bob: BotKind, symbols: Symbols) {
+private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: BotKind, bob: BotKind, symbols: Symbols, colors: NameColors) {
 	println("Alice (${alice.title}) against Bob (${bob.title}), seed $seed")
-	println(symbols.render(setup.toString()))
+	println(symbols.render(setup.describe(colors)))
 	val game = setup.game(listOf(Seat("Alice", alice.make()), Seat("Bob", bob.make())), random)
 	game.playToEnd()
 	val log = EventFormatter(game)
 	collapseRepeats(game.events.mapNotNull(log::describe)).forEach { println(symbols.render(it)) }
-	printScores(game)
+	printScores(game, colors)
 }
 
-private fun printScores(game: Game) {
+private fun printScores(game: Game, colors: NameColors) {
 	println("\nGame over after ${game.turnNumber} turns.")
 	for (player in game.players) {
 		val cards = game.cardsOf(player)
 		val tokens = if (player.vpTokens > 0) " (${player.vpTokens} from VP tokens)" else ""
 		println("  ${player.name}: ${game.score(player)} VP$tokens")
-		println("    ${cards.size} cards: ${grouped(game, cards)}")
+		println("    ${cards.size} cards: ${grouped(game, cards, colors)}")
 	}
 	waitForEnter()
 }

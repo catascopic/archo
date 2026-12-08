@@ -4,10 +4,13 @@ import dominion.game.CardDef
 import dominion.game.Card
 import dominion.game.Game
 
-/** "Smithy, Copper x3, Estate": Actions first, then Treasures, then the rest, most expensive first. */
-fun grouped(game: Game, cards: Iterable<Card>): String =
+/**
+ * "Smithy, Copper x3, Estate": Actions first, then Treasures, then the rest, most expensive first.
+ * Names are in [colors].
+ */
+fun grouped(game: Game, cards: Iterable<Card>, colors: NameColors = NameColors.OFF): String =
 	cards.map { it.def }.sortedWith(displayOrder(game)).groupingBy { it }.eachCount().entries
-		.joinToString { (def, count) -> if (count == 1) def.name else "${def.name} x$count" }
+		.joinToString { (def, count) -> colors.paint(def) + if (count == 1) "" else " x$count" }
 
 /** The order cards are listed in: by type (in printed order: Action, Treasure, Victory, …), then by cost. */
 fun displayOrder(game: Game): Comparator<CardDef> =

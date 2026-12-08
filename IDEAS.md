@@ -129,6 +129,16 @@ it as such: `Main` sets UTF-8 output in emoji mode, and the generated `dominion.
 `chcp 65001` first (a `doLast` on `startScripts` in build.gradle.kts). `gradlew run` doesn't use
 the .bat, so there the terminal needs `chcp 65001` by hand.
 
+**Card name colors are the console's too (done).** Same idea as the symbols: text holds plain
+names, and `--colors` wraps a card's name in an ANSI 24-bit color where the console *lists cards*
+(`cli/NameColors.kt`): the kingdom line, the hand and other zones (`grouped`), the option lines and
+the Supply. Log messages and prompts stay plain, so nothing searches text for names (an earlier
+regex version did, and was dropped). The color comes from the card's *printed* types, first match
+in this order: Treasure, Victory, Curse, (Shelter, Night), Reaction, Reserve, Duration, Action.
+`NameKind` already holds the colors for the non-card things (Event, Landmark, Project, …) for when
+they exist; Shelter and Night wait for their `CardType`s. Action's gray is close to the default
+text color, so Actions look uncolored.
+
 **Card code says what happens, not how (done).** So that cards read like their text:
  - Choosing a card and doing something with it is one call: `trash(TreasureCard except Copper,
    from = revealed)`, `discard(named(Estate), from = hand, optional = true)`, `putOnDeck(…)`,

@@ -413,10 +413,6 @@ object Collection : CardDef("Collection", 5), Treasure {
 object WarChest : CardDef("War Chest", 5), Treasure {
 	override val coinValue = 0 // it gains instead
 
-	/**
-	 * The cards named for War Chests this turn, by every War Chest played in it: none of them can be
-	 * gained with one. Kept on the turn, so it's gone with it.
-	 */
 	class BlockedCards : Extension {
 		val named: List<CardDef>
 			field = mutableListOf<CardDef>()

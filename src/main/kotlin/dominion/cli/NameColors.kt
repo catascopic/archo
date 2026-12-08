@@ -1,0 +1,80 @@
+package dominion.cli
+
+import dominion.game.CardDef
+import dominion.game.CardType
+
+/**
+ * What kind of thing a name is, which decides its color when the console prints it (`--colors`).
+ * Each kind has its color as red, green and blue from 0 to 255.
+ *
+ * The first nine are the kinds of card, in the order that settles a card with several types: the
+ * first one a card has wins, so a Treasure–Victory card is a Treasure. [of] does that. The rest are
+ * things that aren't cards; nothing in the game uses them yet, but the palette is kept in one place.
+ * Shelter and Night have no [CardType] yet, so no card is either until they do.
+ */
+enum class NameKind(val red: Int, val green: Int, val blue: Int) {
+	TREASURE(240, 200, 40),
+	VICTORY(70, 190, 90),
+	CURSE(170, 90, 200),
+	SHELTER(225, 70, 60),
+	NIGHT(115, 135, 160),
+	REACTION(80, 140, 240),
+	RESERVE(210, 180, 140),
+	DURATION(240, 140, 40),
+	ACTION(160, 160, 160),
+
+	EVENT(160, 160, 160),
+	LANDMARK(70, 190, 90),
+	PROJECT(245, 140, 190),
+	TRAIT(190, 160, 235),
+	WAY(140, 200, 245),
+	ALLY(230, 210, 175),
+	FLAG(170, 120, 80),
+	BOON(250, 230, 80),
+	HEX(170, 90, 200),
+	PROPHECY(70, 210, 220),
+	STATE(160, 160, 160);
+
+	/** The escape sequence that turns this color on: `ESC [ 38;2;r;g;b m`, a 24-bit foreground color. */
+	val escape: String get() = "\u001B[38;2;$red;$green;${blue}m"
+
+	companion object {
+		/**
+		 * The kind of [card], from the types printed on it. Not what the game makes of it:
+		 * Charlatan's Curses are Treasures to the rules, but their name stays Curse-colored.
+		 * `when` with no subject takes the first branch whose condition is true.
+		 */
+		fun of(card: CardDef): NameKind = when {
+			card.isType(CardType.TREASURE) -> TREASURE
+			card.isType(CardType.VICTORY) -> VICTORY
+			card.isType(CardType.CURSE) -> CURSE
+			card.isType(CardType.REACTION) -> REACTION
+			card.isType(CardType.RESERVE) -> RESERVE
+			card.isType(CardType.DURATION) -> DURATION
+			else -> ACTION
+		}
+	}
+}
+
+/**
+ * Whether the console colors card names, chosen with `--colors`.
+ *
+ * Only a display choice, like [Symbols]; but the console asks for it where it lists cards (the
+ * hand, the Supply, the option lines), rather than searching text for names, so messages and the
+ * log stay plain.
+ */
+enum class NameColors {
+	/** Names as they are. */
+	OFF,
+
+	/** Each name in its [NameKind]'s color. */
+	ON;
+
+	/** [text], which is about [card] (usually its name, maybe padded), in the card's color if colors are on. */
+	fun paint(card: CardDef, text: String = card.name): String =
+		if (this == ON) "${NameKind.of(card).escape}$text$RESET" else text
+
+	private companion object {
+		const val RESET = "\u001B[0m"
+	}
+}
