@@ -23,6 +23,7 @@ import dominion.game.OptionChoice
 import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.SupplyPile
+import dominion.game.YesNoChoice
 import dominion.game.costText
 import dominion.game.describe
 import dominion.game.oneOfEachName
@@ -98,23 +99,56 @@ class ConsoleDecider(
 
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> {
 		catchUp(game, player)
-		val prompt = choice.prompt
 		val options = choice.labels
-		val isYesNo = options == listOf("Yes", "No")
+		// A plain yes or no that isn't about doing something to a card (Chancellor's): no default.
+		if (options == listOf("Yes", "No")) {
+			return when (val answer = askYesNo(game, player, choice.prompt, default = null)) {
+				is Answer.Chosen -> Answer.Chosen(if (answer.value) 0 else 1)
+				is Answer.SpendCoffers -> answer
+			}
+		}
 		return ask(game, player, render = {
 			line()
-			if (isYesNo) {
-				line("$prompt (y/n)")
-			} else {
-				line(prompt)
-				options.forEachIndexed { i, option -> line("  ${i + 1}) $option") }
-			}
+			line(choice.prompt)
+			options.forEachIndexed { i, option -> line("  ${i + 1}) $option") }
+		}) { text -> pickIndex(text, options) }
+	}
+
+	/**
+	 * "Trash Mining Village?": a yes/no question about doing [YesNoChoice.purpose] to a card. Enter
+	 * answers it where a slip costs little: no to trashing (Mining Village, Loan, Watchtower), yes
+	 * to playing (Vassal, Sailor). The rest (setting aside, putting onto the deck) are judgment
+	 * calls, so they need y or n.
+	 */
+	override suspend fun confirm(game: Game, player: Player, choice: YesNoChoice): Answer<Boolean> {
+		catchUp(game, player)
+		val default = when (choice.purpose) {
+			Purpose.TRASH -> false
+			Purpose.PLAY -> true
+			else -> null
+		}
+		return askYesNo(game, player, choice.prompt, default)
+	}
+
+	/**
+	 * Asks [prompt] for y or n. With a [default], Enter answers it, and the prompt says which in
+	 * the usual way, the capital letter being Enter's answer: `(y/N)`, `(Y/n)`; without one, `(y/n)`.
+	 */
+	private fun askYesNo(game: Game, player: Player, prompt: String, default: Boolean?): Answer<Boolean> {
+		val hint = when (default) {
+			true -> "Y/n"
+			false -> "y/N"
+			null -> "y/n"
+		}
+		return ask(game, player, render = {
+			line()
+			line("$prompt ($hint)")
 		}) { text ->
-			val key = text.lowercase()
-			when {
-				isYesNo && key in setOf("y", "yes") -> 0
-				isYesNo && key in setOf("n", "no") -> 1
-				else -> pickIndex(text, options)
+			when (text.lowercase()) {
+				"y", "yes" -> true
+				"n", "no" -> false
+				"" -> default ?: bad("Type y or n.")
+				else -> bad("Type y or n.")
 			}
 		}
 	}
@@ -432,7 +466,7 @@ class ConsoleDecider(
 		line("Answer with option numbers or card names: any unambiguous start works (\"sil\" for Silver).")
 		line("Separate several with spaces or commas. Repeat one to take more copies: \"copper copper\" or \"1 1\".")
 		line("  all      choose every option")
-		line("  Enter    choose nothing (when playing Treasures: play them all)")
+		line("  Enter    choose nothing (when playing Treasures: play them all); at (y/N) or (Y/n), the capital one")
 		line("  done     when playing Treasures: stop, keeping the rest in hand")
 		line("  cards    what each card in this game does")
 		line("  supply   how many of each card are left")

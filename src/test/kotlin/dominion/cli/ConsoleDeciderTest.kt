@@ -28,6 +28,7 @@ import dominion.game.OptionChoice
 import dominion.game.PlayerScope
 import dominion.game.Player
 import dominion.game.Purpose
+import dominion.game.YesNoChoice
 import dominion.game.chosen
 import dominion.game.put
 import dominion.game.scriptedGame
@@ -179,11 +180,28 @@ class ConsoleDeciderTest {
 
 	@Test
 	fun `yes or no`() = runBlocking {
-		val console = console("maybe", "Y", "no")
-		val yesNo = OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))
+		val console = console("maybe", "", "Y", "no")
+		val yesNo = OptionChoice("Put your deck into your discard pile?", listOf(Option("Yes", true), Option("No", false)))
 		assertEquals(0, console.chooseOption(game, alice, yesNo).chosen())
 		assertEquals(1, console.chooseOption(game, alice, yesNo).chosen())
-		assertContains(output, "Nothing here matches \"maybe\"")
+		assertContains(output, "Put your deck into your discard pile? (y/n)")
+		assertContains(output, "Type y or n.", message = "for \"maybe\", and for Enter, which has no answer here")
+	}
+
+	@Test
+	fun `Enter answers no to trashing and yes to playing, and nothing else`() = runBlocking {
+		val card = game.put(alice.hand, Silver).single()
+		suspend fun ask(console: ConsoleDecider, purpose: Purpose) =
+			console.confirm(game, alice, YesNoChoice("${purpose.name} Silver?", purpose, card)).chosen()
+
+		assertEquals(false, ask(console(""), Purpose.TRASH))
+		assertContains(output, "TRASH Silver? (y/N)")
+		assertEquals(true, ask(console(""), Purpose.PLAY))
+		assertContains(output, "PLAY Silver? (Y/n)")
+		assertEquals(true, ask(console("", "y"), Purpose.TOP_DECK), "Enter isn't an answer here")
+		assertContains(output, "TOP_DECK Silver? (y/n)")
+		assertContains(output, "Type y or n.")
+		assertEquals(true, ask(console("y"), Purpose.TRASH), "a default can still be answered either way")
 	}
 
 	/** Overpaying with $3 and a Potion to spare, as `chooseOverpayment` would ask it. */
