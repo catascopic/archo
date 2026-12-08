@@ -407,7 +407,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Silver)
 		alice.script.pick(Watchtower)
-		alice.script.pickNothing() // onto the deck instead of trashing it
+		alice.script.no() // onto the deck instead of trashing it
 		play(Blockade)
 		assertEquals(Silver, alice.deck.top?.def)
 		turn.cleanUp()
@@ -562,7 +562,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		play(Sailor)
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Watchtower) // both triggered: Watchtower first
-		alice.script.pick(Caravan) // trash it
+		alice.script.yes() // trash it
 		alice.gains(Caravan) // Sailor's ability resolves to the extent possible: not at all, so no question
 		alice.script.pick(Sailor) // Sailor first this time
 		alice.script.yes()

@@ -2,18 +2,27 @@ package dominion.cli
 
 import dominion.cards.Bridge
 import dominion.cards.Caravan
+import dominion.cards.Charlatan
 import dominion.cards.Collection
+import dominion.cards.Duchy
+import dominion.cards.Footpad
 import dominion.cards.Lighthouse
 import dominion.cards.Monkey
 import dominion.cards.Possession
 import dominion.cards.Quarry
+import dominion.cards.Silver
+import dominion.cards.WarChest
 import dominion.game.CardTest
 import dominion.game.PlayerState
+import dominion.game.script
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The status's lines for abilities: when each works, what it does, and its card, as each player sees it. */
-class AbilityTextTest : CardTest(players = 2) {
+/**
+ * The status's "In effect" lines: the game's rules, this turn's data, and abilities (when each
+ * works, what it does, and its card), as each player sees them.
+ */
+class AbilityTextTest : CardTest(players = 2, kingdom = listOf(Footpad, Charlatan, WarChest)) {
 	private fun linesFor(viewer: PlayerState) = game.abilities.toList().map { describe(it, viewer) }
 
 	@Test
@@ -63,5 +72,26 @@ class AbilityTextTest : CardTest(players = 2) {
 			),
 			linesFor(bob),
 		)
+	}
+
+	private val rules = listOf(
+		"All game: Anyone who gains a card in an Action phase draws a card (Footpad)",
+		"All game: Curses are also Treasures that make \$1 (Charlatan)",
+	)
+
+	@Test
+	fun `the whole game's rules come first, worded by their cards`() {
+		play(Bridge)
+		assertEquals(rules + "This turn: Cards cost \$1 less (Bridge)", inEffect(game, alice))
+	}
+
+	@Test
+	fun `this turn's data shows once there's something to show`() {
+		turn.extensions[WarChest.namedThisTurn] // read, so it's there, but empty
+		assertEquals(rules, inEffect(game, bob))
+		bob.script.name(Duchy)
+		alice.script.pick(Silver)
+		play(WarChest)
+		assertEquals(rules + "This turn: Cards named for War Chest: Duchy", inEffect(game, bob))
 	}
 }

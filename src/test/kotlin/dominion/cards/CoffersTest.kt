@@ -5,6 +5,7 @@ import dominion.cli.EventFormatter
 import dominion.game.Answer
 import dominion.game.CardChoice
 import dominion.game.CardTest
+import dominion.game.GainLimit
 import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.Phase
@@ -154,7 +155,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		alice.takesCoffers(1) // with Butcher's 2, she has 3
 		game.put(alice.hand, Silver)
 		alice.script.pick(Silver)
-		alice.script.option("Spend 3 (gain a card costing up to \$6)")
+		alice.script.option("Spend 3")
 		alice.script.pick(Gold)
 		play(Butcher)
 		assertTrue(Silver in game.trash)
@@ -167,7 +168,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	fun `Butcher may spend no Coffers, and then gains a card costing up to the trashed card's cost`() {
 		game.put(alice.hand, Silver)
 		alice.script.pick(Silver)
-		alice.script.option("Spend 0 (gain a card costing up to \$3)")
+		alice.script.option("Spend 0")
 		alice.script.pick(Silver)
 		play(Butcher)
 		assertTrue(Silver in alice.discard)
@@ -189,7 +190,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		game.put(alice.hand, Estate)
 		alice.script.pick(Estate)
 		alice.script.spendCoffers(1)
-		alice.script.option("Spend 1 (gain a card costing up to \$3)") // no "Spend 2" any more
+		alice.script.option("Spend 1") // no "Spend 2" any more
 		alice.script.pick(Silver)
 		play(Butcher)
 		assertTrue(Silver in alice.discard)
@@ -247,8 +248,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	fun `the bot spends just enough Coffers at Butcher to gain the best card it can`() = runBlocking {
 		alice.takesCoffers(3)
 		val gold = game.put(alice.hand, Gold).single()
-		val options = (0..3).map { Butcher.Spend(it, "Spend $it") }
-		val choice = OptionChoice("?", options.map { Option(it.label, it) }, subject = gold)
+		val choice = OptionChoice("?", (0..3).map { Option("Spend $it", GainLimit(+it)) }, subject = gold)
 		assertEquals(2, HeuristicBot().chooseOption(game, alice, choice).chosen(), "a Province, at \$8")
 	}
 }

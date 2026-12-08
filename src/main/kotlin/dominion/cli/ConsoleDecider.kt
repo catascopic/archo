@@ -355,11 +355,10 @@ class ConsoleDecider(
 			if (each.vpTokens > 0) line("$whose VP tokens: ${each.vpTokens}")
 			if (each.coffers > 0) line("$whose Coffers: ${each.coffers}")
 		}
-		// Everyone's, oldest first: another player's can matter to you (Lighthouse, Corsair).
-		val abilities = game.abilities.toList()
-		if (abilities.isNotEmpty()) {
-			line("Abilities:")
-			for (ability in abilities) line("  ${describe(ability, player)}")
+		val inEffect = inEffect(game, player)
+		if (inEffect.isNotEmpty()) {
+			line("In effect:")
+			for (text in inEffect) line("  $text")
 		}
 	}
 

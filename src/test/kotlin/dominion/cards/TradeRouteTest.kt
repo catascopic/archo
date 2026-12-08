@@ -83,7 +83,7 @@ class TradeRouteTest : CardTest(
 	fun `the token moves even if Watchtower trashes the gained card first, and Alice picks the order`() = runBlocking {
 		game.put(alice.hand, Watchtower)
 		alice.script.option("Watchtower")
-		alice.script.pick(Estate) // trash it
+		alice.script.yes() // trash it
 		alice.gains(Estate)
 		assertEquals(listOf<CardDef>(Estate), game.trash.defs())
 		assertEquals(1, mat)

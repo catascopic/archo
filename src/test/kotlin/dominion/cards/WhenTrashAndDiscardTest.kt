@@ -86,7 +86,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Tun
 	fun `Watchtower trashing a gained card sets off that card's when-trash ability`() {
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Watchtower) // reveal it
-		alice.script.pick(Fort) // and trash the gained Fort
+		alice.script.yes() // and trash the gained Fort
 		runBlocking { alice.gains(Fort) }
 
 		assertEquals(listOf<CardDef>(Watchtower, Fort), alice.hand.defs())

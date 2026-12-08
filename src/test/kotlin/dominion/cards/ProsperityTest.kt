@@ -42,7 +42,7 @@ class ProsperityTest : CardTest(
 		game.put(alice.deck, Copper, Copper)
 		game.put(bob.hand, Watchtower)
 		bob.script.pick(Watchtower) // reveal it
-		bob.script.pick(Curse) // trash the Curse
+		bob.script.yes() // trash the Curse
 		play(Witch)
 		assertEquals(listOf<CardDef>(Curse), game.trash.defs())
 		assertTrue(bob.discard.isEmpty())
@@ -53,7 +53,7 @@ class ProsperityTest : CardTest(
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Silver) // Workshop's gain
 		alice.script.pick(Watchtower)
-		alice.script.pickNothing() // don't trash: onto the deck
+		alice.script.no() // don't trash: onto the deck
 		play(Workshop)
 		assertEquals(Silver, alice.deck.top?.def)
 		assertTrue(alice.discard.isEmpty())
@@ -75,7 +75,7 @@ class ProsperityTest : CardTest(
 		game.put(alice.hand, Watchtower, Watchtower)
 		alice.script.pick(Silver)
 		alice.script.pick(Watchtower)
-		alice.script.pickNothing()
+		alice.script.no()
 		play(Workshop) // the script would fail if asked about the second Watchtower
 		assertEquals(Silver, alice.deck.top?.def)
 	}
@@ -86,7 +86,7 @@ class ProsperityTest : CardTest(
 		alice.script.pick(Estate) // Replace trashes the Estate...
 		alice.script.pick(Silver) // ...and gains a Silver, which would go onto the deck
 		alice.script.pick(Watchtower)
-		alice.script.pick(Silver) // but Watchtower trashes it first
+		alice.script.yes() // but Watchtower trashes it first
 		play(Replace)
 		assertEquals(listOf<CardDef>(Estate, Silver), game.trash.defs())
 		assertTrue(alice.deck.isEmpty(), "Replace couldn't pull the Silver back out of the trash")
@@ -97,7 +97,7 @@ class ProsperityTest : CardTest(
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Silver)
 		alice.script.pick(Watchtower)
-		alice.script.pick(Silver)
+		alice.script.yes()
 		play(Ironworks)
 		assertEquals(1, turn.coins)
 		assertEquals(listOf<CardDef>(Silver), game.trash.defs())
@@ -107,7 +107,7 @@ class ProsperityTest : CardTest(
 	fun `a Watchtower gained to the hand can react to its own gain`() {
 		alice.script.pick(Watchtower) // Artisan gains it to the hand
 		alice.script.pick(Watchtower) // reveal that same Watchtower
-		alice.script.pickNothing() // onto the deck
+		alice.script.no() // onto the deck
 		play(Artisan) // then Artisan has no card in hand to put on the deck, so it doesn't ask
 		assertEquals(Watchtower, alice.deck.top?.def)
 		assertTrue(alice.hand.isEmpty())
@@ -180,7 +180,7 @@ class ProsperityTest : CardTest(
 		game.put(alice.inPlay, Silver)
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
-		alice.script.pick(Mint) // trash the Mint
+		alice.script.yes() // trash the Mint
 		alice.gains(Mint) // then Mint's own ability, the only one left, without asking
 		assertEquals(listOf<CardDef>(Mint, Silver), game.trash.defs())
 	}
@@ -231,7 +231,7 @@ class ProsperityTest : CardTest(
 		game.put(alice.inPlay, RoyalSeal)
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Watchtower)
-		alice.script.pick(Silver) // trash it
+		alice.script.yes() // trash it
 		alice.gains(Silver) // the script would fail if asked about Royal Seal
 		assertEquals(listOf<CardDef>(Silver), game.trash.defs())
 	}

@@ -155,11 +155,25 @@ class Game(
 		field = mutableListOf<GameEvent>()
 
 	/**
+	 * Each of the game's rules, with the card that brought it into the game: the first that
+	 * names it, in kingdom order. For the console's status ("All game: … (Footpad)").
+	 *
+	 * `buildMap { }` makes a map by running the block on a new mutable one, then hands it back
+	 * read-only. Like `mutableMapOf`, it keeps the order entries were first put in.
+	 */
+	internal val rulesFrom: Map<GameRule, CardDef> = buildMap {
+		for (card in kingdom + extraPiles.values) {
+			for (rule in card.inGamesUsingThis) putIfAbsent(rule, card)
+		}
+	}
+
+	/**
 	 * What the cards in the game change for the whole game ("In games using this": Charlatan):
 	 * the kingdom's, and those of the cards chosen for extra piles (a Bane with a setup rule).
-	 * Each rule once, though several cards may name it (a pile they share).
+	 * Each rule once, though several cards may name it (a pile they share). After [rulesFrom],
+	 * since properties are set up in the order they're written.
 	 */
-	private val rules: List<GameRule> = (kingdom + extraPiles.values).flatMap { it.inGamesUsingThis }.distinct()
+	private val rules: List<GameRule> = rulesFrom.keys.toList()
 
 	init {
 		val asked = rules.filterIsInstance<GameRule.ExtraKingdomPile>().toSet()

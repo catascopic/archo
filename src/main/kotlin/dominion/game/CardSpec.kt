@@ -189,6 +189,12 @@ internal fun choicePrompt(
 	}
 }
 
+/** A yes/no question about doing [purpose] to [card]: "Trash Mining Village?", "Put Treasury onto your deck?". */
+internal fun yesNoPrompt(purpose: Purpose, card: CardDef): String {
+	val (verb, after) = phrasing(purpose)
+	return listOfNotNull(verb, card.name, after).joinToString(" ") + "?"
+}
+
 /** "a Treasure", "2 cards", "up to 4 cards", "any number of Coppers". */
 private fun countOf(what: CardSpec, min: Int, max: Int): String {
 	fun cards(n: Int) = if (n == 1) what.one() else "$n ${what.noun(plural = true)}"

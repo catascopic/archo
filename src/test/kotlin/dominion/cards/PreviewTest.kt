@@ -133,7 +133,7 @@ class PreviewTest : CardTest(
 	fun `Border Village's gain happens even if Watchtower trashed it first`() {
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
-		alice.script.pick(BorderVillage) // trash the Border Village
+		alice.script.yes() // trash the Border Village
 		alice.script.pick(Silver) // its ability still resolves: gain a cheaper card
 		alice.script.pickNothing() // the Silver's own window: don't reveal Watchtower
 		aliceGains(BorderVillage)
@@ -148,7 +148,7 @@ class PreviewTest : CardTest(
 		alice.script.pick(BorderVillage) // its ability first...
 		alice.script.pick(Smithy) // ...gains a Smithy, and in the Smithy's window...
 		alice.script.pick(Watchtower)
-		alice.script.pickNothing() // ...Watchtower puts the Smithy onto the deck, on top of the Border Village
+		alice.script.no() // ...Watchtower puts the Smithy onto the deck, on top of the Border Village
 		aliceGains(BorderVillage, to = alice.deck) // the script would fail if Watchtower were offered again
 		assertEquals(listOf<CardDef>(BorderVillage, Smithy), alice.deck.defs(), "bottom to top")
 	}

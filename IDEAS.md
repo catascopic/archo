@@ -65,10 +65,23 @@ Every set is converted where it fits. A choice can also name where the cards are
 doesn't say (`source = "from the Supply"`, Lurker) and use another verb than its purpose's
 (`verb = "Reveal"`, Mint, whose purpose is the gain). Cards being revealed or looked at are named
 by their zone: "a Treasure other than Copper you revealed" (Bandit), "a card you're looking at"
-(Lookout, Sentry). Prompts that aren't a filtered pick keep their own words: yes/no questions
-about one card ("Trash the Gold you gained?"), ones naming a player (Thief, Pirate, Swindler),
-Secret Passage's "anywhere in your deck", and Ambassador's, whose "can be returned" is a rule
-rather than words.
+(Lookout, Sentry). Prompts that aren't a filtered pick keep their own words where the card has
+something to say: ones naming a player (Thief, Pirate, Swindler), what a looked-at card is
+(Crystal Ball), Secret Passage's "anywhere in your deck", and Ambassador's, whose "can be
+returned" is a rule rather than words. Otherwise the prompt is generated, and a card gives its own
+words only to say something the generated one can't. The log printed just above each question
+says which card is asking, so a prompt needn't repeat the card's text: the player knows the card.
+ - `choose(options)` asks "Choose one" (a card's modes, in its `Choice` enum, whose labels are the
+   card's words, kept out of the effect); `chooseSeveral(options, 2)` asks "Choose two".
+ - `mayDo(purpose, card)` asks "Trash Mining Village?", "Play Village?", "Put Treasury onto your
+   deck?", worded by `yesNoPrompt` from the purpose's verb (`phrasing`, as `choicePrompt` uses).
+   Watchtower ("Trash Silver?", or else onto the deck) and Loan ("Trash Copper?", or else
+   discarded) are these, where they were a one-card `chooseCard` with "(Enter puts it onto your
+   deck instead)".
+ - `putOnDeckInOrder(cards)` asks "Put them onto your deck in any order".
+ - `spendAnyCoffers` asks "Spend how many Coffers?", with options "Spend 0" to "Spend 3". The
+   card gives what each number leads to, as data (Butcher: `{ GainLimit(+it) }`), which is each
+   option's value, so a bot judges the options by the gain they allow, with nothing Butcher's.
 
 **Card code says what happens, not how (done).** So that cards read like their text:
  - Choosing a card and doing something with it is one call: `trash(TreasureCard except Copper,
@@ -83,7 +96,7 @@ rather than words.
  - `putIntoHand`, `putAllIntoHand` (like `discardAll`, minus the shared window), `putBackInAnyOrder` (revealed or looked-at cards), `putOnDeckFromHand(n)`
    (Ghost Ship, Secret Chamber), and a `suffix` for `discardFromHand` ("for +$1 each") replace
    `game.move(…, hand)` and hand-written prompts.
- - A yes/no question about a card says what yes does to it: `mayDo(Purpose.TRASH, card, "…")`
+ - A yes/no question about a card says what yes does to it: `mayDo(Purpose.TRASH, card)`
    (Mining Village), `mayDo(Purpose.PLAY, …)` (Sailor, Vassal), and `mayPutOnDeck(tracked)`
    (Herbalist, Tiara, Treasury, Alchemist), which doesn't ask once the card has moved. It reaches
    the decider as a `YesNoChoice` through `Decider.confirm`, whose default asks "Yes"/"No" (the
@@ -320,9 +333,14 @@ Still needed:
   doing anything else. Sailor does both; "the next time" Durations (Cage, Search) will end
   theirs too.
 
-  **Abilities in the status.** The console's `status` lists every ability not yet ended, one
-  line each, as the viewer sees it (`cli/AbilityText.kt`): "This turn: Cards cost $1 less
-  (Bridge)", "Until Alice's next turn: Attacks don't affect Alice (Alice's Lighthouse)". Most of
+  **What's in effect, in the status.** The console's `status` ends with an "In effect" list
+  (`cli/AbilityText.kt`, `inEffect`), as the viewer sees it. First the whole game's rules, each
+  with the card that brought it (`Game.rulesFrom`): "All game: Curses are also Treasures that
+  make $1 (Charlatan)", and for a `GameRule.GameTrigger`, its required `about` ("All game: Anyone
+  who gains a card in an Action phase draws a card (Footpad)"). Setups and piles get no line.
+  Then the current turn's extensions that have a `show` ("This turn: Cards named for War Chest:
+  Duchy"), so a card's turn data shows once its key says how. Then every ability not yet ended,
+  one line each: "This turn: Cards cost $1 less (Bridge)", "Until Alice's next turn: Attacks don't affect Alice (Alice's Lighthouse)". Most of
   the line is generated. When it works comes from the lifetime, or from the kind of trigger for
   one that happens at a moment ("At the start of your next turn"). The card and whose it is come
   from the ability. What it does comes from the behavior where that's data: a cost reduction
@@ -587,7 +605,8 @@ rounds, by what each part needs from the engine:
    - A question with nothing to choose isn't asked, so it offers no chance to spend. That
      matters only if no card at all is affordable when buying (every $0 pile empty).
    - `spendAnyCoffers` (Butcher): a card's own "spend any number" question, from 0 to all, with
-     options made again if the player spends some the usual way meanwhile. Butcher's spent
+     options made again if the player spends some the usual way meanwhile. Each option's value is
+     the `GainLimit` that spending that many allows (see "Prompts worded from the choice"). Butcher's spent
      Coffers still give +$1 each, as spending always does ("Each spent token gives you +$").
    - `GameRule.Setup` gives Baker's starting Coffers; `GameRule.GameTrigger` is Footpad's draw on a
      gain in an Action phase (`Phase.isActionPhase`: the start of the turn counts).

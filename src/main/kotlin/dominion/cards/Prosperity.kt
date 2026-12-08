@@ -92,11 +92,7 @@ object Watchtower : CardDef("Watchtower", 3), Action, GainReaction {
 	}
 
 	override suspend fun PlayerScope.reactToGain(gained: Tracked) {
-		val trashIt = chooseCard(
-			"Trash the ${gained.card.def} you gained? (Enter puts it onto your deck instead)",
-			listOf(gained.card), Purpose.TRASH, optional = true,
-		) != null
-		if (trashIt) trash(gained) else putOnDeck(gained)
+		if (mayDo(Purpose.TRASH, gained.card)) trash(gained) else putOnDeck(gained)
 	}
 }
 
@@ -114,9 +110,7 @@ object CrystalBall : CardDef("Crystal Ball", 5), Treasure {
 		val top = lookAtTopOfDeck() ?: return
 		val canPlay = top.isAction || top.isTreasure
 		val choices = Choice.entries.filter { it != Choice.PLAY || canPlay }
-		when (choose(
-			"You look at your top card, ${top.def}: what do you do with it?",
-			choices, subject = top)) {
+		when (choose(choices, "You look at your top card, ${top.def}: what do you do with it?", subject = top)) {
 			Choice.PLAY -> play(top)
 			Choice.TRASH -> trash(top)
 			Choice.DISCARD -> discard(top)
@@ -377,7 +371,7 @@ object Investment : CardDef("Investment", 4), Treasure {
 
 	override suspend fun Play.effect() {
 		trashFromHand()
-		when (choose("Investment: choose one", Choice.entries)) {
+		when (choose(Choice.entries)) {
 			Choice.COINS -> plusCoins(1)
 			Choice.VP -> if (trashThis()) {
 				revealHand()
@@ -421,7 +415,10 @@ object WarChest : CardDef("War Chest", 5), Treasure {
 	override val coinValue = 0 // it gains instead
 
 	/** The cards named for War Chests this turn, by every War Chest played in it. */
-	val namedThisTurn = Extension("cards named for War Chest") { mutableListOf<CardDef>() }
+	val namedThisTurn = Extension<MutableList<CardDef>>(
+		"cards named for War Chest",
+		show = { if (it.isEmpty()) null else "cards named for War Chest: ${it.joinToString()}" },
+	) { mutableListOf() }
 
 	override suspend fun Play.effect() {
 		val named = turn.extensions[namedThisTurn]
@@ -502,11 +499,7 @@ object Loan : CardDef("Loan", 3), Treasure {
 		produceCoins()
 		val dig = digFor { it.isTreasure }
 		for (treasure in dig.found) {
-			val trashIt = chooseCard(
-				"Trash the ${treasure.def}? (Enter discards it)",
-				listOf(treasure), Purpose.TRASH, optional = true,
-			) != null
-			if (trashIt) trash(treasure) else discard(treasure)
+			if (mayDo(Purpose.TRASH, treasure)) trash(treasure) else discard(treasure)
 		}
 		discardAll(dig)
 	}
@@ -625,7 +618,7 @@ object TradeRoute : CardDef("Trade Route", 3), Action {
 				if (pile.top?.let { isType(it, CardType.VICTORY) } == true) pile.extensions[tokenOnPile] = true
 			}
 		},
-		GameRule.GameTrigger { occurrence ->
+		GameRule.GameTrigger(about = "the first card gained from a pile with a Trade Route token moves it to the mat") { occurrence ->
 			val pile = (occurrence as? Occurrence.CardGained)?.from as? SupplyPile
 			if (occurrence is Occurrence.CardGained && occurrence.gainer == player && pile != null && pile.extensions[tokenOnPile]) {
 				listOf(Response(null, mandatory = true, ability = tokenOnPile to pile, label = "Trade Route token on ${pile.name}") {

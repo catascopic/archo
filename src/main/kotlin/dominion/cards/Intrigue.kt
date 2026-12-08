@@ -122,7 +122,7 @@ object Ironworks : CardDef("Ironworks", 4), Action {
 object Lurker : CardDef("Lurker", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
-		when (val choice = choose("Choose one", Choice.entries)) {
+		when (val choice = choose(Choice.entries)) {
 			Choice.TRASH -> trash(ActionCard, from = game.supply.topCards, source = "from the Supply")
 			Choice.GAIN -> chooseCard(ActionCard, game.trash, Purpose.GAIN, optional = false)?.let { gain(it) }
 		}
@@ -170,14 +170,14 @@ object MiningVillage : CardDef("Mining Village", 4), Action {
 		plusCards(1)
 		plusActions(2)
 		// Only ask if trashing could work: under Throne Room, the second play can't trash it again.
-		if (canMoveThis && mayDo(Purpose.TRASH, card, "Trash Mining Village for +\$2?") && trashThis()) plusCoins(2)
+		if (canMoveThis && mayDo(Purpose.TRASH, card) && trashThis()) plusCoins(2)
 	}
 }
 
 object Minion : CardDef("Minion", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
-		when (choose("Choose one", Choice.entries)) {
+		when (choose(Choice.entries)) {
 			Choice.COINS -> plusCoins(2)
 			Choice.ATTACK -> {
 				discardAll(hand)
@@ -200,7 +200,7 @@ object Minion : CardDef("Minion", 5, CardType.ATTACK), Action {
 
 object Nobles : CardDef("Nobles", 6), Action, Victory {
 	override suspend fun Play.effect() {
-		when (choose("Choose one", Choice.entries)) {
+		when (choose(Choice.entries)) {
 			Choice.CARDS -> plusCards(3)
 			Choice.ACTIONS -> plusActions(2)
 		}
@@ -277,7 +277,7 @@ object ShantyTown : CardDef("Shanty Town", 3), Action {
 
 object Steward : CardDef("Steward", 3), Action {
 	override suspend fun Play.effect() {
-		when (choose("Choose one", Choice.entries)) {
+		when (choose(Choice.entries)) {
 			Choice.CARDS -> plusCards(2)
 			Choice.COINS -> plusCoins(2)
 			Choice.TRASH -> trashFromHand(2)
@@ -312,7 +312,7 @@ object Torturer : CardDef("Torturer", 5, CardType.ATTACK), Action {
 		plusCards(3)
 		attack {
 			// Either option can be picked, even one that can't be done (discarding from an empty hand).
-			when (choose("Choose one", Choice.entries)) {
+			when (choose(Choice.entries)) {
 				Choice.DISCARD -> discardFromHand(2)
 				Choice.CURSE -> gain(Curse, dest = hand)
 			}

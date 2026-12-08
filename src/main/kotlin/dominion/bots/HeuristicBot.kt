@@ -8,7 +8,6 @@ import dominion.cards.Apprentice
 import dominion.cards.BagOfGold
 import dominion.cards.Bank
 import dominion.cards.Bishop
-import dominion.cards.Butcher
 import dominion.cards.Clerk
 import dominion.cards.Copper
 import dominion.cards.Coronet
@@ -225,13 +224,14 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			val wantsIt = gainPriority(game, player, subject.def) > 0
 			return values.indexOf(if (wantsIt) Jester.Choice.YOU_GAIN else Jester.Choice.THEY_GAIN)
 		}
-		// Butcher: spend just enough Coffers to gain the best card it wants (the first option of any
+		// Spending Coffers for a better gain (Butcher), each option the gain it allows: spend just
+		// enough to gain the best card it wants (the first option of any
 		// that tie is the one spending fewest), or none if there's no such card.
-		if (values.all { it is Butcher.Spend } && subject != null) {
-			fun bestGain(coffers: Int): Int = game.supply.topCards
-				.filter { GainLimit(+coffers).allows(game, subject.def, it.def) }
+		if (values.all { it is GainLimit } && subject != null) {
+			fun bestGain(limit: GainLimit): Int = game.supply.topCards
+				.filter { limit.allows(game, subject.def, it.def) }
 				.maxOfOrNull { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
-			return values.indices.maxBy { bestGain((values[it] as Butcher.Spend).coffers) }
+			return values.indices.maxBy { bestGain(values[it] as GainLimit) }
 		}
 		// Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
 		// know what the others want.

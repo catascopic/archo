@@ -134,9 +134,13 @@ sealed interface GameRule {
 	 * Abilities of things that aren't cards, which the card puts into the game (Embargo's
 	 * tokens): for each occurrence, [responses] gives the ones the scope's player could resolve,
 	 * as a [Trigger]'s methods do for a card. Each needs its own [Response.ability] key, the same
-	 * every time it's asked, and a [Response.label] if the key's `toString()` won't do.
+	 * every time it's asked, and a [Response.label] if the key's `toString()` won't do. [about]
+	 * says what it does, for the console's status, as [dominion.game.Ability.about] does.
 	 */
-	class GameTrigger(private val responses: PlayerScope.(occurrence: Occurrence) -> List<Response>) : GameRule {
+	class GameTrigger(
+		val about: String,
+		private val responses: PlayerScope.(occurrence: Occurrence) -> List<Response>,
+	) : GameRule {
 		fun PlayerScope.responsesTo(occurrence: Occurrence): List<Response> = responses(occurrence)
 	}
 

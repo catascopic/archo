@@ -192,7 +192,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	suspend fun putAnywhereInDeck(card: CardInstance): Boolean {
 		val places = (0..deck.size).toList() // how many cards go above it
-		val cardsAbove = if (deck.isEmpty()) 0 else choose("Where in your deck should ${card.def} go?", places, card) { placeInDeck(it) }
+		val cardsAbove = if (deck.isEmpty()) 0 else choose(places, "Where in your deck should ${card.def} go?", card) { placeInDeck(it) }
 		return game.move(card, deck.under(cardsAbove))
 	}
 
@@ -260,17 +260,21 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
-	 * "Spend any number of Coffers" for what a card does with them (Butcher): asks how many, from
-	 * none to all this player may spend now, spends them, and returns how many. Each still gives
-	 * +$1, as spending always does. [option] makes the option for each number, for the card's
-	 * wording. If the player spends some the usual way instead, the options are made again for
-	 * what's left, and those don't count for the card. Not asked when none can be spent.
+	 * "Spend any number of Coffers" for a better gain (Butcher): asks how many, from none to all
+	 * this player may spend now, spends them, and returns how many. Each still gives +$1, as
+	 * spending always does. [thenGain] is what the gain that follows allows for each number,
+	 * measured from [subject] (Butcher's trashed card). It's each option's value, not words: the
+	 * options just say "Spend 2", and a bot reads the limits to judge them. If the player spends
+	 * some the usual way instead, the options are made again for what's left, and those don't
+	 * count for the card. Not asked when none can be spent.
 	 */
-	suspend fun <T> spendAnyCoffers(prompt: String, subject: CardInstance? = null, option: (count: Int) -> T): Int {
+	suspend fun spendAnyCoffers(subject: CardInstance, thenGain: (coffers: Int) -> GainLimit): Int {
 		while (true) {
 			val most = game.coffersSpendableBy(player)
 			if (most == 0) return 0
-			val choice = OptionChoice(prompt, (0..most).map(option).map { Option(labelOf(it), it) }, subject)
+			val options = (0..most).map { Option("Spend $it", thenGain(it)) }
+			val prompt = "Spend how many Coffers?"
+			val choice = OptionChoice(prompt, options, subject)
 			when (val answer = game.deciderFor(player).chooseOption(game, player, choice)) {
 				is Answer.SpendCoffers -> spendCoffers(answer.count)
 				is Answer.Chosen -> {
@@ -779,11 +783,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Asks this player to choose one of [options], and returns it. The options can be anything:
 	 * usually the constants of a card's own `Choice` enum, but also cards or Supply piles. Each is
 	 * shown as its [label], which by default is its `toString()`. [subject] is the card the
-	 * choice is about, if any, so a bot can judge it (Crystal Ball's top card).
+	 * choice is about, if any, so a bot can judge it (Crystal Ball's top card). The prompt is
+	 * "Choose one" unless the card has something to say (what Crystal Ball's top card is).
 	 */
 	suspend fun <T> choose(
-		prompt: String,
 		options: List<T>,
+		prompt: String = "Choose one",
 		subject: CardInstance? = null,
 		label: (T) -> String = ::labelOf,
 	): T {
@@ -815,11 +820,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/**
 	 * "You may [purpose] [card]": a yes/no question that says what yes does, and to which card, so
-	 * a bot can judge it without reading [prompt] (Mining Village: `mayDo(TRASH, card, "Trash
-	 * Mining Village for +$2?")`). Only asks; the card code does the rest. A question that isn't
-	 * about doing something to one card (Chancellor's) is a [yesNo].
+	 * a bot can judge it without reading [prompt] (Mining Village: `mayDo(TRASH, card)`). Only
+	 * asks; the card code does the rest. The prompt is worded from the two ("Trash Mining
+	 * Village?"): the log just above it says which card is asking. A question that isn't about
+	 * doing something to one card (Chancellor's) is a [yesNo].
 	 */
-	suspend fun mayDo(purpose: Purpose, card: CardInstance, prompt: String): Boolean =
+	suspend fun mayDo(purpose: Purpose, card: CardInstance, prompt: String = yesNoPrompt(purpose, card.def)): Boolean =
 		ask { it.confirm(game, player, YesNoChoice(prompt, purpose, card)) }
 
 	/**
@@ -828,10 +834,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * go. True if it went.
 	 */
 	suspend fun mayPutOnDeck(card: Tracked): Boolean =
-		game.isTrackable(card) && mayDo(Purpose.TOP_DECK, card.card, "Put ${card.card.def} onto your deck?") && putOnDeck(card)
+		game.isTrackable(card) && mayDo(Purpose.TOP_DECK, card.card) && putOnDeck(card)
 
 	suspend fun yesNo(prompt: String, subject: CardInstance? = null): Boolean =
-		choose(prompt, listOf(true, false), subject) { if (it) "Yes" else "No" }
+		choose(listOf(true, false), prompt, subject) { if (it) "Yes" else "No" }
 
 	/**
 	 * "Choose two: …; the choices must be different" (Pawn, Courtier). The player picks [count]

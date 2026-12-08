@@ -322,7 +322,7 @@ class CornucopiaGuildsTest : CardTest(players = 3, kingdom = listOf(Farmhands, A
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Estate)
 		alice.script.pick(Watchtower) // reveal it
-		alice.script.pick(Estate) // trash the Estate
+		alice.script.yes() // trash the Estate
 		play(HornOfPlenty)
 		assertEquals(setOf<CardDef>(Estate, HornOfPlenty), game.trash.defs().toSet())
 	}
@@ -441,7 +441,7 @@ class CornucopiaGuildsTest : CardTest(players = 3, kingdom = listOf(Farmhands, A
 		game.put(bob.deck, Copper)
 		game.put(bob.hand, Watchtower)
 		bob.script.pick(Watchtower)
-		bob.script.pick(Curse) // trash it
+		bob.script.yes() // trash it
 		play(Soothsayer)
 		assertEquals(listOf<CardDef>(Curse), game.trash.defs())
 		assertEquals(setOf<CardDef>(Watchtower, Copper), bob.hand.defs().toSet())

@@ -237,7 +237,7 @@ object NativeVillage : CardDef("Native Village", 2), Action {
 		plusActions(2)
 		val mat = player.nativeVillageMat
 		// The words depend on the mat, so they're given here rather than in the enum.
-		val choice = choose("Choose one", Choice.entries) {
+		val choice = choose(Choice.entries) {
 			when (it) {
 				Choice.STASH -> "Put your top card face down on your Native Village mat"
 				Choice.TAKE -> "Put the ${mat.size} card(s) on your Native Village mat into your hand"
@@ -302,7 +302,7 @@ object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
 		thisTurn {
 			// Playing it moves it, so once something else has moved it, Sailor isn't asked.
 			whenGains(player, about = "may play a gained Duration card, once", onlyIf = { it.card.isDuration }, movesGainedCard = true) { gained ->
-				if (mayDo(Purpose.PLAY, gained.card, "Play the ${gained.card.def} you gained?")) {
+				if (mayDo(Purpose.PLAY, gained.card)) {
 					endThisAbility() // first, so whatever the Duration does can't trigger it again
 					playNow(gained)
 				}
@@ -485,7 +485,7 @@ object Embargo : CardDef("Embargo", 2), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		if (trashThis()) {
-			val pile = choose("Add an Embargo token to a Supply pile", game.supply.piles) { it.name }
+			val pile = choose(game.supply.piles, "Add an Embargo token to a Supply pile") { it.name }
 			pile.extensions[tokens] += 1
 			game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, pile.extensions[tokens]))
 		}
@@ -493,7 +493,7 @@ object Embargo : CardDef("Embargo", 2), Action {
 
 	override val inGamesUsingThis = listOf(
 		// Each token on the bought card's pile is its own when-buy ability for the buyer.
-		GameRule.GameTrigger { occurrence ->
+		GameRule.GameTrigger(about = "buying a card gains a Curse per Embargo token on its pile") { occurrence ->
 			if (occurrence is Occurrence.CardBought && occurrence.buyer == player) {
 				val pile = occurrence.pile
 				List(pile.extensions[tokens]) { i ->
@@ -537,7 +537,7 @@ object Navigator : CardDef("Navigator", 4), Action {
 		val looking = lookAtFromDeck(5)
 		if (!looking.isEmpty()) {
 			val cards = looking.joinToString { it.def.name }
-			when (choose("You look at $cards", Choice.entries)) {
+			when (choose(Choice.entries, "You look at $cards")) {
 				Choice.PUT_BACK -> putBackInAnyOrder(looking)
 				Choice.DISCARD -> discardAll(looking)
 			}
@@ -563,7 +563,7 @@ object PearlDiver : CardDef("Pearl Diver", 2), Action {
 		if (deck.isEmpty()) {
 			putOnDeck(bottom)
 		} else {
-			when (choose("You look at the bottom card of your deck, ${bottom.def}", Choice.entries, subject = bottom)) {
+			when (choose(Choice.entries, "You look at the bottom card of your deck, ${bottom.def}", subject = bottom)) {
 				Choice.TOP -> putOnDeck(bottom)
 				Choice.BOTTOM -> putOnBottomOfDeck(bottom)
 			}
@@ -588,7 +588,7 @@ object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
 
 	override suspend fun Play.effect() {
 		val tokens = player.extensions[PirateShip.tokens]
-		val choice = choose("Choose one", Choice.entries) {
+		val choice = choose(Choice.entries) {
 			when (it) {
 				Choice.COINS -> "+\$$tokens"
 				Choice.RAID -> "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose"

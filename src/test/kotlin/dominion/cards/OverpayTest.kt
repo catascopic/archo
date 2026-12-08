@@ -215,7 +215,7 @@ class OverpayTest : CardTest(
 	fun `Infirmary moved first by Watchtower can't play itself`() {
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
-		alice.script.pick(Infirmary) // trash it
+		alice.script.yes() // trash it
 		buyWithOverpay(Infirmary, Overpayment(1))
 		assertTrue(Infirmary in game.trash)
 		assertEquals(0, turn.timesPlayed(Infirmary))

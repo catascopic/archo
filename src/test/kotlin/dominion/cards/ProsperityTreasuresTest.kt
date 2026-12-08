@@ -231,7 +231,7 @@ class ProsperityTreasuresTest : CardTest(
 	@Test
 	fun `Loan may trash the Treasure it finds, and discards the rest`() {
 		game.put(alice.deck, Copper, Estate)
-		alice.script.pick(Copper) // trash it
+		alice.script.yes() // trash it
 		play(Loan)
 		assertEquals(1, turn.coins)
 		assertEquals(listOf<CardDef>(Copper), game.trash.defs())
@@ -241,7 +241,7 @@ class ProsperityTreasuresTest : CardTest(
 	@Test
 	fun `Loan's Treasure can be discarded instead`() {
 		game.put(alice.deck, Copper)
-		alice.script.pickNothing() // discard it
+		alice.script.no() // discard it
 		play(Loan)
 		assertTrue(game.trash.isEmpty())
 		assertEquals(listOf<CardDef>(Copper), alice.discard.defs())

@@ -25,7 +25,6 @@ import dominion.game.ScoringScope
 import dominion.game.GainLimit
 import dominion.game.Tracked
 import dominion.game.TreasureCard
-import dominion.game.costText
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
 import dominion.game.named
@@ -275,14 +274,9 @@ object Butcher : CardDef("Butcher", 5), Action {
 	override suspend fun Play.effect() {
 		plusCoffers(2)
 		val trashed = trashFromHand(thenGain = GainLimit(+spendableCoffers), optional = true) ?: return
-		val spent = spendAnyCoffers("Spend Coffers: gain a card costing up to \$1 more than ${trashed.def} per Coffers", subject = trashed) {
-			Spend(it, "Spend $it (gain a card costing up to ${costText(costOf(trashed.def) + it, potionsIn(trashed.def))})")
-		}
+		val spent = spendAnyCoffers(subject = trashed) { GainLimit(+it) }
 		gainCardFor(trashed, GainLimit(+spent))
 	}
-
-	/** One answer to "how many Coffers?": the number, and its wording. */
-	data class Spend(val coffers: Int, override val label: String) : Labeled
 }
 
 /** Reveal your top 4 cards. Put one of each differently named card among them into your hand, and discard the rest. */
@@ -329,8 +323,10 @@ object Footpad : CardDef("Footpad", 5, CardType.ATTACK), Action {
 		attack { discardDownTo(3) }
 	}
 
+	const val FOOTPAD_EFFECT = "anyone who gains a card in an Action phase draws a card"
+
 	override val inGamesUsingThis = listOf(
-		GameRule.GameTrigger { occurrence ->
+		GameRule.GameTrigger(about = FOOTPAD_EFFECT) { occurrence ->
 			if (occurrence is Occurrence.CardGained && occurrence.gainer == player && game.currentTurn?.phase?.isActionPhase == true) {
 				listOf(Response(null, mandatory = true, ability = Footpad) { draw(1) })
 			} else {
@@ -383,7 +379,7 @@ object Jester : CardDef("Jester", 5, CardType.ATTACK), Action {
 			if (discarded.isVictory) {
 				gain(Curse)
 			} else if (game.supply.pileFor(discarded.def) != null) {
-				val whoGains = attacker.choose("$player discarded ${discarded.def}: who gains a copy?", Choice.entries, subject = discarded)
+				val whoGains = attacker.choose(Choice.entries, "$player discarded ${discarded.def}: who gains a copy?", subject = discarded)
 				when (whoGains) {
 					Choice.THEY_GAIN -> gain(discarded.def)
 					Choice.YOU_GAIN -> attacker.gain(discarded.def)
@@ -582,9 +578,7 @@ object Doctor : CardDef("Doctor", 3), Action, Overpay {
 	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
 		repeat(overpaid.coins) {
 			val top = lookAtTopOfDeck() ?: return
-			when (choose(
-				"You look at your top card, ${top.def}: what do you do with it?", 
-				Choice.entries, subject = top)) {
+			when (choose(Choice.entries, "You look at your top card, ${top.def}: what do you do with it?", subject = top)) {
 				Choice.TRASH -> trash(top)
 				Choice.DISCARD -> discard(top)
 				Choice.PUT_BACK -> putOnDeck(top)

@@ -1,5 +1,7 @@
 package dominion.cli
 
+import dominion.card.CardDef
+import dominion.card.GameRule
 import dominion.game.Ability
 import dominion.game.AfterPlays
 import dominion.game.AfterTurn
@@ -13,6 +15,7 @@ import dominion.game.BuyBan
 import dominion.game.CleanUpDraw
 import dominion.game.CoinValueChange
 import dominion.game.CostChange
+import dominion.game.Game
 import dominion.game.Lifetime
 import dominion.game.Modifier
 import dominion.game.PlayAtStartOfTurn
@@ -21,6 +24,31 @@ import dominion.game.PlayerState
 import dominion.game.WhenDiscards
 import dominion.game.WhenGains
 import dominion.game.WhenTrashed
+import dominion.game.pluralOf
+
+/**
+ * The status's "In effect" lines, as [viewer] sees them: the whole game's rules, then what this
+ * turn's cards keep (War Chest's names), then the abilities set up, oldest first. Everyone's,
+ * since another player's can matter to you (Lighthouse, Corsair).
+ */
+internal fun inEffect(game: Game, viewer: PlayerState): List<String> =
+	game.rulesFrom.mapNotNull { (rule, card) -> describe(rule, card) } +
+		game.currentTurn?.extensions?.shown().orEmpty().map { "This turn: ${it.capitalized()}" } +
+		game.abilities.toList().map { describe(it, viewer) }
+
+/**
+ * One line for a rule [card] brings to the whole game, or null for one that isn't worth a line:
+ * a setup, done before the first turn, or a pile, which the Supply listing shows.
+ */
+internal fun describe(rule: GameRule, card: CardDef): String? {
+	val what = when (rule) {
+		is GameRule.AlsoTreasure -> "${pluralOf(rule.card.name)} are also Treasures that make \$${rule.coins}"
+		is GameRule.GameTrigger -> rule.about
+		is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile -> null
+	}
+	// `?.let { }` runs the block only when `what` isn't null; otherwise the result is null.
+	return what?.let { "All game: ${it.capitalized()} ($card)" }
+}
 
 /**
  * One line of the status for [ability], as [viewer] sees it: when it works, what it does, and the
