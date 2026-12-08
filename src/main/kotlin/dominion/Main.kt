@@ -12,6 +12,8 @@ import dominion.cards.PROSPERITY
 import dominion.cards.PROSPERITY_FIRST_EDITION
 import dominion.cli.ConsoleDecider
 import dominion.cli.EventFormatter
+import dominion.cli.GameLog
+import dominion.cli.LoggingDecider
 import dominion.cli.NameColors
 import dominion.cli.QuitGame
 import dominion.cli.Symbols
@@ -29,6 +31,7 @@ import dominion.game.costText
 import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.PrintStream
+import java.nio.file.Path
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
@@ -42,6 +45,7 @@ import com.github.ajalt.clikt.parameters.options.varargValues
 import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.enum
 import com.github.ajalt.clikt.parameters.types.int
+import com.github.ajalt.clikt.parameters.types.path
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 
@@ -105,6 +109,8 @@ private class Options(
 	val symbols: Symbols,
 	/** Whether card names are colored. */
 	val colors: NameColors,
+	/** The folder every game's log file is written to. */
+	val logDir: Path,
 )
 
 /**
@@ -145,6 +151,9 @@ private class DominionCommand : CliktCommand() {
 
 	private val colors by option("-k", "--colors", help = "Color card names by type (Treasure gold, Victory green, Curse purple, Reaction blue, Reserve tan, Duration orange, Action gray).").flag()
 
+	private val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
+		.path(canBeFile = false)
+
 	override fun run() {
 		val options = try {
 			options()
@@ -167,6 +176,8 @@ private class DominionCommand : CliktCommand() {
 		return Options(
 			demo = demoFlag || demoWord != null, seed = seed, cards = cards, bots = bots, pool = pool,
 			colonies = colonies, symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
+			// System.getProperty reads a Java system property; "user.home" is the user's home folder.
+			logDir = logDir ?: Path.of(System.getProperty("user.home"), "dominion-logs"),
 		)
 	}
 }
@@ -192,50 +203,64 @@ private suspend fun play(options: Options) {
 		// No --bot: Big Money against balanced. One name: that bot in both seats.
 		val alice = options.bots.getOrElse(0) { BotKind.BIG }
 		val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.BALANCED else alice }
-		watchBots(seed, setup, random, alice, bob, options.symbols, options.colors)
+		watchBots(seed, setup, random, alice, bob, options.symbols, options.colors, options.logDir)
 	} else {
-		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols, options.colors)
+		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols, options.colors, options.logDir)
 	}
 }
 
-private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind, symbols: Symbols, colors: NameColors) {
+private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind, symbols: Symbols, colors: NameColors, logDir: Path) {
+	val title = "Dominion: you against the ${bot.title} (seed $seed)"
+	// Every game is logged, as the person playing it saw it (seat 0: "You play Smithy").
+	val log = GameLog.start(logDir, seed, listOf(title, setup.describe(NameColors.OFF)), viewerSeat = 0)
 	val console = ConsoleDecider(symbols = symbols, colors = colors)
-	val game = setup.game(listOf(Seat("You", console), Seat("Bot", bot.make())), random)
+	val game = setup.game(listOf(Seat("You", LoggingDecider(console, log)), Seat("Bot", LoggingDecider(bot.make(), log))), random)
 	val you = game.players.first()
 
-	println("Dominion: you against the ${bot.title} (seed $seed)")
+	println(title)
 	println(symbols.render(setup.describe(colors)))
 	println("Commands you can type at any prompt: help, cards (what they do), supply, status, quit.")
 
 	try {
 		game.playToEnd()
 	} catch (e: QuitGame) {
+		log.finish(game, listOf("The player left the game."))
 		println("\n${e.message}.")
 		return
 	}
+	log.finish(game, scoreLines(game, NameColors.OFF))
 	console.catchUp(game, you)
 	printScores(game, colors)
 }
 
 /** Plays one game between two bots and prints what happened. */
-private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: BotKind, bob: BotKind, symbols: Symbols, colors: NameColors) {
-	println("Alice (${alice.title}) against Bob (${bob.title}), seed $seed")
+private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: BotKind, bob: BotKind, symbols: Symbols, colors: NameColors, logDir: Path) {
+	val title = "Alice (${alice.title}) against Bob (${bob.title}), seed $seed"
+	val log = GameLog.start(logDir, seed, listOf(title, setup.describe(NameColors.OFF)))
+	println(title)
 	println(symbols.render(setup.describe(colors)))
-	val game = setup.game(listOf(Seat("Alice", alice.make()), Seat("Bob", bob.make())), random)
+	val game = setup.game(listOf(Seat("Alice", LoggingDecider(alice.make(), log)), Seat("Bob", LoggingDecider(bob.make(), log))), random)
 	game.playToEnd()
-	val log = EventFormatter(game)
-	collapseRepeats(game.events.mapNotNull(log::describe)).forEach { println(symbols.render(it)) }
+	log.finish(game, scoreLines(game, NameColors.OFF))
+	val formatter = EventFormatter(game)
+	collapseRepeats(game.events.mapNotNull(formatter::describe)).forEach { println(symbols.render(it)) }
 	printScores(game, colors)
 }
 
-private fun printScores(game: Game, colors: NameColors) {
-	println("\nGame over after ${game.turnNumber} turns.")
+/** The result of a finished game: the turns it took, then each player's score and cards, the names in [colors]. */
+private fun scoreLines(game: Game, colors: NameColors): List<String> = buildList {
+	add("Game over after ${game.turnNumber} turns.")
 	for (player in game.players) {
 		val cards = game.cardsOf(player)
 		val tokens = if (player.vpTokens > 0) " (${player.vpTokens} from VP tokens)" else ""
-		println("  ${player.name}: ${game.score(player)} VP$tokens")
-		println("    ${cards.size} cards: ${grouped(game, cards, colors)}")
+		add("  ${player.name}: ${game.score(player)} VP$tokens")
+		add("    ${cards.size} cards: ${grouped(game, cards, colors)}")
 	}
+}
+
+private fun printScores(game: Game, colors: NameColors) {
+	println()
+	scoreLines(game, colors).forEach(::println)
 	waitForEnter()
 }
 
