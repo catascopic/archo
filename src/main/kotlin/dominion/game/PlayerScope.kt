@@ -264,7 +264,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * this player may spend now, spends them, and returns how many. Each still gives +$1, as
 	 * spending always does. [thenGain] is what the gain that follows allows for each number,
 	 * measured from [subject] (Butcher's trashed card). It's each option's value, not words: the
-	 * options just say "Spend 2", and a bot reads the limits to judge them. If the player spends
+	 * options are just the numbers, and a bot reads the limits to judge them. If the player spends
 	 * some the usual way instead, the options are made again for what's left, and those don't
 	 * count for the card. Not asked when none can be spent.
 	 */
@@ -272,10 +272,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		while (true) {
 			val most = game.coffersSpendableBy(player)
 			if (most == 0) return 0
-			val options = (0..most).map { Option("Spend $it", thenGain(it)) }
+			val options = (0..most).map { Option("$it", thenGain(it)) }
 			val prompt = "Spend how many Coffers?"
-			val choice = OptionChoice(prompt, options, subject)
-			when (val answer = game.deciderFor(player).chooseOption(game, player, choice)) {
+			val choice = AmountChoice(prompt, options, subject)
+			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
 				is Answer.SpendCoffers -> spendCoffers(answer.count)
 				is Answer.Chosen -> {
 					val count = answer.value
@@ -428,8 +428,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			if (spareCoins == 0 && sparePotions == 0 && spendableCoffers == 0) return Overpayment.NONE
 			val options = (0..sparePotions).flatMap { potions -> (0..spareCoins).map { coins -> Overpayment(coins, potions) } }
 			val prompt = "Overpay for ${card.def}? (it costs ${costText(costOf(card.def), potionsIn(card.def))}; you have ${costText(turn.coins, turn.potions)})"
-			val choice = OptionChoice(prompt, options.map { Option(it.toString(), it) }, subject = card)
-			when (val answer = game.deciderFor(player).chooseOption(game, player, choice)) {
+			val choice = AmountChoice(prompt, options.map { Option(it.toString(), it) }, subject = card)
+			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
 				is Answer.SpendCoffers -> spendCoffers(answer.count)
 				is Answer.Chosen -> {
 					require(answer.value in options.indices) { "$player chose option ${answer.value} of ${options.size} for \"$prompt\"" }
@@ -506,7 +506,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		subject: CardInstance? = null,
 		thenGain: GainLimit? = null,
 		filter: (CardInstance) -> Boolean = { true },
-	): List<CardInstance> = chooseCards({ prompt }, from, purpose, min, max, optional, subject, thenGain, filter)
+	): List<CardInstance> = chooseCards({ prompt }, from, purpose, min, max, optional, subject, thenGain, filter = filter)
 
 	/**
 	 * Like the [chooseCards] above, with a prompt worded afresh each time the question is asked,
@@ -521,6 +521,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		optional: Boolean = false,
 		subject: CardInstance? = null,
 		thenGain: GainLimit? = null,
+		reward: Reward? = null,
 		filter: (CardInstance) -> Boolean = { true },
 	): List<CardInstance> {
 		while (true) {
@@ -531,7 +532,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			if (most == 0) return emptyList()
 			val mayChooseNone = optional && least > 0
 			val text = prompt()
-			val choice = CardChoice(text, purpose, options, least, most, subject, thenGain, mayChooseNone)
+			val choice = CardChoice(text, purpose, options, least, most, subject, thenGain, mayChooseNone, reward)
 			val chosen = when (val answer = game.deciderFor(player).chooseCards(game, player, choice)) {
 				is Answer.Chosen -> answer.value
 				is Answer.SpendCoffers -> {
@@ -585,8 +586,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * cards are if that's the hand, discard pile or trash. [suffix] adds what the card says after
 	 * that ("twice"). [source] names where the cards are when that isn't one of those ("from the
 	 * Supply"), and [verb] replaces the purpose's verb when the card says something else (Mint
-	 * reveals a card to gain a copy: "Reveal"). Otherwise like the version that takes a prompt and
-	 * a filter.
+	 * reveals a card to gain a copy: "Reveal"). A [reward] for each card given up says itself, if
+	 * there's no [suffix]: "for +1 Coffers" (Plaza). Otherwise like the version that takes a
+	 * prompt and a filter.
 	 */
 	suspend fun chooseCards(
 		what: CardSpec,
@@ -600,10 +602,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		suffix: String? = null,
 		source: String? = sourceOf(from),
 		verb: String? = null,
-	): List<CardInstance> = chooseCards(
-		choicePrompt(purpose, what, min, max, optional, source, suffix = suffix, verb = verb),
-		from, purpose, min, max, optional, subject, thenGain,
-	) { what.matches(game, it) }
+		reward: Reward? = null,
+	): List<CardInstance> {
+		val prompt = choicePrompt(purpose, what, min, max, optional, source, suffix = suffix ?: reward?.let { "for ${it.label}" }, verb = verb)
+		return chooseCards({ prompt }, from, purpose, min, max, optional, subject, thenGain, reward) { what.matches(game, it) }
+	}
 
 	/** Asks for one card that [what] allows, with a prompt worded from the choice ([chooseCards]). */
 	suspend fun chooseCard(
@@ -616,8 +619,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		suffix: String? = null,
 		source: String? = sourceOf(from),
 		verb: String? = null,
+		reward: Reward? = null,
 	): CardInstance? =
-		chooseCards(what, from, purpose, min = if (optional) 0 else 1, max = 1, optional, subject, thenGain, suffix, source, verb)
+		chooseCards(what, from, purpose, min = if (optional) 0 else 1, max = 1, optional, subject, thenGain, suffix, source, verb, reward)
 			.singleOrNull()
 
 	/**
@@ -710,7 +714,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		chooseCard(what, from, Purpose.TRASH, optional, thenGain = thenGain, suffix = suffix, source = source)
 			?.takeIf { trash(it) }
 
-	/** Discards a card that [what] allows from [from] (Baron's Estate). [thenGain] as for [trash] (Anvil). */
+	/**
+	 * Discards a card that [what] allows from [from] (Baron's Estate). [thenGain] as for [trash]
+	 * (Anvil); [reward] is what discarding it gets (Plaza: +1 Coffers), which the card code then
+	 * gives, if a card was discarded.
+	 */
 	suspend fun discard(
 		what: CardSpec,
 		from: Iterable<CardInstance>,
@@ -718,8 +726,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		thenGain: GainLimit? = null,
 		suffix: String? = null,
 		source: String? = sourceOf(from),
+		reward: Reward? = null,
 	): CardInstance? =
-		chooseCard(what, from, Purpose.DISCARD, optional, thenGain = thenGain, suffix = suffix, source = source)
+		chooseCard(what, from, Purpose.DISCARD, optional, thenGain = thenGain, suffix = suffix, source = source, reward = reward)
 			?.takeIf { discard(it) }
 
 	/** Puts a card that [what] allows from [from] onto the deck (Harbinger, from the discard pile). */

@@ -67,7 +67,18 @@ data class CardChoice(
 	 * `min > 0`; a choice with `min == 0` already allows nothing.
 	 */
 	val optional: Boolean = false,
+	/**
+	 * What giving up each chosen card gets the chooser, for a choice that trades cards for
+	 * something (Plaza: discard a Treasure for +1 Coffers). The prompt says it ("for +1
+	 * Coffers"), and a bot weighs the trade by it, as it does a [thenGain].
+	 */
+	val reward: Reward? = null,
 )
+
+/** What a card gives for each card given up in a [CardChoice] (Plaza). [label] says it in a prompt. */
+enum class Reward(override val label: String) : Labeled {
+	COFFERS("+1 Coffers"),
+}
 
 /**
  * One option in an [OptionChoice]: what it says ([label], for people) and the [value] the card
@@ -109,6 +120,14 @@ data class OptionChoice(
  * [PlayerScope.mayDo].
  */
 data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: CardInstance)
+
+/**
+ * "How much?": one of [amounts], from none up (how much to overpay, how many Coffers Butcher
+ * spends). Each option's label is the amount as it's written ("$2", "$1P", "3"), so a person can
+ * type it, and its value is what it means, for a bot (an [Overpayment], a [GainLimit]). The first
+ * is always none. [subject] is the card it's about. See [Decider.chooseAmount].
+ */
+data class AmountChoice(val prompt: String, val amounts: List<Option>, val subject: CardInstance? = null)
 
 /**
  * How a cost compares with a limit: "up to", "exactly", and "less" (cheaper), as the rules name
@@ -256,6 +275,15 @@ interface Decider {
 			is Answer.SpendCoffers -> answer
 		}
 	}
+
+	/**
+	 * Chooses an amount by its index in [AmountChoice.amounts]. By default it's asked as an
+	 * option choice with the same options, so a bot judges their values as it would any option's,
+	 * and a test script picks one by its label (`option("$2")`). The console overrides it to read
+	 * the amount typed, rather than a number from a list, which for amounts is easy to confuse.
+	 */
+	suspend fun chooseAmount(game: Game, player: PlayerState, choice: AmountChoice): Answer<Int> =
+		chooseOption(game, player, OptionChoice(choice.prompt, choice.amounts, choice.subject))
 }
 
 /** Why a card is being named, so a bot can name a good one. */

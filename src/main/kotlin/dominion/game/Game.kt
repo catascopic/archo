@@ -196,6 +196,14 @@ class Game(
 	val pilesOutsideSupply: List<NonSupplyPile> get() = nonSupplyPiles.values.toList()
 
 	/**
+	 * One of each card the piles were set up with, the Supply's first, in pile order: the cards
+	 * in this game, even once a pile has run out (the Rewards all gained) or a mixed pile has lost
+	 * every copy of one. Worked out once, here, while the piles are still full.
+	 */
+	val startingPileCards: List<CardDef> =
+		(supply.piles + nonSupplyPiles.values).flatMap { pile -> pile.map { it.def } }.distinctBy { it.name }
+
+	/**
 	 * The pile [rule] made, or null if no card in this game asks for it: a pile outside the Supply
 	 * ([GameRule.PileOutsideSupply]), or an extra Kingdom pile ([GameRule.ExtraKingdomPile]),
 	 * in the Supply or not.

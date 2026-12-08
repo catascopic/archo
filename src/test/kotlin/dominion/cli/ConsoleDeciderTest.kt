@@ -4,18 +4,22 @@ import dominion.cards.Copper
 import dominion.cards.Embargo
 import dominion.cards.Estate
 import dominion.cards.Gold
+import dominion.cards.Joust
 import dominion.cards.Pawn
 import dominion.cards.PirateShip
+import dominion.cards.REWARDS
 import dominion.cards.Silver
 import dominion.cards.Smithy
 import dominion.cards.ThroneRoom
 import dominion.cards.Village
+import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.CardChoice
 import dominion.game.CardInstance
 import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.NameFor
+import dominion.game.Overpayment
 import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.PlayerScope
@@ -130,6 +134,16 @@ class ConsoleDeciderTest {
 	}
 
 	@Test
+	fun `cards still lists the cards of a pile that has run out`() {
+		val game = scriptedGame(kingdom = listOf(Smithy, Joust))
+		for (pile in listOf(game.supply.pileNamed(Smithy.name)!!, game.pile(Joust.Rewards)!!))
+			while (!pile.isEmpty()) game.trash(pile.top!!)
+		runBlocking { console("cards", "1").chooseOption(game, game.players[0], OptionChoice("Reveal Moat?", listOf(Option("Yes", true)))) }
+		assertContains(output, "Smithy (")
+		for (reward in REWARDS) assertContains(output, "${reward.name} (")
+	}
+
+	@Test
 	fun `status lists the hand`() {
 		game.put(alice.hand, Estate, Copper)
 		choose(console("status", "1"), handChoice())
@@ -159,6 +173,30 @@ class ConsoleDeciderTest {
 		assertEquals(0, console.chooseOption(game, alice, yesNo).chosen())
 		assertEquals(1, console.chooseOption(game, alice, yesNo).chosen())
 		assertContains(output, "Nothing here matches \"maybe\"")
+	}
+
+	/** Overpaying with $3 and a Potion to spare, as `chooseOverpayment` would ask it. */
+	private val overpay = AmountChoice(
+		"Overpay for Masterpiece?",
+		(0..1).flatMap { potions -> (0..3).map { coins -> Overpayment(coins, potions) } }.map { Option(it.toString(), it) },
+	)
+
+	@Test
+	fun `an amount is typed as it's written, with or without the $`() = runBlocking {
+		val console = console("2", "\$3", "1p", "P", "")
+		assertEquals(Overpayment(2), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
+		assertEquals(Overpayment(3), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
+		assertEquals(Overpayment(1, 1), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
+		assertEquals(Overpayment(0, 1), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
+		assertEquals(0, console.chooseAmount(game, alice, overpay).chosen(), "Enter is none")
+		assertContains(output, "Overpay for Masterpiece? (\$0 to \$3P; Enter: \$0)")
+	}
+
+	@Test
+	fun `an amount out of range is refused, and asked again`() = runBlocking {
+		val coffers = AmountChoice("Spend how many Coffers?", (0..2).map { Option("$it", it) })
+		assertEquals(1, console("5", "1").chooseAmount(game, alice, coffers).chosen())
+		assertContains(output, "Type an amount from 0 to 2.")
 	}
 
 	@Test
@@ -219,7 +257,8 @@ class ConsoleDeciderTest {
 		game.put(alice.hand, Copper)
 		assertEquals(Answer.SpendCoffers(2), console("coffers 2").chooseCards(game, alice, handChoice()))
 		assertContains(output, "Coffers 3")
-		assertEquals(Answer.SpendCoffers(3), console("coffers").chooseOption(game, alice, OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))), "alone: all of them")
+		assertEquals(Answer.SpendCoffers(3), console("coffers", "coffers 3").chooseOption(game, alice, OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))))
+		assertContains(output, "like 'coffers 2' (you can spend 3)", message = "alone, it asks for the number rather than spending them all")
 	}
 
 	@Test

@@ -13,6 +13,7 @@ import dominion.cards.PROSPERITY_FIRST_EDITION
 import dominion.cli.ConsoleDecider
 import dominion.cli.EventFormatter
 import dominion.cli.QuitGame
+import dominion.cli.Symbols
 import dominion.cli.buildKingdom
 import dominion.cli.chooseExtraPiles
 import dominion.cli.decideColonies
@@ -24,6 +25,9 @@ import dominion.game.Decider
 import dominion.game.Game
 import dominion.game.Seat
 import dominion.game.costText
+import java.io.FileDescriptor
+import java.io.FileOutputStream
+import java.io.PrintStream
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 
@@ -38,6 +42,7 @@ Usage:
   dominion --preview                random cards can also be preview cards
   dominion -x BaseSet Intrigue      random cards only from these expansions (see below)
   dominion --colonies               play with Platinum and Colony (--no-colonies: without)
+  dominion --symbols emoji          show $ as a coin after the number (+3🪙), Potions as 🧪 (plain: $)
 
 Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
 Random cards come from Base Set, Intrigue, Seaside, Prosperity, Alchemy and Cornucopia & Guilds (the
@@ -85,6 +90,8 @@ private class Options(
 	val pool: List<CardDef>,
 	/** Whether to play with Colonies, if the command line said; null leaves it to chance. */
 	val colonies: Boolean?,
+	/** How amounts of $ and Potions are printed. */
+	val symbols: Symbols,
 )
 
 fun main(args: Array<String>) = runBlocking {
@@ -95,6 +102,9 @@ fun main(args: Array<String>) = runBlocking {
 		println(USAGE)
 		return@runBlocking // plain `return` would mean returning from main, which a lambda can't do
 	}
+	// Emoji need UTF-8, which Java uses for output only if the console's code page already is (the
+	// start script sees to that): when the output goes elsewhere (a pipe, `gradlew run`), it doesn't.
+	if (options.symbols == Symbols.EMOJI) System.setOut(PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8))
 	val seed = options.seed ?: Random.nextInt(1_000_000)
 	val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
 	if (options.help) {
@@ -114,9 +124,9 @@ fun main(args: Array<String>) = runBlocking {
 		// No --bot: Big Money against balanced. One name: that bot in both seats.
 		val alice = options.bots.getOrElse(0) { BotKind.BIG }
 		val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.BALANCED else alice }
-		watchBots(seed, setup, random, alice, bob)
+		watchBots(seed, setup, random, alice, bob, options.symbols)
 	} else {
-		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG)
+		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols)
 	}
 }
 
@@ -129,6 +139,7 @@ private fun parseArgs(args: Array<String>): Options {
 	val expansionWords = mutableListOf<String>()
 	var preview = false
 	var colonies: Boolean? = null
+	var symbols = Symbols.PLAIN
 	var i = 0
 	while (i < args.size) {
 		when (val arg = args[i]) {
@@ -137,6 +148,7 @@ private fun parseArgs(args: Array<String>): Options {
 			"--preview" -> preview = true
 			"--colonies" -> colonies = true
 			"--no-colonies" -> colonies = false
+			"--symbols" -> symbols = Symbols.named(args.getOrNull(++i))
 			// Like --cards, but the names stop at the next option, which starts with "-".
 			"--expansions", "-x" -> {
 				val before = expansionWords.size
@@ -160,16 +172,16 @@ private fun parseArgs(args: Array<String>): Options {
 	val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS
 		else parseExpansions(expansionWords.joinToString(" "), EXPANSIONS)
 	val pool = if (preview) (base + PREVIEW).distinct() else base
-	return Options(demo, help, seed, cards, bots, pool, colonies)
+	return Options(demo, help, seed, cards, bots, pool, colonies, symbols)
 }
 
-private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind) {
-	val console = ConsoleDecider()
+private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind, symbols: Symbols) {
+	val console = ConsoleDecider(symbols = symbols)
 	val game = setup.game(listOf(Seat("You", console), Seat("Bot", bot.make())), random)
 	val you = game.players.first()
 
 	println("Dominion: you against the ${bot.title} (seed $seed)")
-	println(setup)
+	println(symbols.render(setup.toString()))
 	println("Commands you can type at any prompt: help, cards (what they do), supply, status, quit.")
 
 	try {
@@ -183,13 +195,13 @@ private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot:
 }
 
 /** Plays one game between two bots and prints what happened. */
-private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: BotKind, bob: BotKind) {
+private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: BotKind, bob: BotKind, symbols: Symbols) {
 	println("Alice (${alice.title}) against Bob (${bob.title}), seed $seed")
-	println(setup)
+	println(symbols.render(setup.toString()))
 	val game = setup.game(listOf(Seat("Alice", alice.make()), Seat("Bob", bob.make())), random)
 	game.playToEnd()
 	val log = EventFormatter(game)
-	collapseRepeats(game.events.mapNotNull(log::describe)).forEach(::println)
+	collapseRepeats(game.events.mapNotNull(log::describe)).forEach { println(symbols.render(it)) }
 	printScores(game)
 }
 

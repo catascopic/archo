@@ -79,9 +79,26 @@ says which card is asking, so a prompt needn't repeat the card's text: the playe
    discarded) are these, where they were a one-card `chooseCard` with "(Enter puts it onto your
    deck instead)".
  - `putOnDeckInOrder(cards)` asks "Put them onto your deck in any order".
- - `spendAnyCoffers` asks "Spend how many Coffers?", with options "Spend 0" to "Spend 3". The
+ - `spendAnyCoffers` asks "Spend how many Coffers?", an amount from 0 to 3 (see below). The
    card gives what each number leads to, as data (Butcher: `{ GainLimit(+it) }`), which is each
    option's value, so a bot judges the options by the gain they allow, with nothing Butcher's.
+ - "How much?" questions (how much to overpay, how many Coffers Butcher spends) are an
+   `AmountChoice`, asked through `Decider.chooseAmount`: options from none up, each labelled with
+   the amount as written ("$2", "$1P", "3") and valued by what it means (an `Overpayment`, a
+   `GainLimit`). Its default asks it as an ordinary option choice, so bots and test scripts answer
+   as before; the console reads the amount typed ("2", "$2", "1P", "P"; Enter is none) instead of
+   numbering a list, where "2" meaning "$1" was a trap.
+
+**Money symbols are the console's (done).** Everything writes amounts the plain-text Dominion
+way, "+$3" and "$4P": card code, prompts, card summaries, the log, tests. The console rewrites
+them as it prints (`cli/Symbols.kt`): `--symbols emoji` turns "+$3" into "+3🪙" and "$4P" into
+"4🪙🧪", with one regular expression, `\$(\d*)(P*)`; a bare "$" ("+$ equal to its cost") is just
+the coin. So no code that makes text needs a formatting helper, and another client (a web page)
+would make the same substitution with its own icons. A test checks that every card summary renders
+with no `$` left. For the emoji to show on Windows, output must be UTF-8 and the console must read
+it as such: `Main` sets UTF-8 output in emoji mode, and the generated `dominion.bat` runs
+`chcp 65001` first (a `doLast` on `startScripts` in build.gradle.kts). `gradlew run` doesn't use
+the .bat, so there the terminal needs `chcp 65001` by hand.
 
 **Card code says what happens, not how (done).** So that cards read like their text:
  - Choosing a card and doing something with it is one call: `trash(TreasureCard except Copper,
@@ -498,7 +515,14 @@ they did before):
   has since been reworked by hand (Charlatan, Monument, Magnate, Tiara, Clerk and Rabble in;
   Mountebank and Goons out). Its tiers are 100 apart, so the whitelist has a band of its own
   (2001 to 2999) however long it grows, and `onlyOne` lists the cards it buys a single copy of
-  (Chapel, Mine, Courtier, Clerk).
+  (Chapel, Mine, Courtier, Clerk, Remake, Soothsayer).
+- Copies beyond that one, which come some other way (another player's Jester), are trashed as
+  junk is. `BuyRules.mostWanted` says how many copies of a card the rules want, if there's a
+  limit (Big Money: 1 of each `onlyOne` card; the balanced rules have none), and the bot's
+  trashing counts those beyond it as spare, both when choosing cards (Chapel) and when asked
+  yes or no (Watchtower). It counts copies down as it picks, so the copies it wants stay: a
+  hand of two Chapels and none elsewhere trashes one. Before this, Big Money ended a game
+  holding three Chapels Jester had given it.
 - Anvil's discard carries a `GainLimit` like a remodeler's trash, with a `fixedLimit` of $4 since
   its limit doesn't depend on the card discarded. The bot discards a Treasure making at most $1
   (a Copper) when the gain is worth having.
@@ -598,8 +622,8 @@ rounds, by what each part needs from the engine:
      (checking it's their turn and they have that many: `Game.coffersSpendableBy`) before asking
      the same question again, made afresh: `PlayerScope.ask` and the loop in `chooseCards`
      rebuild the options and the prompt, so the Buy phase's "(you have $6)" and its affordable
-     cards follow the spend. The console takes `coffers N` (`coffers` alone: all) at every
-     question; the bot spends only before buying, exactly what it takes to afford a card it
+     cards follow the spend. The console takes `coffers N` at every question (the number is
+     required: `coffers` alone spending all was too easy to do by mistake); the bot spends only before buying, exactly what it takes to afford a card it
      wants more than any it can already buy. The same answer will serve Villagers (Action
      phase) and paying off Debt, which the rules also allow at any time in your turn.
    - A question with nothing to choose isn't asked, so it offers no chance to spend. That
@@ -610,8 +634,13 @@ rounds, by what each part needs from the engine:
      Coffers still give +$1 each, as spending always does ("Each spent token gives you +$").
    - `GameRule.Setup` gives Baker's starting Coffers; `GameRule.GameTrigger` is Footpad's draw on a
      gain in an Action phase (`Phase.isActionPhase`: the start of the turn counts).
-   Bots: a Butcher spends just enough to gain the best card it wants. Plaza discards no
-   Treasure (its discard rule only discards Victory cards and Curses).
+   Bots: a Butcher spends just enough to gain the best card it wants. Plaza's discard says what
+   it pays, as data (`CardChoice.reward`, `Reward.COFFERS`, which also words the prompt's "for +1
+   Coffers"), so the bot discards a Copper there (a Coffers makes $1 too, and can wait) and
+   nothing better. Once the game will end after this turn (`Game.isOver` during the Buy phase),
+   the bot spends every Coffers before buying, since any left are worth nothing.
+   Still to do: weighing spending now against saving for a big turn (it spends for any card it
+   ranks higher); Coffers for overpaying; valuing Coffers cards when buying.
 3. **Overpaying (done):** Stonemason, Herald, Farrier, Infirmary; the 1st edition's Doctor and
    Masterpiece. New:
    - The `Overpay` card interface: a card has `whenOverpaid`, run from its when-gain ability,
@@ -646,7 +675,9 @@ rounds, by what each part needs from the engine:
      come, that's a third place the chosen card can go (and maybe a better name for the rule).
    - `CardType.REWARD` and `PRIZE`; `NON_KINGDOM_CARDS` (for naming cards, and summaries).
    - The console's `supply` lists the piles outside the Supply and marks the Bane; `cards` shows
-     their cards; the setup line names the extra piles.
+     their cards; the setup line names the extra piles. `cards` lists what the piles started
+     with (`Game.startingPileCards`), not what's left: once it read the top of each pile, and
+     dropped the Rewards when they were all gained, and any Supply pile that ran out.
    Bots: they reveal a Province or a Bane whenever they can, set aside a Province for Joust, and
    take Rewards and Prizes by a fixed ranking (Followers, Trusty Steed and Courser first;
    Demesne and Tournament's Duchy near the end). They don't

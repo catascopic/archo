@@ -33,6 +33,15 @@ tasks.test {
 	useJUnitPlatform()
 }
 
+// The Windows start script switches its console to UTF-8 (code page 65001) before starting Java,
+// so emoji (`--symbols emoji`) show. Without it, the console reads Java's UTF-8 as its old code page.
+tasks.named<CreateStartScripts>("startScripts") {
+	doLast {
+		val echoOff = "@if \"%DEBUG%\"==\"\" @echo off"
+		windowsScript.writeText(windowsScript.readText().replaceFirst(echoOff, "$echoOff\r\nchcp 65001 >nul"))
+	}
+}
+
 // Let `gradlew run` read from the terminal, so you can play.
 tasks.named<JavaExec>("run") {
 	standardInput = System.`in`

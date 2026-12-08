@@ -1,6 +1,7 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
+import dominion.card.CardDef
 import dominion.cli.EventFormatter
 import dominion.game.Answer
 import dominion.game.CardChoice
@@ -12,6 +13,7 @@ import dominion.game.Phase
 import dominion.game.PlayerScope
 import dominion.game.PlayerState
 import dominion.game.Purpose
+import dominion.game.Reward
 import dominion.game.chosen
 import dominion.game.put
 import dominion.game.script
@@ -21,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -155,7 +158,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		alice.takesCoffers(1) // with Butcher's 2, she has 3
 		game.put(alice.hand, Silver)
 		alice.script.pick(Silver)
-		alice.script.option("Spend 3")
+		alice.script.option("3")
 		alice.script.pick(Gold)
 		play(Butcher)
 		assertTrue(Silver in game.trash)
@@ -168,7 +171,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	fun `Butcher may spend no Coffers, and then gains a card costing up to the trashed card's cost`() {
 		game.put(alice.hand, Silver)
 		alice.script.pick(Silver)
-		alice.script.option("Spend 0")
+		alice.script.option("0")
 		alice.script.pick(Silver)
 		play(Butcher)
 		assertTrue(Silver in alice.discard)
@@ -190,7 +193,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		game.put(alice.hand, Estate)
 		alice.script.pick(Estate)
 		alice.script.spendCoffers(1)
-		alice.script.option("Spend 1") // no "Spend 2" any more
+		alice.script.option("1") // no "2" any more
 		alice.script.pick(Silver)
 		play(Butcher)
 		assertTrue(Silver in alice.discard)
@@ -242,6 +245,30 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		val affordable = game.supply.topCards.filter { game.costOf(it.def) <= 8 }
 		val answer = HeuristicBot().chooseCards(game, alice, CardChoice("Buy a card", Purpose.BUY, affordable, 0, 1))
 		assertEquals(Province, answer.chosen().single().def)
+	}
+
+	@Test
+	fun `the bot spends all its Coffers once the game will end after this turn`() = runBlocking {
+		alice.takesCoffers(3)
+		turn.state.coins = 2
+		val provinces = game.supply.pileNamed(Province.name)!!
+		while (!provinces.isEmpty()) game.trash(provinces.top!!)
+		val affordable = game.supply.topCards.filter { game.costOf(it.def) <= 2 }
+		val answer = HeuristicBot().chooseCards(game, alice, CardChoice("Buy a card", Purpose.BUY, affordable, 0, 1))
+		assertEquals(Answer.SpendCoffers(3), answer, "Coffers are worth nothing once the game is over")
+	}
+
+	/** What the bot discards at Plaza, from a hand of [hand]. */
+	private fun plazaDiscards(vararg hand: CardDef): CardDef? = runBlocking {
+		val treasures = game.put(alice.hand, *hand)
+		val choice = CardChoice("Discard a Treasure for +1 Coffers", Purpose.DISCARD, treasures, 0, 1, reward = Reward.COFFERS)
+		HeuristicBot().chooseCards(game, alice, choice).chosen().singleOrNull()?.def
+	}
+
+	@Test
+	fun `the bot discards a Copper at Plaza for a Coffers, but nothing better`() {
+		assertEquals(Copper, plazaDiscards(Gold, Copper, Silver))
+		assertNull(plazaDiscards(Silver, Gold))
 	}
 
 	@Test

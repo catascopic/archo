@@ -9,6 +9,7 @@ import dominion.cards.Colony
 import dominion.cards.NON_KINGDOM_CARDS
 import dominion.cards.Province
 import dominion.cards.YoungWitch
+import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.Bonus
 import dominion.game.CardChoice
@@ -34,11 +35,13 @@ class QuitGame : Exception("The player left the game")
  *
  * Before each question it prints what has happened since the last one, as this player is allowed
  * to see it, then reads answers from [readLine] until it gets a legal one. Input and output are
- * parameters so tests can script a session; by default they're the console.
+ * parameters so tests can script a session; by default they're the console. Amounts of $ and
+ * Potions are printed in [symbols].
  */
 class ConsoleDecider(
 	private val readLine: () -> String? = ::readlnOrNull,
 	private val write: (String) -> Unit = { print(it); System.out.flush() },
+	private val symbols: Symbols = Symbols.PLAIN,
 ) : Decider {
 
 	private var formatter: EventFormatter? = null
@@ -50,7 +53,7 @@ class ConsoleDecider(
 	/** `Nothing` is the type of an expression that never finishes normally, like a `throw`. */
 	private fun bad(message: String): Nothing = throw BadInput(message)
 
-	private fun line(text: String = "") = write(text + "\n")
+	private fun line(text: String = "") = write(symbols.render(text) + "\n")
 
 	/** Prints the events that happened since the last call. Main calls it once more at the end of the game. */
 	fun catchUp(game: Game, player: PlayerState) {
@@ -108,6 +111,33 @@ class ConsoleDecider(
 				else -> pickIndex(text, options)
 			}
 		}
+	}
+
+	/**
+	 * Reads the amount typed, as it's written: "2" or "$2", "1P" or "$1P", "P" for a Potion alone.
+	 * Enter is none. No numbered list: with amounts, "2" meaning the second option would be a trap.
+	 */
+	override suspend fun chooseAmount(game: Game, player: PlayerState, choice: AmountChoice): Answer<Int> {
+		catchUp(game, player)
+		val labels = choice.amounts.map { it.label }
+		val range = "${labels.first()} to ${labels.last()}"
+		return ask(game, player, render = {
+			line()
+			line("${choice.prompt} ($range; Enter: ${labels.first()})")
+		}) { text ->
+			if (text.isEmpty()) return@ask 0
+			labels.indexOfFirst { amountKey(it) == amountKey(text) }.takeIf { it >= 0 }
+				?: bad("Type an amount from $range.")
+		}
+	}
+
+	/**
+	 * An amount reduced to its digits and Potions, so "$2" and "2" match, and "p" matches "$0P".
+	 * `filter` on a String keeps the characters the test is true for.
+	 */
+	private fun amountKey(text: String): String {
+		val key = text.uppercase().filter { it.isDigit() || it == 'P' }
+		return if (key.startsWith("P")) "0$key" else key
 	}
 
 	override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): Answer<List<Int>> {
@@ -206,16 +236,17 @@ class ConsoleDecider(
 		}
 	}
 
-	/** How many Coffers `coffers N` spends, checked here so a mistake is shown rather than failing the game: `coffers` alone spends all. */
+	/**
+	 * How many Coffers `coffers N` spends, checked here so a mistake is shown rather than failing
+	 * the game. The number is required: `coffers` alone spending all of them was too easy to do
+	 * by accident.
+	 */
 	private fun coffersToSpend(game: Game, player: PlayerState, args: List<String>): Int {
 		val spendable = game.coffersSpendableBy(player)
 		if (player.coffers == 0) bad("You have no Coffers.")
 		if (spendable == 0) bad("You can only spend Coffers on your own turn.")
-		val count = when (args.size) {
-			0 -> spendable
-			1 -> args[0].toIntOrNull() ?: bad("Type 'coffers' and a number, like 'coffers 2'.")
-			else -> bad("Type 'coffers' and a number, like 'coffers 2'.")
-		}
+		val count = args.singleOrNull()?.toIntOrNull()
+			?: bad("Type 'coffers' and how many to spend, like 'coffers 2' (you can spend $spendable).")
 		if (count < 1) bad("Spend at least 1.")
 		if (count > spendable) bad("You have only $spendable Coffers.")
 		return count
@@ -382,8 +413,7 @@ class ConsoleDecider(
 
 	private fun showCards(game: Game) {
 		line()
-		val outside = game.pilesOutsideSupply.flatMap { it.oneOfEachName() }
-		for (def in game.supply.piles.mapNotNull { it.top?.def } + outside.map { it.def }) {
+		for (def in game.startingPileCards) { // not what's left: an empty pile's card is still in the game
 			line("  ${def.name} (${costOf(game, def)}, ${game.typesOf(def).joinToString("-")}): ${summaryOf(def)}")
 		}
 	}
@@ -398,7 +428,7 @@ class ConsoleDecider(
 		line("  cards    what each card in this game does")
 		line("  supply   how many of each card are left")
 		line("  status   your hand, deck, discard pile, cards and the score")
-		line("  coffers  on your turn, at any question: spend Coffers for +\$1 each (\"coffers 2\"; alone, all of them)")
+		line("  coffers  on your turn, at any question: spend Coffers for +\$1 each (\"coffers 2\")")
 		line("  quit     leave the game")
 	}
 }

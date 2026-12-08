@@ -23,15 +23,19 @@ import dominion.cards.Cutpurse
 import dominion.cards.Duchy
 import dominion.cards.Estate
 import dominion.cards.Farm
+import dominion.cards.Footpad
 import dominion.cards.Goons
 import dominion.cards.Gold
 import dominion.cards.Hoard
 import dominion.cards.Investment
+import dominion.cards.Jester
+import dominion.cards.Journeyman
 import dominion.cards.Laboratory
 import dominion.cards.Library
 import dominion.cards.Lookout
 import dominion.cards.Lurker
 import dominion.cards.Magnate
+import dominion.cards.MerchantGuild
 import dominion.cards.MerchantShip
 import dominion.cards.Militia
 import dominion.cards.Mine
@@ -45,19 +49,23 @@ import dominion.cards.Possession
 import dominion.cards.Potion
 import dominion.cards.Province
 import dominion.cards.Rabble
+import dominion.cards.Remake
 import dominion.cards.TreasureMap
 import dominion.cards.RoyalSeal
 import dominion.cards.SeaWitch
 import dominion.cards.Silver
 import dominion.cards.Smithy
+import dominion.cards.Soothsayer
 import dominion.cards.Talisman
 import dominion.cards.Tiara
 import dominion.cards.Torturer
+import dominion.cards.Vault
 import dominion.cards.Venture
 import dominion.cards.WarChest
 import dominion.cards.Wharf
 import dominion.cards.Witch
 import dominion.cards.WishingWell
+import dominion.cards.YoungWitch
 import dominion.game.Game
 import dominion.game.PlayerState
 
@@ -68,6 +76,13 @@ import dominion.game.PlayerState
 interface BuyRules {
 	/** How much [player] wants [card] right now: 0 or less means not at all, higher means more. */
 	fun priority(game: Game, player: PlayerState, card: CardDef): Int
+
+	/**
+	 * The most copies of [card] these rules want in a deck, if there's a limit (Big Money: one
+	 * Chapel); null for none. Copies beyond it, which came some other way (another player's
+	 * Jester), are worth trashing.
+	 */
+	fun mostWanted(card: CardDef): Int? = null
 }
 
 internal fun provincesLeft(game: Game) = game.supply.pileNamed(Province.name)?.size ?: 0
@@ -222,16 +237,17 @@ object BigMoneyBuyRules : BuyRules {
 	 * every shuffle. `internal` so a test can check its band (see [priority]).
 	 */
 	internal val whitelist: List<CardDef> = listOf(
-		Chapel, Wharf, Outpost,
+		Chapel, Wharf, Outpost, Remake, Soothsayer,
 		Witch, Torturer, CouncilRoom, Bridge, Bandit,
-		Charlatan, Monument,
+		Charlatan, Monument, MerchantGuild,
 		SeaWitch, Corsair, MerchantShip, Pirate,
-		Magnate, Tiara,
+		Magnate, Tiara, Vault,
+		Footpad, Jester, Journeyman, YoungWitch,
 		Library, Smithy, Clerk, Militia, Rabble, Cutpurse,
 		Mine, Courtier,
 	)
 
-	private val onlyOne = setOf(Chapel, Mine, Courtier, Clerk)
+	private val onlyOne = setOf(Chapel, Mine, Courtier, Clerk, Remake, Soothsayer)
 	// Farm? Nobles?
 	// Replace? Trading Post?
 
@@ -262,6 +278,8 @@ object BigMoneyBuyRules : BuyRules {
 			else -> 0 // never Curse or anything else, nor Copper unless the deck has almost no money
 		}
 	}
+
+	override fun mostWanted(card: CardDef): Int? = if (card in onlyOne) 1 else null
 
 	/**
 	 * A listed card's place in the whitelist's band: higher the nearer the top. 0 if the deck

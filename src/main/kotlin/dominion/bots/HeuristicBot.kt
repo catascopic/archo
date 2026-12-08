@@ -58,6 +58,7 @@ import dominion.game.OptionChoice
 import dominion.game.Overpayment
 import dominion.game.PlayerState
 import dominion.game.Purpose
+import dominion.game.Reward
 import dominion.game.SupplyPile
 import dominion.game.YesNoChoice
 import dominion.game.GainLimit
@@ -91,7 +92,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	override suspend fun confirm(game: Game, player: PlayerState, choice: YesNoChoice): Answer<Boolean> =
 		Answer.Chosen(when (choice.purpose) {
 			Purpose.TOP_DECK -> worthTopDecking(game, player, choice.card)
-			Purpose.TRASH -> isJunk(game, player, choice.card.def)
+			Purpose.TRASH -> isJunk(game, player, choice.card.def) || surplus(game, player, choice.card.def) > 0
 			else -> true
 		})
 
@@ -107,12 +108,14 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	/**
 	 * Before buying: how many Coffers to spend to afford a card it wants more than any it can
 	 * afford already, or null to buy without spending. Just what that card needs, so the rest
-	 * stay for later turns.
+	 * stay for later turns. But all of them once the game will end after this turn (the
+	 * Provinces or enough piles are gone): then any left over are worth nothing.
 	 */
 	private fun coffersForBuy(game: Game, player: PlayerState, choice: CardChoice): Int? {
 		val spendable = game.coffersSpendableBy(player)
 		val turn = game.currentTurn ?: return null
 		if (spendable == 0) return null
+		if (game.isOver) return spendable
 		val bestNow = choice.options.maxOfOrNull { gainPriority(game, player, it.def) } ?: 0
 		val target = game.supply.topCards.map { it.def }
 			.filter { game.costOf(it) in turn.coins + 1..turn.coins + spendable }
@@ -144,12 +147,16 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			Purpose.BUY, Purpose.GAIN ->
 				listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 }.maxByOrNull { gainPriority(game, player, it.def) })
 			Purpose.TRASH -> when (val thenGain = choice.thenGain) {
-				null -> options.filter { isJunk(game, player, it.def) }
+				null -> junkAndSurplus(game, player, options)
 				else -> bestTrade(game, player, choice, thenGain)
 			}
-			Purpose.DISCARD -> when (val thenGain = choice.thenGain) {
-				null -> options.filter { game.isType(it, CardType.VICTORY) || it.def == Curse }
-				else -> discardForGain(game, player, choice, thenGain)
+			Purpose.DISCARD -> {
+				val thenGain = choice.thenGain
+				when {
+					thenGain != null -> discardForGain(game, player, choice, thenGain)
+					choice.reward == Reward.COFFERS -> discardForCoffers(game, options)
+					else -> options.filter { game.isType(it, CardType.VICTORY) || it.def == Curse }
+				}
 			}
 			// From its discard pile, when it must (Herald's overpay): the best ones, to draw next.
 			Purpose.TOP_DECK if choice.min > 0 && options.all { it in player.discard } -> options.sortedByDescending { game.costOf(it.def) }
@@ -452,6 +459,13 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * if that makes at most $1 this turn and the gain is worth having. A bigger loss of $ now is
 	 * worth more than a card costing $4.
 	 */
+	/**
+	 * Plaza: a Treasure that makes at most $1 (a Copper) is worth less than a Coffers, which also
+	 * makes $1 but can wait for a turn that needs it. Anything that makes more stays.
+	 */
+	private fun discardForCoffers(game: Game, options: List<CardInstance>): List<CardInstance> =
+		listOfNotNull(options.filter { (game.baseCoinValueOf(it.def) ?: 0) <= 1 }.minByOrNull { game.baseCoinValueOf(it.def) ?: 0 })
+
 	private fun discardForGain(game: Game, player: PlayerState, choice: CardChoice, thenGain: GainLimit): List<CardInstance> {
 		val cheapest = choice.options.minByOrNull { game.baseCoinValueOf(it.def) ?: 0 } ?: return emptyList()
 		if ((game.baseCoinValueOf(cheapest.def) ?: 0) > 1) return emptyList()
@@ -587,6 +601,28 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	/** A Victory card that does nothing when it's drawn (Estate, Duchy; not Mill or Nobles). */
 	private fun isOnlyVictory(game: Game, card: CardDef): Boolean =
 		game.isType(card, CardType.VICTORY) && !game.isType(card, CardType.ACTION) && !game.isType(card, CardType.TREASURE)
+
+	/**
+	 * Of [options], what the bot is happy to trash: its junk, and copies of a card beyond the most
+	 * its [buyRules] want ([surplus]: Big Money's second Chapel). Only that many copies, so it
+	 * keeps the ones it wants. The filter counts down as it goes: `getOrPut` reads a card's
+	 * count, making it the first time.
+	 */
+	private fun junkAndSurplus(game: Game, player: PlayerState, options: List<CardInstance>): List<CardInstance> {
+		val spare = mutableMapOf<CardDef, Int>()
+		return options.filter { card ->
+			if (isJunk(game, player, card.def)) return@filter true
+			val left = spare.getOrPut(card.def) { surplus(game, player, card.def) }
+			spare[card.def] = left - 1
+			left > 0
+		}
+	}
+
+	/** How many copies of [card] the player has beyond the most its [buyRules] want: 0 if none, or no limit. */
+	private fun surplus(game: Game, player: PlayerState, card: CardDef): Int {
+		val most = buyRules.mostWanted(card) ?: return 0
+		return maxOf(0, game.cardsOf(player).count { it.def == card } - most)
+	}
 
 	/** Cards the bot is happy to trash when it has the choice. */
 	private fun isJunk(game: Game, player: PlayerState, card: CardDef): Boolean = when (card) {

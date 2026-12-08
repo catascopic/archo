@@ -110,6 +110,26 @@ class BigMoneyBotTest {
 		val bought = HeuristicBot().chooseCards(game, bot, CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).chosen()
 		assertEquals(listOf(Smithy), bought.map { it.def })
 	}
+
+	/** What the bot trashes with a Chapel in play, from a hand of [hand]. */
+	private fun chapelTrashes(vararg hand: CardDef): List<CardDef> = runBlocking {
+		game.put(bot.inPlay, Chapel)
+		val options = game.put(bot.hand, *hand)
+		BigMoneyBot().chooseCards(game, bot, CardChoice("Trash up to 4 cards", Purpose.TRASH, options, 0, 4)).chosen().map { it.def }
+	}
+
+	@Test
+	fun `Chapels beyond the one it wants are trashed, as junk is`() {
+		assertEquals(listOf(Chapel, Estate, Chapel), chapelTrashes(Chapel, Silver, Estate, Chapel), "it keeps the one in play")
+	}
+
+	@Test
+	fun `only the surplus copies go, so the one it wants stays`() = runBlocking {
+		// Two Chapels in hand and none elsewhere (trashing with another card, say): one is surplus.
+		val options = game.put(bot.hand, Chapel, Chapel, Silver)
+		val trashed = BigMoneyBot().chooseCards(game, bot, CardChoice("Trash up to 4 cards", Purpose.TRASH, options, 0, 4)).chosen()
+		assertEquals(listOf(Chapel), trashed.map { it.def })
+	}
 }
 
 class BalancedBuyRulesTest {
