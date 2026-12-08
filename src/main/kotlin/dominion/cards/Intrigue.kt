@@ -57,9 +57,7 @@ object Conspirator : CardDef("Conspirator", 4), Action {
 object Courtier : CardDef("Courtier", 5), Action {
 	override suspend fun Play.effect() {
 		val revealed = reveal(AnyCard, from = hand) ?: return
-		for (pick in chooseSeveral(
-			"Choose one per type of ${revealed.def}",
-			Choice.entries, revealed.types.size)) {
+		for (pick in chooseSeveral(Choice.entries, revealed.types.size, prompt = "Choose one per type of ${revealed.def}")) {
 			when (pick) {
 				Choice.ACTION -> plusActions(1)
 				Choice.BUY -> plusBuys(1)
@@ -227,7 +225,7 @@ object Patrol : CardDef("Patrol", 5), Action {
 
 object Pawn : CardDef("Pawn", 2), Action {
 	override suspend fun Play.effect() {
-		for (pick in chooseSeveral("Choose two", Choice.entries, 2)) {
+		for (pick in chooseSeveral(Choice.entries, 2)) {
 			when (pick) {
 				Choice.CARD -> plusCards(1)
 				Choice.ACTION -> plusActions(1)

@@ -760,7 +760,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	suspend fun putOnDeckFromHand(count: Int): List<CardInstance> {
 		val chosen = chooseCards(AnyCard, hand, Purpose.TOP_DECK, min = count, max = count)
-		putOnDeckInOrder("Put them onto your deck in any order", chosen)
+		putOnDeckInOrder(chosen)
 		return chosen
 	}
 
@@ -837,11 +837,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * different options in one go, since they're chosen before any of them happens. Returns them
 	 * in the order [options] lists them, which is the order they happen in. If there are only
 	 * [count] options or fewer, there's nothing to choose, so all of them are returned unasked.
+	 * The prompt is "Choose two" (for 2) unless the card says something else (Courtier).
 	 */
 	suspend fun <T> chooseSeveral(
-		prompt: String,
 		options: List<T>,
 		count: Int,
+		// A default can use the parameters before it: here, [count].
+		prompt: String = "Choose ${inWords(count)}",
 		label: (T) -> String = ::labelOf,
 	): List<T> {
 		if (count <= 0) return emptyList()
@@ -855,7 +857,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** Puts [cards] onto the deck in an order the player chooses. */
-	suspend fun putOnDeckInOrder(prompt: String, cards: List<CardInstance>) {
+	suspend fun putOnDeckInOrder(cards: List<CardInstance>, prompt: String = "Put them onto your deck in any order") {
 		val order = if (cards.size <= 1) cards else ask { it.orderCards(game, player, prompt, cards) }
 		require(order.size == cards.size && order.toSet() == cards.toSet()) { "$player's order isn't a rearrangement of $cards" }
 		for (card in order.asReversed()) putOnDeck(card) // last one put down ends up on top
@@ -863,7 +865,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** Puts [cards] that were revealed or looked at back onto the deck, in the order the player chooses (Sentry's "the rest"). */
 	suspend fun putBackInAnyOrder(cards: Iterable<CardInstance>) =
-		putOnDeckInOrder("Put them back onto your deck in any order", cards.toList())
+		putOnDeckInOrder(cards.toList(), prompt = "Put them back onto your deck in any order")
+
+	/** A small count as a word, for prompts ("Choose two"); larger ones as digits. */
+	private fun inWords(count: Int): String =
+		listOf("none", "one", "two", "three", "four", "five", "six").getOrNull(count) ?: count.toString()
 
 	// ---- Common effects ----
 

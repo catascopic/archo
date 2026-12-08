@@ -190,7 +190,7 @@ object Herald : CardDef("Herald", 4), Action, Overpay {
 
 	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
 		val chosen = chooseCards(AnyCard, discardPile, Purpose.TOP_DECK, min = overpaid.coins, max = overpaid.coins)
-		putOnDeckInOrder("Put them onto your deck in any order", chosen)
+		putOnDeckInOrder(chosen)
 	}
 }
 
@@ -506,7 +506,7 @@ object Coronet : CardDef("Coronet", 0, CardType.REWARD), Action, Treasure {
 /** Choose two different ones, done in this order: +2 Cards; +2 Actions; +$2; gain 4 Silvers. */
 object Courser : CardDef("Courser", 0, CardType.REWARD), Action {
 	override suspend fun Play.effect() {
-		for (pick in chooseSeveral("Choose two", Choice.entries, 2)) {
+		for (pick in chooseSeveral(Choice.entries, 2)) {
 			when (pick) {
 				Choice.CARDS -> plusCards(2)
 				Choice.ACTIONS -> plusActions(2)
@@ -692,7 +692,7 @@ object Princess : CardDef("Princess", 0, CardType.PRIZE), Action {
  */
 object TrustySteed : CardDef("Trusty Steed", 0, CardType.PRIZE), Action {
 	override suspend fun Play.effect() {
-		for (pick in chooseSeveral("Choose two", Choice.entries, 2)) {
+		for (pick in chooseSeveral(Choice.entries, 2)) {
 			when (pick) {
 				Choice.CARDS -> plusCards(2)
 				Choice.ACTIONS -> plusActions(2)

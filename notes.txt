@@ -11,8 +11,6 @@ val spent = spendAnyCoffers("Spend Coffers: gain a card costing up to \$1 more t
 trashThis -> trashSelf
 
 
-`Gain` dataclass: use CardDef rather than CardInstance?
-
 
 `$` has always been the standard "coin" stand-in symbol for Dominion when writing in plain text. But what do you think about changing it to 🪙, or maybe 🟡?
 Could this be configurable? One annoying thing is that I'd want the symbol after the number, like +3🪙, but we do +$3.
@@ -23,10 +21,6 @@ Unfortunately there's no great Potion emoji. There's 🧪, but that looks too sc
 
 
 
-Regarding `putOnDeckInOrder("Put them onto your deck in any order", chosen)`
-The prompt seems unnecessary here.
-
-
 
 Can we display all registered game effects under status? Like if I play Herbalist and use the status command, I'd like to see something like
 "Pending: Herbalist Treasure-reclaiming trigger"
@@ -34,8 +28,6 @@ I'm not sure where this label would come from, but it could be semi-auto-generat
 You could also have "Ongoing: draw off workshop effects (Footpad)", for example, or "This turn: +VP when gaining Actions (Collection)"
 Cost reducers and such aren't triggers, and I'm not totally sure how they work, but it would be nice to have "This turn: All cards cost 1 less (Bridge)"
 
-
-`"Choose two"`: Unnecessary? Can this be auto-generated?
 
 
 Militia: does it ask people to discard in turn order?
