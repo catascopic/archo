@@ -12,6 +12,7 @@ repositories {
 
 dependencies {
 	implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+	implementation("com.github.ajalt.clikt:clikt:5.2.1") // the command line: options, --help, error messages
 	testImplementation(kotlin("test"))
 }
 

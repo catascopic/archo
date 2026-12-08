@@ -27,7 +27,7 @@ import dominion.game.costText
 import dominion.game.describe
 import dominion.game.oneOfEachName
 
-private const val NAME_WIDTH = 18
+internal const val NAME_WIDTH = 18
 
 /** Thrown when the person at the console types `quit`, or their input ends. */
 class QuitGame : Exception("The player left the game")

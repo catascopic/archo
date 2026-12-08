@@ -29,25 +29,27 @@ import dominion.game.costText
 import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.PrintStream
+import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.core.UsageError
+import com.github.ajalt.clikt.core.main
+import com.github.ajalt.clikt.parameters.arguments.argument
+import com.github.ajalt.clikt.parameters.arguments.optional
+import com.github.ajalt.clikt.parameters.options.default
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.varargValues
+import com.github.ajalt.clikt.parameters.types.choice
+import com.github.ajalt.clikt.parameters.types.enum
+import com.github.ajalt.clikt.parameters.types.int
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 
-private const val USAGE = """
-Usage:
-  dominion                          play against the bot on a random kingdom
-  dominion --cards witch, moat      include these cards; the rest of the 10 are random
-  dominion --seed 1234              replay a kingdom and shuffle (works with --cards too)
-  dominion --bot balanced           choose the bot you play against: big (the default) or balanced
-  dominion demo                     watch two bots play (takes --cards, --seed and --bot too)
-  dominion demo --bot big balanced  Alice is Big Money, Bob is balanced (the default for demo)
-  dominion --preview                random cards can also be preview cards
-  dominion -x BaseSet Intrigue      random cards only from these expansions (see below)
-  dominion --colonies               play with Platinum and Colony (--no-colonies: without)
-  dominion --symbols emoji          show $ as a coin after the number (+3🪙), Potions as 🧪 (plain: $)
-  dominion --colors                 color card names by type (Treasure gold, Victory green, Curse purple,
-                                    Reaction blue, Reserve tan, Duration orange, Action gray)
-
-Card names ignore case and spaces, and the start of a name is enough: --cards throne, council.
+/**
+ * The explanation printed after the option list by `--help`. A raw string (`"""`) can span lines;
+ * Clikt re-wraps each paragraph (separated by a blank line) to the width of the console.
+ */
+private const val HELP_EPILOG = """Card names ignore case and spaces, and the start of a name is enough: --cards throne council.
 Random cards come from Base Set, Intrigue, Seaside, Prosperity, Alchemy and Cornucopia & Guilds (the
 cards we have so far). The 1st-edition cards (Base set's six, Coppersmith, Great Hall, Saboteur, Scout,
 Secret Chamber, Tribute, Seaside's eight, Prosperity's nine) are only used if you name them. Preview
@@ -57,11 +59,17 @@ or at random with --preview.
 Whether to play with Platinum and Colony is random, more likely the more Prosperity cards are in
 the kingdom (never with none), unless --colonies or --no-colonies says.
 
---expansions (or -x) takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds
-and Preview, and random cards come only from the ones named. Without it, they come from all but Preview.
+--expansions takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds and
+Preview, and random cards come only from the ones named. Without it, they come from all but Preview.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
-      balanced buys money and a mix of Actions, with villages to play them."""
+balanced buys money and a mix of Actions, with villages to play them.
+
+Examples:
+
+dominion --cards witch moat --seed 1234
+
+dominion demo --bot big balanced"""
 
 /** The bots that can be named with --bot. */
 private enum class BotKind(val title: String, val make: () -> Decider) {
@@ -87,7 +95,6 @@ private class Setup(val kingdom: List<CardDef>, val colonies: Boolean, val extra
 /** What the command line asked for. [pool] is where random kingdom cards come from. */
 private class Options(
 	val demo: Boolean,
-	val help: Boolean,
 	val seed: Int?,
 	val cards: List<CardDef>,
 	val bots: List<BotKind>,
@@ -100,23 +107,78 @@ private class Options(
 	val colors: NameColors,
 )
 
-fun main(args: Array<String>) = runBlocking {
-	val options = try {
-		parseArgs(args)
-	} catch (e: IllegalArgumentException) {
-		println(e.message)
-		println(USAGE)
-		return@runBlocking // plain `return` would mean returning from main, which a lambda can't do
+/**
+ * The command line, read by Clikt. Each `val … by option(…)` declares one option: Clikt fills it in
+ * from the arguments before [run] is called, and makes `--help` and the error messages from the
+ * declarations. `by` hands the property over to a delegate, which here does the reading.
+ */
+private class DominionCommand : CliktCommand() {
+	override fun help(context: Context) = "Play Dominion against a bot on a random kingdom, or watch two bots play."
+
+	override fun helpEpilog(context: Context) = HELP_EPILOG
+
+	/** The word `demo`, as in `dominion demo`; the same as --demo. Put it before options that take several values. */
+	private val demoWord by argument("demo", help = "Write demo to watch two bots play (or use --demo).").choice("demo").optional()
+
+	private val demoFlag by option("-d", "--demo", help = "Watch two bots play (takes --cards, --seed and --bot too).").flag()
+
+	private val seed by option("-s", "--seed", help = "Replay a kingdom and shuffle.").int()
+
+	// `varargValues` takes every word up to the next option: PowerShell splits `witch,moat` into two words.
+	private val cardWords by option("-c", "--cards", help = "Cards to include, by name; the rest of the 10 are random.")
+		.varargValues().default(emptyList())
+
+	private val botWords by option("-b", "--bot", help = "The bot you play against: big (the default) or balanced. With demo, two bots: Alice's and Bob's.")
+		.varargValues().default(emptyList())
+
+	private val expansionWords by option("-x", "--expansions", help = "Random cards only from these expansions: BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds, Preview.")
+		.varargValues().default(emptyList())
+
+	private val preview by option("-p", "--preview", help = "Random cards can also be preview cards.").flag()
+
+	private val withColonies by option("-C", "--colonies", help = "Play with Platinum and Colony.").flag()
+
+	private val withoutColonies by option("-N", "--no-colonies", help = "Play without Platinum and Colony.").flag()
+
+	private val symbols by option("-y", "--symbols", help = "How to show \$ and Potions: plain (+\$3, the default) or emoji (+3🪙, 🧪).")
+		.enum<Symbols>(ignoreCase = true) { it.name.lowercase() }.default(Symbols.PLAIN)
+
+	private val colors by option("-k", "--colors", help = "Color card names by type (Treasure gold, Victory green, Curse purple, Reaction blue, Reserve tan, Duration orange, Action gray).").flag()
+
+	override fun run() {
+		val options = try {
+			options()
+		} catch (e: IllegalArgumentException) {
+			// The message of a bad card name, bot or expansion, shown as Clikt shows its own usage errors.
+			throw UsageError(e.message ?: "Bad arguments.")
+		}
+		runBlocking { play(options) }
 	}
+
+	private fun options(): Options {
+		if (withColonies && withoutColonies) throw UsageError("--colonies and --no-colonies can't both be given.")
+		val cards = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
+		val bots = botWords.map(BotKind::named)
+		// Without --expansions, random cards come from the expansions in print (the default: all of them).
+		val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS
+			else parseExpansions(expansionWords.joinToString(" "), EXPANSIONS)
+		val pool = if (preview) (base + PREVIEW).distinct() else base
+		val colonies = if (withColonies) true else if (withoutColonies) false else null
+		return Options(
+			demo = demoFlag || demoWord != null, seed = seed, cards = cards, bots = bots, pool = pool,
+			colonies = colonies, symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
+		)
+	}
+}
+
+fun main(args: Array<String>) = DominionCommand().main(args)
+
+private suspend fun play(options: Options) {
 	// Emoji need UTF-8, which Java uses for output only if the console's code page already is (the
 	// start script sees to that): when the output goes elsewhere (a pipe, `gradlew run`), it doesn't.
 	if (options.symbols == Symbols.EMOJI) System.setOut(PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8))
 	val seed = options.seed ?: Random.nextInt(1_000_000)
 	val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
-	if (options.help) {
-		println(USAGE)
-		return@runBlocking
-	}
 	val kingdom = buildKingdom(options.cards, options.pool, random)
 	val colonies = options.colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
 	// From the same pool as the random kingdom cards; if none there will do, from every card.
@@ -134,53 +196,6 @@ fun main(args: Array<String>) = runBlocking {
 	} else {
 		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols, options.colors)
 	}
-}
-
-private fun parseArgs(args: Array<String>): Options {
-	var demo = false
-	var help = false
-	var seed: Int? = null
-	val cardWords = mutableListOf<String>()
-	val bots = mutableListOf<BotKind>()
-	val expansionWords = mutableListOf<String>()
-	var preview = false
-	var colonies: Boolean? = null
-	var symbols = Symbols.PLAIN
-	var colors = NameColors.OFF
-	var i = 0
-	while (i < args.size) {
-		when (val arg = args[i]) {
-			"demo" -> demo = true
-			"--help", "-h" -> help = true
-			"--preview" -> preview = true
-			"--colonies" -> colonies = true
-			"--no-colonies" -> colonies = false
-			"--symbols" -> symbols = Symbols.named(args.getOrNull(++i))
-			"--colors" -> colors = NameColors.ON
-			// Like --cards, but the names stop at the next option, which starts with "-".
-			"--expansions", "-x" -> {
-				val before = expansionWords.size
-				while (i + 1 < args.size && !args[i + 1].startsWith("-")) expansionWords += args[++i]
-				if (expansionWords.size == before) throw IllegalArgumentException("--expansions needs names: BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds or Preview.")
-			}
-			"--seed" -> seed = args.getOrNull(++i)?.toIntOrNull() ?: throw IllegalArgumentException("--seed needs a number.")
-			// Everything up to the next --option is card names: PowerShell splits `witch,moat` into two arguments.
-			"--cards" -> while (i + 1 < args.size && !args[i + 1].startsWith("--")) cardWords += args[++i]
-			"--bot" -> {
-				val before = bots.size
-				while (i + 1 < args.size && !args[i + 1].startsWith("--")) bots += BotKind.named(args[++i])
-				if (bots.size == before) throw IllegalArgumentException("--bot needs a name: big or balanced.")
-			}
-			else -> throw IllegalArgumentException("Unknown option \"$arg\".")
-		}
-		i += 1
-	}
-	val cards = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
-	// Without --expansions, random cards come from the expansions in print (the default: all of them).
-	val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS
-		else parseExpansions(expansionWords.joinToString(" "), EXPANSIONS)
-	val pool = if (preview) (base + PREVIEW).distinct() else base
-	return Options(demo, help, seed, cards, bots, pool, colonies, symbols, colors)
 }
 
 private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind, symbols: Symbols, colors: NameColors) {
