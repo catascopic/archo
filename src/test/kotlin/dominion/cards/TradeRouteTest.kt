@@ -25,8 +25,8 @@ class TradeRouteTest : CardTest(
 	kingdom = listOf(TradeRoute, Gardens, GreatHall, Lurker, Watchtower, Workshop),
 ) {
 	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
-	private fun hasToken(card: CardDef) = game.supply.pileNamed(card.name)!!.extensions[TradeRoute.tokenOnPile]
-	private val mat get() = game.extensions[TradeRoute.mat]
+	private fun hasToken(card: CardDef) = game.supply.pileNamed(card.name)!!.extensions.getOrPut(TradeRoute::Token).onPile
+	private val mat get() = game.extensions.getOrPut(TradeRoute::Mat).tokens
 
 	@Test
 	fun `setup puts a token on each Victory Supply pile, Action-Victory ones included`() {
@@ -97,6 +97,6 @@ class TradeRouteBotTest {
 		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(1))
 		game.playToEnd(turnLimit = 300)
 		assertTrue(game.isOver)
-		assertTrue(game.extensions[TradeRoute.mat] >= 1)
+		assertTrue(game.extensions.getOrPut(TradeRoute::Mat).tokens >= 1)
 	}
 }

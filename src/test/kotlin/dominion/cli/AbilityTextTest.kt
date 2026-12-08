@@ -87,7 +87,7 @@ class AbilityTextTest : CardTest(players = 2, kingdom = listOf(Footpad, Charlata
 
 	@Test
 	fun `this turn's data shows once there's something to show`() {
-		turn.extensions[WarChest.namedThisTurn] // read, so it's there, but empty
+		turn.extensions.getOrPut(WarChest::BlockedCards) // read, so it's there, but empty
 		assertEquals(rules, inEffect(game, bob))
 		bob.script.name(Duchy)
 		alice.script.pick(Silver)

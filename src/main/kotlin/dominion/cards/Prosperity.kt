@@ -413,20 +413,26 @@ object Collection : CardDef("Collection", 5), Treasure {
 object WarChest : CardDef("War Chest", 5), Treasure {
 	override val coinValue = 0 // it gains instead
 
-	/** The cards named for War Chests this turn, by every War Chest played in it. */
-	val namedThisTurn = Extension<MutableList<CardDef>>(
-		"cards named for War Chest",
-		show = { if (it.isEmpty()) null else "cards named for War Chest: ${it.joinToString()}" },
-	) { mutableListOf() }
+	/**
+	 * The cards named for War Chests this turn, by every War Chest played in it: none of them can be
+	 * gained with one. Kept on the turn, so it's gone with it.
+	 */
+	class BlockedCards : Extension {
+		val named: List<CardDef>
+			field = mutableListOf<CardDef>()
+		operator fun contains(card: CardDef) = card in named
+		operator fun plusAssign(card: CardDef) { named += card }
+		override fun shown() = if (named.isEmpty()) null else "cards named for War Chest: ${named.joinToString()}"
+	}
 
 	override suspend fun Play.effect() {
-		val named = turn.extensions[namedThisTurn]
+		val blocked = turn.extensions.getOrPut(::BlockedCards)
 		val affordable = AnyCard costing upTo(5)
-		named += playerToLeft.nameACard(
+		blocked += playerToLeft.nameACard(
 			"Name a card $player can't gain with War Chest", NameFor.BLOCK_GAIN, about = player,
-			suggestions = game.supply.topCards.map { it.def }.filter { affordable.matches(game, it) && it !in named },
+			suggestions = game.supply.topCards.map { it.def }.filter { affordable.matches(game, it) && it !in blocked },
 		)
-		gainCard(affordable.where("that wasn't named for War Chest this turn") { it !in named })
+		gainCard(affordable.where("that wasn't named for War Chest this turn") { it !in blocked })
 	}
 }
 
@@ -441,7 +447,10 @@ object Hoard : CardDef("Hoard", 6), Treasure {
 	override suspend fun Play.effect() {
 		produceCoins()
 		thisTurn {
-			whenGains(player, about = "a Gold per Victory card bought", condition = { it.card.isVictory }, onlyIfBought = true) { gain(Gold) }
+			whenGains(
+				player, about = "a Gold per Victory card bought",
+				condition = { it.card.isVictory }, onlyIfBought = true
+			) { gain(Gold) }
 		}
 	}
 }
@@ -598,32 +607,40 @@ object Goons : CardDef("Goons", 6, CardType.ATTACK), Action, Trigger {
  * (Lurker) doesn't move it, and nor does gaining a card from the trash.
  */
 object TradeRoute : CardDef("Trade Route", 3), Action {
-	/** Whether a Supply pile still has its Trade Route token. */
-	val tokenOnPile = Extension<Boolean>("Trade Route token", show = { if (it) "Trade Route token" else null }) { false }
+	/** Whether a Supply pile still has its Trade Route token: Trade Route's setup puts one on each Victory pile. */
+	class Token : Extension {
+		var onPile = false
+		override fun shown() = if (onPile) "Trade Route token" else null
+	}
 
 	/** The Coin tokens on the Trade Route mat, which everyone shares. */
-	val mat = Extension<Int>("Trade Route mat", show = { "Trade Route mat: $it Coin token(s)" }) { 0 }
+	class Mat : Extension {
+		var tokens = 0
+		override fun shown() = "Trade Route mat: $tokens Coin token(s)"
+	}
 
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		trashFromHand()
-		plusCoins(game.extensions[mat])
+		plusCoins(game.extensions.getOrPut(::Mat).tokens)
 	}
 
 	override val inGamesUsingThis = listOf(
 		GameRule.Setup {
-			extensions[mat] // there from the start, so it's shown even while empty
+			extensions.getOrPut(::Mat) // there from the start, so it's shown even while empty
 			for (pile in supply.piles) {
-				if (pile.top?.let { isType(it, CardType.VICTORY) } == true) pile.extensions[tokenOnPile] = true
+				if (pile.top?.let { isType(it, CardType.VICTORY) } == true) pile.extensions.getOrPut(::Token).onPile = true
 			}
 		},
 		GameRule.GameTrigger(about = "the first card gained from a pile with a Trade Route token moves it to the mat") { occurrence ->
 			val pile = (occurrence as? Occurrence.CardGained)?.from as? SupplyPile
-			if (occurrence is Occurrence.CardGained && occurrence.gainer == player && pile != null && pile.extensions[tokenOnPile]) {
-				listOf(Response(null, mandatory = true, ability = tokenOnPile to pile, label = "Trade Route token on ${pile.name}") {
-					pile.extensions[tokenOnPile] = false
-					game.extensions[mat] += 1
-					game.record(GameEvent.TradeRouteTokenMoved(pile.name, game.extensions[mat]))
+			val token = pile?.extensions?.getOrPut(::Token)
+			if (occurrence is Occurrence.CardGained && occurrence.gainer == player && pile != null && token?.onPile == true) {
+				listOf(Response(null, mandatory = true, ability = TradeRoute to pile, label = "Trade Route token on ${pile.name}") {
+					token.onPile = false
+					val mat = game.extensions.getOrPut(::Mat)
+					mat.tokens += 1
+					game.record(GameEvent.TradeRouteTokenMoved(pile.name, mat.tokens))
 				})
 			} else {
 				emptyList()

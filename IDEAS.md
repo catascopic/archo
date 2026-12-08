@@ -466,17 +466,22 @@ Still needed:
 ## Data cards keep: extensions
 
 Data a card needs that the engine has no reason to track goes in an `Extensions` bag
-(game/Extensions.kt), keyed by an `Extension<T>` object the card declares, so the card's data is
-defined next to the card and the engine grows no card-specific fields. There are three bags: the
-turn's (`Turn.extensions`, which ends with the turn: War Chest's names), each player's
-(Pirate Ship's tokens), each Supply pile's (Embargo's tokens), and the game's. The key carries the value's type, so `turn.extensions[WarChest.namedThisTurn]` is a
-`MutableList<CardDef>` with no cast in card code. Unlike Guava's class-to-instance map, two keys
-can hold the same type. Values are plain data, never a scope, which `assertNothingPointsBack`
-checks.
+(game/Extensions.kt), so the card's data is defined next to the card and the engine grows no
+card-specific fields. Each kind of data is a class of its own implementing `Extension`, nested
+in its card (`WarChest.BlockedCards`, `Embargo.Tokens`, `PirateShip.Mat`, `TradeRoute.Token`,
+`TradeRoute.Mat`), and the class is its key, as in Guava's class-to-instance map: a bag holds at
+most one of each. `turn.extensions.getOrPut(::BlockedCards)` (`WarChest::BlockedCards` outside
+the card) returns that turn's, made with the constructor the first time; `reified` makes the class known at runtime, so the lookup's cast is
+a checked one, and card code never casts. There are four bags: the turn's (`Turn.extensions`,
+which ends with the turn: War Chest's names), each player's (Pirate Ship's tokens), each Supply
+pile's (Embargo's tokens), and the game's (Trade Route's mat). Values are plain data, never a
+scope, which `assertNothingPointsBack` checks. (Earlier, an `Extension<T>` key object held a
+value of any type, such as a `MutableList<CardDef>`. A class says what the data is, can say
+what it does with it, `blocked += card`, and describes itself.)
 
-A key may say how players see its value (`show`, returning null to show nothing): the console
+A class may say how players see it (`shown()`, returning null to show nothing): the console
 prints a player's bag in `status` and a pile's in the Supply listing (`Extensions.shown`), so it
-needs no code for each card. Data players don't see leaves `show` out.
+needs no code for each card. Data players don't see doesn't override it.
 
 The rule for what goes where: a mechanic several cards share, which the rules talk about in
 general, is an engine field (VP tokens; later Coffers, Villagers, Debt, the Tavern mat); data one

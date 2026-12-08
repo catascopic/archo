@@ -85,7 +85,7 @@ class ProsperityBuyingTest : CardTest(
 
 	@Test
 	fun `with an Embargo token too, Alice chooses the order`() {
-		game.supply.pileNamed(Silver.name)!!.extensions[Embargo.tokens] = 1
+		game.supply.pileNamed(Silver.name)!!.extensions.getOrPut(Embargo::Tokens).count = 1
 		play(Talisman)
 		gold(1)
 		alice.script.pick(Silver)
@@ -96,7 +96,7 @@ class ProsperityBuyingTest : CardTest(
 
 	@Test
 	fun `several Embargo tokens resolve without asking`() {
-		game.supply.pileNamed(Silver.name)!!.extensions[Embargo.tokens] = 2
+		game.supply.pileNamed(Silver.name)!!.extensions.getOrPut(Embargo::Tokens).count = 2
 		gold(1)
 		buy(Silver)
 		assertEquals(listOf<CardDef>(Curse, Curse, Silver), alice.discard.defs())

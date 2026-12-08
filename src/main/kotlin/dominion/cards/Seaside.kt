@@ -486,14 +486,18 @@ object Ambassador : CardDef("Ambassador", 3, CardType.ATTACK), Action {
  */
 object Embargo : CardDef("Embargo", 2), Action {
 	/** The Embargo tokens on a Supply pile. */
-	val tokens = Extension<Int>("Embargo tokens", show = { if (it > 0) "$it Embargo token${if (it > 1) "s" else ""}" else null }) { 0 }
+	class Tokens : Extension {
+		var count = 0
+		override fun shown() = if (count > 0) "$count Embargo token${if (count > 1) "s" else ""}" else null
+	}
 
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		if (trashSelf()) {
 			val pile = choose(game.supply.piles, "Add an Embargo token to a Supply pile") { it.name }
-			pile.extensions[tokens] += 1
-			game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, pile.extensions[tokens]))
+			val tokens = pile.extensions.getOrPut(::Tokens)
+			tokens.count += 1
+			game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, tokens.count))
 		}
 	}
 
@@ -502,8 +506,8 @@ object Embargo : CardDef("Embargo", 2), Action {
 		GameRule.GameTrigger(about = "buying a card gains a Curse per Embargo token on its pile") { occurrence ->
 			if (occurrence is Occurrence.CardBought && occurrence.buyer == player) {
 				val pile = occurrence.pile
-				List(pile.extensions[tokens]) { i ->
-					Response(null, mandatory = true, ability = Triple(tokens, pile, i), label = "Embargo token on ${pile.name}") { gain(Curse) }
+				List(pile.extensions.getOrPut(::Tokens).count) { i ->
+					Response(null, mandatory = true, ability = Triple(Embargo, pile, i), label = "Embargo token on ${pile.name}") { gain(Curse) }
 				}
 			} else {
 				emptyList()
@@ -590,10 +594,14 @@ object PearlDiver : CardDef("Pearl Diver", 2), Action {
  */
 object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
 	/** The Coin tokens on a player's Pirate Ship mat. They're never spent. */
-	val tokens = Extension<Int>("Pirate Ship mat", show = { if (it > 0) "Pirate Ship mat: $it Coin token(s)" else null }) { 0 }
+	class Mat : Extension {
+		var tokens = 0
+		override fun shown() = if (tokens > 0) "Pirate Ship mat: $tokens Coin token(s)" else null
+	}
 
 	override suspend fun Play.effect() {
-		val tokens = player.extensions[PirateShip.tokens]
+		val mat = player.extensions.getOrPut(::Mat)
+		val tokens = mat.tokens
 		val choice = choose(Choice.entries) {
 			when (it) {
 				Choice.COINS -> "+\$$tokens"
@@ -613,8 +621,8 @@ object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
 					discardAll(revealed)
 				}
 				if (anyTrashed) {
-					player.extensions[PirateShip.tokens] += 1
-					game.record(GameEvent.PirateShipTokenAdded(player.id, player.extensions[PirateShip.tokens]))
+					mat.tokens += 1
+					game.record(GameEvent.PirateShipTokenAdded(player.id, mat.tokens))
 				}
 			}
 		}

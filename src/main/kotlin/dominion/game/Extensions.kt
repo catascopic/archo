@@ -1,47 +1,56 @@
 package dominion.game
 
+import kotlin.reflect.KClass
+import kotlin.reflect.cast
+
 /**
  * A kind of data a card keeps in the game, beyond what the engine itself tracks: War Chest's
- * names this turn. The key object itself is what identifies the data, so only code that can see
- * a card's key can reach its data: a card declares its own key as a `val` on itself (private,
- * unless tests or bots need to read it). [initial] makes the value the first time it's asked for.
+ * names this turn ([dominion.cards.WarChest.BlockedCards]), Embargo tokens on a pile. Each kind is
+ * a class of its own, nested in its card, and the class is also its key: a bag of them
+ * ([Extensions]) holds at most one of each.
  *
- * [show] describes the value for players to see (the console's status and Supply listing), or
- * returns null to show nothing (no tokens); leave it out for data players don't see.
- *
- * Values must be plain data (cards, card definitions, numbers, ids), never a scope or a [Turn]:
- * nothing in the game may point back at it (see `assertNothingPointsBack`).
+ * Its values must be plain data (cards, card definitions, numbers, ids), never a scope or a
+ * [Turn]: nothing in the game may point back at it (see `assertNothingPointsBack`).
  */
-class Extension<T>(
-	private val name: String,
-	internal val show: ((T) -> String?)? = null,
-	internal val initial: () -> T,
-) {
-	override fun toString() = name
+interface Extension {
+	/**
+	 * What players see of it (the console's status and Supply listing), or null for nothing
+	 * (no tokens). By default nothing, for data players don't see.
+	 */
+	fun shown(): String? = null
 }
 
 /**
  * The data cards keep in one place: a turn's ([TurnRecord.extensions], which ends with the turn),
  * a player's ([Player.extensions]), a Supply pile's ([SupplyPile.extensions]), or the whole
- * game's ([Game.extensions]). Read and written by key: `turn.extensions[namedThisTurn] += card`.
+ * game's ([Game.extensions]). Read and written by type: `turn.extensions.getOrPut(::BlockedCards)`
+ * in War Chest, `turn.extensions.getOrPut(WarChest::BlockedCards)` outside it.
  */
 class Extensions internal constructor() {
-	private val values = LinkedHashMap<Extension<*>, Any?>() // in the order first used, for [shown]
+	private val values = LinkedHashMap<KClass<out Extension>, Extension>() // in the order first used, for [shown]
 
-	/** The value for [key], made with its [Extension.initial] if there isn't one yet. */
-	@Suppress("UNCHECKED_CAST") // only [set] and [get] store values, and each stores a T under an Extension<T>
-	operator fun <T> get(key: Extension<T>): T = values.getOrPut(key) { key.initial() } as T
+	/**
+	 * The [T] in this bag, made with [create] the first time it's asked for. [create] is usually
+	 * the class's constructor, as a function reference (`Embargo::Tokens`), which also tells Kotlin
+	 * what [T] is.
+	 *
+	 * `reified` keeps [T] known at runtime, which a type parameter usually isn't, so `T::class`
+	 * (Kotlin's `.class`) can be the key. Only an `inline` function can have one: its body is
+	 * copied into each call, where [T] is known. That's also why the lookup it calls must be
+	 * reachable from other code (`@PublishedApi`), though it's internal; and `noinline` keeps
+	 * [create] a value that can be passed on, rather than copied in too.
+	 */
+	inline fun <reified T : Extension> getOrPut(noinline create: () -> T): T = getOrPut(T::class, create)
 
-	/** Replaces the value for [key], for data that's replaced rather than changed (a count). */
-	operator fun <T> set(key: Extension<T>, value: T) {
-		values[key] = value
-	}
+	/**
+	 * See the other [getOrPut]. `cast` checks the value really is a [T], so no unchecked cast is
+	 * needed: a value is only ever stored under its own class.
+	 */
+	@PublishedApi
+	internal fun <T : Extension> getOrPut(type: KClass<T>, create: () -> T): T = type.cast(values.getOrPut(type, create))
 
-	/** What players can see of this bag: each value whose key has a [Extension.show], in the order they were first used. */
-	fun shown(): List<String> = values.entries.mapNotNull { (key, value) -> describe(key, value) }
+	/** What players can see of this bag: what each value shows, in the order they were first used. */
+	fun shown(): List<String> = values.values.mapNotNull { it.shown() }
 
-	@Suppress("UNCHECKED_CAST") // as in [get]
-	private fun <T> describe(key: Extension<T>, value: Any?): String? = key.show?.invoke(value as T)
-
-	override fun toString() = values.toString()
+	override fun toString() = values.values.toString()
 }

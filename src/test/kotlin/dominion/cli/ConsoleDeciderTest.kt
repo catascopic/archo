@@ -251,9 +251,9 @@ class ConsoleDeciderTest {
 
 	@Test
 	fun `cards' data in extensions shows in the Supply listing and the status`() = runBlocking {
-		game.supply.pileNamed(Smithy.name)!!.extensions[Embargo.tokens] = 2
-		alice.extensions[PirateShip.tokens] = 1
-		game.players[1].extensions[PirateShip.tokens] // asked for, but 0: nothing shown
+		game.supply.pileNamed(Smithy.name)!!.extensions.getOrPut(Embargo::Tokens).count = 2
+		alice.extensions.getOrPut(PirateShip::Mat).tokens = 1
+		game.players[1].extensions.getOrPut(PirateShip::Mat).tokens // asked for, but 0: nothing shown
 		val console = console("supply", "status", "y")
 		console.chooseOption(game, alice, OptionChoice("Reveal Moat?", listOf(Option("Yes", true), Option("No", false)))).chosen()
 		assertContains(output, "(2 Embargo tokens)")

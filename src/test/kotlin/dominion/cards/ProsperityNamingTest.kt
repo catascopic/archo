@@ -57,12 +57,12 @@ class ProsperityNamingTest : CardTest(
 		bob.script.name(Laboratory)
 		alice.script.pick(Market)
 		play(WarChest)
-		assertEquals(listOf<CardDef>(Laboratory), turn.extensions[WarChest.namedThisTurn])
+		assertEquals(listOf<CardDef>(Laboratory), turn.extensions.getOrPut(WarChest::BlockedCards).named)
 
 		bob.script.name(Market)
 		alice.script.pick(Laboratory) // named for the first War Chest, so still not offered
 		assertFailsWith<AssertionError> { play(WarChest) }
-		assertEquals(listOf<CardDef>(Laboratory, Market), turn.extensions[WarChest.namedThisTurn])
+		assertEquals(listOf<CardDef>(Laboratory, Market), turn.extensions.getOrPut(WarChest::BlockedCards).named)
 	}
 
 	@Test
@@ -74,7 +74,7 @@ class ProsperityNamingTest : CardTest(
 
 		turn.cleanUp()
 		val next = game.beginTurn(alice)
-		assertTrue(next.extensions[WarChest.namedThisTurn].isEmpty())
+		assertTrue(next.extensions.getOrPut(WarChest::BlockedCards).named.isEmpty())
 	}
 
 	@Test
