@@ -1,4 +1,4 @@
-
+coffers with no argument: coffers 1
 
 
 Militia: does it ask people to discard in turn order?

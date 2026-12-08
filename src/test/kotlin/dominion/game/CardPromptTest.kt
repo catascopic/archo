@@ -59,17 +59,17 @@ class CardPromptTest {
 	}
 
 	@Test
-	fun `Moneylender adds what it gives`() {
-		assertEquals(listOf("You may trash a Copper from your hand for +\$3"), play(Moneylender, Copper))
+	fun `Moneylender asks only for the Copper, not what it gives`() {
+		assertEquals(listOf("You may trash a Copper from your hand"), play(Moneylender, Copper))
 	}
 
 	@Test
-	fun `King's Court says three times`() {
-		assertEquals("You may play an Action card from your hand three times", play(KingsCourt, Smithy).first())
+	fun `King's Court asks for the Action card, as the player knows it's three times`() {
+		assertEquals("You may play an Action card from your hand", play(KingsCourt, Smithy).first())
 	}
 
 	@Test
-	fun `Lurker says where the Action card is`() {
+	fun `Lurker says where the Action card is, the Supply's top cards naming themselves`() {
 		val prompts = play(Lurker)
 		assertTrue(prompts.single() in listOf("Trash an Action card from the Supply", "Gain an Action card from the trash"), "$prompts")
 	}
@@ -80,13 +80,13 @@ class CardPromptTest {
 	}
 
 	@Test
-	fun `Baron's discard says what it's for`() {
-		assertEquals(listOf("You may discard an Estate from your hand for +\$4 (if you don't, you gain one)"), play(Baron, Estate))
+	fun `Baron's discard is just the question`() {
+		assertEquals(listOf("You may discard an Estate from your hand"), play(Baron, Estate))
 	}
 
 	@Test
-	fun `Cellar's discard joins what follows with a comma`() {
-		assertEquals(listOf("Discard any number of cards from your hand, then draw that many"), play(Cellar, Estate))
+	fun `Cellar's discard is just the question`() {
+		assertEquals(listOf("Discard any number of cards from your hand"), play(Cellar, Estate))
 	}
 
 	@Test

@@ -107,9 +107,7 @@ object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
 	override suspend fun Play.effect() {
 		val limit = costOf(BandOfMisfits)
 		val allowed = (ActionCard costing lessThan(limit)).where("that isn't a Command or Duration") { !it.isCommand && !it.isDuration }
-		val choice = chooseCard(
-			allowed, game.supply.topCards, Purpose.PLAY, optional = false,
-			source = "from the Supply", suffix = "(it stays there)") ?: return
+		val choice = chooseCard(allowed, game.supply.topCards, Purpose.PLAY, optional = false) ?: return
 		playLeavingIt(choice)
 	}
 }

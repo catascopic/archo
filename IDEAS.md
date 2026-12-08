@@ -57,13 +57,15 @@ choice allows as data, a head noun and qualifiers (`TreasureCard except Copper`,
 upTo(4)`, `named(Copper)`, `.where("words") { test }` for the rest), and both tests a card and
 describes it. `choicePrompt` words a whole prompt from the `Purpose` (the verb, and "onto your
 deck"), the numbers ("up to 4", "any number of", "You may"), the spec, the zone ("from your
-hand"), and a card's own `suffix` ("twice", "for +$3"). `PlayerScope.chooseCard(s)`, `gainCard`,
+hand"), and a card's own `suffix` ("for +1 Action", Hamlet). `PlayerScope.chooseCard(s)`, `gainCard`,
 `trashFromHand` and `putOnDeckFromHand` take a spec. `GainLimit` holds a spec for what it gains
 (`gains`, or `gainsFor` when that depends on the card given up, as Locusts' will), so the gain's
 prompt and filter come from one value too, and a bot can see what it allows.
-Every set is converted where it fits. A choice can also name where the cards are when the zone
-doesn't say (`source = "from the Supply"`, Lurker) and use another verb than its purpose's
-(`verb = "Reveal"`, Mint, whose purpose is the gain). Cards being revealed or looked at are named
+Every set is converted where it fits. Where the cards are comes from what they're chosen from:
+a zone (the hand, the discard pile, the trash), or the Supply's top cards (`SupplyTopCards`, a
+list that knows it's the Supply), so Lurker's "from the Supply" isn't written by the card. A
+choice can also name where the cards are when nothing else says it (`source`), and use another
+verb than its purpose's (`verb = "Reveal"`, Mint, whose purpose is the gain). Cards being revealed or looked at are named
 by their zone: "a Treasure other than Copper you revealed" (Bandit), "a card you're looking at"
 (Lookout, Sentry). Prompts that aren't a filtered pick keep their own words where the card has
 something to say: ones naming a player (Thief, Pirate, Swindler), what a looked-at card is
@@ -71,6 +73,11 @@ something to say: ones naming a player (Thief, Pirate, Swindler), what a looked-
 returned" is a rule rather than words. Otherwise the prompt is generated, and a card gives its own
 words only to say something the generated one can't. The log printed just above each question
 says which card is asking, so a prompt needn't repeat the card's text: the player knows the card.
+So no "for +$3" (Moneylender), "twice" (Throne Room) or "to gain a copy of it" (Mint). A card
+keeps its own words where the question needs them: two questions in a row that would read the
+same (Hamlet's "for +1 Action" and "for +1 Buy"), who it's about (Masquerade's "to Bob"), a
+question about another player's card (Vault's "to draw a card", Young Witch's Bane, Mountebank),
+and where a card goes when that's the point (Island's mat).
  - `choose(options)` asks "Choose one" (a card's modes, in its `Choice` enum, whose labels are the
    card's words, kept out of the effect); `chooseSeveral(options, 2)` asks "Choose two".
  - `mayDo(purpose, card)` asks "Trash Mining Village?", "Play Village?", "Put Treasury onto your

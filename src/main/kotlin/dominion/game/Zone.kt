@@ -178,7 +178,7 @@ class SupplyPile internal constructor(name: String) : Zone(name, null) {
 	val extensions = Extensions()
 
 	/** "Trashes a Duchy from the Supply": text names the Supply, not the pile. */
-	override fun describe(whose: String) = "the Supply"
+	override fun describe(whose: String) = THE_SUPPLY
 }
 
 /**
@@ -196,3 +196,6 @@ fun Zone.describe(game: Game, viewer: PlayerId?): String {
 	val owner = owner ?: return describe("")
 	return describe(if (owner == viewer) "your" else "${game.player(owner).name}'s")
 }
+
+/** How text names the Supply: [SupplyPile.describe], [SupplyTopCards.describe]. */
+internal const val THE_SUPPLY = "the Supply"

@@ -157,7 +157,7 @@ object Haven : CardDef("Haven", 2, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
-		val card = chooseCard(AnyCard, hand, Purpose.SET_ASIDE, optional = false, suffix = "face down; it comes back next turn")
+		val card = chooseCard(AnyCard, hand, Purpose.SET_ASIDE, optional = false)
 			?: return
 		val setAside = setAsideFaceDown(card, "set aside with Haven")
 		atStartOfNextTurn { putIntoHand(setAside) }

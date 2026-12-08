@@ -30,7 +30,7 @@ import dominion.game.upTo
 object Baron : CardDef("Baron", 4), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
-		val estate = discard(named(Estate), from = hand, optional = true, suffix = "for +$4 (if you don't, you gain one)")
+		val estate = discard(named(Estate), from = hand, optional = true)
 		if (estate != null) plusCoins(4) else gain(Estate)
 	}
 }
@@ -122,9 +122,11 @@ object Ironworks : CardDef("Ironworks", 4), Action {
 object Lurker : CardDef("Lurker", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
-		when (val choice = choose(Choice.entries)) {
-			Choice.TRASH -> trash(ActionCard, from = game.supply.topCards, source = "from the Supply")
-			Choice.GAIN -> chooseCard(ActionCard, game.trash, Purpose.GAIN, optional = false)?.let { gain(it) }
+		when (choose(Choice.entries)) {
+			Choice.TRASH -> trash(ActionCard, game.supply.topCards)
+			Choice.GAIN -> chooseCard(
+				ActionCard, game.trash, Purpose.GAIN,
+				optional = false)?.let { gain(it) }
 		}
 	}
 
@@ -158,7 +160,7 @@ object Mill : CardDef("Mill", 4), Action, Victory {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
-		val discarded = discardFromHand(2, optional = true, suffix = "for +\$2")
+		val discarded = discardFromHand(2, optional = true)
 		if (discarded.size == 2) plusCoins(2) // with only 1 card in hand, you can discard it but get nothing
 	}
 
@@ -404,7 +406,7 @@ object Scout : CardDef("Scout", 4), Action {
 
 object SecretChamber : CardDef("Secret Chamber", 2), Action, AttackReaction {
 	override suspend fun Play.effect() {
-		val discarded = discardFromHand(0, ANY_NUMBER, suffix = "for +\$1 each")
+		val discarded = discardFromHand(0, ANY_NUMBER)
 		plusCoins(discarded.size)
 	}
 

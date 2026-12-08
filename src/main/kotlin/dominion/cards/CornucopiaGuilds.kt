@@ -167,9 +167,7 @@ object Farmhands : CardDef("Farmhands", 4), Action, WhenGainThis {
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-		val chosen = chooseCard(
-			ActionCard or TreasureCard, hand, Purpose.SET_ASIDE, optional = true,
-			suffix = "to play at the start of your next turn") ?: return
+		val chosen = chooseCard(ActionCard or TreasureCard, hand, Purpose.SET_ASIDE, optional = true) ?: return
 		playAtStartOfNextTurn(chosen)
 	}
 }
@@ -198,7 +196,7 @@ object Plaza : CardDef("Plaza", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
-		if (discard(TreasureCard, from = hand, optional = true, suffix = "for +1 Coffers") != null) plusCoffers(1)
+		if (discard(TreasureCard, from = hand, optional = true) != null) plusCoffers(1)
 	}
 }
 
@@ -408,10 +406,7 @@ object Joust : CardDef("Joust", 5), Action {
 		plusCards(1)
 		plusActions(1)
 		plusCoins(1)
-		val province = chooseCard(
-			named(Province), hand, Purpose.SET_ASIDE, optional = true, 
-			suffix = "to gain any Reward to your hand"
-		)?: return
+		val province = chooseCard(named(Province), hand, Purpose.SET_ASIDE, optional = true) ?: return
 		val provinceAside = setAsideFaceUp(province, "set aside with Joust")
 		atStartOfCleanUp { discard(provinceAside) }
 		val rewards = checkNotNull(game.pile(Rewards)) { "A game with Joust has no Rewards" }
@@ -490,9 +485,9 @@ object Coronet : CardDef("Coronet", 0, CardType.REWARD), Action, Treasure {
 	override val coinValue = 0
 
 	override suspend fun Play.effect() {
-		chooseCard(nonReward(ActionCard), hand, Purpose.PLAY, optional = true, suffix = "twice")
+		chooseCard(nonReward(ActionCard), hand, Purpose.PLAY, optional = true)
 			?.let { playAsThroneRoom(it, times = 2) }
-		chooseCard(nonReward(TreasureCard), hand, Purpose.PLAY, optional = true, suffix = "twice")
+		chooseCard(nonReward(TreasureCard), hand, Purpose.PLAY, optional = true)
 			?.let { playAsThroneRoom(it, times = 2) }
 	}
 }

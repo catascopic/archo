@@ -615,6 +615,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	private fun sourceOf(from: Iterable<CardInstance>): String? = when {
 		from is Zone && (from === hand || from === discardPile || from === game.trash) -> "from ${from.phrase}"
+		from is SupplyTopCards -> "from ${from.describe()}"
 		from is Zone && from.owner == player.id && from.name == REVEALED -> "you revealed"
 		from is Zone && from.owner == player.id && from.name == LOOKING_AT -> "you're looking at"
 		else -> null

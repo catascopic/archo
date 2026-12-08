@@ -66,7 +66,7 @@ object Bureaucrat : CardDef("Bureaucrat", 4, CardType.ATTACK), Action {
 object Cellar : CardDef("Cellar", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
-		val discarded = discardFromHand(0, ANY_NUMBER, suffix = ", then draw that many")
+		val discarded = discardFromHand(0, ANY_NUMBER)
 		plusCards(discarded.size)
 	}
 }
@@ -181,7 +181,7 @@ object Moat : CardDef("Moat", 2), Action, AttackReaction {
 
 object Moneylender : CardDef("Moneylender", 4), Action {
 	override suspend fun Play.effect() {
-		trashFromHand(named(Copper), optional = true, suffix = "for +$3") ?: return
+		trashFromHand(named(Copper), optional = true) ?: return
 		plusCoins(3)
 	}
 }
@@ -222,7 +222,7 @@ object Smithy : CardDef("Smithy", 4), Action {
 
 object ThroneRoom : CardDef("Throne Room", 4), Action {
 	override suspend fun Play.effect() {
-		val action = chooseCard(ActionCard, hand, Purpose.PLAY, optional = true, suffix = "twice") ?: return
+		val action = chooseCard(ActionCard, hand, Purpose.PLAY, optional = true) ?: return
 		playAsThroneRoom(action, times = 2)
 	}
 }

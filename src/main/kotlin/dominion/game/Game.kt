@@ -62,13 +62,27 @@ class PlayerState internal constructor(
 	override fun toString() = name
 }
 
+/**
+ * The card on top of each Supply pile ([Supply.topCards]): a list of cards that knows what it is,
+ * as a zone does, so a prompt choosing from it says "from the Supply" by itself (Lurker).
+ *
+ * `: List<CardInstance> by cards` is class delegation: every `List` function (`size`, `filter`,
+ * `map`, iterating) is passed on to [cards], so it's used like any list. What it adds is only
+ * its type, which [describe] goes with. A list made from it (`topCards.filter { … }`) is a plain
+ * list again, and doesn't name itself.
+ */
+class SupplyTopCards internal constructor(private val cards: List<CardInstance>) : List<CardInstance> by cards {
+	/** How text names where these are: "the Supply", as a Supply pile does ([SupplyPile.describe]). */
+	fun describe(): String = THE_SUPPLY
+}
+
 class Supply internal constructor(val piles: List<SupplyPile>) {
 	/**
 	 * The card on top of each pile that isn't empty, in Supply order. Only these can be bought,
 	 * gained or chosen "from the Supply": the rest of a pile is out of reach (and in a split
 	 * pile, like Knights, may be different cards).
 	 */
-	val topCards: List<CardInstance> get() = piles.mapNotNull { it.top }
+	val topCards: SupplyTopCards get() = SupplyTopCards(piles.mapNotNull { it.top })
 
 	/** The pile you could gain [def] from right now: the one with [def] on top. */
 	fun pileFor(def: CardDef): SupplyPile? = piles.firstOrNull { it.top?.def == def }

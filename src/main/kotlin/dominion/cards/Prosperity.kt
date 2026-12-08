@@ -68,7 +68,7 @@ object Mint : CardDef("Mint", 5), Action, WhenGainThis {
 
 	override suspend fun Play.effect() {
 		val treasure = chooseCard(
-			TreasureCard, hand, Purpose.GAIN, optional = true, verb = "Reveal", suffix = "to gain a copy of it") ?: return
+			TreasureCard, hand, Purpose.GAIN, optional = true, verb = "Reveal") ?: return
 		reveal(treasure)
 		gain(treasure.def)
 	}
@@ -140,7 +140,7 @@ object Tiara : CardDef("Tiara", 4), Treasure {
 		thisTurn {
 			whenGains(player, about = "may put each gained card onto the deck", movesGainedCard = true) { gained -> mayPutOnDeck(gained) }
 		}
-		val treasure = chooseCard(TreasureCard, hand, Purpose.PLAY, optional = true, suffix = "twice") ?: return
+		val treasure = chooseCard(TreasureCard, hand, Purpose.PLAY, optional = true) ?: return
 		playAsThroneRoom(treasure, times = 2)
 	}
 }
@@ -211,8 +211,7 @@ object Anvil : CardDef("Anvil", 3), Treasure {
 	override suspend fun Play.effect() {
 		produceCoins()
 		// "Discard to gain" means "if you do": only a discard that happened gains.
-		val treasure = discard(TreasureCard, from = hand, optional = true, thenGain = upToFour,
-			suffix = "to gain a card costing up to \$4") ?: return
+		val treasure = discard(TreasureCard, from = hand, optional = true, thenGain = upToFour) ?: return
 		gainCardFor(treasure, upToFour)
 	}
 }
@@ -297,7 +296,7 @@ object Rabble : CardDef("Rabble", 5, CardType.ATTACK), Action {
 object Vault : CardDef("Vault", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
-		val discarded = discardFromHand(0, ANY_NUMBER, suffix = "for +\$1 each")
+		val discarded = discardFromHand(0, ANY_NUMBER)
 		plusCoins(discarded.size)
 		for (other in others) {
 			val theirs = other.discardFromHand(2, optional = true, suffix = "to draw a card")
@@ -331,7 +330,7 @@ object Forge : CardDef("Forge", 7), Action {
 /** You may play an Action card from your hand three times. */
 object KingsCourt : CardDef("King's Court", 7), Action {
 	override suspend fun Play.effect() {
-		val action = chooseCard(ActionCard, hand, Purpose.PLAY, optional = true, suffix = "three times") ?: return
+		val action = chooseCard(ActionCard, hand, Purpose.PLAY, optional = true) ?: return
 		playAsThroneRoom(action, times = 3)
 	}
 }
