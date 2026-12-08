@@ -294,7 +294,7 @@ object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
 		thisTurn {
 			// Playing it moves it, so once something else has moved it, Sailor isn't asked.
 			whenGains(player, onlyIf = { it.card.isDuration }, movesGainedCard = true) { gained ->
-				if (yesNo("Play the ${gained.card.def} you gained?")) {
+				if (mayDo(Purpose.PLAY, gained.card, "Play the ${gained.card.def} you gained?")) {
 					endThisAbility() // first, so whatever the Duration does can't trigger it again
 					playNow(gained)
 				}
@@ -424,9 +424,7 @@ object Treasury : CardDef("Treasury", 5), Action {
 		plusActions(1)
 		plusCoins(1)
 		atEndOfBuyPhase {
-			if (canMoveThis && gainedThisTurn(Phase.BUY).none { it.isVictory } && yesNo("Put Treasury onto your deck?")) {
-				moveThis(deck)
-			}
+			if (gainedThisTurn(Phase.BUY).none { it.isVictory }) mayPutOnDeck(thisCard)
 		}
 	}
 }

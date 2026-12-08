@@ -8,9 +8,7 @@ import dominion.card.Victory
 import dominion.game.ActionCard
 import dominion.game.CardInstance
 import dominion.game.Play
-import dominion.game.Purpose
 import dominion.game.ScoringScope
-import dominion.game.named
 import dominion.game.upTo
 
 // Alchemy (2009, with the 2022 versions of Herbalist and Alchemist, and the 2023 Possession): the
@@ -55,12 +53,10 @@ object Herbalist : CardDef("Herbalist", 2), Action {
 		plusBuys(1)
 		plusCoins(1)
 		thisTurn {
-			whenDiscards(player, onlyIf = { treasure, from -> from == inPlay && treasure.card.isTreasure }, movesDiscardedCard = true) { treasure ->
-				// "You may put a Silver you discarded onto your deck"
-				if (chooseCard(named(treasure.card.def), listOf(treasure.card), Purpose.TOP_DECK, optional = true, source = "you discarded") != null) {
-					endThisAbility()
-					putOnDeck(treasure)
-				}
+			whenDiscards(player, onlyIf = {
+				treasure, from -> from == inPlay && treasure.card.isTreasure
+			}, movesDiscardedCard = true) { treasure ->
+				if (mayPutOnDeck(treasure)) endThisAbility()
 			}
 		}
 	}
@@ -98,7 +94,7 @@ object Alchemist : CardDef("Alchemist", 3, potion = true), Action {
 		plusCards(2)
 		plusActions(1)
 		atStartOfCleanUp {
-			if (canMoveThis && Potion in inPlay && yesNo("Put Alchemist onto your deck?", card)) moveThis(deck)
+			if (Potion in inPlay) mayPutOnDeck(thisCard)
 		}
 	}
 }

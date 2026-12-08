@@ -83,6 +83,13 @@ rather than words.
  - `putIntoHand`, `putAllIntoHand` (like `discardAll`, minus the shared window), `putBackInAnyOrder` (revealed or looked-at cards), `putOnDeckFromHand(n)`
    (Ghost Ship, Secret Chamber), and a `suffix` for `discardFromHand` ("for +$1 each") replace
    `game.move(…, hand)` and hand-written prompts.
+ - A yes/no question about a card says what yes does to it: `mayDo(Purpose.TRASH, card, "…")`
+   (Mining Village), `mayDo(Purpose.PLAY, …)` (Sailor, Vassal), and `mayPutOnDeck(tracked)`
+   (Herbalist, Tiara, Treasury, Alchemist), which doesn't ask once the card has moved. It reaches
+   the decider as a `YesNoChoice` through `Decider.confirm`, whose default asks "Yes"/"No" (the
+   console, test scripts' `yes()`/`no()`); the bot overrides it to judge by purpose, instead of
+   reading the prompt. Before, Herbalist and Tiara posed theirs as a one-card `chooseCard` just to
+   carry a purpose. A plain `yesNo` is left for questions not about a card (Chancellor).
  - Where a card goes is one value, a `Destination` (game/Zone.kt), not a zone plus a placement.
    Every zone is a destination, meaning its top; a deck also has `deck.onBottom` and
    `deck.under(n)`, the only places a card can go other than a top. So `gain(card, hand)`,

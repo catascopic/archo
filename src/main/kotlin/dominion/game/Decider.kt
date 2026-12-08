@@ -103,6 +103,14 @@ data class OptionChoice(
 }
 
 /**
+ * A yes/no question about [card], where yes does [purpose] to it: "Put Treasury onto your deck?"
+ * is `TOP_DECK`, "Trash Mining Village for +$2?" is `TRASH`. The purpose says what yes means, so a
+ * bot can judge the question without reading [prompt], as it does a [CardChoice]. See
+ * [PlayerScope.mayDo].
+ */
+data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: CardInstance)
+
+/**
  * How a cost compares with a limit: "up to", "exactly", and "less" (cheaper), as the rules name
  * them. A cost has two parts, $ and Potions, and the rules compare them part by part ("Card
  * costs"): "up to $6P" is at most $6 and at most one Potion; "exactly $4P" is both equal; and
@@ -233,6 +241,21 @@ interface Decider {
 
 	/** Orders the same cards, from the one that should end up on top downwards. */
 	suspend fun orderCards(game: Game, player: PlayerState, prompt: String, cards: List<CardInstance>): Answer<List<CardInstance>>
+
+	/**
+	 * Answers a yes/no question about a card: true for yes. By default it's asked as an option
+	 * choice between "Yes" and "No", which is all a person needs (the console, a test script).
+	 * A bot overrides it to judge by [YesNoChoice.purpose].
+	 *
+	 * An interface function can have a body: a default that implementations may keep or override.
+	 */
+	suspend fun confirm(game: Game, player: PlayerState, choice: YesNoChoice): Answer<Boolean> {
+		val asOptions = OptionChoice(choice.prompt, listOf(Option("Yes", true), Option("No", false)), choice.card)
+		return when (val answer = chooseOption(game, player, asOptions)) {
+			is Answer.Chosen -> Answer.Chosen(answer.value == 0)
+			is Answer.SpendCoffers -> answer
+		}
+	}
 }
 
 /** Why a card is being named, so a bot can name a good one. */

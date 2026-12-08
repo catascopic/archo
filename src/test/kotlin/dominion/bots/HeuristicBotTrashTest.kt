@@ -1,9 +1,11 @@
 package dominion.bots
 
+import dominion.card.CardDef
 import dominion.card.Treasure
 import dominion.cards.Astrolabe
 import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.Copper
+import dominion.cards.Curse
 import dominion.cards.DistantLands
 import dominion.cards.Estate
 import dominion.cards.Gold
@@ -13,11 +15,13 @@ import dominion.game.CardChoice
 import dominion.game.Game
 import dominion.game.Purpose
 import dominion.game.Seat
+import dominion.game.YesNoChoice
 import dominion.game.chosen
 import dominion.game.put
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
@@ -29,6 +33,21 @@ class HeuristicBotTrashTest {
 	private fun trashes() = runBlocking {
 		val options = bot.hand.toList()
 		HeuristicBot().chooseCards(game, bot, CardChoice("Trash any number", Purpose.TRASH, options, 0, options.size)).chosen().map { it.def }.toSet()
+	}
+
+	/** The bot's answer to "do [purpose] to [card]?", for a [card] in its discard pile. */
+	private fun confirms(purpose: Purpose, card: CardDef) = runBlocking {
+		val instance = game.put(bot.discard, card).single()
+		HeuristicBot().confirm(game, bot, YesNoChoice("Do it?", purpose, instance)).chosen()
+	}
+
+	@Test
+	fun `a yes-no question is judged by what yes does to the card, not by its wording`() {
+		assertTrue(confirms(Purpose.TRASH, Curse), "trashing junk: yes")
+		assertFalse(confirms(Purpose.TRASH, Gold), "trashing a good card: no")
+		assertTrue(confirms(Purpose.TOP_DECK, Gold), "a Gold is worth drawing next")
+		assertFalse(confirms(Purpose.TOP_DECK, Estate), "an Estate isn't")
+		assertTrue(confirms(Purpose.PLAY, Silver))
 	}
 
 	@Test

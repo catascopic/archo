@@ -196,7 +196,7 @@ class AlchemyTest : CardTest(
 		play(Gold)
 		play(Silver)
 		play(Copper)
-		alice.script.pick(Gold) // asked as Gold is discarded; then the ability is used up
+		alice.script.yes() // asked as Gold is discarded; then the ability is used up
 		cleanUp()
 		assertTrue(Gold in alice.hand)
 		assertEquals(setOf<CardDef>(Herbalist, Silver, Copper), alice.discard.defs().toSet())
@@ -209,8 +209,8 @@ class AlchemyTest : CardTest(
 		play(Gold)
 		play(Silver)
 		play(Copper)
-		alice.script.pickNothing() // not the Gold
-		alice.script.pick(Silver) // the Silver; Copper isn't asked about
+		alice.script.no() // not the Gold
+		alice.script.yes() // the Silver; Copper isn't asked about
 		cleanUp()
 		assertTrue(Silver in alice.hand)
 		assertFalse(Gold in alice.hand)
@@ -224,8 +224,8 @@ class AlchemyTest : CardTest(
 		play(ThroneRoom)
 		play(Gold)
 		play(Silver)
-		alice.script.pick(Gold)
-		alice.script.pick(Silver)
+		alice.script.yes() // the Gold
+		alice.script.yes() // the Silver
 		cleanUp()
 		assertTrue(Gold in alice.hand && Silver in alice.hand)
 	}

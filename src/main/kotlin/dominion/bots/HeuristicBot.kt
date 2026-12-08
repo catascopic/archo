@@ -60,6 +60,7 @@ import dominion.game.Overpayment
 import dominion.game.PlayerState
 import dominion.game.Purpose
 import dominion.game.SupplyPile
+import dominion.game.YesNoChoice
 import dominion.game.GainLimit
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
@@ -82,6 +83,18 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	override suspend fun chooseOption(game: Game, player: PlayerState, choice: OptionChoice): Answer<Int> =
 		Answer.Chosen(pickOption(game, player, choice))
+
+	/**
+	 * A yes/no question about a card, judged by what yes does to it: a card goes onto the deck if
+	 * it's worth drawing next, is trashed only if it's junk, and is played or set aside always
+	 * (Sailor, Vassal, Library: an Action it can't play now).
+	 */
+	override suspend fun confirm(game: Game, player: PlayerState, choice: YesNoChoice): Answer<Boolean> =
+		Answer.Chosen(when (choice.purpose) {
+			Purpose.TOP_DECK -> worthTopDecking(game, player, choice.card)
+			Purpose.TRASH -> isJunk(game, player, choice.card.def)
+			else -> true
+		})
 
 	override suspend fun chooseOptions(game: Game, player: PlayerState, choice: OptionChoice, count: Int): Answer<List<Int>> =
 		Answer.Chosen(pickOptions(game, player, choice, count))
@@ -175,7 +188,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	private fun pickOption(game: Game, player: PlayerState, choice: OptionChoice): Int {
 		val values = choice.options.map { it.value }
 		val subject = choice.subject
-		if (values == listOf(true, false)) return if (choice.prompt.startsWith("Trash")) 1 else 0
+		if (values == listOf(true, false)) return 0 // a plain yes/no, not about a card (Chancellor): yes
 		// Pearl Diver: only a card worth drawing goes from the bottom to the top.
 		if (PearlDiver.Choice.TOP in values && subject != null) {
 			val worthDrawing = game.isType(subject, CardType.ACTION) ||

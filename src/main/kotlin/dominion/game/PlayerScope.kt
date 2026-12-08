@@ -812,6 +812,23 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** The player to this one's left, who is next in turn order (or this player, playing alone). */
 	val playerToLeft: PlayerScope get() = others.firstOrNull() ?: this
 
+	/**
+	 * "You may [purpose] [card]": a yes/no question that says what yes does, and to which card, so
+	 * a bot can judge it without reading [prompt] (Mining Village: `mayDo(TRASH, card, "Trash
+	 * Mining Village for +$2?")`). Only asks; the card code does the rest. A question that isn't
+	 * about doing something to one card (Chancellor's) is a [yesNo].
+	 */
+	suspend fun mayDo(purpose: Purpose, card: CardInstance, prompt: String): Boolean =
+		ask { it.confirm(game, player, YesNoChoice(prompt, purpose, card)) }
+
+	/**
+	 * You may put [card] onto your deck (Herbalist's Treasure, Tiara's gained card, Treasury and
+	 * Alchemist themselves). Not asked if it has moved since it was tracked, since then it can't
+	 * go. True if it went.
+	 */
+	suspend fun mayPutOnDeck(card: Tracked): Boolean =
+		game.isTrackable(card) && mayDo(Purpose.TOP_DECK, card.card, "Put ${card.card.def} onto your deck?") && putOnDeck(card)
+
 	suspend fun yesNo(prompt: String, subject: CardInstance? = null): Boolean =
 		choose(prompt, listOf(true, false), subject) { if (it) "Yes" else "No" }
 

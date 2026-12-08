@@ -107,9 +107,9 @@ class ProsperityTreasuresTest : CardTest(
 	@Test
 	fun `after Tiara, each card gained this turn may go onto the deck`() = runBlocking {
 		play(Tiara) // nothing in hand to play twice, so no question
-		alice.script.pick(Silver) // onto the deck
+		alice.script.yes() // the Silver onto the deck
 		alice.gains(Silver)
-		alice.script.pickNothing() // leave it
+		alice.script.no() // leave the Gold
 		alice.gains(Gold)
 		assertEquals(Silver, alice.deck.top?.def)
 		assertEquals(listOf<CardDef>(Gold), alice.discard.defs())
@@ -126,7 +126,7 @@ class ProsperityTreasuresTest : CardTest(
 		assertEquals(6 + 4, turn.coins)
 		assertEquals(buys + 3, turn.buys)
 		// Three abilities trigger on the gain, but once one has moved the card the others can't.
-		alice.script.pick(Silver)
+		alice.script.yes()
 		alice.gains(Silver)
 		assertEquals(Silver, alice.deck.top?.def)
 	}

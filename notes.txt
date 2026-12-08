@@ -2,7 +2,6 @@ PileOutsideSupply -> NonSupplyPile
 
 
 
-
 Butcher: I don't understand:
 val spent = spendAnyCoffers("Spend Coffers: gain a card costing up to \$1 more than ${trashed.def} per Coffers", subject = trashed) {
 	Spend(it, "Spend $it (gain a card costing up to ${costText(costOf(trashed.def) + it, potionsIn(trashed.def))})")
@@ -21,33 +20,12 @@ Maybe have a helper method coinf(value) that we use in the string prompts?
 Unfortunately there's no great Potion emoji. There's 🧪, but that looks too sciencey. Other candidates: ⚗️🔮🔵
 
 
-On the changeCosts syntax: we currently do this:
-`thisTurn { changeCosts { _, cost -> cost - 2 } }`
-Could we instead do this:
-`thisTurn { changeCosts(-2) }`
-Or even this?
-`thisTurn { reduceCosts(2) }`
-No card increases the cost of cards, and the game's creator said there are rules problems with this so he probably wouldn't do it. So it's cleaner to not need the negative sign.
-For Quarry, could we do:
-`thisTurn { reduceCosts(2) { it.isAction) } }`
+
 
 
 Regarding `putOnDeckInOrder("Put them onto your deck in any order", chosen)`
 The prompt seems unnecessary here.
 
-
-Herbalist is pretty confusing. Can we get it to look more like:
-thisTurn {
-	whenDiscards(player, onlyIf = { tracked -> tracked.origin == inPlay && tracked.card.isTreasure }) { tracked ->
-		if (game.canMove(tracked) && yesNo("Put the discarded ${tracked.card.def} onto your deck?")) {
-			endThisAbility()
-			putOnDeck(tracked)
-		}
-	}
-}
-Does it make sense to make an `origin` field in Tracked?
-Also I don't totally understand what `movesDiscardedCard = true` means. I tried to replicate that with the game.canMove checked, which I think is simpler.
-Here's another idea. Instead of endThisAbility, can abilities just return true if they should remove themselves? Or if not a boolean, some kind of enum value, like END_EFFECT.
 
 
 Can we display all registered game effects under status? Like if I play Herbalist and use the status command, I'd like to see something like

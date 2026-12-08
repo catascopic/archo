@@ -172,7 +172,7 @@ object MiningVillage : CardDef("Mining Village", 4), Action {
 		plusCards(1)
 		plusActions(2)
 		// Only ask if trashing could work: under Throne Room, the second play can't trash it again.
-		if (canMoveThis && yesNo("Trash Mining Village for +\$2?") && trashThis()) plusCoins(2)
+		if (canMoveThis && mayDo(Purpose.TRASH, card, "Trash Mining Village for +\$2?") && trashThis()) plusCoins(2)
 	}
 }
 

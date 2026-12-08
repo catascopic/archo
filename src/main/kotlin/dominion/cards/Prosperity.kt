@@ -144,13 +144,7 @@ object Tiara : CardDef("Tiara", 4), Treasure {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		thisTurn {
-			whenGains(player, movesGainedCard = true) { gained ->
-				val onDeck = chooseCard(
-					"You may put the ${gained.card.def} you gained onto your deck",
-					listOf(gained.card), Purpose.TOP_DECK, optional = true,
-				)
-				if (onDeck != null) putOnDeck(gained)
-			}
+			whenGains(player, movesGainedCard = true) { gained -> mayPutOnDeck(gained) }
 		}
 		val treasure = chooseCard(TreasureCard, hand, Purpose.PLAY, optional = true, suffix = "twice") ?: return
 		playAsThroneRoom(treasure, times = 2)

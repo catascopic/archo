@@ -332,9 +332,9 @@ class CornucopiaGuildsTest : CardTest(players = 3, kingdom = listOf(Farmhands, A
 		game.put(alice.hand, HornOfPlenty)
 		alice.script.pick(HornOfPlenty) // Tiara plays it twice
 		alice.script.pick(Estate) // up to $2: Tiara and Horn of Plenty
-		alice.script.pickNothing() // Tiara: don't put the Estate onto the deck
+		alice.script.no() // Tiara: don't put the Estate onto the deck
 		alice.script.pick(Copper) // up to $1: Tiara alone
-		alice.script.pickNothing()
+		alice.script.no() // nor the Copper
 		play(Tiara)
 		assertEquals(listOf<CardDef>(HornOfPlenty), game.trash.defs())
 		assertEquals(setOf<CardDef>(Estate, Copper), alice.discard.defs().toSet())

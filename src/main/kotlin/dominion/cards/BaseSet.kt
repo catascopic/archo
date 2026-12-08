@@ -117,7 +117,7 @@ object Library : CardDef("Library", 5), Action {
 		val setAside = newSetAsideZone()
 		while (hand.size < 7) {
 			val drawn = draw().singleOrNull() ?: break // deck and discard pile are both empty
-			if (drawn.isAction && yesNo("Set aside ${drawn.def} instead of keeping it?")) {
+			if (drawn.isAction && mayDo(Purpose.SET_ASIDE, drawn, "Set aside ${drawn.def} instead of keeping it?")) {
 				game.move(drawn, setAside)
 			}
 		}
@@ -226,9 +226,7 @@ object Vassal : CardDef("Vassal", 3), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		val discarded = discardFromDeck() ?: return
-		if (discarded.isAction && yesNo(
-				"Play the ${discarded.def} you discarded?"
-		)) play(discarded)
+		if (discarded.isAction && mayDo(Purpose.PLAY, discarded, "Play the ${discarded.def} you discarded?")) play(discarded)
 	}
 }
 
