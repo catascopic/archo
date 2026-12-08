@@ -625,15 +625,16 @@ object TradeRoute : CardDef("Trade Route", 3), Action {
 			about = "the first card gained from a pile with a Trade Route token moves it to the mat",
 			name = "Trade Route token",
 		) {
-			// One for every pile setup put a token on, so they're the same ones each time, whichever
-			// tokens have moved since.
+			// One for every pile setup put a token on, whether the token has moved since or not.
 			for (pile in game.supply.piles) {
 				val token = pile.extensions.get<Token>() ?: continue
-				whenGains(player, about = "moves the ${pile.name} pile's token to the mat", from = pile, condition = { token.onPile }) {
-					token.onPile = false
-					val mat = game.extensions.getOrPut(::Mat)
-					mat.tokens += 1
-					game.record(GameEvent.TradeRouteTokenMoved(pile.name, mat.tokens))
+				concerning(pile) {
+					whenGains(player, about = "moves the ${pile.name} pile's token to the mat", from = pile, condition = { token.onPile }) {
+						token.onPile = false
+						val mat = game.extensions.getOrPut(::Mat)
+						mat.tokens += 1
+						game.record(GameEvent.TradeRouteTokenMoved(pile.name, mat.tokens))
+					}
 				}
 			}
 		},

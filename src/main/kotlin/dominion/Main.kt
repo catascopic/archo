@@ -22,10 +22,11 @@ import dominion.cli.chooseExtraPiles
 import dominion.cli.decideColonies
 import dominion.cli.parseCardNames
 import dominion.cli.parseExpansions
+import dominion.cli.resultLines
 import dominion.cli.collapseRepeats
-import dominion.cli.grouped
 import dominion.game.Decider
 import dominion.game.Game
+import dominion.game.Player
 import dominion.game.Seat
 import dominion.game.costText
 import java.io.FileDescriptor
@@ -228,9 +229,9 @@ private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot:
 		println("\n${e.message}.")
 		return
 	}
-	log.finish(game, scoreLines(game, NameColors.OFF))
+	log.finish(game, resultLines(game, NameColors.OFF, you))
 	console.catchUp(game, you)
-	printScores(game, colors)
+	printScores(game, colors, you)
 }
 
 /** Plays one game between two bots and prints what happened. */
@@ -241,26 +242,15 @@ private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: Bo
 	println(symbols.render(setup.describe(colors)))
 	val game = setup.game(listOf(Seat("Alice", LoggingDecider(alice.make(), log)), Seat("Bob", LoggingDecider(bob.make(), log))), random)
 	game.playToEnd()
-	log.finish(game, scoreLines(game, NameColors.OFF))
+	log.finish(game, resultLines(game))
 	val formatter = EventFormatter(game)
 	collapseRepeats(game.events.mapNotNull(formatter::describe)).forEach { println(symbols.render(it)) }
 	printScores(game, colors)
 }
 
-/** The result of a finished game: the turns it took, then each player's score and cards, the names in [colors]. */
-private fun scoreLines(game: Game, colors: NameColors): List<String> = buildList {
-	add("Game over after ${game.turnNumber} turns.")
-	for (player in game.players) {
-		val cards = game.cardsOf(player)
-		val tokens = if (player.vpTokens > 0) " (${player.vpTokens} from VP tokens)" else ""
-		add("  ${player.name}: ${game.score(player)} VP$tokens")
-		add("    ${cards.size} cards: ${grouped(game, cards, colors)}")
-	}
-}
-
-private fun printScores(game: Game, colors: NameColors) {
+private fun printScores(game: Game, colors: NameColors, viewer: Player? = null) {
 	println()
-	scoreLines(game, colors).forEach(::println)
+	resultLines(game, colors, viewer).forEach(::println)
 	waitForEnter()
 }
 

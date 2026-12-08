@@ -505,8 +505,10 @@ object Embargo : CardDef("Embargo", 2), Action {
 		// Each token is its own when-buy ability, for whoever buys from its pile.
 		GameRule.GlobalAbilities(about = "buying a card gains a Curse per Embargo token on its pile", name = "Embargo token") {
 			for (pile in game.supply.piles) {
-				repeat(pile.extensions.get<Tokens>()?.count ?: 0) {
-					whenBuys(player, about = "gains a Curse", condition = { purchase -> purchase.pile == pile }) { gain(Curse) }
+				concerning(pile) {
+					repeat(pile.extensions.get<Tokens>()?.count ?: 0) {
+						whenBuys(player, about = "gains a Curse", condition = { purchase -> purchase.pile == pile }) { gain(Curse) }
+					}
 				}
 			}
 		},

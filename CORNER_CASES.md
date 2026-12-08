@@ -97,7 +97,10 @@ Each has a test; the test name is given where it isn't obvious.
   the buy gains nothing. Gaining from an Embargoed pile without buying gives no Curse.
   *Embargo.* Each token is its own when-buy ability (since 2017): several resolve without
   asking, and with another when-buy ability (Talisman) the buyer picks the order.
-  *Embargo; Gain on when-buy.* (`ProsperityBuyingTest`)
+  *Embargo; Gain on when-buy.* (`ProsperityBuyingTest`) A token added to another pile while
+  the buy's abilities resolve doesn't make the bought pile's token trigger again: each token's
+  ability is known by its pile, not by its place among all the tokens.
+  (`SeasideFirstEditionTest`)
 - **Talisman** goes by what the bought card cost when bought (Bridge can bring a $5 card down to
   it), copies only non-Victory cards, and only on buying; its copy is gained first, so it can
   take the pile's last card and leave the buy nothing. Each Talisman in play gains one; order
@@ -622,8 +625,10 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   changes only its owner's Clean-up.
 
 ### Extra turns
-- **The tie-breaker doesn't count extra turns.** `TurnStarted.extra` records them; there's no
-  tie-breaker yet.
+- **The tie-breaker doesn't count extra turns.** `TurnStarted.extra` records them; the console's
+  end-of-game text (`winnersOf` in `GameResult.kt`) uses them: equal scores go to whoever took
+  fewer turns, and players still tied share the win. (`GameResultTest` covers a plain win; the
+  tie-breaker itself is untested.)
 - **Several players' after-turn abilities** (Possession) resolve starting with the player who
   last had a turn, which may not be the one whose regular turn it was.
 - **Possession and Outpost in one turn**: Outpost's extra turn comes first, then the Possession.

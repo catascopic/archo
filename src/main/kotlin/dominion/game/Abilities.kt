@@ -387,12 +387,14 @@ class Ability internal constructor(
 	val name: String = source?.card?.def?.name ?: error("An ability that isn't a card's needs a name"),
 	/**
 	 * For one worked out afresh each time it's looked for ([Game.abilitiesInEffect]), what makes it
-	 * the same ability each time, so the trigger window counts it once per occurrence: where it
-	 * comes from, whose it is, and which of that source's abilities it is. Null for one kept in
-	 * [Abilities], which is the same object all along.
+	 * the same ability each time, so the trigger window counts it once per occurrence. Null for
+	 * one kept in [Abilities], which is the same object all along.
 	 */
-	private val sameAs: Any? = null,
+	private val sameAs: SameAbility? = null,
 ) {
+	/** Whether it's kept in [Abilities] (a play set it up), rather than worked out afresh each time. */
+	internal val isKept: Boolean get() = sameAs == null
+
 	/**
 	 * [source], for what only a card's ability does: be played as its card ([resolveAsPlay]), or
 	 * play it (Farmhands). `checkNotNull` gives its argument back, typed as not null, or fails
@@ -602,8 +604,9 @@ internal fun Game.abilitiesInEffect(): List<Ability> {
 
 /**
  * The abilities [say] says for [owner], worked out now ([Game.abilitiesInEffect]). [from] is what
- * they come from (the card in play, or the rule): with each one's place among them, it makes the
- * same ability each time they're worked out, for as long as [say] says the same ones.
+ * they come from (the card in play, or the rule): with each one's subject and place among that
+ * subject's ([SameAbility]), it makes the same ability each time they're worked out, for as long
+ * as [say] says the same ones for each subject, in the same order. None may happen just once.
  */
 private fun Game.abilitiesSaid(
 	owner: Player,
@@ -614,12 +617,29 @@ private fun Game.abilitiesSaid(
 	say: OngoingScope.() -> Unit,
 ): List<Ability> {
 	val found = mutableListOf<Ability>()
+	val saidFor = mutableMapOf<Any?, Int>() // how many have been said for each subject so far
 	val now = currentTurnNumber ?: 0
-	OngoingScope(this, owner, lifetime) { does, about ->
-		found += Ability(owner, source, lifetime, does, now, about, name, sameAs = Triple(from, owner, found.size))
+	OngoingScope(this, owner, lifetime) { does, about, subject ->
+		// "Once" works by taking the ability out of [Abilities] as it resolves, and this one was
+		// never put in, so it would happen every time instead.
+		check((does as? Triggered)?.once != true) { "$name: an ability worked out afresh each time can't happen just once" }
+		val index = saidFor.getOrDefault(subject, 0)
+		saidFor[subject] = index + 1
+		found += Ability(owner, source, lifetime, does, now, about, name, sameAs = SameAbility(from, owner, subject, index))
 	}.say()
 	return found
 }
+
+/**
+ * What makes an ability worked out afresh the same one each time: what it comes from (the card
+ * in play, or the rule), whose it is, the subject it was said for ([OngoingScope.concerning]),
+ * and its place among those said for that subject.
+ *
+ * A `data class` gets `equals` and `hashCode` written from the properties in its constructor, so
+ * two made separately with the same values are equal, which is what the trigger window's lookups
+ * need. (`Triple` is one too, but its parts have no names.)
+ */
+internal data class SameAbility(val from: Any, val owner: Player, val subject: Any?, val index: Int)
 
 /**
  * The [T] modifiers in effect right now, oldest first; only [owner]'s, if given.

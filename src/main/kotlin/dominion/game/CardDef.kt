@@ -105,7 +105,8 @@ abstract class CardDef(
 	 * resolves after the card leaves (the Mint gained trashes Royal Seal first).
 	 *
 	 * Say here only which abilities there are. What sets each one off goes in its condition,
-	 * which is checked as it's asked: worked out here, it would be stale by then.
+	 * which is checked as it's asked: worked out here, it would be stale by then. None can happen
+	 * just once, or end itself (`endThisAbility`): nothing keeps them, so there's nothing to end.
 	 */
 	open fun OngoingScope.whileInPlay() {}
 
@@ -137,11 +138,12 @@ sealed interface GameRule {
 	 * (Footpad's draw, Embargo's tokens). [setUp] says them as a play says abilities that last
 	 * (`whenGains`, `whenBuys`), with `player` as each player in turn. Like a card's abilities
 	 * while in play ([CardDef.whileInPlay]), they're worked out afresh whenever the game looks, so
-	 * they can follow the game as it is: one per Embargo token. Each time, [setUp] must say the
-	 * same ones in the same order, as long as the things they're about are still there: that's how
-	 * the game knows one from the next (Trade Route's say one per pile that started with a token,
-	 * whether it's still there or not). Read the game without changing it here
-	 * (`extensions.get<T>()`, not `getOrPut`): the game looks often, on every cost.
+	 * they can follow the game as it is: one per Embargo token. The game tells one from the next by
+	 * what it's said for and its place among those, so say each thing's abilities inside
+	 * `concerning(it)` (Embargo: `concerning(pile)`), always in the same order: then another
+	 * thing's coming or going changes nothing for the rest. As with [CardDef.whileInPlay], none can
+	 * happen just once. Read the game without changing it here (`extensions.get<T>()`, not
+	 * `getOrPut`): the game looks often, on every cost.
 	 *
 	 * [name] is what a player chooses them by among other abilities, by default the card's name.
 	 * [about] says what they do, for the console's status.

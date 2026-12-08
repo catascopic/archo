@@ -427,7 +427,10 @@ Still needed:
 
   **Abilities while in play, and the game's own.** What a card does while it's in play is said in
   `CardDef.whileInPlay`, with the words a play uses (`whenGains`, `whenBuys`, and any modifier):
-  Royal Seal, Talisman, Goons. What a card gives every player for the whole game is a
+  Royal Seal, Talisman, Goons. Those three are the only ones: the 2022 errata changed every other
+  "while this is in play" card (Highway, Quarry, Hoard, Haggler, Lighthouse and the rest) to set
+  its abilities up when played, and these three weren't in the new editions to be changed. Old
+  versions of the others would use it too, if they're ever wanted. What a card gives every player for the whole game is a
   `GameRule.GlobalAbilities` whose `setUp` says the same way, with `player` as each player: Footpad's
   draw, Embargo's tokens, Trade Route's tokens. Both are `Ability`s, so they work exactly like
   the registry's, but nothing sets them up or keeps them: `Game.abilitiesInEffect` works them out
@@ -439,11 +442,17 @@ Still needed:
   names none: `recordResolved`), and the rule's `name` for choosing.
 
   Being worked out afresh, they aren't the same objects from one ask to the next, but the window
-  must count each once per occurrence. So each carries `sameAs`: where it comes from (the card,
-  or the rule), whose it is, and its place in what that source said. For that to hold, a source
-  must say the same abilities in the same order each time while a window is open: Trade Route's
-  rule says one per pile that setup put a token on, each checking in its condition whether the
-  token is still there, rather than one per pile that still has it. And `whileInPlay` and a
+  must count each once per occurrence. So each carries a `SameAbility` key: where it comes from
+  (the card, or the rule), whose it is, what it was said for (`concerning(pile) { … }`), and its
+  place among the abilities said for that. Embargo and Trade Route say each pile's abilities
+  `concerning(pile)`, so a token added to one pile changes nothing for another's: keyed by place
+  among all of them, as at first, one more token on an earlier pile made a later pile's token
+  look new, and trigger again in a window already open (now a test). Within one subject, the
+  source must still say the same abilities in the same order each time: Trade Route's rule says
+  one per pile that setup put a token on, each checking in its condition whether the token is
+  still there. Since nothing keeps them, none can happen just once or end itself
+  (`endThisAbility`): "once" works by removing a kept ability, so for these it would quietly
+  happen every time. Both fail loudly instead. And `whileInPlay` and a
   rule's `setUp` should only say which abilities there are, leaving every check to the
   abilities' conditions: they run on every modifier lookup (every cost), and anything they
   check there would be stale by the time the ability is asked. They read data without adding

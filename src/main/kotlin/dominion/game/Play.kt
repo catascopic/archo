@@ -142,7 +142,7 @@ class Play internal constructor(
 
 	/** Where this play says abilities that last [lifetime]: each one said is set up ([setUpAbility]). */
 	private fun abilitiesLasting(lifetime: Lifetime) =
-		OngoingScope(game, player, lifetime) { does, about -> setUpAbility(lifetime, does, about) }
+		OngoingScope(game, player, lifetime) { does, about, _ -> setUpAbility(lifetime, does, about) }
 
 	/**
 	 * Sets up an ability of this card that lasts [lifetime] and [does] something. A Duration's
@@ -241,10 +241,31 @@ class OngoingScope internal constructor(
 	override val game: Game,
 	val player: Player,
 	val lifetime: Lifetime,
-	/** Takes each ability said here: a play sets it up, and the game collects a card's or a rule's. */
-	private val add: (does: Behavior, about: String?) -> Unit,
+	/** What the abilities said here are about, if a block says so ([concerning]). */
+	private val subject: Any? = null,
+	/**
+	 * Takes each ability said here, with the [subject] it's said for: a play sets it up, and the
+	 * game collects a card's or a rule's. Last, so it can be written as a lambda after the call.
+	 */
+	private val add: (does: Behavior, about: String?, subject: Any?) -> Unit,
 ) : CardQueries {
-	private fun setUp(does: Behavior, about: String? = null) = add(does, about)
+	private fun setUp(does: Behavior, about: String? = null) = add(does, about, subject)
+
+	/**
+	 * Says the abilities in [block] for [subject]: Embargo's tokens on one pile, `concerning(pile)`.
+	 * It matters only where the game works abilities out afresh each time it looks (a rule's, or
+	 * a card's while in play): there an ability is told apart from the others by its subject and
+	 * its place among that subject's, so the ones for another subject can come and go without
+	 * changing it. Without this, its place among all of them would have to stay the same, and
+	 * one more Embargo token on an earlier pile would make each later token look new.
+	 *
+	 * A play's abilities are kept, and so don't need it. Blocks inside blocks combine subjects.
+	 */
+	fun concerning(subject: Any, block: OngoingScope.() -> Unit) {
+		// `to` makes a Pair, so nested subjects stay distinct from either one alone.
+		val combined = if (this.subject == null) subject else this.subject to subject
+		OngoingScope(game, player, lifetime, combined, add).block()
+	}
 
 	// The abilities below whose behavior is a lambda take [about]: what they do, in a few words,
 	// for the console's status ("+1 VP per Action card gained"). It's a plain String, so keeping
@@ -399,9 +420,11 @@ class TriggerScope internal constructor(game: Game, player: Player, private val 
 	PlayerScope(game, player) {
 	/**
 	 * This ability won't trigger again. Others from the same card (a Throne Room's replay) carry on.
-	 * Only for one a play set up: a card's ability while in play, or a rule's, isn't kept to end.
+	 * Only for one a play set up: a card's ability while in play, or a rule's, isn't kept, so
+	 * there's nothing to end, and asking fails rather than doing nothing.
 	 */
 	fun endThisAbility() {
+		check(ability.isKept) { "${ability.name}'s ability is worked out afresh each time, so it can't be ended" }
 		game.abilities.remove(ability)
 	}
 }

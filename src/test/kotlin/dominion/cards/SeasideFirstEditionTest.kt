@@ -2,13 +2,16 @@ package dominion.cards
 
 import dominion.bots.HeuristicBot
 import dominion.cli.EventFormatter
+import dominion.game.Action
 import dominion.game.CardChoice
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.OngoingScope
 import dominion.game.Option
+import dominion.game.Play
 import dominion.game.OptionChoice
 import dominion.game.Purpose
 import dominion.game.Seat
@@ -109,6 +112,22 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		turn.buyPhase()
 		assertEquals(listOf<CardDef>(Curse), alice.discard.defs())
 		assertTrue(pile(Curse).isEmpty())
+	}
+
+	@Test
+	fun `a token added to another pile while a buy resolves doesn't make the bought pile's token trigger again`() = runBlocking {
+		// Each token's ability is told apart by its pile, not by where it comes in the list of all
+		// tokens, which a token on an earlier pile would change.
+		val earlier = game.supply.piles.first()
+		assertTrue(game.supply.piles.indexOf(earlier) < game.supply.piles.indexOf(pile(Silver)))
+		pile(Silver).extensions.getOrPut(Embargo::Tokens).count = 1
+		game.put(alice.inPlay, TokenAdder)
+		play(Gold)
+		alice.script.pick(Silver)
+		alice.script.option(TokenAdder.name) // its token first, on the earlier pile
+		turn.buyPhase()
+		assertEquals(1, earlier.extensions.get<Embargo.Tokens>()?.count)
+		assertEquals(listOf<CardDef>(Curse, Silver), alice.discard.defs(), "one Curse, from Silver's one token")
 	}
 
 	// ---- Explorer ----
@@ -345,5 +364,16 @@ class SeasideFirstEditionBotTest {
 		val (estate, gold) = game.put(game.players[1].hand, Estate, Gold)
 		assertEquals(PearlDiver.Choice.BOTTOM, choices[option(choices, subject = estate)])
 		assertEquals(PearlDiver.Choice.TOP, choices[option(choices, subject = gold)])
+	}
+}
+
+/** While in play, each card its owner buys adds an Embargo token to the Supply's first pile. */
+private object TokenAdder : CardDef("Token Adder", 0), Action {
+	override suspend fun Play.effect() {}
+
+	override fun OngoingScope.whileInPlay() {
+		whenBuys(player, about = "adds an Embargo token to the first pile") {
+			game.supply.piles.first().extensions.getOrPut(Embargo::Tokens).count += 1
+		}
 	}
 }
