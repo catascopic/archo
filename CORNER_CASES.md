@@ -725,6 +725,24 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   nothing if no card in the trash costs from $3 to $6. *Graverobber.*
 - **The when-trash gains** (Catacombs: a cheaper card; Feodum: 3 Silvers; Hunting Grounds: a Duchy
   or 3 Estates; Squire: an Attack card) are the trasher's, like every when-trash ability.
+- **A card that names what it gains can take it from a pile outside the Supply** (2019 erratum):
+  Bandit Camp's and Pillage's Spoils, Urchin's Mercenary. A card gained by its cost alone can't.
+  *Rules § III, "Gaining a card".*
+- **Spoils and Madman return themselves to their pile, unless they've left play**: played twice
+  (Counterfeit on Spoils, Throne Room on Madman), the second return fails, so Spoils makes $3 both
+  times, and Madman draws only once (but gives +2 Actions both times). Counterfeit can't trash the
+  returned Spoils either. *Spoils; Madman; Counterfeit 1.*
+- **Mercenary does the rest only if it trashed 2 cards**: with one card in hand it may trash that
+  one, for nothing. *Mercenary 2.*
+- **Hermit's exchange happens at the end of the Buy phase only if nothing was gained in that Buy
+  phase**, and only if Hermit is still in play: Throne Room on it exchanges it once, and played by
+  Band of Misfits it stays in the Supply. Exchanging isn't gaining. Its trash is optional, from the
+  discard pile or the hand, and never a Treasure. *Hermit (2022).*
+- **Pillage does nothing unless it trashes itself** (2019 version): Throne Room on it works once,
+  and Band of Misfits playing it does nothing. Only players with 5 or more cards in hand reveal
+  and discard, a card the attacker chooses. *Pillage 1–2.*
+- **Urchin's trash is only for another Attack card**, not Throne Room playing the same Urchin
+  again, and only while it's in play. It happens before that Attack does anything. *Urchin 1–3.*
 
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;

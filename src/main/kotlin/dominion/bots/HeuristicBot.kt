@@ -36,13 +36,14 @@ import dominion.cards.Investment
 import dominion.cards.Jester
 import dominion.cards.JunkDealer
 import dominion.cards.Lurker
-import dominion.cards.NON_KINGDOM_CARDS
 import dominion.cards.NativeVillage
 import dominion.cards.Oracle
+import dominion.cards.PRIZES
 import dominion.cards.PearlDiver
 import dominion.cards.PirateShip
 import dominion.cards.Princess
 import dominion.cards.Province
+import dominion.cards.REWARDS
 import dominion.cards.Rats
 import dominion.cards.Renown
 import dominion.cards.Silver
@@ -154,7 +155,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				else -> listOfNotNull(options.filter { worthPlaying(game, player, it.def) }.maxByOrNull { playPriority(game, it.def) })
 			}
 			// A Reward (Joust) or Prize (Tournament), or Tournament's Duchy instead.
-			Purpose.GAIN if options.any { it.def in NON_KINGDOM_CARDS } ->
+			Purpose.GAIN if options.any { it.def in REWARDS || it.def in PRIZES } ->
 				listOfNotNull(options.maxByOrNull { prizePriority(game, it.def) })
 			// Gaining several at once (Thief): every one it wants, the best first.
 			Purpose.GAIN if choice.max > 1 ->

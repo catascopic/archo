@@ -5,6 +5,7 @@ import dominion.game.CardDef
 import dominion.cards.Alchemist
 import dominion.cards.Apothecary
 import dominion.cards.Apprentice
+import dominion.cards.BanditCamp
 import dominion.cards.Bazaar
 import dominion.cards.BorderVillage
 import dominion.cards.Caravan
@@ -30,6 +31,7 @@ import dominion.cards.Laboratory
 import dominion.cards.Lighthouse
 import dominion.cards.Lookout
 import dominion.cards.Lurker
+import dominion.cards.Madman
 import dominion.cards.Market
 import dominion.cards.MarketSquare
 import dominion.cards.Merchant
@@ -63,6 +65,7 @@ import dominion.cards.Trail
 import dominion.cards.Treasury
 import dominion.cards.University
 import dominion.cards.Upgrade
+import dominion.cards.Urchin
 import dominion.cards.Vagrant
 import dominion.cards.Village
 import dominion.cards.WanderingMinstrel
@@ -81,7 +84,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Apothecary, ScryingPool, University, Alchemist, Familiar, Apprentice,
 	Crossroads, Oasis, Scheme, Cartographer, Highway, Inn, Wheelwright, Trail,
 	Forager, Ironmonger, JunkDealer, Mystic, Rebuild, Sage, Vagrant, WanderingMinstrel, Fortress, MarketSquare, Rats,
-	Procession,
+	Procession, BanditCamp, Urchin, Madman,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
@@ -90,7 +93,7 @@ internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt, Processi
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
 internal val VILLAGES: Set<CardDef> = setOf(
 	Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
-	WorkersVillage, City, University, Crossroads, Inn, WanderingMinstrel, Fortress,
+	WorkersVillage, City, University, Crossroads, Inn, WanderingMinstrel, Fortress, BanditCamp, Madman,
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */

@@ -549,7 +549,7 @@ class Game(
 	 */
 	@BypassesTriggers
 	fun gain(player: Player, def: CardDef, to: Destination = player.discard): Card? {
-		val card = supply.pileFor(def)?.top ?: return null
+		val card = pileToGainFrom(def)?.top ?: return null
 		return gain(player, card, to)
 	}
 
@@ -573,9 +573,17 @@ class Game(
 	 */
 	fun homePileOf(def: CardDef): Zone? = supply.homePileOf(def) ?: nonSupplyHomes[def.name]
 
+	/**
+	 * The pile a card named [def] is gained from: its Supply pile, or else a pile outside the
+	 * Supply with one on top. Since a 2019 erratum, a card that names the card it gains can gain
+	 * it from outside the Supply (Bandit Camp's Spoils; Rats from Ferryman's pile): Rules § III,
+	 * "Gaining a card". Null if there's none to take.
+	 */
+	fun pileToGainFrom(def: CardDef): Zone? =
+		supply.pileFor(def) ?: nonSupplyPiles.values.firstOrNull { it.top?.def == def }
+
 	/** The [def] that could be taken from a pile right now: the top of its pile, in the Supply or not. */
-	private fun takeableCopyOf(def: CardDef): Card? =
-		supply.pileFor(def)?.top ?: nonSupplyPiles.values.firstOrNull { it.top?.def == def }?.top
+	private fun takeableCopyOf(def: CardDef): Card? = pileToGainFrom(def)?.top
 
 	/** Whether [card] could be exchanged for [other] now: see [exchange]. */
 	fun canExchange(card: Tracked, other: CardDef): Boolean =
@@ -594,6 +602,16 @@ class Game(
 		move(card, homePileOf(card.card.def)!!, reason = MoveReason.RETURN)
 		move(taken, player.discard, reason = MoveReason.EXCHANGE)
 		return true
+	}
+
+	/**
+	 * "Return this to its pile" (Spoils, Madman): puts [card] on top of the pile it belongs to,
+	 * in the Supply or not, unless it has been lost track of. False if it has no pile, or wasn't
+	 * returned.
+	 */
+	fun returnToPile(card: Tracked): Boolean {
+		val pile = homePileOf(card.card.def) ?: return false
+		return move(card, pile, reason = MoveReason.RETURN)
 	}
 
 	/** Puts [card] back on top of the Supply pile it belongs to. False if it has none, or can't be moved. */

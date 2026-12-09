@@ -1207,5 +1207,18 @@ Round 2 is done:
   if they had one would play their best card with it, losing it: a smarter choice would need to
   know the card is trashed afterwards.
 
+Round 3 is done:
+- Spoils, Madman and Mercenary each declare their pile (`Spoils.Pile`), a
+  `GameRule.PileOutsideSupply` that the cards naming them list in `inGamesUsingThis`. They're in
+  `NON_KINGDOM_CARDS`, through `DARK_AGES_NON_SUPPLY`.
+- `gain(card)` by name now gains from a pile outside the Supply when the Supply has none
+  (`Game.pileToGainFrom`), per the 2019 erratum: that's what "gain a Spoils" needs, and it lets
+  Rats gain from Ferryman's pile too.
+- `returnToPile(tracked)` puts a card back on its own pile, in the Supply or not, unless it has
+  been lost track of. Such a pile now reads "the Spoils pile" in the log.
+- Bots: Bandit Camp and Madman count as villages, Urchin as a cantrip. Urchin's trash for a
+  Mercenary is always taken. The bot's Reward and Prize choice now looks for those cards by name,
+  not for any non-Kingdom card, so a Madman in the trash (Lurker) isn't judged as a Prize.
+
 `OLD_Dominion/src/dominion/DarkAges.java` has the Java version of the set, to look at for how
 the trickier cards (Knights, Ruins, Hermit) were approached, not to copy.

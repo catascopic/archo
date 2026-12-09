@@ -1,6 +1,7 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
+import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
 import dominion.game.CardTest
 import dominion.game.Game
@@ -18,7 +19,10 @@ import kotlin.test.assertTrue
 /** The Dark Ages cards. Alice plays them on her turn; Bob is the other player. */
 class DarkAgesTest : CardTest(
 	players = 2,
-	kingdom = listOf(Village, Smithy, Mill, Militia, Swindler, Rats, Graverobber, Fortress, MarketSquare, Feodum),
+	kingdom = listOf(
+		Village, Smithy, Mill, Militia, Swindler, Rats, Graverobber, Fortress, MarketSquare, Feodum, BanditCamp, Hermit,
+		Urchin, BandOfMisfits,
+	),
 ) {
 	// ---- Altar, Armory, Junk Dealer ----
 
@@ -581,6 +585,219 @@ class DarkAgesTest : CardTest(
 		alice.script.pick(Militia)
 		play(Chapel)
 		assertEquals(listOf(Militia), alice.discard.defs())
+	}
+
+	// ---- Piles outside the Supply: Spoils, Madman, Mercenary ----
+
+	private fun pile(name: String) = game.pilesOutsideSupply.single { it.name == name }
+
+	@Test
+	fun `the piles outside the Supply come with the cards that name them`() {
+		assertEquals(15, pile("Spoils").size)
+		assertEquals(10, pile("Madman").size)
+		assertEquals(10, pile("Mercenary").size)
+		assertTrue(game.supply.piles.none { it.name in setOf("Spoils", "Madman", "Mercenary") })
+	}
+
+	@Test
+	fun `Bandit Camp gains a Spoils from its pile`() {
+		game.put(alice.deck, Copper)
+		val actions = turn.actions
+		play(BanditCamp)
+		assertEquals(listOf(Spoils), alice.discard.defs())
+		assertEquals(14, pile("Spoils").size)
+		assertEquals(actions + 2, turn.actions)
+	}
+
+	@Test
+	fun `Spoils makes $3 and returns to its pile`() {
+		play(Spoils)
+		assertEquals(3, turn.coins)
+		assertTrue(alice.inPlay.isEmpty())
+		assertEquals(16, pile("Spoils").size)
+		val log = EventFormatter(game, viewer = bob.id).let { f -> game.events.mapNotNull(f::describe) }
+		assertTrue("  Alice returns Spoils to the Spoils pile" in log, log.toString())
+	}
+
+	@Test
+	fun `Counterfeit plays Spoils twice for $3 each, but it goes back once, and isn't trashed`() {
+		game.put(alice.hand, Spoils)
+		alice.script.pick(Spoils)
+		play(Counterfeit)
+		assertEquals(1 + 3 + 3, turn.coins)
+		assertEquals(16, pile("Spoils").size)
+		assertTrue(game.trash.isEmpty())
+	}
+
+	@Test
+	fun `Madman returns to its pile and draws a card per card in hand`() {
+		game.put(alice.deck, Copper, Copper, Copper, Copper)
+		game.put(alice.hand, Estate, Estate)
+		val actions = turn.actions
+		play(Madman)
+		assertEquals(actions + 2, turn.actions)
+		assertEquals(4, alice.hand.size)
+		assertEquals(11, pile("Madman").size)
+	}
+
+	@Test
+	fun `Throne Room on Madman gives +2 Actions twice, but draws once`() {
+		game.put(alice.deck, Copper, Copper, Copper, Copper)
+		game.put(alice.hand, Madman, Estate, Estate)
+		alice.script.pick(Madman)
+		val actions = turn.actions
+		play(ThroneRoom)
+		assertEquals(actions + 4, turn.actions)
+		assertEquals(4, alice.hand.size, "the two Estates, and one card for each")
+	}
+
+	@Test
+	fun `Mercenary trashing 2 cards draws, gives $2, and attacks`() {
+		game.put(alice.deck, Silver, Silver)
+		game.put(alice.hand, Copper, Estate, Gold)
+		game.put(bob.hand, Copper, Copper, Estate, Estate, Silver)
+		alice.script.pick(Copper, Estate)
+		bob.script.pick(Estate, Estate)
+		play(Mercenary)
+		assertEquals(listOf(Copper, Estate), game.trash.defs())
+		assertEquals(listOf(Gold, Silver, Silver), alice.hand.defs())
+		assertEquals(2, turn.coins)
+		assertEquals(3, bob.hand.size)
+	}
+
+	@Test
+	fun `Mercenary trashing only 1 card, all there was, does nothing more`() {
+		game.put(alice.deck, Silver, Silver)
+		game.put(alice.hand, Estate)
+		game.put(bob.hand, Copper, Copper, Copper, Copper, Copper)
+		alice.script.pick(Estate)
+		play(Mercenary)
+		assertEquals(listOf(Estate), game.trash.defs())
+		assertEquals(0, turn.coins)
+		assertTrue(alice.hand.isEmpty())
+		assertEquals(5, bob.hand.size)
+	}
+
+	// ---- Hermit ----
+
+	@Test
+	fun `Hermit trashes a non-Treasure from the discard pile, gains, and is exchanged for a Madman after an empty Buy phase`() = runBlocking {
+		game.put(alice.discard, Estate, Silver)
+		alice.script.pick(Estate) // from the discard pile
+		alice.script.pick(Silver) // a card costing up to $3
+		play(Hermit)
+		assertEquals(listOf(Estate), game.trash.defs())
+
+		alice.script.pickNothing() // buy nothing
+		turn.buyPhase()
+		assertTrue(alice.inPlay.isEmpty())
+		assertEquals(Madman, alice.discard.top?.def)
+		assertEquals(Hermit, game.supply.pileNamed("Hermit")!!.top?.def)
+		assertEquals(9, pile("Madman").size)
+		assertTrue(turn.gainedBy(alice).none { it.def == Madman }, "an exchange isn't a gain")
+	}
+
+	@Test
+	fun `Hermit can trash from the hand, and isn't exchanged after a gain in the Buy phase`() = runBlocking {
+		game.put(alice.hand, Curse, Copper)
+		alice.script.pick(Curse)
+		alice.script.pick(Silver)
+		play(Hermit)
+		assertEquals(listOf(Curse), game.trash.defs())
+
+		alice.script.pick(Copper) // play it
+		alice.script.pick(Copper) // buy a Copper
+		turn.buyPhase()
+		assertEquals(listOf(Hermit, Copper), alice.inPlay.defs())
+		assertEquals(10, pile("Madman").size)
+	}
+
+	@Test
+	fun `Throne Room on Hermit exchanges it once`() = runBlocking {
+		alice.script.pick(Hermit)
+		alice.script.pick(Silver)
+		alice.script.pick(Silver)
+		game.put(alice.hand, Hermit)
+		play(ThroneRoom)
+		alice.script.pickNothing()
+		turn.buyPhase()
+		assertEquals(9, pile("Madman").size)
+		assertEquals(listOf(ThroneRoom), alice.inPlay.defs())
+	}
+
+	@Test
+	fun `Hermit played by Band of Misfits stays in the Supply and isn't exchanged`() = runBlocking {
+		alice.script.pick(Hermit) // from the Supply
+		alice.script.pick(Silver)
+		play(BandOfMisfits)
+		alice.script.pickNothing()
+		turn.buyPhase()
+		assertEquals(10, pile("Madman").size)
+	}
+
+	// ---- Pillage ----
+
+	@Test
+	fun `Pillage trashes itself, gains 2 Spoils, and you choose a card for each 5-card hand to discard`() {
+		game.put(bob.hand, Copper, Copper, Copper, Copper, Gold)
+		alice.script.pick(Gold)
+		play(Pillage)
+		assertEquals(listOf(Pillage), game.trash.defs())
+		assertEquals(listOf(Spoils, Spoils), alice.discard.defs())
+		assertEquals(listOf(Gold), bob.discard.defs())
+		assertTrue(game.events.filterIsInstance<GameEvent.Revealed>().single().wholeHand)
+	}
+
+	@Test
+	fun `Throne Room on Pillage works only once`() {
+		game.put(alice.hand, Pillage)
+		game.put(bob.hand, Copper, Copper, Copper, Copper, Silver, Gold)
+		alice.script.pick(Pillage)
+		alice.script.pick(Gold)
+		play(ThroneRoom)
+		assertEquals(listOf(Spoils, Spoils), alice.discard.defs())
+		assertEquals(5, bob.hand.size)
+	}
+
+	@Test
+	fun `Pillage leaves a 4-card hand alone`() {
+		game.put(bob.hand, Copper, Copper, Copper, Gold)
+		play(Pillage)
+		assertEquals(4, bob.hand.size)
+	}
+
+	// ---- Urchin ----
+
+	@Test
+	fun `Urchin makes the others discard down to 4`() {
+		game.put(alice.deck, Copper)
+		game.put(bob.hand, Copper, Copper, Copper, Copper, Estate)
+		bob.script.pick(Estate)
+		play(Urchin)
+		assertEquals(4, bob.hand.size)
+		assertEquals(listOf(Copper), alice.hand.defs())
+	}
+
+	@Test
+	fun `Urchin in play can be trashed for a Mercenary when another Attack is played, before it attacks`() {
+		game.put(alice.deck, Copper)
+		play(Urchin)
+		game.put(bob.hand, Copper, Copper, Copper, Estate)
+		alice.script.pick(Urchin) // trash it for a Mercenary
+		bob.script.pick(Estate) // Militia: down to 3
+		play(Militia)
+		assertEquals(listOf(Urchin), game.trash.defs())
+		assertEquals(listOf(Mercenary), alice.discard.defs())
+		assertEquals(9, pile("Mercenary").size)
+	}
+
+	@Test
+	fun `Throne Room playing Urchin again doesn't offer the trash`() {
+		game.put(alice.deck, Copper, Copper)
+		game.put(alice.hand, Urchin)
+		alice.script.pick(Urchin)
+		play(ThroneRoom) // no question: it's the same Urchin
+		assertTrue(game.trash.isEmpty())
 	}
 
 	// ---- Bots ----

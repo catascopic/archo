@@ -205,7 +205,10 @@ class SupplyPile internal constructor(name: String) : Zone(name, null) {
  * Ferryman's pile). Only a card that says to gain from it can, and it never counts as an empty
  * Supply pile. Everyone can see what's in it.
  */
-class NonSupplyPile internal constructor(name: String) : Zone(name, null)
+class NonSupplyPile internal constructor(name: String) : Zone(name, null) {
+	/** "the Spoils pile", as the cards say it ("return this to the Spoils pile"). */
+	override fun describe(whose: String) = "the $name pile"
+}
 
 /**
  * How [viewer] reads [this] zone's name ([Zone.describe]): "your hand" for their own, "Bob's hand"

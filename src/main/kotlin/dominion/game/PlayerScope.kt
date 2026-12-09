@@ -92,7 +92,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	// which is why the callers of these are suspend too.
 
 	/**
-	 * Gains a [card] from the Supply, then lets when-gain abilities respond (Watchtower).
+	 * Gains a [card] from the Supply, then lets when-gain abilities respond (Watchtower). A card
+	 * gained by name can come from a pile outside the Supply too (Spoils): see [Game.pileToGainFrom].
 	 *
 	 * Returns the gained card as it was the moment it was gained, or null if there was none to
 	 * gain. If a when-gain ability has moved it since, the handle has lost track of it, so an
@@ -102,7 +103,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	@OptIn(BypassesTriggers::class)
 	suspend fun gain(card: CardDef, dest: Destination = discardPile): Tracked? {
 		if (controllerGains { gain(card) }) return null
-		val from = game.supply.pileFor(card) ?: return null
+		val from = game.pileToGainFrom(card) ?: return null
 		return afterGaining(game.gain(player, card, dest), from)
 	}
 
@@ -273,6 +274,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** Returns [card] to the Supply pile it belongs to (Ambassador). False if it has none. */
 	fun returnToSupply(card: Card): Boolean = game.returnToSupply(card)
+
+	/** "Return this to its pile" (Spoils, Madman), unless it has moved since it was tracked. See [Game.returnToPile]. */
+	fun returnToPile(card: Tracked): Boolean = game.returnToPile(card)
 
 	/**
 	 * Exchanges [card] for a [other] (Trader): [card] goes back to its pile and a [other] comes

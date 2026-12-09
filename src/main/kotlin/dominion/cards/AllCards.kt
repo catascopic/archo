@@ -21,8 +21,11 @@ val ALL_KINGDOM_CARDS: List<CardDef> = buildList {
 	addAll(PREVIEW)
 }
 
-/** The cards that aren't Kingdom cards and come with one, in piles outside the Supply: Joust's Rewards, Tournament's Prizes. */
-val NON_KINGDOM_CARDS: List<CardDef> = REWARDS + PRIZES
+/**
+ * The cards that aren't Kingdom cards and come with one, in piles outside the Supply: Joust's
+ * Rewards, Tournament's Prizes, Dark Ages' Spoils, Madman and Mercenary.
+ */
+val NON_KINGDOM_CARDS: List<CardDef> = REWARDS + PRIZES + DARK_AGES_NON_SUPPLY
 
 /** The kingdom cards in print today: random kingdoms are drawn from these. */
 val CURRENT_KINGDOM_CARDS: List<CardDef> = buildList {

@@ -8,9 +8,11 @@ import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.GainLimit
+import dominion.game.GameRule
 import dominion.game.Labeled
 import dominion.game.NameFor
 import dominion.game.Occurrence
+import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
@@ -26,6 +28,7 @@ import dominion.game.WhenTrashThis
 import dominion.game.attack
 import dominion.game.between
 import dominion.game.differentlyNamedCount
+import dominion.game.notOfType
 import dominion.game.ofType
 import dominion.game.upTo
 
@@ -59,6 +62,17 @@ object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
 		val allowed = ActionCard costing lessThan(BandOfMisfits) except CardType.COMMAND except CardType.DURATION
 		val choice = chooseCard(allowed, game.supply.topCards, Purpose.PLAY, optional = false) ?: return
 		playLeavingIt(choice)
+	}
+}
+
+/** +1 Card, +2 Actions. Gain a Spoils, from the Spoils pile outside the Supply. */
+object BanditCamp : CardDef("Bandit Camp", 5), Action {
+	override val inGamesUsingThis = listOf(Spoils.Pile)
+
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(2)
+		gain(Spoils)
 	}
 }
 
@@ -221,6 +235,25 @@ object Graverobber : CardDef("Graverobber", 5), Action {
 	}
 }
 
+/**
+ * Current (2022) version. Look through your discard pile: you may trash a non-Treasure from it or
+ * from your hand. Gain a card costing up to $3. At the end of your Buy phase this turn, if you
+ * gained no cards in that Buy phase, exchange this for a Madman: it goes back to its pile, and a
+ * Madman comes to your discard pile, neither gained nor trashed. Not if it has left play, or was
+ * played without entering it (Band of Misfits). Throne Room on it exchanges it once.
+ */
+object Hermit : CardDef("Hermit", 3), Action {
+	override val inGamesUsingThis = listOf(Madman.Pile)
+
+	override suspend fun Play.effect() {
+		trash(notOfType(CardType.TREASURE), from = discardPile + hand, optional = true, source = "from your discard pile or hand")
+		gainCard(AnyCard costing upTo(3))
+		atEndOfBuyPhase {
+			if (gainedThisTurn(Phase.BUY).isEmpty()) exchange(thisCard, Madman)
+		}
+	}
+}
+
 /** +4 Cards. When you trash this, gain a Duchy or 3 Estates. */
 object HuntingGrounds : CardDef("Hunting Grounds", 6), Action, WhenTrashThis {
 	override suspend fun Play.effect() {
@@ -300,6 +333,28 @@ object Mystic : CardDef("Mystic", 5), Action {
 			suggestions = game.cardsOf(player).map { it.def }.distinct())
 		for (card in revealFromDeck(1)) {
 			if (card.def == named) putIntoHand(card) else putOnDeck(card)
+		}
+	}
+}
+
+/**
+ * Current (2019) version. Trash this. Only if you did: gain 2 Spoils, and each other player with
+ * 5 or more cards in hand reveals it and discards a card you choose. So Throne Room on it works
+ * once, and played without entering play (Band of Misfits) it does nothing. Moat can be revealed
+ * when it's played, whether or not the trashing then works.
+ */
+object Pillage : CardDef("Pillage", 5, CardType.ATTACK), Action {
+	override val inGamesUsingThis = listOf(Spoils.Pile)
+
+	override suspend fun Play.effect() {
+		if (!trashSelf()) return
+		repeat(2) { gain(Spoils) }
+		attack {
+			if (hand.size >= 5) {
+				revealHand()
+				attacker.chooseCard("Choose a card for $player to discard", hand, Purpose.DISCARD_FOR_OPPONENT, optional = false)
+					?.let { discard(it) }
+			}
 		}
 	}
 }
@@ -452,6 +507,30 @@ object Storeroom : CardDef("Storeroom", 3), Action {
 }
 
 /**
+ * +1 Card, +1 Action. Each other player discards down to 4 cards in hand. When you play another
+ * Attack card with this in play, you may first trash this, to gain a Mercenary: before that
+ * Attack does anything. Not when Throne Room plays this same Urchin again, and only if it's
+ * still in play.
+ */
+object Urchin : CardDef("Urchin", 3, CardType.ATTACK), Action, Trigger {
+	override val inGamesUsingThis = listOf(Mercenary.Pile)
+
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		attack { discardDownTo(4) }
+	}
+
+	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? =
+		if (occurrence.attack.player == player && occurrence.attack.card != card && card in inPlay) {
+			val here = game.track(card)
+			Response(card, needs = listOf(here)) { if (trash(here)) gain(Mercenary) }
+		} else {
+			null
+		}
+}
+
+/**
  * +1 Card, +1 Action. Reveal your top card: if it's a Curse, Ruins, Shelter or Victory card, it
  * goes into your hand; otherwise back on top.
  */
@@ -482,7 +561,56 @@ object WanderingMinstrel : CardDef("Wandering Minstrel", 4), Action {
 }
 
 val DARK_AGES: List<CardDef> = listOf(
-	Altar, Armory, BandOfMisfits, Beggar, Catacombs, Count, Counterfeit, Feodum, Forager, Fortress,
-	Graverobber, HuntingGrounds, Ironmonger, JunkDealer, MarketSquare, Mystic, PoorHouse, Procession,
-	Rats, Rebuild, Rogue, Sage, Scavenger, Squire, Storeroom, Vagrant, WanderingMinstrel,
+	Altar, Armory, BandOfMisfits, BanditCamp, Beggar, Catacombs, Count, Counterfeit, Feodum, Forager,
+	Fortress, Graverobber, Hermit, HuntingGrounds, Ironmonger, JunkDealer, MarketSquare, Mystic,
+	Pillage, PoorHouse, Procession, Rats, Rebuild, Rogue, Sage, Scavenger, Squire, Storeroom, Urchin,
+	Vagrant, WanderingMinstrel,
 )
+
+// ---- Cards from piles outside the Supply ----
+// Each is in the game with the card that names it, as a non-Supply pile: they cost $0, and
+// "return this" puts one back on its pile.
+
+/** +2 Actions. Return this to the Madman pile; only if you did, +1 Card per card in your hand. */
+object Madman : CardDef("Madman", 0), Action {
+	val Pile = GameRule.PileOutsideSupply("Madman") { List(10) { Madman } }
+
+	override suspend fun Play.effect() {
+		plusActions(2)
+		if (returnToPile(thisCard)) plusCards(hand.size)
+	}
+}
+
+/**
+ * You may trash 2 cards from your hand. Only if you trashed 2: +2 Cards, +$2, and each other
+ * player discards down to 3 cards in hand. Trashing just 1 (all you have) does nothing more.
+ */
+object Mercenary : CardDef("Mercenary", 0, CardType.ATTACK), Action {
+	val Pile = GameRule.PileOutsideSupply("Mercenary") { List(10) { Mercenary } }
+
+	override suspend fun Play.effect() {
+		val chosen = chooseCards(AnyCard, hand, Purpose.TRASH, min = 2, max = 2, optional = true)
+		if (trashAll(chosen).size < 2) return
+		plusCards(2)
+		plusCoins(2)
+		attack { discardDownTo(3) }
+	}
+}
+
+/**
+ * $3. When you play this, return it to the Spoils pile: played twice (Counterfeit), it makes $3
+ * both times, and goes back once.
+ */
+object Spoils : CardDef("Spoils", 0), Treasure {
+	val Pile = GameRule.PileOutsideSupply("Spoils") { List(15) { Spoils } }
+
+	override val coinValue = 3
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		returnToPile(thisCard)
+	}
+}
+
+/** The cards in Dark Ages' piles outside the Supply. */
+val DARK_AGES_NON_SUPPLY: List<CardDef> = listOf(Madman, Mercenary, Spoils)
