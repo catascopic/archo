@@ -503,6 +503,16 @@ then moved back again"), and stays lost (example 6 there). It's a move counter i
 (the Java version kept a `moveCount`), without a number to compare. Covering a card in the
 discard pile makes no new `Location`, per the 2019 errata.
 
+**Where cards are is kept by the game, by `Card.id` (done).** `Game` keeps every card and its
+`Location` in lists indexed by `Card.id` (0, 1, 2… in the order cards were made), not on the
+card: so all moves go through `Game`'s primitives, a `Card` points at nothing in the game, and a
+copy of the game could share its cards. It was a `HashMap<Card, Location>`, but `Card` has no hash
+of its own, so going through it (`cardsOf`) came out in an order that changed from run to run,
+and the bots' ties with it: the same seed played out differently (`ReplayTest` caught Doctor
+naming Copper in one run and Estate in the other). The lists go in creation order, every time.
+Collections of cards elsewhere are Kotlin's `mutableMapOf` and the like, which keep insertion
+order; a plain `HashMap` or `HashSet` of cards would bring the problem back.
+
 **Following a card through your own move.** An ability that moves a card expects it where it
 put it (the rule's example 2: Throne Room expects the card in play). So a move can hand back a
 new `Tracked` for the card's new stay: `gain` does, and `trashAndTrack` does for Noble Brigand

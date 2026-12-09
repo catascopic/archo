@@ -154,9 +154,23 @@ class Game(
 	val players: List<Player> = seats.mapIndexed { i, seat -> Player(PlayerId(i), seat.name, seat.decider) }
 	val trash = Zone("trash", owner = null)
 
-	/** Where each card is right now. The only writer is [place]. */
-	private val locations = HashMap<Card, Location>()
-	private var nextCardId = 0
+	/**
+	 * Every card in this game, by [Card.id]: ids are 0, 1, 2… in the order the cards were made, so
+	 * going through them is the same every game with the same seed. (A `HashMap` of cards would
+	 * go in an order that can change from run to run, as `Card` has no hash of its own.)
+	 */
+	private val cards = ArrayList<Card>()
+
+	/** Where each card is right now, by [Card.id], like [cards]. Only [setLocation] writes it. */
+	private val locations = ArrayList<Location>()
+
+	/** Where [card] is, or null if it isn't one of this game's cards. */
+	private fun locationOf(card: Card): Location? = if (cards.getOrNull(card.id) === card) locations[card.id] else null
+
+	/** The only code that writes [locations]: for a card just made, it adds its first. */
+	private fun setLocation(card: Card, location: Location) {
+		if (card.id == locations.size) locations += location else locations[card.id] = location
+	}
 
 	/** What plays have set up to work for a while or happen later, until it ends. See [Ability]. */
 	internal val abilities = Abilities()
@@ -379,10 +393,10 @@ class Game(
 
 	/** Every card [player] has, wherever it is. */
 	fun cardsOf(player: Player): List<Card> =
-		locations.filterValues { it.zone.owner == player.id }.keys.toList()
+		cards.filter { locations[it.id].zone.owner == player.id }
 
 	/** Every different card in this game, wherever it is, the Supply included: what naming a card suggests. */
-	val cardsInGame: List<CardDef> get() = locations.keys.map { it.def }.distinct()
+	val cardsInGame: List<CardDef> get() = cards.map { it.def }.distinct()
 
 	fun score(player: Player): Int = ScoringScope(this, player).total()
 
@@ -468,7 +482,7 @@ class Game(
 
 	// ---- Where cards are ----
 
-	fun zoneOf(card: Card): Zone? = locations[card]?.zone
+	fun zoneOf(card: Card): Zone? = locationOf(card)?.zone
 
 	/**
 	 * Who has [card] right now. Derived from where it is, never stored: when Masquerade passes a
@@ -478,7 +492,7 @@ class Game(
 
 	/** A handle to [card] where it is now, for an effect that may want to move it later. */
 	fun track(card: Card): Tracked =
-		Tracked(card, locations[card] ?: error("$card is not in any zone"))
+		Tracked(card, locationOf(card) ?: error("$card is not in any zone"))
 
 	/**
 	 * A handle to [card] that has lost track of it from the start: its location is a new one
@@ -489,7 +503,7 @@ class Game(
 		Tracked(card, Location(zoneOf(card) ?: error("$card is not in any zone")))
 
 	/** True if [tracked]'s card hasn't moved, been covered on a deck, or been shuffled since. */
-	fun isTrackable(tracked: Tracked): Boolean = locations[tracked.card] === tracked.location
+	fun isTrackable(tracked: Tracked): Boolean = locationOf(tracked.card) === tracked.location
 
 	// ---- Primitives ----
 
@@ -665,17 +679,18 @@ class Game(
 		if (player.deck.isEmpty() && !player.discard.isEmpty()) shuffleDiscardIntoDeck(player)
 	}
 
-	/** The only code that writes [locations]. */
+	/** Puts [card] in a zone, and loses track of the cards it covers there (on top of a deck). */
 	private fun place(card: Card, to: Destination) {
 		val zone = to.zone
 		val covered = zone.insert(card, to.placement)
-		locations[card] = Location(zone)
-		for (other in covered) locations[other] = Location(zone)
+		setLocation(card, Location(zone))
+		for (other in covered) setLocation(other, Location(zone))
 	}
 
 	/** Creates a new physical card. Used by setup, and by tests to arrange a scenario. */
 	internal fun createCard(def: CardDef, zone: Zone): Card {
-		val card = Card(nextCardId++, def)
+		val card = Card(cards.size, def)
+		cards += card
 		place(card, zone)
 		return card
 	}
@@ -704,7 +719,7 @@ class Game(
 	/** Shuffling loses track of every card in the deck. */
 	private fun shuffleDeck(player: Player) {
 		player.deck.shuffle(random)
-		for (card in player.deck) locations[card] = Location(player.deck)
+		for (card in player.deck) setLocation(card, Location(player.deck))
 	}
 
 	private fun buildSupply(kingdom: List<CardDef>): Supply {

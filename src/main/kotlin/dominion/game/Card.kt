@@ -7,7 +7,7 @@ package dominion.game
  * Where a card is, and whether effects can still find it, is kept by [Game], not here.
  */
 class Card internal constructor(
-	/** Unique within a game; stable for logs and clients. */
+	/** Unique within a game: 0, 1, 2… in the order its cards were made. Stable for logs and clients. */
 	val id: Int,
 	val def: CardDef,
 ) {
