@@ -573,7 +573,7 @@ val DARK_AGES: List<CardDef> = listOf(
 
 /** +2 Actions. Return this to the Madman pile; only if you did, +1 Card per card in your hand. */
 object Madman : CardDef("Madman", 0), Action {
-	val Pile = GameRule.PileOutsideSupply("Madman") { List(10) { Madman } }
+	val Pile = GameRule.PileOutsideSupply(Madman, 10)
 
 	override suspend fun Play.effect() {
 		plusActions(2)
@@ -586,7 +586,7 @@ object Madman : CardDef("Madman", 0), Action {
  * player discards down to 3 cards in hand. Trashing just 1 (all you have) does nothing more.
  */
 object Mercenary : CardDef("Mercenary", 0, CardType.ATTACK), Action {
-	val Pile = GameRule.PileOutsideSupply("Mercenary") { List(10) { Mercenary } }
+	val Pile = GameRule.PileOutsideSupply(Mercenary, 10)
 
 	override suspend fun Play.effect() {
 		val chosen = chooseCards(AnyCard, hand, Purpose.TRASH, min = 2, max = 2, optional = true)
@@ -602,7 +602,7 @@ object Mercenary : CardDef("Mercenary", 0, CardType.ATTACK), Action {
  * both times, and goes back once.
  */
 object Spoils : CardDef("Spoils", 0), Treasure {
-	val Pile = GameRule.PileOutsideSupply("Spoils") { List(15) { Spoils } }
+	val Pile = GameRule.PileOutsideSupply(Spoils, 15)
 
 	override val coinValue = 3
 

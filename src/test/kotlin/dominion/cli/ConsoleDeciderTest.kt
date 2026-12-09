@@ -66,6 +66,19 @@ class ConsoleDeciderTest {
 	private fun List<Card>.names() = map { it.def.name }
 
 	@Test
+	fun `cards from two zones are listed by zone, and a name in both needs the number`() {
+		game.put(alice.discard, Estate, Copper)
+		game.put(alice.hand, Estate)
+		val choice = CardChoice("Trash a card", Purpose.TRASH, alice.discard.toList() + alice.hand.toList(), 0, 1)
+		val chosen = choose(console("estate", "3"), choice)
+		assertEquals(listOf(alice.hand.single()), chosen)
+		assertContains(output, "1) Copper (your discard pile)")
+		assertContains(output, "2) Estate (your discard pile)")
+		assertContains(output, "3) Estate (your hand)")
+		assertContains(output, "could be Estate (your discard pile) or Estate (your hand)")
+	}
+
+	@Test
 	fun `numbers pick options, sorted Actions first`() {
 		game.put(alice.hand, Copper, Estate, Smithy)
 		val chosen = choose(console("1 3"), handChoice())

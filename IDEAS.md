@@ -1209,13 +1209,17 @@ Round 2 is done:
 
 Round 3 is done:
 - Spoils, Madman and Mercenary each declare their pile (`Spoils.Pile`), a
-  `GameRule.PileOutsideSupply` that the cards naming them list in `inGamesUsingThis`. They're in
+  `GameRule.PileOutsideSupply(Spoils, 15)` that the cards naming them list in `inGamesUsingThis`.
+  Built from the card, the pile takes its name from it. They're in
   `NON_KINGDOM_CARDS`, through `DARK_AGES_NON_SUPPLY`.
 - `gain(card)` by name now gains from a pile outside the Supply when the Supply has none
   (`Game.pileToGainFrom`), per the 2019 erratum: that's what "gain a Spoils" needs, and it lets
   Rats gain from Ferryman's pile too.
 - `returnToPile(tracked)` puts a card back on its own pile, in the Supply or not, unless it has
   been lost track of. Such a pile now reads "the Spoils pile" in the log.
+- Hermit's choice is the first to offer cards from two zones at once. The console and the Python
+  client now list such a choice zone by zone ("Estate (your hand)"), so you can say which copy;
+  a name two lines share then needs the number.
 - Bots: Bandit Camp and Madman count as villages, Urchin as a cantrip. Urchin's trash for a
   Mercenary is always taken. The bot's Reward and Prize choice now looks for those cards by name,
   not for any non-Kingdom card, so a Madman in the trash (Lurker) isn't judged as a Prize.

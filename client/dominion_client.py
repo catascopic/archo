@@ -75,8 +75,11 @@ def to_int(word: str) -> int | None:
 		return None
 
 
-def pick_index(word: str, names: list[str]) -> int:
-	"""Which of names word means: a number from 1, the full name, or the start of exactly one name."""
+def pick_index(word: str, names: list[str], labels: list[str] | None = None) -> int:
+	"""
+	Which of names word means: a number from 1, the full name, or the start of exactly one name.
+	If it could be several, labels tell them apart in the reply ("Estate (your hand)").
+	"""
 	number = to_int(word)
 	if number is not None:
 		if 1 <= number <= len(names):
@@ -84,14 +87,21 @@ def pick_index(word: str, names: list[str]) -> int:
 		raise BadInput(f"Pick a number from 1 to {len(names)}.")
 	key = word.lower()
 	squashed = [name.lower().replace(" ", "") for name in names]  # so "throne" and "throneroom" both work
-	if key in squashed:
-		return squashed.index(key)
-	matches = [i for i, name in enumerate(squashed) if name.startswith(key)]
+	# A full name wins over the start of a longer one, unless two options have it (one per zone).
+	matches = [i for i, name in enumerate(squashed) if name == key]
+	if not matches:
+		matches = [i for i, name in enumerate(squashed) if name.startswith(key)]
 	if len(matches) == 1:
 		return matches[0]
 	if not matches:
 		raise BadInput(f"Nothing here matches \"{word}\". Type a number or a card name, or 'help'.")
-	raise BadInput(f"\"{word}\" could be {' or '.join(names[i] for i in matches)}.")
+	raise BadInput(f"\"{word}\" could be {' or '.join((labels or names)[i] for i in matches)}.")
+
+
+def zone_key(option: dict) -> tuple:
+	"""Which zone an offered card is in, as something to compare."""
+	zone = option["zone"]
+	return zone["kind"], zone["name"], zone.get("owner")
 
 
 def count_hint(ask: dict) -> str:
@@ -130,7 +140,7 @@ def forced_answer(ask: dict, groups: list[list[dict]]) -> list[dict] | None:
 	return None
 
 
-def parse_cards(text: str, groups: list[list[dict]], ask: dict, play_all_by_default: bool) -> list[dict]:
+def parse_cards(text: str, groups: list[list[dict]], ask: dict, play_all_by_default: bool, labels: list[str] | None = None) -> list[dict]:
 	"""The options chosen: each word, a number or a name, takes one more copy of the card it names."""
 	words = tokens(text)
 	if not words:
@@ -150,7 +160,7 @@ def parse_cards(text: str, groups: list[list[dict]], ask: dict, play_all_by_defa
 	taken = [0] * len(groups)
 	chosen = []
 	for word in words:
-		index = pick_index(word, names)
+		index = pick_index(word, names, labels)
 		copies = groups[index]
 		if taken[index] == len(copies):
 			there = "is only 1" if len(copies) == 1 else f"are only {len(copies)}"
@@ -602,13 +612,20 @@ class Client:
 	def choose_cards(self, question: dict, ask: dict) -> dict:
 		options = ask["options"]
 		from_supply = all(option["zone"]["kind"] == "SUPPLY" for option in options)
-		# One numbered line per different card. Supply piles stay in Supply order; other cards are sorted.
-		groups: dict[str, list[dict]] = {}
+		# Cards from more than one zone (Hermit's "from your discard pile or hand") are told apart
+		# by zone too, so you can say which copy you mean.
+		zones = list(dict.fromkeys(zone_key(option) for option in options))
+		by_zone = not from_supply and len(zones) > 1
+		# One numbered line per different card. Supply piles stay in Supply order; other cards are
+		# sorted, zone by zone in the order the options came in.
+		groups: dict[tuple, list[dict]] = {}
 		for option in options:
-			groups.setdefault(option["name"], []).append(option)
+			groups.setdefault((option["name"], zone_key(option) if by_zone else None), []).append(option)
 		grouped = list(groups.values())
 		if not from_supply:
-			grouped.sort(key=lambda copies: self.book.sort_key(copies[0]["name"]))
+			grouped.sort(key=lambda copies: (zones.index(zone_key(copies[0])), self.book.sort_key(copies[0]["name"])))
+		notes = [self.zone_note(question, copies[0]) if by_zone else "" for copies in grouped]
+		labels = [copies[0]["name"] + note for copies, note in zip(grouped, notes)]
 
 		def reply(chosen: list[dict]) -> dict:
 			return {"type": "cards", "question": question["id"], "cards": [option["id"] for option in chosen]}
@@ -623,15 +640,27 @@ class Client:
 			self.line()
 			self.show_status(question)
 			self.line(f"{question['prompt']} {range_hint(ask, play_all)}")
-			labels = [self.describe_option(question["view"], copies, from_supply) for copies in grouped]
-			self.show_card_list(labels, [copies[0]["name"] for copies in grouped])
+			shown = [self.describe_option(question["view"], copies, from_supply, note) for copies, note in zip(grouped, notes)]
+			self.show_card_list(shown, [copies[0]["name"] for copies in grouped])
 
-		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all)))
+		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels)))
 
-	def describe_option(self, view: dict, copies: list[dict], from_supply: bool) -> str:
+	def zone_note(self, question: dict, option: dict) -> str:
+		"""Where an option is, when it could be in more than one zone: " (your hand)"."""
+		zone = option["zone"]
+		owner = zone.get("owner")
+		if owner is None:
+			whose = "the"
+		elif owner == question["player"]:
+			whose = "your"
+		else:
+			whose = f"{question['view']['players'][owner]['name']}'s"
+		return f" ({whose} {zone['name']})"
+
+	def describe_option(self, view: dict, copies: list[dict], from_supply: bool, note: str = "") -> str:
 		name = copies[0]["name"]
 		if not from_supply:
-			return self.screen.paint(name) + ("" if len(copies) == 1 else f" x{len(copies)}")
+			return self.screen.paint(name) + note + ("" if len(copies) == 1 else f" x{len(copies)}")
 		pile = next((p for p in view["supply"] if p.get("top") and p["top"]["id"] == copies[0]["id"]), None)
 		left = pile["size"] if pile else 0
 		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {copies[0]['cost']}  ({left} left)"

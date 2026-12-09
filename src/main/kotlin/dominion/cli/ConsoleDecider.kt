@@ -84,9 +84,19 @@ class ConsoleDecider(
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		catchUp(game, player)
 		val fromSupply = choice.options.all { game.zoneOf(it) is SupplyPile }
-		// One numbered line per distinct card. Supply piles stay in Supply order; other cards are sorted.
-		val groups = choice.options.groupBy { it.def }.values.toList()
-			.let { if (fromSupply) it else it.sortedWith(compareBy(displayOrder(game)) { group -> group.first().def }) }
+		// Cards from more than one zone (Hermit's "from your discard pile or hand") are told apart
+		// by zone too, so you can say which copy you mean.
+		val zones = choice.options.map { game.zoneOf(it) }.distinct()
+		val byZone = !fromSupply && zones.size > 1
+		// One numbered line per distinct card. Supply piles stay in Supply order; other cards are
+		// sorted, zone by zone in the order the options came in.
+		val groups = choice.options.groupBy { it.def to if (byZone) game.zoneOf(it) else null }.values.toList()
+			.let { groups ->
+				if (fromSupply) groups
+				else groups.sortedWith(compareBy<List<Card>> { zones.indexOf(game.zoneOf(it.first())) }.thenBy(displayOrder(game)) { it.first().def })
+			}
+		val names = groups.map { it.first().def.name }
+		val labels = groups.map { copies -> copies.first().def.name + if (byZone) zoneNote(game, player, copies.first()) else "" }
 
 		forcedAnswer(choice, groups)?.let { forced ->
 			line("${choice.prompt}: ${forced.joinToString { it.def.name }}")
@@ -98,8 +108,8 @@ class ConsoleDecider(
 			line()
 			showStatus(game, player)
 			line("${choice.prompt} ${rangeHint(choice, playAllByDefault)}")
-			showCardList(game, groups.map { describeOption(game, it, fromSupply) }, groups.map { it.first().def })
-		}) { text -> parseCards(text, groups, choice, playAllByDefault) }
+			showCardList(game, groups.map { describeOption(game, player, it, fromSupply, byZone) }, groups.map { it.first().def })
+		}) { text -> parseCards(text, groups, names, labels, choice, playAllByDefault) }
 	}
 
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> {
@@ -315,6 +325,8 @@ class ConsoleDecider(
 	private fun parseCards(
 		text: String,
 		groups: List<List<Card>>,
+		names: List<String>,
+		labels: List<String>,
 		choice: CardChoice,
 		playAllByDefault: Boolean,
 	): List<Card> {
@@ -333,7 +345,7 @@ class ConsoleDecider(
 		// Each word takes one more copy of the card it names.
 		val taken = IntArray(groups.size)
 		val chosen = words.map { word ->
-			val index = pickIndex(word, groups.map { it.first().def.name })
+			val index = pickIndex(word, names, labels)
 			val copies = groups[index]
 			if (taken[index] == copies.size) bad("There ${if (copies.size == 1) "is only 1" else "are only ${copies.size}"} ${copies[0].def} to choose.")
 			copies[taken[index]++]
@@ -342,20 +354,24 @@ class ConsoleDecider(
 		return chosen
 	}
 
-	/** Which of [names] [word] means: a number from 1, the full name, or the start of exactly one name. */
-	private fun pickIndex(word: String, names: List<String>): Int {
+	/**
+	 * Which of [names] [word] means: a number from 1, the full name, or the start of exactly one
+	 * name. If it could be several, [labels] tell them apart in the reply ("Estate (your hand)").
+	 */
+	private fun pickIndex(word: String, names: List<String>, labels: List<String> = names): Int {
 		word.toIntOrNull()?.let { n ->
 			if (n in 1..names.size) return n - 1
 			bad("Pick a number from 1 to ${names.size}.")
 		}
 		val key = word.lowercase()
 		val squashed = names.map { it.lowercase().replace(" ", "") } // so "throne" and "throneroom" both work
-		squashed.indexOf(key).takeIf { it >= 0 }?.let { return it }
-		val matches = squashed.indices.filter { squashed[it].startsWith(key) }
+		// A full name wins over the start of a longer one, unless two options have it (one per zone).
+		val matches = squashed.indices.filter { squashed[it] == key }
+			.ifEmpty { squashed.indices.filter { squashed[it].startsWith(key) } }
 		return when (matches.size) {
 			1 -> matches.single()
 			0 -> bad("Nothing here matches \"$word\". Type a number or a card name, or 'help'.")
-			else -> bad("\"$word\" could be ${matches.joinToString(" or ") { names[it] }}.")
+			else -> bad("\"$word\" could be ${matches.joinToString(" or ") { labels[it] }}.")
 		}
 	}
 
@@ -379,12 +395,18 @@ class ConsoleDecider(
 		return if (choice.optional) "$count Or Enter for none." else count
 	}
 
-	private fun describeOption(game: Game, copies: List<Card>, fromSupply: Boolean): String {
+	private fun describeOption(game: Game, player: Player, copies: List<Card>, fromSupply: Boolean, byZone: Boolean): String {
 		val def = copies.first().def
-		if (!fromSupply) return colors.paint(def) + if (copies.size == 1) "" else " x${copies.size}"
+		if (!fromSupply) {
+			return colors.paint(def) + (if (byZone) zoneNote(game, player, copies.first()) else "") + if (copies.size == 1) "" else " x${copies.size}"
+		}
 		val left = game.zoneOf(copies.first())?.size ?: 0
 		return "${colors.paint(def, def.name.padEnd(NAME_WIDTH))} ${costOf(game, def)}  ($left left)"
 	}
+
+	/** Where [card] is, for an option that could be in more than one zone: " (your hand)". */
+	private fun zoneNote(game: Game, player: Player, card: Card): String =
+		game.zoneOf(card)?.let { " (${it.describe(game, player.id)})" } ?: ""
 
 	/** What [def] costs now, Potion included: "$4", "$4P". */
 	private fun costOf(game: Game, def: CardDef): String = costText(game.costOf(def), game.potionsIn(def))

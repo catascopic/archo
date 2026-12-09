@@ -51,6 +51,12 @@ class ReadingWhatsTyped(unittest.TestCase):
 		with self.assertRaisesRegex(BadInput, "Nothing here matches"):
 			pick_index("gold", names)
 
+	def test_a_name_two_options_share_needs_the_number(self):
+		names = ["Estate", "Estates", "Estate"]
+		self.assertEqual(1, pick_index("estates", names))
+		with self.assertRaisesRegex(BadInput, r"could be Estate \(your discard pile\) or Estate \(your hand\)"):
+			pick_index("estate", names, ["Estate (your discard pile)", "Estates (your hand)", "Estate (your hand)"])
+
 	def test_each_word_takes_one_more_copy(self):
 		options = [offered(1, "Copper"), offered(2, "Copper"), offered(3, "Estate")]
 		groups = grouped_by_name(options)
@@ -381,6 +387,24 @@ class Sessions(unittest.TestCase):
 		status, shown, _ = session(script, [])
 		self.assertEqual(1, status)
 		self.assertIn("The server says: Max is taken", shown)
+
+	def test_cards_from_two_zones_are_listed_by_zone(self):
+		discarded = dict(offered(1, "Estate"), zone={"kind": "DISCARD", "name": "discard pile", "owner": 0})
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash a card", "coffers": 0,
+					"ask": card_ask([discarded, offered(2, "Estate")], low=0, high=1), "view": view()}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		_, shown, received = session(script, ["estate", "2"])
+		self.assertIn("  1) Estate (your discard pile)\n  2) Estate (your hand)\n", shown)
+		self.assertIn("could be Estate (your discard pile) or Estate (your hand)", shown)
+		self.assertEqual({"type": "cards", "question": 1, "cards": [2]}, received[-1])
 
 	def test_details_says_what_each_card_does_under_it(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,

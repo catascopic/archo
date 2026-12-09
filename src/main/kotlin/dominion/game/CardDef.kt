@@ -187,6 +187,9 @@ sealed interface GameRule {
 	 * `game.pile(rule)`. Several cards can use one pile: each names the same rule.
 	 */
 	class PileOutsideSupply(val name: String, val cards: (players: Int) -> List<CardDef>) : GameRule {
+		/** A pile of [size] copies of [card], named after it: Spoils's pile of 15 Spoils. */
+		constructor(card: CardDef, size: Int) : this(card.name, { List(size) { card } })
+
 		override fun toString() = name
 	}
 
