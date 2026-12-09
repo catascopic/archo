@@ -1140,3 +1140,55 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
    player's). None of these has a buy rule of its own, as they're used only when named.
    With that, Hinterlands is done. The older versions of Farmland, Haggler, Highway and Trader
    were planned as a fifth round, and dropped: see "Card versions".
+
+## Dark Ages (planned)
+
+The set has had no new edition, only errata, so it goes in one file, cards/DarkAges.kt, as the
+cards read now (see "Card versions"): Hermit and Hovel as changed in 2022, Death Cart and Pillage
+as changed in 2019, Procession and Counterfeit doubling only non-Durations. Band of Misfits moves
+over from the previews, with its tests. It needs more from the engine than any set so far: new
+types, Shelters in the starting deck, piles outside the Supply, and split piles (Ruins, Knights).
+Rounds, by what each needs, the biggest engine changes last:
+
+1. **Cards that need little:** Poor House, Vagrant, Sage, Forager, Storeroom, Wandering Minstrel,
+   Armory, Altar, Ironmonger, Junk Dealer, Scavenger, Count, Mystic, Rebuild, Band of Misfits.
+   New: the types Ruins, Shelter, Looter and Knight, declared now since Vagrant names two of them
+   (no card has them yet).
+2. **When-trash abilities and Reactions:** Feodum, Fortress, Catacombs, Hunting Grounds, Squire,
+   Rats, Market Square, Beggar, Graverobber, Rogue, Procession, Counterfeit. New:
+   - "Costing from $3 to $6" (Graverobber, Rogue, and later the Knights): a `Cost` with a lower
+     bound as well as an upper one.
+   - Rats' pile of 20: a card saying its own pile size, where `kingdomPileSize` now decides.
+   - Market Square reacts from hand to one of your cards being trashed, as the stand-in in
+     `WhenTrashAndDiscardTest` does already; Beggar is an `AttackReaction` that doesn't protect.
+   - Squire's "gain an Attack card" can't reach a Knight until round 6, so its test uses another.
+3. **Piles outside the Supply:** Spoils (Bandit Camp, Pillage), Madman (Hermit) and Mercenary
+   (Urchin), each a `GameRule.PileOutsideSupply` like Joust's Rewards. New:
+   - "Return this to its pile" (Spoils, Madman), a move back to `homePileOf`, which the
+     lose-track rule stops if the card has moved ("If you do": Madman).
+   - Hermit's "at the end of your Buy phase, if you didn't gain a card in it" (the window Treasury
+     uses, and `gainedThisTurn(inPhase)`), then exchanging, as Trader does.
+   - Urchin's "when you play another Attack with this in play, you may first trash this": a
+     response to its own player's `AttackPlayed`, which `AttackReaction` leaves out.
+4. **Shelters:** Hovel, Necropolis, Overgrown Estate, each player's three instead of the three
+   Estates, chosen at random by how much of the kingdom is from Dark Ages, as Colonies are by
+   Prosperity's share (and a `--shelters` option, like `--colonies`). They belong to no pile, so
+   they can't be returned or exchanged (`homePileOf` is null). Hovel is a Reaction from hand
+   when you gain a Victory card, like Watchtower.
+5. **Split piles, with Ruins:** Cultist, Death Cart, Marauder (the Looters), and the five Ruins
+   (Abandoned Mine, Ruined Library, Ruined Market, Ruined Village, Survivors). New:
+   - A Supply pile of differently named cards, with its own name ("Ruins"): only its top card can
+     be bought, gained or chosen, as `pileFor` already allows. A card's pile is the one it
+     started in (Rules § "Split piles"), so `homePileOf` needs to know that, not go by name.
+   - The Ruins pile is shuffled, and only its top card may be seen: the pile needs a visibility
+     like `TOP_CARD`, and what each player sees (`Sight`, the remote `PlayerView`) follows it.
+   - In the Supply if a Looter is in the kingdom, as many Ruins as there are Curses.
+6. **Knights:** the ten Knights, a shuffled split pile. Card code is mostly shared: each reveals
+   the top 2 of the others' decks, trashes one costing $3–6, and is trashed if a Knight was.
+   Sir Vander has a when-trash ability, Dame Josephine is a Victory card too. New: the kingdom
+   has a pile that isn't one card. Today a kingdom is a list of `CardDef`s; the Knights pile has
+   a randomizer card instead (cost $5, Action–Attack: Rules § "Pile type and cost"), which the
+   kingdom, `--cards`, the bots and the card summaries would name. That needs designing first.
+
+`OLD_Dominion/src/dominion/DarkAges.java` has the Java version of the set, to look at for how
+the trickier cards (Knights, Ruins, Hermit) were approached, not to copy.
