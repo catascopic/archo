@@ -1190,5 +1190,10 @@ Rounds, by what each needs, the biggest engine changes last:
    a randomizer card instead (cost $5, Action–Attack: Rules § "Pile type and cost"), which the
    kingdom, `--cards`, the bots and the card summaries would name. That needs designing first.
 
+Round 1 is done. The new types are in `CardType`, with no cards yet but what Vagrant reads.
+Rebuild names a card with a new `NameFor.SPARE`: the bots name their best Victory card, so the
+others get rebuilt into it. Count asks which card to discard with one card in hand, as every
+"discard N" does. Band of Misfits' tests stay in `BandOfMisfitsTest`.
+
 `OLD_Dominion/src/dominion/DarkAges.java` has the Java version of the set, to look at for how
 the trickier cards (Knights, Ruins, Hermit) were approached, not to copy.

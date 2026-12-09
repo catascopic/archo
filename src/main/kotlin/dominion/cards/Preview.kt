@@ -1,13 +1,11 @@
 package dominion.cards
 
 import dominion.game.Action
-import dominion.game.ActionCard
 import dominion.game.Bonus
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.Play
-import dominion.game.Purpose
 import dominion.game.ScoringScope
 import dominion.game.Victory
 
@@ -43,18 +41,4 @@ object SnowyVillage : CardDef("Snowy Village", 3), Action {
 	}
 }
 
-/**
- * Dark Ages, current version. Plays a cheaper Action card from the Supply without taking it, so
- * the card stays on its pile: anything it does to "this" fails (Feast can't trash itself, Mining
- * Village can't be trashed for $). It's a Command and can't play Commands, so it can't play
- * itself or loop. Since 2025 it can't play Durations either.
- */
-object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
-	override suspend fun Play.effect() {
-		val allowed = (ActionCard costing lessThan(BandOfMisfits)).where("that isn't a Command or Duration") { !it.isCommand && !it.isDuration }
-		val choice = chooseCard(allowed, game.supply.topCards, Purpose.PLAY, optional = false) ?: return
-		playLeavingIt(choice)
-	}
-}
-
-val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage, BandOfMisfits)
+val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage)

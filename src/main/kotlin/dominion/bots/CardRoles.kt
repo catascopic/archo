@@ -15,12 +15,15 @@ import dominion.cards.Crossroads
 import dominion.cards.Familiar
 import dominion.cards.Festival
 import dominion.cards.FishingVillage
+import dominion.cards.Forager
 import dominion.cards.GrandMarket
 import dominion.cards.GreatHall
 import dominion.cards.Harbinger
 import dominion.cards.Haven
 import dominion.cards.Highway
 import dominion.cards.Inn
+import dominion.cards.Ironmonger
+import dominion.cards.JunkDealer
 import dominion.cards.KingsCourt
 import dominion.cards.Laboratory
 import dominion.cards.Lighthouse
@@ -31,12 +34,15 @@ import dominion.cards.Merchant
 import dominion.cards.Mill
 import dominion.cards.MiningVillage
 import dominion.cards.Minion
+import dominion.cards.Mystic
 import dominion.cards.NativeVillage
 import dominion.cards.Oasis
 import dominion.cards.Pawn
 import dominion.cards.PearlDiver
 import dominion.cards.Peddler
 import dominion.cards.Poacher
+import dominion.cards.Rebuild
+import dominion.cards.Sage
 import dominion.cards.Sailor
 import dominion.cards.Scout
 import dominion.cards.ScryingPool
@@ -53,7 +59,9 @@ import dominion.cards.Trail
 import dominion.cards.Treasury
 import dominion.cards.University
 import dominion.cards.Upgrade
+import dominion.cards.Vagrant
 import dominion.cards.Village
+import dominion.cards.WanderingMinstrel
 import dominion.cards.Warehouse
 import dominion.cards.Wheelwright
 import dominion.cards.WishingWell
@@ -68,6 +76,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Peddler, GrandMarket, WorkersVillage, City, KingsCourt,
 	Apothecary, ScryingPool, University, Alchemist, Familiar, Apprentice,
 	Crossroads, Oasis, Scheme, Cartographer, Highway, Inn, Wheelwright, Trail,
+	Forager, Ironmonger, JunkDealer, Mystic, Rebuild, Sage, Vagrant, WanderingMinstrel,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
@@ -76,7 +85,7 @@ internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt)
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
 internal val VILLAGES: Set<CardDef> = setOf(
 	Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
-	WorkersVillage, City, University, Crossroads, Inn,
+	WorkersVillage, City, University, Crossroads, Inn, WanderingMinstrel,
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */

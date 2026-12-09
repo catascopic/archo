@@ -678,6 +678,34 @@ Gain on when-buy; Grouping of effects.* (`HinterlandsFirstEditionTest`)
   others; you always reveal yours. *Oracle.*
 - **Silk Road counts every Victory card you have, Silk Roads included.** *Silk Road.*
 
+#### Dark Ages
+*Rules: each card's Card Reference entry; Dig for; Discard, then get from deck; Differently named
+cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
+
+- **The "trash a card from your hand" cards still do the rest with nothing to trash**: Altar
+  gains, Forager counts the trash, Junk Dealer gives its bonuses. Altar trashes before it gains.
+  *Altar; Forager; Junk Dealer.*
+- **Forager counts differently named Treasures in the trash after trashing**, so the card it just
+  trashed counts; Curses and Victory cards don't. *Forager.*
+- **Ironmonger's bonuses come from the revealed card whether it's discarded or put back**, one per
+  type (Mill, an Action–Victory card, gives +1 Action and +1 Card). Put back, a Victory card is
+  the card its +1 Card draws. *Ironmonger.*
+- **Poor House's -$1 per Treasure can take $ made before it**, but never below $0. *Poor House.*
+- **Count's first choice happens as far as it can**: "discard 2" with one card in hand discards
+  it, and the second choice still comes. *Count.*
+- **Rebuild can name any card**, and skips only cards with that name. It discards the other
+  revealed cards before trashing the Victory card it found, then gains one costing up to $3 more;
+  finding none, it discards everything. *Rebuild.*
+- **Scavenger's putting the deck into the discard pile isn't discarding** (no "when you discard
+  this"), isn't asked with an empty deck, and the card put back from the discard pile is then the
+  whole deck. Putting a card back isn't optional. *Scavenger.*
+- **Storeroom draws as many as it discarded** (drawing, not +Cards), then discards again for $;
+  zero is fine both times. *Storeroom.*
+- **Vagrant takes Curses, Ruins, Shelters and Victory cards**, a card with any of those types
+  included. *Vagrant.*
+- **Wandering Minstrel's Actions go back in the order you choose**; the rest are discarded.
+  *Wandering Minstrel.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

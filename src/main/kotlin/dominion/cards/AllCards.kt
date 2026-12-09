@@ -17,6 +17,7 @@ val ALL_KINGDOM_CARDS: List<CardDef> = buildList {
 	addAll(CORNUCOPIA_GUILDS_FIRST_EDITION)
 	addAll(HINTERLANDS)
 	addAll(HINTERLANDS_FIRST_EDITION)
+	addAll(DARK_AGES)
 	addAll(PREVIEW)
 }
 
@@ -32,6 +33,7 @@ val CURRENT_KINGDOM_CARDS: List<CardDef> = buildList {
 	addAll(ALCHEMY)
 	addAll(CORNUCOPIA_GUILDS)
 	addAll(HINTERLANDS)
+	addAll(DARK_AGES)
 }
 
 /**
@@ -46,5 +48,6 @@ val EXPANSIONS: Map<String, List<CardDef>> = mapOf(
 	"Alchemy" to ALCHEMY,
 	"CornucopiaGuilds" to CORNUCOPIA_GUILDS,
 	"Hinterlands" to HINTERLANDS,
+	"DarkAges" to DARK_AGES,
 	"Preview" to PREVIEW,
 )

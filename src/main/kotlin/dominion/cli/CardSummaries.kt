@@ -255,9 +255,24 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Oracle to "Each player reveals their top 2 cards; you choose: discard them or put them back. Then +2 Cards.",
 	SilkRoad to "1 VP per 4 Victory cards you have.",
 
+	Altar to "Trash a card from your hand. Gain a card costing up to \$5.",
+	Armory to "Gain a card costing up to \$4 onto your deck.",
+	BandOfMisfits to "Play an Action card from the Supply that costs less than this, without taking it (not a Command or Duration).",
+	Count to "Discard 2 cards, put a card from your hand onto your deck, or gain a Copper; then +\$3, trash your hand, or gain a Duchy.",
+	Forager to "+1 Action, +1 Buy. Trash a card from your hand, then +\$1 per differently named Treasure in the trash.",
+	Ironmonger to "+1 Card, +1 Action. Reveal your top card and maybe discard it: Action, +1 Action; Treasure, +\$1; Victory, +1 Card.",
+	JunkDealer to "+1 Card, +1 Action, +\$1. Trash a card from your hand.",
+	Mystic to "+1 Action, +\$2. Name a card and reveal your top card: if you named it, take it into your hand.",
+	PoorHouse to "+\$4. Reveal your hand: -\$1 per Treasure in it (not below \$0).",
+	Rebuild to "+1 Action. Name a card. Dig for a Victory card that isn't it, discarding the rest; trash it and gain a Victory card costing up to \$3 more.",
+	Sage to "+1 Action. Dig for a card costing \$3 or more and put it into your hand; discard the rest.",
+	Scavenger to "+\$2. You can put your deck into your discard pile. Put a card from your discard pile onto your deck.",
+	Storeroom to "+1 Buy. Discard any number of cards to draw as many, then discard any number for +\$1 each.",
+	Vagrant to "+1 Card, +1 Action. Reveal your top card: a Curse, Ruins, Shelter or Victory card goes into your hand.",
+	WanderingMinstrel to "+1 Card, +2 Actions. Reveal your top 3 cards: put the Actions back in any order, discard the rest.",
+
 	DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
-	BandOfMisfits to "Play an Action card from the Supply that costs less than this, without taking it (not a Command or Duration).",
 )
 
 fun summaryOf(card: CardDef): String = SUMMARIES[card] ?: "(no summary yet)"

@@ -289,6 +289,9 @@ enum class NameFor {
 
 	/** Cards with this name are trashed (Doctor): name the junk you'd most like to be rid of. */
 	TRASH,
+
+	/** Cards with this name are left alone (Rebuild): name what you'd least like to lose. */
+	SPARE,
 }
 
 /**

@@ -37,6 +37,7 @@ import dominion.cards.Oracle
 import dominion.cards.PearlDiver
 import dominion.cards.PirateShip
 import dominion.cards.Princess
+import dominion.cards.Province
 import dominion.cards.Renown
 import dominion.cards.Silver
 import dominion.cards.SnowyVillage
@@ -358,6 +359,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 					.filter { isJunk(game, about, it.def) || it.def == Copper || isOnlyVictory(game, it.def) }
 					.groupingBy { it.def }.eachCount().maxByOrNull { it.value }?.key ?: Copper
 			}
+			// Rebuild: the best Victory card it has, so the others are rebuilt into it.
+			NameFor.SPARE -> game.cardsOf(about).filter { game.isType(it, CardType.VICTORY) }
+				.maxByOrNull { game.costOf(it.def) }?.def ?: Province
 			NameFor.BLOCK_BUY -> {
 				val budget = (game.currentTurn?.coins ?: 0) + about.hand.size + about.coffers
 				choice.suggestions.filter { game.costOf(it) <= budget }.maxByOrNull { gainPriority(game, about, it) }

@@ -18,7 +18,19 @@ enum class CardType(private val label: String) {
 	PRIZE("Prize"),
 
 	/** Joust's cards, in the Reward pile outside the Supply. Last: "Action–Treasure–Reward". */
-	REWARD("Reward");
+	REWARD("Reward"),
+
+	/** Dark Ages: a pile every player gains from with Looters (Cultist). Last: "Action–Ruins". */
+	RUINS("Ruins"),
+
+	/** Dark Ages: what starts the game instead of the Estates (Hovel). Last: "Victory–Shelter". */
+	SHELTER("Shelter"),
+
+	/** Dark Ages: puts the Ruins pile in the game (Cultist). Last: "Action–Attack–Looter". */
+	LOOTER("Looter"),
+
+	/** Dark Ages: the ten different cards of the Knights pile. Last: "Action–Attack–Knight". */
+	KNIGHT("Knight");
 
 	override fun toString() = label
 }
