@@ -1237,8 +1237,10 @@ Round 4 is done:
 - `decideShelters` decides it at random as `decideColonies` does, by Dark Ages' share of the
   kingdom; `--shelters` and `--no-shelters` override it, and the setup line says "With Shelters."
   The remote Welcome has `shelters` too, and the Python client prints the same line.
-- `Game.startingCards` is the card list players are shown (the console's `cards`, the Welcome's
-  card book): `startingPileCards` plus the Shelters, which belong to no pile.
+- `Game.cardsInGame` is now worked out once, at the end of setup, and fixed from then on: every
+  card that can come up in the game, since no card is made later. It replaced
+  `startingPileCards`, which missed the Shelters: the console's `cards` command, the Welcome's
+  card book and naming a card all use it.
 - Bots: Necropolis counts as a village; Hovel and Overgrown Estate are junk, to trash first.
   Hovel's trash is always taken. The Dark Ages bot games start with Shelters.
 

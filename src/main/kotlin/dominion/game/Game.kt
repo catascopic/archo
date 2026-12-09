@@ -238,20 +238,6 @@ class Game(
 	val pilesOutsideSupply: List<NonSupplyPile> get() = nonSupplyPiles.values.toList()
 
 	/**
-	 * One of each card the piles were set up with, the Supply's first, in pile order: the cards
-	 * in this game, even once a pile has run out (the Rewards all gained) or a mixed pile has lost
-	 * every copy of one. Worked out once, here, while the piles are still full.
-	 */
-	val startingPileCards: List<CardDef> =
-		(supply.piles + nonSupplyPiles.values).flatMap { pile -> pile.map { it.def } }.distinctBy { it.name }
-
-	/**
-	 * One of each card this game started with, for card lists: [startingPileCards], then the
-	 * Shelters in a game with them, which belong to no pile.
-	 */
-	val startingCards: List<CardDef> = startingPileCards + if (usesShelters) SHELTERS else emptyList()
-
-	/**
 	 * The pile [rule] made, or null if no card in this game asks for it: a pile outside the Supply
 	 * ([GameRule.PileOutsideSupply]), or an extra Kingdom pile ([GameRule.ExtraKingdomPile]),
 	 * in the Supply or not.
@@ -295,6 +281,16 @@ class Game(
 			draw(player, 5)
 		}
 	}
+
+	/**
+	 * One of each card in this game: every card that can come up in it, since every card is made
+	 * during setup and none after. Worked out once, here, after `init` has made the starting
+	 * decks, and fixed from then on, so a pile that runs out (the Rewards all gained) still has its
+	 * card here. In the order the cards were made: the Supply's piles, the piles outside it, then
+	 * cards that are only in the starting decks (Shelters). The `cards` command lists these, and
+	 * naming a card suggests them.
+	 */
+	val cardsInGame: List<CardDef> = cards.map { it.def }.distinct()
 
 	fun player(id: PlayerId): Player = players[id.index]
 
@@ -412,9 +408,6 @@ class Game(
 	/** Every card [player] has, wherever it is. */
 	fun cardsOf(player: Player): List<Card> =
 		cards.filter { locations[it.id].zone.owner == player.id }
-
-	/** Every different card in this game, wherever it is, the Supply included: what naming a card suggests. */
-	val cardsInGame: List<CardDef> get() = cards.map { it.def }.distinct()
 
 	fun score(player: Player): Int = ScoringScope(this, player).total()
 

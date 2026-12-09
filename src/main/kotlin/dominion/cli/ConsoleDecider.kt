@@ -493,7 +493,7 @@ class ConsoleDecider(
 
 	private fun showCards(game: Game) {
 		line()
-		for (def in game.startingCards) { // not what's left: an empty pile's card is still in the game
+		for (def in game.cardsInGame) { // not what's left: an empty pile's card is still in the game
 			line("  ${def.name} ${aboutCard(game, def)}")
 		}
 	}

@@ -17,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
@@ -604,6 +605,16 @@ class DarkAgesTest : CardTest(
 	}
 
 	@Test
+	fun `the cards in the game are fixed at setup, so a pile that runs out still has its card there`() = runBlocking {
+		val atStart = game.cardsInGame
+		assertTrue(Spoils in atStart && Madman in atStart)
+		repeat(15) { alice.gains(Spoils) }
+		assertTrue(pile("Spoils").isEmpty())
+		assertSame(atStart, game.cardsInGame, "the same list, not worked out again")
+		assertTrue(Spoils in game.cardsInGame)
+	}
+
+	@Test
 	fun `Bandit Camp gains a Spoils from its pile`() {
 		game.put(alice.deck, Copper)
 		val actions = turn.actions
@@ -819,8 +830,8 @@ class DarkAgesTest : CardTest(
 			assertEquals(10, start.size)
 		}
 		assertEquals(8, game.supply.pileNamed("Estate")!!.size)
-		assertTrue(game.startingCards.containsAll(SHELTERS))
-		assertFalse(gameWithShelters(false).startingCards.any { it in SHELTERS })
+		assertTrue(game.cardsInGame.containsAll(SHELTERS))
+		assertFalse(gameWithShelters(false).cardsInGame.any { it in SHELTERS })
 	}
 
 	@Test

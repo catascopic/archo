@@ -60,7 +60,7 @@ internal fun welcome(game: Game, you: PlayerId) = ServerMessage.Welcome(
 	extraPiles = game.extraPiles.entries.associate { (rule, card) -> rule.name to card.name },
 	colonies = game.usesColonies,
 	shelters = game.usesShelters,
-	cards = game.startingCards.map { CardInfo(it.name, costNow(game, it), game.typesOf(it).map { type -> "$type" }, summaryOf(it)) },
+	cards = game.cardsInGame.map { CardInfo(it.name, costNow(game, it), game.typesOf(it).map { type -> "$type" }, summaryOf(it)) },
 )
 
 /** The last message to the player in seat [you]: the result, as they'd read it in the console. */
