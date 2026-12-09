@@ -740,12 +740,12 @@ Data a card needs that the engine has no reason to track goes in an `Extensions`
 (game/Extensions.kt), so the card's data is defined next to the card and the engine grows no
 card-specific fields. Each kind of data is a class of its own implementing `Extension`, nested
 in its card (`WarChest.BlockedCards`, `Embargo.Tokens`, `PirateShip.Mat`, `TradeRoute.Token`,
-`TradeRoute.Mat`), and the class is its key, as in Guava's class-to-instance map: a bag holds at
+`TradeRoute.Mat`, `Island.Mat`), and the class is its key, as in Guava's class-to-instance map: a bag holds at
 most one of each. `turn.extensions.getOrPut(::BlockedCards)` (`WarChest::BlockedCards` outside
 the card) returns that turn's, made with the constructor the first time; `reified` makes the class known at runtime, so the lookup's cast is
 a checked one, and card code never casts. `extensions.get<Embargo.Tokens>()` reads without
 making one (null if there's none), for code that only looks, such as working out abilities. There are four bags: the turn's (`Turn.extensions`,
-which ends with the turn: War Chest's names), each player's (Pirate Ship's tokens), each Supply
+which ends with the turn: War Chest's names), each player's (Pirate Ship's tokens, Island's mat), each Supply
 pile's (Embargo's tokens), and the game's (Trade Route's mat). Values are plain data, never a
 scope, which `assertNothingPointsBack` checks. (Earlier, an `Extension<T>` key object held a
 value of any type, such as a `MutableList<CardDef>`. A class says what the data is, can say
@@ -757,8 +757,14 @@ needs no code for each card. Data players don't see doesn't override it.
 
 The rule for what goes where: a mechanic several cards share, which the rules talk about in
 general, is an engine field (VP tokens; later Coffers, Villagers, Debt, the Tavern mat); data one
-card owns goes in a bag, printed or not. Mats stay fields for now even when one card owns them
-(Island, Native Village): they're zones, which the game must know to track cards. Embargo's tokens
+card owns goes in a bag, printed or not. That goes for a mat of cards too: Island's and Native
+Village's mats are zones kept in the player's bag (`Island.Mat`, `NativeVillage.Mat`), made the
+first time the card is played. The game needn't know a zone to track a card on it: it keeps where
+each card is, and `Game.cardsOf` finds a player's cards by their zones' owner, so they're still
+scored, shown in the remote view and listed in the console's status (found from the cards, by
+zone class, not by field). The Tavern mat stays a field, since Reserve is a rule for every
+Reserve card; Exile will be one too. `Extension.shown` isn't used for these mats, since it knows
+nothing of who's looking, and the Native Village mat is face down. Embargo's tokens
 act through `GameRule.GlobalAbilities`, abilities that aren't any card's (see "Abilities while in
 play, and the game's own"). Trade Route uses all of it: its tokens are pile extensions, its
 shared mat is in the game's bag (the console lists the game's bag under the Supply), the token

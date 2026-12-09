@@ -21,9 +21,11 @@ import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.OptionChoice
 import dominion.game.Player
+import dominion.game.PlayerMat
 import dominion.game.Purpose
 import dominion.game.SupplyPile
 import dominion.game.YesNoChoice
+import dominion.game.Zone
 import dominion.game.costText
 import dominion.game.describe
 import dominion.game.oneOfEachName
@@ -404,13 +406,22 @@ class ConsoleDecider(
 		// Face-down mats get their own line in the full status.
 		val setAside = game.cardsOf(player).filter { game.zoneOf(it).let { zone -> zone is FaceDownZone && zone !is FaceDownMat } }
 		if (setAside.isNotEmpty()) line("Set aside face down: ${listed(game, setAside)}")
-		if (!player.nativeVillageMat.isEmpty()) line("Native Village mat: ${listed(game, player.nativeVillageMat)}")
+		for (mat in matsOf(game, player).filterIsInstance<FaceDownMat>()) line("${mat.name.capitalized()}: ${listed(game, mat)}")
 		// Everyone's, since they matter to everyone (Blockade: gaining a copy costs you a Curse).
 		for (each in game.players) {
 			val faceUp = game.cardsOf(each).filter { game.zoneOf(it) is FaceUpZone }
 			if (faceUp.isNotEmpty()) line("${if (each == player) "You have" else "${each.name} has"} set aside: ${listed(game, faceUp)}")
 		}
 	}
+
+	/**
+	 * [player]'s mats with cards on them, wherever they're kept (the Tavern mat on the player,
+	 * Island's in its extension), found from the cards: by name.
+	 */
+	private fun matsOf(game: Game, player: Player): List<Zone> =
+		game.cardsOf(player).mapNotNull(game::zoneOf).distinct()
+			.filter { it is PlayerMat || it is FaceDownMat }
+			.sortedBy { it.name }
 
 	/** "Provinces left: 5 | Colonies left: 7 | Empty piles: 1/3": the ways the game can end. */
 	private fun endOfGameStatus(game: Game): String {
@@ -428,13 +439,10 @@ class ConsoleDecider(
 		line("Your cards: ${listed(game, game.cardsOf(player))}")
 		for (each in game.players) {
 			val whose = if (each == player) "Your" else "${each.name}'s"
-			for (mat in listOf(each.tavernMat, each.islandMat)) {
-				if (!mat.isEmpty()) line("${mat.describe(game, player.id).capitalized()}: ${listed(game, mat)}")
-			}
-			// Face down: only its owner sees what's there.
-			val village = each.nativeVillageMat
-			if (!village.isEmpty()) {
-				line("${village.describe(game, player.id).capitalized()}: " + if (each == player) listed(game, village) else "${village.size} card(s)")
+			for (mat in matsOf(game, each)) {
+				// Face down: only its owner sees what's there.
+				val shown = if (mat is FaceDownMat && each != player) "${mat.size} card(s)" else listed(game, mat)
+				line("${mat.describe(game, player.id).capitalized()}: $shown")
 			}
 			for (text in each.extensions.shown()) line("$whose $text")
 			if (each.vpTokens > 0) line("$whose VP tokens: ${each.vpTokens}")

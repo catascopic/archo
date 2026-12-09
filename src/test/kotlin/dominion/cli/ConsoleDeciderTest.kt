@@ -5,8 +5,10 @@ import dominion.cards.Embargo
 import dominion.cards.Estate
 import dominion.cards.Ferryman
 import dominion.cards.Gold
+import dominion.cards.Island
 import dominion.cards.Joust
 import dominion.cards.Moat
+import dominion.cards.NativeVillage
 import dominion.cards.Pawn
 import dominion.cards.PirateShip
 import dominion.cards.REWARDS
@@ -89,6 +91,17 @@ class ConsoleDeciderTest {
 		output.clear()
 		choose(console, handChoice()) // asked with details on; 'details' turns them off, and it's asked again
 		assertFalse("+3 Cards" in output.toString().substringAfter("Details off."), "turned off again")
+	}
+
+	@Test
+	fun `status lists the mats cards keep, and only their owner sees a face-down one`() {
+		val bob = game.players[1]
+		game.put(alice.extensions.getOrPut { Island.Mat(alice.id) }.cards, Island, Estate)
+		game.put(bob.extensions.getOrPut { NativeVillage.Mat(bob.id) }.cards, Gold, Silver)
+		game.put(alice.hand, Copper)
+		choose(console("status", ""), handChoice())
+		assertContains(output, "Your Island mat: Island, Estate")
+		assertContains(output, "Bob's Native Village mat: 2 card(s)")
 	}
 
 	@Test

@@ -28,6 +28,15 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
+ * This player's Island mat: the one their Islands use, made here if they have none yet. Outside
+ * the classes, so both test classes in this file can use it (`private` here means this file).
+ */
+private fun Player.islandMat() = extensions.getOrPut { Island.Mat(id) }.cards
+
+/** This player's Native Village mat, as [islandMat]. */
+private fun Player.nativeVillageMat() = extensions.getOrPut { NativeVillage.Mat(id) }.cards
+
+/**
  * Seaside cards other than Outpost (OutpostTest) and Caravan and Haven (DurationTest). Alice's
  * deck is 20 Coppers, so hand sizes show what was drawn; a test that cares about particular cards
  * puts them on top.
@@ -821,14 +830,14 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		game.put(alice.deck, Gold)
 		alice.script.option("Put your top card face down on your Native Village mat")
 		play(NativeVillage)
-		assertEquals(listOf<CardDef>(Gold), alice.nativeVillageMat.defs())
+		assertEquals(listOf<CardDef>(Gold), alice.nativeVillageMat().defs())
 		assertTrue(Gold in game.cardsOf(alice).defs(), "still Alice's")
 		assertEquals(3, turn.actions)
 
 		alice.script.option("Put the 1 card(s) on your Native Village mat into your hand")
 		play(NativeVillage)
 		assertEquals(listOf<CardDef>(Gold), alice.hand.defs())
-		assertTrue(alice.nativeVillageMat.isEmpty())
+		assertTrue(alice.nativeVillageMat().isEmpty())
 	}
 
 	@Test
@@ -846,7 +855,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		game.put(alice.hand, Estate)
 		alice.script.pick(Estate)
 		play(Island)
-		assertEquals(listOf<CardDef>(Island, Estate), alice.islandMat.defs())
+		assertEquals(listOf<CardDef>(Island, Estate), alice.islandMat().defs())
 		assertEquals(2 + 1, game.score(alice))
 	}
 
@@ -857,7 +866,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		alice.script.pick(Estate)
 		alice.script.pick(Duchy)
 		play(ThroneRoom)
-		assertEquals(listOf<CardDef>(Island, Estate, Duchy), alice.islandMat.defs())
+		assertEquals(listOf<CardDef>(Island, Estate, Duchy), alice.islandMat().defs())
 	}
 
 	@Test
@@ -869,7 +878,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		alice.script.pick(Estate)
 		play(BandOfMisfits)
 		assertEquals(before, pile.size)
-		assertEquals(listOf<CardDef>(Estate), alice.islandMat.defs())
+		assertEquals(listOf<CardDef>(Estate), alice.islandMat().defs())
 	}
 }
 
@@ -901,7 +910,7 @@ class SeasideBotTest {
 	fun `the bot stashes with Native Village until the mat has 3 cards`() = runBlocking {
 		val choice = OptionChoice("Choose one", NativeVillage.Choice.entries.map { Option(it.name, it) })
 		assertEquals(0, HeuristicBot().chooseOption(game, bot, choice).chosen())
-		game.put(bot.nativeVillageMat, Silver, Silver, Gold)
+		game.put(bot.nativeVillageMat(), Silver, Silver, Gold)
 		assertEquals(1, HeuristicBot().chooseOption(game, bot, choice).chosen())
 	}
 

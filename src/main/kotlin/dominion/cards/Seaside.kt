@@ -6,12 +6,15 @@ import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.Extension
+import dominion.game.FaceDownMat
 import dominion.game.GameEvent
 import dominion.game.GameRule
 import dominion.game.Labeled
 import dominion.game.Occurrence
 import dominion.game.Phase
 import dominion.game.Play
+import dominion.game.PlayerId
+import dominion.game.PlayerMat
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
@@ -173,11 +176,21 @@ object Haven : CardDef("Haven", 2, CardType.DURATION), Action {
 object Island : CardDef("Island", 4), Action, Victory {
 	override val victoryPointValue = 2
 
+	/**
+	 * A player's Island mat, made the first time they play an Island. The cards on it are still
+	 * theirs, found and scored wherever the mat is kept (`Game.cardsOf`).
+	 */
+	class Mat(owner: PlayerId) : Extension {
+		val cards = PlayerMat("Island mat", owner)
+	}
+
 	override suspend fun Play.effect() {
-		moveSelf(player.islandMat)
+		// A lambda rather than `::Mat`, since the mat needs to know whose it is.
+		val mat = player.extensions.getOrPut { Mat(player.id) }.cards
+		moveSelf(mat)
 		val card = chooseCard(AnyCard, hand, Purpose.REMOVE_FROM_DECK, optional = false, verb = "Put", suffix = "on your Island mat")
 			?: return
-		game.move(card, player.islandMat)
+		game.move(card, mat)
 	}
 }
 
@@ -236,9 +249,14 @@ object MerchantShip : CardDef("Merchant Ship", 5, CardType.DURATION), Action {
  * from the mat into your hand. Only you may look at the mat. You choose before seeing the card.
  */
 object NativeVillage : CardDef("Native Village", 2), Action {
+	/** A player's Native Village mat, made the first time they play a Native Village. Face down: only they see its cards. */
+	class Mat(owner: PlayerId) : Extension {
+		val cards = FaceDownMat("Native Village mat", owner)
+	}
+
 	override suspend fun Play.effect() {
 		plusActions(2)
-		val mat = player.nativeVillageMat
+		val mat = player.extensions.getOrPut { Mat(player.id) }.cards
 		// The words depend on the mat, so they're given here rather than in the enum.
 		val choice = choose(Choice.entries) {
 			when (it) {

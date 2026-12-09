@@ -269,7 +269,11 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	private fun optionScore(option: Option, actionScore: Int, player: Player): Int {
 		// Native Village: take the mat's cards back once there are a few, else keep stashing.
-		if (option.value == NativeVillage.Choice.TAKE) return if (player.nativeVillageMat.size >= 3) 7 else -1
+		if (option.value == NativeVillage.Choice.TAKE) {
+			// `get`, not `getOrPut`: looking shouldn't make a mat. No mat yet means nothing on it.
+			val onMat = player.extensions.get<NativeVillage.Mat>()?.cards?.size ?: 0
+			return if (onMat >= 3) 7 else -1
+		}
 		// Pirate Ship: raid until the mat makes $3, then take the money.
 		if (option.value == PirateShip.Choice.RAID) return if (player.extensions.getOrPut(PirateShip::Mat).tokens < 3) 5 else -1
 		return labelScore(option.label, actionScore)
