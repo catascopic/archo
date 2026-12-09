@@ -309,7 +309,7 @@ class HinterlandsTest : CardTest(
 	fun `gaining Trail, you may play it, using no Action`() = runBlocking {
 		game.put(alice.deck, Copper)
 		val actions = turn.actions
-		alice.script.yes() // play it
+		alice.script.pick(Trail) // play it
 		alice.gains(Trail)
 		assertEquals(listOf<CardDef>(Trail), alice.inPlay.defs())
 		assertEquals(listOf<CardDef>(Copper), alice.hand.defs())
@@ -318,7 +318,7 @@ class HinterlandsTest : CardTest(
 
 	@Test
 	fun `playing a gained Trail is optional`() = runBlocking {
-		alice.script.no()
+		alice.script.pickNothing()
 		alice.gains(Trail)
 		assertEquals(listOf<CardDef>(Trail), alice.discard.defs())
 	}

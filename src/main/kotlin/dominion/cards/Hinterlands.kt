@@ -216,18 +216,18 @@ object SpiceMerchant : CardDef("Spice Merchant", 4), Action {
  * trashes as it's gained is played once at most, though both abilities trigger.
  */
 object Trail : CardDef("Trail", 4, CardType.REACTION), Action, WhenGainThis, WhenTrashThis, WhenDiscardThis {
-	/** One `movesThis` for all three abilities: playing it moves it. */
+	// One of each for all three abilities: playing it moves it, and each is a "you may".
 	override val movesThis = true
+	override val optional = true
 
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
 	}
 
-	// The when-gain ability happens (it's mandatory), so its "you may" is a question; the others are
-	// responses the player may decline.
+	// Unlike the other two, WhenGainThis doesn't leave out Clean-up, so it's checked here.
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-		if (!isCleanUp && mayDo(Purpose.PLAY, card.card)) playNow(card)
+		if (!isCleanUp) playNow(card)
 	}
 
 	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {

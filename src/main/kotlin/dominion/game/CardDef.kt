@@ -355,9 +355,9 @@ interface Overpay : Trigger {
  * A card with a "when you gain this" ability (Mint, Border Village). A convenience like
  * [GainReaction]: it writes [Trigger.onCardGained] for you, which gets three things right that
  * are easy to miss. Only the player who gained this card resolves it: the window asks every
- * player about the gained card. It's mandatory, as triggered abilities are, so a "you may" is
- * a question inside [whenGainThis]. And it happens wherever the card is now (Watchtower may have
- * trashed it first), unless it moves the card itself ([movesThis]).
+ * player about the gained card. It must happen unless it's [optional]. And it happens wherever
+ * the card is now (Watchtower may have trashed it first), unless it moves the card itself
+ * ([movesThis]).
  */
 interface WhenGainThis : Trigger {
 	/**
@@ -368,13 +368,21 @@ interface WhenGainThis : Trigger {
 	 */
 	val movesThis: Boolean get() = false
 
+	/**
+	 * Whether the whole ability is a "you may" (Trail: "you may play it"): then it's a response
+	 * the player may decline, as Moat is. Most must happen, so the default is false. One whose
+	 * "may" is a choice inside it, where choosing nothing declines (Farmhands, Inn, Souk), isn't
+	 * optional here: that would ask twice.
+	 */
+	val optional: Boolean get() = false
+
 	/** The ability. Inside, `this` is the gaining player's scope, and [card] is this card. */
 	suspend fun PlayerScope.whenGainThis(card: Tracked)
 
 	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? {
 		if (occurrence.gained.card != card || player != occurrence.gainer) return null
 		val gained = occurrence.gained
-		return Response(card, mandatory = true, needs = if (movesThis) listOf(gained) else emptyList()) {
+		return Response(card, mandatory = !optional, needs = if (movesThis) listOf(gained) else emptyList()) {
 			whenGainThis(gained)
 		}
 	}
@@ -384,12 +392,15 @@ interface WhenGainThis : Trigger {
  * A card with a "when you discard this" ability (Tunnel, Weaver, Trail). A convenience like
  * [WhenGainThis], for [Trigger.onCardDiscarded]: only the player who discarded this card resolves
  * it, and only for this card. Every one we have says "you may" and "other than in Clean-up", so
- * it's a response the player may decline, never offered in anyone's Clean-up. A card with one
- * that must happen, or that works in Clean-up (Alchemist's old version), would need a flag here.
+ * by default it's [optional], and it's never offered in anyone's Clean-up. One that works in
+ * Clean-up (Alchemist's old version) would need a flag here.
  */
 interface WhenDiscardThis : Trigger {
 	/** As for [WhenGainThis.movesThis]: playing it moves it (Weaver), so then it needs to be where it was discarded. */
 	val movesThis: Boolean get() = false
+
+	/** As for [WhenGainThis.optional], but true by default: every one we have says "you may". */
+	val optional: Boolean get() = true
 
 	/** The ability. Inside, `this` is the discarding player's scope, and [card] is this card. */
 	suspend fun PlayerScope.whenDiscardThis(card: Tracked)
@@ -397,7 +408,7 @@ interface WhenDiscardThis : Trigger {
 	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: Card): Response? {
 		if (occurrence.discarded.card != card || player != occurrence.discarder || isCleanUp) return null
 		val discarded = occurrence.discarded
-		return Response(card, needs = if (movesThis) listOf(discarded) else emptyList()) {
+		return Response(card, mandatory = !optional, needs = if (movesThis) listOf(discarded) else emptyList()) {
 			whenDiscardThis(discarded)
 		}
 	}
@@ -407,11 +418,14 @@ interface WhenDiscardThis : Trigger {
  * A card with a "when you trash this" ability (Trail). A convenience like [WhenDiscardThis], for
  * [Trigger.onCardTrashed]: only the player who trashed this card resolves it, even if it wasn't
  * theirs (trashed from the Supply by Lurker, it's still you who trashed it, as for Fortress). It's
- * a "you may", never offered in Clean-up, as [WhenDiscardThis] is.
+ * [optional] by default, and never offered in Clean-up, as [WhenDiscardThis] is.
  */
 interface WhenTrashThis : Trigger {
 	/** As for [WhenGainThis.movesThis]: playing it moves it out of the trash (Trail). */
 	val movesThis: Boolean get() = false
+
+	/** As for [WhenDiscardThis.optional]: true by default. */
+	val optional: Boolean get() = true
 
 	/** The ability. Inside, `this` is the trashing player's scope, and [card] is this card. */
 	suspend fun PlayerScope.whenTrashThis(card: Tracked)
@@ -419,7 +433,7 @@ interface WhenTrashThis : Trigger {
 	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: Card): Response? {
 		if (occurrence.trashed.card != card || player != occurrence.trasher || isCleanUp) return null
 		val trashed = occurrence.trashed
-		return Response(card, needs = if (movesThis) listOf(trashed) else emptyList()) {
+		return Response(card, mandatory = !optional, needs = if (movesThis) listOf(trashed) else emptyList()) {
 			whenTrashThis(trashed)
 		}
 	}

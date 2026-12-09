@@ -1042,12 +1042,14 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
    there: `playNow` (Pirate, Clerk) puts it into its owner's play area using no Action, on
    anyone's turn, and Clean-up discards every player's play area. New:
    - `WhenDiscardThis` and `WhenTrashThis`, conveniences like `WhenGainThis`: only for the player
-     who discarded (trashed) this card. Every card with one says "you may" and "other than in
-     Clean-up", so they're responses the player may decline, not offered in anyone's Clean-up
-     (`PlayerScope.isCleanUp`); a card whose ability must happen would need a flag. Tunnel moved
-     onto `WhenDiscardThis`. A card with several (Trail) has one `movesThis` for all of them.
-   - Trail's when-gain ability is `WhenGainThis`, which is mandatory, so its "you may" is a
-     question inside; its other two are declinable responses. Both ways are "you may".
+     who discarded (trashed) this card, and not offered in anyone's Clean-up
+     (`PlayerScope.isCleanUp`). Tunnel moved onto `WhenDiscardThis`.
+   - All three have `optional`: a "you may" ability is a response the player may decline, so it
+     reads like any other ("You discarded Trail. Use an ability?"). It's false by default for
+     gains, where most must happen, and true for trashes and discards, where all of ours are
+     "you may". A when-gain "may" that's a choice inside (Farmhands, Inn, Souk: choose nothing)
+     stays mandatory, or it would ask twice. A card with several (Trail) has one `movesThis` and
+     one `optional` for all of them, which is fine while no card needs them to differ.
    Bots: Trail is a cantrip; they always play Guard Dog against an Attack, and Weaver and Trail
    whenever they can (a card responding to its own occurrence).
 3. **Exchanging:** Trader (2020) swaps a card just gained for a Silver: returning it to its pile
