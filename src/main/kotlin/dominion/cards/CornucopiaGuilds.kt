@@ -7,9 +7,14 @@ import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardSpec
 import dominion.game.CardType
+import dominion.game.GainLimit
+import dominion.game.GameRule
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.game.Labeled
 import dominion.game.NameFor
 import dominion.game.Occurrence
+import dominion.game.Overpay
 import dominion.game.Overpayment
 import dominion.game.Phase
 import dominion.game.Play
@@ -17,9 +22,6 @@ import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
 import dominion.game.ScoringScope
-import dominion.game.GainLimit
-import dominion.game.GameRule
-import dominion.game.Overpay
 import dominion.game.Tracked
 import dominion.game.Treasure
 import dominion.game.TreasureCard
@@ -29,6 +31,7 @@ import dominion.game.WhenGainThis
 import dominion.game.attack
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
+import dominion.game.fromPile
 import dominion.game.named
 import dominion.game.ofType
 import dominion.game.oneOfEachName
@@ -41,7 +44,7 @@ import dominion.game.upTo
 // turn, Coffers, overpaying, piles of their own): see IDEAS.md.
 
 /** +1 Action, +1 Buy, +1 Coffers. */
-object CandlestickMaker : CardDef("Candlestick Maker", 2), Action {
+object CandlestickMaker : KingdomCard("Candlestick Maker", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		plusBuys(1)
@@ -53,7 +56,7 @@ object CandlestickMaker : CardDef("Candlestick Maker", 2), Action {
  * +1 Card, +1 Action, +1 Buy. Overpay: +1 Card per $1 overpaid at the end of this turn, after
  * Clean-up has drawn the new hand.
  */
-object Farrier : CardDef("Farrier", 2), Action, Overpay {
+object Farrier : KingdomCard("Farrier", 2), Action, Overpay {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -67,7 +70,7 @@ object Farrier : CardDef("Farrier", 2), Action, Overpay {
 }
 
 /** +1 Card, +1 Action. You may discard a card for +1 Action, then you may discard a card for +1 Buy. */
-object Hamlet : CardDef("Hamlet", 2), Action {
+object Hamlet : KingdomCard("Hamlet", 2), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -82,7 +85,7 @@ object Hamlet : CardDef("Hamlet", 2), Action {
  * can differ). Overpay: gain 2 Action cards each costing exactly what was overpaid, a Potion
  * included, also one at a time. Costs are as they are when each card is gained.
  */
-object Stonemason : CardDef("Stonemason", 2), Action, Overpay {
+object Stonemason : KingdomCard("Stonemason", 2), Action, Overpay {
 	override suspend fun Play.effect() {
 		val cheaper = GainLimit.cheaper()
 		val trashed = trashFromHand(AnyCard, cheaper) ?: return
@@ -99,7 +102,7 @@ object Stonemason : CardDef("Stonemason", 2), Action, Overpay {
  * it into play (in the Buy phase, if it was bought then, too late to play Treasures it draws).
  * If something has moved it first (Watchtower), it can't play itself.
  */
-object Infirmary : CardDef("Infirmary", 3), Action, Overpay {
+object Infirmary : KingdomCard("Infirmary", 3), Action, Overpay {
 	override val overpayMovesThis = true
 
 	override suspend fun Play.effect() {
@@ -116,7 +119,7 @@ object Infirmary : CardDef("Infirmary", 3), Action, Overpay {
  * +1 Action. Reveal your hand: if no two cards in it share a name, +3 Cards, otherwise +1 Card.
  * An empty hand has no two the same, so it draws 3.
  */
-object Menagerie : CardDef("Menagerie", 3), Action {
+object Menagerie : KingdomCard("Menagerie", 3), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		revealHand()
@@ -129,7 +132,7 @@ object Menagerie : CardDef("Menagerie", 3), Action {
  * using no Action. Shop itself is in play, so it can't play another Shop. What's in play is
  * checked as you choose: cards that have left play don't count.
  */
-object Shop : CardDef("Shop", 3), Action {
+object Shop : KingdomCard("Shop", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusCoins(1)
@@ -143,7 +146,7 @@ object Shop : CardDef("Shop", 3), Action {
  * +1 Action. Reveal your top 3 cards; the player to your left picks one of them, which you discard,
  * and the rest go into your hand. With fewer than 3 cards to reveal, they still pick one.
  */
-object Advisor : CardDef("Advisor", 4), Action {
+object Advisor : KingdomCard("Advisor", 4), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val revealed = revealFromDeck(3)
@@ -161,7 +164,7 @@ object Advisor : CardDef("Advisor", 4), Action {
  * next turn, using no Action, in place of your Action phase. Other when-gain abilities can go
  * first. A Duration played then stays out until the turn after, like any other.
  */
-object Farmhands : CardDef("Farmhands", 4), Action, WhenGainThis {
+object Farmhands : KingdomCard("Farmhands", 4), Action, WhenGainThis {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
@@ -178,7 +181,7 @@ object Farmhands : CardDef("Farmhands", 4), Action, WhenGainThis {
  * it stays there. Overpay: per $1 overpaid, put a card from your discard pile onto your deck,
  * any card (this Herald is there by then), in any order: as many as there are, if fewer.
  */
-object Herald : CardDef("Herald", 4), Action, Overpay {
+object Herald : KingdomCard("Herald", 4), Action, Overpay {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -193,7 +196,7 @@ object Herald : CardDef("Herald", 4), Action, Overpay {
 }
 
 /** +1 Card, +2 Actions. You may discard a Treasure for +1 Coffers: no Treasure discarded, no Coffers. */
-object Plaza : CardDef("Plaza", 4), Action {
+object Plaza : KingdomCard("Plaza", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
@@ -206,7 +209,7 @@ object Plaza : CardDef("Plaza", 4), Action {
  * One card at a time, gain included, so when-trash and when-gain abilities from the first come
  * before the second card is chosen.
  */
-object Remake : CardDef("Remake", 4), Action {
+object Remake : KingdomCard("Remake", 4), Action {
 	override suspend fun Play.effect() {
 		val upgrade = GainLimit(+1, exact = true)
 		// `repeat(2) { … }` runs the block twice; `return@repeat` ends only this time through,
@@ -224,7 +227,7 @@ object Remake : CardDef("Remake", 4), Action {
  * are the Banes. Reactions to the Attack come first, so a Bane that's a Reaction (Moat) must
  * still be in hand when the Curse comes, to be revealed again.
  */
-object YoungWitch : CardDef("Young Witch", 4, CardType.ATTACK), Action {
+object YoungWitch : KingdomCard("Young Witch", 4, CardType.ATTACK), Action {
 	/**
 	 * The Bane pile, chosen at setup. Declared before [inGamesUsingThis], which uses it: an
 	 * object's properties are set in the order they're written, and one used before it's set
@@ -241,7 +244,7 @@ object YoungWitch : CardDef("Young Witch", 4, CardType.ATTACK), Action {
 		val bane = checkNotNull(game.cardChosenFor(Bane)) { "A game with Young Witch has no Bane" }
 		attack {
 			val revealed = reveal(
-				named(bane), from = hand, optional = true,
+				fromPile(bane), from = hand, optional = true,
 				suffix = "(the Bane), or gain a Curse")
 			if (revealed == null) gain(Curse)
 		}
@@ -249,7 +252,7 @@ object YoungWitch : CardDef("Young Witch", 4, CardType.ATTACK), Action {
 }
 
 /** +1 Card, +1 Action, +1 Coffers. In games using it, every player starts with 1 Coffers. */
-object Baker : CardDef("Baker", 5), Action {
+object Baker : KingdomCard("Baker", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -267,7 +270,7 @@ object Baker : CardDef("Baker", 5), Action {
  * spent. Those Coffers still give +$1 each, as spending them always does. With none spent, the
  * gain is still up to the trashed card's cost.
  */
-object Butcher : CardDef("Butcher", 5), Action {
+object Butcher : KingdomCard("Butcher", 5), Action {
 	override suspend fun Play.effect() {
 		plusCoffers(2)
 		val trashed = trashFromHand(AnyCard, GainLimit(+spendableCoffers), optional = true) ?: return
@@ -277,7 +280,7 @@ object Butcher : CardDef("Butcher", 5), Action {
 }
 
 /** Reveal your top 4 cards. Put one of each differently named card among them into your hand, and discard the rest. */
-object Carnival : CardDef("Carnival", 5), Action {
+object Carnival : KingdomCard("Carnival", 5), Action {
 	override suspend fun Play.effect() {
 		val revealed = revealFromDeck(4)
 		putAllIntoHand(revealed.oneOfEachName())
@@ -290,7 +293,7 @@ object Carnival : CardDef("Carnival", 5), Action {
  * outside the Supply. When you gain a Ferryman, you gain one of those. Only Ferryman gains from
  * that pile, and it never counts as an empty Supply pile.
  */
-object Ferryman : CardDef("Ferryman", 5), Action, WhenGainThis {
+object Ferryman : KingdomCard("Ferryman", 5), Action, WhenGainThis {
 	/** Ferryman's pile, chosen at setup. Before [inGamesUsingThis], as for [YoungWitch.Bane]. */
 	val FerrymanPile = GameRule.ExtraKingdomPile("Ferryman's pile", inSupply = false) { it.printedCostIn(3..4) }
 
@@ -314,7 +317,7 @@ object Ferryman : CardDef("Ferryman", 5), Action, WhenGainThis {
  * gained, whether or not anyone has a Footpad. The start of a turn counts as its Action phase. A
  * draw can take the gained card itself, if it was gained onto the deck.
  */
-object Footpad : CardDef("Footpad", 5, CardType.ATTACK), Action {
+object Footpad : KingdomCard("Footpad", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoffers(2)
 		attack { discardDownTo(3) }
@@ -338,7 +341,7 @@ object Footpad : CardDef("Footpad", 5, CardType.ATTACK), Action {
  * this, even if something has moved the gained card since. If nothing was gained, nothing is
  * trashed. Played twice (Tiara), it counts again, without itself if the first gain trashed it.
  */
-object HornOfPlenty : CardDef("Horn of Plenty", 5), Treasure {
+object HornOfPlenty : KingdomCard("Horn of Plenty", 5), Treasure {
 	override val coinValue = 0 // it gains instead
 
 	override suspend fun Play.effect() {
@@ -351,7 +354,7 @@ object HornOfPlenty : CardDef("Horn of Plenty", 5), Treasure {
  * +1 Card, +1 Action. Reveal your hand, then reveal cards from your deck until one turns up that
  * isn't a copy of a card in your hand. Put that one into your hand and discard the rest.
  */
-object HuntingParty : CardDef("Hunting Party", 5), Action {
+object HuntingParty : KingdomCard("Hunting Party", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -367,7 +370,7 @@ object HuntingParty : CardDef("Hunting Party", 5), Action {
  * you choose whether they gain a copy or you do (Potion cards included). If that card's pile is
  * empty, or it has none, nobody gains a copy and you aren't asked.
  */
-object Jester : CardDef("Jester", 5, CardType.ATTACK), Action {
+object Jester : KingdomCard("Jester", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
@@ -397,7 +400,7 @@ object Jester : CardDef("Jester", 5, CardType.ATTACK), Action {
  * Supply, with one of each Reward in a 2-player game and two of each otherwise. With no Rewards
  * left, the Province can still be set aside, for nothing.
  */
-object Joust : CardDef("Joust", 5), Action {
+object Joust : KingdomCard("Joust", 5), Action {
 	/** The Reward pile. Before [inGamesUsingThis], as for [YoungWitch.Bane]. */
 	val Rewards = GameRule.PileOutsideSupply("Rewards") { players -> REWARDS.flatMap { reward -> List(if (players == 2) 1 else 2) { reward } } }
 
@@ -423,7 +426,7 @@ object Joust : CardDef("Joust", 5), Action {
  * Name a card, then reveal cards from your deck until 3 turn up that aren't named that. Put those
  * 3 into your hand and discard the rest. It isn't drawing, so nothing that changes draws applies.
  */
-object Journeyman : CardDef("Journeyman", 5), Action {
+object Journeyman : KingdomCard("Journeyman", 5), Action {
 	override suspend fun Play.effect() {
 		val named = nameACard("Name a card for Journeyman to skip", NameFor.SKIP)
 		val dig = digFor(3) { it.def != named }
@@ -437,7 +440,7 @@ object Journeyman : CardDef("Journeyman", 5), Action {
  * Buy phase: bought or not, and before it was played too. Too late to spend them on a buy. Played
  * twice (Throne Room), it gives them twice.
  */
-object MerchantGuild : CardDef("Merchant Guild", 5), Action {
+object MerchantGuild : KingdomCard("Merchant Guild", 5), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(1)
@@ -450,7 +453,7 @@ object MerchantGuild : CardDef("Merchant Guild", 5), Action {
  * finishing before the next. Gaining a Curse that Watchtower then trashes still counts; none left,
  * or Possession taking it, doesn't. The others gain their Curses even if there's no Gold.
  */
-object Soothsayer : CardDef("Soothsayer", 5, CardType.ATTACK), Action {
+object Soothsayer : KingdomCard("Soothsayer", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		gain(Gold)
 		attack {
@@ -460,12 +463,12 @@ object Soothsayer : CardDef("Soothsayer", 5, CardType.ATTACK), Action {
 }
 
 /** Worth 2 VP for every 5 differently named cards you have, rounded down, counting itself. */
-object Fairgrounds : CardDef("Fairgrounds", 6), Victory {
+object Fairgrounds : KingdomCard("Fairgrounds", 6), Victory {
 	override fun ScoringScope.victoryPoints(card: Card) = 2 * (cards.differentlyNamedCount() / 5)
 }
 
 /** The Cornucopia & Guilds cards we have so far. */
-val CORNUCOPIA_GUILDS: List<CardDef> = listOf(
+val CORNUCOPIA_GUILDS: List<KingdomPile> = listOf(
 	CandlestickMaker, Farrier, Hamlet, Stonemason, Infirmary, Menagerie, Shop, Advisor, Farmhands, Herald, Plaza, Remake,
 	YoungWitch, Baker, Butcher, Carnival, Ferryman, Footpad, HornOfPlenty, HuntingParty, Jester, Joust, Journeyman,
 	MerchantGuild, Soothsayer, Fairgrounds,
@@ -561,7 +564,7 @@ val REWARDS: List<CardDef> = listOf(Coronet, Courser, Demesne, Housecarl, HugeTu
  * rest back in any order. Overpay: per $1 overpaid, look at your top card and trash it, discard
  * it or put it back: one at a time, so a card put back is looked at again.
  */
-object Doctor : CardDef("Doctor", 3), Action, Overpay {
+object Doctor : KingdomCard("Doctor", 3), Action, Overpay {
 	override suspend fun Play.effect() {
 		val named = nameACard("Name a card for Doctor to trash", NameFor.TRASH)
 		val revealed = revealFromDeck(3)
@@ -593,7 +596,7 @@ object Doctor : CardDef("Doctor", 3), Action, Overpay {
  * (the card you gained, if any) and +$1. Everyone reveals before you choose what to gain.
  * Setup: the Prize pile, outside the Supply, one of each Prize.
  */
-object Tournament : CardDef("Tournament", 4), Action {
+object Tournament : KingdomCard("Tournament", 4), Action {
 	/** The Prize pile. Before [inGamesUsingThis], as for [YoungWitch.Bane]. */
 	val Prizes = GameRule.PileOutsideSupply("Prizes") { PRIZES }
 
@@ -621,7 +624,7 @@ object Tournament : CardDef("Tournament", 4), Action {
 }
 
 /** $1. Overpay: gain a Silver per $1 overpaid. */
-object Masterpiece : CardDef("Masterpiece", 3), Treasure, Overpay {
+object Masterpiece : KingdomCard("Masterpiece", 3), Treasure, Overpay {
 	override val coinValue = 1
 
 	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
@@ -634,7 +637,7 @@ object Masterpiece : CardDef("Masterpiece", 3), Treasure, Overpay {
  * hand and discard the rest. It isn't drawing, so nothing that changes draws applies (Farming
  * Village 2).
  */
-object FarmingVillage : CardDef("Farming Village", 4), Action {
+object FarmingVillage : KingdomCard("Farming Village", 4), Action {
 	override suspend fun Play.effect() {
 		plusActions(2)
 		val dig = digFor { it.isAction || it.isTreasure }
@@ -647,7 +650,7 @@ object FarmingVillage : CardDef("Farming Village", 4), Action {
  * +$2. Each other player reveals cards from their deck until a Victory card or a Curse turns up,
  * puts it back on top and discards the rest. One who finds neither discards everything revealed.
  */
-object FortuneTeller : CardDef("Fortune Teller", 3, CardType.ATTACK), Action {
+object FortuneTeller : KingdomCard("Fortune Teller", 3, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
@@ -662,7 +665,7 @@ object FortuneTeller : CardDef("Fortune Teller", 3, CardType.ATTACK), Action {
  * Reveal your top 4 cards and discard them, then +$1 for each differently named card among them.
  * With fewer than 4 to reveal (after shuffling), it counts the ones there were.
  */
-object Harvest : CardDef("Harvest", 5), Action {
+object Harvest : KingdomCard("Harvest", 5), Action {
 	override suspend fun Play.effect() {
 		val revealed = revealFromDeck(4)
 		val names = revealed.differentlyNamedCount()
@@ -676,7 +679,7 @@ object Harvest : CardDef("Harvest", 5), Action {
  * Attack, you may first set this aside from your hand: then at the start of your next turn, +1
  * Card and it comes back to your hand. Setting it aside isn't revealing it, and several can be.
  */
-object HorseTraders : CardDef("Horse Traders", 4, CardType.REACTION), Action, Trigger {
+object HorseTraders : KingdomCard("Horse Traders", 4, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(3)
@@ -700,7 +703,7 @@ object HorseTraders : CardDef("Horse Traders", 4, CardType.REACTION), Action, Tr
  * discards a copy of it, or reveals their hand to show they have none. You gain a Treasure costing
  * up to $3 more than it onto your deck. Trashing nothing, nothing else happens.
  */
-object Taxman : CardDef("Taxman", 4, CardType.ATTACK), Action {
+object Taxman : KingdomCard("Taxman", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		val upgrade = GainLimit(+3, gains = TreasureCard)
 		val treasure = trashFromHand(TreasureCard, upgrade, optional = true) ?: return
@@ -715,7 +718,7 @@ object Taxman : CardDef("Taxman", 4, CardType.ATTACK), Action {
 }
 
 /** The Cornucopia and Guilds cards the 2nd edition (2024) removed. */
-val CORNUCOPIA_GUILDS_FIRST_EDITION: List<CardDef> =
+val CORNUCOPIA_GUILDS_FIRST_EDITION: List<KingdomPile> =
 	listOf(Doctor, FarmingVillage, FortuneTeller, Harvest, HorseTraders, Masterpiece, Taxman, Tournament)
 
 // ---- Prizes (1st edition) ----

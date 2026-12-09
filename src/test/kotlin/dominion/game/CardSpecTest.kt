@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 
 /** What a [CardSpec] allows, and the words made from it: the noun phrases, and whole prompts. */
 class CardSpecTest {
-	private fun game(vararg kingdom: CardDef) =
+	private fun game(vararg kingdom: KingdomPile) =
 		Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom.toList(), Random(0))
 
 	private val game = game(Smithy, GreatHall)

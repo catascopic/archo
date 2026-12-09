@@ -6,7 +6,8 @@ package dominion.game
  *
  * A spec is a head noun, then qualifiers:
  *  - the head is [AnyCard], a type ([TreasureCard], [ActionCard], [VictoryCard], [ofType]), any
- *    card but one type ([notOfType]: "a non-Victory card"), or one card by name ([named]);
+ *    card but one type ([notOfType]: "a non-Victory card"), one card by name ([named]), or any
+ *    card from a Kingdom pile ([fromPile]);
  *  - qualifiers narrow it: a cost ([costing], with [upTo], [exactly], [lessThan] or [between]), a card or
  *    types left out ([except]), or anything else with its own words ([where]).
  *
@@ -120,6 +121,12 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 		override fun noun(plural: Boolean) = if (plural) "non-$type cards" else "non-$type card"
 	}
 
+	/** Any card from a pile of several different cards ([fromPile]): "card from the Knights pile". */
+	internal data class FromPile(val pile: KingdomPile) : Head {
+		override fun matches(game: Game, card: CardDef, instance: Card?) = card in pile.kinds
+		override fun noun(plural: Boolean) = "${if (plural) "cards" else "card"} from the ${pile.name} pile"
+	}
+
 	internal data class Named(val card: CardDef) : Head {
 		override fun matches(game: Game, card: CardDef, instance: Card?) = card == this.card
 		override fun noun(plural: Boolean) = if (plural) pluralOf(card.name) else card.name
@@ -187,6 +194,12 @@ fun notOfType(type: CardType) = CardSpec(CardSpec.NotOfType(type))
 
 /** One card, by name: `named(Copper)` is "a Copper". */
 fun named(card: CardDef) = CardSpec(CardSpec.Named(card))
+
+/**
+ * A card from a Kingdom pile (Young Witch's Bane): [named] for a pile of one card ("a Pawn"), or
+ * any card from a split pile ("a card from the Knights pile").
+ */
+fun fromPile(pile: KingdomPile): CardSpec = pile.kinds.singleOrNull()?.let(::named) ?: CardSpec(CardSpec.FromPile(pile))
 
 /** "a Treasure", "an Action card", "an Estate". */
 internal fun withArticle(noun: String) = (if (noun.first().uppercaseChar() in "AEIOU") "an " else "a ") + noun

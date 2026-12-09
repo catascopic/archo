@@ -1,42 +1,5 @@
 package dominion
 
-import dominion.bots.BigMoneyBot
-import dominion.bots.HeuristicBot
-import dominion.game.CardDef
-import dominion.game.GameRule
-import dominion.cards.ALL_KINGDOM_CARDS
-import dominion.cards.CURRENT_KINGDOM_CARDS
-import dominion.cards.EXPANSIONS
-import dominion.cards.PREVIEW
-import dominion.cards.PROSPERITY
-import dominion.cards.PROSPERITY_FIRST_EDITION
-import dominion.cli.ConsoleDecider
-import dominion.cli.EventFormatter
-import dominion.cli.GameLog
-import dominion.cli.LoggingDecider
-import dominion.cli.NameColors
-import dominion.cli.QuitGame
-import dominion.cli.Symbols
-import dominion.cli.buildKingdom
-import dominion.cli.chooseExtraPiles
-import dominion.cli.decideColonies
-import dominion.cli.parseCardNames
-import dominion.cli.parseExpansions
-import dominion.cli.resultLines
-import dominion.cli.collapseRepeats
-import dominion.cli.joinBonuses
-import dominion.game.Decider
-import dominion.game.Game
-import dominion.game.Player
-import dominion.game.Seat
-import dominion.game.costText
-import dominion.remote.GameServer
-import java.io.FileDescriptor
-import java.io.FileOutputStream
-import java.io.IOException
-import java.io.PrintStream
-import java.net.ServerSocket
-import java.nio.file.Path
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
@@ -53,11 +16,48 @@ import com.github.ajalt.clikt.parameters.options.varargValues
 import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.enum
 import com.github.ajalt.clikt.parameters.types.int
-import com.github.ajalt.clikt.parameters.types.restrictTo
 import com.github.ajalt.clikt.parameters.types.path
+import com.github.ajalt.clikt.parameters.types.restrictTo
+import dominion.bots.BigMoneyBot
+import dominion.bots.HeuristicBot
+import dominion.cards.ALL_KINGDOM_CARDS
+import dominion.cards.CURRENT_KINGDOM_CARDS
+import dominion.cards.EXPANSIONS
+import dominion.cards.PREVIEW
+import dominion.cards.PROSPERITY
+import dominion.cards.PROSPERITY_FIRST_EDITION
+import dominion.cli.ConsoleDecider
+import dominion.cli.EventFormatter
+import dominion.cli.GameLog
+import dominion.cli.LoggingDecider
+import dominion.cli.NameColors
+import dominion.cli.QuitGame
+import dominion.cli.Symbols
+import dominion.cli.buildKingdom
+import dominion.cli.chooseExtraPiles
+import dominion.cli.collapseRepeats
+import dominion.cli.decideColonies
 import dominion.cli.decideShelters
-import kotlinx.coroutines.runBlocking
+import dominion.cli.joinBonuses
+import dominion.cli.parseCardNames
+import dominion.cli.parseExpansions
+import dominion.cli.resultLines
+import dominion.game.Decider
+import dominion.game.Game
+import dominion.game.GameRule
+import dominion.game.KingdomPile
+import dominion.game.Player
+import dominion.game.Seat
+import dominion.game.costText
+import dominion.remote.GameServer
+import java.io.FileDescriptor
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.PrintStream
+import java.net.ServerSocket
+import java.nio.file.Path
 import kotlin.random.Random
+import kotlinx.coroutines.runBlocking
 
 /**
  * The explanation printed after the option list by `--help`. A raw string (`"""`) can span lines;
@@ -102,13 +102,13 @@ private enum class BotKind(val title: String, val make: () -> Decider) {
 
 /** The kingdom, whether the game is with Colonies and with Shelters, and the extra piles its cards asked for (Young Witch's Bane). */
 private class Setup(
-	val kingdom: List<CardDef>,
+	val kingdom: List<KingdomPile>,
 	val colonies: Boolean,
 	val shelters: Boolean,
-	val extraPiles: Map<GameRule.ExtraKingdomPile, CardDef>,
+	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile>,
 ) {
 	/** What's printed before the game, the Kingdom's names in [colors]. */
-	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it)} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
+	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
 		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: $card" } +
 		(if (colonies) "\nWith Platinum and Colony." else "") +
 		if (shelters) "\nWith Shelters." else ""
@@ -122,7 +122,7 @@ private class Setup(
  * Shelters (if [colonies] or [shelters] doesn't say, by chance), and the extra piles its cards ask
  * for, chosen with [random].
  */
-private fun setUp(cards: List<CardDef>, pool: List<CardDef>, colonies: Boolean?, shelters: Boolean?, random: Random): Setup {
+private fun setUp(cards: List<KingdomPile>, pool: List<KingdomPile>, colonies: Boolean?, shelters: Boolean?, random: Random): Setup {
 	val kingdom = buildKingdom(cards, pool, random)
 	val withColonies = colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
 	val withShelters = shelters ?: decideShelters(kingdom, random)
@@ -164,10 +164,10 @@ private class SetupOptions : OptionGroup() {
 		.path(canBeFile = false)
 
 	/** The cards named with --cards. */
-	fun cards(): List<CardDef> = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
+	fun cards(): List<KingdomPile> = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
 
 	/** Where random kingdom cards come from. */
-	fun pool(): List<CardDef> {
+	fun pool(): List<KingdomPile> {
 		// Without --expansions, random cards come from the expansions in print (the default: all of them).
 		val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS
 			else parseExpansions(expansionWords.joinToString(" "), EXPANSIONS)
@@ -194,9 +194,9 @@ private class SetupOptions : OptionGroup() {
 private class Options(
 	val demo: Boolean,
 	val seed: Int?,
-	val cards: List<CardDef>,
+	val cards: List<KingdomPile>,
 	val bots: List<BotKind>,
-	val pool: List<CardDef>,
+	val pool: List<KingdomPile>,
 	/** Whether to play with Colonies, if the command line said; null leaves it to chance. */
 	val colonies: Boolean?,
 	/** Whether to start with Shelters, if the command line said; null leaves it to chance. */

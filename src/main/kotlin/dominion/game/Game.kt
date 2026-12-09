@@ -1,7 +1,5 @@
 package dominion.game
 
-import dominion.cards.BASIC_CARDS
-import dominion.cards.COLONY_CARDS
 import dominion.cards.Colony
 import dominion.cards.Copper
 import dominion.cards.Curse
@@ -11,7 +9,7 @@ import dominion.cards.Gold
 import dominion.cards.Platinum
 import dominion.cards.Potion
 import dominion.cards.Province
-import dominion.cards.RULES_BY_TYPE
+import dominion.cards.rulesOf
 import dominion.cards.SHELTERS
 import dominion.cards.Silver
 import kotlin.random.Random
@@ -137,8 +135,8 @@ private val SETS_OFF_ABILITIES = setOf(MoveReason.GAIN, MoveReason.TRASH, MoveRe
  */
 class Game(
 	seats: List<Seat>,
-	/** The Kingdom cards chosen for this game, without the extra piles' cards ([cardChosenFor]). */
-	val kingdom: List<CardDef>,
+	/** The Kingdom piles chosen for this game, without the extra piles ([cardChosenFor]). */
+	val kingdom: List<KingdomPile>,
 	private val random: Random = Random.Default,
 	/**
 	 * What each player starts with, if not the usual: 7 Coppers and 3 Estates, or with Shelters
@@ -157,16 +155,15 @@ class Game(
 	 */
 	val usesShelters: Boolean = false,
 	/**
-	 * The Kingdom card chosen for each extra pile the cards in the game ask for (Young Witch's
+	 * The Kingdom pile chosen for each extra pile the cards in the game ask for (Young Witch's
 	 * Bane, Ferryman's pile): see [GameRule.ExtraKingdomPile]. Setup chooses them at random
 	 * ([dominion.cli.chooseExtraPiles]); there must be one for each, and none besides.
 	 */
-	val extraPiles: Map<GameRule.ExtraKingdomPile, CardDef> = emptyMap(),
+	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
 ) {
 	init {
 		require(seats.size in 2..6) { "Dominion is for 2 to 6 players" }
-		require(kingdom.toSet().size == kingdom.size) { "Duplicate kingdom cards: $kingdom" }
-		require(kingdom.none { it in BASIC_CARDS || it in COLONY_CARDS }) { "Basic cards are added to the Supply, not chosen" }
+		require(kingdom.toSet().size == kingdom.size) { "Duplicate kingdom piles: $kingdom" }
 	}
 
 	val players: List<Player> = seats.mapIndexed { i, seat -> Player(PlayerId(i), seat.name, seat.decider) }
@@ -206,18 +203,17 @@ class Game(
 		field = mutableListOf<GameEvent>()
 
 	/**
-	 * Each of the game's rules, with the card that brought it into the game: the first that
-	 * names it, in kingdom order. A card brings its own ([CardDef.inGamesUsingThis]), then those
-	 * of its printed types ([RULES_BY_TYPE]: a Looter brings the Ruins). For the console's status
+	 * Each of the game's rules, with the pile that brought it into the game: the first that
+	 * names it, in kingdom order. A pile brings its own ([KingdomPile.inGamesUsingThis]), then those
+	 * of its cards' printed types ([rulesOf]: a Looter brings the Ruins). For the console's status
 	 * ("All game: … (Footpad)").
 	 *
 	 * `buildMap { }` makes a map by running the block on a new mutable one, then hands it back
 	 * read-only. Like `mutableMapOf`, it keeps the order entries were first put in.
 	 */
-	internal val rulesFrom: Map<GameRule, CardDef> = buildMap {
-		for (card in kingdom + extraPiles.values) {
-			val fromTypes = card.types.flatMap { RULES_BY_TYPE[it].orEmpty() }
-			for (rule in card.inGamesUsingThis + fromTypes) putIfAbsent(rule, card)
+	internal val rulesFrom: Map<GameRule, KingdomPile> = buildMap {
+		for (pile in kingdom + extraPiles.values) {
+			for (rule in rulesOf(pile)) putIfAbsent(rule, pile)
 		}
 	}
 
@@ -233,10 +229,10 @@ class Game(
 	init {
 		val asked = rules.filterIsInstance<GameRule.ExtraKingdomPile>().toSet()
 		require(extraPiles.keys == asked) { "Extra piles chosen for ${extraPiles.keys}, but the cards in the game ask for $asked" }
-		for ((rule, card) in extraPiles) {
-			require(rule.allows(card) && card !in kingdom && card !in BASIC_CARDS && card !in COLONY_CARDS) { "$card can't be the $rule" }
+		for ((rule, pile) in extraPiles) {
+			require(rule.allows(pile) && pile !in kingdom) { "$pile can't be the $rule" }
 		}
-		require(extraPiles.values.toSet().size == extraPiles.size) { "Two extra piles of the same card: $extraPiles" }
+		require(extraPiles.values.toSet().size == extraPiles.size) { "Two extra piles the same: $extraPiles" }
 	}
 
 	val supply: Supply = buildSupply(kingdom + extraPiles.filterKeys { it.inSupply }.values)
@@ -263,8 +259,8 @@ class Game(
 		?: (rule as? GameRule.ExtraKingdomPile)?.let { extraPiles[it] }?.let { supply.pileNamed(it.name) }
 		?: (rule as? GameRule.ShuffledSupplyPile)?.takeIf { it in rules }?.let { supply.pileNamed(it.name) }
 
-	/** The Kingdom card chosen for [rule] (Young Witch's Bane), or null if no card in this game asks for one. */
-	fun cardChosenFor(rule: GameRule.ExtraKingdomPile): CardDef? = extraPiles[rule]
+	/** The Kingdom pile chosen for [rule] (Young Witch's Bane), or null if no card in this game asks for one. */
+	fun cardChosenFor(rule: GameRule.ExtraKingdomPile): KingdomPile? = extraPiles[rule]
 
 	/**
 	 * The extra-pile rules [pile] was chosen for at setup: Young Witch's Bane, Ferryman's pile.
@@ -772,7 +768,7 @@ class Game(
 		for (card in player.deck) setLocation(card, Location(player.deck))
 	}
 
-	private fun buildSupply(kingdom: List<CardDef>): Supply {
+	private fun buildSupply(kingdom: List<KingdomPile>): Supply {
 		val playerCount = players.size
 		val victoryPileSize = if (playerCount == 2) 8 else 12
 		val provincePileSize = when (playerCount) {
@@ -793,25 +789,29 @@ class Game(
 		sizes[Province] = provincePileSize
 		if (usesColonies) sizes[Colony] = if (playerCount == 2) 8 else 12
 		sizes[Curse] = 10 * (playerCount - 1)
-		fun pileOf(def: CardDef, size: Int) = SupplyPile(def.name).also { pile -> repeat(size) { createCard(def, pile) } }
-		val basic = sizes.map { (def, size) -> pileOf(def, size) }
+		val basic = sizes.map { (def, size) -> SupplyPile(def.name, def.types).also { pile -> repeat(size) { createCard(def, pile) } } }
 		// After the Curses: the shuffled piles the cards in the game add (Ruins), dealt from all
 		// their cards. The rest are left out of the game.
 		val added = rules.filterIsInstance<GameRule.ShuffledSupplyPile>().map { rule ->
 			cardKinds += rule.kinds
 			val dealt = rule.kinds.flatMap { def -> List(rule.copiesOfEach) { def } }.shuffled(random).take(rule.size(playerCount))
-			SupplyPile(rule.name, Visibility.TOP_CARD).also { pile -> dealt.forEach { createCard(it, pile) } }
+			// The Ruins all have the same types, which are the pile's (Rules § IV, "Pile type and cost").
+			SupplyPile(rule.name, rule.kinds.first().types, Visibility.TOP_CARD).also { pile -> dealt.forEach { createCard(it, pile) } }
 		}
-		val kingdomPiles = kingdom.sortedWith(compareBy({ it.printedCost }, { it.name })).map { pileOf(it, kingdomPileSize(it)) }
+		val kingdomPiles = kingdom.sortedWith(compareBy({ it.printedCost }, { it.name })).map { kingdomPile ->
+			val visibility = if (kingdomPile.shuffled) Visibility.TOP_CARD else Visibility.EVERYONE
+			cardKinds += kingdomPile.kinds // in the pile's order, not the order they're dealt in
+			SupplyPile(kingdomPile.name, kingdomPile.types, visibility).also { pile -> dealt(kingdomPile).forEach { createCard(it, pile) } }
+		}
 		return Supply(basic + added + kingdomPiles)
 	}
 
-	/** A Kingdom card's pile: its own size if it says (Rats), as many as the Victory piles for a Victory card, else 10. */
-	private fun kingdomPileSize(def: CardDef): Int = def.pileSize ?: when {
-		!isType(def, CardType.VICTORY) -> 10
-		players.size == 2 -> 8
-		else -> 12
-	}
+	/**
+	 * What's in [pile] for this game, shuffled if it's shuffled at setup (Knights), bottom card
+	 * first: the order to put them on the pile in, since a zone's top is its last card.
+	 */
+	private fun dealt(pile: KingdomPile): List<CardDef> =
+		pile.deal(players.size).let { if (pile.shuffled) it.shuffled(random) else it }.asReversed()
 
 	private fun buildNonSupplyPiles(): Map<GameRule, NonSupplyPile> {
 		val piles = linkedMapOf<GameRule, NonSupplyPile>()
@@ -820,8 +820,8 @@ class Game(
 				is GameRule.PileOutsideSupply ->
 					piles[rule] = NonSupplyPile(rule.name).also { pile -> rule.cards(players.size).forEach { createCard(it, pile) } }
 				is GameRule.ExtraKingdomPile -> if (!rule.inSupply) {
-					val def = extraPiles.getValue(rule)
-					piles[rule] = NonSupplyPile(def.name).also { pile -> repeat(kingdomPileSize(def)) { createCard(def, pile) } }
+					val kingdomPile = extraPiles.getValue(rule)
+					piles[rule] = NonSupplyPile(kingdomPile.name).also { pile -> dealt(kingdomPile).forEach { createCard(it, pile) } }
 				}
 				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.ShuffledSupplyPile -> {}
 			}

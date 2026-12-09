@@ -3,7 +3,8 @@ package dominion.cards
 import dominion.game.Action
 import dominion.game.AnyCard
 import dominion.game.Card
-import dominion.game.CardDef
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.Extension
 import dominion.game.FaceDownMat
@@ -33,7 +34,7 @@ import dominion.game.upTo
 //
 // Then the eight cards the 2nd edition removed, in their last printed versions.
 
-object Astrolabe : CardDef("Astrolabe", 3, CardType.DURATION), Treasure {
+object Astrolabe : KingdomCard("Astrolabe", 3, CardType.DURATION), Treasure {
 	override val coinValue = 1
 
 	/**
@@ -59,7 +60,7 @@ object Astrolabe : CardDef("Astrolabe", 3, CardType.DURATION), Treasure {
  * after other start-of-turn abilities. Two Blockades on the same card mean two Curses. If the
  * gained card is moved (Watchtower), both abilities stop and Blockade is discarded this turn.
  */
-object Blockade : CardDef("Blockade", 4, CardType.ATTACK, CardType.DURATION), Action {
+object Blockade : KingdomCard("Blockade", 4, CardType.ATTACK, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		val gained = gainCardCostingUpTo(4, dest = newFaceUpZone("set aside with Blockade")) ?: return
 		atStartOfNextTurn { putIntoHand(gained) }.alsoRequire(gained)
@@ -76,7 +77,7 @@ object Blockade : CardDef("Blockade", 4, CardType.ATTACK, CardType.DURATION), Ac
 	}
 }
 
-object Bazaar : CardDef("Bazaar", 5), Action {
+object Bazaar : KingdomCard("Bazaar", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
@@ -88,7 +89,7 @@ object Bazaar : CardDef("Bazaar", 5), Action {
  * The simplest Duration: a cantrip now and +1 Card at the start of the next turn. It stays in
  * play until then (and a Throne Room that played it stays too).
  */
-object Caravan : CardDef("Caravan", 4, CardType.DURATION), Action {
+object Caravan : KingdomCard("Caravan", 4, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -103,7 +104,7 @@ object Caravan : CardDef("Caravan", 4, CardType.DURATION), Action {
  * Two Corsairs still take only that one card: the second has lost track of it. Moat and
  * Lighthouse protect for the whole time, since who's affected is settled when it's played.
  */
-object Corsair : CardDef("Corsair", 5, CardType.ATTACK, CardType.DURATION), Action {
+object Corsair : KingdomCard("Corsair", 5, CardType.ATTACK, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		atStartOfNextTurn { plusCards(1) }
@@ -130,7 +131,7 @@ object Corsair : CardDef("Corsair", 5, CardType.ATTACK, CardType.DURATION), Acti
 }
 
 /** Each other player discards a Copper. There's nothing to choose between Coppers, so nobody is asked. */
-object Cutpurse : CardDef("Cutpurse", 4, CardType.ATTACK), Action {
+object Cutpurse : KingdomCard("Cutpurse", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
@@ -140,7 +141,7 @@ object Cutpurse : CardDef("Cutpurse", 4, CardType.ATTACK), Action {
 	}
 }
 
-object FishingVillage : CardDef("Fishing Village", 3, CardType.DURATION), Action {
+object FishingVillage : KingdomCard("Fishing Village", 3, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusActions(2)
 		plusCoins(1)
@@ -157,7 +158,7 @@ object FishingVillage : CardDef("Fishing Village", 3, CardType.DURATION), Action
  * Misfits playing Throne Room on Haven), the card stays set aside for the rest of the game, and
  * still counts as yours.
  */
-object Haven : CardDef("Haven", 2, CardType.DURATION), Action {
+object Haven : KingdomCard("Haven", 2, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -174,7 +175,7 @@ object Haven : CardDef("Haven", 2, CardType.DURATION), Action {
  * entering play (Band of Misfits), or a second time by Throne Room, it can't move itself but
  * still takes a card from your hand.
  */
-object Island : CardDef("Island", 4), Action, Victory {
+object Island : KingdomCard("Island", 4), Action, Victory {
 	override val victoryPointValue = 2
 
 	/**
@@ -200,7 +201,7 @@ object Island : CardDef("Island", 4), Action, Victory {
  * turn. The protection ends as your next turn starts, so it doesn't cover that turn. If Lighthouse
  * leaves play, it lasts only until the end of the current turn (2025 rule).
  */
-object Lighthouse : CardDef("Lighthouse", 2, CardType.DURATION), Action {
+object Lighthouse : KingdomCard("Lighthouse", 2, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		plusCoins(1)
@@ -213,7 +214,7 @@ object Lighthouse : CardDef("Lighthouse", 2, CardType.DURATION), Action {
  * Look at the top 3 cards: trash one, discard one, put the other back, in that order. With fewer
  * than 3 to look at, do as much as you can: with 1, trash it.
  */
-object Lookout : CardDef("Lookout", 3), Action {
+object Lookout : KingdomCard("Lookout", 3), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val looking = lookAtFromDeck(3)
@@ -228,7 +229,7 @@ object Lookout : CardDef("Lookout", 3), Action {
  * anyone's turn (your own Witch giving them a Curse counts). Throne Room + Monkey draws 2 each
  * time. With two players, the player to your right is your opponent.
  */
-object Monkey : CardDef("Monkey", 3, CardType.DURATION), Action {
+object Monkey : KingdomCard("Monkey", 3, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		untilNextTurn {
 			val right = game.playerToTheRightOf(player)
@@ -238,7 +239,7 @@ object Monkey : CardDef("Monkey", 3, CardType.DURATION), Action {
 	}
 }
 
-object MerchantShip : CardDef("Merchant Ship", 5, CardType.DURATION), Action {
+object MerchantShip : KingdomCard("Merchant Ship", 5, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		atStartOfNextTurn { plusCoins(2) }
@@ -249,7 +250,7 @@ object MerchantShip : CardDef("Merchant Ship", 5, CardType.DURATION), Action {
  * Either put the top card of your deck face down on your Native Village mat, or put every card
  * from the mat into your hand. Only you may look at the mat. You choose before seeing the card.
  */
-object NativeVillage : CardDef("Native Village", 2), Action {
+object NativeVillage : KingdomCard("Native Village", 2), Action {
 	/** A player's Native Village mat, made the first time they play a Native Village. Face down: only they see its cards. */
 	class Mat(owner: PlayerId) : Extension {
 		val cards = FaceDownMat("Native Village mat", owner)
@@ -282,7 +283,7 @@ object NativeVillage : CardDef("Native Village", 2), Action {
  * Outpost stays in play until the extra turn's Clean-up; one that gave no extra turn stays until
  * the next Clean-up, usually the next player's.
  */
-object Outpost : CardDef("Outpost", 5, CardType.DURATION), Action {
+object Outpost : KingdomCard("Outpost", 5, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		thisTurn { drawInCleanUp(3) }
 		takeExtraTurn(player) { taker -> turnsInARow(taker) < 2 } // but not a third turn in a row
@@ -295,7 +296,7 @@ object Outpost : CardDef("Outpost", 5, CardType.DURATION), Action {
  * it from your hand: it uses no Action, and played on another player's turn it waits in your play
  * area until your turn. Several Pirates can react to one gain.
  */
-object Pirate : CardDef("Pirate", 5, CardType.DURATION, CardType.REACTION), Action, Trigger {
+object Pirate : KingdomCard("Pirate", 5, CardType.DURATION, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		atStartOfNextTurn {
 			gainCard(TreasureCard costing upTo(6), dest = hand)
@@ -318,7 +319,7 @@ object Pirate : CardDef("Pirate", 5, CardType.DURATION, CardType.REACTION), Acti
  * phase (bought in your Buy phase, it's played then). Declining keeps the offer for the next
  * Duration. Throne Room + Sailor can play two gained Durations, but not one twice.
  */
-object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
+object Sailor : KingdomCard("Sailor", 4, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		thisTurn {
@@ -341,7 +342,7 @@ object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
 }
 
 /** +$ equal to the trashed card's cost, as it is when trashed. */
-object Salvager : CardDef("Salvager", 4), Action {
+object Salvager : KingdomCard("Salvager", 4), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		val trashed = trashFromHand(AnyCard) ?: return
@@ -353,7 +354,7 @@ object Salvager : CardDef("Salvager", 4), Action {
  * Reveal the top card; if you have a copy of it in play, it goes into your hand, otherwise it
  * stays on your deck. The Sea Chart itself counts: revealing another Sea Chart takes it.
  */
-object SeaChart : CardDef("Sea Chart", 3), Action {
+object SeaChart : KingdomCard("Sea Chart", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -362,7 +363,7 @@ object SeaChart : CardDef("Sea Chart", 3), Action {
 	}
 }
 
-object SeaWitch : CardDef("Sea Witch", 5, CardType.ATTACK, CardType.DURATION), Action {
+object SeaWitch : KingdomCard("Sea Witch", 5, CardType.ATTACK, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		attack { gain(Curse) }
@@ -378,7 +379,7 @@ object SeaWitch : CardDef("Sea Witch", 5, CardType.ATTACK, CardType.DURATION), A
  * with an empty hand it does nothing and is discarded this turn, and Throne Room + Tactician
  * gives the bonus only once.
  */
-object Tactician : CardDef("Tactician", 5, CardType.DURATION), Action {
+object Tactician : KingdomCard("Tactician", 5, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		if (!hand.isEmpty()) {
 			discardAll(hand)
@@ -391,7 +392,7 @@ object Tactician : CardDef("Tactician", 5, CardType.DURATION), Action {
 	}
 }
 
-object TidePools : CardDef("Tide Pools", 4, CardType.DURATION), Action {
+object TidePools : KingdomCard("Tide Pools", 4, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
 		plusActions(1)
@@ -404,7 +405,7 @@ object TidePools : CardDef("Tide Pools", 4, CardType.DURATION), Action {
  * trashed. So a Treasure Map played a second time by Throne Room, or without entering play (Band
  * of Misfits), can't trash itself and gains nothing, even if it trashes another from your hand.
  */
-object TreasureMap : CardDef("Treasure Map", 4), Action {
+object TreasureMap : KingdomCard("Treasure Map", 4), Action {
 	override suspend fun Play.effect() {
 		val trashedSelf = trashSelf()
 		val other = hand.find(TreasureMap) // all alike: nothing to choose
@@ -413,7 +414,7 @@ object TreasureMap : CardDef("Treasure Map", 4), Action {
 	}
 }
 
-object Warehouse : CardDef("Warehouse", 3), Action {
+object Warehouse : KingdomCard("Warehouse", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
 		plusActions(1)
@@ -421,7 +422,7 @@ object Warehouse : CardDef("Warehouse", 3), Action {
 	}
 }
 
-object Wharf : CardDef("Wharf", 5, CardType.DURATION), Action {
+object Wharf : KingdomCard("Wharf", 5, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		plusBuys(1)
@@ -437,7 +438,7 @@ object Wharf : CardDef("Wharf", 5, CardType.DURATION), Action {
  * turn, however they gained it. What it costs is asked now, not when they gained it. Their
  * gains this turn (Pirate's, Blockade's Curses) don't count: those are on your turn.
  */
-object Smugglers : CardDef("Smugglers", 3), Action {
+object Smugglers : KingdomCard("Smugglers", 3), Action {
 	override suspend fun Play.effect() {
 		val right = game.playerToTheRightOf(player)
 		val theyGained = game.lastTurnOf(right)?.gainedBy(right).orEmpty().map { it.def }.toSet()
@@ -451,7 +452,7 @@ object Smugglers : CardDef("Smugglers", 3), Action {
  * if it has left play since, or was played without entering it (Band of Misfits). Throne Room
  * gives two chances, and the second finds it already gone.
  */
-object Treasury : CardDef("Treasury", 5), Action {
+object Treasury : KingdomCard("Treasury", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -463,7 +464,7 @@ object Treasury : CardDef("Treasury", 5), Action {
 }
 
 /** The Seaside cards we have so far. */
-val SEASIDE: List<CardDef> = listOf(
+val SEASIDE: List<KingdomPile> = listOf(
 	Haven, Lighthouse, NativeVillage,
 	Astrolabe, FishingVillage, Lookout, Monkey, SeaChart, Smugglers, Warehouse,
 	Blockade, Caravan, Cutpurse, Island, Sailor, Salvager, TidePools, TreasureMap,
@@ -478,7 +479,7 @@ val SEASIDE: List<CardDef> = listOf(
  * pile, in turn order, even if you returned none. Reactions (Moat) come before the reveal. A card
  * with no Supply pile can be revealed, but nothing goes back and nobody gains.
  */
-object Ambassador : CardDef("Ambassador", 3, CardType.ATTACK), Action {
+object Ambassador : KingdomCard("Ambassador", 3, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		val revealed = chooseCard(
 			"Reveal a card from your hand", 
@@ -503,7 +504,7 @@ object Ambassador : CardDef("Ambassador", 3, CardType.ATTACK), Action {
  * whoever buys a card from the pile gains a Curse per token, before gaining the card. So buying
  * the last Curse from an Embargoed Curse pile gains it from the token, and the buy gains nothing.
  */
-object Embargo : CardDef("Embargo", 2), Action {
+object Embargo : KingdomCard("Embargo", 2), Action {
 	/** The Embargo tokens on a Supply pile. */
 	class Tokens : Extension {
 		var count = 0
@@ -535,7 +536,7 @@ object Embargo : CardDef("Embargo", 2), Action {
 }
 
 /** Revealing a Province from your hand gains a Gold to your hand; otherwise a Silver to your hand. */
-object Explorer : CardDef("Explorer", 5), Action {
+object Explorer : KingdomCard("Explorer", 5), Action {
 	override suspend fun Play.effect() {
 		val province = reveal(named(Province), from = hand, optional = true)
 		if (province != null) gain(Gold, dest = hand) else gain(Silver, dest = hand)
@@ -546,7 +547,7 @@ object Explorer : CardDef("Explorer", 5), Action {
  * +2 Cards. Each other player with 4 or more cards in hand puts cards from it onto their deck
  * until they have 3. They choose which, and the order.
  */
-object GhostShip : CardDef("Ghost Ship", 5, CardType.ATTACK), Action {
+object GhostShip : KingdomCard("Ghost Ship", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		attack {
@@ -559,7 +560,7 @@ object GhostShip : CardDef("Ghost Ship", 5, CardType.ATTACK), Action {
  * +$2. Looks at the top 5 cards of your deck (shuffling if needed, as for drawing), then either
  * discards all of them or puts them back in any order. Fewer than 5 if that's all there is.
  */
-object Navigator : CardDef("Navigator", 4), Action {
+object Navigator : KingdomCard("Navigator", 4), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		val looking = lookAtFromDeck(5)
@@ -583,7 +584,7 @@ object Navigator : CardDef("Navigator", 4), Action {
  * goes back on the bottom. It's set aside while you look. With an empty deck, the discard pile is
  * shuffled first; if it was the only card, top and bottom are the same place, so nothing is asked.
  */
-object PearlDiver : CardDef("Pearl Diver", 2), Action {
+object PearlDiver : KingdomCard("Pearl Diver", 2), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -610,7 +611,7 @@ object PearlDiver : CardDef("Pearl Diver", 2), Action {
  * anyone trashed one you add one token (just one, however many did). Reactions come before the
  * choice. The +$ is counted when chosen, so Throne Room's second play sees a token the first added.
  */
-object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
+object PirateShip : KingdomCard("Pirate Ship", 4, CardType.ATTACK), Action {
 	/** The Coin tokens on a player's Pirate Ship mat. They're never spent. */
 	class Mat : Extension {
 		var tokens = 0
@@ -653,7 +654,7 @@ object PirateShip : CardDef("Pirate Ship", 4, CardType.ATTACK), Action {
  * Each other player discards their top card, then gains a Curse onto their deck. They discard
  * even when the Curses have run out.
  */
-object SeaHag : CardDef("Sea Hag", 4, CardType.ATTACK), Action {
+object SeaHag : KingdomCard("Sea Hag", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		attack {
 			discardFromDeck()
@@ -663,4 +664,4 @@ object SeaHag : CardDef("Sea Hag", 4, CardType.ATTACK), Action {
 }
 
 /** The Seaside cards the 2nd edition (2022) removed. */
-val SEASIDE_FIRST_EDITION: List<CardDef> = listOf(Ambassador, Embargo, Explorer, GhostShip, Navigator, PearlDiver, PirateShip, SeaHag)
+val SEASIDE_FIRST_EDITION: List<KingdomPile> = listOf(Ambassador, Embargo, Explorer, GhostShip, Navigator, PearlDiver, PirateShip, SeaHag)

@@ -1,7 +1,5 @@
 package dominion.cli
 
-import dominion.game.CardDef
-import dominion.game.GameRule
 import dominion.game.Ability
 import dominion.game.AfterPlays
 import dominion.game.AfterTurn
@@ -16,11 +14,13 @@ import dominion.game.CleanUpDraw
 import dominion.game.CoinValueChange
 import dominion.game.CostChange
 import dominion.game.Game
+import dominion.game.GameRule
+import dominion.game.KingdomPile
 import dominion.game.Lifetime
 import dominion.game.Modifier
 import dominion.game.PlayAtStartOfTurn
-import dominion.game.PlayerControl
 import dominion.game.Player
+import dominion.game.PlayerControl
 import dominion.game.WhenBuys
 import dominion.game.WhenDiscards
 import dominion.game.WhenGains
@@ -38,10 +38,10 @@ internal fun inEffect(game: Game, viewer: Player): List<String> =
 		game.abilities.toList().map { describe(it, viewer) }
 
 /**
- * One line for a rule [card] brings to the whole game, or null for one that isn't worth a line:
+ * One line for a rule [card] (a Kingdom pile) brings to the whole game, or null for one that isn't worth a line:
  * a setup, done before the first turn, or a pile, which the Supply listing shows.
  */
-internal fun describe(rule: GameRule, card: CardDef): String? {
+internal fun describe(rule: GameRule, card: KingdomPile): String? {
 	val what = when (rule) {
 		is GameRule.AlsoTreasure -> "${pluralOf(rule.card.name)} are also Treasures that make \$${rule.coins}"
 		is GameRule.GlobalAbilities -> rule.about

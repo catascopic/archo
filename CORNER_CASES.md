@@ -106,7 +106,8 @@ Each has a test; the test name is given where it isn't obvious.
   take the pile's last card and leave the buy nothing. Each Talisman in play gains one; order
   between copies isn't asked. *Talisman; Gain on when-buy.*
 - **Trade Route**: setup puts a token on every Victory Supply pile, Action–Victory ones (Great
-  Hall) included. The first gain from a pile, by anyone, moves its token to the mat, once; it's a
+  Hall) included. A split pile's type is its Randomizer's, whatever card is on top (Knights,
+  with Dame Josephine on top, get none). *Rules § IV, "Pile type and cost".* (`SplitPileTest`) The first gain from a pile, by anyone, moves its token to the mat, once; it's a
   triggered ability of the gain, so it happens even if Watchtower trashes the card first, and the
   gainer orders it with their others. Trashing a card from the pile (Lurker) doesn't move it, nor
   does gaining one from the trash. Trade Route trashes first, then counts the tokens, and gives
@@ -535,7 +536,9 @@ and each Reward and Prize; Crown 3.*
 - **Rewards**: one of each in a 2-player game, two of each with more players. Prizes: one of each.
 - **Extra Kingdom piles are chosen at setup**, at random from the unused cards of the right
   cost ($2 or $3 for the Bane, $3 or $4 for Ferryman's pile; no Potion). A card chosen is in the
-  game, so its own setup happens: Young Witch as Ferryman's pile brings a Bane.
+  game, so its own setup happens: Young Witch as Ferryman's pile brings a Bane. They're chosen
+  as piles, by the Randomizer's cost: with a split pile as the Bane, every card from it is a Bane
+  card. *Rules § IV, "Pile type and cost".* (`SplitPileBaneTest`)
 - **Joust** may set aside a Province ("do X to"): with no Rewards left it still can, for
   nothing. Any Reward can be taken, not just the top one, to the hand. The Province is
   discarded in Clean-up. Under Throne Room, two Provinces for two Rewards.

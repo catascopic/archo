@@ -6,13 +6,13 @@ import dominion.cards.Journeyman
 import dominion.cards.WishingWell
 import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
-import dominion.game.CardDef
 import dominion.game.Game
+import dominion.game.KingdomPile
 import dominion.game.Seat
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
 
 /**
  * A seed decides the whole game: two bot games with the same seed and kingdom play out the same,
@@ -20,7 +20,7 @@ import kotlin.test.assertEquals
  */
 class ReplayTest {
 	/** Every line of a bot game's log, as its first player reads it. */
-	private fun logOf(seed: Int, kingdom: List<CardDef>): List<String> = runBlocking {
+	private fun logOf(seed: Int, kingdom: List<KingdomPile>): List<String> = runBlocking {
 		val extraPiles = chooseExtraPiles(kingdom, CURRENT_KINGDOM_CARDS, Random(seed))
 		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), extraPiles = extraPiles)
 		game.playToEnd(turnLimit = 300)

@@ -192,8 +192,17 @@ class FaceDownMat internal constructor(name: String, owner: PlayerId) : FaceDown
  * of several different cards (Ruins; later Knights, Castles, …), so ask for [top] to see what's
  * available. A shuffled pile shows only its top card ([Visibility.TOP_CARD]). Tokens and other
  * things cards put on a pile (Embargo) are in its [extensions].
+ *
+ * [types] are the pile's own, for rules about a pile's type (Trade Route's Victory piles): its
+ * Randomizer's for a Kingdom pile ([KingdomPile]), which a split pile's top card needn't have, or
+ * else its cards' (Rules § IV, "Pile type and cost"). As printed: what changes the types of cards
+ * during a game doesn't change their pile's.
  */
-class SupplyPile internal constructor(name: String, visibility: Visibility = Visibility.EVERYONE) : Zone(name, null, visibility) {
+class SupplyPile internal constructor(
+	name: String,
+	val types: Set<CardType>,
+	visibility: Visibility = Visibility.EVERYONE,
+) : Zone(name, null, visibility) {
 	/** What cards keep on this pile (Embargo tokens). See [Extension]. */
 	val extensions = Extensions()
 

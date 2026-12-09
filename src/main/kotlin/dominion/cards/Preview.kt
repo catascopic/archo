@@ -3,7 +3,8 @@ package dominion.cards
 import dominion.game.Action
 import dominion.game.Bonus
 import dominion.game.Card
-import dominion.game.CardDef
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.Play
 import dominion.game.ScoringScope
@@ -19,7 +20,7 @@ import dominion.game.Victory
  */
 
 /** Adventures. A Reserve that never gets called: it only scores if it's been played to the mat. */
-object DistantLands : CardDef("Distant Lands", 5, CardType.RESERVE), Action, Victory {
+object DistantLands : KingdomCard("Distant Lands", 5, CardType.RESERVE), Action, Victory {
 	override suspend fun Play.effect() {
 		moveSelf(tavernMat) // does nothing if it has already left play (Stop-Moving rule)
 	}
@@ -32,7 +33,7 @@ object DistantLands : CardDef("Distant Lands", 5, CardType.RESERVE), Action, Vic
  * after it this turn is ignored: from Villages, Pawn, a second Snowy Village, or this one played
  * again by Throne Room.
  */
-object SnowyVillage : CardDef("Snowy Village", 3), Action {
+object SnowyVillage : KingdomCard("Snowy Village", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(4)
@@ -41,4 +42,4 @@ object SnowyVillage : CardDef("Snowy Village", 3), Action {
 	}
 }
 
-val PREVIEW: List<CardDef> = listOf(DistantLands, SnowyVillage)
+val PREVIEW: List<KingdomPile> = listOf(DistantLands, SnowyVillage)

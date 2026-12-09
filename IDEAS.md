@@ -1192,9 +1192,9 @@ Rounds, by what each needs, the biggest engine changes last:
 6. **Knights:** the ten Knights, a shuffled split pile. Card code is mostly shared: each reveals
    the top 2 of the others' decks, trashes one costing $3–6, and is trashed if a Knight was.
    Sir Vander has a when-trash ability, Dame Josephine is a Victory card too. New: the kingdom
-   has a pile that isn't one card. Today a kingdom is a list of `CardDef`s; the Knights pile has
-   a randomizer card instead (cost $5, Action–Attack: Rules § "Pile type and cost"), which the
-   kingdom, `--cards`, the bots and the card summaries would name. That needs designing first.
+   has a pile that isn't one card, which needed the Kingdom piles below first. The Knights pile
+   is a `SplitPile` (cost $5, Action–Attack–Knight), and the ten share an abstract `Knight`
+   class. `--cards` takes "knights", and a single Knight's name is an error saying so.
 
 Round 1 is done. The new types are in `CardType`, with no cards yet but what Vagrant reads.
 Rebuild names a card with a new `NameFor.SPARE`: the bots name their best Victory card, so the
@@ -1262,6 +1262,27 @@ Round 5 is done:
 - Bots: Ruins are junk (trashed first, Death Cart's choice too); Ruined Village counts as a
   cantrip. Survivors puts the cards back only if both are worth drawing. A bot test that
   replays an old random kingdom now chooses extra piles, since new cards change that kingdom.
+
+Kingdom piles, done before Round 6: a kingdom is a list of `KingdomPile`s (`game/KingdomPile.kt`),
+not `CardDef`s, since the Knights pile is ten different cards known by a Randomizer card.
+- `KingdomPile` is what a kingdom is made of: a name, cost and types (the Randomizer's), the kinds
+  of card in it, how it's dealt, whether it's shuffled, and its `inGamesUsingThis`.
+- Nearly every Kingdom card extends `KingdomCard`, a `CardDef` that is its own pile (copies of
+  itself, its `pileSize`). The cards that come with others (Spoils, Ruins, Prizes, Shelters) and
+  the basic cards stay plain `CardDef`s, so they can't be put in a kingdom: that's now a compile
+  error rather than a check in `Game`.
+- A `SplitPile` is a pile of differently named cards, not a card itself. Its cards are Kingdom
+  cards in the rules' sense but not `KingdomCard`s, so `--cards` can't name one of them.
+- `inGamesUsingThis` and `pileSize` moved from `CardDef` to the kingdom side, since only a pile
+  in the kingdom brings rules. `rulesOf(pile)` adds what its cards' types bring.
+- Questions about a pile's type and cost follow the Randomizer (Rules § IV, "Pile type and
+  cost"): each `SupplyPile` keeps its `types`, and Trade Route's setup reads those rather than the
+  top card's. Extra piles are chosen by the pile's printed cost, and Young Witch's Bane check is
+  "a card from the Bane pile" (`fromPile`), which for a split pile is any card in it.
+- The set lists and `ALL_KINGDOM_CARDS` are lists of piles; `EVERY_CARD` (in `AllCards.kt`) is
+  every card there is, for naming one.
+- Kotlin's `List` is covariant (`List<out E>`), so a `List<KingdomCard>` is a `List<KingdomPile>`
+  and the tests' `kingdom = listOf(Smithy, Militia)` needed no change.
 
 `OLD_Dominion/src/dominion/DarkAges.java` has the Java version of the set, to look at for how
 the trickier cards (Knights, Ruins, Hermit) were approached, not to copy.

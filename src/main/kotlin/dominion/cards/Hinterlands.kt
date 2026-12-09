@@ -5,6 +5,8 @@ import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Card
 import dominion.game.CardDef
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.Destination
 import dominion.game.GainLimit
@@ -39,7 +41,7 @@ import dominion.game.upTo
  * turn, +3 Actions too: played again by Throne Room, the second play gives none, and nor does a
  * second Crossroads.
  */
-object Crossroads : CardDef("Crossroads", 2), Action {
+object Crossroads : KingdomCard("Crossroads", 2), Action {
 	override suspend fun Play.effect() {
 		revealHand()
 		plusCards(hand.count { it.isVictory })
@@ -56,7 +58,7 @@ object Crossroads : CardDef("Crossroads", 2), Action {
  * Its Reaction isn't to an Attack or to its owner's own gain, so [CardDef.types] can't work out
  * the Reaction type from the interfaces: it's given outright, as for Tunnel.
  */
-object FoolsGold : CardDef("Fool's Gold", 2, CardType.REACTION), Treasure, Trigger {
+object FoolsGold : KingdomCard("Fool's Gold", 2, CardType.REACTION), Treasure, Trigger {
 	override val coinValue = 0 // what it makes is worked out as it's played
 
 	override suspend fun Play.effect() {
@@ -80,7 +82,7 @@ object FoolsGold : CardDef("Fool's Gold", 2, CardType.REACTION), Treasure, Trigg
  * $1 less, both onto your deck, one at a time, in the order you choose (so the second is on top).
  * Costs are checked as each is gained. Trashing a $0 card gains only the one costing $1.
  */
-object Develop : CardDef("Develop", 3), Action {
+object Develop : KingdomCard("Develop", 3), Action {
 	private val more = GainLimit(+1, exact = true)
 	private val less = GainLimit(-1, exact = true)
 
@@ -107,7 +109,7 @@ object Develop : CardDef("Develop", 3), Action {
  * plays itself, using no Action, discarded in that turn's Clean-up. Several can be played against
  * one Attack, one drawn by another included. It doesn't protect you.
  */
-object GuardDog : CardDef("Guard Dog", 3, CardType.REACTION), Action, Trigger {
+object GuardDog : KingdomCard("Guard Dog", 3, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		if (hand.size <= 5) plusCards(2)
@@ -124,7 +126,7 @@ object GuardDog : CardDef("Guard Dog", 3, CardType.REACTION), Action, Trigger {
 }
 
 /** +1 Card, +1 Action, +$1. Discard a card: the bonuses come even with no card left to discard. */
-object Oasis : CardDef("Oasis", 3), Action {
+object Oasis : KingdomCard("Oasis", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -138,7 +140,7 @@ object Oasis : CardDef("Oasis", 3), Action {
  * onto your deck instead: this Scheme too. Each play gives one, so Throne Room's two plays may save
  * two. A Duration that stays in play isn't discarded, so it can't be chosen.
  */
-object Scheme : CardDef("Scheme", 3), Action {
+object Scheme : KingdomCard("Scheme", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -164,7 +166,7 @@ object Scheme : CardDef("Scheme", 3), Action {
  * It's a Reaction, but not one to an Attack or a gain, so [CardDef.types] can't work that out
  * from the interfaces: it's given as an extra type, as for Pirate.
  */
-object Tunnel : CardDef("Tunnel", 3, CardType.REACTION), Victory, WhenDiscardThis {
+object Tunnel : KingdomCard("Tunnel", 3, CardType.REACTION), Victory, WhenDiscardThis {
 	override val victoryPointValue = 2
 
 	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
@@ -178,7 +180,7 @@ object Tunnel : CardDef("Tunnel", 3, CardType.REACTION), Victory, WhenDiscardThi
  * have 5 cards in hand (drawing, not +Cards). Then you may trash a non-Treasure from your hand.
  * One step at a time, so the Silver's when-gain abilities come before the look.
  */
-object JackOfAllTrades : CardDef("Jack of All Trades", 4), Action {
+object JackOfAllTrades : KingdomCard("Jack of All Trades", 4), Action {
 	override suspend fun Play.effect() {
 		gain(Silver)
 		val top = lookAtTopOfDeck()
@@ -194,7 +196,7 @@ object JackOfAllTrades : CardDef("Jack of All Trades", 4), Action {
  * +1 Buy, +$2. When you gain or trash it, +$2: even in Clean-up, and on another player's turn,
  * where it does nothing (your pools are empty then). Gained in your Buy phase, the $ can be spent.
  */
-object Nomads : CardDef("Nomads", 4), Action, WhenGainThis, WhenTrashThis {
+object Nomads : KingdomCard("Nomads", 4), Action, WhenGainThis, WhenTrashThis {
 	// Neither ability moves it, or is a "you may". Kotlin asks for both, though the defaults agree,
 	// since each interface declares them separately.
 	override val movesThis = false
@@ -214,7 +216,7 @@ object Nomads : CardDef("Nomads", 4), Action, WhenGainThis, WhenTrashThis {
  * You may trash a Treasure from your hand. If you do, choose one: +2 Cards and +1 Action; or +1
  * Buy and +$2. No Treasure trashed, no choice.
  */
-object SpiceMerchant : CardDef("Spice Merchant", 4), Action {
+object SpiceMerchant : KingdomCard("Spice Merchant", 4), Action {
 	override suspend fun Play.effect() {
 		trashFromHand(TreasureCard, optional = true) ?: return
 		when (choose(Choice.entries)) {
@@ -243,7 +245,7 @@ object SpiceMerchant : CardDef("Spice Merchant", 4), Action {
  * gaining the Silver, and the card was still gained. Only while the gained card hasn't moved and
  * belongs to a pile, and there's a Silver left. A Trader gained to your hand can exchange itself.
  */
-object Trader : CardDef("Trader", 4, CardType.REACTION), Action, Trigger {
+object Trader : KingdomCard("Trader", 4, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		val trashed = trashFromHand(AnyCard) ?: return
 		repeat(costOf(trashed.def)) { gain(Silver) }
@@ -270,7 +272,7 @@ object Trader : CardDef("Trader", 4, CardType.REACTION), Action, Trigger {
  * It's the only card whose gain and trash abilities leave out Clean-up, so rather than the
  * when-this conveniences it answers the three occurrences itself, all the same way.
  */
-object Trail : CardDef("Trail", 4, CardType.REACTION), Action, Trigger {
+object Trail : KingdomCard("Trail", 4, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -301,7 +303,7 @@ object Trail : CardDef("Trail", 4, CardType.REACTION), Action, Trigger {
  * Gain two Silvers, or a card costing up to $4. When you discard it other than in Clean-up, you
  * may play it, from where it was discarded to, on anyone's turn, using no Action.
  */
-object Weaver : CardDef("Weaver", 4, CardType.REACTION), Action, WhenDiscardThis {
+object Weaver : KingdomCard("Weaver", 4, CardType.REACTION), Action, WhenDiscardThis {
 	override val movesThis = true
 
 	override suspend fun Play.effect() {
@@ -327,7 +329,7 @@ object Weaver : CardDef("Weaver", 4, CardType.REACTION), Action, WhenDiscardThis
  * turn. "Then" is as the ability resolves, so an Action played by an earlier when-gain ability
  * counts. Once something else has moved it (Watchtower), it can't be played.
  */
-object Berserker : CardDef("Berserker", 5, CardType.ATTACK), Action, WhenGainThis {
+object Berserker : KingdomCard("Berserker", 5, CardType.ATTACK), Action, WhenGainThis {
 	override val movesThis = true
 
 	override suspend fun Play.effect() {
@@ -344,7 +346,7 @@ object Berserker : CardDef("Berserker", 5, CardType.ATTACK), Action, WhenGainThi
  * +1 Card, +1 Action. Look at your top 4 cards: discard any number of them, and put the rest back
  * in any order. They're set aside meanwhile, so a when-discard ability that draws can't draw them.
  */
-object Cartographer : CardDef("Cartographer", 5), Action {
+object Cartographer : KingdomCard("Cartographer", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -362,7 +364,7 @@ object Cartographer : CardDef("Cartographer", 5), Action {
  * settled then, as for Corsair. You resolve it, not the victims: so each victim's Curse comes
  * before any ability of theirs that your gain set off (Monkey can't draw them a Watchtower first).
  */
-object Cauldron : CardDef("Cauldron", 5, CardType.ATTACK), Treasure {
+object Cauldron : KingdomCard("Cauldron", 5, CardType.ATTACK), Treasure {
 	override val coinValue = 2
 
 	override suspend fun Play.effect() {
@@ -387,7 +389,7 @@ object Cauldron : CardDef("Cauldron", 5, CardType.ATTACK), Treasure {
  * the bought card's when this resolves, so another when-gain ability that changes it first counts.
  * Throne Room makes it two cards per buy. Cards gained before it was played give none.
  */
-object Haggler : CardDef("Haggler", 5), Action {
+object Haggler : KingdomCard("Haggler", 5), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		thisTurn {
@@ -399,7 +401,7 @@ object Haggler : CardDef("Haggler", 5), Action {
 }
 
 /** +1 Card, +1 Action. This turn, cards cost $1 less: Throne Room makes it $2. */
-object Highway : CardDef("Highway", 5), Action {
+object Highway : KingdomCard("Highway", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -412,7 +414,7 @@ object Highway : CardDef("Highway", 5), Action {
  * from your discard pile (this Inn too, if it's there) and shuffle them into your deck. The deck
  * is shuffled even with none, and an Inn shuffled in is lost track of (Watchtower can't move it).
  */
-object Inn : CardDef("Inn", 5), Action, WhenGainThis {
+object Inn : KingdomCard("Inn", 5), Action, WhenGainThis {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		plusActions(2)
@@ -427,7 +429,7 @@ object Inn : CardDef("Inn", 5), Action, WhenGainThis {
 }
 
 /** +3 Cards, +1 Buy. Each other player draws a card, then discards down to 3 cards in hand. */
-object Margrave : CardDef("Margrave", 5, CardType.ATTACK), Action {
+object Margrave : KingdomCard("Margrave", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
 		plusBuys(1)
@@ -443,7 +445,7 @@ object Margrave : CardDef("Margrave", 5, CardType.ATTACK), Action {
  * not just from Souk's $7, but never below $0. When you gain it, you may trash up to 2 cards from
  * your hand.
  */
-object Souk : CardDef("Souk", 5), Action, WhenGainThis {
+object Souk : KingdomCard("Souk", 5), Action, WhenGainThis {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(7)
@@ -456,7 +458,7 @@ object Souk : CardDef("Souk", 5), Action, WhenGainThis {
 }
 
 /** You may discard a Treasure, for +3 Cards and +1 Action. */
-object Stables : CardDef("Stables", 5), Action {
+object Stables : KingdomCard("Stables", 5), Action {
 	override suspend fun Play.effect() {
 		if (discard(TreasureCard, from = hand, optional = true) != null) {
 			plusCards(3)
@@ -469,7 +471,7 @@ object Stables : CardDef("Stables", 5), Action {
  * +1 Card, +1 Action. You may discard a card, to gain an Action card costing as much as it or less
  * (a copy of it, if it's an Action). The discard comes first, even if there's nothing to gain.
  */
-object Wheelwright : CardDef("Wheelwright", 5), Action {
+object Wheelwright : KingdomCard("Wheelwright", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -485,7 +487,7 @@ object Wheelwright : CardDef("Wheelwright", 5), Action {
  * card that leaves the discard pile (Trail, later) still counts. With fewer than 2 to discard,
  * there's no "both".
  */
-object WitchsHut : CardDef("Witch's Hut", 5, CardType.ATTACK), Action {
+object WitchsHut : KingdomCard("Witch's Hut", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(4)
 		val chosen = chooseCards(AnyCard, hand, Purpose.DISCARD, min = 2, max = 2)
@@ -501,7 +503,7 @@ object WitchsHut : CardDef("Witch's Hut", 5, CardType.ATTACK), Action {
  * even if Watchtower trashed the Border Village first (it was gained all the same); with a
  * Watchtower in hand the player picks which resolves first.
  */
-object BorderVillage : CardDef("Border Village", 6), Action, WhenGainThis {
+object BorderVillage : KingdomCard("Border Village", 6), Action, WhenGainThis {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
@@ -516,7 +518,7 @@ object BorderVillage : CardDef("Border Village", 6), Action, WhenGainThis {
  * 2 VP. When you gain it, trash a card from your hand and gain a card costing exactly $2 more than
  * it, other than a Farmland. Not optional: with a card in hand, one is trashed.
  */
-object Farmland : CardDef("Farmland", 6), Victory, WhenGainThis {
+object Farmland : KingdomCard("Farmland", 6), Victory, WhenGainThis {
 	override val victoryPointValue = 2
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
@@ -526,7 +528,7 @@ object Farmland : CardDef("Farmland", 6), Victory, WhenGainThis {
 	}
 }
 
-val HINTERLANDS: List<CardDef> = listOf(
+val HINTERLANDS: List<KingdomPile> = listOf(
 	Crossroads, FoolsGold, Develop, GuardDog, Oasis, Scheme, Tunnel, JackOfAllTrades, Nomads,
 	SpiceMerchant, Trader, Trail, Weaver, Berserker, Cartographer, Cauldron, Haggler, Highway, Inn, Margrave, Souk, Stables,
 	Wheelwright, WitchsHut, BorderVillage, Farmland,
@@ -535,7 +537,7 @@ val HINTERLANDS: List<CardDef> = listOf(
 // ---- 1st edition only ----
 
 /** $3. When you gain it, gain two Coppers. */
-object Cache : CardDef("Cache", 5), Treasure, WhenGainThis {
+object Cache : KingdomCard("Cache", 5), Treasure, WhenGainThis {
 	override val coinValue = 3
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
@@ -549,7 +551,7 @@ object Cache : CardDef("Cache", 5), Treasure, WhenGainThis {
  * themselves, and it isn't an Attack. In games using it, whenever someone gains a Duchy, they may
  * gain a Duchess, on anyone's turn.
  */
-object Duchess : CardDef("Duchess", 2), Action {
+object Duchess : KingdomCard("Duchess", 2), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		for (each in listOf(this) + others) {
@@ -571,7 +573,7 @@ object Duchess : CardDef("Duchess", 2), Action {
  * +5 Cards, then discard 3. When you gain it, each other player gains a Silver, starting with the
  * current player (Embassy erratum): on another player's turn, that's them, not your left.
  */
-object Embassy : CardDef("Embassy", 5), Action, WhenGainThis {
+object Embassy : KingdomCard("Embassy", 5), Action, WhenGainThis {
 	override suspend fun Play.effect() {
 		plusCards(5)
 		discardFromHand(3)
@@ -587,7 +589,7 @@ object Embassy : CardDef("Embassy", 5), Action, WhenGainThis {
  * player gains a Curse, starting with the current player, as for Embassy. Gaining it isn't
  * playing an Attack, so Moat can't be revealed.
  */
-object IllGottenGains : CardDef("Ill-Gotten Gains", 5), Treasure, WhenGainThis {
+object IllGottenGains : KingdomCard("Ill-Gotten Gains", 5), Treasure, WhenGainThis {
 	override val coinValue = 1
 
 	override suspend fun Play.effect() {
@@ -604,7 +606,7 @@ object IllGottenGains : CardDef("Ill-Gotten Gains", 5), Treasure, WhenGainThis {
  * +$3, and put a card from your hand onto your deck. When you gain it, put every Treasure you
  * have in play onto your deck, in the order you choose: their $ stays spent.
  */
-object Mandarin : CardDef("Mandarin", 5), Action, WhenGainThis {
+object Mandarin : KingdomCard("Mandarin", 5), Action, WhenGainThis {
 	override suspend fun Play.effect() {
 		plusCoins(3)
 		putOnDeckFromHand(1)
@@ -622,7 +624,7 @@ object Mandarin : CardDef("Mandarin", 5), Action, WhenGainThis {
  * you gain it, to every other player: buying isn't playing an Attack, and Moat and Lighthouse
  * only work against a played one (Noble Brigand 2; Lighthouse).
  */
-object NobleBrigand : CardDef("Noble Brigand", 4, CardType.ATTACK), Action, Trigger {
+object NobleBrigand : KingdomCard("Noble Brigand", 4, CardType.ATTACK), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCoins(1)
 		rob()
@@ -657,7 +659,7 @@ object NobleBrigand : CardDef("Noble Brigand", 4, CardType.ATTACK), Action, Trig
 }
 
 /** +1 Buy, +$2. It's gained onto your deck instead of your discard pile; a gain to your hand still goes there. */
-object NomadCamp : CardDef("Nomad Camp", 4), Action {
+object NomadCamp : KingdomCard("Nomad Camp", 4), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(2)
@@ -671,7 +673,7 @@ object NomadCamp : CardDef("Nomad Camp", 4), Action {
  * put back, both together; put back, their owner chooses the order. Then +2 Cards, so you draw
  * what you put back. Only the others are attacked: Moat protects them.
  */
-object Oracle : CardDef("Oracle", 3, CardType.ATTACK), Action {
+object Oracle : KingdomCard("Oracle", 3, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		discardOrPutBack(this)
 		attack { discardOrPutBack(attacker) }
@@ -695,9 +697,9 @@ object Oracle : CardDef("Oracle", 3, CardType.ATTACK), Action {
 }
 
 /** 1 VP for every 4 Victory cards you have, counting the Silk Roads themselves (rounded down). */
-object SilkRoad : CardDef("Silk Road", 4), Victory {
+object SilkRoad : KingdomCard("Silk Road", 4), Victory {
 	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.isVictory } / 4
 }
 
-val HINTERLANDS_FIRST_EDITION: List<CardDef> =
+val HINTERLANDS_FIRST_EDITION: List<KingdomPile> =
 	listOf(Cache, Duchess, Embassy, IllGottenGains, Mandarin, NobleBrigand, NomadCamp, Oracle, SilkRoad)

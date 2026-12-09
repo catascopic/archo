@@ -29,7 +29,7 @@ class SymbolsTest {
 
 	@Test
 	fun `every card summary renders with no $ left over`() {
-		for (card in ALL_KINGDOM_CARDS + BASIC_CARDS + COLONY_CARDS) {
+		for (card in ALL_KINGDOM_CARDS.flatMap { it.kinds } + BASIC_CARDS + COLONY_CARDS) {
 			assertFalse('$' in Symbols.EMOJI.render(summaryOf(card)), "${card.name}'s summary")
 		}
 	}

@@ -1,9 +1,9 @@
 package dominion.game
 
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /**
  * A decider that answers from a script, so a test spells out every decision a player makes.
@@ -129,7 +129,7 @@ fun <T> Answer<T>.chosen(): T = when (this) {
 private val NAMES = listOf("Alice", "Bob", "Carol", "Dave")
 
 /** A game with empty decks and hands and scripted players, so a test can arrange exactly what it needs. */
-fun scriptedGame(players: Int = 2, kingdom: List<CardDef> = emptyList(), extraPiles: Map<GameRule.ExtraKingdomPile, CardDef> = emptyMap()) =
+fun scriptedGame(players: Int = 2, kingdom: List<KingdomPile> = emptyList(), extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap()) =
 	Game(List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList(), extraPiles = extraPiles)
 
 val Player.script: ScriptedDecider get() = decider as ScriptedDecider
@@ -149,8 +149,8 @@ fun Iterable<Card>.defs(): List<CardDef> = map { it.def }
  */
 abstract class CardTest(
 	players: Int = 3,
-	kingdom: List<CardDef> = emptyList(),
-	extraPiles: Map<GameRule.ExtraKingdomPile, CardDef> = emptyMap(),
+	kingdom: List<KingdomPile> = emptyList(),
+	extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
 ) {
 	protected val game = scriptedGame(players, kingdom, extraPiles)
 	protected val alice: Player get() = game.players[0]

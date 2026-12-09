@@ -4,7 +4,8 @@ import dominion.game.Action
 import dominion.game.AnyCard
 import dominion.game.ActionCard
 import dominion.game.Card
-import dominion.game.CardDef
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.Play
 import dominion.game.ScoringScope
@@ -19,7 +20,7 @@ import dominion.game.upTo
 // parts ("Card costs"), so a limit without a Potion never allows a Potion card.
 
 /** Trash a card from your hand; for each type it has, gain a card: Action, a Duchy; Treasure, a Transmute; Victory, a Gold. */
-object Transmute : CardDef("Transmute", 0, potion = true), Action {
+object Transmute : KingdomCard("Transmute", 0, potion = true), Action {
 	override suspend fun Play.effect() {
 		val trashed = trashFromHand(AnyCard) ?: return
 		if (trashed.isAction) gain(Duchy)
@@ -29,12 +30,12 @@ object Transmute : CardDef("Transmute", 0, potion = true), Action {
 }
 
 /** 1 VP for every 3 Action cards you have, rounded down. */
-object Vineyard : CardDef("Vineyard", 0, potion = true), Victory {
+object Vineyard : KingdomCard("Vineyard", 0, potion = true), Victory {
 	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.isAction } / 3
 }
 
 /** +1 Card, +1 Action. Of your top 4 cards, the Coppers and Potions go into your hand, and the rest back on top in any order. */
-object Apothecary : CardDef("Apothecary", 2, potion = true), Action {
+object Apothecary : KingdomCard("Apothecary", 2, potion = true), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -50,7 +51,7 @@ object Apothecary : CardDef("Apothecary", 2, potion = true), Action {
  * played twice) may save two. A Treasure that stays in play (a Duration) isn't discarded, so it
  * can't be chosen.
  */
-object Herbalist : CardDef("Herbalist", 2), Action {
+object Herbalist : KingdomCard("Herbalist", 2), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(1)
@@ -69,7 +70,7 @@ object Herbalist : CardDef("Herbalist", 2), Action {
  * it or put it back. Then you reveal cards until one that isn't an Action card, and put all of
  * them into your hand: any Actions, and that one card. Moat protects from the first part only.
  */
-object ScryingPool : CardDef("Scrying Pool", 2, CardType.ATTACK, potion = true), Action {
+object ScryingPool : KingdomCard("Scrying Pool", 2, CardType.ATTACK, potion = true), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		discardOrPutBackTopCard()
@@ -80,7 +81,7 @@ object ScryingPool : CardDef("Scrying Pool", 2, CardType.ATTACK, potion = true),
 }
 
 /** +2 Actions. You may gain an Action card costing up to $5: not one with a Potion in its cost. */
-object University : CardDef("University", 2, potion = true), Action {
+object University : KingdomCard("University", 2, potion = true), Action {
 	override suspend fun Play.effect() {
 		plusActions(2)
 		gainCard(ActionCard costing upTo(5), optional = true)
@@ -91,7 +92,7 @@ object University : CardDef("University", 2, potion = true), Action {
  * +2 Cards, +1 Action. At the start of Clean-up this turn, if you have a Potion in play (used or
  * not), you may put this onto your deck. Played twice, it can only go there once.
  */
-object Alchemist : CardDef("Alchemist", 3, potion = true), Action {
+object Alchemist : KingdomCard("Alchemist", 3, potion = true), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		plusActions(1)
@@ -102,7 +103,7 @@ object Alchemist : CardDef("Alchemist", 3, potion = true), Action {
 }
 
 /** +1 Card, +1 Action. Each other player gains a Curse. */
-object Familiar : CardDef("Familiar", 3, CardType.ATTACK, potion = true), Action {
+object Familiar : KingdomCard("Familiar", 3, CardType.ATTACK, potion = true), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -111,7 +112,7 @@ object Familiar : CardDef("Familiar", 3, CardType.ATTACK, potion = true), Action
 }
 
 /** +$1 for every 5 cards in your deck and discard pile together, counted when you play it. */
-object PhilosophersStone : CardDef("Philosopher's Stone", 3, potion = true), Treasure {
+object PhilosophersStone : KingdomCard("Philosopher's Stone", 3, potion = true), Treasure {
 	override val coinValue = 0 // what it makes is worked out as it's played
 
 	override suspend fun Play.effect() {
@@ -123,7 +124,7 @@ object PhilosophersStone : CardDef("Philosopher's Stone", 3, potion = true), Tre
  * Reveals cards until 2 Action cards other than Golem turn up, discards the rest, and plays the
  * two in the order you choose. Playing them isn't optional, and uses no Actions.
  */
-object Golem : CardDef("Golem", 4, potion = true), Action {
+object Golem : KingdomCard("Golem", 4, potion = true), Action {
 	override suspend fun Play.effect() {
 		val dig = digFor(2) { it.isAction && it.def != Golem }
 		discardAll(dig.others)
@@ -135,7 +136,7 @@ object Golem : CardDef("Golem", 4, potion = true), Action {
  * +1 Action. Trash a card from your hand, then +1 Card per $1 it costs, and +2 Cards more if it
  * has a Potion in its cost. Its cost is checked once it's in the trash, so cost changes count.
  */
-object Apprentice : CardDef("Apprentice", 5), Action {
+object Apprentice : KingdomCard("Apprentice", 5), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val trashed = trashFromHand(AnyCard) ?: return
@@ -155,7 +156,7 @@ object Apprentice : CardDef("Apprentice", 5), Action {
  *    first. They go to their discard pile at the end of the turn, after their new hand.
  * VP tokens they take stay theirs: only Debt would go to you.
  */
-object Possession : CardDef("Possession", 6, potion = true), Action {
+object Possession : KingdomCard("Possession", 6, potion = true), Action {
 	override suspend fun Play.effect() {
 		val possessed = playerToLeft.player
 		val setAsideCards = playerToLeft.newSetAsideZone("trashed, set aside by Possession")
@@ -175,7 +176,7 @@ object Possession : CardDef("Possession", 6, potion = true), Action {
 	}
 }
 
-val ALCHEMY: List<CardDef> = listOf(
+val ALCHEMY: List<KingdomPile> = listOf(
 	Transmute, Vineyard, Apothecary, Herbalist, ScryingPool, University,
 	Alchemist, Familiar, PhilosophersStone, Golem, Apprentice, Possession,
 )

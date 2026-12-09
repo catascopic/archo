@@ -88,18 +88,6 @@ abstract class CardDef(
 	fun printedCostIn(coins: IntRange): Boolean = printedCost in coins && !potion
 
 	/**
-	 * What this card changes for the whole game when it's in the kingdom ("In games using this":
-	 * Charlatan). The game collects these when it's set up.
-	 */
-	open val inGamesUsingThis: List<GameRule> get() = emptyList()
-
-	/**
-	 * How many copies its Supply pile has, for the few cards that say (Rats: 20). Null for the
-	 * usual size: 10, or as many as the Victory piles for a Victory card.
-	 */
-	open val pileSize: Int? get() = null
-
-	/**
 	 * What this card costs before anything else changes it: the printed cost, unless the card's
 	 * own text changes it (Peddler: less in a Buy phase). Inside, `this` answers questions about
 	 * the game. Rules code asks `game.costOf(card)`, which starts here, then applies the changes
@@ -141,7 +129,7 @@ abstract class CardDef(
 
 /**
  * Something a card changes for the whole game, wherever the cards it's about are, when it's in
- * the game. See [CardDef.inGamesUsingThis]. More kinds will come with the cards that need them
+ * the game. See [KingdomPile.inGamesUsingThis]. More kinds will come with the cards that need them
  * (Boons for Druid).
  */
 sealed interface GameRule {
@@ -211,15 +199,15 @@ sealed interface GameRule {
 	}
 
 	/**
-	 * "Setup: choose an unused Kingdom card pile costing $2 or $3": [allows] says which cards
-	 * can be chosen, by what's printed on them (Young Witch's Bane: costing $2 or $3; later
-	 * Approaching Army's: an Attack). With [inSupply] the pile is added to the Supply (the Bane);
+	 * "Setup: choose an unused Kingdom card pile costing $2 or $3": [allows] says which piles
+	 * can be chosen, by what's printed on their Randomizers (Young Witch's Bane: costing $2 or $3;
+	 * later Approaching Army's: an Attack). With [inSupply] the pile is added to the Supply (the Bane);
 	 * without, it's put outside it, where only a card that says so gains from it (Ferryman). The
-	 * game is told which card was chosen when it's created ([Game]'s `extraPiles`,
+	 * game is told which pile was chosen when it's created ([Game]'s `extraPiles`,
 	 * chosen at random by [dominion.cli.chooseExtraPiles]); cards ask `game.cardChosenFor(rule)`.
-	 * That card is in the game, so its own setup happens too (Rules § I, "Special setup").
+	 * That pile is in the game, so its own setup happens too (Rules § I, "Special setup").
 	 */
-	class ExtraKingdomPile(val name: String, val inSupply: Boolean, val allows: (CardDef) -> Boolean) : GameRule {
+	class ExtraKingdomPile(val name: String, val inSupply: Boolean, val allows: (KingdomPile) -> Boolean) : GameRule {
 		override fun toString() = name
 	}
 }

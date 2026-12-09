@@ -3,20 +3,21 @@ package dominion.cards
 import dominion.bots.HeuristicBot
 import dominion.cli.EventFormatter
 import dominion.game.CardDef
+import dominion.game.CardTest
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.KingdomPile
 import dominion.game.Seat
 import dominion.game.SupplyPile
-import dominion.game.CardTest
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /** Band of Misfits plays a card from the Supply, leaving it there. Alice plays it on her turn. */
 class BandOfMisfitsTest : CardTest(
@@ -144,7 +145,7 @@ class BandOfMisfitsTest : CardTest(
 
 class BandOfMisfitsBotTest {
 	/** Has the bot play Band of Misfits with [inHand] in hand, and returns the Supply card it chose. */
-	private fun botPlaysBandOfMisfits(kingdom: List<CardDef>, vararg inHand: CardDef): CardDef = runBlocking {
+	private fun botPlaysBandOfMisfits(kingdom: List<KingdomPile>, vararg inHand: CardDef): CardDef = runBlocking {
 		val game = Game(listOf(Seat("Bot", HeuristicBot()), Seat("Other", HeuristicBot())), kingdom, Random(0), startingDeck = emptyList())
 		val bot = game.players[0]
 		val turn = game.beginTurn(bot)
@@ -154,7 +155,7 @@ class BandOfMisfitsBotTest {
 		game.events.filterIsInstance<GameEvent.Played>().single { it.leftIn != null }.card.def
 	}
 
-	private val kingdom = listOf<CardDef>(BandOfMisfits, Smithy, Village, Lurker, ThroneRoom)
+	private val kingdom = listOf<KingdomPile>(BandOfMisfits, Smithy, Village, Lurker, ThroneRoom)
 
 	@Test
 	fun `with no Action in hand, the bot plays the strongest terminal`() {

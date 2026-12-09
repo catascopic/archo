@@ -5,11 +5,11 @@ import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
 import dominion.cli.decideShelters
 import dominion.game.Action
-import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.CardType
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.KingdomCard
 import dominion.game.Play
 import dominion.game.ScriptedDecider
 import dominion.game.Seat
@@ -1130,6 +1130,6 @@ class DarkAgesTest : CardTest(
 }
 
 /** A Looter that says nothing about Ruins: what brings them is its type. */
-private object StandInLooter : CardDef("Stand-in Looter", 4, CardType.LOOTER), Action {
+private object StandInLooter : KingdomCard("Stand-in Looter", 4, CardType.LOOTER), Action {
 	override suspend fun Play.effect() {}
 }

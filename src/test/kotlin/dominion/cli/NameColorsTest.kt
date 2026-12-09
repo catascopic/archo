@@ -33,7 +33,7 @@ class NameColorsTest {
 		assertEquals(NameKind.VICTORY, NameKind.of(Estate))
 		assertEquals(NameKind.CURSE, NameKind.of(Curse))
 		// Victory beats Action (Nobles), Reaction beats Action (Moat), Duration beats Action (Wharf).
-		val byName = ALL_KINGDOM_CARDS.associateBy { it.name }
+		val byName = ALL_KINGDOM_CARDS.flatMap { it.kinds }.associateBy { it.name }
 		assertEquals(NameKind.VICTORY, NameKind.of(byName.getValue("Nobles")))
 		assertEquals(NameKind.REACTION, NameKind.of(Moat))
 		assertEquals(NameKind.DURATION, NameKind.of(byName.getValue("Wharf")))
@@ -49,7 +49,7 @@ class NameColorsTest {
 			CardType.RESERVE to NameKind.RESERVE,
 			CardType.DURATION to NameKind.DURATION,
 		)
-		for (card in ALL_KINGDOM_CARDS) {
+		for (card in ALL_KINGDOM_CARDS.flatMap { it.kinds }) {
 			val expected = order.firstOrNull { (type, _) -> card.isType(type) }?.second ?: NameKind.ACTION
 			assertEquals(expected, NameKind.of(card), card.name)
 		}

@@ -1,13 +1,9 @@
 package dominion.remote
 
-import dominion.cards.ALL_KINGDOM_CARDS
-import dominion.cards.BASIC_CARDS
-import dominion.cards.COLONY_CARDS
-import dominion.cards.NON_KINGDOM_CARDS
+import dominion.cards.EVERY_CARD
 import dominion.game.AmountChoice
 import dominion.game.Card
 import dominion.game.CardChoice
-import dominion.game.CardDef
 import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.OptionChoice
@@ -91,6 +87,3 @@ internal fun askedOrder(cards: List<Card>) = Asked(Ask.Order(cards.map(::seenCar
 	if (order.size != cards.size) bad("Put all ${cards.size} cards in order")
 	order
 }
-
-/** Every card there is, for naming one. */
-private val EVERY_CARD: List<CardDef> = (ALL_KINGDOM_CARDS + NON_KINGDOM_CARDS + BASIC_CARDS + COLONY_CARDS).distinct()

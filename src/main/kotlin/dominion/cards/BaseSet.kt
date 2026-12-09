@@ -6,7 +6,8 @@ import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.AttackReaction
 import dominion.game.Card
-import dominion.game.CardDef
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.Zone
 import dominion.game.Play
@@ -32,14 +33,14 @@ import dominion.game.named
 //    Plain "draw" wording (Library, Council Room's other players) uses draw().
 //  - Costs are read with costOf(card), never from the card directly.
 
-object Artisan : CardDef("Artisan", 6), Action {
+object Artisan : KingdomCard("Artisan", 6), Action {
 	override suspend fun Play.effect() {
 		gainCardCostingUpTo(5, dest = hand)
 		putOnDeckFromHand(1)
 	}
 }
 
-object Bandit : CardDef("Bandit", 5, CardType.ATTACK), Action {
+object Bandit : KingdomCard("Bandit", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		gain(Gold)
 		attack {
@@ -50,7 +51,7 @@ object Bandit : CardDef("Bandit", 5, CardType.ATTACK), Action {
 	}
 }
 
-object Bureaucrat : CardDef("Bureaucrat", 4, CardType.ATTACK), Action {
+object Bureaucrat : KingdomCard("Bureaucrat", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		gain(Silver, dest = deck)
 		attack {
@@ -65,7 +66,7 @@ object Bureaucrat : CardDef("Bureaucrat", 4, CardType.ATTACK), Action {
 	}
 }
 
-object Cellar : CardDef("Cellar", 2), Action {
+object Cellar : KingdomCard("Cellar", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val discarded = discardFromHand(0, ANY_NUMBER)
@@ -73,13 +74,13 @@ object Cellar : CardDef("Cellar", 2), Action {
 	}
 }
 
-object Chapel : CardDef("Chapel", 2), Action {
+object Chapel : KingdomCard("Chapel", 2), Action {
 	override suspend fun Play.effect() {
 		trashFromHand(0, 4)
 	}
 }
 
-object CouncilRoom : CardDef("Council Room", 5), Action {
+object CouncilRoom : KingdomCard("Council Room", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(4)
 		plusBuys(1)
@@ -87,7 +88,7 @@ object CouncilRoom : CardDef("Council Room", 5), Action {
 	}
 }
 
-object Festival : CardDef("Festival", 5), Action {
+object Festival : KingdomCard("Festival", 5), Action {
 	override suspend fun Play.effect() {
 		plusActions(2)
 		plusBuys(1)
@@ -95,11 +96,11 @@ object Festival : CardDef("Festival", 5), Action {
 	}
 }
 
-object Gardens : CardDef("Gardens", 4), Victory {
+object Gardens : KingdomCard("Gardens", 4), Victory {
 	override fun ScoringScope.victoryPoints(card: Card) = cards.size / 10
 }
 
-object Harbinger : CardDef("Harbinger", 3), Action {
+object Harbinger : KingdomCard("Harbinger", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -107,14 +108,14 @@ object Harbinger : CardDef("Harbinger", 3), Action {
 	}
 }
 
-object Laboratory : CardDef("Laboratory", 5), Action {
+object Laboratory : KingdomCard("Laboratory", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		plusActions(1)
 	}
 }
 
-object Library : CardDef("Library", 5), Action {
+object Library : KingdomCard("Library", 5), Action {
 	override suspend fun Play.effect() {
 		val setAside = newSetAsideZone()
 		while (hand.size < 7) {
@@ -127,7 +128,7 @@ object Library : CardDef("Library", 5), Action {
 	}
 }
 
-object Market : CardDef("Market", 5), Action {
+object Market : KingdomCard("Market", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -136,7 +137,7 @@ object Market : CardDef("Market", 5), Action {
 	}
 }
 
-object Merchant : CardDef("Merchant", 3), Action {
+object Merchant : KingdomCard("Merchant", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -155,14 +156,14 @@ object Merchant : CardDef("Merchant", 3), Action {
 	}
 }
 
-object Militia : CardDef("Militia", 4, CardType.ATTACK), Action {
+object Militia : KingdomCard("Militia", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack { discardDownTo(3) }
 	}
 }
 
-object Mine : CardDef("Mine", 5), Action {
+object Mine : KingdomCard("Mine", 5), Action {
 	override suspend fun Play.effect() {
 		val upgrade = GainLimit(+3, gains = TreasureCard)
 		val treasure = trashFromHand(TreasureCard, upgrade, optional = true) ?: return
@@ -170,7 +171,7 @@ object Mine : CardDef("Mine", 5), Action {
 	}
 }
 
-object Moat : CardDef("Moat", 2), Action, AttackReaction {
+object Moat : KingdomCard("Moat", 2), Action, AttackReaction {
 	override suspend fun Play.effect() {
 		plusCards(2)
 	}
@@ -181,14 +182,14 @@ object Moat : CardDef("Moat", 2), Action, AttackReaction {
 	override suspend fun PlayerScope.reactToAttack(attack: Play) = true
 }
 
-object Moneylender : CardDef("Moneylender", 4), Action {
+object Moneylender : KingdomCard("Moneylender", 4), Action {
 	override suspend fun Play.effect() {
 		trashFromHand(named(Copper), optional = true) ?: return
 		plusCoins(3)
 	}
 }
 
-object Poacher : CardDef("Poacher", 4), Action {
+object Poacher : KingdomCard("Poacher", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -197,7 +198,7 @@ object Poacher : CardDef("Poacher", 4), Action {
 	}
 }
 
-object Remodel : CardDef("Remodel", 4), Action {
+object Remodel : KingdomCard("Remodel", 4), Action {
 	override suspend fun Play.effect() {
 		val upgrade = GainLimit(+2)
 		val trashed = trashFromHand(AnyCard, upgrade) ?: return
@@ -205,7 +206,7 @@ object Remodel : CardDef("Remodel", 4), Action {
 	}
 }
 
-object Sentry : CardDef("Sentry", 5), Action {
+object Sentry : KingdomCard("Sentry", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -216,20 +217,20 @@ object Sentry : CardDef("Sentry", 5), Action {
 	}
 }
 
-object Smithy : CardDef("Smithy", 4), Action {
+object Smithy : KingdomCard("Smithy", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
 	}
 }
 
-object ThroneRoom : CardDef("Throne Room", 4), Action {
+object ThroneRoom : KingdomCard("Throne Room", 4), Action {
 	override suspend fun Play.effect() {
 		val action = chooseCard(ActionCard, hand, Purpose.PLAY, optional = true) ?: return
 		playAsThroneRoom(action, times = 2)
 	}
 }
 
-object Vassal : CardDef("Vassal", 3), Action {
+object Vassal : KingdomCard("Vassal", 3), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		val discarded = discardFromDeck() ?: return
@@ -237,27 +238,27 @@ object Vassal : CardDef("Vassal", 3), Action {
 	}
 }
 
-object Village : CardDef("Village", 3), Action {
+object Village : KingdomCard("Village", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
 	}
 }
 
-object Witch : CardDef("Witch", 5, CardType.ATTACK), Action {
+object Witch : KingdomCard("Witch", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		attack { gain(Curse) }
 	}
 }
 
-object Workshop : CardDef("Workshop", 3), Action {
+object Workshop : KingdomCard("Workshop", 3), Action {
 	override suspend fun Play.effect() {
 		gainCardCostingUpTo(4)
 	}
 }
 
-val BASE_SET: List<CardDef> = listOf(
+val BASE_SET: List<KingdomPile> = listOf(
 	Artisan, Bandit, Bureaucrat, Cellar, Chapel, CouncilRoom, Festival, Gardens, Harbinger,
 	Laboratory, Library, Market, Merchant, Militia, Mine, Moat, Moneylender, Poacher, Remodel,
 	Sentry, Smithy, ThroneRoom, Vassal, Village, Witch, Workshop,
@@ -270,7 +271,7 @@ val BASE_SET: List<CardDef> = listOf(
  * hand and discards the rest. If the deck runs out it shuffles the discard pile, but not the
  * cards already revealed; if both run out, it keeps what it found.
  */
-object Adventurer : CardDef("Adventurer", 6), Action {
+object Adventurer : KingdomCard("Adventurer", 6), Action {
 	override suspend fun Play.effect() {
 		val dig = digFor(2) { it.isTreasure }
 		putAllIntoHand(dig.found)
@@ -282,7 +283,7 @@ object Adventurer : CardDef("Adventurer", 6), Action {
  * +$2, and you may put your whole deck into your discard pile. That isn't discarding (an
  * erratum to the rulebook's wording), so when-discard abilities don't happen.
  */
-object Chancellor : CardDef("Chancellor", 3), Action {
+object Chancellor : KingdomCard("Chancellor", 3), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?")) putDeckIntoDiscardPile()
@@ -290,7 +291,7 @@ object Chancellor : CardDef("Chancellor", 3), Action {
 }
 
 /** 1st edition only. Kept because Throne Room + Feast is the classic Stop-Moving test. */
-object Feast : CardDef("Feast", 4), Action {
+object Feast : KingdomCard("Feast", 4), Action {
 	override suspend fun Play.effect() {
 		trashSelf() // does nothing the second time under Throne Room: the card has already moved
 		gainCardCostingUpTo(5)
@@ -302,7 +303,7 @@ object Feast : CardDef("Feast", 4), Action {
  * the Spy's player decides for each whether it's discarded or put back. Only the others are
  * attacked: a Moat protects them, but you always reveal yours.
  */
-object Spy : CardDef("Spy", 4, CardType.ATTACK), Action {
+object Spy : KingdomCard("Spy", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -317,7 +318,7 @@ object Spy : CardDef("Spy", 4, CardType.ATTACK), Action {
  * choose; then they discard the rest of what they revealed. So their revealed cards stay set
  * aside while you gain.
  */
-object Thief : CardDef("Thief", 4, CardType.ATTACK), Action {
+object Thief : KingdomCard("Thief", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		val trashed = mutableListOf<Tracked>()
 		val revealedBy = mutableListOf<Pair<PlayerScope, Zone>>()
@@ -340,7 +341,7 @@ object Thief : CardDef("Thief", 4, CardType.ATTACK), Action {
 	}
 }
 
-object Woodcutter : CardDef("Woodcutter", 3), Action {
+object Woodcutter : KingdomCard("Woodcutter", 3), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(2)
@@ -348,5 +349,5 @@ object Woodcutter : CardDef("Woodcutter", 3), Action {
 }
 
 /** The Base set cards the 2nd edition (2016) removed. */
-val BASE_SET_FIRST_EDITION: List<CardDef> = listOf(Adventurer, Chancellor, Feast, Spy, Thief, Woodcutter)
+val BASE_SET_FIRST_EDITION: List<KingdomPile> = listOf(Adventurer, Chancellor, Feast, Spy, Thief, Woodcutter)
 

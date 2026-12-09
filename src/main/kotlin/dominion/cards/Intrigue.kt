@@ -6,7 +6,8 @@ import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.AttackReaction
 import dominion.game.Card
-import dominion.game.CardDef
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.Labeled
 import dominion.game.MoveReason
@@ -28,7 +29,7 @@ import dominion.game.upTo
 //
 // For "choose one" cards, the options are listed in the order the card prints them.
 
-object Baron : CardDef("Baron", 4), Action {
+object Baron : KingdomCard("Baron", 4), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		val estate = discard(named(Estate), from = hand, optional = true)
@@ -36,7 +37,7 @@ object Baron : CardDef("Baron", 4), Action {
 	}
 }
 
-object Bridge : CardDef("Bridge", 4), Action {
+object Bridge : KingdomCard("Bridge", 4), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(1)
@@ -44,7 +45,7 @@ object Bridge : CardDef("Bridge", 4), Action {
 	}
 }
 
-object Conspirator : CardDef("Conspirator", 4), Action {
+object Conspirator : KingdomCard("Conspirator", 4), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		// Counts plays, not cards: a card played twice by Throne Room counts twice.
@@ -55,7 +56,7 @@ object Conspirator : CardDef("Conspirator", 4), Action {
 	}
 }
 
-object Courtier : CardDef("Courtier", 5), Action {
+object Courtier : KingdomCard("Courtier", 5), Action {
 	override suspend fun Play.effect() {
 		val revealed = reveal(AnyCard, from = hand) ?: return
 		for (pick in chooseSeveral(Choice.entries, revealed.types.size, prompt = "Choose one per type of ${revealed.def}")) {
@@ -76,14 +77,14 @@ object Courtier : CardDef("Courtier", 5), Action {
 	}
 }
 
-object Courtyard : CardDef("Courtyard", 2), Action {
+object Courtyard : KingdomCard("Courtyard", 2), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
 		putOnDeckFromHand(1)
 	}
 }
 
-object Diplomat : CardDef("Diplomat", 4), Action, AttackReaction {
+object Diplomat : KingdomCard("Diplomat", 4), Action, AttackReaction {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		if (hand.size <= 5) plusActions(2)
@@ -98,18 +99,18 @@ object Diplomat : CardDef("Diplomat", 4), Action, AttackReaction {
 	}
 }
 
-object Duke : CardDef("Duke", 5), Victory {
+object Duke : KingdomCard("Duke", 5), Victory {
 	override fun ScoringScope.victoryPoints(card: Card) = count(Duchy)
 }
 
 /** Called Harem in older printings. */
-object Farm : CardDef("Farm", 6), Treasure, Victory {
+object Farm : KingdomCard("Farm", 6), Treasure, Victory {
 	override val coinValue = 2
 
 	override val victoryPointValue = 2
 }
 
-object Ironworks : CardDef("Ironworks", 4), Action {
+object Ironworks : KingdomCard("Ironworks", 4), Action {
 	override suspend fun Play.effect() {
 		val gained = gainCardCostingUpTo(4)?.card ?: return
 		// A card with several types gets several bonuses (Farm: +$1 and +1 Card). They depend only
@@ -120,7 +121,7 @@ object Ironworks : CardDef("Ironworks", 4), Action {
 	}
 }
 
-object Lurker : CardDef("Lurker", 2), Action {
+object Lurker : KingdomCard("Lurker", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		when (choose(Choice.entries)) {
@@ -137,7 +138,7 @@ object Lurker : CardDef("Lurker", 2), Action {
 	}
 }
 
-object Masquerade : CardDef("Masquerade", 3), Action {
+object Masquerade : KingdomCard("Masquerade", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		// Everyone with cards in hand passes one to the next such player, all at once: so every
@@ -157,7 +158,7 @@ object Masquerade : CardDef("Masquerade", 3), Action {
 	}
 }
 
-object Mill : CardDef("Mill", 4), Action, Victory {
+object Mill : KingdomCard("Mill", 4), Action, Victory {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -168,7 +169,7 @@ object Mill : CardDef("Mill", 4), Action, Victory {
 	override val victoryPointValue = 1
 }
 
-object MiningVillage : CardDef("Mining Village", 4), Action {
+object MiningVillage : KingdomCard("Mining Village", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
@@ -177,7 +178,7 @@ object MiningVillage : CardDef("Mining Village", 4), Action {
 	}
 }
 
-object Minion : CardDef("Minion", 5, CardType.ATTACK), Action {
+object Minion : KingdomCard("Minion", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		when (choose(Choice.entries)) {
@@ -201,7 +202,7 @@ object Minion : CardDef("Minion", 5, CardType.ATTACK), Action {
 	}
 }
 
-object Nobles : CardDef("Nobles", 6), Action, Victory {
+object Nobles : KingdomCard("Nobles", 6), Action, Victory {
 	override suspend fun Play.effect() {
 		when (choose(Choice.entries)) {
 			Choice.CARDS -> plusCards(3)
@@ -217,7 +218,7 @@ object Nobles : CardDef("Nobles", 6), Action, Victory {
 	}
 }
 
-object Patrol : CardDef("Patrol", 5), Action {
+object Patrol : KingdomCard("Patrol", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
 		val revealed = revealFromDeck(4)
@@ -226,7 +227,7 @@ object Patrol : CardDef("Patrol", 5), Action {
 	}
 }
 
-object Pawn : CardDef("Pawn", 2), Action {
+object Pawn : KingdomCard("Pawn", 2), Action {
 	override suspend fun Play.effect() {
 		for (pick in chooseSeveral(Choice.entries, 2)) {
 			when (pick) {
@@ -246,7 +247,7 @@ object Pawn : CardDef("Pawn", 2), Action {
 	}
 }
 
-object Replace : CardDef("Replace", 5, CardType.ATTACK), Action {
+object Replace : KingdomCard("Replace", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		val upgrade = GainLimit(+2)
 		val trashed = trashFromHand(AnyCard, upgrade) ?: return
@@ -259,7 +260,7 @@ object Replace : CardDef("Replace", 5, CardType.ATTACK), Action {
 	}
 }
 
-object SecretPassage : CardDef("Secret Passage", 4), Action {
+object SecretPassage : KingdomCard("Secret Passage", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		plusActions(1)
@@ -270,7 +271,7 @@ object SecretPassage : CardDef("Secret Passage", 4), Action {
 	}
 }
 
-object ShantyTown : CardDef("Shanty Town", 3), Action {
+object ShantyTown : KingdomCard("Shanty Town", 3), Action {
 	override suspend fun Play.effect() {
 		plusActions(2)
 		revealHand()
@@ -278,7 +279,7 @@ object ShantyTown : CardDef("Shanty Town", 3), Action {
 	}
 }
 
-object Steward : CardDef("Steward", 3), Action {
+object Steward : KingdomCard("Steward", 3), Action {
 	override suspend fun Play.effect() {
 		when (choose(Choice.entries)) {
 			Choice.CARDS -> plusCards(2)
@@ -294,7 +295,7 @@ object Steward : CardDef("Steward", 3), Action {
 	}
 }
 
-object Swindler : CardDef("Swindler", 3, CardType.ATTACK), Action {
+object Swindler : KingdomCard("Swindler", 3, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
@@ -310,7 +311,7 @@ object Swindler : CardDef("Swindler", 3, CardType.ATTACK), Action {
 	}
 }
 
-object Torturer : CardDef("Torturer", 5, CardType.ATTACK), Action {
+object Torturer : KingdomCard("Torturer", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
 		attack {
@@ -328,14 +329,14 @@ object Torturer : CardDef("Torturer", 5, CardType.ATTACK), Action {
 	}
 }
 
-object TradingPost : CardDef("Trading Post", 5), Action {
+object TradingPost : KingdomCard("Trading Post", 5), Action {
 	override suspend fun Play.effect() {
 		val trashed = trashFromHand(2)
 		if (trashed.size == 2) gain(Silver, dest = hand)
 	}
 }
 
-object Upgrade : CardDef("Upgrade", 5), Action {
+object Upgrade : KingdomCard("Upgrade", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -345,7 +346,7 @@ object Upgrade : CardDef("Upgrade", 5), Action {
 	}
 }
 
-object WishingWell : CardDef("Wishing Well", 3), Action {
+object WishingWell : KingdomCard("Wishing Well", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -358,7 +359,7 @@ object WishingWell : CardDef("Wishing Well", 3), Action {
 	}
 }
 
-val INTRIGUE: List<CardDef> = listOf(
+val INTRIGUE: List<KingdomPile> = listOf(
 	Baron, Bridge, Conspirator, Courtier, Courtyard, Diplomat, Duke, Farm, Ironworks, Lurker,
 	Masquerade, Mill, MiningVillage, Minion, Nobles, Patrol, Pawn, Replace, SecretPassage,
 	ShantyTown, Steward, Swindler, Torturer, TradingPost, Upgrade, WishingWell,
@@ -366,13 +367,13 @@ val INTRIGUE: List<CardDef> = listOf(
 
 // ---- 1st edition only ----
 
-object Coppersmith : CardDef("Coppersmith", 4), Action {
+object Coppersmith : KingdomCard("Coppersmith", 4), Action {
 	override suspend fun Play.effect() {
 		thisTurn { changeCoinValues(about = "Copper makes \$1 more") { card, value -> if (card.def == Copper) value + 1 else value } }
 	}
 }
 
-object GreatHall : CardDef("Great Hall", 3), Action, Victory {
+object GreatHall : KingdomCard("Great Hall", 3), Action, Victory {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -381,7 +382,7 @@ object GreatHall : CardDef("Great Hall", 3), Action, Victory {
 	override val victoryPointValue = 1
 }
 
-object Saboteur : CardDef("Saboteur", 5, CardType.ATTACK), Action {
+object Saboteur : KingdomCard("Saboteur", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		attack {
 			val dig = digFor { costOf(it.def) >= 3 }
@@ -396,7 +397,7 @@ object Saboteur : CardDef("Saboteur", 5, CardType.ATTACK), Action {
 	}
 }
 
-object Scout : CardDef("Scout", 4), Action {
+object Scout : KingdomCard("Scout", 4), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val revealed = revealFromDeck(4)
@@ -405,7 +406,7 @@ object Scout : CardDef("Scout", 4), Action {
 	}
 }
 
-object SecretChamber : CardDef("Secret Chamber", 2), Action, AttackReaction {
+object SecretChamber : KingdomCard("Secret Chamber", 2), Action, AttackReaction {
 	override suspend fun Play.effect() {
 		val discarded = discardFromHand(0, ANY_NUMBER)
 		plusCoins(discarded.size)
@@ -418,7 +419,7 @@ object SecretChamber : CardDef("Secret Chamber", 2), Action, AttackReaction {
 	}
 }
 
-object Tribute : CardDef("Tribute", 5), Action {
+object Tribute : KingdomCard("Tribute", 5), Action {
 	override suspend fun Play.effect() {
 		val left = others.firstOrNull() ?: return
 		val revealed = left.revealFromDeck(2)
@@ -432,4 +433,4 @@ object Tribute : CardDef("Tribute", 5), Action {
 	}
 }
 
-val INTRIGUE_FIRST_EDITION: List<CardDef> = listOf(Coppersmith, GreatHall, Saboteur, Scout, SecretChamber, Tribute)
+val INTRIGUE_FIRST_EDITION: List<KingdomPile> = listOf(Coppersmith, GreatHall, Saboteur, Scout, SecretChamber, Tribute)

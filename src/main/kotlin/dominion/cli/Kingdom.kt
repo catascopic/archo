@@ -1,23 +1,25 @@
 package dominion.cli
 
 import dominion.cards.DARK_AGES
-import dominion.game.CardDef
+import dominion.cards.rulesOf
+import dominion.game.KingdomPile
 import dominion.game.GameRule
 import kotlin.random.Random
 
 /**
- * Reads card names typed by a person: "witch, throne room, moat", or the same without commas.
+ * Reads the names of Kingdom piles typed by a person: "witch, throne room, moat", or the same
+ * without commas.
  *
  * Case and spaces don't matter, and the start of a name is enough if only one card starts that
  * way ("throne" for Throne Room). Commas are optional because PowerShell turns `witch,moat` into
  * two separate arguments, so a name with a space in it has to be recognized from its words.
  *
- * @throws IllegalArgumentException for a name that matches no card, or more than one.
+ * @throws IllegalArgumentException for a name that matches no pile, or more than one.
  */
-fun parseCardNames(text: String, cards: List<CardDef>): List<CardDef> {
+fun parseCardNames(text: String, cards: List<KingdomPile>): List<KingdomPile> {
 	val squashed = cards.associateBy { squash(it.name) }
 	val words = text.split(',', ' ', '\t').filter { it.isNotBlank() }
-	val found = mutableListOf<CardDef>()
+	val found = mutableListOf<KingdomPile>()
 	var i = 0
 	while (i < words.size) {
 		// The longest run of words that spells a full name exactly ("council room"), if any...
@@ -49,7 +51,7 @@ private fun squash(name: String) = name.lowercase().filter { it.isLetter() }
  * If [size] or more cards are chosen, they're all used, and [random] isn't touched: so with all
  * the cards named, a seed replays exactly the same shuffles as a game created with `Random(seed)`.
  */
-fun buildKingdom(chosen: List<CardDef>, pool: List<CardDef>, random: Random, size: Int = 10): List<CardDef> {
+fun buildKingdom(chosen: List<KingdomPile>, pool: List<KingdomPile>, random: Random, size: Int = 10): List<KingdomPile> {
 	val missing = size - chosen.size
 	val fill = if (missing <= 0) emptyList() else (pool - chosen.toSet()).shuffled(random).take(missing)
 	return (chosen + fill).sortedWith(compareBy({ it.printedCost }, { it.potion }, { it.name }))
@@ -62,7 +64,7 @@ fun buildKingdom(chosen: List<CardDef>, pool: List<CardDef>, random: Random, siz
  *
  * @throws IllegalArgumentException for a name that matches no expansion, or more than one.
  */
-fun parseExpansions(text: String, expansions: Map<String, List<CardDef>>): List<CardDef> {
+fun parseExpansions(text: String, expansions: Map<String, List<KingdomPile>>): List<KingdomPile> {
 	val words = text.split(',', ' ', '\t').filter { it.isNotBlank() }
 	val names = mutableListOf<String>()
 	var i = 0
@@ -100,11 +102,11 @@ fun parseExpansions(text: String, expansions: Map<String, List<CardDef>>): List<
  *
  * @throws IllegalArgumentException if no card in [pool] can be one.
  */
-fun chooseExtraPiles(kingdom: List<CardDef>, pool: List<CardDef>, random: Random): Map<GameRule.ExtraKingdomPile, CardDef> {
-	val chosen = linkedMapOf<GameRule.ExtraKingdomPile, CardDef>()
+fun chooseExtraPiles(kingdom: List<KingdomPile>, pool: List<KingdomPile>, random: Random): Map<GameRule.ExtraKingdomPile, KingdomPile> {
+	val chosen = linkedMapOf<GameRule.ExtraKingdomPile, KingdomPile>()
 	while (true) {
 		val inGame = kingdom + chosen.values
-		val next = inGame.flatMap { it.inGamesUsingThis }.filterIsInstance<GameRule.ExtraKingdomPile>().firstOrNull { it !in chosen }
+		val next = inGame.flatMap(::rulesOf).filterIsInstance<GameRule.ExtraKingdomPile>().firstOrNull { it !in chosen }
 			?: return chosen
 		val candidates = pool.filter { next.allows(it) && it !in inGame }
 		require(candidates.isNotEmpty()) { "No unused card left to be the $next." }
@@ -119,17 +121,17 @@ fun chooseExtraPiles(kingdom: List<CardDef>, pool: List<CardDef>, random: Random
  * Prosperity. With no Prosperity cards there's no chance, and [random] isn't touched, so seeds
  * for such kingdoms replay as before.
  */
-fun decideColonies(kingdom: List<CardDef>, expansion: Collection<CardDef>, random: Random): Boolean =
+fun decideColonies(kingdom: List<KingdomPile>, expansion: Collection<KingdomPile>, random: Random): Boolean =
 	randomCardIsFrom(kingdom, expansion, random)
 
 /**
  * Whether a game with [kingdom] is played with Shelters, decided as Colonies are ([decideColonies]),
  * by the kingdom's cards from Dark Ages: with a kingdom card picked at random of its own.
  */
-fun decideShelters(kingdom: List<CardDef>, random: Random): Boolean = randomCardIsFrom(kingdom, DARK_AGES, random)
+fun decideShelters(kingdom: List<KingdomPile>, random: Random): Boolean = randomCardIsFrom(kingdom, DARK_AGES, random)
 
 /** Whether a kingdom card picked at random is from [expansion]. [random] is left alone if none is. */
-private fun randomCardIsFrom(kingdom: List<CardDef>, expansion: Collection<CardDef>, random: Random): Boolean {
+private fun randomCardIsFrom(kingdom: List<KingdomPile>, expansion: Collection<KingdomPile>, random: Random): Boolean {
 	if (kingdom.none { it in expansion }) return false
 	return kingdom[random.nextInt(kingdom.size)] in expansion
 }

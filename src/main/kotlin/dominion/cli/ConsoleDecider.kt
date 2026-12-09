@@ -1,18 +1,15 @@
 package dominion.cli
 
-import dominion.game.CardDef
-import dominion.game.CardType
-import dominion.cards.ALL_KINGDOM_CARDS
-import dominion.cards.BASIC_CARDS
-import dominion.cards.COLONY_CARDS
 import dominion.cards.Colony
-import dominion.cards.NON_KINGDOM_CARDS
+import dominion.cards.EVERY_CARD
 import dominion.cards.Province
 import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.Bonus
-import dominion.game.CardChoice
 import dominion.game.Card
+import dominion.game.CardChoice
+import dominion.game.CardDef
+import dominion.game.CardType
 import dominion.game.Decider
 import dominion.game.FaceDownMat
 import dominion.game.FaceDownZone
@@ -221,7 +218,7 @@ class ConsoleDecider(
 	 */
 	override suspend fun nameCard(game: Game, player: Player, choice: NameChoice): Answer<CardDef> {
 		catchUp(game, player)
-		val known = (choice.suggestions + ALL_KINGDOM_CARDS + NON_KINGDOM_CARDS + BASIC_CARDS + COLONY_CARDS).distinct()
+		val known = (choice.suggestions + EVERY_CARD).distinct()
 		return ask(game, player, render = {
 			line()
 			line("${choice.prompt} (type any card's name; 'supply' shows the Supply)")

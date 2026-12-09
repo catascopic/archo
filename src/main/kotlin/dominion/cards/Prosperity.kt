@@ -6,6 +6,8 @@ import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Card
 import dominion.game.CardDef
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.game.CardQueries
 import dominion.game.CardType
 import dominion.game.Extension
@@ -50,7 +52,7 @@ import dominion.game.upTo
  * wherever it is: it can be played in the Buy phase, and anything that looks for a Treasure finds
  * it (Mine in hand, Bandit when revealed, Mint in play). It's still a Curse worth -1 VP.
  */
-object Charlatan : CardDef("Charlatan", 5, CardType.ATTACK), Action {
+object Charlatan : KingdomCard("Charlatan", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(3)
 		attack { gain(Curse) }
@@ -65,7 +67,7 @@ object Charlatan : CardDef("Charlatan", 5, CardType.ATTACK), Action {
  * also a Duration, all at once. The $ they made stays in your pool. It happens even if the Mint
  * itself has been moved first (Watchtower), since you gained it all the same.
  */
-object Mint : CardDef("Mint", 5), Action, WhenGainThis {
+object Mint : KingdomCard("Mint", 5), Action, WhenGainThis {
 
 	override suspend fun Play.effect() {
 		val treasure = chooseCard(
@@ -84,7 +86,7 @@ object Mint : CardDef("Mint", 5), Action, WhenGainThis {
  * anyone's turn (a Curse from Witch), to trash the card or put it onto their deck. Moving the
  * card makes everything else lose track of it, so Replace can't then move it.
  */
-object Watchtower : CardDef("Watchtower", 3), Action, GainReaction {
+object Watchtower : KingdomCard("Watchtower", 3), Action, GainReaction {
 	override suspend fun Play.effect() {
 		// "Draw until", not +Cards: nothing that changes bonuses affects it.
 		while (hand.size < 6) {
@@ -102,7 +104,7 @@ object Watchtower : CardDef("Watchtower", 3), Action, GainReaction {
  * a Treasure, or put it back. It's set aside while you look. An Action played this way in your Buy phase uses no Action, and
  * its +Actions are no use there, but Treasures it draws can still be played.
  */
-object CrystalBall : CardDef("Crystal Ball", 5), Treasure {
+object CrystalBall : KingdomCard("Crystal Ball", 5), Treasure {
 	override val coinValue = 1
 
 	override suspend fun Play.effect() {
@@ -133,7 +135,7 @@ object CrystalBall : CardDef("Crystal Ball", 5), Treasure {
  * play a Treasure from your hand twice. The first part comes first, so a card gained by that
  * Treasure can go onto the deck too.
  */
-object Tiara : CardDef("Tiara", 4), Treasure {
+object Tiara : KingdomCard("Tiara", 4), Treasure {
 	override val coinValue = 0 // it makes no $ of its own
 
 	override suspend fun Play.effect() {
@@ -147,7 +149,7 @@ object Tiara : CardDef("Tiara", 4), Treasure {
 }
 
 /** $1, and for the rest of this turn Actions cost $2 less, wherever they are. Two Quarries: $4 less. */
-object Quarry : CardDef("Quarry", 4), Treasure {
+object Quarry : KingdomCard("Quarry", 4), Treasure {
 	override val coinValue = 1
 
 	override suspend fun Play.effect() {
@@ -161,7 +163,7 @@ object Quarry : CardDef("Quarry", 4), Treasure {
  * last. Treasures still in play from an earlier turn count (Astrolabe), and with Charlatan so do
  * Curses. Played twice (Tiara), it counts each time.
  */
-object Bank : CardDef("Bank", 7), Treasure {
+object Bank : KingdomCard("Bank", 7), Treasure {
 	override val coinValue = 0 // what it makes is worked out as it's played
 
 	override suspend fun Play.effect() {
@@ -174,7 +176,7 @@ object Bank : CardDef("Bank", 7), Treasure {
  * player has in play, for everyone (a Remodel played then sees the lower cost too). At any other
  * time it costs $8.
  */
-object Peddler : CardDef("Peddler", 8), Action {
+object Peddler : KingdomCard("Peddler", 8), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -191,7 +193,7 @@ object Peddler : CardDef("Peddler", 8), Action {
  * +1 Card, +1 Action, +1 Buy, +$2. It can't be bought while you have a Copper in play, though it
  * can still be gained other ways. A Copper that has left play (Mint trashed it) doesn't count.
  */
-object GrandMarket : CardDef("Grand Market", 6), Action {
+object GrandMarket : KingdomCard("Grand Market", 6), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -203,7 +205,7 @@ object GrandMarket : CardDef("Grand Market", 6), Action {
 }
 
 /** $1. You may discard a Treasure from your hand; if you do, gain a card costing up to $4. */
-object Anvil : CardDef("Anvil", 3), Treasure {
+object Anvil : KingdomCard("Anvil", 3), Treasure {
 	override val coinValue = 1
 
 	/** The gain, told to the player choosing the discard too, so a bot can weigh it. */
@@ -218,7 +220,7 @@ object Anvil : CardDef("Anvil", 3), Treasure {
 }
 
 /** +1 Card, +2 Actions, +1 Buy. */
-object WorkersVillage : CardDef("Worker's Village", 4), Action {
+object WorkersVillage : KingdomCard("Worker's Village", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
@@ -231,7 +233,7 @@ object WorkersVillage : CardDef("Worker's Village", 4), Action {
  * the start of your turn you may play it from your hand, using no Action. That's a Reaction that
  * plays itself, but only on your own turn; it's still an Attack, so the others may react to it.
  */
-object Clerk : CardDef("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, Trigger {
+object Clerk : KingdomCard("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
@@ -253,7 +255,7 @@ object Clerk : CardDef("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, 
  * +1 Card, +2 Actions. Counts the empty Supply piles when played: with one or more, +1 Card; with
  * two or more, +1 Buy and +$1 too. Piles that empty later in the turn don't change what it gave.
  */
-object City : CardDef("City", 5), Action {
+object City : KingdomCard("City", 5), Action {
 	override suspend fun Play.effect() {
 		val emptyPiles = game.supply.emptyPileCount
 		plusCards(1)
@@ -267,7 +269,7 @@ object City : CardDef("City", 5), Action {
 }
 
 /** Reveal your hand, then +1 Card per Treasure in it. */
-object Magnate : CardDef("Magnate", 5), Action {
+object Magnate : KingdomCard("Magnate", 5), Action {
 	override suspend fun Play.effect() {
 		revealHand()
 		plusCards(hand.count { it.isTreasure })
@@ -278,7 +280,7 @@ object Magnate : CardDef("Magnate", 5), Action {
  * +3 Cards. Each other player reveals their top 3 cards, discards the Actions and Treasures among
  * them, and puts the rest back in the order they choose.
  */
-object Rabble : CardDef("Rabble", 5, CardType.ATTACK), Action {
+object Rabble : KingdomCard("Rabble", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
 		attack {
@@ -294,7 +296,7 @@ object Rabble : CardDef("Rabble", 5, CardType.ATTACK), Action {
  * to draw 1; one who discards only 1 (all they had) draws nothing. Not an Attack, so Moat can't
  * stop it.
  */
-object Vault : CardDef("Vault", 5), Action {
+object Vault : KingdomCard("Vault", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		val discarded = discardFromHand(0, ANY_NUMBER)
@@ -307,7 +309,7 @@ object Vault : CardDef("Vault", 5), Action {
 }
 
 /** Trash a card from your hand, and gain a card costing up to $3 more than it. */
-object Expand : CardDef("Expand", 7), Action {
+object Expand : KingdomCard("Expand", 7), Action {
 	override suspend fun Play.effect() {
 		val upgrade = GainLimit(+3)
 		val trashed = trashFromHand(AnyCard, upgrade) ?: return
@@ -320,7 +322,7 @@ object Expand : CardDef("Expand", 7), Action {
  * (as they cost once trashed, so cost reductions count). Trashing nothing means gaining a card
  * costing $0. If nothing costs exactly that, nothing is gained.
  */
-object Forge : CardDef("Forge", 7), Action {
+object Forge : KingdomCard("Forge", 7), Action {
 	override suspend fun Play.effect() {
 		val trashed = trashFromHand(0, ANY_NUMBER)
 		val total = trashed.sumOf { costOf(it.def) }
@@ -329,7 +331,7 @@ object Forge : CardDef("Forge", 7), Action {
 }
 
 /** You may play an Action card from your hand three times. */
-object KingsCourt : CardDef("King's Court", 7), Action {
+object KingsCourt : KingdomCard("King's Court", 7), Action {
 	override suspend fun Play.effect() {
 		val action = chooseCard(ActionCard, hand, Purpose.PLAY, optional = true) ?: return
 		playAsThroneRoom(action, times = 3)
@@ -337,7 +339,7 @@ object KingsCourt : CardDef("King's Court", 7), Action {
 }
 
 /** +$2, +1 VP. */
-object Monument : CardDef("Monument", 4), Action {
+object Monument : KingdomCard("Monument", 4), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		plusVp(1)
@@ -349,7 +351,7 @@ object Monument : CardDef("Monument", 4), Action {
  * once trashed (so cost reductions mean fewer VP). The +$1 and the first VP come even with
  * nothing to trash. Then each other player may trash a card from their hand; not an Attack.
  */
-object Bishop : CardDef("Bishop", 4), Action {
+object Bishop : KingdomCard("Bishop", 4), Action {
 	override suspend fun Play.effect() {
 		plusCoins(1)
 		plusVp(1)
@@ -366,7 +368,7 @@ object Bishop : CardDef("Bishop", 4), Action {
  * hand for +1 VP per differently named Treasure in it. Trashing this is what pays the VP, so a
  * second play of it (Tiara) can't pay them again, and the hand is revealed after the first trash.
  */
-object Investment : CardDef("Investment", 4), Treasure {
+object Investment : KingdomCard("Investment", 4), Treasure {
 	override val coinValue = 0 // its +$1 is a choice, not what it makes
 
 	override suspend fun Play.effect() {
@@ -394,7 +396,7 @@ object Investment : CardDef("Investment", 4), Treasure {
  * $2, +1 Buy, and for the rest of this turn, +1 VP for each Action card you gain (bought or
  * not). Two Collections, or one played twice (Tiara), give +2 VP per Action.
  */
-object Collection : CardDef("Collection", 5), Treasure {
+object Collection : KingdomCard("Collection", 5), Treasure {
 	override val coinValue = 2
 
 	override suspend fun Play.effect() {
@@ -411,7 +413,7 @@ object Collection : CardDef("Collection", 5), Treasure {
  * for any War Chest this turn. It makes no $. The names add up through the turn, but only block
  * War Chest's gains: the named cards can still be bought or gained other ways.
  */
-object WarChest : CardDef("War Chest", 5), Treasure {
+object WarChest : KingdomCard("War Chest", 5), Treasure {
 	override val coinValue = 0 // it gains instead
 
 	class BlockedCards : Extension {
@@ -438,7 +440,7 @@ object WarChest : CardDef("War Chest", 5), Treasure {
  * Only the gain the buy led to counts: not Victory cards gained other ways, nor ones gained
  * before Hoard was played. Played twice (Tiara), two Golds per Victory card.
  */
-object Hoard : CardDef("Hoard", 6), Treasure {
+object Hoard : KingdomCard("Hoard", 6), Treasure {
 	override val coinValue = 2
 
 	override suspend fun Play.effect() {
@@ -453,7 +455,7 @@ object Hoard : CardDef("Hoard", 6), Treasure {
 }
 
 /** The Prosperity cards we have so far. */
-val PROSPERITY: List<CardDef> = listOf(
+val PROSPERITY: List<KingdomPile> = listOf(
 	Anvil, Watchtower, Bishop, Clerk, Investment, Monument, Quarry, Tiara, WorkersVillage, Charlatan, City, Collection,
 	CrystalBall, Magnate, Mint, Rabble, Vault, WarChest, GrandMarket, Hoard, Bank, Expand, Forge, KingsCourt, Peddler,
 )
@@ -467,7 +469,7 @@ val PROSPERITY: List<CardDef> = listOf(
  * question it asks then. It competes with Watchtower for the same gained card: whichever moves
  * the card first leaves the other with nothing to do, so it isn't asked.
  */
-object RoyalSeal : CardDef("Royal Seal", 5), Treasure {
+object RoyalSeal : KingdomCard("Royal Seal", 5), Treasure {
 	override val coinValue = 2
 
 	override fun OngoingScope.whileInPlay() {
@@ -479,7 +481,7 @@ object RoyalSeal : CardDef("Royal Seal", 5), Treasure {
  * $1. Reveal cards from your deck until a Treasure turns up, discard the others, then play the
  * Treasure (in that order). If the deck and discard pile run out first, nothing is played.
  */
-object Venture : CardDef("Venture", 5), Treasure {
+object Venture : KingdomCard("Venture", 5), Treasure {
 	override val coinValue = 1
 
 	override suspend fun Play.effect() {
@@ -494,7 +496,7 @@ object Venture : CardDef("Venture", 5), Treasure {
  * $1. Reveal cards from your deck until a Treasure turns up, discard or trash that Treasure, then
  * discard the others (in that order).
  */
-object Loan : CardDef("Loan", 3), Treasure {
+object Loan : KingdomCard("Loan", 3), Treasure {
 	override val coinValue = 1
 
 	override suspend fun Play.effect() {
@@ -511,7 +513,7 @@ object Loan : CardDef("Loan", 3), Treasure {
  * Look through your discard pile, and take any number of the Coppers in it into your hand,
  * revealing them. Only cards named Copper: Curses that are Treasures (Charlatan) aren't.
  */
-object CountingHouse : CardDef("Counting House", 5), Action {
+object CountingHouse : KingdomCard("Counting House", 5), Action {
 	override suspend fun Play.effect() {
 		val coppers = chooseCards(named(Copper), discardPile, Purpose.TAKE_INTO_HAND, 0, ANY_NUMBER)
 		reveal(coppers)
@@ -523,7 +525,7 @@ object CountingHouse : CardDef("Counting House", 5), Action {
  * +$2. Each other player may discard a Curse; whoever doesn't gains a Curse and then a Copper,
  * each of them even if the other's pile is empty.
  */
-object Mountebank : CardDef("Mountebank", 5, CardType.ATTACK), Action {
+object Mountebank : KingdomCard("Mountebank", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
@@ -539,7 +541,7 @@ object Mountebank : CardDef("Mountebank", 5, CardType.ATTACK), Action {
  * $3, +1 Buy. The player to your left names a card, and you can't buy it this turn, though you
  * can still gain it other ways. It isn't offered to buy at all.
  */
-object Contraband : CardDef("Contraband", 5), Treasure {
+object Contraband : KingdomCard("Contraband", 5), Treasure {
 	override val coinValue = 3
 
 	override suspend fun Play.effect() {
@@ -559,7 +561,7 @@ object Contraband : CardDef("Contraband", 5), Treasure {
  * gone). Only buying counts, and each Talisman in play gains one; playing one twice (Tiara)
  * doesn't make two.
  */
-object Talisman : CardDef("Talisman", 4), Treasure {
+object Talisman : KingdomCard("Talisman", 4), Treasure {
 	override val coinValue = 1
 
 	override fun OngoingScope.whileInPlay() {
@@ -577,7 +579,7 @@ object Talisman : CardDef("Talisman", 4), Treasure {
  * each time you buy a card: from each Goons in play, but only once however many times it was
  * played (Throne Room). Gaining without buying gives nothing.
  */
-object Goons : CardDef("Goons", 6, CardType.ATTACK), Action {
+object Goons : KingdomCard("Goons", 6, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(2)
@@ -596,7 +598,7 @@ object Goons : CardDef("Goons", 6, CardType.ATTACK), Action {
  * triggered ability of the gain, which the gainer resolves. Trashing a card from the pile
  * (Lurker) doesn't move it, and nor does gaining a card from the trash.
  */
-object TradeRoute : CardDef("Trade Route", 3), Action {
+object TradeRoute : KingdomCard("Trade Route", 3), Action {
 	/** Whether a Supply pile still has its Trade Route token: Trade Route's setup puts one on each Victory pile. */
 	class Token : Extension {
 		var onPile = false
@@ -619,7 +621,8 @@ object TradeRoute : CardDef("Trade Route", 3), Action {
 		GameRule.Setup {
 			extensions.getOrPut(::Mat) // there from the start, so it's shown even while empty
 			for (pile in supply.piles) {
-				if (pile.top?.let { isType(it, CardType.VICTORY) } == true) pile.extensions.getOrPut(::Token).onPile = true
+				// The pile's type, not its top card's: a split pile's are its Randomizer's.
+				if (CardType.VICTORY in pile.types) pile.extensions.getOrPut(::Token).onPile = true
 			}
 		},
 		GameRule.GlobalAbilities(
@@ -643,5 +646,5 @@ object TradeRoute : CardDef("Trade Route", 3), Action {
 }
 
 /** The Prosperity cards the 2nd edition (2022) removed. */
-val PROSPERITY_FIRST_EDITION: List<CardDef> =
+val PROSPERITY_FIRST_EDITION: List<KingdomPile> =
 	listOf(Contraband, CountingHouse, Goons, Loan, Mountebank, RoyalSeal, Talisman, TradeRoute, Venture)

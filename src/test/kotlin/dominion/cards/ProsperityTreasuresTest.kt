@@ -5,6 +5,7 @@ import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.KingdomPile
 import dominion.game.MoveReason
 import dominion.game.PlayerScope
 import dominion.game.Seat
@@ -12,12 +13,12 @@ import dominion.game.Turn
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /**
  * Prosperity's Treasures that do something when played: Crystal Ball, Tiara, Quarry and Bank, and
@@ -250,7 +251,7 @@ class ProsperityTreasuresTest : CardTest(
 
 /** How [HeuristicBot] plays these Treasures, in games of its own. */
 class ProsperityTreasuresBotTest {
-	private fun botGame(vararg kingdom: CardDef) =
+	private fun botGame(vararg kingdom: KingdomPile) =
 		Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom.toList(), Random(0))
 
 	/** The $ the bot made this turn: what's left, plus what it spent on buying. */

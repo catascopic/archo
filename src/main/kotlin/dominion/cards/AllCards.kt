@@ -3,9 +3,10 @@ package dominion.cards
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.GameRule
+import dominion.game.KingdomPile
 
-/** Every kingdom card we have, including the ones removed in 2nd editions and the [PREVIEW] cards. */
-val ALL_KINGDOM_CARDS: List<CardDef> = buildList {
+/** Every Kingdom pile we have, including the cards removed in 2nd editions and the [PREVIEW] cards. */
+val ALL_KINGDOM_CARDS: List<KingdomPile> = buildList {
 	addAll(BASE_SET)
 	addAll(BASE_SET_FIRST_EDITION)
 	addAll(INTRIGUE)
@@ -31,8 +32,8 @@ val ALL_KINGDOM_CARDS: List<CardDef> = buildList {
  */
 val NON_KINGDOM_CARDS: List<CardDef> = REWARDS + PRIZES + DARK_AGES_NON_SUPPLY + RUINS + SHELTERS
 
-/** The kingdom cards in print today: random kingdoms are drawn from these. */
-val CURRENT_KINGDOM_CARDS: List<CardDef> = buildList {
+/** The Kingdom piles in print today: random kingdoms are drawn from these. */
+val CURRENT_KINGDOM_CARDS: List<KingdomPile> = buildList {
 	addAll(BASE_SET)
 	addAll(INTRIGUE)
 	addAll(SEASIDE)
@@ -47,7 +48,7 @@ val CURRENT_KINGDOM_CARDS: List<CardDef> = buildList {
  * The expansions `--expansions` can name, each with the cards it puts into random kingdoms. The
  * 1st-edition cards aren't listed: they're only used when named.
  */
-val EXPANSIONS: Map<String, List<CardDef>> = mapOf(
+val EXPANSIONS: Map<String, List<KingdomPile>> = mapOf(
 	"BaseSet" to BASE_SET,
 	"Intrigue" to INTRIGUE,
 	"Seaside" to SEASIDE,
@@ -60,11 +61,24 @@ val EXPANSIONS: Map<String, List<CardDef>> = mapOf(
 )
 
 /**
- * What a card type brings to a game where any Kingdom card has it, as [CardDef.inGamesUsingThis]
- * does for one card: "If any Kingdom card has the type Looter, include a Ruins pile" (Rules §
+ * What a card type brings to a game where any Kingdom card has it, as [KingdomPile.inGamesUsingThis]
+ * does for one pile: "If any Kingdom card has the type Looter, include a Ruins pile" (Rules §
  * "Special setup"). By printed type: what changes a card's types during a game doesn't change
  * its pile's. Later sets add more (Fate: the Boons; Doom: the Hexes; Liaison: an Ally).
  */
 val RULES_BY_TYPE: Map<CardType, List<GameRule>> = mapOf(
 	CardType.LOOTER to listOf(Ruins),
 )
+
+/**
+ * What [pile] brings to a game it's in: its own rules ([KingdomPile.inGamesUsingThis]), then
+ * those of each of its cards' printed types ([RULES_BY_TYPE]), each once.
+ */
+fun rulesOf(pile: KingdomPile): List<GameRule> =
+	(pile.inGamesUsingThis + pile.kinds.flatMap { it.types }.distinct().flatMap { RULES_BY_TYPE[it].orEmpty() }).distinct()
+
+/**
+ * Every card there is: those in the Kingdom piles, the [NON_KINGDOM_CARDS], and the basic cards.
+ * For naming a card (Wishing Well), which can be any card, in the game or not.
+ */
+val EVERY_CARD: List<CardDef> = (ALL_KINGDOM_CARDS.flatMap { it.kinds } + NON_KINGDOM_CARDS + BASIC_CARDS + COLONY_CARDS).distinct()

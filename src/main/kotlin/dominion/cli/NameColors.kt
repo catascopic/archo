@@ -44,13 +44,16 @@ enum class NameKind(val red: Int, val green: Int, val blue: Int) {
 		 * Charlatan's Curses are Treasures to the rules, but their name stays Curse-colored.
 		 * `when` with no subject takes the first branch whose condition is true.
 		 */
-		fun of(card: CardDef): NameKind = when {
-			card.isType(CardType.TREASURE) -> TREASURE
-			card.isType(CardType.VICTORY) -> VICTORY
-			card.isType(CardType.CURSE) -> CURSE
-			card.isType(CardType.REACTION) -> REACTION
-			card.isType(CardType.RESERVE) -> RESERVE
-			card.isType(CardType.DURATION) -> DURATION
+		fun of(card: CardDef): NameKind = of(card.types)
+
+		/** The kind of a card, or of a Kingdom pile (Knights), with [types]. */
+		fun of(types: Set<CardType>): NameKind = when {
+			CardType.TREASURE in types -> TREASURE
+			CardType.VICTORY in types -> VICTORY
+			CardType.CURSE in types -> CURSE
+			CardType.REACTION in types -> REACTION
+			CardType.RESERVE in types -> RESERVE
+			CardType.DURATION in types -> DURATION
 			else -> ACTION
 		}
 	}
@@ -71,8 +74,11 @@ enum class NameColors {
 	ON;
 
 	/** [text], which is about [card] (usually its name, maybe padded), in the card's color if colors are on. */
-	fun paint(card: CardDef, text: String = card.name): String =
-		if (this == ON) "${NameKind.of(card).escape}$text$RESET" else text
+	fun paint(card: CardDef, text: String = card.name): String = paint(card.types, text)
+
+	/** [text], which is about something with [types] (a Kingdom pile's name), colored as a card with them would be. */
+	fun paint(types: Set<CardType>, text: String): String =
+		if (this == ON) "${NameKind.of(types).escape}$text$RESET" else text
 
 	private companion object {
 		const val RESET = "\u001B[0m"

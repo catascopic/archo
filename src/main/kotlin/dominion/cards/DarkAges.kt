@@ -6,6 +6,8 @@ import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Card
 import dominion.game.CardDef
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.GainLimit
 import dominion.game.GameRule
@@ -39,7 +41,7 @@ import dominion.game.upTo
 // Band of Misfits came first, as a preview.
 
 /** Trash a card from your hand, then gain a card costing up to $5: the gain happens with an empty hand too. */
-object Altar : CardDef("Altar", 6), Action {
+object Altar : KingdomCard("Altar", 6), Action {
 	override suspend fun Play.effect() {
 		trashFromHand(1)
 		gainCard(AnyCard costing upTo(5))
@@ -47,7 +49,7 @@ object Altar : CardDef("Altar", 6), Action {
 }
 
 /** Gain a card costing up to $4 onto your deck. */
-object Armory : CardDef("Armory", 4), Action {
+object Armory : KingdomCard("Armory", 4), Action {
 	override suspend fun Play.effect() {
 		gainCard(AnyCard costing upTo(4), dest = deck)
 	}
@@ -59,7 +61,7 @@ object Armory : CardDef("Armory", 4), Action {
  * can't be trashed for $). It's a Command and can't play Commands, so it can't play itself or
  * loop. Since 2025 it can't play Durations either.
  */
-object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
+object BandOfMisfits : KingdomCard("Band of Misfits", 5, CardType.COMMAND), Action {
 	override suspend fun Play.effect() {
 		val allowed = ActionCard costing lessThan(BandOfMisfits) except CardType.COMMAND except CardType.DURATION
 		val choice = chooseCard(allowed, game.supply.topCards, Purpose.PLAY, optional = false) ?: return
@@ -68,7 +70,7 @@ object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
 }
 
 /** +1 Card, +2 Actions. Gain a Spoils, from the Spoils pile outside the Supply. */
-object BanditCamp : CardDef("Bandit Camp", 5), Action {
+object BanditCamp : KingdomCard("Bandit Camp", 5), Action {
 	override val inGamesUsingThis = listOf(Spoils.Pile)
 
 	override suspend fun Play.effect() {
@@ -83,7 +85,7 @@ object BanditCamp : CardDef("Bandit Camp", 5), Action {
  * from your hand to gain 2 Silvers, the first onto your deck. That doesn't protect you from it.
  * Several Beggars can each be discarded for the same Attack.
  */
-object Beggar : CardDef("Beggar", 2, CardType.REACTION), Action, Trigger {
+object Beggar : KingdomCard("Beggar", 2, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		repeat(3) { gain(Copper, hand) }
 	}
@@ -105,7 +107,7 @@ object Beggar : CardDef("Beggar", 2, CardType.REACTION), Action, Trigger {
  * Look at your top 3 cards, then either put them into your hand, or discard them and +3 Cards.
  * When you trash this, gain a cheaper card.
  */
-object Catacombs : CardDef("Catacombs", 5), Action, WhenTrashThis {
+object Catacombs : KingdomCard("Catacombs", 5), Action, WhenTrashThis {
 	override suspend fun Play.effect() {
 		val looking = lookAtFromDeck(3)
 		when (choose(Choice.entries, subject = looking.top)) {
@@ -132,7 +134,7 @@ object Catacombs : CardDef("Catacombs", 5), Action, WhenTrashThis {
  * deck, or gain a Copper. Then: +$3, trash your hand, or gain a Duchy. Each happens as far as it
  * can: with one card in hand, "discard 2" discards it, and the second choice still comes.
  */
-object Count : CardDef("Count", 5), Action {
+object Count : KingdomCard("Count", 5), Action {
 	override suspend fun Play.effect() {
 		when (choose(First.entries)) {
 			First.DISCARD -> discardFromHand(2)
@@ -163,7 +165,7 @@ object Count : CardDef("Count", 5), Action {
  * $1, +1 Buy. You may play a non-Duration Treasure from your hand twice, then trash it: unless it
  * left play when played, which loses track of it. It makes its $ both times anyway.
  */
-object Counterfeit : CardDef("Counterfeit", 5), Treasure {
+object Counterfeit : KingdomCard("Counterfeit", 5), Treasure {
 	override val coinValue = 1
 
 	override suspend fun Play.effect() {
@@ -179,7 +181,7 @@ object Counterfeit : CardDef("Counterfeit", 5), Treasure {
  * hand, which uses no Action: an Attack of its own, so a Moat must be revealed again. When you
  * trash this, +3 Cards.
  */
-object Cultist : CardDef("Cultist", 5, CardType.ATTACK, CardType.LOOTER), Action, WhenTrashThis {
+object Cultist : KingdomCard("Cultist", 5, CardType.ATTACK, CardType.LOOTER), Action, WhenTrashThis {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		attack { gainFrom(Ruins) }
@@ -197,7 +199,7 @@ object Cultist : CardDef("Cultist", 5, CardType.ATTACK, CardType.LOOTER), Action
  * first play trashed it, nor when Band of Misfits plays it from the Supply. When you gain it,
  * gain 2 Ruins, one at a time.
  */
-object DeathCart : CardDef("Death Cart", 4, CardType.LOOTER), Action, WhenGainThis {
+object DeathCart : KingdomCard("Death Cart", 4, CardType.LOOTER), Action, WhenGainThis {
 	override suspend fun Play.effect() {
 		val itself = listOfNotNull(card.takeIf { canMoveSelf })
 		if (trash(ActionCard, from = hand + itself, optional = true, suffix = "for +\$5") != null) plusCoins(5)
@@ -209,7 +211,7 @@ object DeathCart : CardDef("Death Cart", 4, CardType.LOOTER), Action, WhenGainTh
 }
 
 /** 1 VP per 3 Silvers you have. When you trash this, gain 3 Silvers. */
-object Feodum : CardDef("Feodum", 4), Victory, WhenTrashThis {
+object Feodum : KingdomCard("Feodum", 4), Victory, WhenTrashThis {
 	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.def == Silver } / 3
 
 	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
@@ -221,7 +223,7 @@ object Feodum : CardDef("Feodum", 4), Victory, WhenTrashThis {
  * +1 Action, +1 Buy. Trash a card from your hand, then +$1 per differently named Treasure in the
  * trash, counted after trashing: a Treasure just trashed counts.
  */
-object Forager : CardDef("Forager", 3), Action {
+object Forager : KingdomCard("Forager", 3), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		plusBuys(1)
@@ -234,7 +236,7 @@ object Forager : CardDef("Forager", 3), Action {
  * +1 Card, +2 Actions. When you trash this, put it into your hand: it was still trashed, and
  * isn't gained. If something has moved it out of the trash first, it stays where it is.
  */
-object Fortress : CardDef("Fortress", 4), Action, WhenTrashThis {
+object Fortress : KingdomCard("Fortress", 4), Action, WhenTrashThis {
 	override val movesThis = true
 
 	override suspend fun Play.effect() {
@@ -251,7 +253,7 @@ object Fortress : CardDef("Fortress", 4), Action, WhenTrashThis {
  * Either gain a card costing from $3 to $6 from the trash onto your deck, or trash an Action card
  * from your hand and gain a card (of any type) costing up to $3 more than it.
  */
-object Graverobber : CardDef("Graverobber", 5), Action {
+object Graverobber : KingdomCard("Graverobber", 5), Action {
 	override suspend fun Play.effect() {
 		when (choose(Choice.entries)) {
 			Choice.GAIN -> chooseCard(AnyCard costing between(3, 6), game.trash, Purpose.GAIN, optional = false)
@@ -278,7 +280,7 @@ object Graverobber : CardDef("Graverobber", 5), Action {
  * Madman comes to your discard pile, neither gained nor trashed. Not if it has left play, or was
  * played without entering it (Band of Misfits). Throne Room on it exchanges it once.
  */
-object Hermit : CardDef("Hermit", 3), Action {
+object Hermit : KingdomCard("Hermit", 3), Action {
 	override val inGamesUsingThis = listOf(Madman.Pile)
 
 	override suspend fun Play.effect() {
@@ -291,7 +293,7 @@ object Hermit : CardDef("Hermit", 3), Action {
 }
 
 /** +4 Cards. When you trash this, gain a Duchy or 3 Estates. */
-object HuntingGrounds : CardDef("Hunting Grounds", 6), Action, WhenTrashThis {
+object HuntingGrounds : KingdomCard("Hunting Grounds", 6), Action, WhenTrashThis {
 	override suspend fun Play.effect() {
 		plusCards(4)
 	}
@@ -314,7 +316,7 @@ object HuntingGrounds : CardDef("Hunting Grounds", 6), Action, WhenTrashThis {
  * each of its types: Action, +1 Action; Treasure, +$1; Victory, +1 Card (all that apply). The
  * card comes after the choice, so a Victory card put back is the card drawn.
  */
-object Ironmonger : CardDef("Ironmonger", 4), Action {
+object Ironmonger : KingdomCard("Ironmonger", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -327,7 +329,7 @@ object Ironmonger : CardDef("Ironmonger", 4), Action {
 }
 
 /** +1 Card, +1 Action, +$1. Trash a card from your hand: the bonuses come with an empty hand too. */
-object JunkDealer : CardDef("Junk Dealer", 5), Action {
+object JunkDealer : KingdomCard("Junk Dealer", 5), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -337,7 +339,7 @@ object JunkDealer : CardDef("Junk Dealer", 5), Action {
 }
 
 /** Gain a Spoils. Each other player gains a Ruins, in turn order, even if there was no Spoils for you. */
-object Marauder : CardDef("Marauder", 4, CardType.ATTACK, CardType.LOOTER), Action {
+object Marauder : KingdomCard("Marauder", 4, CardType.ATTACK, CardType.LOOTER), Action {
 	override val inGamesUsingThis = listOf(Spoils.Pile)
 
 	override suspend fun Play.effect() {
@@ -351,7 +353,7 @@ object Marauder : CardDef("Marauder", 4, CardType.ATTACK, CardType.LOOTER), Acti
  * this from your hand to gain a Gold. Being in your hand is what limits it, so it isn't once
  * only: one drawn by a when-trash ability (Rats) can be discarded too, even for the same card.
  */
-object MarketSquare : CardDef("Market Square", 3, CardType.REACTION), Action, Trigger {
+object MarketSquare : KingdomCard("Market Square", 3, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -370,7 +372,7 @@ object MarketSquare : CardDef("Market Square", 3, CardType.REACTION), Action, Tr
  * +1 Action, +$2. Name a card, then reveal your top card: if you named it, it goes into your
  * hand; if not, back on top. Any card can be named.
  */
-object Mystic : CardDef("Mystic", 5), Action {
+object Mystic : KingdomCard("Mystic", 5), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		plusCoins(2)
@@ -389,7 +391,7 @@ object Mystic : CardDef("Mystic", 5), Action {
  * once, and played without entering play (Band of Misfits) it does nothing. Moat can be revealed
  * when it's played, whether or not the trashing then works.
  */
-object Pillage : CardDef("Pillage", 5, CardType.ATTACK), Action {
+object Pillage : KingdomCard("Pillage", 5, CardType.ATTACK), Action {
 	override val inGamesUsingThis = listOf(Spoils.Pile)
 
 	override suspend fun Play.effect() {
@@ -409,7 +411,7 @@ object Pillage : CardDef("Pillage", 5, CardType.ATTACK), Action {
  * +$4. Reveal your hand, then -$1 per Treasure in it, but never below $0: $ you had before
  * playing it can be lost too.
  */
-object PoorHouse : CardDef("Poor House", 1), Action {
+object PoorHouse : KingdomCard("Poor House", 1), Action {
 	override suspend fun Play.effect() {
 		plusCoins(4)
 		revealHand()
@@ -421,7 +423,7 @@ object PoorHouse : CardDef("Poor House", 1), Action {
  * You may play a non-Duration Action card from your hand twice. Then trash it, unless it left
  * play when played, and gain an Action card costing exactly $1 more than it, trashed or not.
  */
-object Procession : CardDef("Procession", 4), Action {
+object Procession : KingdomCard("Procession", 4), Action {
 	override suspend fun Play.effect() {
 		val action = chooseCard(ActionCard except CardType.DURATION, hand, Purpose.PLAY, optional = true) ?: return
 		trash(play(action, times = 2).first().played)
@@ -433,7 +435,7 @@ object Procession : CardDef("Procession", 4), Action {
  * +1 Card, +1 Action. Gain a Rats, then trash a card from your hand that isn't a Rats; with only
  * Rats in hand, reveal them instead. When you trash this, +1 Card. Its pile has 20 cards.
  */
-object Rats : CardDef("Rats", 4), Action, WhenTrashThis {
+object Rats : KingdomCard("Rats", 4), Action, WhenTrashThis {
 	override val pileSize = 20
 
 	override suspend fun Play.effect() {
@@ -456,7 +458,7 @@ object Rats : CardDef("Rats", 4), Action, WhenTrashThis {
  * didn't name turns up. Discard the others, then trash the Victory card and gain a Victory card
  * costing up to $3 more than it (in that order). With none found, everything revealed is discarded.
  */
-object Rebuild : CardDef("Rebuild", 5), Action {
+object Rebuild : KingdomCard("Rebuild", 5), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val named = nameACard("Name a card for Rebuild to leave alone", NameFor.SPARE)
@@ -473,7 +475,7 @@ object Rebuild : CardDef("Rebuild", 5), Action {
  * isn't, each other player reveals their top 2 cards, trashes one costing from $3 to $6 (their
  * choice), and discards the rest. Moat can be revealed either way: it's an Attack when played.
  */
-object Rogue : CardDef("Rogue", 5, CardType.ATTACK), Action {
+object Rogue : KingdomCard("Rogue", 5, CardType.ATTACK), Action {
 	private val worthTaking = AnyCard costing between(3, 6)
 
 	override suspend fun Play.effect() {
@@ -494,7 +496,7 @@ object Rogue : CardDef("Rogue", 5, CardType.ATTACK), Action {
  * +1 Action. Reveal cards from your deck until one costing $3 or more turns up: it goes into
  * your hand, and the others are discarded.
  */
-object Sage : CardDef("Sage", 3), Action {
+object Sage : KingdomCard("Sage", 3), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val dig = digFor { costOf(it.def) >= 3 }
@@ -508,7 +510,7 @@ object Sage : CardDef("Sage", 3), Action {
  * so Tunnel doesn't react). Then put a card from your discard pile onto your deck: that isn't
  * optional.
  */
-object Scavenger : CardDef("Scavenger", 4), Action {
+object Scavenger : KingdomCard("Scavenger", 4), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?")) putDeckIntoDiscardPile()
@@ -517,7 +519,7 @@ object Scavenger : CardDef("Scavenger", 4), Action {
 }
 
 /** +$1. Choose one: +2 Actions, +2 Buys, or gain a Silver. When you trash this, gain an Attack card. */
-object Squire : CardDef("Squire", 2), Action, WhenTrashThis {
+object Squire : KingdomCard("Squire", 2), Action, WhenTrashThis {
 	override suspend fun Play.effect() {
 		plusCoins(1)
 		when (choose(Choice.entries)) {
@@ -542,7 +544,7 @@ object Squire : CardDef("Squire", 2), Action, WhenTrashThis {
  * +1 Buy. Discard any number of cards and draw as many (drawing isn't +Cards). Then discard any
  * number of cards for +$1 each: zero both times is fine.
  */
-object Storeroom : CardDef("Storeroom", 3), Action {
+object Storeroom : KingdomCard("Storeroom", 3), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		val discarded = discardFromHand(0, ANY_NUMBER)
@@ -558,7 +560,7 @@ object Storeroom : CardDef("Storeroom", 3), Action {
  * Attack does anything. Not when Throne Room plays this same Urchin again, and only if it's
  * still in play.
  */
-object Urchin : CardDef("Urchin", 3, CardType.ATTACK), Action, Trigger {
+object Urchin : KingdomCard("Urchin", 3, CardType.ATTACK), Action, Trigger {
 	override val inGamesUsingThis = listOf(Mercenary.Pile)
 
 	override suspend fun Play.effect() {
@@ -580,7 +582,7 @@ object Urchin : CardDef("Urchin", 3, CardType.ATTACK), Action, Trigger {
  * +1 Card, +1 Action. Reveal your top card: if it's a Curse, Ruins, Shelter or Victory card, it
  * goes into your hand; otherwise back on top.
  */
-object Vagrant : CardDef("Vagrant", 2), Action {
+object Vagrant : KingdomCard("Vagrant", 2), Action {
 	private val takes = setOf(CardType.CURSE, CardType.RUINS, CardType.SHELTER, CardType.VICTORY)
 
 	override suspend fun Play.effect() {
@@ -596,7 +598,7 @@ object Vagrant : CardDef("Vagrant", 2), Action {
  * +1 Card, +2 Actions. Reveal your top 3 cards: put the Action cards back in the order you
  * choose, then discard the rest.
  */
-object WanderingMinstrel : CardDef("Wandering Minstrel", 4), Action {
+object WanderingMinstrel : KingdomCard("Wandering Minstrel", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
@@ -606,7 +608,7 @@ object WanderingMinstrel : CardDef("Wandering Minstrel", 4), Action {
 	}
 }
 
-val DARK_AGES: List<CardDef> = listOf(
+val DARK_AGES: List<KingdomPile> = listOf(
 	Altar, Armory, BandOfMisfits, BanditCamp, Beggar, Catacombs, Count, Counterfeit, Cultist,
 	DeathCart, Feodum, Forager, Fortress, Graverobber, Hermit, HuntingGrounds, Ironmonger, JunkDealer,
 	Marauder, MarketSquare, Mystic, Pillage, PoorHouse, Procession, Rats, Rebuild, Rogue, Sage,
