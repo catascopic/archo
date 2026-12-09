@@ -288,8 +288,8 @@ visibility. Bots read the game state directly; if they should ever play fair, `V
 what to limit them by.
 
 *Where a card came from.* A move's line doesn't always say where the card was: "Alice trashes
-Estate" reads the same whether it came from her hand or her discard pile (Hermit), or from her
-deck (Lookout). Maybe every line should name the zone it came from ("trashes Estate from her
+Estate" reads the same whether it came from their hand or their discard pile (Hermit), or from her
+deck (Lookout). Maybe every line should name the zone it came from ("trashes Estate from their
 discard pile"), or at least whenever it isn't the hand. The `Moved` event already has its `from`
 zone, so this is only wording, but it touches most lines of the log and their tests.
 
