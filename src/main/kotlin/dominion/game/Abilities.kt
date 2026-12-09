@@ -655,8 +655,11 @@ internal inline fun <reified T : Modifier> Game.modifiers(owner: Player? = null)
 internal fun Game.isProtectedFromAttacks(player: Player): Boolean = modifiers<AttackProtection>(player).isNotEmpty()
 
 /**
- * What one play of a Duration set up that's tied to it: its own abilities, not those of cards it
- * played in turn. A throne-room looks at these to know whether to stay in play, and ties its
- * replays' abilities to itself (see [Play.playAsThroneRoom]).
+ * What one play of a card left behind. [played] is the card as that play tracked it, so a card
+ * that plays another and then moves it moves it only if it's still where the play left it:
+ * Procession trashes the card it played twice, unless it left play when played. [laterAbilities]
+ * is what a Duration set up that's tied to it: its own abilities, not those of cards it played in
+ * turn. A throne-room looks at these to know whether to stay in play, and ties its replays'
+ * abilities to itself (see [Play.playAsThroneRoom]).
  */
-class PlayOutcome internal constructor(val laterAbilities: List<Ability>)
+class PlayOutcome internal constructor(val played: Tracked, val laterAbilities: List<Ability>)

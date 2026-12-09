@@ -30,7 +30,7 @@ import kotlinx.coroutines.runBlocking
  * plays it, Clean-up runs, and her next turn starts. Her deck is all Copper, so hand sizes show
  * what was drawn: Clean-up draws 5, and each Caravan ability 1 more.
  */
-class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, ThroneRoom, BandOfMisfits, Smithy)) {
+class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, ThroneRoom, BandOfMisfits, Smithy, Procession)) {
 	init {
 		repeat(20) { game.put(alice.deck, Copper) }
 	}
@@ -93,6 +93,21 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
 		alice.script.pick(ThroneRoom) // from the Supply
 		alice.script.pick(Caravan)
 		play(BandOfMisfits)
+
+		nextTurn()
+		assertEquals(5 + 1, alice.hand.size)
+		assertEquals(listOf<CardDef>(Caravan), alice.inPlay.defs())
+	}
+
+	@Test
+	fun `Procession playing Throne Room on Caravan trashes the Throne Room, so the replay's ability stops`() {
+		// Procession can't play a Duration itself, but it can play a Throne Room that does (Procession 3).
+		game.put(alice.hand, ThroneRoom, Caravan)
+		alice.script.pick(ThroneRoom) // Procession
+		alice.script.pick(Caravan) // the first Throne Room play; the second has nothing to play
+		alice.script.pick(BandOfMisfits) // exactly $5: Throne Room's $4 + $1
+		play(Procession)
+		assertEquals(listOf<CardDef>(ThroneRoom), game.trash.defs())
 
 		nextTurn()
 		assertEquals(5 + 1, alice.hand.size)

@@ -16,6 +16,7 @@ import dominion.cards.Familiar
 import dominion.cards.Festival
 import dominion.cards.FishingVillage
 import dominion.cards.Forager
+import dominion.cards.Fortress
 import dominion.cards.GrandMarket
 import dominion.cards.GreatHall
 import dominion.cards.Harbinger
@@ -30,6 +31,7 @@ import dominion.cards.Lighthouse
 import dominion.cards.Lookout
 import dominion.cards.Lurker
 import dominion.cards.Market
+import dominion.cards.MarketSquare
 import dominion.cards.Merchant
 import dominion.cards.Mill
 import dominion.cards.MiningVillage
@@ -41,6 +43,8 @@ import dominion.cards.Pawn
 import dominion.cards.PearlDiver
 import dominion.cards.Peddler
 import dominion.cards.Poacher
+import dominion.cards.Procession
+import dominion.cards.Rats
 import dominion.cards.Rebuild
 import dominion.cards.Sage
 import dominion.cards.Sailor
@@ -76,16 +80,17 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Peddler, GrandMarket, WorkersVillage, City, KingsCourt,
 	Apothecary, ScryingPool, University, Alchemist, Familiar, Apprentice,
 	Crossroads, Oasis, Scheme, Cartographer, Highway, Inn, Wheelwright, Trail,
-	Forager, Ironmonger, JunkDealer, Mystic, Rebuild, Sage, Vagrant, WanderingMinstrel,
+	Forager, Ironmonger, JunkDealer, Mystic, Rebuild, Sage, Vagrant, WanderingMinstrel, Fortress, MarketSquare, Rats,
+	Procession,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
-internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt)
+internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt, Procession)
 
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
 internal val VILLAGES: Set<CardDef> = setOf(
 	Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
-	WorkersVillage, City, University, Crossroads, Inn, WanderingMinstrel,
+	WorkersVillage, City, University, Crossroads, Inn, WanderingMinstrel, Fortress,
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */

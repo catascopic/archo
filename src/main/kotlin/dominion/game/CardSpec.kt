@@ -7,7 +7,7 @@ package dominion.game
  * A spec is a head noun, then qualifiers:
  *  - the head is [AnyCard], a type ([TreasureCard], [ActionCard], [VictoryCard], [ofType]), any
  *    card but one type ([notOfType]: "a non-Victory card"), or one card by name ([named]);
- *  - qualifiers narrow it: a cost ([costing], with [upTo], [exactly] or [lessThan]), a card or
+ *  - qualifiers narrow it: a cost ([costing], with [upTo], [exactly], [lessThan] or [between]), a card or
  *    types left out ([except]), or anything else with its own words ([where]).
  *
  * So `TreasureCard except Copper` is "a Treasure other than Copper", and `AnyCard costing upTo(4)`
@@ -28,6 +28,9 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 
 	/** Narrowed to cards whose cost passes [cost]: `AnyCard costing upTo(4)`. */
 	infix fun costing(cost: Cost): CardSpec = CardSpec(head, qualifiers + cost)
+
+	/** Narrowed to cards whose cost is in [range]: `AnyCard costing between(3, 6)`. */
+	infix fun costing(range: CostRange): CardSpec = CardSpec(head, qualifiers + range)
 
 	/**
 	 * A card of either type: `ActionCard or TreasureCard` is "an Action or Treasure" (Farmhands).
@@ -152,6 +155,17 @@ class Cost internal constructor(val relation: CostRelation, val limit: Int, val 
 	override val description get() = relation.describe(limit, potions)
 	override fun matches(game: Game, card: CardDef) = relation.allows(game.costOf(card), game.potionsIn(card), limit, potions)
 }
+
+/**
+ * "Costing from $3 to $6" (Graverobber, Rogue): both ends included. As with [upTo], a cost with a
+ * Potion in it is above $6, so it's never in the range.
+ */
+class CostRange internal constructor(val low: Int, val high: Int) : CardSpec.Qualifier {
+	override val description get() = "costing from ${costText(low)} to ${costText(high)}"
+	override fun matches(game: Game, card: CardDef) = game.potionsIn(card) == 0 && game.costOf(card) in low..high
+}
+
+fun between(low: Int, high: Int) = CostRange(low, high)
 
 fun upTo(limit: Int, potions: Int = 0) = Cost(CostRelation.UP_TO, limit, potions)
 fun exactly(limit: Int, potions: Int = 0) = Cost(CostRelation.EXACTLY, limit, potions)

@@ -1195,5 +1195,17 @@ Rebuild names a card with a new `NameFor.SPARE`: the bots name their best Victor
 others get rebuilt into it. Count asks which card to discard with one card in hand, as every
 "discard N" does. Band of Misfits' tests stay in `BandOfMisfitsTest`.
 
+Round 2 is done:
+- "Costing from $3 to $6" is a `CostRange` qualifier, `AnyCard costing between(3, 6)`.
+- `CardDef.pileSize` lets a card set its own pile's size (Rats).
+- A `PlayOutcome` now has `played`, the card as that play tracked it, so Procession and Counterfeit
+  trash the card they played twice only if it's still in play.
+- Market Square and Fortress replaced the stand-ins in `WhenTrashAndDiscardTest`.
+- Bots: Rats is on the balanced bot's list of cards it never buys (it must trash each time, and
+  gains more Rats: the decks ended up all Rats). Altar, Forager, Junk Dealer and Rats are played
+  only with junk in hand to trash, like Bishop. The bots never buy Counterfeit or Procession, and
+  if they had one would play their best card with it, losing it: a smarter choice would need to
+  know the card is trashed afterwards.
+
 `OLD_Dominion/src/dominion/DarkAges.java` has the Java version of the set, to look at for how
 the trickier cards (Knights, Ruins, Hermit) were approached, not to copy.

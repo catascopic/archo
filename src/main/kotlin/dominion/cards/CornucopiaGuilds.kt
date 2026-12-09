@@ -475,7 +475,7 @@ val CORNUCOPIA_GUILDS: List<CardDef> = listOf(
 // Not Kingdom cards: Joust's Reward pile, outside the Supply. Each costs $0, and isn't in the
 // Supply ("$0*").
 
-/** A non-Reward Action card, for Coronet: the words say it, and the test checks the printed type. */
+/** A non-Reward card of [spec]'s kind, for Coronet. */
 private fun nonReward(spec: CardSpec) = spec except CardType.REWARD
 
 /**

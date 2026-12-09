@@ -1,5 +1,6 @@
 package dominion.bots
 
+import dominion.cards.Altar
 import dominion.game.AttackReaction
 import dominion.game.CardDef
 import dominion.game.CardType
@@ -8,6 +9,7 @@ import dominion.cards.Apprentice
 import dominion.cards.BagOfGold
 import dominion.cards.Bank
 import dominion.cards.Bishop
+import dominion.cards.Catacombs
 import dominion.cards.Clerk
 import dominion.cards.Copper
 import dominion.cards.Coronet
@@ -23,13 +25,16 @@ import dominion.cards.HorseTraders
 import dominion.cards.Duchy
 import dominion.cards.Estate
 import dominion.cards.Followers
+import dominion.cards.Forager
 import dominion.cards.Gold
 import dominion.cards.GrandMarket
+import dominion.cards.Graverobber
 import dominion.cards.HornOfPlenty
 import dominion.cards.Housecarl
 import dominion.cards.HugeTurnip
 import dominion.cards.Investment
 import dominion.cards.Jester
+import dominion.cards.JunkDealer
 import dominion.cards.Lurker
 import dominion.cards.NON_KINGDOM_CARDS
 import dominion.cards.NativeVillage
@@ -38,9 +43,11 @@ import dominion.cards.PearlDiver
 import dominion.cards.PirateShip
 import dominion.cards.Princess
 import dominion.cards.Province
+import dominion.cards.Rats
 import dominion.cards.Renown
 import dominion.cards.Silver
 import dominion.cards.SnowyVillage
+import dominion.cards.Squire
 import dominion.cards.Stonemason
 import dominion.cards.TradeRoute
 import dominion.cards.Trader
@@ -50,6 +57,7 @@ import dominion.cards.TrustySteed
 import dominion.cards.Tunnel
 import dominion.game.ActionCard
 import dominion.game.Answer
+import dominion.game.AnyCard
 import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.Card
@@ -66,6 +74,7 @@ import dominion.game.Purpose
 import dominion.game.SupplyPile
 import dominion.game.YesNoChoice
 import dominion.game.GainLimit
+import dominion.game.between
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
 
@@ -224,6 +233,22 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			val own = game.zoneOf(subject)?.owner == player.id
 			val putBack = if (own) revealed.all { worthTopDecking(game, player, it) } else revealed.none { worthTopDecking(game, player, it) }
 			return values.indexOf(if (putBack) Oracle.Choice.PUT_BACK else Oracle.Choice.DISCARD)
+		}
+		// Catacombs: keep the cards it looked at if they're all worth drawing, else draw 3 others.
+		if (Catacombs.Choice.TAKE in values && subject != null) {
+			val looked = game.zoneOf(subject)?.toList() ?: listOf(subject)
+			val keep = looked.all { game.isType(it, CardType.ACTION) || game.isType(it, CardType.TREASURE) && it.def != Copper }
+			return values.indexOf(if (keep) Catacombs.Choice.TAKE else Catacombs.Choice.DISCARD)
+		}
+		// Graverobber: take a card from the trash it would buy, else remodel an Action.
+		if (Graverobber.Choice.GAIN in values) {
+			val wanted = game.trash.any { (AnyCard costing between(3, 6)).matches(game, it) && gainPriority(game, player, it.def) > 0 }
+			val canRemodel = player.hand.any { game.isType(it, CardType.ACTION) }
+			return values.indexOf(if (wanted || !canRemodel) Graverobber.Choice.GAIN else Graverobber.Choice.REMODEL)
+		}
+		// Squire: +2 Actions only when they let it play more Actions; otherwise the Silver.
+		if (Squire.Choice.SILVER in values) {
+			return values.indexOf(if (actionScore(game, player) >= 6) Squire.Choice.ACTIONS else Squire.Choice.SILVER)
 		}
 		// How much to overpay ([overpayment]).
 		if (values.all { it is Overpayment } && subject != null) return overpayment(game, player, subject, values.map { it as Overpayment })
@@ -665,7 +690,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		val TAKES_THE_BEST = setOf(Purpose.GAIN, Purpose.BUY, Purpose.DISCARD_FOR_OPPONENT, Purpose.TRASH_FOR_OPPONENT)
 
 		/** Actions that must trash a card from the hand, if there's one. */
-		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader)
+		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader, Altar, Forager, JunkDealer, Rats)
 
 		/** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */
 		const val MONEY_TO_KEEP = 6

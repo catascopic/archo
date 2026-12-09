@@ -705,6 +705,26 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   included. *Vagrant.*
 - **Wandering Minstrel's Actions go back in the order you choose**; the rest are discarded.
   *Wandering Minstrel.*
+- **Beggar's Reaction doesn't protect**: discarding it for an Attack gains 2 Silvers (the first
+  onto the deck), and the Attack still hits. It's discarded, not revealed. *Beggar.*
+- **Market Square reacts to any of its owner's cards being trashed, on anyone's turn** (Swindler
+  trashing Bob's top card), and not to anyone else's. Each Market Square in hand can be discarded
+  for the same trashed card. *Market Square 1–3.*
+- **Fortress trashed goes back to the hand**, but was still trashed (Altar still gains). *Fortress.*
+- **Rats' pile has 20 cards.** With only Rats in hand it reveals them; trashing two Rats at once
+  draws a card for each, one ability at a time. *Rats; Special setup.*
+- **Procession and Counterfeit can't play Durations** (2019 and 2022 versions). They trash the
+  card through the play's own handle, so a card that left play when played (Feast) isn't trashed
+  again; Procession still gains, by the played card's cost. Played on a Throne Room that plays a
+  Duration, Procession trashes the Throne Room, so its replay's ability next turn doesn't happen.
+  *Procession 3–4; Counterfeit 1, 4.*
+- **Rogue gains from the trash if it can, and only otherwise attacks**: each other player trashes
+  one of their 2 revealed cards costing from $3 to $6, their own choice. It's an Attack when played
+  either way. "From $3 to $6" leaves out costs with a Potion. *Rogue; Graverobber.*
+- **Graverobber's remodel gains a card of any type**; the trash gain goes onto the deck, and gains
+  nothing if no card in the trash costs from $3 to $6. *Graverobber.*
+- **The when-trash gains** (Catacombs: a cheaper card; Feodum: 3 Silvers; Hunting Grounds: a Duchy
+  or 3 Estates; Squire: an Attack card) are the trasher's, like every when-trash ability.
 
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;

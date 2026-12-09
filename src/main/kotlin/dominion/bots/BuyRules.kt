@@ -46,6 +46,7 @@ import dominion.cards.Province
 import dominion.cards.Rabble
 import dominion.cards.Remake
 import dominion.cards.TreasureMap
+import dominion.cards.Rats
 import dominion.cards.RoyalSeal
 import dominion.cards.SeaWitch
 import dominion.cards.Silver
@@ -133,6 +134,7 @@ object BalancedBuyRules : BuyRules {
 		TreasureMap, // it only works with two in hand at once
 		Lookout,     // it must trash a card each time, and once the junk is gone it trashes Golds and Provinces
 		Possession,  // it would play the other player's turn as if for them, not for itself
+		Rats,        // as for Lookout, and each one gains another: the deck ends up all Rats
 	)
 
 	/** From this printed cost up (a Potion counting as $2), an Action is strong enough that the first one beats Gold. */

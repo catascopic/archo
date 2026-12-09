@@ -237,7 +237,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			val instructions = instructionsFor(play)
 			play.instructions()
 			game.respondTo(Occurrence.CardPlayed(play))
-			PlayOutcome(play.setUpHere.toList())
+			PlayOutcome(play.thisCard, play.setUpHere.toList())
 		}
 
 	/**

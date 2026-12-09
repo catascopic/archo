@@ -4,6 +4,7 @@ import dominion.bots.HeuristicBot
 import dominion.cli.chooseExtraPiles
 import dominion.game.CardTest
 import dominion.game.Game
+import dominion.game.GameEvent
 import dominion.game.Seat
 import dominion.game.defs
 import dominion.game.put
@@ -17,7 +18,7 @@ import kotlin.test.assertTrue
 /** The Dark Ages cards. Alice plays them on her turn; Bob is the other player. */
 class DarkAgesTest : CardTest(
 	players = 2,
-	kingdom = DARK_AGES.take(9) + listOf(Village, Smithy, Mill),
+	kingdom = listOf(Village, Smithy, Mill, Militia, Swindler, Rats, Graverobber, Fortress, MarketSquare, Feodum),
 ) {
 	// ---- Altar, Armory, Junk Dealer ----
 
@@ -283,6 +284,303 @@ class DarkAgesTest : CardTest(
 		assertEquals(actions + 2, turn.actions)
 		assertEquals(listOf(Estate, Smithy, Village), alice.deck.defs())
 		assertEquals(listOf(Copper), alice.discard.defs())
+	}
+
+	// ---- Beggar ----
+
+	@Test
+	fun `Beggar gains 3 Coppers to the hand`() {
+		play(Beggar)
+		assertEquals(listOf(Copper, Copper, Copper), alice.hand.defs())
+	}
+
+	@Test
+	fun `Beggar discarded for an Attack gains 2 Silvers, one onto the deck, and doesn't protect`() {
+		game.put(bob.hand, Beggar, Copper, Copper, Copper, Copper)
+		bob.script.pick(Beggar)
+		bob.script.pick(Copper) // Militia: down to 3
+		play(Militia)
+		assertEquals(Silver, bob.deck.top?.def)
+		assertEquals(listOf(Beggar, Silver, Copper), bob.discard.defs())
+		assertEquals(3, bob.hand.size)
+	}
+
+	// ---- Catacombs ----
+
+	@Test
+	fun `Catacombs can put the cards it looked at into the hand`() {
+		game.put(alice.deck, Estate, Silver, Gold, Copper)
+		alice.script.option("Put them into your hand")
+		play(Catacombs)
+		assertEquals(setOf(Copper, Gold, Silver), alice.hand.defs().toSet())
+		assertEquals(listOf(Estate), alice.deck.defs())
+	}
+
+	@Test
+	fun `Catacombs can discard them and draw 3 others`() {
+		game.put(alice.deck, Duchy, Duchy, Duchy, Copper, Copper, Copper)
+		alice.script.option("Discard them, +3 Cards")
+		play(Catacombs)
+		assertEquals(listOf(Copper, Copper, Copper), alice.discard.defs())
+		assertEquals(listOf(Duchy, Duchy, Duchy), alice.hand.defs())
+	}
+
+	@Test
+	fun `Catacombs trashed gains a cheaper card`() {
+		game.put(alice.hand, Catacombs)
+		alice.script.pick(Catacombs) // Chapel
+		alice.script.pick(Smithy)
+		play(Chapel)
+		assertEquals(listOf(Smithy), alice.discard.defs())
+	}
+
+	// ---- Counterfeit ----
+
+	@Test
+	fun `Counterfeit plays a Treasure twice, then trashes it`() {
+		game.put(alice.hand, Silver)
+		alice.script.pick(Silver)
+		val buys = turn.buys
+		play(Counterfeit)
+		assertEquals(1 + 2 + 2, turn.coins)
+		assertEquals(buys + 1, turn.buys)
+		assertEquals(listOf(Silver), game.trash.defs())
+		assertEquals(listOf(Counterfeit), alice.inPlay.defs())
+	}
+
+	@Test
+	fun `Counterfeit's Treasure is optional`() {
+		game.put(alice.hand, Silver)
+		alice.script.pickNothing()
+		play(Counterfeit)
+		assertEquals(1, turn.coins)
+		assertEquals(listOf(Silver), alice.hand.defs())
+	}
+
+	// ---- Feodum ----
+
+	@Test
+	fun `Feodum is worth 1 VP per 3 Silvers, rounded down`() {
+		game.put(alice.deck, Feodum, Feodum, Silver, Silver, Silver, Silver, Silver, Silver, Silver, Gold)
+		assertEquals(2 * 2, game.score(alice))
+	}
+
+	@Test
+	fun `Feodum trashed gains 3 Silvers`() {
+		game.put(alice.hand, Feodum)
+		alice.script.pick(Feodum)
+		play(Chapel)
+		assertEquals(listOf(Silver, Silver, Silver), alice.discard.defs())
+	}
+
+	// ---- Fortress ----
+
+	@Test
+	fun `Fortress trashed goes back into the hand, and Altar still gains`() {
+		game.put(alice.hand, Fortress)
+		alice.script.pick(Fortress)
+		alice.script.pick(Duchy)
+		play(Altar)
+		assertEquals(listOf(Fortress), alice.hand.defs())
+		assertTrue(game.trash.isEmpty())
+		assertEquals(listOf(Duchy), alice.discard.defs())
+	}
+
+	// ---- Graverobber ----
+
+	@Test
+	fun `Graverobber gains a card costing $3 to $6 from the trash onto the deck`() {
+		game.put(game.trash, Copper, Province, Smithy)
+		alice.script.option("Gain a card costing from \$3 to \$6 from the trash, onto your deck")
+		alice.script.pick(Smithy)
+		play(Graverobber)
+		assertEquals(Smithy, alice.deck.top?.def)
+		assertEquals(listOf(Copper, Province), game.trash.defs())
+	}
+
+	@Test
+	fun `Graverobber with nothing in range in the trash gains nothing`() {
+		game.put(game.trash, Copper, Province)
+		alice.script.option("Gain a card costing from \$3 to \$6 from the trash, onto your deck")
+		play(Graverobber)
+		assertTrue(alice.deck.isEmpty())
+	}
+
+	@Test
+	fun `Graverobber can remodel an Action into a card of any type costing up to $3 more`() {
+		game.put(alice.hand, Village)
+		alice.script.option("Trash an Action card from your hand, and gain a card costing up to \$3 more")
+		alice.script.pick(Village)
+		alice.script.pick(Gold)
+		play(Graverobber)
+		assertEquals(listOf(Village), game.trash.defs())
+		assertEquals(listOf(Gold), alice.discard.defs())
+	}
+
+	// ---- Hunting Grounds ----
+
+	@Test
+	fun `Hunting Grounds draws 4, and trashed gains 3 Estates or a Duchy`() {
+		game.put(alice.deck, Copper, Copper, Copper, Copper)
+		play(HuntingGrounds)
+		assertEquals(4, alice.hand.size)
+		game.put(alice.hand, HuntingGrounds)
+		alice.script.pick(HuntingGrounds)
+		alice.script.option("Gain 3 Estates")
+		play(Chapel)
+		assertEquals(listOf(Estate, Estate, Estate), alice.discard.defs())
+	}
+
+	// ---- Market Square ----
+
+	@Test
+	fun `each Market Square in hand can be discarded for the same trashed card`() {
+		game.put(alice.hand, MarketSquare, MarketSquare, Copper)
+		alice.script.pick(Copper) // Chapel
+		alice.script.pick(MarketSquare)
+		alice.script.pick(MarketSquare)
+		play(Chapel)
+		assertEquals(listOf(MarketSquare, Gold, MarketSquare, Gold), alice.discard.defs())
+	}
+
+	@Test
+	fun `Market Square reacts to its owner's card trashed on another player's turn, and not to others' cards`() {
+		game.put(bob.deck, Silver)
+		game.put(bob.hand, MarketSquare)
+		bob.script.pick(MarketSquare)
+		alice.script.pick(Village) // Swindler: Bob gains a $3 card instead
+		play(Swindler)
+		assertEquals(listOf(MarketSquare, Gold, Village), bob.discard.defs())
+
+		game.put(alice.hand, Copper)
+		alice.script.pick(Copper)
+		play(Chapel) // Alice's Copper: Bob isn't asked
+		assertEquals(listOf(Copper, Silver), game.trash.defs().sortedBy { it.name })
+	}
+
+	// ---- Procession ----
+
+	@Test
+	fun `Procession plays an Action twice, trashes it, and gains an Action costing exactly $1 more`() {
+		game.put(alice.hand, Village)
+		alice.script.pick(Village)
+		alice.script.pick(Smithy)
+		val actions = turn.actions
+		play(Procession)
+		assertEquals(actions + 4, turn.actions)
+		assertEquals(listOf(Village), game.trash.defs())
+		assertEquals(listOf(Smithy), alice.discard.defs())
+	}
+
+	@Test
+	fun `Procession still gains when the card left play itself, and doesn't trash it again`() {
+		game.put(alice.hand, Feast)
+		alice.script.pick(Feast)
+		alice.script.pick(Duchy) // Feast's first play trashes it
+		alice.script.pick(Duchy) // the second can't, but gains
+		alice.script.pick(Graverobber) // exactly $5: Feast's $4 + $1
+		play(Procession)
+		assertEquals(listOf(Feast), game.trash.defs())
+		assertEquals(listOf(Duchy, Duchy, Graverobber), alice.discard.defs())
+		assertEquals(1, game.events.count { it is GameEvent.Moved && it.to === game.trash })
+	}
+
+	@Test
+	fun `Procession can't play a Duration`() {
+		game.put(alice.hand, Caravan)
+		play(Procession) // nothing to choose: no question
+		assertEquals(listOf(Caravan), alice.hand.defs())
+	}
+
+	// ---- Rats ----
+
+	@Test
+	fun `Rats has a pile of 20`() {
+		assertEquals(20, game.supply.pileNamed("Rats")!!.size)
+	}
+
+	@Test
+	fun `Rats gains a Rats and trashes a card that isn't a Rats`() {
+		game.put(alice.deck, Estate)
+		game.put(alice.hand, Rats, Copper)
+		alice.script.pick(Estate)
+		play(Rats)
+		assertEquals(listOf(Rats), alice.discard.defs())
+		assertEquals(listOf(Estate), game.trash.defs())
+		assertEquals(listOf(Rats, Copper), alice.hand.defs())
+	}
+
+	@Test
+	fun `Rats with only Rats in hand reveals the hand`() {
+		game.put(alice.deck, Rats)
+		play(Rats)
+		assertTrue(game.trash.isEmpty())
+		assertTrue(game.events.filterIsInstance<GameEvent.Revealed>().single().wholeHand)
+	}
+
+	@Test
+	fun `Rats trashed draws a card each`() {
+		game.put(alice.deck, Copper, Silver)
+		game.put(alice.hand, Rats, Rats)
+		alice.script.pick(Rats, Rats)
+		alice.script.pick(Rats) // which one's ability first: the same either way
+		play(Chapel)
+		assertEquals(setOf(Copper, Silver), alice.hand.defs().toSet())
+	}
+
+	// ---- Rogue ----
+
+	@Test
+	fun `Rogue gains a card costing $3 to $6 from the trash, and then attacks no one`() {
+		game.put(game.trash, Copper, Silver, Province)
+		game.put(bob.deck, Gold, Silver)
+		alice.script.pick(Silver)
+		play(Rogue)
+		assertEquals(2, turn.coins)
+		assertEquals(listOf(Silver), alice.discard.defs())
+		assertEquals(2, bob.deck.size)
+	}
+
+	@Test
+	fun `Rogue with nothing to gain has each other player trash a revealed card costing $3 to $6, their choice`() {
+		game.put(game.trash, Copper, Province)
+		game.put(bob.deck, Copper, Gold, Silver)
+		bob.script.pick(Silver)
+		play(Rogue)
+		assertEquals(listOf(Copper, Province, Silver), game.trash.defs())
+		assertEquals(listOf(Gold), bob.discard.defs())
+		assertEquals(listOf(Copper), bob.deck.defs())
+	}
+
+	@Test
+	fun `Rogue's victim with nothing in range just discards`() {
+		game.put(bob.deck, Estate, Copper)
+		play(Rogue)
+		assertTrue(game.trash.isEmpty())
+		assertEquals(setOf(Estate, Copper), bob.discard.defs().toSet())
+	}
+
+	// ---- Squire ----
+
+	@Test
+	fun `Squire gives +$1 and the choice`() {
+		alice.script.option("Gain a Silver")
+		play(Squire)
+		assertEquals(1, turn.coins)
+		assertEquals(listOf(Silver), alice.discard.defs())
+		val buys = turn.buys
+		alice.script.option("+2 Buys")
+		play(Squire)
+		assertEquals(buys + 2, turn.buys)
+	}
+
+	@Test
+	fun `Squire trashed gains an Attack card`() {
+		game.put(alice.hand, Squire)
+		alice.script.pick(Squire)
+		alice.script.pick(Militia)
+		play(Chapel)
+		assertEquals(listOf(Militia), alice.discard.defs())
 	}
 
 	// ---- Bots ----

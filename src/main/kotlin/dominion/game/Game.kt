@@ -750,8 +750,8 @@ class Game(
 		return Supply(piles)
 	}
 
-	/** A Kingdom card's pile: as many as the Victory piles for a Victory card, else 10. */
-	private fun kingdomPileSize(def: CardDef): Int = when {
+	/** A Kingdom card's pile: its own size if it says (Rats), as many as the Victory piles for a Victory card, else 10. */
+	private fun kingdomPileSize(def: CardDef): Int = def.pileSize ?: when {
 		!isType(def, CardType.VICTORY) -> 10
 		players.size == 2 -> 8
 		else -> 12

@@ -22,63 +22,64 @@ import kotlin.test.assertTrue
 
 /**
  * When-trash and when-discard abilities, and the one route each for trashing and discarding.
- * Tunnel is one of our cards with such an ability, and these tests also use stand-ins (below),
- * each like a real card that isn't ours. They check that every way of trashing or discarding sets
- * those abilities off, and that cards trashed or discarded by one effect all move before any
- * ability resolves. Tunnel's, Weaver's and Trail's own tests are in [HinterlandsTest].
+ * Tunnel, Fortress and Market Square are our cards with such abilities, and these tests also use
+ * stand-ins (below), each like a real card that isn't ours. They check that every way of trashing
+ * or discarding sets those abilities off, and that cards trashed or discarded by one effect all
+ * move before any ability resolves. Tunnel's, Weaver's and Trail's own tests are in
+ * [HinterlandsTest], and Fortress's and Market Square's in [DarkAgesTest].
  *
  * Rules: Basic timing rules: When-trash abilities, When-discard abilities; Clean-up phase.
  */
-class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Tunnel)) {
+class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fortress, Tunnel)) {
 
 	// ---- Trashing ----
 
 	@Test
 	fun `Chapel trashes its cards at once, then each when-trash ability resolves, in the order the player chooses`() {
-		game.put(alice.hand, Fort, Fort, Copper)
-		alice.script.pick(Fort, Fort, Copper) // Chapel: trash these
-		alice.script.pick(Fort) // which Fort's ability resolves first
+		game.put(alice.hand, Fortress, Fortress, Copper)
+		alice.script.pick(Fortress, Fortress, Copper) // Chapel: trash these
+		alice.script.pick(Fortress) // which Fortress's ability resolves first
 		play(Chapel)
 
-		assertEquals(listOf<CardDef>(Fort, Fort), alice.hand.defs())
+		assertEquals(listOf<CardDef>(Fortress, Fortress), alice.hand.defs())
 		assertEquals(listOf<CardDef>(Copper), game.trash.defs())
 		val trashMoves = game.events.filterIsInstance<GameEvent.Moved>()
 			.filter { it.to === game.trash || it.from === game.trash }
 			.map { if (it.to === game.trash) "into the trash" else "out of the trash" }
-		assertEquals(List(3) { "into the trash" } + List(2) { "out of the trash" }, trashMoves, "all trashed before either Fort came back")
+		assertEquals(List(3) { "into the trash" } + List(2) { "out of the trash" }, trashMoves, "all trashed before either Fortress came back")
 	}
 
 	@Test
 	fun `a card trashing itself sets off when-trash abilities before its effect goes on`() {
-		game.put(alice.hand, Marketplace)
-		alice.script.pick(Marketplace) // Feast was trashed: discard Marketplace for a Gold
+		game.put(alice.hand, MarketSquare)
+		alice.script.pick(MarketSquare) // Feast was trashed: discard Market Square for a Gold
 		alice.script.pick(Duchy) // then Feast gains a card costing up to $5
 		play(Feast)
 
 		assertEquals(listOf<CardDef>(Feast), game.trash.defs())
-		assertEquals(listOf<CardDef>(Marketplace, Gold, Duchy), alice.discard.defs())
+		assertEquals(listOf<CardDef>(MarketSquare, Gold, Duchy), alice.discard.defs())
 	}
 
 	@Test
 	fun `trashing a card from the Supply is trashing it, but it wasn't anyone's card`() {
-		game.put(alice.hand, Marketplace)
+		game.put(alice.hand, MarketSquare)
 		alice.script.option("Trash an Action card from the Supply")
-		alice.script.pick(Fort)
-		// No question for Marketplace: the Fort wasn't one of Alice's cards. (Market Square 3)
+		alice.script.pick(Fortress)
+		// No question for Market Square: the Fortress wasn't one of Alice's cards. (Market Square 3)
 		play(Lurker)
 
-		assertEquals(listOf<CardDef>(Marketplace, Fort), alice.hand.defs(), "Alice trashed the Fort, so it came to her hand")
+		assertEquals(listOf<CardDef>(MarketSquare, Fortress), alice.hand.defs(), "Alice trashed the Fortress, so it came to her hand")
 		assertTrue(turn.gainedBy(alice).isEmpty(), "which isn't gaining it (Fortress)")
 	}
 
 	@Test
 	fun `a card another player's Attack makes you trash is one you trashed`() {
-		game.put(bob.deck, Fort)
-		alice.script.pick(Fort) // Swindler: the card costing $4 that Bob gains instead
+		game.put(bob.deck, Fortress)
+		alice.script.pick(Fortress) // Swindler: the card costing $4 that Bob gains instead
 		play(Swindler)
 
-		assertEquals(listOf<CardDef>(Fort), bob.hand.defs(), "Bob trashed it, so its ability was his")
-		assertEquals(listOf<CardDef>(Fort), bob.discard.defs(), "and Swindler still gave him a card costing the same")
+		assertEquals(listOf<CardDef>(Fortress), bob.hand.defs(), "Bob trashed it, so its ability was his")
+		assertEquals(listOf<CardDef>(Fortress), bob.discard.defs(), "and Swindler still gave him a card costing the same")
 		assertTrue(game.trash.isEmpty())
 	}
 
@@ -86,10 +87,10 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Tun
 	fun `Watchtower trashing a gained card sets off that card's when-trash ability`() {
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Watchtower) // reveal it
-		alice.script.yes() // and trash the gained Fort
-		runBlocking { alice.gains(Fort) }
+		alice.script.yes() // and trash the gained Fortress
+		runBlocking { alice.gains(Fortress) }
 
-		assertEquals(listOf<CardDef>(Watchtower, Fort), alice.hand.defs())
+		assertEquals(listOf<CardDef>(Watchtower, Fortress), alice.hand.defs())
 		assertTrue(game.trash.isEmpty())
 	}
 
@@ -150,36 +151,6 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fort, Tun
 }
 
 // ---- Stand-ins for real cards with when-trash and when-discard abilities ----
-
-/** Like Fortress (Dark Ages): when you trash this, it goes into your hand. It was still trashed. */
-private object Fort : CardDef("Fort", 4), Action, Trigger {
-	override suspend fun Play.effect() {
-		plusCards(1)
-		plusActions(2)
-	}
-
-	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: Card): Response? {
-		if (occurrence.trashed.card != card || occurrence.trasher != player) return null
-		return Response(card, mandatory = true) { game.move(occurrence.trashed, hand) }
-	}
-}
-
-/**
- * Like Market Square (Dark Ages): when one of your cards is trashed, you may discard this from
- * your hand to gain a Gold. Being in your hand is what limits it, so it isn't once only.
- */
-private object Marketplace : CardDef("Marketplace", 3), Action, Trigger {
-	override suspend fun Play.effect() {
-		plusCards(1)
-		plusActions(1)
-		plusBuys(1)
-	}
-
-	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: Card): Response? {
-		if (card !in hand || occurrence.from.owner != player.id) return null
-		return Response(card, oncePerOccurrence = false) { if (discard(card)) gain(Gold) }
-	}
-}
 
 /** Like Alchemist (Alchemy) without the Potion: when you discard this from play, you may put it onto your deck. */
 private object Pigeon : CardDef("Pigeon", 2), Action, Trigger {

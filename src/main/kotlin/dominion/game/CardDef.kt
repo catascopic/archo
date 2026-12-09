@@ -94,6 +94,12 @@ abstract class CardDef(
 	open val inGamesUsingThis: List<GameRule> get() = emptyList()
 
 	/**
+	 * How many copies its Supply pile has, for the few cards that say (Rats: 20). Null for the
+	 * usual size: 10, or as many as the Victory piles for a Victory card.
+	 */
+	open val pileSize: Int? get() = null
+
+	/**
 	 * What this card costs before anything else changes it: the printed cost, unless the card's
 	 * own text changes it (Peddler: less in a Buy phase). Inside, `this` answers questions about
 	 * the game. Rules code asks `game.costOf(card)`, which starts here, then applies the changes
