@@ -58,7 +58,7 @@ object FoolsGold : CardDef("Fool's Gold", 2, CardType.REACTION), Treasure, Trigg
 	/** "When another player gains a Province": the Province is the card gained, even if something has moved it since. */
 	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? =
 		if (occurrence.gainer != player && card in hand && occurrence.gained.card.def == Province) {
-			// Not once only: another Fool's Gold in hand may react to the same Province.
+			// A Reaction from hand, like Watchtower: offered only while it's in the hand.
 			Response(card, oncePerOccurrence = false) {
 				if (trash(card)) gain(Gold, deck)
 			}
