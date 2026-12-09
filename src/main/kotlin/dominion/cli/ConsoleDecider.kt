@@ -51,6 +51,9 @@ class ConsoleDecider(
 	private var formatter: EventFormatter? = null
 	private var eventsShown = 0
 
+	/** Whether a question that lists cards says what each one does (the `details` command). */
+	private var details = false
+
 	/** Bad input: the message is shown and the question asked again. */
 	private class BadInput(message: String) : Exception(message)
 
@@ -93,6 +96,7 @@ class ConsoleDecider(
 			val width = groups.size.toString().length
 			groups.forEachIndexed { i, copies ->
 				line("  ${"${i + 1})".padStart(width + 1)} ${describeOption(game, copies, fromSupply)}")
+				showDetails(game, copies.first().def, indent = width + 4)
 			}
 		}) { text -> parseCards(text, groups, choice, playAllByDefault) }
 	}
@@ -232,7 +236,10 @@ class ConsoleDecider(
 		return ask(game, player, render = {
 			line()
 			line("$prompt: list the numbers from the top card down (Enter keeps this order)")
-			cards.forEachIndexed { i, card -> line("  ${i + 1}) ${card.def}") }
+			cards.forEachIndexed { i, card ->
+				line("  ${i + 1}) ${card.def}")
+				showDetails(game, card.def, indent = (i + 1).toString().length + 4)
+			}
 		}) { text ->
 			val picked = tokens(text).map { token ->
 				val n = token.toIntOrNull() ?: bad("Use the numbers, e.g. \"2 1\".")
@@ -262,6 +269,10 @@ class ConsoleDecider(
 				text.lowercase() in setOf("quit", "exit") -> throw QuitGame()
 				text.lowercase() in setOf("help", "?") -> showHelp()
 				text.lowercase() == "cards" -> showCards(game)
+				text.lowercase() == "details" -> {
+					details = !details
+					line(if (details) "Details on: questions that list cards say what each one does. 'details' again turns them off." else "Details off.")
+				}
 				text.lowercase() == "supply" -> showSupply(game)
 				text.lowercase() == "status" -> showFullStatus(game, player)
 				else -> try {
@@ -457,8 +468,16 @@ class ConsoleDecider(
 	private fun showCards(game: Game) {
 		line()
 		for (def in game.startingPileCards) { // not what's left: an empty pile's card is still in the game
-			line("  ${def.name} (${costOf(game, def)}, ${game.typesOf(def).joinToString("-")}): ${summaryOf(def)}")
+			line("  ${def.name} ${aboutCard(game, def)}")
 		}
+	}
+
+	/** "($4, Action): +3 Cards.", what `cards` says of a card after its name. */
+	private fun aboutCard(game: Game, def: CardDef) = "(${costOf(game, def)}, ${game.typesOf(def).joinToString("-")}): ${summaryOf(def)}"
+
+	/** Under a card in a list, what it does, lined up with its name: when `details` is on. */
+	private fun showDetails(game: Game, def: CardDef, indent: Int) {
+		if (details) line(" ".repeat(indent) + aboutCard(game, def))
 	}
 
 	private fun showHelp() {
@@ -469,6 +488,7 @@ class ConsoleDecider(
 		line("  Enter    choose nothing (when playing Treasures: play them all); at (y/N) or (Y/n), the capital one")
 		line("  done     when playing Treasures: stop, keeping the rest in hand")
 		line("  cards    what each card in this game does")
+		line("  details  turn on or off saying what each card does whenever you're asked to pick cards")
 		line("  supply   how many of each card are left")
 		line("  status   your hand, deck, discard pile, cards and the score")
 		line("  coffers  on your turn, at any question: spend Coffers for +\$1 each (\"coffers 2\"; alone, 1)")

@@ -381,6 +381,27 @@ class Sessions(unittest.TestCase):
 		self.assertEqual(1, status)
 		self.assertIn("The server says: Max is taken", shown)
 
+	def test_details_says_what_each_card_does_under_it(self):
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
+					"ask": {"type": "cards", "purpose": "TRASH", "min": 0, "max": 2, "optional": False,
+							"options": [offered(1, "Copper"), offered(2, "Smithy")]}, "view": view()}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()  # the answer
+			c.send(dict(question, id=2))
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		_, shown, _ = session(script, ["details", "1", "details", ""])
+		# Shown again after the command, with each card's text lined up under its name.
+		self.assertIn("  1) Smithy\n     ($4, Action): +3 Cards.\n  2) Copper\n     ($0, Treasure): $1.\n", shown)
+		after_off = shown.split("Details off.")[1]
+		self.assertNotIn("+3 Cards", after_off)
+
 	def test_quitting_says_how_to_come_back(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Pick one", "coffers": 0,
 					"ask": {"type": "option", "options": ["Trash", "Discard"]}, "view": view()}

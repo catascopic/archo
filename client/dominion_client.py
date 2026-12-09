@@ -276,6 +276,11 @@ def collapse_repeats(lines: list[str]) -> list[str]:
 	return result
 
 
+def about_card(card: dict) -> str:
+	"""What 'cards' says of a card after its name, like "($4, Action): +3 Cards." for Smithy."""
+	return f"({card['cost']}, {'-'.join(card['types'])}): {card['summary']}"
+
+
 def cost_value(cost: str | None) -> tuple[int, int]:
 	"""'$4P' as (4, 1)."""
 	match = MONEY.search(cost or "")
@@ -429,6 +434,7 @@ class Client:
 		self.question: dict | None = None
 		self.players: list[str] = []
 		self.waiting_for: int | None = None  # the seat last said to be keeping the game waiting, until something moves on
+		self.details = False  # whether a question that lists cards says what each one does (the 'details' command)
 
 	def line(self, text: str = "") -> None:
 		self.screen.line(text)
@@ -545,6 +551,9 @@ class Client:
 				self.show_help()
 			elif command == "cards":
 				self.show_cards()
+			elif command == "details":
+				self.details = not self.details
+				self.line("Details on: questions that list cards say what each one does. 'details' again turns them off." if self.details else "Details off.")
 			elif command == "supply":
 				self.show_supply(question["view"])
 			elif command == "status":
@@ -611,6 +620,7 @@ class Client:
 			width = len(str(len(grouped)))
 			for i, copies in enumerate(grouped):
 				self.line(f"  {(str(i + 1) + ')').rjust(width + 1)} {self.describe_option(question['view'], copies, from_supply)}")
+				self.show_details(copies[0]["name"], indent=width + 4)
 
 		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all)))
 
@@ -690,6 +700,7 @@ class Client:
 			self.line(f"{question['prompt']}: list the numbers from the top card down (Enter keeps this order)")
 			for i, card in enumerate(cards):
 				self.line(f"  {i + 1}) {card['name']}")
+				self.show_details(card["name"], indent=len(str(i + 1)) + 4)
 
 		def parse(text: str) -> dict:
 			order = parse_order(text, len(cards))
@@ -809,7 +820,13 @@ class Client:
 	def show_cards(self) -> None:
 		self.line()
 		for card in self.book.cards:
-			self.line(f"  {card['name']} ({card['cost']}, {'-'.join(card['types'])}): {card['summary']}")
+			self.line(f"  {card['name']} {about_card(card)}")
+
+	def show_details(self, name: str, indent: int) -> None:
+		"""Under a card in a list, what it does, lined up with its name: when 'details' is on."""
+		card = self.book.by_name.get(name)
+		if self.details and card:
+			self.line(" " * indent + about_card(card))
 
 	def show_help(self) -> None:
 		self.line()
@@ -819,6 +836,7 @@ class Client:
 		self.line("  Enter    choose nothing (when playing Treasures: play them all); at (y/N) or (Y/n), the capital one")
 		self.line("  done     when playing Treasures: stop, keeping the rest in hand")
 		self.line("  cards    what each card in this game does")
+		self.line("  details  turn on or off saying what each card does whenever you're asked to pick cards")
 		self.line("  supply   how many of each card are left")
 		self.line("  status   your hand, deck, discard pile, cards and the score")
 		self.line("  trash    what's in the trash")

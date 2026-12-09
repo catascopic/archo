@@ -36,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
@@ -75,6 +76,19 @@ class ConsoleDeciderTest {
 		val chosen = choose(console("cop, COPPER e"), handChoice())
 		assertEquals(listOf("Copper", "Copper", "Estate"), chosen.names())
 		assertContains(output, "Copper x3")
+	}
+
+	@Test
+	fun `details says what each card does, under it, until turned off`() {
+		game.put(alice.hand, Copper, Smithy)
+		val console = console("details", "1", "details", "1")
+		choose(console, handChoice())
+		// The list is shown again after the command, now with each card's text lined up under its name.
+		assertContains(output, "  1) Smithy\n     (\$4, Action): +3 Cards.")
+		assertContains(output, "  2) Copper\n     (\$0, Treasure): \$1.")
+		output.clear()
+		choose(console, handChoice()) // asked with details on; 'details' turns them off, and it's asked again
+		assertFalse("+3 Cards" in output.toString().substringAfter("Details off."), "turned off again")
 	}
 
 	@Test

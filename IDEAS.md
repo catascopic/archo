@@ -457,7 +457,8 @@ One file, standard library only, so it's copied to another machine and run:
 `python dominion_client.py host --name Max` (or `--token` to come back). It does what
 `ConsoleDecider` does, from the messages alone: the same prompts, hints, input rules and
 messages ("sil" for Silver, "copper copper", Enter, `all`, `done`, `coffers 2`), the same status
-lines, and the `help`, `cards`, `supply` and `status` commands, plus `trash`. It answers questions
+lines, and the `help`, `cards`, `details`, `supply` and `status` commands, plus `trash`. (`details`
+turns on a line under each card a question lists, saying what it does, as `cards` does.) It answers questions
 with no real choice itself, as the console does, and checks what's typed before sending it, so
 the server's `rejected` should only come from a client that's out of step with the server.
 
