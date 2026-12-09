@@ -493,6 +493,31 @@ exact.
 
 Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_CASES.md).
 
+## Tracking cards: the "lose track" rule
+
+**How it's modelled (done).** A `Tracked` (game/Card.kt) holds a card and its `Location`: one
+continuous stay in a zone. `Game` makes a new `Location` whenever a card moves, is covered on
+top of a deck, or is shuffled into one, and `isTrackable` compares by identity. So a card that
+leaves and comes back is lost track of, as the rules say ("moved from the expected location and
+then moved back again"), and stays lost (example 6 there). It's a move counter in all but name
+(the Java version kept a `moveCount`), without a number to compare. Covering a card in the
+discard pile makes no new `Location`, per the 2019 errata.
+
+**Following a card through your own move.** An ability that moves a card expects it where it
+put it (the rule's example 2: Throne Room expects the card in play). So a move can hand back a
+new `Tracked` for the card's new stay: `gain` does, and `trashAndTrack` does for Noble Brigand
+and Thief ("gain the trashed cards"). Handles stay immutable rather than following the card
+themselves: one `Tracked` is often shared (every ability responding to a gain gets the same one),
+and if Watchtower's trashing moved that shared handle along, Royal Seal would wrongly still find
+the card.
+
+**Possible refactor.** Make the other moves (`trash`, `discard`, `putOnDeck`, setting aside)
+return `Tracked?`, the card's new stay or null if it couldn't move, instead of `Boolean`. Then
+any ability could follow a card through its own move, and `trashAndTrack` would fold into
+`trash`. The cost: Kotlin has no truthiness, so each `if (trash(x))` becomes
+`if (trash(x) != null)`. Worth it once a second card needs to follow a card through a trash,
+discard or put-on-deck move. Until then, an `…AndTrack` variant per verb is enough.
+
 ## Trigger windows
 
 `Game.respondTo` (game/Triggers.kt) handles eight occurrences: an Attack being played, a card
