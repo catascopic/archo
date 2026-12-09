@@ -1,6 +1,7 @@
 package dominion.cards
 
 import dominion.game.Action
+import dominion.game.AnyCard
 import dominion.game.ActionCard
 import dominion.game.Card
 import dominion.game.CardDef
@@ -20,7 +21,7 @@ import dominion.game.upTo
 /** Trash a card from your hand; for each type it has, gain a card: Action, a Duchy; Treasure, a Transmute; Victory, a Gold. */
 object Transmute : CardDef("Transmute", 0, potion = true), Action {
 	override suspend fun Play.effect() {
-		val trashed = trashFromHand() ?: return
+		val trashed = trashFromHand(AnyCard) ?: return
 		if (trashed.isAction) gain(Duchy)
 		if (trashed.isTreasure) gain(Transmute)
 		if (trashed.isVictory) gain(Gold)
@@ -137,7 +138,7 @@ object Golem : CardDef("Golem", 4, potion = true), Action {
 object Apprentice : CardDef("Apprentice", 5), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
-		val trashed = trashFromHand() ?: return
+		val trashed = trashFromHand(AnyCard) ?: return
 		plusCards(costOf(trashed.def) + 2 * potionsIn(trashed.def))
 	}
 }

@@ -1,6 +1,8 @@
 package dominion.game
 
 import dominion.bots.HeuristicBot
+import dominion.cards.BandOfMisfits
+import dominion.cards.Caravan
 import dominion.cards.Charlatan
 import dominion.cards.Copper
 import dominion.cards.Curse
@@ -94,6 +96,16 @@ class CardSpecTest {
 			"You may set aside an Action or Treasure from your hand to play at the start of your next turn",
 			choicePrompt(Purpose.SET_ASIDE, spec, 0, 1, source = "from your hand", suffix = "to play at the start of your next turn"),
 		)
+	}
+
+	@Test
+	fun `types left out are worded together`() {
+		val spec = ActionCard costing lessThan(6) except CardType.COMMAND except CardType.DURATION
+		assertTrue(spec.allows(Smithy, GreatHall))
+		assertFalse(spec.allows(BandOfMisfits), "a Command")
+		assertFalse(spec.allows(Caravan), "a Duration")
+		assertEquals("an Action card costing less than \$6 that isn't a Command or Duration", spec.one())
+		assertEquals("a card that isn't an Action", (AnyCard except CardType.ACTION).one())
 	}
 
 	@Test

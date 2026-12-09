@@ -79,7 +79,7 @@ object Courtier : CardDef("Courtier", 5), Action {
 object Courtyard : CardDef("Courtyard", 2), Action {
 	override suspend fun Play.effect() {
 		plusCards(3)
-		putOnDeckFromHand()
+		putOnDeckFromHand(1)
 	}
 }
 
@@ -249,7 +249,7 @@ object Pawn : CardDef("Pawn", 2), Action {
 object Replace : CardDef("Replace", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		val upgrade = GainLimit(+2)
-		val trashed = trashFromHand(thenGain = upgrade) ?: return
+		val trashed = trashFromHand(AnyCard, upgrade) ?: return
 		val gained = gainCardFor(trashed, upgrade) ?: return
 		val card = gained.card
 		// Both can happen: a Farm goes onto your deck *and* gives out Curses. If a when-gain
@@ -340,7 +340,7 @@ object Upgrade : CardDef("Upgrade", 5), Action {
 		plusCards(1)
 		plusActions(1)
 		val upgrade = GainLimit(+1, exact = true)
-		val trashed = trashFromHand(thenGain = upgrade) ?: return
+		val trashed = trashFromHand(AnyCard, upgrade) ?: return
 		gainCardFor(trashed, upgrade)
 	}
 }

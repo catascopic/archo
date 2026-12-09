@@ -7,8 +7,8 @@ package dominion.game
  * A spec is a head noun, then qualifiers:
  *  - the head is [AnyCard], a type ([TreasureCard], [ActionCard], [VictoryCard], [ofType]), any
  *    card but one type ([notOfType]: "a non-Victory card"), or one card by name ([named]);
- *  - qualifiers narrow it: a cost ([costing], with [upTo], [exactly] or [lessThan]), a card left
- *    out ([except]), or anything else with its own words ([where]).
+ *  - qualifiers narrow it: a cost ([costing], with [upTo], [exactly] or [lessThan]), a card or
+ *    types left out ([except]), or anything else with its own words ([where]).
  *
  * So `TreasureCard except Copper` is "a Treasure other than Copper", and `AnyCard costing upTo(4)`
  * is "a card costing up to $4". Types are asked of the game, not the card's printed types, so with
@@ -48,6 +48,17 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 
 	/** Without one card: `TreasureCard except Copper`. */
 	infix fun except(card: CardDef): CardSpec = CardSpec(head, qualifiers + Except(card))
+
+	/**
+	 * Without cards of a type: `ActionCard except CardType.COMMAND except CardType.DURATION` is
+	 * "an Action card that isn't a Command or Duration". Types left out one after another are
+	 * worded together.
+	 */
+	infix fun except(type: CardType): CardSpec {
+		val last = qualifiers.lastOrNull()
+		return if (last is ExceptTypes) CardSpec(head, qualifiers.dropLast(1) + ExceptTypes(last.types + type))
+		else CardSpec(head, qualifiers + ExceptTypes(listOf(type)))
+	}
 
 	/**
 	 * Narrowed by a test the other qualifiers can't say, with the words for it ([description],
@@ -120,6 +131,12 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	internal data class Except(val card: CardDef) : Qualifier {
 		override val description get() = "other than ${card.name}"
 		override fun matches(game: Game, card: CardDef) = card != this.card
+	}
+
+	/** Asks the game for the types, so a type a card has gained or lost counts. */
+	internal data class ExceptTypes(val types: List<CardType>) : Qualifier {
+		override val description get() = "that isn't " + withArticle(types.joinToString(" or "))
+		override fun matches(game: Game, card: CardDef) = types.none { game.isType(card, it) }
 	}
 
 	internal class Where(override val description: String, val test: (CardDef) -> Boolean) : Qualifier {

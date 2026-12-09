@@ -35,7 +35,7 @@ import dominion.game.named
 object Artisan : CardDef("Artisan", 6), Action {
 	override suspend fun Play.effect() {
 		gainCardCostingUpTo(5, dest = hand)
-		putOnDeckFromHand()
+		putOnDeckFromHand(1)
 	}
 }
 
@@ -200,7 +200,7 @@ object Poacher : CardDef("Poacher", 4), Action {
 object Remodel : CardDef("Remodel", 4), Action {
 	override suspend fun Play.effect() {
 		val upgrade = GainLimit(+2)
-		val trashed = trashFromHand(thenGain = upgrade) ?: return
+		val trashed = trashFromHand(AnyCard, upgrade) ?: return
 		gainCardFor(trashed, upgrade)
 	}
 }

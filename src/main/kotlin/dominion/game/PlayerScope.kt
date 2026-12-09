@@ -839,17 +839,14 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * [optional] the player may trash nothing. Returns the trashed card, or null if none was chosen.
 	 */
 	suspend fun trashFromHand(
-		what: CardSpec = AnyCard,
+		what: CardSpec,
 		thenGain: GainLimit? = null,
 		optional: Boolean = false,
 		suffix: String? = null,
 	): Card? = trash(what, from = hand, optional, thenGain, suffix)
 
-	/** "Put a card from your hand onto your deck" (Artisan, Courtyard). Returns the card, or null with an empty hand. */
-	suspend fun putOnDeckFromHand(what: CardSpec = AnyCard): Card? = putOnDeck(what, from = hand)
-
 	/**
-	 * "Put [count] cards from your hand onto your deck" (Ghost Ship, Secret Chamber): chosen
+	 * "Put [count] cards from your hand onto your deck" (Artisan, Ghost Ship): chosen
 	 * together, then put there in the order the player chooses. Returns them.
 	 */
 	suspend fun putOnDeckFromHand(count: Int): List<Card> {

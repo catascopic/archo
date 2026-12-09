@@ -344,7 +344,7 @@ object Sailor : CardDef("Sailor", 4, CardType.DURATION), Action {
 object Salvager : CardDef("Salvager", 4), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
-		val trashed = trashFromHand() ?: return
+		val trashed = trashFromHand(AnyCard) ?: return
 		plusCoins(costOf(trashed.def))
 	}
 }

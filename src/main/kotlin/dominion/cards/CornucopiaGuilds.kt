@@ -85,7 +85,7 @@ object Hamlet : CardDef("Hamlet", 2), Action {
 object Stonemason : CardDef("Stonemason", 2), Action, Overpay {
 	override suspend fun Play.effect() {
 		val cheaper = GainLimit.cheaper()
-		val trashed = trashFromHand(thenGain = cheaper) ?: return
+		val trashed = trashFromHand(AnyCard, cheaper) ?: return
 		repeat(2) { gainCardFor(trashed, cheaper) }
 	}
 
@@ -104,7 +104,7 @@ object Infirmary : CardDef("Infirmary", 3), Action, Overpay {
 
 	override suspend fun Play.effect() {
 		plusCards(1)
-		trashFromHand(optional = true)
+		trashFromHand(0, 1)
 	}
 
 	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
@@ -212,7 +212,7 @@ object Remake : CardDef("Remake", 4), Action {
 		// `repeat(2) { … }` runs the block twice; `return@repeat` ends only this time through,
 		// as `continue` would in a loop: with nothing to trash, there's nothing to gain.
 		repeat(2) {
-			val trashed = trashFromHand(thenGain = upgrade) ?: return@repeat
+			val trashed = trashFromHand(AnyCard, upgrade) ?: return@repeat
 			gainCardFor(trashed, upgrade)
 		}
 	}
@@ -270,7 +270,7 @@ object Baker : CardDef("Baker", 5), Action {
 object Butcher : CardDef("Butcher", 5), Action {
 	override suspend fun Play.effect() {
 		plusCoffers(2)
-		val trashed = trashFromHand(thenGain = GainLimit(+spendableCoffers), optional = true) ?: return
+		val trashed = trashFromHand(AnyCard, GainLimit(+spendableCoffers), optional = true) ?: return
 		val spent = spendAnyCoffers(subject = trashed) { GainLimit(+it) }
 		gainCardFor(trashed, GainLimit(+spent))
 	}
@@ -476,7 +476,7 @@ val CORNUCOPIA_GUILDS: List<CardDef> = listOf(
 // Supply ("$0*").
 
 /** A non-Reward Action card, for Coronet: the words say it, and the test checks the printed type. */
-private fun nonReward(spec: CardSpec) = spec.where("that isn't a Reward") { !it.isType(CardType.REWARD) }
+private fun nonReward(spec: CardSpec) = spec except CardType.REWARD
 
 /**
  * An Action and a Treasure, in any phase. You may play a non-Reward Action from your hand twice;

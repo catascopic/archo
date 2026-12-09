@@ -22,7 +22,7 @@ import dominion.game.upTo
 /** Trash a card from your hand, then gain a card costing up to $5: the gain happens with an empty hand too. */
 object Altar : CardDef("Altar", 6), Action {
 	override suspend fun Play.effect() {
-		trashFromHand()
+		trashFromHand(1)
 		gainCard(AnyCard costing upTo(5))
 	}
 }
@@ -42,7 +42,7 @@ object Armory : CardDef("Armory", 4), Action {
  */
 object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
 	override suspend fun Play.effect() {
-		val allowed = (ActionCard costing lessThan(BandOfMisfits)).where("that isn't a Command or Duration") { !it.isCommand && !it.isDuration }
+		val allowed = ActionCard costing lessThan(BandOfMisfits) except CardType.COMMAND except CardType.DURATION
 		val choice = chooseCard(allowed, game.supply.topCards, Purpose.PLAY, optional = false) ?: return
 		playLeavingIt(choice)
 	}
@@ -57,7 +57,7 @@ object Count : CardDef("Count", 5), Action {
 	override suspend fun Play.effect() {
 		when (choose(First.entries)) {
 			First.DISCARD -> discardFromHand(2)
-			First.TOP_DECK -> putOnDeckFromHand()
+			First.TOP_DECK -> putOnDeckFromHand(1)
 			First.COPPER -> gain(Copper)
 		}
 		when (choose(Second.entries)) {
@@ -88,7 +88,7 @@ object Forager : CardDef("Forager", 3), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		plusBuys(1)
-		trashFromHand()
+		trashFromHand(1)
 		plusCoins(game.trash.filter { it.isTreasure }.differentlyNamedCount())
 	}
 }
@@ -116,7 +116,7 @@ object JunkDealer : CardDef("Junk Dealer", 5), Action {
 		plusCards(1)
 		plusActions(1)
 		plusCoins(1)
-		trashFromHand()
+		trashFromHand(1)
 	}
 }
 
@@ -211,13 +211,13 @@ object Storeroom : CardDef("Storeroom", 3), Action {
  * goes into your hand; otherwise back on top.
  */
 object Vagrant : CardDef("Vagrant", 2), Action {
-	private val takes = listOf(CardType.CURSE, CardType.RUINS, CardType.SHELTER, CardType.VICTORY)
+	private val takes = setOf(CardType.CURSE, CardType.RUINS, CardType.SHELTER, CardType.VICTORY)
 
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
 		for (card in revealFromDeck(1)) {
-			if (takes.any { game.isType(card, it) }) putIntoHand(card) else putOnDeck(card)
+			if (game.typesOf(card).any { it in takes }) putIntoHand(card) else putOnDeck(card)
 		}
 	}
 }
@@ -230,9 +230,9 @@ object WanderingMinstrel : CardDef("Wandering Minstrel", 4), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)
-		val revealed = revealFromDeck(3).toList()
+		val revealed = revealFromDeck(3)
 		putOnDeckInOrder(revealed.filter { it.isAction }, "Put the Action cards back in any order")
-		discardAll(revealed.filterNot { it.isAction })
+		discardAll(revealed)
 	}
 }
 

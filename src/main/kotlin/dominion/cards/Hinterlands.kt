@@ -85,7 +85,7 @@ object Develop : CardDef("Develop", 3), Action {
 	private val less = GainLimit(-1, exact = true)
 
 	override suspend fun Play.effect() {
-		val trashed = trashFromHand(thenGain = more) ?: return
+		val trashed = trashFromHand(AnyCard, more) ?: return
 		// The order is asked only when both can be gained: otherwise it can't matter.
 		val bothPossible = canGainFor(trashed, more) && canGainFor(trashed, less)
 		val choice = if (bothPossible) choose(Choice.entries) else Choice.MORE_FIRST
@@ -245,7 +245,7 @@ object SpiceMerchant : CardDef("Spice Merchant", 4), Action {
  */
 object Trader : CardDef("Trader", 4, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
-		val trashed = trashFromHand() ?: return
+		val trashed = trashFromHand(AnyCard) ?: return
 		repeat(costOf(trashed.def)) { gain(Silver) }
 	}
 
@@ -521,7 +521,7 @@ object Farmland : CardDef("Farmland", 6), Victory, WhenGainThis {
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		val upgrade = GainLimit(+2, exact = true, gains = AnyCard except Farmland)
-		val trashed = trashFromHand(thenGain = upgrade) ?: return
+		val trashed = trashFromHand(AnyCard, upgrade) ?: return
 		gainCardFor(trashed, upgrade)
 	}
 }
@@ -607,7 +607,7 @@ object IllGottenGains : CardDef("Ill-Gotten Gains", 5), Treasure, WhenGainThis {
 object Mandarin : CardDef("Mandarin", 5), Action, WhenGainThis {
 	override suspend fun Play.effect() {
 		plusCoins(3)
-		putOnDeckFromHand()
+		putOnDeckFromHand(1)
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {

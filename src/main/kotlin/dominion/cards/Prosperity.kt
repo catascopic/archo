@@ -235,7 +235,7 @@ object Clerk : CardDef("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, 
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
-			if (hand.size >= 5) putOnDeckFromHand()
+			if (hand.size >= 5) putOnDeckFromHand(1)
 		}
 	}
 
@@ -310,7 +310,7 @@ object Vault : CardDef("Vault", 5), Action {
 object Expand : CardDef("Expand", 7), Action {
 	override suspend fun Play.effect() {
 		val upgrade = GainLimit(+3)
-		val trashed = trashFromHand(thenGain = upgrade) ?: return
+		val trashed = trashFromHand(AnyCard, upgrade) ?: return
 		gainCardFor(trashed, upgrade)
 	}
 }
@@ -353,7 +353,7 @@ object Bishop : CardDef("Bishop", 4), Action {
 	override suspend fun Play.effect() {
 		plusCoins(1)
 		plusVp(1)
-		val trashed = trashFromHand()
+		val trashed = trashFromHand(AnyCard)
 		if (trashed != null) plusVp(costOf(trashed.def) / 2)
 		for (other in others) {
 			other.trashFromHand(0, 1)
@@ -370,7 +370,7 @@ object Investment : CardDef("Investment", 4), Treasure {
 	override val coinValue = 0 // its +$1 is a choice, not what it makes
 
 	override suspend fun Play.effect() {
-		trashFromHand()
+		trashFromHand(1)
 		when (choose(Choice.entries)) {
 			Choice.COINS -> plusCoins(1)
 			Choice.VP -> if (trashSelf()) {
@@ -611,7 +611,7 @@ object TradeRoute : CardDef("Trade Route", 3), Action {
 
 	override suspend fun Play.effect() {
 		plusBuys(1)
-		trashFromHand()
+		trashFromHand(1)
 		plusCoins(game.extensions.getOrPut(::Mat).tokens)
 	}
 
