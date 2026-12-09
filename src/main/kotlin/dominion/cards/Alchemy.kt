@@ -9,6 +9,7 @@ import dominion.game.Play
 import dominion.game.ScoringScope
 import dominion.game.Treasure
 import dominion.game.Victory
+import dominion.game.attack
 import dominion.game.upTo
 
 // Alchemy (2009, with the 2022 versions of Herbalist and Alchemist, and the 2023 Possession): the

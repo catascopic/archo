@@ -18,6 +18,7 @@ import dominion.game.ScoringScope
 import dominion.game.GainLimit
 import dominion.game.Treasure
 import dominion.game.Victory
+import dominion.game.attack
 import dominion.game.exactly
 import dominion.game.named
 import dominion.game.upTo

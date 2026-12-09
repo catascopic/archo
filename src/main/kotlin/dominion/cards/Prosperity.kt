@@ -27,6 +27,7 @@ import dominion.game.Treasure
 import dominion.game.TreasureCard
 import dominion.game.Trigger
 import dominion.game.WhenGainThis
+import dominion.game.attack
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
 import dominion.game.named

@@ -14,9 +14,11 @@ import dominion.game.ScoringScope
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.GainLimit
+import dominion.game.Tracked
 import dominion.game.TreasureCard
 import dominion.game.Victory
 import dominion.game.VictoryCard
+import dominion.game.attack
 import dominion.game.named
 
 // The kingdom cards of Dominion (2nd edition), and at the end the six the 2nd edition removed.
@@ -317,7 +319,7 @@ object Spy : CardDef("Spy", 4, CardType.ATTACK), Action {
  */
 object Thief : CardDef("Thief", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
-		val trashed = mutableListOf<Card>()
+		val trashed = mutableListOf<Tracked>()
 		val revealedBy = mutableListOf<Pair<PlayerScope, Zone>>()
 		attack {
 			val revealed = revealFromDeck(2)
@@ -327,10 +329,10 @@ object Thief : CardDef("Thief", 4, CardType.ATTACK), Action {
 				revealed, Purpose.TRASH_FOR_OPPONENT, optional = false) {
 				it.isTreasure
 			}
-			if (target != null && trash(target)) trashed += target
+			if (target != null) trashAndTrack(target)?.let { trashed += it }
 		}
-		// Only those still in the trash: a when-trash ability may have moved one.
-		val inTrash = trashed.filter { game.zoneOf(it) === game.trash }
+		// Only those that haven't moved since: a when-trash ability may have moved one.
+		val inTrash = trashed.filter { game.isTrackable(it) }.map { it.card }
 		for (card in chooseCards(
 			"Gain any of the trashed Treasures",
 			inTrash, Purpose.GAIN)) gain(card)

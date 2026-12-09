@@ -1083,9 +1083,15 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
      are.
    - Noble Brigand's when-buy overrides `Trigger.onCardBought` itself: it's the only "when you buy
      this" so far. A `WhenBuyThis` convenience can come with the next one (the older Farmland).
-     Both the play and the buy go through one function given the victims: for the play, those
-     a Reaction or Lighthouse didn't make unaffected; for the buy, every other player, since
-     Moat and Lighthouse only work against a played Attack.
+     Both the play and the buy use `attack { }`, which is now an extension on any
+     `PlayerScope`, not only a `Play`. Who it skips is `PlayerScope.isUnaffected`: a `Play`
+     knows who revealed Moat or was protected by Lighthouse when it was played, and outside a
+     play nobody is unaffected, since Moat and Lighthouse only work against a played Attack.
+     `AttackScope<A>` keeps the caller's type as its `attacker`, so Cauldron's is still a `Play`.
+     `attack` returns what the block gave for each victim.
+   - `trashAndTrack(card)` returns the trashed card tracked in the trash, and `gain(Tracked)`
+     gains it only if it hasn't moved since, for "gain the trashed cards" (Noble Brigand, Thief),
+     instead of checking which zone it's in.
    Bots: they put Oracle's cards back if all are worth drawing (their own) or none are (another
    player's). None of these has a buy rule of its own, as they're used only when named.
 5. **Older versions of changed cards (not started):** Farmland (when-buy), Haggler and Highway

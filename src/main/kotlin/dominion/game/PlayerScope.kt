@@ -23,6 +23,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	val inPlay: Zone get() = player.inPlay
 	val tavernMat: Zone get() = player.tavernMat
 
+	/**
+	 * Whether an Attack this player does right now leaves [player] unaffected. Outside a play
+	 * (Noble Brigand's "when you buy this, do its attack") no Attack was played, so nothing could
+	 * have made them: Moat and Lighthouse only work against a played one. A [Play] overrides it.
+	 */
+	open fun isUnaffected(player: Player): Boolean = false
+
 	/** The other players, in turn order starting from the one on this player's left. */
 	val others: List<PlayerScope> get() = game.playersAfter(player).map { PlayerScope(game, it) }
 
@@ -108,6 +115,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
+	 * Gains a tracked card, unless it has moved since it was tracked: "gain the trashed cards"
+	 * (Noble Brigand) after a when-trash ability may have moved one. See the other [gain].
+	 */
+	suspend fun gain(card: Tracked, dest: Destination = discardPile): Tracked? =
+		if (game.isTrackable(card)) gain(card.card, dest) else null
+
+	/**
 	 * Gains the top card of [pile], a pile outside the Supply that a card says to gain from
 	 * (Ferryman's). Null if it's empty. See the other [gain].
 	 */
@@ -163,20 +177,27 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun trash(card: Tracked): Boolean = trashAtOnce(listOf(card)).isNotEmpty()
 
 	/**
+	 * Trashes [card] as [trash] does, and returns it tracked in the trash, or null if it wasn't
+	 * trashed. A later "gain the trashed card" (Noble Brigand) then finds it only if no when-trash
+	 * ability has moved it since: see [gain] of a [Tracked].
+	 */
+	suspend fun trashAndTrack(card: Card): Tracked? = trashAtOnce(listOf(game.track(card))).singleOrNull()
+
+	/**
 	 * Trashes [cards] at once (Chapel), then lets when-trash abilities respond to all of them, in
 	 * one window. Returns the cards trashed.
 	 */
-	suspend fun trashAll(cards: Iterable<Card>): List<Card> = trashAtOnce(cards.map(game::track))
+	suspend fun trashAll(cards: Iterable<Card>): List<Card> = trashAtOnce(cards.map(game::track)).map { it.card }
 
 	/** The one route for trashing: every card moves before anything responds. */
 	@OptIn(BypassesTriggers::class)
-	private suspend fun trashAtOnce(cards: List<Tracked>): List<Card> {
+	private suspend fun trashAtOnce(cards: List<Tracked>): List<Tracked> {
 		val trashed = cards.mapNotNull { card ->
 			if (!game.trash(card)) return@mapNotNull null // lost track of, so it stays where it is
 			Occurrence.CardTrashed(player, game.track(card.card), from = card.zone)
 		}
 		game.respondTo(trashed)
-		return trashed.map { it.trashed.card }
+		return trashed.map { it.trashed }
 	}
 
 	/** Discards [card] (from the hand, unless it says otherwise), then lets when-discard abilities respond (Tunnel). */

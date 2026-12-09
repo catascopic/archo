@@ -22,6 +22,7 @@ import dominion.game.Treasure
 import dominion.game.TreasureCard
 import dominion.game.Trigger
 import dominion.game.Victory
+import dominion.game.attack
 import dominion.game.named
 import dominion.game.upTo
 

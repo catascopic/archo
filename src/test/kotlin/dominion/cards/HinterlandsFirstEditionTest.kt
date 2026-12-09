@@ -171,6 +171,18 @@ class HinterlandsFirstEditionTest : CardTest(
 	}
 
 	@Test
+	fun `Moat protects from a played Noble Brigand`() {
+		game.put(bob.hand, Moat)
+		game.put(bob.deck, Estate, Gold)
+		game.put(carol.deck, Estate, Silver)
+		bob.script.pick(Moat)
+		alice.script.pick(Silver) // Carol's
+		play(NobleBrigand)
+		assertEquals(listOf<CardDef>(Estate, Gold), bob.deck.defs(), "untouched")
+		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
+	}
+
+	@Test
 	fun `buying Noble Brigand does its attack before gaining it, and Moat can't be revealed`() = runBlocking {
 		game.put(bob.hand, Moat)
 		game.put(bob.deck, Estate, Gold)

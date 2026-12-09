@@ -3,6 +3,7 @@ package dominion.cards
 import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
+import dominion.game.AttackScope
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardType
@@ -25,6 +26,7 @@ import dominion.game.Victory
 import dominion.game.WhenDiscardThis
 import dominion.game.WhenGainThis
 import dominion.game.WhenTrashThis
+import dominion.game.attack
 import dominion.game.named
 import dominion.game.notOfType
 import dominion.game.upTo
@@ -624,32 +626,34 @@ object Mandarin : CardDef("Mandarin", 5), Action, WhenGainThis {
 object NobleBrigand : CardDef("Noble Brigand", 4, CardType.ATTACK), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCoins(1)
-		rob(others.filterNot { isUnaffected(it.player) })
+		rob()
 	}
 
 	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: Card): Response? =
 		if (occurrence.bought == card && occurrence.buyer == player) {
-			Response(card, mandatory = true) { rob(others) }
+			Response(card, mandatory = true) { rob() }
 		} else {
 			null
 		}
 
-	/** The attack on [victims], in turn order; then this player gains what was trashed. */
-	private suspend fun PlayerScope.rob(victims: List<PlayerScope>) {
-		val trashed = victims.mapNotNull { it.robbedBy(this) }
-		// Only those still in the trash: a when-trash ability may have moved one.
-		for (card in trashed) if (game.zoneOf(card) === game.trash) gain(card)
+	/**
+	 * Its attack, played or bought (`attack` knows which: only a play can be reacted to). Then
+	 * this player gains the trashed cards that haven't moved since: a when-trash ability may have.
+	 */
+	private suspend fun PlayerScope.rob() {
+		val trashed = attack { robbed() }.filterNotNull()
+		for (card in trashed) gain(card)
 	}
 
-	/** The attack on this player, [robber] choosing: returns the card trashed, if one was. */
-	private suspend fun PlayerScope.robbedBy(robber: PlayerScope): Card? {
+	/** One victim's part: returns the card trashed, if one was, tracked in the trash. */
+	private suspend fun AttackScope<*>.robbed(): Tracked? {
 		val revealed = revealFromDeck(2)
 		val anyTreasure = revealed.any { it.isTreasure }
-		val target = robber.chooseCard(
+		val target = attacker.chooseCard(
 			"Trash one of $player's revealed Silvers and Golds",
 			revealed, Purpose.TRASH_FOR_OPPONENT, optional = false,
 		) { it.def == Silver || it.def == Gold }
-		val trashed = target?.takeIf { trash(it) }
+		val trashed = target?.let { trashAndTrack(it) }
 		discardAll(revealed.toList())
 		if (!anyTreasure) gain(Copper)
 		return trashed

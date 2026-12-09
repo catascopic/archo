@@ -187,34 +187,41 @@ class Play internal constructor(
 	/** Players who revealed a Reaction that makes them unaffected by this play. */
 	private val unaffected = mutableSetOf<Player>()
 
-	/** True if [player] revealed something (Moat) that makes this Attack not affect them. */
-	fun isUnaffected(player: Player): Boolean = player in unaffected
+	/**
+	 * True if [player] is unaffected by this play of an Attack: they revealed a Reaction (Moat)
+	 * when it was played, or were protected then (Lighthouse). Each play has its own: a Throne
+	 * Room's second play asks again.
+	 */
+	override fun isUnaffected(player: Player): Boolean = player in unaffected
 
 	internal fun protect(player: Player) {
 		unaffected += player
 	}
-
-	/**
-	 * Applies [effect] to each other player in turn order, except those who revealed a Reaction
-	 * that made them unaffected when this card was played. Inside [effect], `this` is the victim,
-	 * and [AttackScope.attacker] is this play, for what the attacking player chooses or sets up.
-	 */
-	suspend fun attack(effect: suspend AttackScope.() -> Unit) {
-		for (victim in others) {
-			if (victim.player !in unaffected) AttackScope(game, victim.player, this).effect()
-		}
-	}
 }
 
 /**
- * Where an Attack's effect on one victim runs ([Play.attack]): the victim's own scope, so `hand`
- * and `discardFromHand` are theirs, plus [attacker], the play of the Attack, for whatever the
- * attacking player does (Thief: "trash a Treasure that *you* choose").
+ * Applies [effect] to each other player in turn order, except those [PlayerScope.isUnaffected] by
+ * it: for a [Play], whoever revealed a Reaction or was protected when it was played; outside a
+ * play ("when you buy this, do its attack": Noble Brigand), nobody, as no Attack was played.
+ * Inside [effect], `this` is the victim and [AttackScope.attacker] is the scope this was called
+ * on. Returns what [effect] gave for each player it affected.
+ *
+ * It's an extension, with the caller's type as [A], so that `attacker` has that type: called in a
+ * play it's the [Play], for what the attacker sets up (Cauldron's `attacker.thisTurn`). A member
+ * of [PlayerScope] couldn't say "whatever type I'm called on".
+ */
+suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T): List<T> =
+	others.filterNot { isUnaffected(it.player) }.map { victim -> AttackScope(game, victim.player, this).effect() }
+
+/**
+ * Where an Attack's effect on one victim runs ([attack]): the victim's own scope, so `hand` and
+ * `discardFromHand` are theirs, plus [attacker], the attacking player's scope, for whatever they
+ * do (Thief: "trash a Treasure that *you* choose"): the [Play] of the Attack, if it was played.
  *
  * It lasts only while the attack happens. Abilities set up inside it (Corsair's) shouldn't use
  * [attacker] in code that runs later, for the same reason as `this@effect` (see [Ability]).
  */
-class AttackScope internal constructor(game: Game, victim: Player, val attacker: Play) : PlayerScope(game, victim)
+class AttackScope<out A : PlayerScope> internal constructor(game: Game, victim: Player, val attacker: A) : PlayerScope(game, victim)
 
 /**
  * What can be said inside [Play.untilNextTurn], [Play.thisTurn] and [Play.whileRemains]: the
