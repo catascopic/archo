@@ -10,7 +10,6 @@ import dominion.game.Play
 import dominion.game.Purpose
 import dominion.game.ScoringScope
 import dominion.game.Victory
-import dominion.game.lessThan
 
 /*
  * Preview: single cards from expansions we haven't implemented yet, each chosen because it
@@ -52,8 +51,7 @@ object SnowyVillage : CardDef("Snowy Village", 3), Action {
  */
 object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
 	override suspend fun Play.effect() {
-		val limit = costOf(BandOfMisfits)
-		val allowed = (ActionCard costing lessThan(limit)).where("that isn't a Command or Duration") { !it.isCommand && !it.isDuration }
+		val allowed = (ActionCard costing lessThan(BandOfMisfits)).where("that isn't a Command or Duration") { !it.isCommand && !it.isDuration }
 		val choice = chooseCard(allowed, game.supply.topCards, Purpose.PLAY, optional = false) ?: return
 		playLeavingIt(choice)
 	}

@@ -26,6 +26,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** The other players, in turn order starting from the one on this player's left. */
 	val others: List<PlayerScope> get() = game.playersAfter(player).map { PlayerScope(game, it) }
 
+	/**
+	 * [other]'s scope, for an ability this player resolves that another player carries out
+	 * (Cauldron: you resolve it, and the victim gains the Curse).
+	 */
+	fun scopeOf(other: Player): PlayerScope = PlayerScope(game, other)
+
 	// ---- Moving cards ----
 
 	fun draw(count: Int = 1): List<Card> = game.draw(player, count)
@@ -490,6 +496,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** How many Potions [card] costs (see [Game.potionsIn]). */
 	fun potionsIn(card: CardDef): Int = game.potionsIn(card)
+
+	/**
+	 * "Costing less than [card]", or "cheaper": its cost now, Potion included, so card code needn't
+	 * think about Potions (a card cheaper than a $3P card may cost $3 without a Potion).
+	 */
+	fun lessThan(card: CardDef): Cost = lessThan(costOf(card), potionsIn(card))
 
 	fun reveal(card: Card) = reveal(listOf(card))
 

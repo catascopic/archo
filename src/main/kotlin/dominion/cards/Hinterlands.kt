@@ -11,7 +11,6 @@ import dominion.game.Labeled
 import dominion.game.Occurrence
 import dominion.game.Phase
 import dominion.game.Play
-import dominion.game.Player
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
@@ -21,7 +20,6 @@ import dominion.game.TreasureCard
 import dominion.game.Trigger
 import dominion.game.Victory
 import dominion.game.WhenGainThis
-import dominion.game.lessThan
 import dominion.game.notOfType
 
 // Hinterlands (2nd edition, 2022): cards that do something when they're gained, bought or
@@ -57,14 +55,16 @@ object FoolsGold : CardDef("Fool's Gold", 2, CardType.REACTION), Treasure, Trigg
 		plusCoins(if (timesPlayed(FoolsGold) == 1) 1 else 4)
 	}
 
-	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? {
-		// Whoever gained it, the Province is still the card gained, even if something has moved it.
-		if (occurrence.gainer == player || card !in hand || occurrence.gained.card.def != Province) return null
-		// Not once only: another Fool's Gold in hand may react to the same Province.
-		return Response(card, oncePerOccurrence = false) {
-			if (trash(card)) gain(Gold, deck)
+	/** "When another player gains a Province": the Province is the card gained, even if something has moved it since. */
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? =
+		if (occurrence.gainer != player && card in hand && occurrence.gained.card.def == Province) {
+			// Not once only: another Fool's Gold in hand may react to the same Province.
+			Response(card, oncePerOccurrence = false) {
+				if (trash(card)) gain(Gold, deck)
+			}
+		} else {
+			null
 		}
-	}
 }
 
 /**
@@ -73,19 +73,23 @@ object FoolsGold : CardDef("Fool's Gold", 2, CardType.REACTION), Treasure, Trigg
  * Costs are checked as each is gained. Trashing a $0 card gains only the one costing $1.
  */
 object Develop : CardDef("Develop", 3), Action {
+	private val oneMore = GainLimit(+1, exact = true)
+	private val oneLess = GainLimit(-1, exact = true)
+
 	override suspend fun Play.effect() {
-		val more = GainLimit(+1, exact = true)
-		val less = GainLimit(-1, exact = true)
-		val trashed = trashFromHand(thenGain = more) ?: return
-		val both = listOf(more, less)
+		val trashed = trashFromHand(thenGain = oneMore) ?: return
 		// Asked only when both are there to gain: otherwise the order can't matter.
-		val first = if (both.all { canGainFor(trashed, it) }) {
-			choose(both, "Gain which first? (the second ends up on top)") {
-				if (it == more) "The one costing \$1 more" else "The one costing \$1 less"
-			}
-		} else more
-		gainCardFor(trashed, first, deck)
-		gainCardFor(trashed, if (first == more) less else more, deck)
+		val bothPossible = canGainFor(trashed, oneMore) && canGainFor(trashed, oneLess)
+		val order = if (bothPossible) choose(Choice.entries) else Choice.MORE_FIRST
+		for (limit in order.limits) gainCardFor(trashed, limit, deck)
+	}
+
+	/** Which card to gain first. Each says its two gains in order, as [limits]. */
+	enum class Choice(override val label: String) : Labeled {
+		MORE_FIRST("The one costing \$1 more first"),
+		LESS_FIRST("The one costing \$1 less first");
+
+		val limits: List<GainLimit> get() = if (this == MORE_FIRST) listOf(oneMore, oneLess) else listOf(oneLess, oneMore)
 	}
 }
 
@@ -206,7 +210,9 @@ object Cartographer : CardDef("Cartographer", 5), Action {
  * A Treasure-Attack: $2, +1 Buy. This turn, the third time you gain an Action card (counting those
  * gained before it was played), each other player gains a Curse. Only if that third gain comes
  * after it's played: one gained before means no Curses this turn. Played twice (Tiara), two Curses
- * each. Players a Reaction protected when it was played (Moat) get none.
+ * each. Players a Reaction protected when it was played (Moat) get none, since who it affects is
+ * settled then, as for Corsair. You resolve it, not the victims: so each victim's Curse comes
+ * before any ability of theirs that your gain set off (Monkey can't draw them a Watchtower first).
  */
 object Cauldron : CardDef("Cauldron", 5, CardType.ATTACK), Treasure {
 	override val coinValue = 2
@@ -214,14 +220,15 @@ object Cauldron : CardDef("Cauldron", 5, CardType.ATTACK), Treasure {
 	override suspend fun Play.effect() {
 		produceCoins()
 		plusBuys(1)
-		// Who it affects is settled as it's played, when they could react, and kept for later.
-		val victims = mutableListOf<Player>()
-		attack { victims += player }
-		thisTurn {
-			whenGains(player, about = "the third Action card gained this turn gives each other player a Curse", condition = { gained ->
-				gained.card.isAction && game.currentTurn?.gainedBy(player).orEmpty().count { it.isAction } == 3
-			}) {
-				for (victim in others) if (victim.player in victims) victim.gain(Curse)
+		attack {
+			// Inside the block below, `player` is the Cauldron's player, so the victim gets a name first.
+			val victim = player
+			attacker.thisTurn {
+				whenGains(player, about = "the third Action card gained this turn gives $victim a Curse", condition = { gained ->
+					gained.card.isAction && game.currentTurn?.gainedBy(player).orEmpty().count { it.isAction } == 3
+				}) {
+					scopeOf(victim).gain(Curse)
+				}
 			}
 		}
 	}
@@ -237,8 +244,7 @@ object Haggler : CardDef("Haggler", 5), Action {
 		plusCoins(2)
 		thisTurn {
 			whenGains(player, about = "a card bought gains a cheaper non-Victory card", onlyIfBought = true) { bought ->
-				val def = bought.card.def
-				gainCard(notOfType(CardType.VICTORY) costing lessThan(costOf(def), potionsIn(def)))
+				gainCard(notOfType(CardType.VICTORY) costing lessThan(bought.card.def))
 			}
 		}
 	}
@@ -266,7 +272,7 @@ object Inn : CardDef("Inn", 5), Action, WhenGainThis {
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-		val actions = chooseCards(ActionCard, discardPile, Purpose.REVEAL, suffix = "to shuffle into your deck")
+		val actions = chooseCards(ActionCard, discardPile, Purpose.REVEAL)
 		reveal(actions)
 		shuffleIntoDeck(actions)
 	}
@@ -304,7 +310,7 @@ object Souk : CardDef("Souk", 5), Action, WhenGainThis {
 /** You may discard a Treasure, for +3 Cards and +1 Action. */
 object Stables : CardDef("Stables", 5), Action {
 	override suspend fun Play.effect() {
-		if (discard(TreasureCard, from = hand, optional = true, suffix = "for +3 Cards and +1 Action") != null) {
+		if (discard(TreasureCard, from = hand, optional = true) != null) {
 			plusCards(3)
 			plusActions(1)
 		}
@@ -334,7 +340,7 @@ object Wheelwright : CardDef("Wheelwright", 5), Action {
 object WitchsHut : CardDef("Witch's Hut", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(4)
-		val chosen = chooseCards(AnyCard, hand, Purpose.DISCARD, min = 2, max = 2, suffix = "(revealing them)")
+		val chosen = chooseCards(AnyCard, hand, Purpose.DISCARD, min = 2, max = 2)
 		reveal(chosen)
 		val bothActions = chosen.size == 2 && chosen.all { it.isAction }
 		discardAll(chosen)
@@ -354,8 +360,7 @@ object BorderVillage : CardDef("Border Village", 6), Action, WhenGainThis {
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-		val limit = costOf(BorderVillage)
-		gainCard(AnyCard costing lessThan(limit))
+		gainCard(AnyCard costing lessThan(BorderVillage))
 	}
 }
 

@@ -1024,9 +1024,13 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
    - `PlayerScope.shuffleIntoDeck` (Inn): the cards go into the deck, then it's shuffled, even
      with none; `canGainFor`, whether a gain for a given-up card has anything to take (Develop
      asks the order only when both of its gains do).
-   - Fool's Gold's Reaction is a plain `onCardGained` (another player's gain, from the hand), and
-     Cauldron's Curses go to the players its Attack affected when it was played, kept as a list
-     of players for the ability it sets up.
+   - `PlayerScope.lessThan(card)`: "cheaper than this card", Potion included, so card code
+     doesn't have to think about Potions (Haggler, Border Village; Band of Misfits now too).
+   - Fool's Gold's Reaction is a plain `onCardGained` (another player's gain, from the hand).
+   - Cauldron sets up its ability inside `attack { }`, one per victim, as Corsair does: who an
+     Attack affects is settled as it's played, and only `attack` knows. Cauldron's player
+     resolves each one, not the victim, so the Curse comes before the victim's own abilities
+     for that gain (Monkey); `scopeOf(victim)` is how the resolving player makes the victim gain.
    Bots: Crossroads and Inn count as villages; Oasis, Scheme, Cartographer, Highway and
    Wheelwright as cantrips. Develop is played only with junk to trash, like the other cards that
    must trash. A yes/no "discard this?" (Jack's top card) discards what isn't worth drawing. Inn's

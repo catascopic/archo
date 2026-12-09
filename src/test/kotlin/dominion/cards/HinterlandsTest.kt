@@ -107,7 +107,7 @@ class HinterlandsTest : CardTest(
 	fun `Develop gains a card costing $1 more and one costing $1 less onto the deck, in the chosen order`() {
 		game.put(alice.hand, Silver)
 		alice.script.pick(Silver)
-		alice.script.option("The one costing \$1 less")
+		alice.script.option("The one costing \$1 less first")
 		alice.script.pick(Moat) // $2 first...
 		alice.script.pick(Smithy) // ...then $4, on top
 		play(Develop)
@@ -300,6 +300,20 @@ class HinterlandsTest : CardTest(
 		repeat(3) { alice.gains(Village) }
 		assertTrue(bob.discard.isEmpty())
 		assertEquals(listOf<CardDef>(Curse), carol.discard.defs())
+	}
+
+	@Test
+	fun `Alice resolves Cauldron, so Bob's Curse comes before his Monkey draws for the same gain`() = runBlocking {
+		turn.cleanUp()
+		val bobsTurn = game.beginTurn(bob)
+		bobsTurn.play(game.put(bob.hand, Monkey).single()) // until his next turn, Alice (on his right) gaining draws him a card
+		bobsTurn.cleanUp()
+		game.put(bob.deck, Watchtower, Copper, Copper) // Watchtower third from the top
+		val alicesTurn = game.beginTurn(alice)
+		alicesTurn.play(game.put(alice.hand, Cauldron).single())
+		repeat(3) { alice.gains(Village) } // the script fails if Bob is offered Watchtower for his Curse
+		assertEquals(listOf<CardDef>(Curse), bob.discard.defs())
+		assertTrue(Watchtower in bob.hand.defs(), "drawn by Monkey, after the Curse")
 	}
 
 	@Test

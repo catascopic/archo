@@ -601,7 +601,9 @@ later ability; Gained to your deck; Variable production; Cost reduction.* (`Hint
 - **Cauldron counts every Action card you gained this turn, but only a third gain after it's
   played gives the Curses**: three gained before it, none; one before and two after, yes.
   Another player's gains don't count, and nor do non-Actions. It's an Attack: a player who
-  revealed Moat when it was played gets no Curse. Played twice, twice. *Cauldron.*
+  revealed Moat when it was played gets no Curse. Played twice, twice. **Cauldron's player
+  resolves it**, so each victim gains the Curse before resolving their own abilities set off by
+  the same gain: Bob's Monkey can't draw him a Watchtower in time. *Cauldron.*
 - **Haggler triggers on gaining a card you bought** (2022), not on buying, and only for buys
   after it's played; the cheaper card is worked out from the bought card's cost as Haggler's
   ability resolves. A card gained without buying gives nothing. *Haggler.*
