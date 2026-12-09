@@ -33,6 +33,7 @@ import dominion.cards.Jester
 import dominion.cards.Lurker
 import dominion.cards.NON_KINGDOM_CARDS
 import dominion.cards.NativeVillage
+import dominion.cards.Oracle
 import dominion.cards.PearlDiver
 import dominion.cards.PirateShip
 import dominion.cards.Princess
@@ -214,6 +215,14 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				else -> Doctor.Choice.PUT_BACK
 			}
 			return values.indexOf(pick)
+		}
+		// Oracle: the revealed cards are discarded or put back together. Its own are put back if
+		// they're all worth drawing; another player's, only if neither is.
+		if (Oracle.Choice.DISCARD in values && subject != null) {
+			val revealed = game.zoneOf(subject)?.toList() ?: listOf(subject)
+			val own = game.zoneOf(subject)?.owner == player.id
+			val putBack = if (own) revealed.all { worthTopDecking(game, player, it) } else revealed.none { worthTopDecking(game, player, it) }
+			return values.indexOf(if (putBack) Oracle.Choice.PUT_BACK else Oracle.Choice.DISCARD)
 		}
 		// How much to overpay ([overpayment]).
 		if (values.all { it is Overpayment } && subject != null) return overpayment(game, player, subject, values.map { it as Overpayment })

@@ -97,6 +97,14 @@ abstract class CardDef(
 	open fun PlayerScope.mayBuyThis(): Boolean = true
 
 	/**
+	 * Where this card goes when [gainer] gains it to their discard pile, if somewhere else (Nomad
+	 * Camp: their deck). Only the discard pile is replaced: a gain that names another place wins,
+	 * and when-gain abilities can still move it afterwards. It isn't a when-gain ability, just
+	 * where the card goes, so nothing responds to it ("Gain to your hand/deck").
+	 */
+	open fun gainedInsteadOfDiscardPile(gainer: Player): Destination? = null
+
+	/**
 	 * What this card does while it's in play, said as a play says abilities that last
 	 * (`whenGains`, `whenBuys`): Royal Seal lets each card you gain then go onto your deck.
 	 * Inside, `player` is whoever has it in play. Nothing sets these up:

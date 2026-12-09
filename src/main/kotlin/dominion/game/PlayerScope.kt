@@ -26,6 +26,17 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** The other players, in turn order starting from the one on this player's left. */
 	val others: List<PlayerScope> get() = game.playersAfter(player).map { PlayerScope(game, it) }
 
+	/**
+	 * The other players in turn order starting with the current player, not with this one's left
+	 * (Embassy, Ill-Gotten Gains: "each other player gains"). It matters for an ability of this
+	 * player's on someone else's turn: then the current player goes first (Embassy erratum).
+	 */
+	val othersFromCurrentPlayer: List<PlayerScope>
+		get() {
+			val current = game.currentPlayer
+			return (listOf(current) + game.playersAfter(current)).filter { it != player }.map { PlayerScope(game, it) }
+		}
+
 	// ---- Bonuses ----
 
 	/**

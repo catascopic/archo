@@ -652,6 +652,32 @@ later ability; Gained to your deck; Variable production; Cost reduction.* (`Hint
 - **Farmland's trash isn't optional** (when gained), and it can't gain another Farmland, even as
   the only card costing exactly $2 more. *Farmland 2022.*
 
+#### Hinterlands 1st edition
+*Rules: each card's Card Reference entry; Each player/Each other player; Gained to your deck;
+Gain on when-buy; Grouping of effects.* (`HinterlandsFirstEditionTest`)
+
+- **Embassy's Silvers and Ill-Gotten Gains' Curses go in turn order from the current player**,
+  skipping the gainer, not from the gainer's left: gained on Alice's turn by Bob, Alice gets hers
+  first, then Carol. (`PlayerScope.othersFromCurrentPlayer`.) *Embassy erratum; Ill-Gotten Gains
+  erratum.*
+- **Gaining Ill-Gotten Gains or buying Noble Brigand isn't playing an Attack**, so Moat can't be
+  revealed. Lighthouse still protects from Noble Brigand's buy, as it's an Attack's effect either
+  way. *Ill-Gotten Gains 2; Noble Brigand 2.*
+- **Noble Brigand gives a Copper to a player who revealed no Treasure**, with an empty deck too,
+  but not to one who revealed only Coppers. Its buyer gains the trashed cards still in the trash,
+  after everyone is attacked, and before gaining the Noble Brigand. *Noble Brigand.*
+- **Nomad Camp goes onto your deck when gained to your discard pile**, bought or not; a gain that
+  names another place (your hand) wins. It isn't a when-gain ability, so nothing responds to it.
+  *Nomad Camp.*
+- **Mandarin's when-gain puts every Treasure in play onto the deck**, in the order you choose; the
+  $ they made stays. *Mandarin.*
+- **Duchess's looking is each player's own choice** and not an Attack. In games using it, gaining
+  a Duchy offers a Duchess to whoever gained it, on anyone's turn; declining is fine. *Duchess.*
+- **Oracle's choice is both cards together**, made by Oracle's player for everyone; their owner
+  orders cards put back. Then you draw 2, which may be the cards you put back. Moat protects the
+  others; you always reveal yours. *Oracle.*
+- **Silk Road counts every Victory card you have, Silk Roads included.** *Silk Road.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

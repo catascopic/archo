@@ -544,8 +544,10 @@ class Game(
 	 * Returns the card, or null if it couldn't be moved.
 	 */
 	@BypassesTriggers
-	fun gain(player: Player, card: Card, to: Destination = player.discard): Card? =
-		card.takeIf { relocate(track(it), to, MoveReason.GAIN) }
+	fun gain(player: Player, card: Card, to: Destination = player.discard): Card? {
+		val dest = if (to === player.discard) card.def.gainedInsteadOfDiscardPile(player) ?: to else to
+		return card.takeIf { relocate(track(it), dest, MoveReason.GAIN) }
+	}
 
 	// A function marked @BypassesTriggers may call others marked with it: the mark is its consent.
 	@BypassesTriggers

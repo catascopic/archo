@@ -171,7 +171,7 @@ text color, so Actions look uncolored.
    deck. `Placement` is what the engine and the `Moved` event use to say where in the zone that
    was. (`onBottom`, because `Zone.bottom` is already the card on the bottom.)
 
-**Cards gained somewhere other than the discard pile (planned, for Nocturne).** Den of Sin, Ghost
+**Cards gained somewhere other than the discard pile (Nomad Camp has it; the rest are for Nocturne).** Den of Sin, Ghost
 Town, Guardian and Night Watchman are gained to your hand instead of your discard pile; the
 1st-edition Nomad Camp, to your deck. Rules § "Gain to your hand/deck": this replaces only the
 discard pile. A gain that names another place wins (Artisan gains Den of Sin to your hand,
@@ -1071,7 +1071,23 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
      defaults agree (Nomads): Kotlin only sees that each is declared twice. A parent interface
      declaring `movesThis` once would spare that, if more cards need it.
    Bots: they exchange only junk with Trader, and play Trader only with junk to trash.
-4. **The 1st edition:** Cache, Embassy, Ill-Gotten Gains, Mandarin, Silk Road, Oracle, Duchess
-   (a rule for the whole game), Nomad Camp (gained onto the deck), Noble Brigand (the first
-   "when you buy this", `WhenBuyThis`), and the older Farmland (when-buy), Haggler and Highway
-   (`whileInPlay`), and Trader (a when-would-gain Reaction, as Possession's gain rule is).
+4. **The 1st edition's removed cards (done):** Cache, Embassy, Ill-Gotten Gains, Mandarin, Silk
+   Road, Oracle, Duchess, Nomad Camp, Noble Brigand, in `HINTERLANDS_FIRST_EDITION`. New:
+   - `CardDef.gainedInsteadOfDiscardPile`, as planned above for Nocturne: Nomad Camp is the
+     first. `Game.gain` checks it when a gain would go to the discard pile.
+   - `PlayerScope.othersFromCurrentPlayer`: the other players in turn order starting with the
+     current player (Embassy and Ill-Gotten Gains erratum). `others` still starts at the player's
+     left, which is the same on their own turn. The rules' "in turn order" probably means from
+     the current player everywhere, so `others` might follow if an off-turn Attack ever needs it.
+   - Duchess's "when you gain a Duchy" is a `GameRule.GlobalAbilities`, as Trade Route's tokens
+     are.
+   - Noble Brigand's when-buy overrides `Trigger.onCardBought` itself: it's the only "when you buy
+     this" so far. A `WhenBuyThis` convenience can come with the next one (the older Farmland).
+     Its attack on buying has no play, so it skips players protected by Lighthouse itself
+     (`Game.isProtectedFromAttacks`), and Moat isn't offered, as no Attack was played.
+   Bots: they put Oracle's cards back if all are worth drawing (their own) or none are (another
+   player's). None of these has a buy rule of its own, as they're used only when named.
+5. **Older versions of changed cards (not started):** Farmland (when-buy), Haggler and Highway
+   (`whileInPlay`), and Trader (a when-would-gain Reaction, as Possession's gain rule is). They
+   have the same names as the current cards, which no set has had yet: the card list, `--cards`
+   and the remote protocol all find a card by its name, so that needs deciding first.

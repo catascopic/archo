@@ -6,7 +6,9 @@ import dominion.game.AnyCard
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardType
+import dominion.game.Destination
 import dominion.game.GainLimit
+import dominion.game.GameRule
 import dominion.game.Labeled
 import dominion.game.Occurrence
 import dominion.game.Play
@@ -14,6 +16,7 @@ import dominion.game.Player
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
+import dominion.game.ScoringScope
 import dominion.game.Tracked
 import dominion.game.Treasure
 import dominion.game.TreasureCard
@@ -22,6 +25,8 @@ import dominion.game.Victory
 import dominion.game.WhenDiscardThis
 import dominion.game.WhenGainThis
 import dominion.game.WhenTrashThis
+import dominion.game.isProtectedFromAttacks
+import dominion.game.named
 import dominion.game.notOfType
 import dominion.game.upTo
 
@@ -526,3 +531,177 @@ val HINTERLANDS: List<CardDef> = listOf(
 	SpiceMerchant, Trader, Trail, Weaver, Berserker, Cartographer, Cauldron, Haggler, Highway, Inn, Margrave, Souk, Stables,
 	Wheelwright, WitchsHut, BorderVillage, Farmland,
 )
+
+// ---- 1st edition only ----
+
+/** $3. When you gain it, gain two Coppers. */
+object Cache : CardDef("Cache", 5), Treasure, WhenGainThis {
+	override val coinValue = 3
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		gain(Copper)
+		gain(Copper)
+	}
+}
+
+/**
+ * +$2. Each player, you first, looks at the top card of their deck and may discard it: each for
+ * themselves, and it isn't an Attack. In games using it, whenever someone gains a Duchy, they may
+ * gain a Duchess, on anyone's turn.
+ */
+object Duchess : CardDef("Duchess", 2), Action {
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		for (each in listOf(this) + others) {
+			val top = each.lookAtTopOfDeck() ?: continue
+			if (each.mayDo(Purpose.DISCARD, top)) each.discard(top) else each.putOnDeck(top)
+		}
+	}
+
+	override val inGamesUsingThis = listOf(
+		GameRule.GlobalAbilities(about = "when you gain a Duchy, you may gain a Duchess") {
+			whenGains(player, about = "may gain a Duchess with each Duchy", condition = { it.card.def == Duchy }) {
+				gainCard(named(Duchess), optional = true)
+			}
+		},
+	)
+}
+
+/**
+ * +5 Cards, then discard 3. When you gain it, each other player gains a Silver, starting with the
+ * current player (Embassy erratum): on another player's turn, that's them, not your left.
+ */
+object Embassy : CardDef("Embassy", 5), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusCards(5)
+		discardFromHand(3)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		for (other in othersFromCurrentPlayer) other.gain(Silver)
+	}
+}
+
+/**
+ * $1, and you may gain a Copper to your hand, to play this turn. When you gain it, each other
+ * player gains a Curse, starting with the current player, as for Embassy. Gaining it isn't
+ * playing an Attack, so Moat can't be revealed.
+ */
+object IllGottenGains : CardDef("Ill-Gotten Gains", 5), Treasure, WhenGainThis {
+	override val coinValue = 1
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		gainCard(named(Copper), dest = hand, optional = true)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		for (other in othersFromCurrentPlayer) other.gain(Curse)
+	}
+}
+
+/**
+ * +$3, and put a card from your hand onto your deck. When you gain it, put every Treasure you
+ * have in play onto your deck, in the order you choose: their $ stays spent.
+ */
+object Mandarin : CardDef("Mandarin", 5), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusCoins(3)
+		putOnDeckFromHand()
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		putOnDeckInOrder(inPlay.filter { it.isTreasure })
+	}
+}
+
+/**
+ * +$1. Each other player reveals their top 2 cards, trashes a Silver or Gold among them that you
+ * choose, discards the rest, and gains a Copper if neither was a Treasure; then you gain the
+ * trashed cards that are still in the trash. When you buy it, the same attack happens, before
+ * you gain it. Buying isn't playing an Attack, so Moat can't be revealed then, but Lighthouse
+ * still protects: it's an Attack's effect either way.
+ */
+object NobleBrigand : CardDef("Noble Brigand", 4, CardType.ATTACK), Action, Trigger {
+	override suspend fun Play.effect() {
+		plusCoins(1)
+		val trashed = mutableListOf<Card>()
+		attack { robbedBy(attacker)?.let { trashed += it } }
+		gainTrashed(trashed)
+	}
+
+	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: Card): Response? =
+		if (occurrence.bought == card && occurrence.buyer == player) {
+			Response(card, mandatory = true) {
+				val victims = others.filterNot { game.isProtectedFromAttacks(it.player) }
+				gainTrashed(victims.mapNotNull { it.robbedBy(this) })
+			}
+		} else {
+			null
+		}
+
+	/** The attack on this player, [robber] choosing: returns the card trashed, if one was. */
+	private suspend fun PlayerScope.robbedBy(robber: PlayerScope): Card? {
+		val revealed = revealFromDeck(2)
+		val anyTreasure = revealed.any { it.isTreasure }
+		val target = robber.chooseCard(
+			"Trash one of $player's revealed Silvers and Golds",
+			revealed, Purpose.TRASH_FOR_OPPONENT, optional = false,
+		) { it.def == Silver || it.def == Gold }
+		val trashed = target?.takeIf { trash(it) }
+		discardAll(revealed.toList())
+		if (!anyTreasure) gain(Copper)
+		return trashed
+	}
+
+	/** Gains the [trashed] cards still in the trash: a when-trash ability may have moved one. */
+	private suspend fun PlayerScope.gainTrashed(trashed: List<Card>) {
+		for (card in trashed) if (game.zoneOf(card) === game.trash) gain(card)
+	}
+}
+
+/** +1 Buy, +$2. It's gained onto your deck instead of your discard pile; a gain to your hand still goes there. */
+object NomadCamp : CardDef("Nomad Camp", 4), Action {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		plusCoins(2)
+	}
+
+	override fun gainedInsteadOfDiscardPile(gainer: Player): Destination = gainer.deck
+}
+
+/**
+ * Each player, you first, reveals their top 2 cards, and you choose whether they're discarded or
+ * put back, both together; put back, their owner chooses the order. Then +2 Cards, so you draw
+ * what you put back. Only the others are attacked: Moat protects them.
+ */
+object Oracle : CardDef("Oracle", 3, CardType.ATTACK), Action {
+	override suspend fun Play.effect() {
+		discardOrPutBack(this)
+		attack { discardOrPutBack(attacker) }
+		plusCards(2)
+	}
+
+	private suspend fun PlayerScope.discardOrPutBack(chooser: PlayerScope) {
+		val revealed = revealFromDeck(2).toList()
+		if (revealed.isEmpty()) return
+		val whose = if (chooser.player == player) "your" else "$player's"
+		when (chooser.choose(Choice.entries, "Discard $whose revealed cards, or put them back?", subject = revealed.first())) {
+			Choice.DISCARD -> discardAll(revealed)
+			Choice.PUT_BACK -> putOnDeckInOrder(revealed)
+		}
+	}
+
+	enum class Choice(override val label: String) : Labeled {
+		DISCARD("Discard them"),
+		PUT_BACK("Put them back"),
+	}
+}
+
+/** 1 VP for every 4 Victory cards you have, counting the Silk Roads themselves (rounded down). */
+object SilkRoad : CardDef("Silk Road", 4), Victory {
+	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.isVictory } / 4
+}
+
+val HINTERLANDS_FIRST_EDITION: List<CardDef> =
+	listOf(Cache, Duchess, Embassy, IllGottenGains, Mandarin, NobleBrigand, NomadCamp, Oracle, SilkRoad)
