@@ -35,6 +35,16 @@ class RemoteDeciderTest : CardTest(players = 3) {
 		CardChoice("Trash up to 2 cards", Purpose.TRASH, game.put(alice.hand, *cards), min = 0, max = 2)
 
 	@Test
+	fun `while another player decides, the client is told what happened, and who it's waiting for`() = runBlocking {
+		remote.start(game)
+		next<ServerMessage.Welcome>()
+		PlayerScope(game, bob).gain(Silver)
+		remote.waitingFor(game, seat = 1)
+		assertEquals("  Bob gains Silver", next<ServerMessage.Events>().events.single().text)
+		assertEquals(ServerMessage.Waiting(1), next<ServerMessage.Waiting>())
+	}
+
+	@Test
 	fun `the client is welcomed, then sent what it saw happen, then asked`() = runBlocking {
 		remote.start(game)
 		val welcome = next<ServerMessage.Welcome>()

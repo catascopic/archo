@@ -149,7 +149,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 * through a [BonusChange]. (Way of the Chameleon, which turns +Cards into +$, will need
 	 * changes that can swap the kind of bonus, not just the amount.)
 	 */
-	internal fun giveBonus(bonus: Bonus, amount: Int, from: Play) {
+	internal fun giveBonus(bonus: Bonus, amount: Int, from: Play, inLog: Boolean = true) {
 		// Another player's card played on this turn (Pirate as a Reaction): their own pools are
 		// empty on someone else's turn and nothing uses them, so only +Cards does anything. And
 		// this turn's changes (Snowy Village) are for this turn's player.
@@ -158,6 +158,8 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			return
 		}
 		val adjusted = adjustBonus(bonus, amount)
+		// +Cards is in the log as the draw; a bonus changed to nothing (Actions ignored) isn't one.
+		if (inLog && bonus != Bonus.CARDS && adjusted != 0) game.record(GameEvent.BonusGiven(player.id, bonus, adjusted))
 		when (bonus) {
 			Bonus.CARDS -> you.draw(adjusted)
 			Bonus.ACTIONS -> record.actions += adjusted
@@ -255,7 +257,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	}
 
 	internal suspend fun actionPhase() {
-		record.phase = Phase.ACTION
+		enter(Phase.ACTION)
 		while (actions > 0) {
 			val action = you.chooseCard("Play an Action card", you.hand, Purpose.PLAY, optional = true) { game.isType(it, CardType.ACTION) }
 				?: break
@@ -277,7 +279,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 * it's bought: so when-buy abilities that give $ or Coffers come too late for it.
 	 */
 	internal suspend fun buyPhase() {
-		record.phase = Phase.BUY
+		enter(Phase.BUY)
 		while (true) {
 			val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY) { game.isType(it, CardType.TREASURE) }
 			if (treasures.isEmpty()) break
@@ -321,7 +323,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 * For now the order is the order they're in play; the rules let the player choose.
 	 */
 	internal suspend fun cleanUp() {
-		record.phase = Phase.CLEAN_UP
+		enter(Phase.CLEAN_UP)
 		game.respondTo(Occurrence.CleanUpStarting(player))
 		for (owner in listOf(player) + game.playersAfter(player)) {
 			val staying = game.abilities.keptInPlay(game, owner)
@@ -333,6 +335,11 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		you.draw(game.modifiers<CleanUpDraw>(owner = player).lastOrNull()?.count ?: 5)
 		game.respondTo(Occurrence.TurnEnding(player))
 		game.abilities.endOfTurn(game)
+	}
+
+	private fun enter(phase: Phase) {
+		record.phase = phase
+		game.record(GameEvent.PhaseStarted(player.id, phase))
 	}
 
 	override fun toString() = record.toString()

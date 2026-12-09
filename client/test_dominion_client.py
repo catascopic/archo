@@ -1,0 +1,401 @@
+"""Tests for dominion_client. Run from this folder: python -m unittest"""
+
+import _thread
+import json
+import socket
+import threading
+import unittest
+
+from dominion_client import (
+	PROTOCOL_VERSION, BadInput, CardBook, Client, Connection, Screen, collapse_repeats, forced_answer, join_bonuses,
+	parse_address, parse_amount, parse_cards, parse_name, parse_options, parse_order, pick_index, range_hint, run,
+)
+
+CARDS = [
+	{"name": "Copper", "cost": "$0", "types": ["Treasure"], "summary": "$1."},
+	{"name": "Silver", "cost": "$3", "types": ["Treasure"], "summary": "$2."},
+	{"name": "Estate", "cost": "$2", "types": ["Victory"], "summary": "1 VP."},
+	{"name": "Smithy", "cost": "$4", "types": ["Action"], "summary": "+3 Cards."},
+	{"name": "Throne Room", "cost": "$4", "types": ["Action"], "summary": "Play an Action twice."},
+	{"name": "Familiar", "cost": "$3P", "types": ["Action", "Attack"], "summary": "+1 Card, +1 Action. Others gain a Curse."},
+]
+
+
+def offered(id_, name, kind="HAND"):
+	return {"id": id_, "name": name, "cost": next(c["cost"] for c in CARDS if c["name"] == name), "zone": {"kind": kind, "name": kind.lower(), "owner": 0}}
+
+
+def card_ask(options, low=0, high=2, optional=False, purpose="TRASH"):
+	return {"type": "cards", "purpose": purpose, "options": options, "min": low, "max": high, "optional": optional}
+
+
+def grouped_by_name(options):
+	groups = {}
+	for option in options:
+		groups.setdefault(option["name"], []).append(option)
+	return list(groups.values())
+
+
+class ReadingWhatsTyped(unittest.TestCase):
+	def test_an_option_is_picked_by_number_name_or_the_start_of_one(self):
+		names = ["Silver", "Smithy", "Throne Room"]
+		self.assertEqual(1, pick_index("2", names))
+		self.assertEqual(0, pick_index("SILVER", names))
+		self.assertEqual(1, pick_index("sm", names))
+		self.assertEqual(2, pick_index("throneroom", names))
+		with self.assertRaisesRegex(BadInput, "could be Silver or Smithy"):
+			pick_index("s", names)
+		with self.assertRaisesRegex(BadInput, "from 1 to 3"):
+			pick_index("4", names)
+		with self.assertRaisesRegex(BadInput, "Nothing here matches"):
+			pick_index("gold", names)
+
+	def test_each_word_takes_one_more_copy(self):
+		options = [offered(1, "Copper"), offered(2, "Copper"), offered(3, "Estate")]
+		groups = grouped_by_name(options)
+		ask = card_ask(options)
+		self.assertEqual([1, 2], [o["id"] for o in parse_cards("copper copper", groups, ask, False)])
+		self.assertEqual([3, 1], [o["id"] for o in parse_cards("e,1", groups, ask, False)])
+		with self.assertRaisesRegex(BadInput, "There is only 1 Estate"):
+			parse_cards("estate estate", groups, ask, False)
+		with self.assertRaisesRegex(BadInput, "Choose between 0 and 2"):
+			parse_cards("1 1 2", groups, ask, False)
+		with self.assertRaisesRegex(BadInput, "can't choose them all"):
+			parse_cards("all", groups, ask, False)
+
+	def test_enter_is_none_or_all(self):
+		options = [offered(1, "Copper"), offered(2, "Silver")]
+		groups = grouped_by_name(options)
+		self.assertEqual([], parse_cards("", groups, card_ask(options), False))
+		with self.assertRaisesRegex(BadInput, "Choose exactly 1"):
+			parse_cards("", groups, card_ask(options, low=1, high=1), False)
+		self.assertEqual([], parse_cards("", groups, card_ask(options, low=1, high=1, optional=True), False))
+		# Playing Treasures: Enter plays them all, and "done" stops.
+		play = card_ask(options, low=0, high=2, purpose="PLAY")
+		self.assertEqual([1, 2], [o["id"] for o in parse_cards("", groups, play, True)])
+		self.assertEqual([], parse_cards("done", groups, play, True))
+
+	def test_no_real_choice_is_answered_without_asking(self):
+		options = [offered(1, "Copper"), offered(2, "Copper")]
+		groups = grouped_by_name(options)
+		self.assertEqual([1], [o["id"] for o in forced_answer(card_ask(options, 1, 1), groups)])
+		self.assertEqual([1, 2], [o["id"] for o in forced_answer(card_ask(options, 2, 2), groups)])
+		self.assertIsNone(forced_answer(card_ask(options, 1, 1, optional=True), groups), "declining is a choice")
+		self.assertIsNone(forced_answer(card_ask(options + [offered(3, "Estate")], 1, 1), grouped_by_name(options + [offered(3, "Estate")])))
+
+	def test_the_range_hint(self):
+		options = [offered(1, "Copper"), offered(2, "Silver"), offered(3, "Estate")]
+		self.assertEqual("(pick one, or Enter for none)", range_hint(card_ask(options, 0, 1), False))
+		self.assertEqual("(pick up to 2, or Enter for none)", range_hint(card_ask(options, 0, 2), False))
+		self.assertEqual("(pick 2)", range_hint(card_ask(options, 2, 2), False))
+		self.assertEqual("(pick 1, or Enter for none)", range_hint(card_ask(options, 1, 1, optional=True), False))
+
+	def test_amounts_are_typed_as_written(self):
+		labels = ["$0", "$1", "$2", "$0P", "$1P"]
+		self.assertEqual(0, parse_amount("", labels))
+		self.assertEqual(2, parse_amount("2", labels))
+		self.assertEqual(2, parse_amount("$2", labels))
+		self.assertEqual(3, parse_amount("p", labels))
+		self.assertEqual(4, parse_amount("1P", labels))
+		with self.assertRaisesRegex(BadInput, r"from \$0 to \$1P"):
+			parse_amount("5", labels)
+
+	def test_options_and_orders_by_number(self):
+		self.assertEqual([2, 0], parse_options("3 1", ["a", "b", "c"], 2))
+		with self.assertRaisesRegex(BadInput, "exactly 2"):
+			parse_options("1", ["a", "b", "c"], 2)
+		with self.assertRaisesRegex(BadInput, "must be different"):
+			parse_options("1 1", ["a", "b", "c"], 2)
+		self.assertEqual([1, 0, 2], parse_order("2", 3), "the rest keep their order, below")
+		self.assertEqual([0, 1, 2], parse_order("", 3))
+		with self.assertRaisesRegex(BadInput, "only go in one place"):
+			parse_order("1 1", 3)
+
+	def test_naming_a_card(self):
+		known = ["Silver", "Smithy", "Copper", "Estate"]
+		self.assertEqual("Smithy", parse_name("smithy", ["Silver"], known))
+		self.assertEqual("Silver", parse_name("s", ["Silver"], known), "the only suggestion that fits")
+		with self.assertRaisesRegex(BadInput, "could be Silver or Smithy"):
+			parse_name("s", [], known)
+		self.assertEqual("Platinum", parse_name("Platinum", [], known), "a card this client doesn't know goes to the server as typed")
+
+	def test_repeated_lines_are_counted(self):
+		self.assertEqual(["a x3", "b", "a"], collapse_repeats(["a", "a", "a", "b", "a"]))
+
+	def test_a_players_bonuses_in_a_row_are_one_line(self):
+		self.assertEqual(
+			["  Bob plays Festival", "  Bob gets +2 Actions, +1 Buy, +$2", "  You get +1 Action", "  Bob gets +$1"],
+			join_bonuses([
+				"  Bob plays Festival", "  Bob gets +2 Actions", "  Bob gets +1 Buy", "  Bob gets +$2",
+				"  You get +1 Action", "  Bob gets +$1",
+			]),
+		)
+
+	def test_addresses(self):
+		self.assertEqual(("localhost", 7777), parse_address("localhost"))
+		self.assertEqual(("10.0.0.2", 7000), parse_address("10.0.0.2:7000"))
+
+
+class Showing(unittest.TestCase):
+	def test_cards_are_listed_by_type_then_cost(self):
+		screen = Screen()
+		screen.book = CardBook(CARDS)
+		self.assertEqual("Smithy, Familiar, Silver, Copper x2, Estate", screen.grouped(["Copper", "Estate", "Silver", "Copper", "Smithy", "Familiar"]))
+
+	def test_amounts_in_emoji(self):
+		self.assertEqual("+3🪙 and 4🪙🧪", Screen("emoji").render("+$3 and $4P"))
+		self.assertEqual("+$3", Screen().render("+$3"))
+
+	def test_names_in_color(self):
+		screen = Screen(colors=True)
+		screen.book = CardBook(CARDS)
+		self.assertEqual("\x1b[38;2;240;200;40mCopper\x1b[0m", screen.paint("Copper"))
+
+
+# ---- Whole sessions, against a fake server on a real socket ----
+
+
+def view(hand=(), coffers=0, turn=True):
+	return {
+		"you": 0,
+		"turn": {"player": 0, "number": 1, "phase": "ACTION", "actions": 1, "buys": 1, "coins": 0, "potions": 0} if turn else None,
+		"players": [
+			{
+				"seat": 0, "name": "Max", "handSize": len(hand), "hand": list(hand), "deckSize": 5, "discardSize": 0,
+				"inPlay": [], "zones": [], "vpTokens": 0, "coffers": coffers, "score": 3, "tokens": [],
+				"cards": ["Copper"] * 7 + ["Estate"] * 3,
+			},
+			{"seat": 1, "name": "Bot", "handSize": 5, "inPlay": [], "zones": [], "vpTokens": 0, "coffers": 0, "score": 3, "tokens": []},
+		],
+		"supply": [{"name": "Silver", "top": {"id": 50, "name": "Silver"}, "cost": "$3", "size": 40, "notes": []}],
+		"otherPiles": [],
+		"trash": [],
+		"shared": [],
+		"inEffect": [],
+		"gameEnd": {"provincesLeft": 8, "emptyPiles": 0, "emptyPilesToEnd": 3},
+	}
+
+
+WELCOME = {
+	"type": "welcome", "protocol": PROTOCOL_VERSION, "you": 0, "players": ["Max", "Ann"], "cards": CARDS,
+	"kingdom": ["Smithy", "Throne Room", "Familiar"], "extraPiles": {"Bane": "Smithy"}, "colonies": True,
+}
+GAME_OVER = {"type": "gameOver", "lines": ["Max wins!"], "scores": [5, 3]}
+
+
+def event(text):
+	return {"event": {"type": "shuffled", "player": 0, "count": 10}, "text": text}
+
+
+class FakeServer:
+	"""A server on this machine that plays a script, one connection after another, in a thread of its own."""
+
+	def __init__(self, script):
+		self.listener = socket.create_server(("127.0.0.1", 0))
+		self.port = self.listener.getsockname()[1]
+		self.received = []
+		self.connections = []
+		self.failure = None
+		self.thread = threading.Thread(target=self._run, args=(script,), daemon=True)
+		self.thread.start()
+
+	def _run(self, script):
+		try:
+			script(self)
+		except BaseException as e:  # reported by finish(), in the test's thread
+			self.failure = e
+		finally:
+			# Closed whatever happened, so a script that fails doesn't leave the client waiting.
+			self.listener.close()
+			for connection in self.connections:
+				connection.close()
+
+	def accept(self):
+		self.listener.settimeout(10)
+		sock, _ = self.listener.accept()
+		sock.settimeout(10)
+		connection = FakeConnection(sock, self.received)
+		self.connections.append(connection)
+		return connection
+
+	def connect(self):
+		return Connection("127.0.0.1", self.port)
+
+	def finish(self):
+		self.thread.join(10)
+		if self.failure:
+			raise self.failure
+
+
+class FakeConnection:
+	def __init__(self, sock, received):
+		self.sock = sock
+		self.file = sock.makefile("rw", encoding="utf-8", newline="\n")
+		self.received = received
+
+	def send(self, *messages):
+		for message in messages:
+			self.file.write(json.dumps(message) + "\n")
+		self.file.flush()
+
+	def receive(self):
+		message = json.loads(self.file.readline())
+		self.received.append(message)
+		return message
+
+	def close(self):
+		for thing in (self.file, self.sock):
+			try:
+				thing.close()
+			except OSError:
+				pass
+
+
+def session(script, typed, hello=None):
+	"""Runs the client against script, with typed as what's typed. Gives the exit status, what was shown, and what the server received."""
+	server = FakeServer(script)
+	shown = []
+	lines = iter(typed)
+	client = Client(Screen(write=shown.append), lambda: next(lines, None))
+	status = run(client, server.connect, hello or {"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, retry_seconds=5, wait=lambda _: None)
+	server.finish()
+	return status, "".join(shown), server.received
+
+
+class Waiting(unittest.TestCase):
+	def test_ctrl_c_works_while_waiting_for_the_server(self):
+		# A server that accepts and then says nothing, as while another player decides.
+		with socket.create_server(("127.0.0.1", 0)) as listener:
+			connection = Connection("127.0.0.1", listener.getsockname()[1])
+			try:
+				# interrupt_main is what Ctrl+C does: it asks the main thread to raise KeyboardInterrupt.
+				threading.Timer(0.2, _thread.interrupt_main).start()
+				with self.assertRaises(KeyboardInterrupt):
+					connection.receive()
+			finally:
+				connection.close()
+
+	def test_lines_that_come_in_pieces_or_together_are_split(self):
+		with socket.create_server(("127.0.0.1", 0)) as listener:
+			connection = Connection("127.0.0.1", listener.getsockname()[1])
+			server, _ = listener.accept()
+			with server:
+				server.sendall(b'{"type": "a"}\n{"type"')
+				self.assertEqual({"type": "a"}, connection.receive())
+				server.sendall(b': "b"}\n')
+				self.assertEqual({"type": "b"}, connection.receive())
+			connection.close()
+
+
+class Sessions(unittest.TestCase):
+	def test_a_game_from_hello_to_the_result(self):
+		hand = [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Copper"}, {"id": 3, "name": "Estate"}]
+		trash = {
+			"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 1,
+			"ask": card_ask([offered(1, "Copper"), offered(2, "Copper"), offered(3, "Estate")]), "view": view(hand, coffers=1),
+		}
+		chancellor = {
+			"type": "question", "id": 2, "player": 0, "prompt": "Put your deck into your discard pile?", "coffers": 0,
+			"ask": {"type": "option", "options": ["Yes", "No"]}, "view": view(hand),
+		}
+
+		def script(server):
+			c = server.accept()
+			self.assertEqual({"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, c.receive())
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, {"type": "lobby", "players": ["Max", "Bot"], "waitingFor": 0}, WELCOME)
+			# Told twice that the game waits for Ann, while she decides two things: said once.
+			c.send({"type": "waiting", "player": 1}, {"type": "events", "events": [event("  Ann chooses: +2 Cards")]}, {"type": "waiting", "player": 1})
+			c.send({"type": "events", "events": [event("Turn 1 - Max"), event("  You play Copper"), event("  You play Copper"), event(None)]})
+			c.send(trash)
+			c.receive()  # coffers 1
+			c.send(trash | {"id": 3})
+			c.receive()  # a reply the server turns down
+			c.send({"type": "rejected", "question": 3, "reason": "Not those"})
+			c.receive()
+			c.send(chancellor)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		typed = ["status", "coffers", "x", "copper estate", "1", "maybe", "n"]
+		status, shown, received = session(script, typed)
+		self.assertEqual(0, status)
+		self.assertEqual([
+			{"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"},
+			{"type": "spendCoffers", "question": 1, "count": 1},
+			{"type": "cards", "question": 3, "cards": [1, 3]},
+			{"type": "cards", "question": 3, "cards": [1]},
+			{"type": "option", "question": 2, "index": 1},
+		], received)
+		for text in [
+			"You're in as Max. If you leave or lose the connection, come back with --token T1",
+			"Players, in turn order: Max (you), Ann\nKingdom: Smithy $4, Throne Room $4, Familiar $3P\nBane: Smithy\nWith Platinum and Colony.\n",
+			"Waiting for Ann...\n  Ann chooses: +2 Cards\nTurn 1 - Max",
+			"  You play Copper x2",
+			"Actions 1 | Buys 1 | $0 | Coffers 1    Provinces left: 8 | Empty piles: 0/3",
+			"Hand: Copper x2, Estate",
+			"Trash up to 2 cards (pick up to 2, or Enter for none)\n  1) Copper x2\n  2) Estate",
+			"Your cards: Copper x7, Estate x3",  # status
+			"Nothing here matches \"x\"",
+			"The server says: Not those",
+			"Put your deck into your discard pile? (y/n)",
+			"Type y or n.",
+			"Max wins!",
+		]:
+			self.assertIn(text, shown)
+
+	def test_after_a_dropped_connection_it_comes_back_and_shows_nothing_twice(self):
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
+					"ask": card_ask([offered(1, "Copper"), offered(3, "Estate")]), "view": view()}
+		events = [event("Turn 1 - Max"), event("  You draw a card")]
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, {"type": "events", "events": events}, question)
+			c.receive()  # the answer, which is lost with the connection
+			c.close()
+			c = server.accept()
+			self.assertEqual({"type": "hello", "protocol": PROTOCOL_VERSION, "token": "T1"}, c.receive())
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, {"type": "events", "events": events}, question)
+			c.receive()
+			c.send({"type": "events", "events": [event("  You trash an Estate")]}, GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["estate", "estate"])
+		self.assertEqual(0, status)
+		self.assertEqual(1, shown.count("Turn 1 - Max"), "the replay's events, already shown, aren't shown again")
+		self.assertEqual(1, shown.count("Players, in turn order"))
+		self.assertIn("The connection dropped. Trying to get back in...", shown)
+		self.assertIn("  You trash an Estate", shown)
+		self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, received[-1])
+
+	def test_a_refused_hello_ends_it(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "error", "reason": "Max is taken"})
+			c.close()
+
+		status, shown, _ = session(script, [])
+		self.assertEqual(1, status)
+		self.assertIn("The server says: Max is taken", shown)
+
+	def test_quitting_says_how_to_come_back(self):
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Pick one", "coffers": 0,
+					"ask": {"type": "option", "options": ["Trash", "Discard"]}, "view": view()}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T9"}, WELCOME, question)
+			c.file.readline()  # nothing more comes: the connection ends
+			c.close()
+
+		status, shown, _ = session(script, ["quit"])
+		self.assertEqual(0, status)
+		self.assertIn("You left the game. It waits for you: come back with --token T9", shown)
+
+
+if __name__ == "__main__":
+	unittest.main()

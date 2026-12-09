@@ -786,17 +786,21 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * shown as its [label], which by default is its `toString()`. [subject] is the card the
 	 * choice is about, if any, so a bot can judge it (Crystal Ball's top card). The prompt is
 	 * "Choose one" unless the card has something to say (what Crystal Ball's top card is).
+	 * The choice goes into the log ([GameEvent.OptionsChosen]) unless [inLog] is false: for one
+	 * the other players mustn't see made.
 	 */
 	suspend fun <T> choose(
 		options: List<T>,
 		prompt: String = "Choose one",
 		subject: Card? = null,
+		inLog: Boolean = true,
 		label: (T) -> String = ::labelOf,
 	): T {
 		require(options.isNotEmpty()) { "Nothing to choose from for \"$prompt\"" }
 		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject)
 		val index = ask { it.chooseOption(game, player, choice) }
 		require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }
+		if (inLog) game.record(GameEvent.OptionsChosen(player.id, listOf(choice.labels[index])))
 		return options[index]
 	}
 
@@ -838,7 +842,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		game.isTrackable(card) && mayDo(Purpose.TOP_DECK, card.card) && putOnDeck(card)
 
 	suspend fun yesNo(prompt: String, subject: Card? = null): Boolean =
-		choose(listOf(true, false), prompt, subject) { if (it) "Yes" else "No" }
+		choose(listOf(true, false), prompt, subject, inLog = false) { if (it) "Yes" else "No" }
 
 	/**
 	 * "Choose two: …; the choices must be different" (Pawn, Courtier). The player picks [count]
@@ -861,6 +865,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		require(chosen.size == count && chosen.toSet().size == count && chosen.all { it in options.indices }) {
 			"$player chose options $chosen for \"$prompt\"; needed $count different ones of ${options.size}"
 		}
+		game.record(GameEvent.OptionsChosen(player.id, chosen.sorted().map { choice.labels[it] }))
 		return chosen.sorted().map { options[it] }
 	}
 

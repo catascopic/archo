@@ -385,7 +385,8 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		// than picked from the cards. One option for each distinct thing, with "None" if allowed.
 		val options: List<Offer?> = offers.distinctBy { it.response.source ?: it.response.label } +
 			if (mustChoose) emptyList() else listOf(null)
-		return choose(options, prompt, subject) { it?.response?.label ?: "None" }
+		// Not logged: choosing none of the responses could give away a Reaction in hand.
+		return choose(options, prompt, subject, inLog = false) { it?.response?.label ?: "None" }
 	}
 	val card = chooseCard(prompt, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject)
 		?: return null

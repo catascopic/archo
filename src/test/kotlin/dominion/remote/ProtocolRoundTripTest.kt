@@ -88,7 +88,10 @@ class ProtocolRoundTripTest {
 				roundTripped<ServerMessage>(ServerMessage.Events(listOf(SeenEvent(event))))
 			}
 			val view = playerView(game, sight)
-			for (other in view.players.filter { it.seat != viewer.index }) assertNull(other.deckSize, "only a deck's owner knows its size")
+			for (other in view.players.filter { it.seat != viewer.index }) {
+				assertNull(other.deckSize, "only a deck's owner knows its size")
+				assertNull(other.cards, "or what cards they have")
+			}
 			val sent = ServerMessage.Question(1, player.id.index, prompt, game.coffersSpendableBy(player), asked.ask, view)
 			val question = roundTripped<ServerMessage>(sent) as ServerMessage.Question
 			kindsSeen += "ask:" + protocolJson.encodeToJsonElement<Ask>(question.ask).jsonObject.getValue("type").jsonPrimitive.content

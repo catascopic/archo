@@ -34,11 +34,15 @@ import kotlinx.coroutines.channels.SendChannel
  *
  * [seat] is the player's, which can differ from the player a question is for: during a turn they
  * control (Possession), they answer for the other player, and see what that player sees.
+ *
+ * [beforeAsking] runs before each question, so the other players can be told the game is waiting
+ * for this one ([waitingFor]).
  */
 class RemoteDecider(
-	seat: Int,
+	private val seat: Int,
 	private val outgoing: SendChannel<ServerMessage>,
 	private val incoming: ReceiveChannel<ClientMessage>,
+	private val beforeAsking: suspend (Game) -> Unit = {},
 ) : Decider {
 	private val viewer = PlayerId(seat)
 	private val sight = Sight(viewer)
@@ -75,6 +79,12 @@ class RemoteDecider(
 		waiting?.let { outgoing.send(it) }
 	}
 
+	/** Tells this player what has happened so far, and that the game is waiting for the player in [seat] to decide. */
+	suspend fun waitingFor(game: Game, seat: Int) {
+		catchUp(game)
+		outgoing.send(ServerMessage.Waiting(seat))
+	}
+
 	/** Sends the last events and the result. Call it when the game is over. */
 	suspend fun finish(game: Game) {
 		catchUp(game)
@@ -104,6 +114,7 @@ class RemoteDecider(
 
 	/** Sends the events since the last question, then [asked], and waits for a reply that fits. */
 	private suspend fun <T> ask(game: Game, player: Player, prompt: String, asked: Asked<T>): Answer<T> {
+		beforeAsking(game)
 		catchUp(game)
 		val id = ++lastQuestion
 		val coffers = game.coffersSpendableBy(player)

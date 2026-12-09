@@ -66,6 +66,10 @@ class GameServerTest {
 			assertEquals("Ben", ben.welcome.players[ben.welcome.you])
 			assertEquals(played.players.map(played::score), ann.result.scores)
 			assertEquals(ann.result.scores, ben.result.scores)
+			assertEquals(played.kingdom.map { it.name }, ann.welcome.kingdom)
+			// Each was told when the game waited for the other: never for the bot, which doesn't keep anyone waiting.
+			assertEquals(setOf(ben.welcome.you), ann.waitedFor)
+			assertEquals(setOf(ann.welcome.you), ben.waitedFor)
 			assertTrue(ann.questions > 0 && ben.questions > 0)
 			assertTrue("Ann joined (1 of 2)." in said || "Ann joined (2 of 2)." in said)
 		}
@@ -185,8 +189,8 @@ class GameServerTest {
 	}
 }
 
-/** What a client was sent over a game: the welcome, the result, and how many questions it answered. */
-private class Played(val welcome: ServerMessage.Welcome, val result: ServerMessage.GameOver, val questions: Int)
+/** What a client was sent over a game: the welcome, the result, how many questions it answered, and whose seats it was told the game waited for. */
+private class Played(val welcome: ServerMessage.Welcome, val result: ServerMessage.GameOver, val questions: Int, val waitedFor: Set<Int>)
 
 /** A client of the server on this machine, reading and writing lines of JSON on a real socket. */
 private class TestClient(port: Int) : AutoCloseable {
@@ -235,6 +239,7 @@ private class TestClient(port: Int) : AutoCloseable {
 	fun playRandomly(random: Random, welcome: ServerMessage.Welcome? = null, waiting: ServerMessage.Question? = null): Played {
 		var welcome = welcome
 		var questions = 0
+		val waitedFor = mutableSetOf<Int>()
 		if (waiting != null) {
 			send(answer(waiting, random))
 			questions++
@@ -242,6 +247,7 @@ private class TestClient(port: Int) : AutoCloseable {
 		while (true) {
 			when (val message = receive()) {
 				is ServerMessage.Welcome -> welcome = message
+				is ServerMessage.Waiting -> waitedFor += message.player
 				is ServerMessage.Question -> {
 					send(answer(message, random))
 					questions++
@@ -249,7 +255,7 @@ private class TestClient(port: Int) : AutoCloseable {
 				is ServerMessage.Rejected -> fail("An answer that fits was rejected: ${message.reason}")
 				is ServerMessage.GameOver -> {
 					assertNull(receive(), "the connection is closed after the result")
-					return Played(welcome ?: fail("No welcome"), message, questions)
+					return Played(welcome ?: fail("No welcome"), message, questions, waitedFor)
 				}
 				null -> fail("The connection closed before the game was over")
 				else -> {}

@@ -70,10 +70,30 @@ sealed interface ServerMessage {
 	@SerialName("error")
 	data class Error(val reason: String) : ServerMessage
 
-	/** Sent as the game starts, and again on a resume: who the player is (their seat), who's playing, and every card in the game. */
+	/**
+	 * Sent as the game starts, and again on a resume: who the player is (their seat), who's playing,
+	 * and every card in the game. Also how the game was set up: the [kingdom], the cards chosen for
+	 * extra piles, by what each is for ("Bane" to "Pawn"), and whether it's with Platinum and Colony.
+	 */
 	@Serializable
 	@SerialName("welcome")
-	data class Welcome(val protocol: Int, val you: Int, val players: List<String>, val cards: List<CardInfo>) : ServerMessage
+	data class Welcome(
+		val protocol: Int,
+		val you: Int,
+		val players: List<String>,
+		val cards: List<CardInfo>,
+		val kingdom: List<String> = emptyList(),
+		val extraPiles: Map<String, String> = emptyMap(),
+		val colonies: Boolean = false,
+	) : ServerMessage
+
+	/**
+	 * The game is waiting for the player in seat [player] to decide something. Sent to everyone
+	 * else, after what has happened up to then.
+	 */
+	@Serializable
+	@SerialName("waiting")
+	data class Waiting(val player: Int) : ServerMessage
 
 	/** What has happened since the last of these, as this player saw it. */
 	@Serializable
@@ -268,6 +288,24 @@ sealed interface EventData {
 	data class PirateShipTokenAdded(val player: Int, val total: Int) : EventData
 
 	@Serializable
+	@SerialName("phaseStarted")
+	data class PhaseStarted(val player: Int, val phase: String) : EventData
+
+	/** How many cards were drawn, after the moves that drew them (which name them for whoever saw them). */
+	@Serializable
+	@SerialName("drew")
+	data class Drew(val player: Int, val count: Int) : EventData
+
+	/** [bonus] is "actions", "buys" or "coins". */
+	@Serializable
+	@SerialName("bonusGiven")
+	data class BonusGiven(val player: Int, val bonus: String, val amount: Int) : EventData
+
+	@Serializable
+	@SerialName("optionsChosen")
+	data class OptionsChosen(val player: Int, val options: List<String>) : EventData
+
+	@Serializable
 	@SerialName("cardNamed")
 	data class CardNamed(val player: Int, val card: String) : EventData
 
@@ -319,7 +357,10 @@ data class PlayerView(
 	val gameEnd: GameEndInfo,
 )
 
-/** The turn being played: whose, its number, its phase, and its counters, which everyone sees. */
+/**
+ * The turn being played: whose, its number, its phase, and its counters, which everyone sees;
+ * and whether +Actions give nothing more this turn (Snowy Village).
+ */
 @Serializable
 data class TurnInfo(
 	val player: Int,
@@ -329,6 +370,7 @@ data class TurnInfo(
 	val buys: Int,
 	val coins: Int,
 	val potions: Int,
+	val actionsIgnored: Boolean = false,
 )
 
 /**
@@ -344,6 +386,8 @@ data class PlayerInfo(
 	val hand: List<SeenCard>? = null,
 	val deckSize: Int? = null,
 	val discardSize: Int? = null,
+	/** Every card they have, wherever it is, by name: only for their owner, as [deckSize]. */
+	val cards: List<String>? = null,
 	val discardTop: SeenCard? = null,
 	val inPlay: List<SeenCard>,
 	/** Their mats and cards set aside, each with its cards if the viewer may see them. */
@@ -355,13 +399,17 @@ data class PlayerInfo(
 	val tokens: List<String>,
 )
 
-/** A zone, with its cards if the viewer may see them, and how many there are, which anyone may. */
+/** A mat or cards set aside, with its cards if the viewer may see them, how many there are, which anyone may, and whether it's face down. */
 @Serializable
-data class ZoneInfo(val zone: ZoneRef, val count: Int, val cards: List<SeenCard>? = null)
+data class ZoneInfo(val zone: ZoneRef, val count: Int, val cards: List<SeenCard>? = null, val faceDown: Boolean = false)
 
-/** A pile: its top card and what that costs now, if there is one; how many are left; and what's on it ("1 Embargo token", "Bane"). */
+/**
+ * A pile: its top card and what that costs now, if there is one; how many are left; and what's on
+ * it or what it is ("1 Embargo token", "Bane"). A pile outside the Supply, all face up, also has
+ * its [cards] by name, since it can hold several different ones (Joust's Rewards).
+ */
 @Serializable
-data class PileInfo(val name: String, val top: SeenCard?, val cost: String?, val size: Int, val notes: List<String>)
+data class PileInfo(val name: String, val top: SeenCard?, val cost: String?, val size: Int, val notes: List<String>, val cards: List<String>? = null)
 
 /** How close the game is to ending: the ways it can end. */
 @Serializable

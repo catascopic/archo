@@ -45,7 +45,7 @@ class GameLog private constructor(private val file: Path, private val viewerSeat
 		val lines = buildList {
 			while (written < game.events.size) log.describe(game.events[written++])?.let(::add)
 		}
-		if (lines.isNotEmpty()) append(lines.joinToString("\n", postfix = "\n"))
+		if (lines.isNotEmpty()) append(joinBonuses(lines).joinToString("\n", postfix = "\n"))
 	}
 
 	/** The last events, then [lines] (the result), and the log is complete. */

@@ -98,6 +98,14 @@ sealed interface GameEvent {
 	/** [player] put a Coin token on their Pirate Ship mat, which now has [total]. */
 	data class PirateShipTokenAdded(val player: PlayerId, val total: Int) : GameEvent
 
+	/**
+	 * [player] chose [options], by their labels, from options a card offered ("+1 Card", "+1 Action":
+	 * Pawn). Recorded only for choices everyone sees being made: not whether to reveal a Reaction
+	 * (to choose none would give away holding one), and not a plain yes or no, whose effect, if
+	 * any, is in the log already (Chancellor).
+	 */
+	data class OptionsChosen(val player: PlayerId, val options: List<String>) : GameEvent
+
 	/** [player] named [card] (Wishing Well, War Chest, Contraband). */
 	data class CardNamed(val player: PlayerId, val card: CardDef) : GameEvent
 
@@ -115,6 +123,22 @@ sealed interface GameEvent {
 	 * and may be empty (Bureaucrat's victim with no Victory card, Shanty Town).
 	 */
 	data class Revealed(val player: PlayerId, val cards: List<Card>, val wholeHand: Boolean = false) : GameEvent
+
+	/** [player]'s turn moved on to [phase]: the Action phase, the Buy phase or Clean-up (the turn's start is [TurnStarted]). */
+	data class PhaseStarted(val player: PlayerId, val phase: Phase) : GameEvent
+
+	/**
+	 * [player] drew [count] cards, one draw ("+3 Cards"), after the moves that drew them. How many
+	 * is open to everyone; which cards were drawn is in those moves, for whoever saw them.
+	 */
+	data class Drew(val player: PlayerId, val count: Int) : GameEvent
+
+	/**
+	 * [player] got [amount] of a bonus from a card: +Actions, +Buys or +$, after this turn's
+	 * changes to it. Not +Cards, which is a [Drew], and not the $ a Treasure makes by its value
+	 * (Copper's $1), which goes without saying.
+	 */
+	data class BonusGiven(val player: PlayerId, val bonus: Bonus, val amount: Int) : GameEvent
 
 	/** [player] put their whole deck, [count] cards, into their discard pile (Chancellor), unseen. */
 	data class DeckPutIntoDiscardPile(val player: PlayerId, val count: Int) : GameEvent

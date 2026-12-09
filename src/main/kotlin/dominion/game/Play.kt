@@ -42,8 +42,9 @@ class Play internal constructor(
 	/**
 	 * This Treasure produces its coin value: the printed one, after this turn's changes to what
 	 * it makes (Coppersmith). Not the same as [plusCoins], which those changes don't touch.
+	 * It isn't logged as a bonus: playing Copper says it already.
 	 */
-	fun produceCoins() = plusCoins(game.coinValueOf(card))
+	fun produceCoins() = turn.giveBonus(Bonus.COINS, game.coinValueOf(card), this, inLog = false)
 
 	/** This Treasure produces a Potion (Alchemy's Potion), to spend on a card with a Potion in its cost. */
 	fun producePotion() = turn.producePotion(this)

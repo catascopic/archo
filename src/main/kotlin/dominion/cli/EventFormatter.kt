@@ -1,11 +1,13 @@
 package dominion.cli
 
+import dominion.game.Bonus
 import dominion.game.Deck
 import dominion.game.FaceDownMat
 import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.MoveReason
+import dominion.game.Phase
 import dominion.game.PlayerId
 import dominion.game.Placement
 import dominion.game.PlayerMat
@@ -20,14 +22,20 @@ import dominion.game.Zone
  *
  * What the viewer may know is [Sight]'s to say, not this class's: it words the events as the
  * viewer sees them, and a card they didn't see is "a card". Which events get a line is decided
- * from those alone, so whether there's a line can't give a card away either. Draws are left out.
+ * from those alone, so whether there's a line can't give a card away either. What every turn
+ * does anyway is left out: Clean-up's discards and draw, and the hands drawn before the first turn.
  *
- * Feed it every event, in order: it remembers the previous event and whose turn it is.
+ * Feed it every event, in order: it remembers the previous event, whose turn it is and its phase,
+ * and the cards drawn since the last [GameEvent.Drew], which words them.
  */
 class EventFormatter(private val game: Game, private val viewer: PlayerId? = null) {
 	private val sight = Sight(viewer)
 	private var previous: GameEvent? = null
 	private var turnPlayer: PlayerId? = null
+	private var inCleanUp = false
+
+	/** The cards of the draw being made, as the viewer saw them: a name, or null for a card they didn't see. */
+	private val drawing = mutableListOf<String?>()
 
 	/** Where the card last taken from the bottom of a deck went (Pearl Diver), so where it goes next can be shown. */
 	private var lookingAtFromBottom: Zone? = null
@@ -44,6 +52,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 		val text = when (event) {
 			is GameEvent.TurnStarted -> {
 				turnPlayer = event.player
+				inCleanUp = false
 				val controlled = event.controlledBy?.let { ", controlled by ${nameOf(it)}" } ?: ""
 				"\n=== Turn ${event.turnNumber}: ${nameOf(event.player)}${if (event.extra) " (extra turn$controlled)" else ""} ==="
 			}
@@ -60,6 +69,13 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 				"  The Trade Route token on the ${event.pile} pile moves to the Trade Route mat (${event.total} there now)"
 			is GameEvent.PirateShipTokenAdded ->
 				"  ${subject(event.player, "add", "adds")} a Coin token to ${possessive(event.player)} Pirate Ship mat (${event.total} now)"
+			is GameEvent.PhaseStarted -> {
+				inCleanUp = event.phase == Phase.CLEAN_UP
+				null
+			}
+			is GameEvent.Drew -> describeDraw(event.player)
+			is GameEvent.BonusGiven -> "  ${subject(event.player, "get", "gets")} ${bonus(event.bonus, event.amount)}"
+			is GameEvent.OptionsChosen -> "  ${subject(event.player, "choose", "chooses")}: ${event.options.joinToString(" and ")}"
 			is GameEvent.CardNamed -> "  ${subject(event.player, "name", "names")} ${event.card}"
 			is GameEvent.VpTokensTaken ->
 				"  ${subject(event.player, "take", "takes")} ${event.amount} VP token${if (event.amount == 1) "" else "s"} (${event.total} now)"
@@ -103,8 +119,8 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			}
 			MoveReason.TRASH ->
 				"  ${subject(who, "trash", "trashes")} $card" + if (move.from is SupplyPile) " from ${zone(move.from)}" else ""
-			// Discards in clean-up aren't interesting; discards forced by an Attack (Militia) are.
-			MoveReason.DISCARD -> if (who == turnPlayer) null else "  ${subject(who, "discard", "discards")} $card"
+			// Every turn ends by discarding everything: those aren't worth a line.
+			MoveReason.DISCARD -> if (inCleanUp) null else "  ${subject(who, "discard", "discards")} $card"
 			MoveReason.PASS -> describePass(move, card)
 			MoveReason.RETURN -> "  ${subject(who, "return", "returns")} $card to ${zone(move.to)}"
 			// Cards put somewhere get a line where it's worth one; which card it was, only if seen.
@@ -134,8 +150,36 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 				move.to is FaceDownMat -> "  ${subject(who, "put", "puts")} $card on ${zone(move.to)}"
 				else -> "  ${subject(who, "set", "sets")} aside $card"
 			}
-			MoveReason.DRAW, MoveReason.PLAY -> null
+			// Worded with the others of the same draw, at the Drew that follows them.
+			MoveReason.DRAW -> {
+				drawing += seen?.name
+				null
+			}
+			MoveReason.PLAY -> null
 		}
+	}
+
+	/**
+	 * The cards just drawn: by name if the viewer saw them all ("You draw Copper, Silver"), or
+	 * how many ("Bob draws 2 cards"). Not the next hand drawn in Clean-up, nor the first.
+	 */
+	private fun describeDraw(player: PlayerId): String? {
+		val cards = drawing.toList()
+		drawing.clear()
+		if (inCleanUp || turnPlayer == null) return null
+		// `all { it != null }` reads as "every one has a name"; `filterNotNull` gives them as non-null strings.
+		val what = if (cards.all { it != null }) cards.filterNotNull().joinToString() else counted(cards.size)
+		return "  ${subject(player, "draw", "draws")} $what"
+	}
+
+	private fun counted(cards: Int) = if (cards == 1) "a card" else "$cards cards"
+
+	/** "+2 Actions", "+1 Buy", "+$3". */
+	private fun bonus(bonus: Bonus, amount: Int): String = when (bonus) {
+		Bonus.ACTIONS -> "+$amount Action${if (amount == 1) "" else "s"}"
+		Bonus.BUYS -> "+$amount Buy${if (amount == 1) "" else "s"}"
+		Bonus.COINS -> "+\$$amount"
+		Bonus.CARDS -> "+$amount Card${if (amount == 1) "" else "s"}"
 	}
 
 	/** A passed card: [card] is its name, or "a card" for anyone but the two players involved. */
@@ -165,6 +209,26 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 	private fun subject(player: PlayerId, youVerb: String, theyVerb: String) =
 		if (player == viewer) "You $youVerb" else "${game.player(player).name} $theyVerb"
 }
+
+/**
+ * Joins the bonuses one player gets in a row into one line: "Bob gets +2 Actions", "Bob gets +1
+ * Buy" and "Bob gets +\$2" become "Bob gets +2 Actions, +1 Buy, +\$2" (Festival).
+ */
+fun joinBonuses(lines: List<String>): List<String> {
+	val result = mutableListOf<String>()
+	for (line in lines) {
+		val subject = bonusSubject(line)
+		val last = result.lastOrNull()
+		if (subject != null && last != null && bonusSubject(last) == subject) result[result.lastIndex] = "$last, ${line.removePrefix(subject)}"
+		else result += line
+	}
+	return result
+}
+
+/** A bonus line's start, "  Bob gets " or "  You get ", or null if it isn't one. */
+private fun bonusSubject(line: String): String? = BONUS_LINE.matchEntire(line)?.groupValues?.get(1)
+
+private val BONUS_LINE = Regex("""(  (?:You get|.+ gets) )\+.*""")
 
 /** Merges runs of the same line: three "You play Copper" lines become "You play Copper x3". */
 fun collapseRepeats(lines: List<String>): List<String> {

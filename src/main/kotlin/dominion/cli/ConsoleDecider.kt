@@ -68,7 +68,7 @@ class ConsoleDecider(
 		val newLines = buildList {
 			while (eventsShown < game.events.size) log.describe(game.events[eventsShown++])?.let(::add)
 		}
-		collapseRepeats(newLines).forEach(::line)
+		collapseRepeats(joinBonuses(newLines)).forEach(::line)
 	}
 
 	// ---- The three kinds of question ----

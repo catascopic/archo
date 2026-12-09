@@ -599,6 +599,14 @@ it (`EventFormatterTest`).
 - **Possession**: the controlling player sees whatever the player whose turn it is sees, for
   that turn only (Possession's entry).
 - **Someone watching** (the log with no viewer, the bots' demo) sees only what's open to everyone.
+- **A draw is seen by the player drawing**: "You draw Copper, Silver"; everyone else sees how
+  many, "Bob draws 2 cards". Clean-up's draw of the next hand isn't logged, nor Clean-up's
+  discards: every turn does them.
+- **Choosing among a card's options is seen by everyone** ("Bob chooses: +1 Card and +$1",
+  Pawn; `GameEvent.OptionsChosen`), since the choice is made openly. But not whether to respond
+  to something (choosing none would give away a Reaction in hand), and not a choice whose result
+  the log already shows in plainer words: a plain yes or no (Chancellor), or Jester's "who gains
+  a copy", which the gain right after says.
 
 ## Expected
 

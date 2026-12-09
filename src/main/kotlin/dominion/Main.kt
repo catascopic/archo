@@ -24,6 +24,7 @@ import dominion.cli.parseCardNames
 import dominion.cli.parseExpansions
 import dominion.cli.resultLines
 import dominion.cli.collapseRepeats
+import dominion.cli.joinBonuses
 import dominion.game.Decider
 import dominion.game.Game
 import dominion.game.Player
@@ -356,7 +357,7 @@ private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: Bo
 	game.playToEnd()
 	log.finish(game, resultLines(game))
 	val formatter = EventFormatter(game)
-	collapseRepeats(game.events.mapNotNull(formatter::describe)).forEach { println(symbols.render(it)) }
+	collapseRepeats(joinBonuses(game.events.mapNotNull(formatter::describe))).forEach { println(symbols.render(it)) }
 	printScores(game, colors)
 }
 

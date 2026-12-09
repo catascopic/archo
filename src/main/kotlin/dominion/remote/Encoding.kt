@@ -5,13 +5,17 @@ import dominion.cards.Province
 import dominion.cli.inEffect
 import dominion.cli.resultLines
 import dominion.cli.summaryOf
+import dominion.game.Bonus
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.Deck
 import dominion.game.FaceDownMat
+import dominion.game.FaceDownZone
+import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.NonSupplyPile
+import dominion.game.Phase
 import dominion.game.Placement
 import dominion.game.PlayerId
 import dominion.game.PlayerMat
@@ -52,6 +56,9 @@ internal fun welcome(game: Game, you: PlayerId) = ServerMessage.Welcome(
 	protocol = PROTOCOL_VERSION,
 	you = you.index,
 	players = game.players.map { it.name },
+	kingdom = game.kingdom.map { it.name },
+	extraPiles = game.extraPiles.entries.associate { (rule, card) -> rule.name to card.name },
+	colonies = game.usesColonies,
 	cards = game.startingPileCards.map { CardInfo(it.name, costNow(game, it), game.typesOf(it).map { type -> "$type" }, summaryOf(it)) },
 )
 
@@ -87,6 +94,18 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.EmbargoTokenAdded -> EventData.EmbargoTokenAdded(event.player.index, event.pile, event.total)
 	is GameEvent.TradeRouteTokenMoved -> EventData.TradeRouteTokenMoved(event.pile, event.total)
 	is GameEvent.PirateShipTokenAdded -> EventData.PirateShipTokenAdded(event.player.index, event.total)
+	is GameEvent.PhaseStarted -> EventData.PhaseStarted(
+		event.player.index,
+		when (event.phase) {
+			Phase.START -> "start"
+			Phase.ACTION -> "action"
+			Phase.BUY -> "buy"
+			Phase.CLEAN_UP -> "cleanUp"
+		},
+	)
+	is GameEvent.Drew -> EventData.Drew(event.player.index, event.count)
+	is GameEvent.BonusGiven -> EventData.BonusGiven(event.player.index, event.bonus.name.lowercase(), event.amount)
+	is GameEvent.OptionsChosen -> EventData.OptionsChosen(event.player.index, event.options)
 	is GameEvent.CardNamed -> EventData.CardNamed(event.player.index, event.card.name)
 	is GameEvent.VpTokensTaken -> EventData.VpTokensTaken(event.player.index, event.amount, event.total)
 	is GameEvent.CoffersTaken -> EventData.CoffersTaken(event.player.index, event.amount, event.total)
@@ -106,12 +125,16 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 	val turn = game.currentTurn
 	return PlayerView(
 		you = viewer.id.index,
-		turn = turn?.let { TurnInfo(it.player.id.index, it.number, it.phase.name, it.actions, it.buys, it.coins, it.potions) },
+		turn = turn?.let {
+			// What +1 Action would give now: nothing, after Snowy Village.
+			val actionsIgnored = it.adjustBonus(Bonus.ACTIONS, 1) == 0
+			TurnInfo(it.player.id.index, it.number, it.phase.name, it.actions, it.buys, it.coins, it.potions, actionsIgnored)
+		},
 		players = game.players.map { player ->
 			val own = player == viewer
-			// The zones other than the four every player has: mats, and cards set aside.
+			// Mats and cards set aside: not, for instance, the cards someone is looking at.
 			val others = game.cardsOf(player).mapNotNull(game::zoneOf).distinct()
-				.filter { it !== player.hand && it !== player.deck && it !== player.discard && it !== player.inPlay }
+				.filter { it is PlayerMat || it is FaceDownZone || it is FaceUpZone }
 				.sortedBy { it.name }
 			PlayerInfo(
 				seat = player.id.index,
@@ -120,17 +143,22 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 				hand = player.hand.takeIf(sight::seesInto)?.map(::seenCard),
 				deckSize = player.deck.size.takeIf { own },
 				discardSize = player.discard.size.takeIf { own },
+				cards = game.cardsOf(player).map { it.def.name }.takeIf { own },
 				discardTop = player.discard.top?.let(::seenCard),
 				inPlay = player.inPlay.map(::seenCard),
-				zones = others.map { zone -> ZoneInfo(zoneRef(game, zone), zone.size, zone.takeIf(sight::seesInto)?.map(::seenCard)) },
+				zones = others.map { zone ->
+					ZoneInfo(zoneRef(game, zone), zone.size, zone.takeIf(sight::seesInto)?.map(::seenCard), faceDown = zone is FaceDownZone)
+				},
 				vpTokens = player.vpTokens,
 				coffers = player.coffers,
 				score = game.score(player),
 				tokens = player.extensions.shown(),
 			)
 		},
-		supply = game.supply.piles.map { pile -> pileInfo(game, pile, pile.extensions.shown()) },
-		otherPiles = game.pilesOutsideSupply.map { pile -> pileInfo(game, pile, listOf("not in the Supply")) },
+		supply = game.supply.piles.map { pile -> pileInfo(game, pile, pile.extensions.shown() + game.extraPileRulesOf(pile).map { it.name }) },
+		otherPiles = game.pilesOutsideSupply.map { pile ->
+			pileInfo(game, pile, game.extraPileRulesOf(pile).map { it.name } + "not in the Supply").copy(cards = pile.map { it.def.name })
+		},
 		trash = game.trash.map(::seenCard),
 		shared = game.extensions.shown(),
 		inEffect = inEffect(game, viewer),
@@ -145,5 +173,5 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 
 private fun pileInfo(game: Game, pile: Zone, notes: List<String>): PileInfo {
 	val top = pile.top
-	return PileInfo(pile.name, top?.let(::seenCard), top?.let { costNow(game, it.def) }, pile.size, notes + game.extraPileRulesOf(pile).map { it.name })
+	return PileInfo(pile.name, top?.let(::seenCard), top?.let { costNow(game, it.def) }, pile.size, notes)
 }

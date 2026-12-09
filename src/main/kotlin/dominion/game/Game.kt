@@ -132,7 +132,8 @@ private val SETS_OFF_ABILITIES = setOf(MoveReason.GAIN, MoveReason.TRASH, MoveRe
  */
 class Game(
 	seats: List<Seat>,
-	kingdom: List<CardDef>,
+	/** The Kingdom cards chosen for this game, without the extra piles' cards ([cardChosenFor]). */
+	val kingdom: List<CardDef>,
 	private val random: Random = Random.Default,
 	startingDeck: List<CardDef> = List(7) { Copper } + List(3) { Estate },
 	/**
@@ -145,7 +146,7 @@ class Game(
 	 * Bane, Ferryman's pile): see [GameRule.ExtraKingdomPile]. Setup chooses them at random
 	 * ([dominion.cli.chooseExtraPiles]); there must be one for each, and none besides.
 	 */
-	private val extraPiles: Map<GameRule.ExtraKingdomPile, CardDef> = emptyMap(),
+	val extraPiles: Map<GameRule.ExtraKingdomPile, CardDef> = emptyMap(),
 ) {
 	init {
 		require(seats.size in 2..6) { "Dominion is for 2 to 6 players" }
@@ -520,7 +521,9 @@ class Game(
 	 * new deck; if both are empty, drawing stops early.
 	 */
 	fun draw(player: Player, count: Int = 1): List<Card> =
-		moveFromDeck(player, count, player.hand, MoveReason.DRAW)
+		moveFromDeck(player, count, player.hand, MoveReason.DRAW).also { drawn ->
+			if (drawn.isNotEmpty()) record(GameEvent.Drew(player.id, drawn.size))
+		}
 
 	/**
 	 * Gains a [def] from the Supply to [to] (the player's discard pile by default).

@@ -1,15 +1,22 @@
 package dominion.cli
 
+import dominion.cards.Cellar
+import dominion.cards.Chancellor
 import dominion.cards.Copper
 import dominion.cards.Estate
+import dominion.cards.Festival
 import dominion.cards.Gold
+import dominion.cards.Pawn
 import dominion.cards.Silver
+import dominion.cards.Smithy
 import dominion.cards.Village
 import dominion.game.CardTest
+import dominion.game.GameEvent
 import dominion.game.MoveReason
 import dominion.game.Player
 import dominion.game.PlayerScope
 import dominion.game.put
+import dominion.game.script
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,7 +34,52 @@ class EventFormatterTest : CardTest(players = 3) {
 		val formatter = EventFormatter(game, viewer?.id)
 		// `withIndex()` pairs each event with its index, and `(i, event)` takes each pair apart.
 		val lines = game.events.withIndex().mapNotNull { (i, event) -> formatter.describe(event)?.takeIf { i >= start } }
-		return collapseRepeats(lines)
+		return collapseRepeats(joinBonuses(lines))
+	}
+
+	/**
+	 * Records the start of Alice's turn, as a game played from the start would: a test's turn
+	 * starts with no event, and the log leaves out draws before the first turn (the first hands).
+	 */
+	private fun turnStarts() = game.record(GameEvent.TurnStarted(alice.id, turnNumber = 1))
+
+	@Test
+	fun `a draw names the cards for the one drawing, and counts them for the others`() {
+		turnStarts()
+		game.put(alice.deck, Gold, Silver, Copper) // Copper on top
+		val start = game.events.size
+		play(Smithy)
+		assertEquals(listOf("  You play Smithy", "  You draw Copper, Silver, Gold"), logFor(alice, start))
+		assertEquals(listOf("  Alice plays Smithy", "  Alice draws 3 cards"), logFor(bob, start))
+	}
+
+	@Test
+	fun `a card's bonuses are one line, and a Treasure's $ goes without saying`() {
+		turnStarts()
+		val start = game.events.size
+		play(Festival)
+		play(Copper)
+		assertEquals(listOf("  Alice plays Festival", "  Alice gets +2 Actions, +1 Buy, +\$2", "  Alice plays Copper"), logFor(bob, start))
+		assertEquals("  You get +2 Actions, +1 Buy, +\$2", logFor(alice, start)[1])
+	}
+
+	@Test
+	fun `the turn's player's discards are logged, but not Clean-up's discards or the next hand`() {
+		turnStarts()
+		game.put(alice.hand, Estate, Estate)
+		game.put(alice.deck, Copper, Copper, Copper, Copper, Copper, Copper, Copper)
+		alice.script.pick(Estate, Estate)
+		val start = game.events.size
+		play(Cellar)
+		assertEquals(
+			listOf("  Alice plays Cellar", "  Alice gets +1 Action", "  Alice discards a card x2", "  Alice draws 2 cards"),
+			logFor(bob, start),
+		)
+		assertEquals(listOf("  You discard Estate x2", "  You draw Copper, Copper"), logFor(alice, start).drop(2))
+
+		val cleanUp = game.events.size
+		runBlocking { turn.cleanUp() }
+		assertEquals(emptyList(), logFor(alice, cleanUp))
 	}
 
 	@Test
@@ -43,6 +95,26 @@ class EventFormatterTest : CardTest(players = 3) {
 		val start = game.events.size
 		PlayerScope(game, bob).discard(game.put(bob.hand, Copper).single())
 		assertEquals(listOf("  Bob discards Copper"), logFor(alice, start))
+	}
+
+	@Test
+	fun `a choice from a card's options is in everyone's log`() {
+		game.put(alice.deck, Copper)
+		alice.script.options("+\$1", "+1 Card")
+		val start = game.events.size
+		play(Pawn)
+		// In the order the card lists them, which is the order they happen in.
+		assertEquals(listOf("  You choose: +1 Card and +\$1"), logFor(alice, start).filter { "choose" in it })
+		assertEquals(listOf("  Alice chooses: +1 Card and +\$1"), logFor(bob, start).filter { "choose" in it })
+	}
+
+	@Test
+	fun `a plain yes or no isn't logged as a choice`() {
+		game.put(alice.deck, Copper)
+		alice.script.option("No")
+		val start = game.events.size
+		play(Chancellor)
+		assertEquals(emptyList(), logFor(bob, start).filter { "choose" in it })
 	}
 
 	@Test

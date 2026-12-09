@@ -55,6 +55,9 @@ class GameServer(
 	/** The game, once it has started. */
 	private var game: Game? = null
 
+	/** Who the game last waited for, so a player who comes back can be told. */
+	private var waitingOn: Remote? = null
+
 	private var over = false
 
 	/**
@@ -181,6 +184,7 @@ class GameServer(
 			// What the decider sent that hasn't been passed on yet is dropped: the replay covers it.
 			while (remote.outgoing.tryReceive().isSuccess) continue
 			remote.decider.replay(game)
+			waitingOn?.takeIf { it !== remote }?.let { other -> remote.outgoing.send(ServerMessage.Waiting(other.seat)) }
 		}
 	}
 
@@ -211,12 +215,19 @@ class GameServer(
 		return order.mapIndexed { seat, who ->
 			if (who < remotes.size) {
 				val remote = remotes[who]
-				remote.decider = RemoteDecider(seat, remote.outgoing, remote.incoming)
+				remote.seat = seat
+				remote.decider = RemoteDecider(seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) })
 				Seat(remote.name, remote.decider)
 			} else {
 				bots[who - remotes.size]
 			}
 		}
+	}
+
+	/** [remote] is about to be asked something: everyone else is brought up to date, and told the game is waiting for them. */
+	private suspend fun waitingFor(remote: Remote, game: Game) {
+		waitingOn = remote
+		for (other in remotes) if (other !== remote) other.decider.waitingFor(game, remote.seat)
 	}
 
 	/**
@@ -235,6 +246,9 @@ class GameServer(
  */
 private class Remote(val name: String, val token: String) {
 	var connection: Connection? = null
+
+	/** Their seat, once the game has started. */
+	var seat = -1
 	val outgoing = Channel<ServerMessage>(Channel.UNLIMITED)
 	val incoming = Channel<ClientMessage>(Channel.UNLIMITED)
 

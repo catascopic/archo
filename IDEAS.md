@@ -260,15 +260,34 @@ Changes the log shows: several cards discarded at once (Militia) are "Bob discar
 Library's set-aside cards are named for everyone (they're face up), and the bots' demo no
 longer names passed cards (it's someone watching). Tests: `SightTest`, `EventFormatterTest`.
 
-**Still to do.** *Batches*: a draw of 5 is five moves, and the log leaves draws out. Grouping
-adjacent moves with the same player, reason and zones into one line would give "You draw
-Silver, Gold" and "Bob draws 2 cards", and "Bob discards 2 cards" rather than "a card x2". A
-shuffle in the middle splits the run, which is right. The "revealed" and "looking at" zones
+**Done: choices.** A choice among a card's options goes into the log as an event of its own,
+`GameEvent.OptionsChosen` ("Bob chooses: +1 Card and +$1"), recorded by `PlayerScope.choose`
+and `chooseSeveral`: the decision, before the draws and bonuses that are its effects. A
+`choose` can leave it out (`inLog = false`): whether to respond to something, since choosing
+none could give away a Reaction in hand; a plain yes or no, whose effect, if any, is logged in
+plainer words (Chancellor); and Jester's "who gains a copy", which the gain shows. Choices of
+cards need no event: what's done with the cards is already a move in the log.
+
+**Done: draws and bonuses.** A draw is one move per card, then a `GameEvent.Drew` with how
+many (public), recorded by `Game.draw`. `EventFormatter` keeps the drawn cards as `Sight` gave
+them, a name or nothing, and words them at the `Drew`: "You draw Silver, Gold", "Bob draws 2
+cards". A shuffle in the middle comes first, as its own line. +Actions, +Buys and +$ are a
+`GameEvent.BonusGiven` each, after this turn's changes (`Turn.giveBonus`); +Cards isn't, since
+the draw says it, and neither is a Treasure's own $ (`produceCoins`), since playing Copper says
+it. A `GameEvent.PhaseStarted` marks each phase, so the log can leave out what every turn does:
+Clean-up's discards and its draw of the next hand (the hands drawn before the first turn too).
+That also let the log show the turn player's own discards (Cellar), which it used to leave out
+along with Clean-up's. `joinBonuses` joins a player's bonuses in a row into one line, "Bob gets
++2 Actions, +1 Buy, +$2", by the lines' text, as `collapseRepeats` does with repeats; the Python
+client does the same to the lines it's sent.
+
+**Still to do.** *Batches* of other moves: "Bob discards 2 cards" rather than "a card x2", and
+"You discard Copper, Estate" (a `Drew`-like event after a `discardAll` would do). The "revealed" and "looking at" zones
 are still told apart by name where a prompt words them (`sourceOf`), which is wording, not
 visibility. Bots read the game state directly; if they should ever play fair, `Visibility` is
 what to limit them by.
 
-## Remote play: the protocol (in progress)
+## Remote play: the protocol
 
 The goal: play from another machine, first with a Python console client much like ours, later
 perhaps a web page. The server runs the game; a client shows one player's side of it and
@@ -308,8 +327,13 @@ From the server (`ServerMessage`):
 - `error`: something that couldn't be used at all: a line that isn't a message, or a refused
   `hello` (wrong protocol version, no name, a name taken, an unknown token, a game already
   started), after which the connection is closed.
-- `welcome`: protocol version, your seat, the players, and the game's cards (as above). Sent as
-  the game starts, and again on a resume.
+- `welcome`: protocol version, your seat, the players, the game's cards (as above), and its
+  setup: the kingdom, the cards chosen for extra piles (Bane) and whether it's with Colonies.
+  Sent as the game starts, and again on a resume.
+- `waiting`: the game is waiting for another player, by seat, to decide something. Sent to every
+  other remote player each time one is asked something, after the events up to then, so while
+  one player thinks, everyone else sees what has happened and who they're waiting for. Not for
+  bots, which answer at once. A player who comes back is told too.
 - `events`: what just happened, as this player saw it: each event's data (`EventData`), with
   hidden cards left out (see "What the engine needs first"), and its line of text.
 - `question`: a numbered question: for whom (a seat: someone else's during a turn you control),
@@ -358,11 +382,12 @@ An example, a Chapel:
 ### The view
 
 What the console's `status` and `supply` show, for one viewer (and with no viewer, for someone
-watching): whose turn it is, its phase, Actions, Buys, $ and Potions; your hand; each player's
-play area, deck and discard pile sizes, the discard pile's top card, hand size, mats (face-down
-ones as a count, except your own), face-up set-aside cards, VP tokens, Coffers and score; the
-Supply and the piles outside it, with costs as they are now, sizes and tokens; the trash; and
-what's in effect (`inEffect`). It's built by the server each time, as `playerView(game, sight)`
+watching): whose turn it is, its phase, Actions, Buys, $ and Potions, and whether +Actions are
+ignored (Snowy Village); your hand, and every card you have; each player's play area, deck and
+discard pile sizes, the discard pile's top card, hand size, mats and set-aside cards (face-down
+ones as a count, except your own), VP tokens, Coffers and score; the Supply and the piles
+outside it (with what's in those), with costs as they are now, sizes and tokens; the trash; and
+what's in effect (`inEffect`). A zone someone is only looking at isn't in it. It's built by the server each time, as `playerView(game, sight)`
 (in `remote/Encoding.kt`), so it can't hold more than that player may know: another player's
 hand is only a size, and deck and discard pile sizes go only to their owner.
 
@@ -424,7 +449,37 @@ It also covers resuming, the lobby, and each refusal.
    Done: `remote/`.
 3. The server: a `dominion serve` command that seats remote players and bots in one game, set
    up from the command line as now. Done: `GameServer`, over plain TCP for now.
-4. The Python client.
+4. The Python client. Done: `client/dominion_client.py`, which plays like the console game.
+
+### The Python client
+
+One file, standard library only, so it's copied to another machine and run:
+`python dominion_client.py host --name Max` (or `--token` to come back). It does what
+`ConsoleDecider` does, from the messages alone: the same prompts, hints, input rules and
+messages ("sil" for Silver, "copper copper", Enter, `all`, `done`, `coffers 2`), the same status
+lines, and the `help`, `cards`, `supply` and `status` commands, plus `trash`. It answers questions
+with no real choice itself, as the console does, and checks what's typed before sending it, so
+the server's `rejected` should only come from a client that's out of step with the server.
+
+It lists cards by type and cost as the console does, from the types and costs in the `welcome`
+(costs as they were then: Bridge's changes don't reorder a hand). After a dropped connection it
+tries to get back in for a minute with its token, and skips the events in the replay it has
+already shown. `quit` just leaves: the game waits, and the token brings the player back.
+
+Its tests (`client/test_dominion_client.py`, `python -m unittest` in that folder) check the input
+rules, and whole sessions against a fake server on a real socket: a game, a rejected reply,
+Coffers, a dropped connection, a refused hello, and quitting.
+
+It waits for the server in half-second slices, not one blocking read: on Windows, Ctrl+C can't
+interrupt a read from a socket, so it did nothing until the next message came. Since a file from
+`socket.makefile` can't be read again after a timeout, `Connection` splits the lines itself.
+
+It prints the kingdom at the start, as the console does, and "Waiting for Bob..." when the
+game waits for someone else: once while the same player keeps deciding, and again on a new
+turn or after a question of its own.
+
+What the Kotlin console has and this doesn't, yet: saving its own log file (the server saves
+one, as someone watching sees the game).
 
 Later, perhaps: a WebSocket endpoint for a web page, several games on one server, spectators,
 time limits, and replays. The game is
