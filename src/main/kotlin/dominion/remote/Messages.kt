@@ -74,7 +74,8 @@ sealed interface ServerMessage {
 	 * Sent as the game starts, and again on a resume: who the player is (their seat), who's playing,
 	 * and every card in the game. Also how the game was set up: the [kingdom], the cards chosen for
 	 * extra piles, by what each is for ("Bane" to "Pawn"), and whether it's with Platinum and Colony,
-	 * and with Shelters.
+	 * and with Shelters. The kingdom's [piles] that aren't a card of the same name (Knights) are
+	 * described as cards are, for showing the kingdom: they aren't cards, so they aren't in [cards].
 	 */
 	@Serializable
 	@SerialName("welcome")
@@ -87,6 +88,7 @@ sealed interface ServerMessage {
 		val extraPiles: Map<String, String> = emptyMap(),
 		val colonies: Boolean = false,
 		val shelters: Boolean = false,
+		val piles: List<CardInfo> = emptyList(),
 	) : ServerMessage
 
 	/**

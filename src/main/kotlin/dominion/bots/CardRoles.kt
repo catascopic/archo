@@ -1,7 +1,5 @@
 package dominion.bots
 
-import dominion.game.Action
-import dominion.game.CardDef
 import dominion.cards.Alchemist
 import dominion.cards.Apothecary
 import dominion.cards.Apprentice
@@ -13,6 +11,7 @@ import dominion.cards.Cartographer
 import dominion.cards.Cellar
 import dominion.cards.City
 import dominion.cards.Crossroads
+import dominion.cards.DameMolly
 import dominion.cards.Familiar
 import dominion.cards.Festival
 import dominion.cards.FishingVillage
@@ -52,13 +51,14 @@ import dominion.cards.Rebuild
 import dominion.cards.RuinedVillage
 import dominion.cards.Sage
 import dominion.cards.Sailor
+import dominion.cards.Scheme
 import dominion.cards.Scout
 import dominion.cards.ScryingPool
-import dominion.cards.Scheme
 import dominion.cards.SeaChart
 import dominion.cards.SecretPassage
 import dominion.cards.Sentry
 import dominion.cards.ShantyTown
+import dominion.cards.SirBailey
 import dominion.cards.SnowyVillage
 import dominion.cards.Spy
 import dominion.cards.ThroneRoom
@@ -75,6 +75,8 @@ import dominion.cards.Warehouse
 import dominion.cards.Wheelwright
 import dominion.cards.WishingWell
 import dominion.cards.WorkersVillage
+import dominion.game.Action
+import dominion.game.CardDef
 
 /** Actions the bots play first because they give +Actions (or, for Throne Room and King's Court, are usually worth it). */
 internal val NON_TERMINALS: Set<CardDef> = setOf(
@@ -86,7 +88,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Apothecary, ScryingPool, University, Alchemist, Familiar, Apprentice,
 	Crossroads, Oasis, Scheme, Cartographer, Highway, Inn, Wheelwright, Trail,
 	Forager, Ironmonger, JunkDealer, Mystic, Rebuild, Sage, Vagrant, WanderingMinstrel, Fortress, MarketSquare, Rats,
-	Procession, BanditCamp, Urchin, Madman, Necropolis, RuinedVillage,
+	Procession, BanditCamp, Urchin, Madman, Necropolis, RuinedVillage, DameMolly, SirBailey,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
@@ -96,6 +98,7 @@ internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt, Processi
 internal val VILLAGES: Set<CardDef> = setOf(
 	Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
 	WorkersVillage, City, University, Crossroads, Inn, WanderingMinstrel, Fortress, BanditCamp, Madman, Necropolis,
+	DameMolly,
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */

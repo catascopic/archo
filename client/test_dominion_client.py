@@ -440,6 +440,15 @@ class Sessions(unittest.TestCase):
 		self.assertIn(f"  {'Silver'.ljust(NAME_WIDTH)} $3  40 left\n", text)
 		self.assertIn(f"  {'Ruins'.ljust(NAME_WIDTH)} $0  10 left  (Survivors on top)\n", text)
 
+	def test_the_kingdom_shows_a_pile_that_isnt_a_card_with_its_cost(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		knights = {"name": "Knights", "cost": "$5", "types": ["Action", "Attack", "Knight"], "summary": "Ten different Knights."}
+		client.screen.book = CardBook(CARDS, [knights])
+		client.show_setup({"kingdom": ["Smithy", "Knights"]})
+		self.assertIn("Kingdom: Smithy $4, Knights $5\n", "".join(shown))
+		self.assertNotIn("Knights", [card["name"] for card in client.screen.book.cards], "it isn't a card")
+
 	def test_details_line_up_whatever_the_symbols_and_colors(self):
 		shown = []
 		client = Client(Screen(symbols="emoji", colors=True, write=shown.append), lambda: None)

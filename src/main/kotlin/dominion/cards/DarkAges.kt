@@ -6,11 +6,11 @@ import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Card
 import dominion.game.CardDef
-import dominion.game.KingdomCard
-import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.GainLimit
 import dominion.game.GameRule
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.game.Labeled
 import dominion.game.NameFor
 import dominion.game.Occurrence
@@ -20,6 +20,7 @@ import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
 import dominion.game.ScoringScope
+import dominion.game.SplitPile
 import dominion.game.Tracked
 import dominion.game.Treasure
 import dominion.game.TreasureCard
@@ -608,10 +609,134 @@ object WanderingMinstrel : KingdomCard("Wandering Minstrel", 4), Action {
 	}
 }
 
+// ---- Knights ----
+// Ten different Knights in one shuffled Kingdom pile, chosen by its own name ([Knights]). Before
+// [DARK_AGES], which names that pile: a file's top-level values are set in the order they're
+// written, so one used before its line would still be null.
+
+/**
+ * A Knight: its own ability ([ownAbility]), then the attack all ten share. Each other player
+ * reveals their top 2 cards, trashes one of them costing from $3 to $6 (their choice), and discards
+ * the rest; then if a Knight was trashed by this, this Knight is trashed too (if it's still in play:
+ * only the first of Throne Room's two plays can, and Band of Misfits can't trash the Supply's).
+ *
+ * Knights are Kingdom cards in the rules' sense, but they aren't [KingdomCard]s: they're in the
+ * Knights pile, not piles of their own.
+ *
+ * `abstract class` is a class that can't be made as it is, only extended: each Knight is an
+ * `object` that extends it, and must give what it leaves `abstract`. `protected` members can
+ * be used only by it and the classes extending it.
+ */
+abstract class Knight(name: String, cost: Int = 5) : CardDef(name, cost, CardType.ATTACK, CardType.KNIGHT), Action {
+	/** What this Knight does before the attack. */
+	protected abstract suspend fun Play.ownAbility()
+
+	// `final`: an override is open to further overriding unless it says so, and a Knight should
+	// say only its own ability.
+	final override suspend fun Play.effect() {
+		ownAbility()
+		val trashed = attack {
+			val revealed = revealFromDeck(2)
+			val trashed = trash(AnyCard costing between(3, 6), from = revealed)
+			discardAll(revealed)
+			trashed
+		}
+		// Whether a trashed card is a Knight is asked as it is now, in the trash.
+		if (trashed.any { it != null && it.isType(CardType.KNIGHT) }) trashSelf()
+	}
+}
+
+/** You may trash up to 2 cards from your hand (a Knight among them doesn't trash this). */
+object DameAnna : Knight("Dame Anna") {
+	override suspend fun Play.ownAbility() {
+		trashFromHand(0, 2)
+	}
+}
+
+/** Worth 2 VP. */
+object DameJosephine : Knight("Dame Josephine"), Victory {
+	override val victoryPointValue = 2
+
+	override suspend fun Play.ownAbility() {}
+}
+
+/** +2 Actions. */
+object DameMolly : Knight("Dame Molly") {
+	override suspend fun Play.ownAbility() {
+		plusActions(2)
+	}
+}
+
+/** You may gain a card costing up to $3. */
+object DameNatalie : Knight("Dame Natalie") {
+	override suspend fun Play.ownAbility() {
+		gainCard(AnyCard costing upTo(3), optional = true)
+	}
+}
+
+/** +$2. */
+object DameSylvia : Knight("Dame Sylvia") {
+	override suspend fun Play.ownAbility() {
+		plusCoins(2)
+	}
+}
+
+/** +1 Card, +1 Action. */
+object SirBailey : Knight("Sir Bailey") {
+	override suspend fun Play.ownAbility() {
+		plusCards(1)
+		plusActions(1)
+	}
+}
+
+/** +2 Cards. */
+object SirDestry : Knight("Sir Destry") {
+	override suspend fun Play.ownAbility() {
+		plusCards(2)
+	}
+}
+
+/** Costs $4, not $5. +2 Buys. */
+object SirMartin : Knight("Sir Martin", 4) {
+	override suspend fun Play.ownAbility() {
+		plusBuys(2)
+	}
+}
+
+/**
+ * Each other player discards down to 3 cards in hand, all of them before any reveals for the
+ * attack. One Attack: a Moat revealed for it counts for both.
+ */
+object SirMichael : Knight("Sir Michael") {
+	override suspend fun Play.ownAbility() {
+		attack { discardDownTo(3) }
+	}
+}
+
+/** When you trash this, gain a Gold: whoever trashes it, the victim of another Knight included. */
+object SirVander : Knight("Sir Vander"), WhenTrashThis {
+	override suspend fun Play.ownAbility() {}
+
+	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
+		gain(Gold)
+	}
+}
+
+/** The ten Knights, one of each in the Knights pile. */
+val KNIGHTS: List<CardDef> =
+	listOf(DameAnna, DameJosephine, DameMolly, DameNatalie, DameSylvia, SirBailey, SirDestry, SirMartin, SirMichael, SirVander)
+
+/**
+ * The Knights pile: the ten Knights, shuffled, of which only the top one is seen. As its
+ * Randomizer says, it's a $5 Action–Attack–Knight pile, though Sir Martin costs $4 and Dame
+ * Josephine is a Victory card too.
+ */
+val Knights = SplitPile("Knights", 5, setOf(CardType.ACTION, CardType.ATTACK, CardType.KNIGHT), KNIGHTS, shuffled = true)
+
 val DARK_AGES: List<KingdomPile> = listOf(
 	Altar, Armory, BandOfMisfits, BanditCamp, Beggar, Catacombs, Count, Counterfeit, Cultist,
 	DeathCart, Feodum, Forager, Fortress, Graverobber, Hermit, HuntingGrounds, Ironmonger, JunkDealer,
-	Marauder, MarketSquare, Mystic, Pillage, PoorHouse, Procession, Rats, Rebuild, Rogue, Sage,
+	Knights, Marauder, MarketSquare, Mystic, Pillage, PoorHouse, Procession, Rats, Rebuild, Rogue, Sage,
 	Scavenger, Squire, Storeroom, Urchin, Vagrant, WanderingMinstrel,
 )
 

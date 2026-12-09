@@ -308,11 +308,14 @@ def cost_text(coins: int, potions: int = 0) -> str:
 
 
 class CardBook:
-	"""The game's cards, from the welcome: each one's cost, types and what it does."""
+	"""
+	The game's cards, from the welcome: each one's cost, types and what it does. Also the kingdom's
+	piles that aren't cards (Knights), by name, for showing the kingdom, though they aren't listed with the cards.
+	"""
 
-	def __init__(self, cards: list[dict]):
+	def __init__(self, cards: list[dict], piles: list[dict] | None = None):
 		self.cards = cards
-		self.by_name = {card["name"]: card for card in cards}
+		self.by_name = {card["name"]: card for card in (piles or []) + cards}
 
 	def types(self, name: str) -> list[str]:
 		return self.by_name.get(name, {}).get("types", [])
@@ -509,7 +512,7 @@ class Client:
 		return None
 
 	def welcome(self, message: dict) -> None:
-		self.screen.book = CardBook(message["cards"])
+		self.screen.book = CardBook(message["cards"], message.get("piles", []))
 		self.players = message["players"]
 		self.events_received = 0  # the events come again from the start
 		if not self.welcomed:

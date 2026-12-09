@@ -14,10 +14,15 @@ import kotlin.random.Random
  * way ("throne" for Throne Room). Commas are optional because PowerShell turns `witch,moat` into
  * two separate arguments, so a name with a space in it has to be recognized from its words.
  *
+ * A card from a pile of several (Sir Martin, in the Knights) isn't a pile of its own, so naming
+ * one says to name its pile instead.
+ *
  * @throws IllegalArgumentException for a name that matches no pile, or more than one.
  */
 fun parseCardNames(text: String, cards: List<KingdomPile>): List<KingdomPile> {
 	val squashed = cards.associateBy { squash(it.name) }
+	// The cards in piles not named after them (Sir Martin, in the Knights), which are chosen by the pile.
+	val inOtherPiles = cards.flatMap { pile -> pile.kinds.filter { it.name != pile.name }.map { squash(it.name) to (it to pile) } }.toMap()
 	val words = text.split(',', ' ', '\t').filter { it.isNotBlank() }
 	val found = mutableListOf<KingdomPile>()
 	var i = 0
@@ -30,6 +35,12 @@ fun parseCardNames(text: String, cards: List<KingdomPile>): List<KingdomPile> {
 			found += exact.first
 			i = exact.second
 			continue
+		}
+		// ...or a card that can't be chosen on its own...
+		val ofPile = (words.size downTo i + 1).firstNotNullOfOrNull { end -> inOtherPiles[squash(words.subList(i, end).joinToString(""))] }
+		if (ofPile != null) {
+			val (card, pile) = ofPile
+			throw IllegalArgumentException("$card can't be chosen on its own: it's in the ${pile.name} pile, so choose \"${pile.name}\".")
 		}
 		// ...otherwise the one card whose name starts with this word.
 		val word = words[i]

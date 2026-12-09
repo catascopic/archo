@@ -73,7 +73,7 @@ class SplitPileTest {
 	@Test
 	fun `a split pile is chosen for a kingdom by its own name, not its cards'`() {
 		assertEquals(listOf(Testers), parseCardNames("testers", listOf(Testers, Village)))
-		assertContains(assertFailsWith<IllegalArgumentException> { parseCardNames("test action", listOf(Testers, Village)) }.message!!, "No card")
+		assertContains(assertFailsWith<IllegalArgumentException> { parseCardNames("test action", listOf(Testers, Village)) }.message!!, "in the Testers pile")
 	}
 
 	@Test

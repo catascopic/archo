@@ -1,8 +1,16 @@
 package dominion.cli
 
 import dominion.game.CardDef
+import dominion.game.KingdomCard
+import dominion.game.KingdomPile
 import dominion.cards.*
 import dominion.cards.Collection // named outright: otherwise Kotlin's own Collection interface wins over the * import
+
+/**
+ * What every Knight does after its own ability. A `const val` is worked out when the code is
+ * compiled, so [SUMMARIES] can use it whatever order the file's values are set up in.
+ */
+private const val KNIGHT = "Others reveal 2 cards, trash one costing \$3 to \$6, and discard the rest; if a Knight was trashed, trash this."
 
 /**
  * Short reminders of what each card does, for the console's `cards` command. They're summaries
@@ -265,6 +273,11 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Count to "Discard 2 cards, put a card from your hand onto your deck, or gain a Copper; then +\$3, trash your hand, or gain a Duchy.",
 	Counterfeit to "\$1, +1 Buy. You can play a non-Duration Treasure from your hand twice, then trash it.",
 	Cultist to "+2 Cards. Others gain a Ruins. You can play a Cultist from your hand. When you trash this, +3 Cards.",
+	DameAnna to "You can trash up to 2 cards from your hand. $KNIGHT",
+	DameJosephine to "2 VP. $KNIGHT",
+	DameMolly to "+2 Actions. $KNIGHT",
+	DameNatalie to "You can gain a card costing up to \$3. $KNIGHT",
+	DameSylvia to "+\$2. $KNIGHT",
 	DeathCart to "You can trash this or an Action card from your hand, for +\$5. When you gain this, gain 2 Ruins.",
 	Feodum to "1 VP per 3 Silvers you have. When you trash this, gain 3 Silvers.",
 	Forager to "+1 Action, +1 Buy. Trash a card from your hand, then +\$1 per differently named Treasure in the trash.",
@@ -293,6 +306,11 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	RuinedVillage to "+1 Action.",
 	Sage to "+1 Action. Dig for a card costing \$3 or more and put it into your hand; discard the rest.",
 	Scavenger to "+\$2. You can put your deck into your discard pile. Put a card from your discard pile onto your deck.",
+	SirBailey to "+1 Card, +1 Action. $KNIGHT",
+	SirDestry to "+2 Cards. $KNIGHT",
+	SirMartin to "+2 Buys. $KNIGHT",
+	SirMichael to "Others discard down to 3. $KNIGHT",
+	SirVander to "$KNIGHT When you trash this, gain a Gold.",
 	Spoils to "\$3. When you play this, return it to its pile.",
 	Squire to "+\$1. Choose +2 Actions, +2 Buys or gain a Silver. When you trash this, gain an Attack card.",
 	Storeroom to "+1 Buy. Discard any number of cards to draw as many, then discard any number for +\$1 each.",
@@ -306,3 +324,13 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 )
 
 fun summaryOf(card: CardDef): String = SUMMARIES[card] ?: "(no summary yet)"
+
+/**
+ * What a Kingdom pile is, for showing the kingdom: a card's summary, or for a pile of different
+ * cards (Knights), what's in it.
+ */
+fun pileSummaryOf(pile: KingdomPile): String = when (pile) {
+	is KingdomCard -> summaryOf(pile)
+	Knights -> "Ten different Knights, shuffled: only the top one can be seen or gained. Each does something of its own, then: $KNIGHT"
+	else -> "(no summary yet)"
+}

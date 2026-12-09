@@ -141,7 +141,9 @@ object BalancedBuyRules : BuyRules {
 	private const val STRONG_ACTION_COST = 6
 
 	override fun priority(game: Game, player: Player, card: CardDef): Int {
-		val copiesOwned = game.cardsOf(player).count { it.def == card }
+		// Cards from the same pile count as copies: a deck with Sir Martin has a Knight already.
+		val pile = game.supply.homePileOf(card)
+		val copiesOwned = game.cardsOf(player).count { it.def == card || (pile != null && game.supply.homePileOf(it.def) == pile) }
 		return when (card) {
 			in avoids -> 0
 			Colony -> 110

@@ -1147,7 +1147,7 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
    With that, Hinterlands is done. The older versions of Farmland, Haggler, Highway and Trader
    were planned as a fifth round, and dropped: see "Card versions".
 
-## Dark Ages (planned)
+## Dark Ages
 
 The set has had no new edition, only errata, so it goes in one file, cards/DarkAges.kt, as the
 cards read now (see "Card versions"): Hermit and Hovel as changed in 2022, Death Cart and Pillage
@@ -1262,6 +1262,20 @@ Round 5 is done:
 - Bots: Ruins are junk (trashed first, Death Cart's choice too); Ruined Village counts as a
   cantrip. Survivors puts the cards back only if both are worth drawing. A bot test that
   replays an old random kingdom now chooses extra piles, since new cards change that kingdom.
+
+Round 6 is done, and with it Dark Ages:
+- The Knights extend an abstract `Knight` class, which plays each one's own ability and then the
+  attack they share; Sir Vander adds `WhenTrashThis`, Dame Josephine `Victory`. The pile is
+  `val Knights`, a shuffled `SplitPile`, declared before `DARK_AGES` since that list names it.
+- `--cards` takes "knights"; a single Knight's name is an error that says to choose the pile.
+- The remote `welcome` has `piles`: the kingdom's piles that aren't cards (Knights), described
+  as cards are, so the Python client's kingdom line shows "Knights $5". They're in its card book
+  by name but not in its card list.
+- The card summaries share the attack's words (a `const val`, so it's there whatever order the
+  file's values are set up in), and `pileSummaryOf` says what's in a split pile.
+- Bots: the balanced buy rules count cards from the same pile as copies, so two Knights of any
+  kind are as many as they buy. Dame Molly is a village, Sir Bailey a cantrip. A victim made to
+  trash one of two good cards trashes the cheaper.
 
 Kingdom piles, done before Round 6: a kingdom is a list of `KingdomPile`s (`game/KingdomPile.kt`),
 not `CardDef`s, since the Knights pile is ten different cards known by a Randomizer card.

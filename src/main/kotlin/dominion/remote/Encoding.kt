@@ -3,6 +3,7 @@ package dominion.remote
 import dominion.cards.Colony
 import dominion.cards.Province
 import dominion.cli.inEffect
+import dominion.cli.pileSummaryOf
 import dominion.cli.resultLines
 import dominion.cli.summaryOf
 import dominion.game.Bonus
@@ -14,6 +15,7 @@ import dominion.game.FaceDownZone
 import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.KingdomCard
 import dominion.game.NonSupplyPile
 import dominion.game.Phase
 import dominion.game.Placement
@@ -61,6 +63,9 @@ internal fun welcome(game: Game, you: PlayerId) = ServerMessage.Welcome(
 	colonies = game.usesColonies,
 	shelters = game.usesShelters,
 	cards = game.cardsInGame.map { CardInfo(it.name, costNow(game, it), game.typesOf(it).map { type -> "$type" }, summaryOf(it)) },
+	piles = game.kingdom.filter { it !is KingdomCard }.map { pile ->
+		CardInfo(pile.name, costText(pile.printedCost, if (pile.potion) 1 else 0), pile.types.map { "$it" }, pileSummaryOf(pile))
+	},
 )
 
 /** The last message to the player in seat [you]: the result, as they'd read it in the console. */

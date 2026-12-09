@@ -762,6 +762,20 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   where it was played, or an Action from your hand. Throne Room on it can trash it once; Band of
   Misfits can't trash the Supply's copy. Gaining it gains the top 2 Ruins, one at a time. *Death
   Cart (2019).*
+- **The Knights are one shuffled pile** of the ten, chosen for a kingdom as "Knights", a $5
+  Action–Attack–Knight pile by its Randomizer; one Knight's name can't be chosen on its own.
+  Only the top Knight is seen, bought or gained (Squire's Attack can be it), and Sir Martin on
+  top costs $4. *Knight; Rules § IV, "Split piles".* (`KnightsTest`)
+- **A Knight's attack**: each other player in turn reveals their top 2 cards, trashes one costing
+  $3 to $6 of their choice (with one in range, that one), and discards the rest. If any card
+  trashed by this is a Knight, the Knight played is trashed too, once, if it's still in play:
+  Throne Room's second play still attacks but can't trash it again, and a Knight played by Band
+  of Misfits stays on its pile. A Knight Dame Anna trashes from your own hand doesn't count.
+  *Knight; Dame Anna.*
+- **Sir Michael**: every other player discards down to 3 before anyone reveals; it's one Attack,
+  so a Moat revealed for it covers both. *Sir Michael.*
+- **Sir Vander** gains a Gold for whoever trashes it: the victim, when another Knight's attack
+  trashes it, or its player, when its own attack does. *Sir Vander; When you trash this.*
 - **Shelters replace the 3 starting Estates**, and the Estate pile in the Supply is the usual size.
   Whether a game has them is decided at random by the kingdom's share of Dark Ages cards, with a
   kingdom card picked of its own (not the one picked for Colonies). *Rules § "Special setup".*
