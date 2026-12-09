@@ -1045,11 +1045,9 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
      who discarded (trashed) this card, and not offered in anyone's Clean-up
      (`PlayerScope.isCleanUp`). Tunnel moved onto `WhenDiscardThis`.
    - All three have `optional`: a "you may" ability is a response the player may decline, so it
-     reads like any other ("You discarded Trail. Use an ability?"). It's false by default for
-     gains, where most must happen, and true for trashes and discards, where all of ours are
-     "you may". A when-gain "may" that's a choice inside (Farmhands, Inn, Souk: choose nothing)
-     stays mandatory, or it would ask twice. A card with several (Trail) has one `movesThis` and
-     one `optional` for all of them, which is fine while no card needs them to differ.
+     reads like any other ("You discarded Weaver. Use an ability?"). A when-gain "may" that's a
+     choice inside (Farmhands, Inn, Souk: choose nothing) stays mandatory, or it would ask twice.
+     (Trail started on all three conveniences; Round 3 moved it to a plain `Trigger`.)
    Bots: Trail is a cantrip; they always play Guard Dog against an Attack, and Weaver and Trail
    whenever they can (a card responding to its own occurrence).
 3. **Exchanging (done):** Trader (2020) and Nomads, and Hinterlands joins random kingdoms
@@ -1063,11 +1061,15 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
      `PlayerScope`, since abilities outside a play give them too (Nomads). They go to whoever's
      turn it is, through `Turn.giveBonus`, which now takes any `PlayerScope`; on another player's
      turn only +Cards does anything, as before.
-   - `exceptInCleanUp` on all three when-this conveniences, as `optional` is: true by default for
-     trashes and discards, false for gains. Trail sets it for its gain too (and lost its own
-     check); Nomads clears it for its trash. A class taking two of these interfaces overrides
-     all three properties, even where the defaults agree (`movesThis`): Kotlin only sees that
-     there are two.
+   - Clean-up: `WhenDiscardThis` is never offered in anyone's Clean-up, a rule for every "when you
+     discard this" card ("from play" abilities, which work in Clean-up, are another kind).
+     `WhenGainThis` and `WhenTrashThis` always are, as for Nomads: Trail is the only card whose
+     gain and trash abilities leave out Clean-up, so it implements `Trigger` itself, answering
+     its three occurrences the same way, rather than the conveniences carrying a flag for it.
+     `WhenTrashThis` isn't `optional` by default, as most when-trash abilities must happen.
+   - A class taking two of these interfaces overrides `movesThis` and `optional`, even where the
+     defaults agree (Nomads): Kotlin only sees that each is declared twice. A parent interface
+     declaring `movesThis` once would spare that, if more cards need it.
    Bots: they exchange only junk with Trader, and play Trader only with junk to trash.
 4. **The 1st edition:** Cache, Embassy, Ill-Gotten Gains, Mandarin, Silk Road, Oracle, Duchess
    (a rule for the whole game), Nomad Camp (gained onto the deck), Noble Brigand (the first

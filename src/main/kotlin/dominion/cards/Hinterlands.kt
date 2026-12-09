@@ -10,6 +10,7 @@ import dominion.game.GainLimit
 import dominion.game.Labeled
 import dominion.game.Occurrence
 import dominion.game.Play
+import dominion.game.Player
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
@@ -189,11 +190,10 @@ object JackOfAllTrades : CardDef("Jack of All Trades", 4), Action {
  * where it does nothing (your pools are empty then). Gained in your Buy phase, the $ can be spent.
  */
 object Nomads : CardDef("Nomads", 4), Action, WhenGainThis, WhenTrashThis {
-	// Neither ability moves it, is a "you may", or is left out in Clean-up. Kotlin asks for all three,
-	// since the two interfaces give each one a default of its own.
+	// Neither ability moves it, or is a "you may". Kotlin asks for both, though the defaults agree,
+	// since each interface declares them separately.
 	override val movesThis = false
 	override val optional = false
-	override val exceptInCleanUp = false
 
 	override suspend fun Play.effect() {
 		plusBuys(1)
@@ -261,30 +261,35 @@ object Trader : CardDef("Trader", 4, CardType.REACTION), Action, Trigger {
  * from wherever it went (from the trash too: it was still trashed), on anyone's turn, using no
  * Action. Once something else has moved it, it can't be played: so a Trail that Watchtower
  * trashes as it's gained is played once at most, though both abilities trigger.
+ *
+ * It's the only card whose gain and trash abilities leave out Clean-up, so rather than the
+ * when-this conveniences it answers the three occurrences itself, all the same way.
  */
-object Trail : CardDef("Trail", 4, CardType.REACTION), Action, WhenGainThis, WhenTrashThis, WhenDiscardThis {
-	// One of each for all three abilities: playing it moves it, each is a "you may", and none
-	// happens in Clean-up.
-	override val movesThis = true
-	override val optional = true
-	override val exceptInCleanUp = true
-
+object Trail : CardDef("Trail", 4, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
 	}
 
-	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-		playNow(card)
-	}
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? =
+		mayPlay(card, occurrence.gained, occurrence.gainer)
 
-	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
-		playNow(card)
-	}
+	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: Card): Response? =
+		mayPlay(card, occurrence.trashed, occurrence.trasher)
 
-	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
-		playNow(card)
-	}
+	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: Card): Response? =
+		mayPlay(card, occurrence.discarded, occurrence.discarder)
+
+	/**
+	 * "When you gain, trash or discard this, other than in Clean-up, you may play it": a response
+	 * the player may decline, which needs the card where it went, since playing it moves it.
+	 */
+	private fun PlayerScope.mayPlay(card: Card, moved: Tracked, by: Player): Response? =
+		if (moved.card == card && by == player && !isCleanUp) {
+			Response(card, needs = listOf(moved)) { playNow(moved) }
+		} else {
+			null
+		}
 }
 
 /**
