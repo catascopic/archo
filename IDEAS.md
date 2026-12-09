@@ -489,6 +489,15 @@ seeded, so the seed and every answer in order should replay a game exactly, whic
 give saving and resuming without writing out any game state, once a test shows replays are
 exact.
 
+## Card versions
+
+**Only the current version of a card.** When errata or a new edition changed a card, we implement
+the card as it reads now, and not its older version (the Hinterlands 2022 Farmland, not the one
+that triggered on buying). Cards a new edition *removed* are a different matter: there is no newer
+version of Cache or Embassy, so they're implemented as printed, in each set's "1st edition only"
+section. The rules reference gives current texts in its Card Reference, and older ones under
+"Previous versions of some cards", which we only read to understand a ruling.
+
 ## Rules corner cases
 
 Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_CASES.md).
@@ -681,8 +690,8 @@ Still needed:
   `CardDef.whileInPlay`, with the words a play uses (`whenGains`, `whenBuys`, and any modifier):
   Royal Seal, Talisman, Goons. Those three are the only ones: the 2022 errata changed every other
   "while this is in play" card (Highway, Quarry, Hoard, Haggler, Lighthouse and the rest) to set
-  its abilities up when played, and these three weren't in the new editions to be changed. Old
-  versions of the others would use it too, if they're ever wanted. What a card gives every player for the whole game is a
+  its abilities up when played, and these three weren't in the new editions to be changed. (Older
+  versions of changed cards aren't wanted: see "Card versions" below.) What a card gives every player for the whole game is a
   `GameRule.GlobalAbilities` whose `setUp` says the same way, with `player` as each player: Footpad's
   draw, Embargo's tokens, Trade Route's tokens. Both are `Ability`s, so they work exactly like
   the registry's, but nothing sets them up or keeps them: `Game.abilitiesInEffect` works them out
@@ -1043,8 +1052,8 @@ by what each part needed from the engine:
 
 ## Hinterlands
 
-The 2022 second edition, in cards/Hinterlands.kt, with the 1st edition's removed cards and the
-older versions of Trader, Farmland, Haggler and Highway in a "1st edition only" section. Border
+The 2022 second edition, in cards/Hinterlands.kt, with the 1st edition's removed cards in a "1st
+edition only" section. Border
 Village and Tunnel came first, as previews (they proved out "when you gain this" from outside the
 hand and "when you discard this"). The rest is done in rounds, by what each needs from the engine:
 
@@ -1129,7 +1138,5 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
      instead of checking which zone it's in.
    Bots: they put Oracle's cards back if all are worth drawing (their own) or none are (another
    player's). None of these has a buy rule of its own, as they're used only when named.
-5. **Older versions of changed cards (not started):** Farmland (when-buy), Haggler and Highway
-   (`whileInPlay`), and Trader (a when-would-gain Reaction, as Possession's gain rule is). They
-   have the same names as the current cards, which no set has had yet: the card list, `--cards`
-   and the remote protocol all find a card by its name, so that needs deciding first.
+   With that, Hinterlands is done. The older versions of Farmland, Haggler, Highway and Trader
+   were planned as a fifth round, and dropped: see "Card versions".
