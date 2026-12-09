@@ -3,7 +3,6 @@ package dominion.cards
 import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
-import dominion.game.AttackScope
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardType
@@ -641,22 +640,19 @@ object NobleBrigand : CardDef("Noble Brigand", 4, CardType.ATTACK), Action, Trig
 	 * this player gains the trashed cards that haven't moved since: a when-trash ability may have.
 	 */
 	private suspend fun PlayerScope.rob() {
-		val trashed = attack { robbed() }.filterNotNull()
-		for (card in trashed) gain(card)
-	}
-
-	/** One victim's part: returns the card trashed, if one was, tracked in the trash. */
-	private suspend fun AttackScope<*>.robbed(): Tracked? {
-		val revealed = revealFromDeck(2)
-		val anyTreasure = revealed.any { it.isTreasure }
-		val target = attacker.chooseCard(
-			"Trash one of $player's revealed Silvers and Golds",
-			revealed, Purpose.TRASH_FOR_OPPONENT, optional = false,
-		) { it.def == Silver || it.def == Gold }
-		val trashed = target?.let { trashAndTrack(it) }
-		discardAll(revealed.toList())
-		if (!anyTreasure) gain(Copper)
-		return trashed
+		val trashed = attack {
+			val revealed = revealFromDeck(2)
+			val anyTreasure = revealed.any { it.isTreasure }
+			val target = attacker.chooseCard(
+				"Trash one of $player's revealed Silvers and Golds",
+				revealed, Purpose.TRASH_FOR_OPPONENT, optional = false,
+			) { it.def == Silver || it.def == Gold }
+			val taken = target?.let { trashAndTrack(it) }
+			discardAll(revealed.toList())
+			if (!anyTreasure) gain(Copper)
+			taken // the block's value: the card this victim trashed, tracked in the trash, if any
+		}
+		for (card in trashed.filterNotNull()) gain(card)
 	}
 }
 
