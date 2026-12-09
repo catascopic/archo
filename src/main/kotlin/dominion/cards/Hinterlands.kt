@@ -73,21 +73,23 @@ object FoolsGold : CardDef("Fool's Gold", 2, CardType.REACTION), Treasure, Trigg
  * Costs are checked as each is gained. Trashing a $0 card gains only the one costing $1.
  */
 object Develop : CardDef("Develop", 3), Action {
+	private val more = GainLimit(+1, exact = true)
+	private val less = GainLimit(-1, exact = true)
+
 	override suspend fun Play.effect() {
-		val usual = Choice.MORE_FIRST
-		// For the player choosing what to trash: what it turns into, the dearer gain.
-		val trashed = trashFromHand(thenGain = usual.first) ?: return
+		val trashed = trashFromHand(thenGain = more) ?: return
 		// The order is asked only when both can be gained: otherwise it can't matter.
-		val bothPossible = canGainFor(trashed, usual.first) && canGainFor(trashed, usual.second)
-		val order = if (bothPossible) choose(Choice.entries) else usual
-		gainCardFor(trashed, order.first, deck)
-		gainCardFor(trashed, order.second, deck)
+		val bothPossible = canGainFor(trashed, more) && canGainFor(trashed, less)
+		val choice = if (bothPossible) choose(Choice.entries) else Choice.MORE_FIRST
+		choice.order.forEach { limit ->
+			gainCardFor(trashed, limit, deck)
+		}
 	}
 
 	/** Which card to gain first: each holds its two gains, in the order they happen. */
-	enum class Choice(override val label: String, val first: GainLimit, val second: GainLimit) : Labeled {
-		MORE_FIRST("The one costing \$1 more first", GainLimit(+1, exact = true), GainLimit(-1, exact = true)),
-		LESS_FIRST("The one costing \$1 less first", GainLimit(-1, exact = true), GainLimit(+1, exact = true)),
+	enum class Choice(override val label: String, val order: List<GainLimit>) : Labeled {
+		MORE_FIRST("The one costing \$1 more first", listOf(more, less)),
+		LESS_FIRST("The one costing \$1 less first", listOf(less, more)),
 	}
 }
 
