@@ -229,48 +229,185 @@ abilities hold card code as lambdas, which can't be copied field by field. They 
 receivers and plain values, so a copy can share them, as long as the cards, players and handles
 they hold are mapped to the copy's. Only worth it for a strong bot.
 
-## The log: what each player sees (planned)
+## The log: what each player sees
 
 The goal: one log, written for each viewer, with exactly what they could see at the table.
-"You draw Silver, Gold", but "Bob draws 2 cards". `EventFormatter` already writes for one viewer,
-but case by case: draws are left out, a few moves have hand-written redaction (Pearl Diver,
-face-down mats, passing, setting aside), two memory variables remember what was just seen
-(`justGained`, `lookedAtFromBottom`), and "revealed" and "looking at" zones are told apart by name.
 
 **What's open information** (Rules § "Open information"). Everyone: the trash, the play area,
 cards set aside face up (mats too), pile sizes, how many cards are set aside face down, hand
 sizes, and only the top card of each discard pile. Only you: your hand, your face-down cards,
 how many cards are in your deck. Nobody: the cards in a deck.
 
-**The rule, from the Java version's `Access`.** Each zone says who sees the cards in it:
-everyone, its owner, or nobody. A viewer sees which card moved if they can see it at either end;
-otherwise the line still says what happened, with "a card" for the name. That covers most cases
-on its own: a gain onto a deck (the Supply is public), Artisan putting a card from the hand on
-the deck (owner only), Treasury from play (public), Haven back to the hand (owner only), and
-Masquerade (the giver and the receiver, nobody else). `describeMove` becomes a phrase for what
-happened plus the card's name or "a card".
+**Done: who sees which card moved.** Each zone has a `Visibility` (game/Zone.kt): everyone, its
+owner, the top card only (a discard pile), or nobody (a deck). Hands, decks and discard piles
+are fixed per kind, face-down zones are the owner's, and a set-aside zone is open to everyone
+unless it's one a player is looking at (`lookAtFromDeck`, `lookAtBottomOfDeck`). This is the
+Java version's `Access` rule: a viewer sees which card moved if they could see it at either end.
+A discard pile needs two more facts on `GameEvent.Moved`: `fromTop` (it was the top card, which
+everyone saw: Watchtower moving a card just gained) and `together` (how many were discarded at
+once: several show only how many, Rules § "Discarding cards").
 
-**Cases the rule doesn't cover on its own:**
-1. *The discard pile* shows only its top card. Discarding one card is public; discarding several
-   at once shows only how many (Rules § "Discarding cards"), so Cellar is "Bob discards 3
-   cards". Chancellor's deck going into it shows nothing. A card taken off the top was visible
-   (Watchtower moving a card just gained): a `fromTop` on `Moved`, like `fromBottom`, would say so
-   and replace `justGained`.
-2. *Batches.* A draw of 5 is five `Moved` events: group adjacent moves with the same player,
-   reason and zones into one line. A shuffle in the middle splits the run, which is right.
-3. *Public position, private card* (Pearl Diver): the line says top or bottom from `fromBottom`
-   and `placement`, and the rule decides the name.
-4. *Possession.* The possessing player sees whatever the possessed one does, the hand drawn in
-   that turn's Clean-up included (Possession's entry). The formatter has to know the controller
-   at the time of each event, not when it prints: follow `TurnStarted.controlledBy` the way it
-   follows `turnPlayer`.
+`Sight` (game/Sight.kt) applies the rule: it turns each event into what one viewer sees, and a
+move they couldn't see becomes a `GameEvent.UnseenMove`, which has no card in it. Both kinds are
+a `GameEvent.CardMove`. It follows `TurnStarted.controlledBy`, so during a turn someone else
+controls (Possession), the controller sees what that turn's player sees. With no viewer, it's
+what someone watching sees: only what's open to everyone. `EventFormatter` words only what
+`Sight` gives it, "a card" for an unseen move, and decides which moves get a line from that
+alone, so a line can't give a card away by being there or not. That replaced its hand-written
+redaction (Pearl Diver, face-down mats, passing, setting aside) and its two memory variables
+(`justGained` became `fromTop`; Pearl Diver's put-back is matched by the zone the card went to).
+Changes the log shows: several cards discarded at once (Militia) are "Bob discards a card x2",
+Library's set-aside cards are named for everyone (they're face up), and the bots' demo no
+longer names passed cards (it's someone watching). Tests: `SightTest`, `EventFormatterTest`.
 
-**What it takes.** In the engine, a visibility on `Zone` (the real need is set-aside zones:
-`revealFromDeck`'s are public, `lookAtFromDeck`'s owner only, in place of comparing names; hands,
-decks and discard piles are fixed per kind) and `fromTop` on `Moved`. The zone subclasses can
-stay for now. The rest is `EventFormatter`, with a test per case above. It's display only: bots
-read the game state directly, and if they should ever play fair, the same "who sees this zone"
-answer is what to limit them by.
+**Still to do.** *Batches*: a draw of 5 is five moves, and the log leaves draws out. Grouping
+adjacent moves with the same player, reason and zones into one line would give "You draw
+Silver, Gold" and "Bob draws 2 cards", and "Bob discards 2 cards" rather than "a card x2". A
+shuffle in the middle splits the run, which is right. The "revealed" and "looking at" zones
+are still told apart by name where a prompt words them (`sourceOf`), which is wording, not
+visibility. Bots read the game state directly; if they should ever play fair, `Visibility` is
+what to limit them by.
+
+## Remote play: the protocol (in progress)
+
+The goal: play from another machine, first with a Python console client much like ours, later
+perhaps a web page. The server runs the game; a client shows one player's side of it and
+answers that player's questions.
+
+**Send what a player sees and what they're asked, never the game.** The game holds what nobody
+may see (deck order, other hands), and part of it isn't data at all: a game waiting on a
+decision is a suspended coroutine, and ongoing abilities are lambdas. A client gets three things:
+the questions put to its player, the log as that player sees it, and a view of the table as that
+player sees it. Every answer is checked by the engine as it is now, so a client, however buggy or
+dishonest, can't make an illegal move.
+
+**Each message is data with its text already written.** The server words everything, as the
+console does now (`EventFormatter`, prompts, card summaries), and also sends the data it's worded
+from. A first client just prints the text; a better one uses the data (colors by type, tab
+completion, clicking a card) without having to word anything itself, so wording stays in one place.
+
+**Naming things.** Players by their seat (`PlayerId`). Cards by their `Card.id`, but only while
+the viewer can see them: a card that moves where they can't see it is "a card", with no id, so a
+client can't follow it by id through a hand or a deck. (A client could still notice that the
+Gold it saw gained is the same Gold played later. If that ever matters, give each card a new
+alias whenever it goes out of sight.) Card definitions by name: the `welcome` lists every card
+in the game, with its cost, types and summary, so a client can look cards up without asking.
+
+### Messages
+
+One JSON object per message, its kind in `"type"`. They're the classes in `remote/Messages.kt`,
+written and read by kotlinx.serialization (`protocolJson`): a sealed type's subclass goes in
+`"type"` by its `@SerialName`, a null field is left out, and fields a reader doesn't know are
+ignored, so a newer server can add some without breaking an older client.
+
+From the server (`ServerMessage`):
+- `welcome`: protocol version, your seat, the players, and the game's cards (as above).
+- `events`: what just happened, as this player saw it: each event's data (`EventData`), with
+  hidden cards left out (see "What the engine needs first"), and its line of text.
+- `question`: a numbered question: for whom (a seat: someone else's during a turn you control),
+  its prompt, how many Coffers could be spent instead, what's asked (`ask`, below), and a fresh
+  `view`, since the console shows the status with every question anyway, so a client never has
+  to ask for it.
+- `rejected`: a reply couldn't be used (an id that isn't an option, too many cards, the wrong
+  kind, an old question's number), with why. The question still stands: it isn't sent again, so
+  the client just answers it again.
+- `gameOver`: the result lines, as the console prints them, and the scores.
+
+From the client (`ClientMessage`), a reply named for its shape, each with the question's number,
+so a reply that crossed with a newer question is rejected, not applied to the wrong one: `cards`
+(ids), `option` (an index), `options` (indexes), `yesNo`, `name` (a card's name), and
+`spendCoffers` (how many, which is `Answer.SpendCoffers`: the engine then asks again, so a new
+question with a new number follows). Still to come, with the server: `hello`, with a name, or a
+token to resume a seat after a dropped connection.
+
+How each `Decider` call is asked and answered:
+
+| Call | `ask` | What it holds | Reply |
+| --- | --- | --- | --- |
+| `chooseCards` | `cards` | `purpose`, cards (id, name, cost now, zone), `min`, `max`, `optional`, `subject` | `cards` |
+| `chooseOption` | `option` | labels, `subject` | `option` |
+| `chooseOptions` | `options` | labels, `count`, `subject` | `options` |
+| `confirm` | `yesNo` | `purpose`, the card it's about | `yesNo` |
+| `chooseAmount` | `amount` | labels ("$2", "3"), `subject` | `option` |
+| `nameCard` | `name` | why, about whom, suggested card names | `name`: any card's, any case |
+| `orderCards` | `order` | the cards | `cards`: all their ids, top first |
+
+An `Option.value` (an enum constant, a pile) stays on the server: the client answers by index.
+Types aren't sent with each card offered: the `welcome` has them.
+
+An example, a Chapel:
+
+```json
+{"type": "question", "id": 12, "player": 0, "prompt": "Trash up to 4 cards from your hand",
+ "coffers": 0,
+ "ask": {"type": "cards", "purpose": "TRASH", "min": 0, "max": 4, "optional": false,
+         "options": [{"id": 31, "name": "Copper", "cost": "$0", "zone": {"kind": "HAND", "name": "hand", "owner": 0}},
+                     {"id": 35, "name": "Estate", "cost": "$2", "zone": {"kind": "HAND", "name": "hand", "owner": 0}}]},
+ "view": {"…": "…"}}
+{"type": "cards", "question": 12, "cards": [31, 35]}
+```
+
+### The view
+
+What the console's `status` and `supply` show, for one viewer (and with no viewer, for someone
+watching): whose turn it is, its phase, Actions, Buys, $ and Potions; your hand; each player's
+play area, deck and discard pile sizes, the discard pile's top card, hand size, mats (face-down
+ones as a count, except your own), face-up set-aside cards, VP tokens, Coffers and score; the
+Supply and the piles outside it, with costs as they are now, sizes and tokens; the trash; and
+what's in effect (`inEffect`). It's built by the server each time, as `playerView(game, sight)`
+(in `remote/Encoding.kt`), so it can't hold more than that player may know: another player's
+hand is only a size, and deck and discard pile sizes go only to their owner.
+
+### What the engine needs first
+
+Hiding cards in the log's *text* isn't enough once the data is sent too: the events themselves
+must be cut down for each viewer, by the rules in "The log: what each player sees" above. So that
+plan comes first, as data: a visibility on zones, and a step that turns an event into what one
+viewer may know of it ("Bob draws 2 cards", no names, no ids). `EventFormatter` then words those
+cut-down events, for the console and for the protocol alike, so the two can't disagree about
+what a player saw. Done: `Sight`. The console's `EventFormatter` keeps a `Sight` of its own;
+`RemoteDecider` has one `Sight` and gives the formatter what it saw (`describeSeen`), so the text
+and the data it sends come from the same place.
+
+### The server's parts
+
+- `RemoteDecider` (done), a `Decider` for one seat: it sends the events since the last
+  question, then each call becomes a `question`, and it suspends until a reply to that number
+  arrives (a channel). `remote/Questions.kt` says how each kind of question is asked and turns
+  the reply back into cards and options, checking it the way the engine's `require`s would, so
+  a bad reply is `rejected` rather than throwing inside the game. `start` sends the `welcome`
+  and `finish` the `gameOver`.
+- `playerView`, the events as data, and the message classes (done).
+- A session per connection, with its seat, its own `EventFormatter`, and the question waiting,
+  if any. On a resume, it sends `welcome`, the log so far and that question again: the game was
+  simply waiting the whole time.
+- The transport: WebSocket (Ktor on the server, the `websockets` package in Python), which a web
+  page can use too. Newline-separated JSON over a plain socket would be simpler, but only for
+  Python.
+
+**Testing it without a network.** `ProtocolRoundTripTest` plays bot games over every kingdom
+card with each bot's every decision sent through the protocol: the question and the events are
+written to JSON and read back, the bot answers, and its answer goes through JSON and back
+through the question's reader, which must give the bot's answer again. The test checks that
+every kind of question came up, and that no player's view holds another's deck size. Every
+event kind comes up too, except the Embargo and Pirate Ship tokens, which these games happen
+not to produce. `RemoteDeciderTest` covers the channels themselves: the order of messages, each kind of
+rejection, Coffers and naming a card. Then the network is only a thin layer on top.
+
+### In order
+
+1. Zone visibility and cut-down events (the log plan above), with the console using them.
+   Done: `Visibility`, `Sight` and `GameEvent.UnseenMove`.
+2. Message classes, `PlayerView` and `RemoteDecider`, with the bot-through-the-protocol tests.
+   Done: `remote/`.
+3. The WebSocket server: a `dominion serve` command that seats remote players and bots in one
+   game, set up from the command line as now.
+4. The Python client.
+
+Later, perhaps: several games on one server, spectators, time limits, and replays. The game is
+seeded, so the seed and every answer in order should replay a game exactly, which would also
+give saving and resuming without writing out any game state, once a test shows replays are
+exact.
 
 ## Rules corner cases
 

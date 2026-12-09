@@ -21,7 +21,7 @@ class Player internal constructor(
 	internal val decider: Decider,
 ) {
 	val deck = Deck(id)
-	val hand = Zone("hand", id)
+	val hand = Zone("hand", id, Visibility.OWNER)
 	/**
 	 * "from play", not "from your in play". `object : Zone(…) { … }` makes a one-off subclass on
 	 * the spot (an object expression), here just to say how it reads.
@@ -29,7 +29,7 @@ class Player internal constructor(
 	val inPlay: Zone = object : Zone("in play", id) {
 		override fun describe(whose: String) = "play"
 	}
-	val discard = Zone("discard pile", id)
+	val discard = Zone("discard pile", id, Visibility.TOP_CARD)
 
 	/** Where Reserve cards wait (Adventures). Cards on it are still this player's. */
 	val tavernMat = PlayerMat("Tavern mat", id)
@@ -497,13 +497,14 @@ class Game(
 	 * trash, or for one of those reasons, is refused. Putting a card into a discard pile is
 	 * fine: that isn't discarding it.
 	 *
-	 * [to] is a zone (its top), or a place in a deck: `deck.onBottom`, `deck.under(2)`.
+	 * [to] is a zone (its top), or a place in a deck: `deck.onBottom`, `deck.under(2)`. [together]
+	 * is how many cards are being moved at once, this one included (see [GameEvent.Moved.together]).
 	 */
-	fun move(tracked: Tracked, to: Destination, reason: MoveReason = MoveReason.PUT): Boolean {
+	fun move(tracked: Tracked, to: Destination, reason: MoveReason = MoveReason.PUT, together: Int = 1): Boolean {
 		require(to.zone !== trash && reason !in SETS_OFF_ABILITIES) {
 			"Moving $tracked to $to ($reason) would set off abilities: use PlayerScope's gain, trash or discard"
 		}
-		return relocate(tracked, to, reason)
+		return relocate(tracked, to, reason, together)
 	}
 
 	/**
@@ -511,8 +512,8 @@ class Game(
 	 * revealed. If an effect holds on to a card across other things happening, it should hold a
 	 * [Tracked] and use the other overload.
 	 */
-	fun move(card: Card, to: Destination, reason: MoveReason = MoveReason.PUT): Boolean =
-		move(track(card), to, reason)
+	fun move(card: Card, to: Destination, reason: MoveReason = MoveReason.PUT, together: Int = 1): Boolean =
+		move(track(card), to, reason, together)
 
 	/**
 	 * Draws up to [count] cards. When the deck runs out, the discard pile is shuffled to form a
@@ -571,11 +572,14 @@ class Game(
 	@BypassesTriggers
 	fun trash(card: Card): Boolean = trash(track(card))
 
-	/** Discards a card to the discard pile of whoever has it now. */
+	/**
+	 * Discards a card to the discard pile of whoever has it now. [together] is how many cards are
+	 * being discarded at once, this one included (see [GameEvent.Moved.together]).
+	 */
 	@BypassesTriggers
-	fun discard(tracked: Tracked): Boolean {
+	fun discard(tracked: Tracked, together: Int = 1): Boolean {
 		val owner = tracked.zone.owner ?: error("Can't discard $tracked: it's not in a player's zone")
-		return relocate(tracked, player(owner).discard, MoveReason.DISCARD)
+		return relocate(tracked, player(owner).discard, MoveReason.DISCARD, together)
 	}
 
 	@BypassesTriggers
@@ -607,13 +611,14 @@ class Game(
 	}
 
 	/** Every move ends up here: [move] for the ones that set nothing off, the fenced-off primitives for the rest. */
-	private fun relocate(tracked: Tracked, to: Destination, reason: MoveReason): Boolean {
+	private fun relocate(tracked: Tracked, to: Destination, reason: MoveReason, together: Int = 1): Boolean {
 		if (!isTrackable(tracked)) return false
 		val from = tracked.zone
 		val fromBottom = from is Deck && from.size > 1 && from.bottom == tracked.card
+		val fromTop = from.visibility == Visibility.TOP_CARD && from.top == tracked.card
 		check(from.remove(tracked.card)) { "$tracked was tracked but not found in its zone" }
 		place(tracked.card, to)
-		record(GameEvent.Moved(tracked.card, from, to.zone, reason, to.placement, fromBottom))
+		record(GameEvent.Moved(tracked.card, from, to.zone, reason, to.placement, fromBottom, fromTop, together))
 		return true
 	}
 

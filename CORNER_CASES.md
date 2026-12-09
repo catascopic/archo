@@ -576,6 +576,30 @@ timing for certain cards (Horse Traders).* (`CornucopiaGuildsFirstEditionTest`)
   hand discards a copy of it or reveals their hand to show they have none; then you gain the
   Treasure onto your deck. Trashing nothing, the others aren't touched and nothing is gained.
 
+### What each player sees
+*Rules: Locations in the game: Open information to all players; Open information to you only;
+Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words
+it (`EventFormatterTest`).
+
+- **A player sees which card moved if they could see it where it was or where it went**: a zone
+  open to everyone (the Supply, the trash, play, mats, cards set aside face up or revealed), or
+  one of their own only they see (the hand, cards set aside face down, cards they look at). A
+  deck is seen by nobody, its owner included. So a gained card is seen by all, a drawn one by
+  the player drawing it, and a card put from the hand onto the deck (Artisan) by its owner only.
+- **A discard pile shows only its top card.** One card discarded alone is seen by everyone;
+  several discarded at once only by their owner, unless they came from play: "Bob discards a
+  card x2" for Militia. A card taken off the top of a discard pile was seen (Watchtower putting a
+  just-gained card onto the deck); one taken from under it wasn't. A whole deck put into the
+  discard pile (Chancellor) is seen by nobody, and is one line in the log.
+- **Cards set aside are face up unless a card says otherwise** (Library: everyone sees them);
+  Haven's and Native Village's are face down.
+- **Pearl Diver**: everyone sees that the bottom card was looked at and where it went, only its
+  owner which card it was.
+- **Passed cards (Masquerade)** are seen by the two players involved, nobody else.
+- **Possession**: the controlling player sees whatever the player whose turn it is sees, for
+  that turn only (Possession's entry).
+- **Someone watching** (the log with no viewer, the bots' demo) sees only what's open to everyone.
+
 ## Expected
 
 Not handled yet. Each will need care when the cards that cause it arrive.
@@ -658,7 +682,6 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 
 ### Information
 - **Secret Passage's position is public**, but the game log doesn't show it.
-- **Native Village's mat is face down**: the log and the console show its owner which cards,
-  everyone else how many. (Handled; listed here with the other private-information cases.)
-- **Passed cards (Masquerade) are seen only by the two players involved.** The log handles this;
-  future clients must too.
+- **How many cards are in a deck is open only to its owner**, and a hand's size to everyone: for
+  the view of the table a remote player gets (IDEAS.md, "Remote play"). See "What each player
+  sees" above for the cards themselves.

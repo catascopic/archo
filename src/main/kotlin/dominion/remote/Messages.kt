@@ -1,0 +1,339 @@
+package dominion.remote
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/*
+ * The messages of remote play: what the server sends a player, and what the player sends back.
+ * See IDEAS.md, "Remote play: the protocol". Each is JSON, its kind in "type".
+ *
+ * `@Serializable` has the serialization compiler plugin write the code that turns a class into
+ * JSON and back, from its constructor's properties. A sealed interface whose subclasses are all
+ * `@Serializable` is written with its subclass's `@SerialName` in the "type" field, and read back
+ * as that subclass. Nothing here is the engine's own types: cards, zones and players are sent as
+ * plain values ([SeenCard], [ZoneRef], seat numbers), so what's sent can't drag the game along.
+ */
+
+/** The protocol's version, sent in [ServerMessage.Welcome]. Raise it when a message changes. */
+const val PROTOCOL_VERSION = 1
+
+/**
+ * How messages are written: the kind in "type", values left out when they're null (a card nobody
+ * saw), defaults written out so a client can rely on every other field, and fields a client
+ * doesn't know about ignored when reading, so a newer client still works.
+ */
+val protocolJson = Json {
+	classDiscriminator = "type"
+	explicitNulls = false
+	encodeDefaults = true
+	ignoreUnknownKeys = true
+}
+
+/** A card the player can see: its id in this game, and its name. */
+@Serializable
+data class SeenCard(val id: Int, val name: String)
+
+/** The kinds of zone, so a client can tell a hand from a mat without reading names. */
+@Serializable
+enum class ZoneKind { HAND, DECK, DISCARD, PLAY, TRASH, SUPPLY, PILE, MAT, SET_ASIDE }
+
+/** A zone: its kind, its name as the game has it ("Island mat", "set aside with Haven"), and whose it is (a seat). */
+@Serializable
+data class ZoneRef(val kind: ZoneKind, val name: String, val owner: Int? = null)
+
+/** One card in the game, for a client to look up by name: its cost when the game started, types and summary. */
+@Serializable
+data class CardInfo(val name: String, val cost: String, val types: List<String>, val summary: String)
+
+/** What the server sends. */
+@Serializable
+sealed interface ServerMessage {
+	/** Sent first: who the player is (their seat), who's playing, and every card in the game. */
+	@Serializable
+	@SerialName("welcome")
+	data class Welcome(val protocol: Int, val you: Int, val players: List<String>, val cards: List<CardInfo>) : ServerMessage
+
+	/** What has happened since the last of these, as this player saw it. */
+	@Serializable
+	@SerialName("events")
+	data class Events(val events: List<SeenEvent>) : ServerMessage
+
+	/**
+	 * A question for this player, numbered [id]: what to decide ([ask]), for whom ([player], a seat:
+	 * someone else's, during a turn this player controls), how many Coffers they could spend
+	 * instead of answering, and the table as they see it now.
+	 */
+	@Serializable
+	@SerialName("question")
+	data class Question(
+		val id: Int,
+		val player: Int,
+		val prompt: String,
+		val coffers: Int,
+		val ask: Ask,
+		val view: PlayerView,
+	) : ServerMessage
+
+	/** A reply to question [question] couldn't be used, and why. The question still stands, unless it's an old one. */
+	@Serializable
+	@SerialName("rejected")
+	data class Rejected(val question: Int, val reason: String) : ServerMessage
+
+	/** The game is over: the result as the console shows it, and each seat's score. */
+	@Serializable
+	@SerialName("gameOver")
+	data class GameOver(val lines: List<String>, val scores: List<Int>) : ServerMessage
+}
+
+/** What a player sends. */
+@Serializable
+sealed interface ClientMessage {
+	/** An answer to question number [question], or Coffers spent instead of answering it. */
+	@Serializable
+	sealed interface Reply : ClientMessage {
+		val question: Int
+	}
+
+	/** Cards, by id: the ones chosen ([Ask.Cards]), or all of them in order, top first ([Ask.Order]). */
+	@Serializable
+	@SerialName("cards")
+	data class Cards(override val question: Int, val cards: List<Int>) : Reply
+
+	/** One option, by its index ([Ask.Option], [Ask.Amount]). */
+	@Serializable
+	@SerialName("option")
+	data class Option(override val question: Int, val index: Int) : Reply
+
+	/** Several options, by index ([Ask.Options]). */
+	@Serializable
+	@SerialName("options")
+	data class Options(override val question: Int, val indexes: List<Int>) : Reply
+
+	/** Yes or no ([Ask.YesNo]). */
+	@Serializable
+	@SerialName("yesNo")
+	data class YesNo(override val question: Int, val yes: Boolean) : Reply
+
+	/** A card's name ([Ask.Name]): any card, not only a suggested one. */
+	@Serializable
+	@SerialName("name")
+	data class Name(override val question: Int, val name: String) : Reply
+
+	/** Spend [count] Coffers for +$1 each instead of answering: the question is then asked again, with a new number. */
+	@Serializable
+	@SerialName("spendCoffers")
+	data class SpendCoffers(override val question: Int, val count: Int) : Reply
+}
+
+/**
+ * What a question asks, one kind for each way the engine asks ([dominion.game.Decider]). A
+ * `purpose` or `why` is the engine's name for what the choice is for ("TRASH", "BLOCK_GAIN"),
+ * for a client that wants to judge it without reading the prompt.
+ */
+@Serializable
+sealed interface Ask {
+	/** Choose between [min] and [max] of [options], or none if [optional]. Reply with [ClientMessage.Cards]. */
+	@Serializable
+	@SerialName("cards")
+	data class Cards(
+		val purpose: String,
+		val options: List<OfferedCard>,
+		val min: Int,
+		val max: Int,
+		val optional: Boolean,
+		val subject: SeenCard? = null,
+	) : Ask
+
+	/** Choose one of [options]. Reply with [ClientMessage.Option]. */
+	@Serializable
+	@SerialName("option")
+	data class Option(val options: List<String>, val subject: SeenCard? = null) : Ask
+
+	/** Choose [count] different ones of [options], together. Reply with [ClientMessage.Options]. */
+	@Serializable
+	@SerialName("options")
+	data class Options(val options: List<String>, val count: Int, val subject: SeenCard? = null) : Ask
+
+	/** Yes or no, where yes does [purpose] to [card]. Reply with [ClientMessage.YesNo]. */
+	@Serializable
+	@SerialName("yesNo")
+	data class YesNo(val purpose: String, val card: SeenCard) : Ask
+
+	/** How much: one of [amounts], the first always none. Reply with [ClientMessage.Option]. */
+	@Serializable
+	@SerialName("amount")
+	data class Amount(val amounts: List<String>, val subject: SeenCard? = null) : Ask
+
+	/** Name a card, any card; [suggestions] are those that could make a difference. [about] is the seat it affects. Reply with [ClientMessage.Name]. */
+	@Serializable
+	@SerialName("name")
+	data class Name(val why: String, val about: Int, val suggestions: List<String>) : Ask
+
+	/** Put [cards] in order, top first. Reply with [ClientMessage.Cards], all of them. */
+	@Serializable
+	@SerialName("order")
+	data class Order(val cards: List<SeenCard>) : Ask
+}
+
+/** A card offered in a choice: which, what it costs now, and where it is. */
+@Serializable
+data class OfferedCard(val id: Int, val name: String, val cost: String, val zone: ZoneRef)
+
+/** One event as the player saw it: its data, and its line of the log, if it has one. */
+@Serializable
+data class SeenEvent(val event: EventData, val text: String? = null)
+
+/** What happened, as data: one kind for each of the engine's events ([dominion.game.GameEvent]). Players are seats. */
+@Serializable
+sealed interface EventData {
+	@Serializable
+	@SerialName("turnStarted")
+	data class TurnStarted(val player: Int, val number: Int, val extra: Boolean, val controlledBy: Int? = null) : EventData
+
+	/**
+	 * A card moved; [card] is null if the player didn't see which. [placement] is where in [to] it
+	 * went: "top", "bottom", or "under" [cardsAbove] cards. [together] is how many moved at once.
+	 */
+	@Serializable
+	@SerialName("move")
+	data class Move(
+		val card: SeenCard?,
+		val from: ZoneRef,
+		val to: ZoneRef,
+		val reason: String,
+		val placement: String,
+		val cardsAbove: Int? = null,
+		val fromBottom: Boolean,
+		val together: Int,
+	) : EventData
+
+	/** [leftIn] is where it was played from and stayed (the Supply, for Band of Misfits). */
+	@Serializable
+	@SerialName("played")
+	data class Played(val player: Int, val card: SeenCard, val leftIn: ZoneRef? = null) : EventData
+
+	@Serializable
+	@SerialName("laterAbilityResolved")
+	data class LaterAbilityResolved(val player: Int, val card: SeenCard) : EventData
+
+	@Serializable
+	@SerialName("ongoingAbilityResolved")
+	data class OngoingAbilityResolved(val player: Int, val card: SeenCard) : EventData
+
+	/** [overpaid] is how much more than its cost was paid, if any ("$2"). */
+	@Serializable
+	@SerialName("bought")
+	data class Bought(val player: Int, val card: String, val overpaid: String? = null) : EventData
+
+	@Serializable
+	@SerialName("embargoTokenAdded")
+	data class EmbargoTokenAdded(val player: Int, val pile: String, val total: Int) : EventData
+
+	@Serializable
+	@SerialName("tradeRouteTokenMoved")
+	data class TradeRouteTokenMoved(val pile: String, val total: Int) : EventData
+
+	@Serializable
+	@SerialName("pirateShipTokenAdded")
+	data class PirateShipTokenAdded(val player: Int, val total: Int) : EventData
+
+	@Serializable
+	@SerialName("cardNamed")
+	data class CardNamed(val player: Int, val card: String) : EventData
+
+	@Serializable
+	@SerialName("vpTokensTaken")
+	data class VpTokensTaken(val player: Int, val amount: Int, val total: Int) : EventData
+
+	@Serializable
+	@SerialName("coffersTaken")
+	data class CoffersTaken(val player: Int, val amount: Int, val total: Int) : EventData
+
+	@Serializable
+	@SerialName("coffersSpent")
+	data class CoffersSpent(val player: Int, val amount: Int, val left: Int) : EventData
+
+	@Serializable
+	@SerialName("revealed")
+	data class Revealed(val player: Int, val cards: List<SeenCard>, val wholeHand: Boolean) : EventData
+
+	@Serializable
+	@SerialName("deckPutIntoDiscardPile")
+	data class DeckPutIntoDiscardPile(val player: Int, val count: Int) : EventData
+
+	@Serializable
+	@SerialName("shuffled")
+	data class Shuffled(val player: Int, val count: Int) : EventData
+}
+
+/**
+ * The table as one player sees it, sent with every question. Built by the server for that
+ * player ([playerView]), so it holds nothing they may not know.
+ */
+@Serializable
+data class PlayerView(
+	/** The player's seat. */
+	val you: Int,
+	/** The turn being played, if one is. */
+	val turn: TurnInfo?,
+	/** Every player, in seat order. */
+	val players: List<PlayerInfo>,
+	val supply: List<PileInfo>,
+	/** Piles outside the Supply (Joust's Rewards). */
+	val otherPiles: List<PileInfo>,
+	val trash: List<SeenCard>,
+	/** What cards keep for the whole game, in words ("Trade Route mat: 2 tokens"). */
+	val shared: List<String>,
+	/** What's in effect, in words, as the console's status says it. */
+	val inEffect: List<String>,
+	val gameEnd: GameEndInfo,
+)
+
+/** The turn being played: whose, its number, its phase, and its counters, which everyone sees. */
+@Serializable
+data class TurnInfo(
+	val player: Int,
+	val number: Int,
+	val phase: String,
+	val actions: Int,
+	val buys: Int,
+	val coins: Int,
+	val potions: Int,
+)
+
+/**
+ * One player, as the viewer sees them. Their hand is there only if the viewer may see it (their
+ * own, or during a turn they control), and so are the sizes only its owner knows: the deck's
+ * (Rules § "Open information to you only") and the discard pile's, which nobody may look through.
+ */
+@Serializable
+data class PlayerInfo(
+	val seat: Int,
+	val name: String,
+	val handSize: Int,
+	val hand: List<SeenCard>? = null,
+	val deckSize: Int? = null,
+	val discardSize: Int? = null,
+	val discardTop: SeenCard? = null,
+	val inPlay: List<SeenCard>,
+	/** Their mats and cards set aside, each with its cards if the viewer may see them. */
+	val zones: List<ZoneInfo>,
+	val vpTokens: Int,
+	val coffers: Int,
+	val score: Int,
+	/** What cards keep for them, in words ("Pirate Ship mat: 1 token"). */
+	val tokens: List<String>,
+)
+
+/** A zone, with its cards if the viewer may see them, and how many there are, which anyone may. */
+@Serializable
+data class ZoneInfo(val zone: ZoneRef, val count: Int, val cards: List<SeenCard>? = null)
+
+/** A pile: its top card and what that costs now, if there is one; how many are left; and what's on it ("1 Embargo token", "Bane"). */
+@Serializable
+data class PileInfo(val name: String, val top: SeenCard?, val cost: String?, val size: Int, val notes: List<String>)
+
+/** How close the game is to ending: the ways it can end. */
+@Serializable
+data class GameEndInfo(val provincesLeft: Int, val coloniesLeft: Int? = null, val emptyPiles: Int, val emptyPilesToEnd: Int)

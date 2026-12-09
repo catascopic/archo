@@ -1,5 +1,6 @@
 plugins {
 	kotlin("jvm") version "2.4.21"
+	kotlin("plugin.serialization") version "2.4.21" // writes the JSON code for @Serializable classes
 	application
 }
 
@@ -13,6 +14,7 @@ repositories {
 dependencies {
 	implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 	implementation("com.github.ajalt.clikt:clikt:5.2.1") // the command line: options, --help, error messages
+	implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0") // the remote-play messages, as JSON
 	testImplementation(kotlin("test"))
 }
 

@@ -152,7 +152,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	private suspend fun discardAtOnce(cards: List<Tracked>): List<Card> {
 		val discarded = cards.mapNotNull { card ->
 			require(card.zone.owner == player.id) { "$player can't discard $card: it isn't theirs" }
-			if (!game.discard(card)) return@mapNotNull null
+			if (!game.discard(card, together = cards.size)) return@mapNotNull null
 			Occurrence.CardDiscarded(player, game.track(card.card), from = card.zone)
 		}
 		game.respondTo(discarded)
@@ -215,7 +215,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * code puts it somewhere, usually back.
 	 */
 	fun lookAtBottomOfDeck(): Card? =
-		game.bottomOfDeck(player)?.also { game.move(it, newSetAsideZone(LOOKING_AT), reason = MoveReason.PUT) }
+		game.bottomOfDeck(player)?.also { game.move(it, newLookingAtZone(), reason = MoveReason.PUT) }
 
 	/** Takes the top card of the deck to look at privately (Crystal Ball). See [lookAtFromDeck]. */
 	fun lookAtTopOfDeck(): Card? = lookAtFromDeck(1).singleOrNull()
@@ -313,7 +313,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	fun putDeckIntoDiscardPile() {
 		val cards = deck.toList()
 		if (cards.isEmpty()) return
-		for (card in cards) game.move(card, discardPile)
+		for (card in cards) game.move(card, discardPile, together = cards.size)
 		game.record(GameEvent.DeckPutIntoDiscardPile(player.id, cards.size))
 	}
 
@@ -360,11 +360,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** Reveals up to [count] cards from the top of the deck, setting them aside while they're handled. */
-	fun revealFromDeck(count: Int): Zone =
-		takeFromDeck(count, REVEALED).also { reveal(it.toList()) }
+	fun revealFromDeck(count: Int): Zone {
+		val revealed = newSetAsideZone(REVEALED)
+		game.moveFromDeck(player, count, revealed, MoveReason.PUT)
+		reveal(revealed.toList())
+		return revealed
+	}
 
 	/** Takes up to [count] cards from the top of the deck to look at privately. */
-	fun lookAtFromDeck(count: Int): Zone = takeFromDeck(count, LOOKING_AT)
+	fun lookAtFromDeck(count: Int): Zone = newLookingAtZone().also { game.moveFromDeck(player, count, it, MoveReason.PUT) }
 
 	/**
 	 * Plays [card] right now, outside the usual plays in your Action and Buy phases, on whoever's
@@ -446,8 +450,14 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		}
 	}
 
-	/** A fresh zone for cards an effect sets aside (Library). */
+	/**
+	 * A fresh zone for cards an effect sets aside (Library). They're face up, as set-aside cards
+	 * are unless a card says otherwise, so everyone sees them.
+	 */
 	fun newSetAsideZone(name: String = "set aside"): Zone = Zone(name, player.id)
+
+	/** A fresh zone for cards this player is looking at, which only they see (Pearl Diver, Sentry). */
+	private fun newLookingAtZone(): Zone = Zone(LOOKING_AT, player.id, Visibility.OWNER)
 
 	/** A fresh zone for cards set aside face up across turns (Blockade), shown to everyone. */
 	fun newFaceUpZone(name: String): FaceUpZone = FaceUpZone(name, player.id)
@@ -492,8 +502,6 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		game.record(GameEvent.Revealed(player.id, hand.toList(), wholeHand = true))
 	}
 
-	private fun takeFromDeck(count: Int, zoneName: String): Zone =
-		newSetAsideZone(zoneName).also { game.moveFromDeck(player, count, it, MoveReason.PUT) }
 
 	// ---- Decisions ----
 

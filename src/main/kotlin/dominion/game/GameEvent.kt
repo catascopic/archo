@@ -19,18 +19,60 @@ sealed interface GameEvent {
 	) : GameEvent
 
 	/**
-	 * [card] moved from [from] to [to]. Where in a deck is public, though which card often isn't:
-	 * [fromBottom] says it was taken from under the rest of a deck (Pearl Diver), and [placement]
-	 * where in [to] it went.
+	 * A card moved: [Moved] says which, [UnseenMove] is the same move for a viewer who couldn't
+	 * see which card it was ([Sight]). A `sealed interface` inside a sealed interface makes a
+	 * family within the family: `is GameEvent.CardMove` matches both, and a `when` that handles
+	 * `CardMove` needs neither of them separately.
 	 */
+	sealed interface CardMove : GameEvent {
+		val from: Zone
+		val to: Zone
+		val reason: MoveReason
+
+		/** Where in [to] it went. Where in a deck is public, though which card often isn't. */
+		val placement: Placement
+
+		/** It was taken from under the rest of a deck (Pearl Diver). */
+		val fromBottom: Boolean
+
+		/**
+		 * It was the top card of a pile only whose top card everyone sees (a discard pile), so
+		 * everyone saw which card it was: a gained card Watchtower then moves.
+		 */
+		val fromTop: Boolean
+
+		/**
+		 * How many cards were moved at once, this one included. Several cards discarded at once
+		 * show only how many (Rules § "Discarding cards"), though one discarded alone is seen.
+		 */
+		val together: Int
+	}
+
+	/** [card] moved from [from] to [to]. The game records every move as one of these. */
 	data class Moved(
 		val card: Card,
-		val from: Zone,
-		val to: Zone,
-		val reason: MoveReason,
-		val placement: Placement = Placement.Top,
-		val fromBottom: Boolean = false,
-	) : GameEvent
+		override val from: Zone,
+		override val to: Zone,
+		override val reason: MoveReason,
+		override val placement: Placement = Placement.Top,
+		override val fromBottom: Boolean = false,
+		override val fromTop: Boolean = false,
+		override val together: Int = 1,
+	) : CardMove
+
+	/**
+	 * A card moved where the viewer couldn't see which card it was: what one player knows of a
+	 * [Moved] ("Bob discards a card"). The game never records these; [Sight] makes them.
+	 */
+	data class UnseenMove(
+		override val from: Zone,
+		override val to: Zone,
+		override val reason: MoveReason,
+		override val placement: Placement,
+		override val fromBottom: Boolean,
+		override val fromTop: Boolean,
+		override val together: Int,
+	) : CardMove
 
 	/** [leftIn] is where the card was played from and stayed (the Supply, for Band of Misfits); null if it was put into play. */
 	data class Played(val player: PlayerId, val card: Card, val leftIn: Zone? = null) : GameEvent

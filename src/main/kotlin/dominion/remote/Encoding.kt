@@ -1,0 +1,149 @@
+package dominion.remote
+
+import dominion.cards.Colony
+import dominion.cards.Province
+import dominion.cli.inEffect
+import dominion.cli.resultLines
+import dominion.cli.summaryOf
+import dominion.game.Card
+import dominion.game.CardDef
+import dominion.game.Deck
+import dominion.game.FaceDownMat
+import dominion.game.Game
+import dominion.game.GameEvent
+import dominion.game.NonSupplyPile
+import dominion.game.Placement
+import dominion.game.PlayerId
+import dominion.game.PlayerMat
+import dominion.game.Sight
+import dominion.game.SupplyPile
+import dominion.game.Zone
+import dominion.game.costText
+
+/*
+ * Turning the game's own objects into messages' plain values: what a player may know of them,
+ * and nothing that points back at the game.
+ */
+
+internal fun seenCard(card: Card) = SeenCard(card.id, card.def.name)
+
+/** What [def] costs now, Potion included: "$4", "$4P". */
+internal fun costNow(game: Game, def: CardDef): String = costText(game.costOf(def), game.potionsIn(def))
+
+internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
+	// `?.let` gives the owner's Player, or null for a zone no one owns.
+	val owner = zone.owner?.let(game::player)
+	val kind = when {
+		zone is SupplyPile -> ZoneKind.SUPPLY
+		zone is NonSupplyPile -> ZoneKind.PILE
+		zone === game.trash -> ZoneKind.TRASH
+		zone is Deck -> ZoneKind.DECK
+		zone === owner?.hand -> ZoneKind.HAND
+		zone === owner?.discard -> ZoneKind.DISCARD
+		zone === owner?.inPlay -> ZoneKind.PLAY
+		zone is PlayerMat || zone is FaceDownMat -> ZoneKind.MAT
+		else -> ZoneKind.SET_ASIDE
+	}
+	return ZoneRef(kind, zone.name, zone.owner?.index)
+}
+
+/** The first message to the player in seat [you]: who's playing, and every card in the game. */
+internal fun welcome(game: Game, you: PlayerId) = ServerMessage.Welcome(
+	protocol = PROTOCOL_VERSION,
+	you = you.index,
+	players = game.players.map { it.name },
+	cards = game.startingPileCards.map { CardInfo(it.name, costNow(game, it), game.typesOf(it).map { type -> "$type" }, summaryOf(it)) },
+)
+
+/** The last message to the player in seat [you]: the result, as they'd read it in the console. */
+internal fun gameOver(game: Game, you: PlayerId) =
+	ServerMessage.GameOver(resultLines(game, viewer = game.player(you)), game.players.map(game::score))
+
+/** An event, as [Sight.see] gave it for one player, as data. */
+internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
+	is GameEvent.TurnStarted -> EventData.TurnStarted(event.player.index, event.turnNumber, event.extra, event.controlledBy?.index)
+	is GameEvent.CardMove -> {
+		val placement = event.placement
+		EventData.Move(
+			card = (event as? GameEvent.Moved)?.card?.let(::seenCard),
+			from = zoneRef(game, event.from),
+			to = zoneRef(game, event.to),
+			reason = event.reason.name,
+			placement = when (placement) {
+				Placement.Top -> "top"
+				Placement.Bottom -> "bottom"
+				is Placement.Under -> "under"
+			},
+			cardsAbove = (placement as? Placement.Under)?.cardsAbove,
+			fromBottom = event.fromBottom,
+			together = event.together,
+		)
+	}
+	is GameEvent.Played -> EventData.Played(event.player.index, seenCard(event.card), event.leftIn?.let { zoneRef(game, it) })
+	is GameEvent.LaterAbilityResolved -> EventData.LaterAbilityResolved(event.player.index, seenCard(event.card))
+	is GameEvent.OngoingAbilityResolved -> EventData.OngoingAbilityResolved(event.player.index, seenCard(event.card))
+	is GameEvent.Bought ->
+		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it.isNone }?.toString())
+	is GameEvent.EmbargoTokenAdded -> EventData.EmbargoTokenAdded(event.player.index, event.pile, event.total)
+	is GameEvent.TradeRouteTokenMoved -> EventData.TradeRouteTokenMoved(event.pile, event.total)
+	is GameEvent.PirateShipTokenAdded -> EventData.PirateShipTokenAdded(event.player.index, event.total)
+	is GameEvent.CardNamed -> EventData.CardNamed(event.player.index, event.card.name)
+	is GameEvent.VpTokensTaken -> EventData.VpTokensTaken(event.player.index, event.amount, event.total)
+	is GameEvent.CoffersTaken -> EventData.CoffersTaken(event.player.index, event.amount, event.total)
+	is GameEvent.CoffersSpent -> EventData.CoffersSpent(event.player.index, event.amount, event.left)
+	is GameEvent.Revealed -> EventData.Revealed(event.player.index, event.cards.map(::seenCard), event.wholeHand)
+	is GameEvent.DeckPutIntoDiscardPile -> EventData.DeckPutIntoDiscardPile(event.player.index, event.count)
+	is GameEvent.Shuffled -> EventData.Shuffled(event.player.index, event.cardCount)
+}
+
+/**
+ * The table as [sight]'s viewer sees it now. Which cards they see in each zone is [Sight.seesInto],
+ * the same rule the log follows, so the two can't disagree; how many cards a zone holds is open,
+ * except for a deck's and a discard pile's, which only their owner is told.
+ */
+internal fun playerView(game: Game, sight: Sight): PlayerView {
+	val viewer = game.player(checkNotNull(sight.viewer) { "A view is for a player" })
+	val turn = game.currentTurn
+	return PlayerView(
+		you = viewer.id.index,
+		turn = turn?.let { TurnInfo(it.player.id.index, it.number, it.phase.name, it.actions, it.buys, it.coins, it.potions) },
+		players = game.players.map { player ->
+			val own = player == viewer
+			// The zones other than the four every player has: mats, and cards set aside.
+			val others = game.cardsOf(player).mapNotNull(game::zoneOf).distinct()
+				.filter { it !== player.hand && it !== player.deck && it !== player.discard && it !== player.inPlay }
+				.sortedBy { it.name }
+			PlayerInfo(
+				seat = player.id.index,
+				name = player.name,
+				handSize = player.hand.size,
+				hand = player.hand.takeIf(sight::seesInto)?.map(::seenCard),
+				deckSize = player.deck.size.takeIf { own },
+				discardSize = player.discard.size.takeIf { own },
+				discardTop = player.discard.top?.let(::seenCard),
+				inPlay = player.inPlay.map(::seenCard),
+				zones = others.map { zone -> ZoneInfo(zoneRef(game, zone), zone.size, zone.takeIf(sight::seesInto)?.map(::seenCard)) },
+				vpTokens = player.vpTokens,
+				coffers = player.coffers,
+				score = game.score(player),
+				tokens = player.extensions.shown(),
+			)
+		},
+		supply = game.supply.piles.map { pile -> pileInfo(game, pile, pile.extensions.shown()) },
+		otherPiles = game.pilesOutsideSupply.map { pile -> pileInfo(game, pile, listOf("not in the Supply")) },
+		trash = game.trash.map(::seenCard),
+		shared = game.extensions.shown(),
+		inEffect = inEffect(game, viewer),
+		gameEnd = GameEndInfo(
+			provincesLeft = game.supply.pileNamed(Province.name)?.size ?: 0,
+			coloniesLeft = game.supply.pileNamed(Colony.name)?.size,
+			emptyPiles = game.supply.emptyPileCount,
+			emptyPilesToEnd = game.emptyPilesToEnd,
+		),
+	)
+}
+
+private fun pileInfo(game: Game, pile: Zone, notes: List<String>): PileInfo {
+	val top = pile.top
+	return PileInfo(pile.name, top?.let(::seenCard), top?.let { costNow(game, it.def) }, pile.size, notes + game.extraPileRulesOf(pile).map { it.name })
+}

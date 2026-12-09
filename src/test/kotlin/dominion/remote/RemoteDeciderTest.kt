@@ -1,0 +1,112 @@
+package dominion.remote
+
+import dominion.cards.Copper
+import dominion.cards.Estate
+import dominion.cards.Gold
+import dominion.cards.Silver
+import dominion.game.Answer
+import dominion.game.CardChoice
+import dominion.game.CardTest
+import dominion.game.PlayerScope
+import dominion.game.Purpose
+import dominion.game.put
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+
+/**
+ * A [RemoteDecider] for Alice, with the test as her client at the other end of the channels:
+ * what she's sent before and with a question, and how her replies are checked.
+ */
+class RemoteDeciderTest : CardTest(players = 3) {
+	private val toClient = Channel<ServerMessage>(Channel.UNLIMITED)
+	private val fromClient = Channel<ClientMessage>(Channel.UNLIMITED)
+	private val remote = RemoteDecider(seat = 0, toClient, fromClient)
+
+	/** The next message the client gets, which must be an [M]. */
+	private suspend inline fun <reified M : ServerMessage> next(): M = assertIs<M>(toClient.receive())
+
+	/** Alice is asked to trash up to 2 of [cards] from her hand. */
+	private fun trashChoice(vararg cards: dominion.game.CardDef): CardChoice =
+		CardChoice("Trash up to 2 cards", Purpose.TRASH, game.put(alice.hand, *cards), min = 0, max = 2)
+
+	@Test
+	fun `the client is welcomed, then sent what it saw happen, then asked`() = runBlocking {
+		remote.start(game)
+		val welcome = next<ServerMessage.Welcome>()
+		assertEquals(0, welcome.you)
+		assertEquals(listOf("Alice", "Bob", "Carol"), welcome.players)
+
+		PlayerScope(game, alice).gain(Silver)
+		game.put(bob.deck, Gold)
+		PlayerScope(game, bob).draw(1)
+		val choice = trashChoice(Copper)
+		val answer = async { remote.chooseCards(game, alice, choice) }
+
+		val (gain, draw) = next<ServerMessage.Events>().events
+		assertEquals("Silver", (gain.event as EventData.Move).card?.name)
+		assertEquals("  You gain Silver", gain.text)
+		assertNull((draw.event as EventData.Move).card, "Bob's draw is unseen")
+		assertNull(draw.text, "the log leaves draws out")
+
+		val question = next<ServerMessage.Question>()
+		assertEquals(0, question.player)
+		val ask = assertIs<Ask.Cards>(question.ask)
+		assertEquals(listOf("Copper"), ask.options.map { it.name })
+		assertEquals(ZoneKind.HAND, ask.options.single().zone.kind)
+		val bobSeen = question.view.players[1]
+		assertNull(bobSeen.hand, "Alice doesn't see Bob's hand")
+		assertNull(bobSeen.deckSize, "nor how many cards are in his deck")
+		assertEquals(1, bobSeen.handSize)
+
+		fromClient.send(ClientMessage.Cards(question.id, listOf(ask.options.single().id)))
+		assertEquals(Answer.Chosen(choice.options), answer.await())
+	}
+
+	@Test
+	fun `a reply that doesn't fit is rejected, and the question stands`() = runBlocking {
+		val choice = trashChoice(Copper, Estate, Gold)
+		val answer = async { remote.chooseCards(game, alice, choice) }
+		val question = next<ServerMessage.Question>()
+		val (copper, estate, gold) = choice.options.map { it.id }
+
+		fromClient.send(ClientMessage.Cards(question.id + 1, listOf(copper))) // a question not asked
+		fromClient.send(ClientMessage.Option(question.id, 0)) // the wrong kind of answer
+		fromClient.send(ClientMessage.Cards(question.id, listOf(-1))) // not an option
+		fromClient.send(ClientMessage.Cards(question.id, listOf(copper, estate, gold))) // too many
+		fromClient.send(ClientMessage.Cards(question.id, listOf(copper, copper))) // the same card twice
+		fromClient.send(ClientMessage.SpendCoffers(question.id, 1)) // none to spend
+		repeat(6) { next<ServerMessage.Rejected>() }
+
+		fromClient.send(ClientMessage.Cards(question.id, listOf(estate, copper)))
+		assertEquals(Answer.Chosen(listOf(choice.options[1], choice.options[0])), answer.await())
+	}
+
+	@Test
+	fun `Coffers can be spent instead of answering, as many as there are`() = runBlocking {
+		alice.coffers = 2
+		val answer = async { remote.chooseCards(game, alice, trashChoice(Copper)) }
+		val question = next<ServerMessage.Question>()
+		assertEquals(2, question.coffers)
+		fromClient.send(ClientMessage.SpendCoffers(question.id, 3))
+		next<ServerMessage.Rejected>()
+		fromClient.send(ClientMessage.SpendCoffers(question.id, 2))
+		assertEquals(Answer.SpendCoffers(2), answer.await())
+	}
+
+	@Test
+	fun `a card is named by any card's name, whatever its case`() = runBlocking {
+		val answer = async {
+			remote.nameCard(game, alice, dominion.game.NameChoice("Name a card", dominion.game.NameFor.GUESS, alice, suggestions = listOf(Copper)))
+		}
+		val question = next<ServerMessage.Question>()
+		fromClient.send(ClientMessage.Name(question.id, "Nothing"))
+		next<ServerMessage.Rejected>()
+		fromClient.send(ClientMessage.Name(question.id, "gold"))
+		assertEquals(Answer.Chosen(Gold), answer.await())
+	}
+}

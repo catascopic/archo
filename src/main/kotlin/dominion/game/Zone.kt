@@ -54,6 +54,24 @@ internal val Destination.placement: Placement
 	}
 
 /**
+ * Who can see which cards are in a zone (Rules § "Open information to all players" and "… to you
+ * only"). How many cards a zone holds is another matter, which the view of the table will say.
+ */
+enum class Visibility {
+	/** Everyone: the trash, the Supply, play, mats and cards set aside face up, revealed cards. */
+	EVERYONE,
+
+	/** Only the zone's owner: a hand, cards set aside face down, cards being looked at. */
+	OWNER,
+
+	/** Everyone sees the top card, and nobody the rest: a discard pile. */
+	TOP_CARD,
+
+	/** Nobody, the owner included: a deck. */
+	NOBODY,
+}
+
+/**
  * A place cards can be: a hand, a deck, the trash, a Supply pile, ….
  *
  * Zones are read-only to everything outside the engine. The only way to change what's in one
@@ -67,6 +85,8 @@ open class Zone internal constructor(
 	val name: String,
 	/** The player this zone belongs to, or null for shared zones (trash, Supply). Never changes. */
 	val owner: PlayerId?,
+	/** Who can see which cards are here. Most zones are open to everyone. */
+	val visibility: Visibility = Visibility.EVERYONE,
 ) : Iterable<Card>, Destination {
 
 	protected val cards = ArrayList<Card>()
@@ -128,7 +148,7 @@ open class Zone internal constructor(
  * another card is put on top, effects can no longer find the one underneath. A card slipped into
  * the middle of the deck covers nothing.
  */
-class Deck internal constructor(owner: PlayerId) : Zone("deck", owner) {
+class Deck internal constructor(owner: PlayerId) : Zone("deck", owner, Visibility.NOBODY) {
 	/**
 	 * The bottom of this deck, as a place to put a card (Pearl Diver). The deck itself is its top.
 	 * Not to be confused with [bottom], the card that's there now.
@@ -155,7 +175,7 @@ class PlayerMat internal constructor(name: String, owner: PlayerId) : Zone(name,
  * Cards set aside face down (Haven): still their owner's, and the owner may look at them, but
  * nobody else sees which cards they are. A separate class so the display can keep them private.
  */
-open class FaceDownZone internal constructor(name: String, owner: PlayerId) : Zone(name, owner)
+open class FaceDownZone internal constructor(name: String, owner: PlayerId) : Zone(name, owner, Visibility.OWNER)
 
 /**
  * Cards set aside face up for a while (Blockade's gained card, until it goes to its owner's
