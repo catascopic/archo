@@ -123,6 +123,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			MoveReason.DISCARD -> if (inCleanUp) null else "  ${subject(who, "discard", "discards")} $card"
 			MoveReason.PASS -> describePass(move, card)
 			MoveReason.RETURN -> "  ${subject(who, "return", "returns")} $card to ${zone(move.to)}"
+			MoveReason.EXCHANGE -> "  ${subject(who, "take", "takes")} $card in exchange"
 			// Cards put somewhere get a line where it's worth one; which card it was, only if seen.
 			MoveReason.PUT -> when {
 				move.to is PlayerMat -> "  ${subject(who, "put", "puts")} $card on ${zone(move.to)}"

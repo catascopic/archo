@@ -9,7 +9,9 @@ typealias Instructions = suspend Play.() -> Unit
  *
  * Its player is whoever played the card, usually but not always [turn]'s player: a Pirate
  * played as a Reaction is its owner's, on someone else's turn. Then +Actions, +Buys and +$ do
- * nothing (see [Turn.giveBonus]), and the counters below are the turn's, not theirs.
+ * nothing (see [Turn.giveBonus]), and the counters below are the turn's, not theirs. The bonuses
+ * themselves ([plusCards] and the rest) are [PlayerScope]'s, since abilities outside a play give
+ * them too (Nomads).
  */
 class Play internal constructor(
 	val turn: Turn,
@@ -22,22 +24,10 @@ class Play internal constructor(
 	/** The abilities this play set up that are tied to its card: its outcome, once it's done. */
 	internal val setUpHere = mutableListOf<Ability>()
 
-	// The turn's counters, read-only here: cards change them with the bonus functions below.
+	// The turn's counters, read-only here: cards change them with the bonus functions ([plusCards] and the rest).
 	val actions: Int get() = turn.actions
 	val buys: Int get() = turn.buys
 	val coins: Int get() = turn.coins
-
-	/** "+N Cards". Not the same as [draw]: only bonuses can be changed by other cards. */
-	fun plusCards(amount: Int) = turn.giveBonus(Bonus.CARDS, amount, this)
-
-	/** "+N Actions". */
-	fun plusActions(amount: Int) = turn.giveBonus(Bonus.ACTIONS, amount, this)
-
-	/** "+N Buys". */
-	fun plusBuys(amount: Int) = turn.giveBonus(Bonus.BUYS, amount, this)
-
-	/** "+$N". */
-	fun plusCoins(amount: Int) = turn.giveBonus(Bonus.COINS, amount, this)
 
 	/** "−$N": takes $ away from what you have this turn, but not below $0 (Souk). See [Turn.minusCoins]. */
 	fun minusCoins(amount: Int) = turn.minusCoins(amount, this)

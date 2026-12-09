@@ -1,7 +1,8 @@
 package dominion.game
 
 /** Why a card moved, for the game log. Triggers don't key off this: see [Occurrence]. */
-enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE, RETURN }
+/** Why a card moved. EXCHANGE: taken from its pile for a card returned to its own (Trader), which isn't gaining it. */
+enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE, RETURN, EXCHANGE }
 
 /**
  * Something that happened: the game log, used by tests, the demo and later by clients. It's only

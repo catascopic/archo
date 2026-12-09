@@ -144,12 +144,12 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		game.modifiers<BonusChange>(owner = player).fold(amount) { soFar, modifier -> modifier.change(bonus, soFar) }
 
 	/**
-	 * Every +Cards, +Actions, +Buys and +$ from a card's instructions comes through here, with the
-	 * play that gave it, so effects that change bonuses step in at this one place: Snowy Village
+	 * Every +Cards, +Actions, +Buys and +$ comes through here, with the scope of the player it's for
+	 * (a play, or an ability outside one), so effects that change bonuses step in at this one place: Snowy Village
 	 * through a [BonusChange]. (Way of the Chameleon, which turns +Cards into +$, will need
 	 * changes that can swap the kind of bonus, not just the amount.)
 	 */
-	internal fun giveBonus(bonus: Bonus, amount: Int, from: Play, inLog: Boolean = true) {
+	internal fun giveBonus(bonus: Bonus, amount: Int, from: PlayerScope, inLog: Boolean = true) {
 		// Another player's card played on this turn (Pirate as a Reaction): their own pools are
 		// empty on someone else's turn and nothing uses them, so only +Cards does anything. And
 		// this turn's changes (Snowy Village) are for this turn's player.

@@ -30,6 +30,7 @@ val CURRENT_KINGDOM_CARDS: List<CardDef> = buildList {
 	addAll(PROSPERITY)
 	addAll(ALCHEMY)
 	addAll(CORNUCOPIA_GUILDS)
+	addAll(HINTERLANDS)
 }
 
 /**

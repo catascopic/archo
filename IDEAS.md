@@ -1052,9 +1052,23 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
      one `optional` for all of them, which is fine while no card needs them to differ.
    Bots: Trail is a cantrip; they always play Guard Dog against an Attack, and Weaver and Trail
    whenever they can (a card responding to its own occurrence).
-3. **Exchanging:** Trader (2020) swaps a card just gained for a Silver: returning it to its pile
-   and taking the Silver, which isn't gaining (Rules § IV, "Exchanging"). Then Nomads, whose +$2
-   comes when it's gained or trashed, outside any play. Hinterlands joins random kingdoms here.
+3. **Exchanging (done):** Trader (2020) and Nomads, and Hinterlands joins random kingdoms
+   (`CURRENT_KINGDOM_CARDS`). New:
+   - `Game.exchange` / `PlayerScope.exchange` (Rules § IV, "Exchanging"): the card goes back to
+     the pile it belongs to (`Game.homePileOf`, in the Supply or outside it: a Reward, Ferryman's
+     pile), and the other card comes from its pile to the discard pile, with the new
+     `MoveReason.EXCHANGE` ("takes a Silver in exchange"). Neither is gaining, so nothing
+     triggers. Only if both can happen (`canExchange`).
+   - The bonuses (`plusCards`, `plusActions`, `plusBuys`, `plusCoins`) moved from `Play` to
+     `PlayerScope`, since abilities outside a play give them too (Nomads). They go to whoever's
+     turn it is, through `Turn.giveBonus`, which now takes any `PlayerScope`; on another player's
+     turn only +Cards does anything, as before.
+   - `exceptInCleanUp` on all three when-this conveniences, as `optional` is: true by default for
+     trashes and discards, false for gains. Trail sets it for its gain too (and lost its own
+     check); Nomads clears it for its trash. A class taking two of these interfaces overrides
+     all three properties, even where the defaults agree (`movesThis`): Kotlin only sees that
+     there are two.
+   Bots: they exchange only junk with Trader, and play Trader only with junk to trash.
 4. **The 1st edition:** Cache, Embassy, Ill-Gotten Gains, Mandarin, Silk Road, Oracle, Duchess
    (a rule for the whole game), Nomad Camp (gained onto the deck), Noble Brigand (the first
    "when you buy this", `WhenBuyThis`), and the older Farmland (when-buy), Haggler and Highway

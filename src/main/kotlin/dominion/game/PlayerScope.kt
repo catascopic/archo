@@ -26,6 +26,31 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** The other players, in turn order starting from the one on this player's left. */
 	val others: List<PlayerScope> get() = game.playersAfter(player).map { PlayerScope(game, it) }
 
+	// ---- Bonuses ----
+
+	/**
+	 * "+N Cards", from a play or from an ability outside one. Not the same as [draw]: only bonuses
+	 * can be changed by other cards.
+	 */
+	fun plusCards(amount: Int) = giveBonus(Bonus.CARDS, amount)
+
+	/** "+N Actions". */
+	fun plusActions(amount: Int) = giveBonus(Bonus.ACTIONS, amount)
+
+	/** "+N Buys". */
+	fun plusBuys(amount: Int) = giveBonus(Bonus.BUYS, amount)
+
+	/** "+$N", from a play or from an ability outside one (Nomads, when gained or trashed). */
+	fun plusCoins(amount: Int) = giveBonus(Bonus.COINS, amount)
+
+	/**
+	 * On whoever's turn it is, for this player: on another player's turn, only +Cards does
+	 * anything (see [Turn.giveBonus]). Between turns there are no pools to add to.
+	 */
+	private fun giveBonus(bonus: Bonus, amount: Int) {
+		game.currentTurn?.giveBonus(bonus, amount, this)
+	}
+
 	/** Whether it's anyone's Clean-up phase now ("other than in Clean-up": Tunnel, Weaver, Trail). */
 	val isCleanUp: Boolean get() = game.currentTurn?.phase == Phase.CLEAN_UP
 
@@ -216,6 +241,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** Returns [card] to the Supply pile it belongs to (Ambassador). False if it has none. */
 	fun returnToSupply(card: Card): Boolean = game.returnToSupply(card)
+
+	/**
+	 * Exchanges [card] for a [other] (Trader): [card] goes back to its pile and a [other] comes
+	 * to this player's discard pile, neither gained nor lost. See [Game.exchange].
+	 */
+	fun exchange(card: Tracked, other: CardDef): Boolean = game.exchange(player, card, other)
+
+	/** Whether [exchange] could happen now. */
+	fun canExchange(card: Tracked, other: CardDef): Boolean = game.canExchange(card, other)
 
 	/** Whether a copy of [def] could go back to the Supply: it has a pile there, even an empty one. */
 	fun canReturnToSupply(def: CardDef): Boolean = game.supply.homePileOf(def) != null

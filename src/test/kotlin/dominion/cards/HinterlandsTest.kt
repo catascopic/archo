@@ -8,6 +8,7 @@ import dominion.game.CardTest
 import dominion.game.CardType
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.MoveReason
 import dominion.game.PlayerScope
 import dominion.game.Seat
 import dominion.game.Zone
@@ -26,7 +27,7 @@ import kotlin.test.assertTrue
  */
 class HinterlandsTest : CardTest(
 	players = 3,
-	kingdom = listOf(Village, Smithy, Moat, Watchtower, ThroneRoom, Farmland, Inn, Souk, BorderVillage, Tunnel, Trail, Berserker),
+	kingdom = listOf(Village, Smithy, Moat, Watchtower, ThroneRoom, Farmland, Inn, Souk, BorderVillage, Tunnel, Trail, Berserker, Nomads, Trader),
 ) {
 	/** Empties the Supply pile of [card]. */
 	private fun emptyPile(card: CardDef) {
@@ -269,6 +270,36 @@ class HinterlandsTest : CardTest(
 		assertEquals(listOf<CardDef>(Gold), alice.deck.defs())
 	}
 
+	// ---- Nomads: +$ outside a play ----
+
+	@Test
+	fun `Nomads gives +1 Buy and +$2`() {
+		val buys = turn.buys
+		play(Nomads)
+		assertEquals(buys + 1, turn.buys)
+		assertEquals(2, turn.coins)
+	}
+
+	@Test
+	fun `gaining Nomads gives +$2, without asking`() = runBlocking {
+		alice.gains(Nomads)
+		assertEquals(2, turn.coins)
+	}
+
+	@Test
+	fun `trashing Nomads gives +$2`() {
+		game.put(alice.hand, Nomads)
+		alice.script.pick(Nomads) // Chapel: trash it
+		play(Chapel)
+		assertEquals(2, turn.coins)
+	}
+
+	@Test
+	fun `Nomads gained on another player's turn gives nobody anything`() = runBlocking {
+		bob.gains(Nomads)
+		assertEquals(0, turn.coins, "Alice's $ is hers alone")
+	}
+
 	// ---- Spice Merchant ----
 
 	@Test
@@ -301,6 +332,82 @@ class HinterlandsTest : CardTest(
 		play(SpiceMerchant)
 		assertEquals(0, turn.coins)
 		assertTrue(game.trash.isEmpty())
+	}
+
+	// ---- Trader: exchanging ----
+
+	@Test
+	fun `Trader trashes a card and gains a Silver per $1 it costs`() {
+		game.put(alice.hand, Estate)
+		alice.script.pick(Estate)
+		play(Trader)
+		assertEquals(listOf<CardDef>(Silver, Silver), alice.discard.defs())
+	}
+
+	@Test
+	fun `Trader counts the cost after it's trashed, so Highway makes it fewer`() {
+		play(Highway)
+		game.put(alice.hand, Gold)
+		alice.script.pick(Gold)
+		play(Trader)
+		assertEquals(List<CardDef>(5) { Silver }, alice.discard.defs())
+	}
+
+	@Test
+	fun `Trader trashing a Copper gains nothing`() {
+		game.put(alice.hand, Copper)
+		alice.script.pick(Copper)
+		play(Trader)
+		assertTrue(alice.discard.isEmpty())
+	}
+
+	@Test
+	fun `revealing Trader exchanges a gained card for a Silver, which isn't gaining it`() = runBlocking {
+		game.put(alice.hand, Trader)
+		val duchies = game.supply.pileNamed(Duchy.name)!!.size
+		val silvers = game.supply.pileNamed(Silver.name)!!.size
+		alice.script.pick(Trader) // reveal it
+		alice.gains(Duchy)
+		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
+		assertEquals(duchies, game.supply.pileNamed(Duchy.name)!!.size, "the Duchy is back")
+		assertEquals(silvers - 1, game.supply.pileNamed(Silver.name)!!.size)
+		assertEquals(listOf<CardDef>(Duchy), turn.gainedBy(alice).map { it.def }, "the Duchy was gained; the Silver wasn't")
+		assertEquals(listOf<CardDef>(Trader), alice.hand.defs())
+		assertTrue(game.events.filterIsInstance<GameEvent.Moved>().any { it.reason == MoveReason.EXCHANGE && it.card.def == Silver })
+	}
+
+	@Test
+	fun `Bob may exchange the Curse from Alice's Witch for a Silver`() {
+		game.put(bob.hand, Trader)
+		val curses = game.supply.pileNamed(Curse.name)!!.size
+		bob.script.pick(Trader)
+		play(Witch)
+		assertEquals(listOf<CardDef>(Silver), bob.discard.defs())
+		assertEquals(curses - 1, game.supply.pileNamed(Curse.name)!!.size, "only Carol's Curse is gone")
+	}
+
+	@Test
+	fun `with no Silver left, Trader isn't offered`() = runBlocking {
+		emptyPile(Silver)
+		game.put(alice.hand, Trader)
+		alice.gains(Duchy) // the script fails if Alice is asked
+		assertEquals(listOf<CardDef>(Duchy), alice.discard.defs())
+	}
+
+	@Test
+	fun `a second Trader isn't offered once the first has exchanged the card`() = runBlocking {
+		game.put(alice.hand, Trader, Trader)
+		alice.script.pick(Trader) // the script fails if she's asked again
+		alice.gains(Duchy)
+		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
+	}
+
+	@Test
+	fun `a Trader gained to the hand can exchange itself`() = runBlocking {
+		alice.script.pick(Trader)
+		aliceGains(Trader, alice.hand)
+		assertTrue(alice.hand.isEmpty())
+		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
 	}
 
 	// ---- Trail: "you may play it" when gained, trashed or discarded ----

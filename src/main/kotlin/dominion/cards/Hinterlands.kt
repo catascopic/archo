@@ -185,6 +185,27 @@ object JackOfAllTrades : CardDef("Jack of All Trades", 4), Action {
 }
 
 /**
+ * +1 Buy, +$2. When you gain or trash it, +$2: even in Clean-up, and on another player's turn,
+ * where it does nothing (your pools are empty then). Gained in your Buy phase, the $ can be spent.
+ */
+object Nomads : CardDef("Nomads", 4), Action, WhenGainThis, WhenTrashThis {
+	// Neither ability moves it, is a "you may", or is left out in Clean-up. Kotlin asks for all three,
+	// since the two interfaces give each one a default of its own.
+	override val movesThis = false
+	override val optional = false
+	override val exceptInCleanUp = false
+
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		plusCoins(2)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) = plusCoins(2)
+
+	override suspend fun PlayerScope.whenTrashThis(card: Tracked) = plusCoins(2)
+}
+
+/**
  * You may trash a Treasure from your hand. If you do, choose one: +2 Cards and +1 Action; or +1
  * Buy and +$2. No Treasure trashed, no choice.
  */
@@ -210,24 +231,51 @@ object SpiceMerchant : CardDef("Spice Merchant", 4), Action {
 }
 
 /**
+ * Trash a card from your hand (not optional), then gain a Silver per $1 it costs, as it costs
+ * after being trashed (Highway makes it fewer); Potions give none. When you gain a card, on anyone's
+ * turn, you may reveal it from your hand to exchange the gained card for a Silver: the card goes
+ * back to its pile from wherever it is, and the Silver comes to your discard pile. That isn't
+ * gaining the Silver, and the card was still gained. Only while the gained card hasn't moved and
+ * belongs to a pile, and there's a Silver left. A Trader gained to your hand can exchange itself.
+ */
+object Trader : CardDef("Trader", 4, CardType.REACTION), Action, Trigger {
+	override suspend fun Play.effect() {
+		val trashed = trashFromHand() ?: return
+		repeat(costOf(trashed.def)) { gain(Silver) }
+	}
+
+	/** A Reaction from hand, like Watchtower: offered only while it's in the hand and the exchange could happen. */
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? =
+		if (occurrence.gainer == player && card in hand && canExchange(occurrence.gained, Silver)) {
+			Response(card, oncePerOccurrence = false) {
+				reveal(card)
+				exchange(occurrence.gained, Silver)
+			}
+		} else {
+			null
+		}
+}
+
+/**
  * +1 Card, +1 Action. When you gain, trash or discard it, other than in Clean-up, you may play it,
  * from wherever it went (from the trash too: it was still trashed), on anyone's turn, using no
  * Action. Once something else has moved it, it can't be played: so a Trail that Watchtower
  * trashes as it's gained is played once at most, though both abilities trigger.
  */
 object Trail : CardDef("Trail", 4, CardType.REACTION), Action, WhenGainThis, WhenTrashThis, WhenDiscardThis {
-	// One of each for all three abilities: playing it moves it, and each is a "you may".
+	// One of each for all three abilities: playing it moves it, each is a "you may", and none
+	// happens in Clean-up.
 	override val movesThis = true
 	override val optional = true
+	override val exceptInCleanUp = true
 
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
 	}
 
-	// Unlike the other two, WhenGainThis doesn't leave out Clean-up, so it's checked here.
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-		if (!isCleanUp) playNow(card)
+		playNow(card)
 	}
 
 	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
@@ -469,7 +517,7 @@ object Farmland : CardDef("Farmland", 6), Victory, WhenGainThis {
 }
 
 val HINTERLANDS: List<CardDef> = listOf(
-	Crossroads, FoolsGold, Develop, GuardDog, Oasis, Scheme, Tunnel, JackOfAllTrades, SpiceMerchant,
-	Trail, Weaver, Berserker, Cartographer, Cauldron, Haggler, Highway, Inn, Margrave, Souk, Stables,
+	Crossroads, FoolsGold, Develop, GuardDog, Oasis, Scheme, Tunnel, JackOfAllTrades, Nomads,
+	SpiceMerchant, Trader, Trail, Weaver, Berserker, Cartographer, Cauldron, Haggler, Highway, Inn, Margrave, Souk, Stables,
 	Wheelwright, WitchsHut, BorderVillage, Farmland,
 )

@@ -202,6 +202,13 @@ class Game(
 	/** The piles outside the Supply, each made for the rule that asked for it. */
 	private val nonSupplyPiles: Map<GameRule, NonSupplyPile> = buildNonSupplyPiles()
 
+	/**
+	 * Which pile outside the Supply each card there belongs to, by name, for returning one (Trader
+	 * returning a Reward). Worked out once, while those piles are full.
+	 */
+	private val nonSupplyHomes: Map<String, NonSupplyPile> =
+		nonSupplyPiles.values.flatMap { pile -> pile.map { it.def.name to pile } }.toMap()
+
 	/** The piles outside the Supply (Joust's Rewards, Ferryman's pile), in the order the rules asked for them. */
 	val pilesOutsideSupply: List<NonSupplyPile> get() = nonSupplyPiles.values.toList()
 
@@ -543,6 +550,35 @@ class Game(
 	// A function marked @BypassesTriggers may call others marked with it: the mark is its consent.
 	@BypassesTriggers
 	fun trash(tracked: Tracked): Boolean = relocate(tracked, trash, MoveReason.TRASH)
+
+	/**
+	 * The pile a copy of [def] belongs to, in the Supply or outside it (Ferryman's pile, the
+	 * Rewards), even if it's empty: where returning one puts it. Null for a card from no pile.
+	 */
+	fun homePileOf(def: CardDef): Zone? = supply.homePileOf(def) ?: nonSupplyHomes[def.name]
+
+	/** The [def] that could be taken from a pile right now: the top of its pile, in the Supply or not. */
+	private fun takeableCopyOf(def: CardDef): Card? =
+		supply.pileFor(def)?.top ?: nonSupplyPiles.values.firstOrNull { it.top?.def == def }?.top
+
+	/** Whether [card] could be exchanged for [other] now: see [exchange]. */
+	fun canExchange(card: Tracked, other: CardDef): Boolean =
+		isTrackable(card) && homePileOf(card.card.def) != null && takeableCopyOf(other) != null
+
+	/**
+	 * Exchanges [card] for [other] (Trader; "Exchanging"): [card] goes back to the pile it belongs
+	 * to, wherever it is, and an [other] comes from its pile to [player]'s discard pile. That isn't
+	 * gaining or losing a card, so nothing triggers. It happens only if both can: [card] hasn't
+	 * been lost track of and has a pile, and there's an [other] to take. Returns whether it did.
+	 */
+	fun exchange(player: Player, card: Tracked, other: CardDef): Boolean {
+		if (!canExchange(card, other)) return false
+		// Chosen before the return, so a Silver exchanged for a Silver takes the one below it.
+		val taken = takeableCopyOf(other)!!
+		move(card, homePileOf(card.card.def)!!, reason = MoveReason.RETURN)
+		move(taken, player.discard, reason = MoveReason.EXCHANGE)
+		return true
+	}
 
 	/** Puts [card] back on top of the Supply pile it belongs to. False if it has none, or can't be moved. */
 	fun returnToSupply(card: Card): Boolean {

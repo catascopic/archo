@@ -637,6 +637,18 @@ later ability; Gained to your deck; Variable production; Cost reduction.* (`Hint
 - **Berserker is played when gained if you have an Action in play as its ability resolves** (an
   Action played by an earlier when-gain ability counts). It isn't optional, but once something
   else has moved it (Watchtower), it can't be. *Berserker.*
+- **Nomads' +$2 when gained or trashed is outside any play**, so it isn't a play's bonus, but it's
+  still a bonus (`PlayerScope.plusCoins`). Gained in your Buy phase, it can be spent. On another
+  player's turn it gives nothing to anyone. Unlike Trail's, its when-trash ability works in
+  Clean-up too. *Nomads; Effects when it's not your turn.*
+- **Trader gains a Silver per $1 the trashed card costs after it's trashed** (Highway lowers it).
+  Trashing a card is not optional. *Trader 1–2.*
+- **Trader's Reaction exchanges a card you gain, on anyone's turn** (the Curse from another
+  player's Witch). The card goes back to its pile from wherever it was gained to, and a Silver
+  comes from the Supply to your discard pile. That isn't gaining the Silver, and the card was still
+  gained. It's offered only while the gained card hasn't moved, belongs to a pile (in the Supply
+  or not), and there's a Silver to take. So a second Trader isn't offered once the first has
+  exchanged the card. A Trader gained to your hand can exchange itself. *Trader 4–8; Exchanging.*
 - **Farmland's trash isn't optional** (when gained), and it can't gain another Farmland, even as
   the only card costing exactly $2 more. *Farmland 2022.*
 

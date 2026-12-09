@@ -41,6 +41,7 @@ import dominion.cards.Silver
 import dominion.cards.SnowyVillage
 import dominion.cards.Stonemason
 import dominion.cards.TradeRoute
+import dominion.cards.Trader
 import dominion.cards.Transmute
 import dominion.cards.TreasureMap
 import dominion.cards.TrustySteed
@@ -584,6 +585,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		val gained = subject ?: return false
 		return when {
 			source.def is GainReaction -> isJunk(game, player, gained.def) || worthTopDecking(game, player, gained)
+			// Exchanging for a Silver: only junk, which a Silver beats.
+			source.def == Trader -> isJunk(game, player, gained.def)
 			else -> true
 		}
 	}
@@ -649,7 +652,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		val TAKES_THE_BEST = setOf(Purpose.GAIN, Purpose.BUY, Purpose.DISCARD_FOR_OPPONENT, Purpose.TRASH_FOR_OPPONENT)
 
 		/** Actions that must trash a card from the hand, if there's one. */
-		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop)
+		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader)
 
 		/** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */
 		const val MONEY_TO_KEEP = 6
