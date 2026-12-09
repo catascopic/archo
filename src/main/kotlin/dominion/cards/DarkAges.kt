@@ -4,6 +4,7 @@ import dominion.game.ANY_NUMBER
 import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
+import dominion.game.AttackReaction
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardType
@@ -67,19 +68,18 @@ object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
  * from your hand to gain 2 Silvers, the first onto your deck. That doesn't protect you from it.
  * Several Beggars can each be discarded for the same Attack.
  */
-object Beggar : CardDef("Beggar", 2, CardType.REACTION), Action, Trigger {
+object Beggar : CardDef("Beggar", 2), Action, AttackReaction {
 	override suspend fun Play.effect() {
 		repeat(3) { gain(Copper, hand) }
 	}
 
-	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? {
-		if (player == occurrence.attack.player || card !in hand) return null
-		return Response(card) {
-			if (discard(card)) {
-				gain(Silver, deck)
-				gain(Silver)
-			}
-		}
+	/** Discarded, not revealed. */
+	override suspend fun PlayerScope.useToReact(card: Card) = discard(card)
+
+	override suspend fun PlayerScope.reactToAttack(attack: Play): Boolean {
+		gain(Silver, deck)
+		gain(Silver)
+		return false // it doesn't protect
 	}
 }
 
@@ -277,10 +277,12 @@ object MarketSquare : CardDef("Market Square", 3, CardType.REACTION), Action, Tr
 		plusBuys(1)
 	}
 
-	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: Card): Response? {
-		if (card !in hand || occurrence.from.owner != player.id) return null
-		return Response(card, oncePerOccurrence = false) { if (discard(card)) gain(Gold) }
-	}
+	override fun PlayerScope.onCardTrashed(occurrence: Occurrence.CardTrashed, card: Card): Response? =
+		if (card in hand && occurrence.from.owner == player.id) {
+			Response(card, oncePerOccurrence = false) { if (discard(card)) gain(Gold) }
+		} else {
+			null
+		}
 }
 
 /**

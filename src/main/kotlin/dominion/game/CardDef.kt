@@ -303,23 +303,36 @@ interface Trigger {
 }
 
 /**
- * A Reaction revealed from hand when another player plays an Attack (Moat, Diplomat). This is
- * a convenience: it writes [Trigger.onAttackPlayed] for you from [canReveal] and [reactToAttack].
+ * A Reaction used from hand when another player plays an Attack: revealed (Moat, Diplomat), or
+ * discarded (Beggar). This is a convenience: it writes [Trigger.onAttackPlayed] for you from
+ * [canReveal], [useToReact] and [reactToAttack].
  */
 interface AttackReaction : Trigger {
-	/** Whether this can be revealed right now. Diplomat needs a hand of 5 or more cards. */
+	/** Whether this can be used right now. Diplomat needs a hand of 5 or more cards. */
 	fun PlayerScope.canReveal(attack: Play): Boolean = true
 
-	/** Called after the player reveals this card. Return true to be unaffected by [attack]. */
+	/**
+	 * What the player does with this card to react: the "first" part of the card, "you may first
+	 * reveal this". Most reveal it; Beggar discards it. Returns whether it was done: if not,
+	 * [reactToAttack] doesn't happen.
+	 */
+	suspend fun PlayerScope.useToReact(card: Card): Boolean {
+		reveal(card)
+		return true
+	}
+
+	/** Called after the player uses this card ([useToReact]). Return true to be unaffected by [attack]. */
 	suspend fun PlayerScope.reactToAttack(attack: Play): Boolean
 
 	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? {
 		val attack = occurrence.attack
-		if (player == attack.player || card !in hand || !canReveal(attack)) return null
-		// A Reaction can be revealed again and again (Secret Chamber), so it isn't once only.
-		return Response(card, oncePerOccurrence = false) {
-			reveal(card)
-			if (reactToAttack(attack)) attack.protect(player)
+		return if (player != attack.player && card in hand && canReveal(attack)) {
+			// A Reaction can be revealed again and again (Secret Chamber), so it isn't once only.
+			Response(card, oncePerOccurrence = false) {
+				if (useToReact(card) && reactToAttack(attack)) attack.protect(player)
+			}
+		} else {
+			null
 		}
 	}
 }
