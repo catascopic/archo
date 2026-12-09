@@ -614,3 +614,43 @@ object Spoils : CardDef("Spoils", 0), Treasure {
 
 /** The cards in Dark Ages' piles outside the Supply. */
 val DARK_AGES_NON_SUPPLY: List<CardDef> = listOf(Madman, Mercenary, Spoils)
+
+// ---- Shelters ----
+// In a game with Shelters ([Game.usesShelters]), each player starts with these three instead of
+// 3 Estates. They belong to no pile, so they can't be returned to one or exchanged.
+
+/**
+ * Current (2022) version. When you gain a Victory card, you may trash this from your hand: on
+ * anyone's turn, however you gained it, bought or not. Once for each Victory card gained.
+ */
+object Hovel : CardDef("Hovel", 1, CardType.REACTION, CardType.SHELTER), Trigger {
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? =
+		if (card in hand && occurrence.gainer == player && game.isType(occurrence.gained.card, CardType.VICTORY)) {
+			val here = game.track(card)
+			Response(card, needs = listOf(here)) { trash(here) }
+		} else {
+			null
+		}
+}
+
+/** +2 Actions. */
+object Necropolis : CardDef("Necropolis", 1, CardType.SHELTER), Action {
+	override suspend fun Play.effect() {
+		plusActions(2)
+	}
+}
+
+/**
+ * A Victory card worth 0 VP. When you trash it, +1 Card: for whoever trashes it, as with every
+ * when-trash ability. Swindler's victim trashes their own card, so it's they who draw.
+ */
+object OvergrownEstate : CardDef("Overgrown Estate", 1, CardType.SHELTER), Victory, WhenTrashThis {
+	override val victoryPointValue = 0
+
+	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
+		plusCards(1)
+	}
+}
+
+/** Each player's three Shelters, which replace the starting Estates in a game with Shelters. */
+val SHELTERS: List<CardDef> = listOf(Hovel, Necropolis, OvergrownEstate)

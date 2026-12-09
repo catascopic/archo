@@ -1,5 +1,6 @@
 package dominion.cli
 
+import dominion.cards.DARK_AGES
 import dominion.game.CardDef
 import dominion.game.GameRule
 import kotlin.random.Random
@@ -118,7 +119,17 @@ fun chooseExtraPiles(kingdom: List<CardDef>, pool: List<CardDef>, random: Random
  * Prosperity. With no Prosperity cards there's no chance, and [random] isn't touched, so seeds
  * for such kingdoms replay as before.
  */
-fun decideColonies(kingdom: List<CardDef>, expansion: Collection<CardDef>, random: Random): Boolean {
+fun decideColonies(kingdom: List<CardDef>, expansion: Collection<CardDef>, random: Random): Boolean =
+	randomCardIsFrom(kingdom, expansion, random)
+
+/**
+ * Whether a game with [kingdom] is played with Shelters, decided as Colonies are ([decideColonies]),
+ * by the kingdom's cards from Dark Ages: with a kingdom card picked at random of its own.
+ */
+fun decideShelters(kingdom: List<CardDef>, random: Random): Boolean = randomCardIsFrom(kingdom, DARK_AGES, random)
+
+/** Whether a kingdom card picked at random is from [expansion]. [random] is left alone if none is. */
+private fun randomCardIsFrom(kingdom: List<CardDef>, expansion: Collection<CardDef>, random: Random): Boolean {
 	if (kingdom.none { it in expansion }) return false
 	return kingdom[random.nextInt(kingdom.size)] in expansion
 }

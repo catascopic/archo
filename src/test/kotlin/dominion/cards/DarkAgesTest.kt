@@ -3,18 +3,22 @@ package dominion.cards
 import dominion.bots.HeuristicBot
 import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
+import dominion.cli.decideShelters
 import dominion.game.CardTest
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.ScriptedDecider
 import dominion.game.Seat
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
-import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /** The Dark Ages cards. Alice plays them on her turn; Bob is the other player. */
 class DarkAgesTest : CardTest(
@@ -800,14 +804,109 @@ class DarkAgesTest : CardTest(
 		assertTrue(game.trash.isEmpty())
 	}
 
+	// ---- Shelters ----
+
+	private fun gameWithShelters(shelters: Boolean) =
+		Game(listOf(Seat("A", ScriptedDecider()), Seat("B", ScriptedDecider())), kingdom = emptyList(), Random(0), usesShelters = shelters)
+
+	@Test
+	fun `with Shelters, each player starts with the three Shelters instead of the Estates, and the Estate pile is as usual`() {
+		val game = gameWithShelters(true)
+		for (player in game.players) {
+			val start = game.cardsOf(player).map { it.def }
+			assertEquals(7, start.count { it == Copper })
+			assertEquals(setOf(Hovel, Necropolis, OvergrownEstate), start.filter { it != Copper }.toSet())
+			assertEquals(10, start.size)
+		}
+		assertEquals(8, game.supply.pileNamed("Estate")!!.size)
+		assertTrue(game.startingCards.containsAll(SHELTERS))
+		assertFalse(gameWithShelters(false).startingCards.any { it in SHELTERS })
+	}
+
+	@Test
+	fun `a kingdom with no Dark Ages cards never has Shelters, an all-Dark Ages one always does, and a mixed one sometimes`() {
+		val random = Random(5)
+		assertFalse(decideShelters(listOf(Village, Smithy, Militia), random))
+		assertEquals(Random(5).nextInt(), random.nextInt(), "the random numbers aren't touched")
+		assertTrue(decideShelters(DARK_AGES.take(10), Random(1)))
+		val mixed = DARK_AGES.take(3) + listOf(Village, Smithy, Militia, Chapel, Moat, Cellar, Mine)
+		val withShelters = (1..1000).count { decideShelters(mixed, Random(it)) }
+		assertTrue(withShelters in 230..370, "$withShelters of 1000, expected about 300")
+	}
+
+	@Test
+	fun `Shelters belong to no pile, so they can't be returned to one`() {
+		val necropolis = game.put(alice.hand, Necropolis).single()
+		assertNull(game.homePileOf(Necropolis))
+		assertFalse(game.returnToPile(game.track(necropolis)))
+		assertEquals(listOf(Necropolis), alice.hand.defs())
+	}
+
+	@Test
+	fun `Necropolis gives +2 Actions`() {
+		val actions = turn.actions
+		play(Necropolis)
+		assertEquals(actions + 2, turn.actions)
+	}
+
+	@Test
+	fun `Overgrown Estate is worth 0 VP, and trashing it draws a card`() {
+		game.put(alice.deck, Silver)
+		game.put(alice.hand, OvergrownEstate)
+		assertEquals(0, game.score(alice))
+		alice.script.pick(OvergrownEstate)
+		play(Chapel)
+		assertEquals(listOf(Silver), alice.hand.defs())
+	}
+
+	@Test
+	fun `Overgrown Estate swindled from Bob's deck draws a card for Bob, who trashed it`() {
+		game.put(alice.deck, Gold)
+		game.put(bob.deck, Copper, OvergrownEstate)
+		play(Swindler) // nothing costs $1 for Bob to gain instead
+		assertEquals(listOf(OvergrownEstate), game.trash.defs())
+		assertEquals(listOf(Copper), bob.hand.defs())
+		assertTrue(alice.hand.isEmpty())
+	}
+
+	@Test
+	fun `Hovel can be trashed from hand when its owner gains a Victory card, and not for other cards`() = runBlocking {
+		game.put(alice.hand, Hovel)
+		alice.gains(Silver) // not asked
+		alice.script.pick(Hovel)
+		alice.gains(Estate)
+		assertEquals(listOf(Hovel), game.trash.defs())
+		assertEquals(listOf(Silver, Estate), alice.discard.defs())
+	}
+
+	@Test
+	fun `Hovel reacts to a Victory card gained on another player's turn`() {
+		game.put(bob.hand, Hovel)
+		game.put(bob.deck, Estate)
+		alice.script.pick(Estate) // Swindler: Bob gains a $2 card instead
+		bob.script.pick(Hovel)
+		play(Swindler)
+		assertEquals(listOf(Estate, Hovel), game.trash.defs())
+		assertEquals(listOf(Estate), bob.discard.defs())
+	}
+
+	@Test
+	fun `Hovel can be declined`() = runBlocking {
+		game.put(alice.hand, Hovel)
+		alice.script.pickNothing()
+		alice.gains(Duchy)
+		assertEquals(listOf(Hovel), alice.hand.defs())
+	}
+
 	// ---- Bots ----
 
 	@Test
-	fun `bots can play games with the Dark Ages cards`() = runBlocking<Unit> {
+	fun `bots can play games with the Dark Ages cards, starting with Shelters`() = runBlocking<Unit> {
 		for (seed in 1..10) {
 			val kingdom = DARK_AGES.shuffled(Random(seed)).take(10)
 			val extraPiles = chooseExtraPiles(kingdom, CURRENT_KINGDOM_CARDS, Random(seed))
-			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), extraPiles = extraPiles)
+			val seats = listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot()))
+			val game = Game(seats, kingdom, Random(seed), usesShelters = true, extraPiles = extraPiles)
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 		}

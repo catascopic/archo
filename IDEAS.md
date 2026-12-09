@@ -1230,5 +1230,17 @@ Round 3 is done:
   Mercenary is always taken. The bot's Reward and Prize choice now looks for those cards by name,
   not for any non-Kingdom card, so a Madman in the trash (Lurker) isn't judged as a Prize.
 
+Round 4 is done:
+- `Game(usesShelters = true)` starts each player with Hovel, Necropolis and Overgrown Estate
+  instead of the Estates. `startingDeck` is now nullable: null means the usual deck, Estates or
+  Shelters.
+- `decideShelters` decides it at random as `decideColonies` does, by Dark Ages' share of the
+  kingdom; `--shelters` and `--no-shelters` override it, and the setup line says "With Shelters."
+  The remote Welcome has `shelters` too, and the Python client prints the same line.
+- `Game.startingCards` is the card list players are shown (the console's `cards`, the Welcome's
+  card book): `startingPileCards` plus the Shelters, which belong to no pile.
+- Bots: Necropolis counts as a village; Hovel and Overgrown Estate are junk, to trash first.
+  Hovel's trash is always taken. The Dark Ages bot games start with Shelters.
+
 `OLD_Dominion/src/dominion/DarkAges.java` has the Java version of the set, to look at for how
 the trickier cards (Knights, Ruins, Hermit) were approached, not to copy.

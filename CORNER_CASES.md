@@ -743,6 +743,15 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   and discard, a card the attacker chooses. *Pillage 1–2.*
 - **Urchin's trash is only for another Attack card**, not Throne Room playing the same Urchin
   again, and only while it's in play. It happens before that Attack does anything. *Urchin 1–3.*
+- **Shelters replace the 3 starting Estates**, and the Estate pile in the Supply is the usual size.
+  Whether a game has them is decided at random by the kingdom's share of Dark Ages cards, with a
+  kingdom card picked of its own (not the one picked for Colonies). *Rules § "Special setup".*
+- **Shelters belong to no pile**, so they can't be returned to one (Ambassador) or exchanged.
+  *Rules § "Exchanging" IV.*
+- **Hovel reacts to any Victory card its owner gains, on anyone's turn** (2022 version: when-gain,
+  not when-buy), once per card gained. *Hovel (2022).*
+- **Overgrown Estate's +1 Card goes to whoever trashes it**, which under Swindler is the victim:
+  each other player trashes their own top card. *Overgrown Estate; Swindler.*
 
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;

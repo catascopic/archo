@@ -521,7 +521,7 @@ class Client:
 			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, trash, quit.")
 
 	def show_setup(self, welcome: dict) -> None:
-		"""The kingdom, with costs, then the extra piles ("Bane: Pawn") and whether it's with Colonies, as the console game starts."""
+		"""The kingdom, with costs, then the extra piles ("Bane: Pawn") and whether it's with Colonies or Shelters, as the console game starts."""
 		kingdom = welcome.get("kingdom", [])
 		if kingdom:
 			self.line("Kingdom: " + ", ".join(f"{self.screen.paint(name)} {self.book.by_name.get(name, {}).get('cost', '')}" for name in kingdom))
@@ -529,6 +529,8 @@ class Client:
 			self.line(f"{pile}: {self.screen.paint(card)}")
 		if welcome.get("colonies"):
 			self.line("With Platinum and Colony.")
+		if welcome.get("shelters"):
+			self.line("With Shelters.")
 
 	def show_events(self, events: list[dict]) -> None:
 		lines = []

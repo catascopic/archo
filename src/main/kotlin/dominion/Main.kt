@@ -55,6 +55,7 @@ import com.github.ajalt.clikt.parameters.types.enum
 import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.restrictTo
 import com.github.ajalt.clikt.parameters.types.path
+import dominion.cli.decideShelters
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 
@@ -70,7 +71,8 @@ them. Preview cards (Distant Lands, Snowy Village) are used if you name them, or
 random with --preview.
 
 Whether to play with Platinum and Colony is random, more likely the more Prosperity cards are in
-the kingdom (never with none), unless --colonies or --no-colonies says.
+the kingdom (never with none), unless --colonies or --no-colonies says. So is whether to start with
+Shelters instead of Estates, by the Dark Ages cards, unless --shelters or --no-shelters says.
 
 --expansions takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds,
 Hinterlands, DarkAges and Preview, and random cards come only from the ones named. Without it, they come from
@@ -98,30 +100,39 @@ private enum class BotKind(val title: String, val make: () -> Decider) {
 	}
 }
 
-/** The kingdom, whether the game is with Colonies, and the extra piles its cards asked for (Young Witch's Bane). */
-private class Setup(val kingdom: List<CardDef>, val colonies: Boolean, val extraPiles: Map<GameRule.ExtraKingdomPile, CardDef>) {
+/** The kingdom, whether the game is with Colonies and with Shelters, and the extra piles its cards asked for (Young Witch's Bane). */
+private class Setup(
+	val kingdom: List<CardDef>,
+	val colonies: Boolean,
+	val shelters: Boolean,
+	val extraPiles: Map<GameRule.ExtraKingdomPile, CardDef>,
+) {
 	/** What's printed before the game, the Kingdom's names in [colors]. */
 	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it)} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
 		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: $card" } +
-		if (colonies) "\nWith Platinum and Colony." else ""
+		(if (colonies) "\nWith Platinum and Colony." else "") +
+		if (shelters) "\nWith Shelters." else ""
 
-	fun game(seats: List<Seat>, random: Random) = Game(seats, kingdom, random, usesColonies = colonies, extraPiles = extraPiles)
+	fun game(seats: List<Seat>, random: Random) =
+		Game(seats, kingdom, random, usesColonies = colonies, usesShelters = shelters, extraPiles = extraPiles)
 }
 
 /**
- * The kingdom for [cards] and the rest at random from [pool], whether it's with Colonies (if
- * [colonies] doesn't say, by chance), and the extra piles its cards ask for, chosen with [random].
+ * The kingdom for [cards] and the rest at random from [pool], whether it's with Colonies and with
+ * Shelters (if [colonies] or [shelters] doesn't say, by chance), and the extra piles its cards ask
+ * for, chosen with [random].
  */
-private fun setUp(cards: List<CardDef>, pool: List<CardDef>, colonies: Boolean?, random: Random): Setup {
+private fun setUp(cards: List<CardDef>, pool: List<CardDef>, colonies: Boolean?, shelters: Boolean?, random: Random): Setup {
 	val kingdom = buildKingdom(cards, pool, random)
 	val withColonies = colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
+	val withShelters = shelters ?: decideShelters(kingdom, random)
 	// From the same pool as the random kingdom cards; if none there will do, from every card.
 	val extraPiles = try {
 		chooseExtraPiles(kingdom, pool, random)
 	} catch (_: IllegalArgumentException) {
 		chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random)
 	}
-	return Setup(kingdom, withColonies, extraPiles)
+	return Setup(kingdom, withColonies, withShelters, extraPiles)
 }
 
 /**
@@ -145,6 +156,10 @@ private class SetupOptions : OptionGroup() {
 
 	val withoutColonies by option("-N", "--no-colonies", help = "Play without Platinum and Colony.").flag()
 
+	val withShelters by option("--shelters", help = "Start with Shelters instead of Estates.").flag()
+
+	val withoutShelters by option("--no-shelters", help = "Start with Estates, not Shelters.").flag()
+
 	val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
 		.path(canBeFile = false)
 
@@ -165,6 +180,12 @@ private class SetupOptions : OptionGroup() {
 		return if (withColonies) true else if (withoutColonies) false else null
 	}
 
+	/** Whether to start with Shelters, if the command line said; null leaves it to chance. */
+	fun shelters(): Boolean? {
+		if (withShelters && withoutShelters) throw UsageError("--shelters and --no-shelters can't both be given.")
+		return if (withShelters) true else if (withoutShelters) false else null
+	}
+
 	// System.getProperty reads a Java system property; "user.home" is the user's home folder.
 	fun logDir(): Path = logDir ?: Path.of(System.getProperty("user.home"), "dominion-logs")
 }
@@ -178,6 +199,8 @@ private class Options(
 	val pool: List<CardDef>,
 	/** Whether to play with Colonies, if the command line said; null leaves it to chance. */
 	val colonies: Boolean?,
+	/** Whether to start with Shelters, if the command line said; null leaves it to chance. */
+	val shelters: Boolean?,
 	/** How amounts of $ and Potions are printed. */
 	val symbols: Symbols,
 	/** Whether card names are colored. */
@@ -231,7 +254,7 @@ private class DominionCommand : CliktCommand() {
 		if (name.isBlank()) throw UsageError("--name can't be empty.")
 		return Options(
 			demo = demoFlag || demoWord != null, seed = setup.seed, cards = setup.cards(), bots = botWords.map(BotKind::named),
-			pool = setup.pool(), colonies = colonies, symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
+			pool = setup.pool(), colonies = colonies, shelters = setup.shelters(), symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
 			logDir = setup.logDir(), name = name.trim(),
 		)
 	}
@@ -258,6 +281,7 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		val pool = readingWords { setup.pool() }
 		val bots = readingWords { botWords.map(BotKind::named) }
 		val colonies = setup.colonies()
+		val shelters = setup.shelters()
 		if (players + bots.size !in 2..6) throw UsageError("Dominion is for 2 to 6 players, not ${players + bots.size}.")
 		val listener = try {
 			ServerSocket(port)
@@ -267,7 +291,7 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		}
 		val seed = setup.seed ?: Random.nextInt(1_000_000)
 		val random = Random(seed) // picks the random kingdom cards, then seats the players and shuffles
-		val gameSetup = setUp(cards, pool, colonies, random)
+		val gameSetup = setUp(cards, pool, colonies, shelters, random)
 		runBlocking { serve(listener, seed, gameSetup, random, bots) }
 	}
 
@@ -313,7 +337,7 @@ private suspend fun play(options: Options) {
 	if (options.symbols == Symbols.EMOJI) System.setOut(PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8))
 	val seed = options.seed ?: Random.nextInt(1_000_000)
 	val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
-	val setup = setUp(options.cards, options.pool, options.colonies, random)
+	val setup = setUp(options.cards, options.pool, options.colonies, options.shelters, random)
 	if (options.demo) {
 		// No --bot: Big Money against balanced. One name: that bot in both seats.
 		val alice = options.bots.getOrElse(0) { BotKind.BIG }

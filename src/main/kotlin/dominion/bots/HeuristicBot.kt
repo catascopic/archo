@@ -31,6 +31,7 @@ import dominion.cards.GrandMarket
 import dominion.cards.Graverobber
 import dominion.cards.HornOfPlenty
 import dominion.cards.Housecarl
+import dominion.cards.Hovel
 import dominion.cards.HugeTurnip
 import dominion.cards.Investment
 import dominion.cards.Jester
@@ -38,6 +39,7 @@ import dominion.cards.JunkDealer
 import dominion.cards.Lurker
 import dominion.cards.NativeVillage
 import dominion.cards.Oracle
+import dominion.cards.OvergrownEstate
 import dominion.cards.PRIZES
 import dominion.cards.PearlDiver
 import dominion.cards.PirateShip
@@ -671,7 +673,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	/** Cards the bot is happy to trash when it has the choice. */
 	private fun isJunk(game: Game, player: Player, card: CardDef): Boolean = when (card) {
-		Curse -> true
+		Curse, Hovel, OvergrownEstate -> true
 		Estate -> !nearEnd(game, 4)
 		// Copper is only junk once there's better money to replace it. Without this check the bot
 		// trashed every Copper it drew, and since it never buys Copper it could end up with no

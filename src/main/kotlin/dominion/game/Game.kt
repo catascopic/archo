@@ -11,6 +11,7 @@ import dominion.cards.Gold
 import dominion.cards.Platinum
 import dominion.cards.Potion
 import dominion.cards.Province
+import dominion.cards.SHELTERS
 import dominion.cards.Silver
 import kotlin.random.Random
 
@@ -132,12 +133,22 @@ class Game(
 	/** The Kingdom cards chosen for this game, without the extra piles' cards ([cardChosenFor]). */
 	val kingdom: List<CardDef>,
 	private val random: Random = Random.Default,
-	startingDeck: List<CardDef> = List(7) { Copper } + List(3) { Estate },
+	/**
+	 * What each player starts with, if not the usual: 7 Coppers and 3 Estates, or with Shelters
+	 * ([usesShelters]) the 3 Shelters instead of the Estates.
+	 */
+	startingDeck: List<CardDef>? = null,
 	/**
 	 * Whether this game is "with Colonies": Platinum and Colony piles in the Supply, and the game
 	 * also ends when the Colonies run out. Setup decides it ([dominion.cli.decideColonies]).
 	 */
 	val usesColonies: Boolean = false,
+	/**
+	 * Whether this game is "with Shelters": each player starts with Hovel, Necropolis and
+	 * Overgrown Estate instead of 3 Estates (Rules § "Special setup"). The Estate pile is the same
+	 * size either way. Setup decides it ([dominion.cli.decideShelters]).
+	 */
+	val usesShelters: Boolean = false,
 	/**
 	 * The Kingdom card chosen for each extra pile the cards in the game ask for (Young Witch's
 	 * Bane, Ferryman's pile): see [GameRule.ExtraKingdomPile]. Setup chooses them at random
@@ -235,6 +246,12 @@ class Game(
 		(supply.piles + nonSupplyPiles.values).flatMap { pile -> pile.map { it.def } }.distinctBy { it.name }
 
 	/**
+	 * One of each card this game started with, for card lists: [startingPileCards], then the
+	 * Shelters in a game with them, which belong to no pile.
+	 */
+	val startingCards: List<CardDef> = startingPileCards + if (usesShelters) SHELTERS else emptyList()
+
+	/**
 	 * The pile [rule] made, or null if no card in this game asks for it: a pile outside the Supply
 	 * ([GameRule.PileOutsideSupply]), or an extra Kingdom pile ([GameRule.ExtraKingdomPile]),
 	 * in the Supply or not.
@@ -272,7 +289,8 @@ class Game(
 	init {
 		for (rule in rules) if (rule is GameRule.Setup) with(rule) { runSetup() }
 		for (player in players) {
-			startingDeck.forEach { createCard(it, player.deck) }
+			(startingDeck ?: (List(7) { Copper } + if (usesShelters) SHELTERS else List(3) { Estate }))
+				.forEach { createCard(it, player.deck) }
 			shuffleDeck(player)
 			draw(player, 5)
 		}
