@@ -4,7 +4,6 @@ import dominion.game.ANY_NUMBER
 import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
-import dominion.game.AttackReaction
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardType
@@ -68,19 +67,22 @@ object BandOfMisfits : CardDef("Band of Misfits", 5, CardType.COMMAND), Action {
  * from your hand to gain 2 Silvers, the first onto your deck. That doesn't protect you from it.
  * Several Beggars can each be discarded for the same Attack.
  */
-object Beggar : CardDef("Beggar", 2), Action, AttackReaction {
+object Beggar : CardDef("Beggar", 2, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		repeat(3) { gain(Copper, hand) }
 	}
 
-	/** Discarded, not revealed. */
-	override suspend fun PlayerScope.useToReact(card: Card) = discard(card)
-
-	override suspend fun PlayerScope.reactToAttack(attack: Play): Boolean {
-		gain(Silver, deck)
-		gain(Silver)
-		return false // it doesn't protect
-	}
+	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? =
+		if (occurrence.attack.player != player && card in hand) {
+			Response(card) {
+				if (discard(card)) {
+					gain(Silver, deck)
+					gain(Silver)
+				}
+			}
+		} else {
+			null
+		}
 }
 
 /**
