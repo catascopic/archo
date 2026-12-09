@@ -1040,7 +1040,7 @@ by what each part needed from the engine:
    - The console's `supply` lists the piles outside the Supply and marks each extra pile with its
      rule's name, "Bane" or "Ferryman's pile" (`Game.extraPileRulesOf`), knowing no card; `cards` shows
      their cards; the setup line names the extra piles. `cards` lists what the piles started
-     with (`Game.startingPileCards`), not what's left: once it read the top of each pile, and
+     with (now `Game.cardsInGame`, fixed at setup), not what's left: once it read the top of each pile, and
      dropped the Rewards when they were all gained, and any Supply pile that ran out.
    Bots: they reveal a Province or a Bane whenever they can, set aside a Province for Joust, and
    take Rewards and Prizes by a fixed ranking (Followers, Trusty Steed and Courser first;
