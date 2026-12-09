@@ -8,7 +8,7 @@ import threading
 import unittest
 
 from dominion_client import (
-	PROTOCOL_VERSION, BadInput, CardBook, Client, Connection, Screen, collapse_repeats, forced_answer, join_bonuses,
+	NAME_WIDTH, PROTOCOL_VERSION, BadInput, CardBook, Client, Connection, Screen, collapse_repeats, forced_answer, join_bonuses,
 	parse_address, parse_amount, parse_cards, parse_name, parse_options, parse_order, pick_index, range_hint, run,
 )
 
@@ -426,6 +426,19 @@ class Sessions(unittest.TestCase):
 		self.assertIn("  1) Smithy      ($4, Action): +3 Cards.\n  2) Copper x2   ($0, Treasure): $1.\n", shown)
 		after_off = shown.split("Details off.")[1]
 		self.assertNotIn("+3 Cards", after_off)
+
+	def test_the_supply_names_the_card_on_top_of_a_pile_named_otherwise(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS)
+		supply = [
+			{"name": "Silver", "top": {"id": 1, "name": "Silver"}, "cost": "$3", "size": 40, "notes": []},
+			{"name": "Ruins", "top": {"id": 2, "name": "Survivors"}, "cost": "$0", "size": 10, "notes": []},
+		]
+		client.show_supply(dict(view(), supply=supply))
+		text = "".join(shown)
+		self.assertIn(f"  {'Silver'.ljust(NAME_WIDTH)} $3  40 left\n", text)
+		self.assertIn(f"  {'Ruins'.ljust(NAME_WIDTH)} $0  10 left  (Survivors on top)\n", text)
 
 	def test_details_line_up_whatever_the_symbols_and_colors(self):
 		shown = []

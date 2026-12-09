@@ -24,9 +24,10 @@ val ALL_KINGDOM_CARDS: List<CardDef> = buildList {
 /**
  * The cards that aren't Kingdom cards or basic cards: those that come with a Kingdom card, in
  * piles outside the Supply (Joust's Rewards, Tournament's Prizes, Dark Ages' Spoils, Madman and
- * Mercenary), and the Shelters, which some games start with instead of Estates.
+ * Mercenary) or in it (the Ruins, with a Looter), and the Shelters, which some games start with
+ * instead of Estates.
  */
-val NON_KINGDOM_CARDS: List<CardDef> = REWARDS + PRIZES + DARK_AGES_NON_SUPPLY + SHELTERS
+val NON_KINGDOM_CARDS: List<CardDef> = REWARDS + PRIZES + DARK_AGES_NON_SUPPLY + RUINS + SHELTERS
 
 /** The kingdom cards in print today: random kingdoms are drawn from these. */
 val CURRENT_KINGDOM_CARDS: List<CardDef> = buildList {

@@ -477,7 +477,9 @@ class ConsoleDecider(
 		line()
 		for (pile in game.supply.piles) {
 			val top = pile.top
-			val shown = pile.extensions.shown() + game.extraPileRulesOf(pile).map { it.name } // "Bane"
+			// A pile of several different cards (Ruins) says which is on top.
+			val onTop = listOfNotNull(top?.takeIf { it.def.name != pile.name }?.let { "${it.def.name} on top" })
+			val shown = onTop + pile.extensions.shown() + game.extraPileRulesOf(pile).map { it.name } // "Bane"
 			val tokens = if (shown.isEmpty()) "" else "  (${shown.joinToString()})"
 			line((if (top == null) "  ${pile.name.padEnd(NAME_WIDTH)} (empty)" else "  ${colors.paint(top.def, pile.name.padEnd(NAME_WIDTH))} ${costOf(game, top.def)}  ${pile.size} left") + tokens)
 		}

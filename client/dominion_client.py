@@ -830,7 +830,9 @@ class Client:
 		self.line()
 		for pile in view["supply"]:
 			name, top = pile["name"], pile.get("top")
-			notes = f"  ({', '.join(pile['notes'])})" if pile["notes"] else ""
+			# A pile of several different cards (Ruins) says which is on top.
+			shown = ([f"{top['name']} on top"] if top is not None and top["name"] != name else []) + pile["notes"]
+			notes = f"  ({', '.join(shown)})" if shown else ""
 			if top is None:
 				self.line(f"  {name.ljust(NAME_WIDTH)} (empty){notes}")
 			else:

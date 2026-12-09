@@ -16,6 +16,7 @@ import dominion.cards.Coronet
 import dominion.cards.Courser
 import dominion.cards.CrystalBall
 import dominion.cards.Curse
+import dominion.cards.DeathCart
 import dominion.cards.Demesne
 import dominion.cards.Diadem
 import dominion.cards.Develop
@@ -52,6 +53,7 @@ import dominion.cards.Silver
 import dominion.cards.SnowyVillage
 import dominion.cards.Squire
 import dominion.cards.Stonemason
+import dominion.cards.Survivors
 import dominion.cards.TradeRoute
 import dominion.cards.Trader
 import dominion.cards.Transmute
@@ -164,6 +166,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				options.filter { gainPriority(game, player, it.def) > 0 }.sortedByDescending { gainPriority(game, player, it.def) }
 			Purpose.BUY, Purpose.GAIN ->
 				listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 }.maxByOrNull { gainPriority(game, player, it.def) })
+			// Death Cart: trash junk (a Ruins) for the $5 if there is some, else the Death Cart itself.
+			Purpose.TRASH if options.any { it.def == DeathCart && it in player.inPlay } ->
+				listOf(junkAndSurplus(game, player, options).firstOrNull() ?: options.first { it.def == DeathCart && it in player.inPlay })
 			Purpose.TRASH -> when (val thenGain = choice.thenGain) {
 				null -> junkAndSurplus(game, player, options)
 				else -> bestTrade(game, player, choice, thenGain)
@@ -239,9 +244,13 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		}
 		// Catacombs: keep the cards it looked at if they're all worth drawing, else draw 3 others.
 		if (Catacombs.Choice.TAKE in values && subject != null) {
-			val looked = game.zoneOf(subject)?.toList() ?: listOf(subject)
-			val keep = looked.all { game.isType(it, CardType.ACTION) || game.isType(it, CardType.TREASURE) && it.def != Copper }
+			val keep = allWorthDrawing(game, subject)
 			return values.indexOf(if (keep) Catacombs.Choice.TAKE else Catacombs.Choice.DISCARD)
+		}
+		// Survivors: put the two cards back if they're both worth drawing, else discard them.
+		if (Survivors.Choice.PUT_BACK in values && subject != null) {
+			val keep = allWorthDrawing(game, subject)
+			return values.indexOf(if (keep) Survivors.Choice.PUT_BACK else Survivors.Choice.DISCARD)
 		}
 		// Graverobber: take a card from the trash it would buy, else remodel an Action.
 		if (Graverobber.Choice.GAIN in values) {
@@ -671,6 +680,18 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		return maxOf(0, game.cardsOf(player).count { it.def == card } - most)
 	}
 
+	/**
+	 * Whether the cards being looked at, [one] and those with it (Catacombs' 3, Survivors' 2), are
+	 * all worth drawing: Actions, and Treasures better than Copper. Ruins are Actions, but junk.
+	 */
+	private fun allWorthDrawing(game: Game, one: Card): Boolean {
+		val looked = game.zoneOf(one)?.toList() ?: listOf(one)
+		return looked.all {
+			game.isType(it, CardType.ACTION) && !game.isType(it, CardType.RUINS) ||
+				game.isType(it, CardType.TREASURE) && it.def != Copper
+		}
+	}
+
 	/** Cards the bot is happy to trash when it has the choice. */
 	private fun isJunk(game: Game, player: Player, card: CardDef): Boolean = when (card) {
 		Curse, Hovel, OvergrownEstate -> true
@@ -679,6 +700,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		// trashed every Copper it drew, and since it never buys Copper it could end up with no
 		// money at all and never buy anything again.
 		Copper -> betterMoney(player, game) >= MONEY_TO_KEEP
+		else if game.isType(card, CardType.RUINS) -> true
 		else -> false
 	}
 

@@ -743,6 +743,21 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   and discard, a card the attacker chooses. *Pillage 1–2.*
 - **Urchin's trash is only for another Attack card**, not Throne Room playing the same Urchin
   again, and only while it's in play. It happens before that Attack does anything. *Urchin 1–3.*
+- **The Ruins pile is in the Supply with a Looter**: as many Ruins as there are Curses, dealt from
+  the 50 shuffled, after the Curses. Only its top card is seen; the card list players get still
+  names all five kinds, so it doesn't give away which were dealt. It's an Action pile costing $0
+  that can be bought, and counts as an empty Supply pile once empty. *Rules § "Special setup";
+  § IV "Split piles".*
+- **A Ruins belongs to the Ruins pile**, where it started, though it isn't named after it: returned,
+  it goes on top. Gaining "a Ruins" gains whichever is on top. *Split piles.*
+- **Ruins are gained in turn order** (Marauder, Cultist), which matters since they differ, and
+  Marauder's go to the others even with no Spoils left. *Marauder; Cultist.*
+- **Cultist's second Cultist is an Attack of its own**: a Moat must be revealed again, and it uses
+  no Action. Trashed, Cultist draws 3 for whoever trashed it. *Cultist.*
+- **Death Cart gives $5 only if it trashes something** (2019 version): itself, while it's still
+  where it was played, or an Action from your hand. Throne Room on it can trash it once; Band of
+  Misfits can't trash the Supply's copy. Gaining it gains the top 2 Ruins, one at a time. *Death
+  Cart (2019).*
 - **Shelters replace the 3 starting Estates**, and the Estate pile in the Supply is the usual size.
   Whether a game has them is decided at random by the kingdom's share of Dark Ages cards, with a
   kingdom card picked of its own (not the one picked for Colonies). *Rules § "Special setup".*

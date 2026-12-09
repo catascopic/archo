@@ -11,6 +11,7 @@ import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Silver
 import dominion.cli.buildKingdom
+import dominion.cli.chooseExtraPiles
 import dominion.game.CardChoice
 import dominion.game.Game
 import dominion.game.Purpose
@@ -99,7 +100,9 @@ class HeuristicBotTrashTest {
 		// dominion demo --bot balanced --seed 2 --cards distant lands: Alice used to end with 5 cards and no Treasures.
 		val random = Random(2)
 		val kingdom = buildKingdom(listOf(DistantLands), CURRENT_KINGDOM_CARDS, random)
-		val game = Game(listOf(Seat("Alice", HeuristicBot()), Seat("Bob", HeuristicBot())), kingdom, random)
+		// The random cards change as cards are added, so the kingdom may need extra piles (a Bane).
+		val extraPiles = chooseExtraPiles(kingdom, CURRENT_KINGDOM_CARDS, random)
+		val game = Game(listOf(Seat("Alice", HeuristicBot()), Seat("Bob", HeuristicBot())), kingdom, random, extraPiles = extraPiles)
 		game.playToEnd(turnLimit = 300)
 		for (player in game.players) {
 			val money = game.cardsOf(player).sumOf { (it.def as? Treasure)?.coinValue ?: 0 }

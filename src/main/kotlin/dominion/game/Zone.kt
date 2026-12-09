@@ -64,7 +64,7 @@ enum class Visibility {
 	/** Only the zone's owner: a hand, cards set aside face down, cards being looked at. */
 	OWNER,
 
-	/** Everyone sees the top card, and nobody the rest: a discard pile. */
+	/** Everyone sees the top card, and nobody the rest: a discard pile, a shuffled Supply pile (Ruins). */
 	TOP_CARD,
 
 	/** Nobody, the owner included: a deck. */
@@ -188,11 +188,12 @@ class FaceUpZone internal constructor(name: String, owner: PlayerId) : Zone(name
 class FaceDownMat internal constructor(name: String, owner: PlayerId) : FaceDownZone(name, owner)
 
 /**
- * One Supply pile. The pile's [name] is the card it's named after; split and mixed piles
- * (Knights, Castles, …) can hold several different cards, so ask for [top] to see what's
- * available. Tokens and other things cards put on a pile (Embargo) are in its [extensions].
+ * One Supply pile. The pile's [name] is the card it's named after, or the pile's own name for one
+ * of several different cards (Ruins; later Knights, Castles, …), so ask for [top] to see what's
+ * available. A shuffled pile shows only its top card ([Visibility.TOP_CARD]). Tokens and other
+ * things cards put on a pile (Embargo) are in its [extensions].
  */
-class SupplyPile internal constructor(name: String) : Zone(name, null) {
+class SupplyPile internal constructor(name: String, visibility: Visibility = Visibility.EVERYONE) : Zone(name, null, visibility) {
 	/** What cards keep on this pile (Embargo tokens). See [Extension]. */
 	val extensions = Extensions()
 

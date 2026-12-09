@@ -49,6 +49,7 @@ import dominion.cards.Poacher
 import dominion.cards.Procession
 import dominion.cards.Rats
 import dominion.cards.Rebuild
+import dominion.cards.RuinedVillage
 import dominion.cards.Sage
 import dominion.cards.Sailor
 import dominion.cards.Scout
@@ -85,7 +86,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Apothecary, ScryingPool, University, Alchemist, Familiar, Apprentice,
 	Crossroads, Oasis, Scheme, Cartographer, Highway, Inn, Wheelwright, Trail,
 	Forager, Ironmonger, JunkDealer, Mystic, Rebuild, Sage, Vagrant, WanderingMinstrel, Fortress, MarketSquare, Rats,
-	Procession, BanditCamp, Urchin, Madman, Necropolis,
+	Procession, BanditCamp, Urchin, Madman, Necropolis, RuinedVillage,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */

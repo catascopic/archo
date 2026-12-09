@@ -194,6 +194,23 @@ sealed interface GameRule {
 	}
 
 	/**
+	 * A pile of non-Kingdom cards added to the Supply by the cards that use it (Dark Ages' Ruins,
+	 * for the Looters): [copiesOfEach] of each of [kinds], shuffled, of which the top [size] for a
+	 * game of so many players make the pile, and the rest are left out of the game. Only its top
+	 * card is ever seen (Rules § IV, "Split piles"). Otherwise it's a Supply pile like any other:
+	 * it can be bought from, and counts when it's empty. Its cards belong to it, though none is
+	 * named after it. Cards gain from it with `gainFrom(rule)`.
+	 */
+	class ShuffledSupplyPile(
+		val name: String,
+		val kinds: List<CardDef>,
+		val copiesOfEach: Int,
+		val size: (players: Int) -> Int,
+	) : GameRule {
+		override fun toString() = name
+	}
+
+	/**
 	 * "Setup: choose an unused Kingdom card pile costing $2 or $3": [allows] says which cards
 	 * can be chosen, by what's printed on them (Young Witch's Bane: costing $2 or $3; later
 	 * Approaching Army's: an Attack). With [inSupply] the pile is added to the Supply (the Bane);

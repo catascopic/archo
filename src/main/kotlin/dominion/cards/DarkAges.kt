@@ -24,10 +24,12 @@ import dominion.game.TreasureCard
 import dominion.game.Trigger
 import dominion.game.Victory
 import dominion.game.VictoryCard
+import dominion.game.WhenGainThis
 import dominion.game.WhenTrashThis
 import dominion.game.attack
 import dominion.game.between
 import dominion.game.differentlyNamedCount
+import dominion.game.named
 import dominion.game.notOfType
 import dominion.game.ofType
 import dominion.game.upTo
@@ -172,6 +174,46 @@ object Counterfeit : CardDef("Counterfeit", 5), Treasure {
 	}
 }
 
+/**
+ * +2 Cards. Each other player gains a Ruins, in turn order. Then you may play a Cultist from your
+ * hand, which uses no Action: an Attack of its own, so a Moat must be revealed again. When you
+ * trash this, +3 Cards.
+ */
+object Cultist : CardDef("Cultist", 5, CardType.ATTACK, CardType.LOOTER), Action, WhenTrashThis {
+	// A getter, read when a game is set up: see [Ruins].
+	override val inGamesUsingThis: List<GameRule> get() = listOf(Ruins)
+
+	override suspend fun Play.effect() {
+		plusCards(2)
+		attack { gainFrom(Ruins) }
+		chooseCard(named(Cultist), hand, Purpose.PLAY, optional = true)?.let { play(it) }
+	}
+
+	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
+		plusCards(3)
+	}
+}
+
+/**
+ * Current (2019) version. You may trash this or an Action card from your hand, for +$5: no $ if
+ * you trash neither. "This" only while it's still where it was played, so not after Throne Room's
+ * first play trashed it, nor when Band of Misfits plays it from the Supply. When you gain it,
+ * gain 2 Ruins, one at a time.
+ */
+object DeathCart : CardDef("Death Cart", 4, CardType.LOOTER), Action, WhenGainThis {
+	// A getter, read when a game is set up: see [Ruins].
+	override val inGamesUsingThis: List<GameRule> get() = listOf(Ruins)
+
+	override suspend fun Play.effect() {
+		val itself = listOfNotNull(card.takeIf { canMoveSelf })
+		if (trash(ActionCard, from = hand + itself, optional = true, suffix = "for +\$5") != null) plusCoins(5)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		repeat(2) { gainFrom(Ruins) }
+	}
+}
+
 /** 1 VP per 3 Silvers you have. When you trash this, gain 3 Silvers. */
 object Feodum : CardDef("Feodum", 4), Victory, WhenTrashThis {
 	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.def == Silver } / 3
@@ -297,6 +339,17 @@ object JunkDealer : CardDef("Junk Dealer", 5), Action {
 		plusActions(1)
 		plusCoins(1)
 		trashFromHand(1)
+	}
+}
+
+/** Gain a Spoils. Each other player gains a Ruins, in turn order, even if there was no Spoils for you. */
+object Marauder : CardDef("Marauder", 4, CardType.ATTACK, CardType.LOOTER), Action {
+	// A getter, read when a game is set up: see [Ruins].
+	override val inGamesUsingThis: List<GameRule> get() = listOf(Spoils.Pile, Ruins)
+
+	override suspend fun Play.effect() {
+		gain(Spoils)
+		attack { gainFrom(Ruins) }
 	}
 }
 
@@ -561,10 +614,10 @@ object WanderingMinstrel : CardDef("Wandering Minstrel", 4), Action {
 }
 
 val DARK_AGES: List<CardDef> = listOf(
-	Altar, Armory, BandOfMisfits, BanditCamp, Beggar, Catacombs, Count, Counterfeit, Feodum, Forager,
-	Fortress, Graverobber, Hermit, HuntingGrounds, Ironmonger, JunkDealer, MarketSquare, Mystic,
-	Pillage, PoorHouse, Procession, Rats, Rebuild, Rogue, Sage, Scavenger, Squire, Storeroom, Urchin,
-	Vagrant, WanderingMinstrel,
+	Altar, Armory, BandOfMisfits, BanditCamp, Beggar, Catacombs, Count, Counterfeit, Cultist,
+	DeathCart, Feodum, Forager, Fortress, Graverobber, Hermit, HuntingGrounds, Ironmonger, JunkDealer,
+	Marauder, MarketSquare, Mystic, Pillage, PoorHouse, Procession, Rats, Rebuild, Rogue, Sage,
+	Scavenger, Squire, Storeroom, Urchin, Vagrant, WanderingMinstrel,
 )
 
 // ---- Cards from piles outside the Supply ----
@@ -614,6 +667,71 @@ object Spoils : CardDef("Spoils", 0), Treasure {
 
 /** The cards in Dark Ages' piles outside the Supply. */
 val DARK_AGES_NON_SUPPLY: List<CardDef> = listOf(Madman, Mercenary, Spoils)
+
+// ---- Ruins ----
+// In a game with a Looter, the Supply has a Ruins pile ([Ruins]): dealt from 10 of each of
+// these, shuffled, and only its top card seen.
+
+/** +$1. */
+object AbandonedMine : CardDef("Abandoned Mine", 0, CardType.RUINS), Action {
+	override suspend fun Play.effect() {
+		plusCoins(1)
+	}
+}
+
+/** +1 Card. */
+object RuinedLibrary : CardDef("Ruined Library", 0, CardType.RUINS), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+	}
+}
+
+/** +1 Buy. */
+object RuinedMarket : CardDef("Ruined Market", 0, CardType.RUINS), Action {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+	}
+}
+
+/** +1 Action. */
+object RuinedVillage : CardDef("Ruined Village", 0, CardType.RUINS), Action {
+	override suspend fun Play.effect() {
+		plusActions(1)
+	}
+}
+
+/**
+ * Looks at the top 2 cards of your deck (shuffling if needed, as for drawing), then either
+ * discards both or puts them back in any order.
+ */
+object Survivors : CardDef("Survivors", 0, CardType.RUINS), Action {
+	override suspend fun Play.effect() {
+		val looking = lookAtFromDeck(2)
+		if (!looking.isEmpty()) {
+			when (choose(Choice.entries, "You look at ${looking.joinToString { it.def.name }}", subject = looking.top)) {
+				Choice.DISCARD -> discardAll(looking)
+				Choice.PUT_BACK -> putBackInAnyOrder(looking)
+			}
+		}
+	}
+
+	enum class Choice(override val label: String) : Labeled {
+		DISCARD("Discard them"),
+		PUT_BACK("Put them back in any order"),
+	}
+}
+
+/** The five Ruins. */
+val RUINS: List<CardDef> = listOf(AbandonedMine, RuinedLibrary, RuinedMarket, RuinedVillage, Survivors)
+
+/**
+ * The Ruins pile, in the Supply in a game with a Looter (Cultist, Death Cart, Marauder): as many
+ * Ruins as there are Curses (10 for each player after the first), dealt from 10 of each, shuffled.
+ * The Looters name it in `inGamesUsingThis` through a getter: a value set up with this file's
+ * other top-level values (this one, [DARK_AGES]) can't be read safely while a card object is
+ * still being set up, since [DARK_AGES] needs those objects too.
+ */
+val Ruins = GameRule.ShuffledSupplyPile("Ruins", RUINS, copiesOfEach = 10) { players -> 10 * (players - 1) }
 
 // ---- Shelters ----
 // In a game with Shelters ([Game.usesShelters]), each player starts with these three instead of

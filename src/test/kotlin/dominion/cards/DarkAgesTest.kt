@@ -9,6 +9,9 @@ import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.ScriptedDecider
 import dominion.game.Seat
+import dominion.game.Sight
+import dominion.game.Visibility
+import dominion.game.Zone
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
@@ -26,7 +29,7 @@ class DarkAgesTest : CardTest(
 	players = 2,
 	kingdom = listOf(
 		Village, Smithy, Mill, Militia, Swindler, Rats, Graverobber, Fortress, MarketSquare, Feodum, BanditCamp, Hermit,
-		Urchin, BandOfMisfits,
+		Urchin, BandOfMisfits, Cultist, DeathCart, Marauder,
 	),
 ) {
 	// ---- Altar, Armory, Junk Dealer ----
@@ -813,6 +816,188 @@ class DarkAgesTest : CardTest(
 		alice.script.pick(Urchin)
 		play(ThroneRoom) // no question: it's the same Urchin
 		assertTrue(game.trash.isEmpty())
+	}
+
+	// ---- The Ruins pile ----
+
+	private val ruins: Zone get() = game.supply.pileNamed("Ruins")!!
+
+	/** The Ruins on top of the pile now, the top first. */
+	private fun ruinsOnTop(count: Int) = ruins.toList().takeLast(count).reversed().map { it.def }
+
+	@Test
+	fun `with a Looter, the Supply has a shuffled Ruins pile after the Curses, as many as there are Curses`() {
+		assertEquals(10, ruins.size)
+		val names = game.supply.piles.map { it.name }
+		assertEquals(names.indexOf("Curse") + 1, names.indexOf("Ruins"))
+		assertTrue(ruins.all { it.def in RUINS })
+		assertEquals(Visibility.TOP_CARD, ruins.visibility)
+		assertFalse(Sight(bob.id).seesInto(ruins), "only the top card is seen")
+		assertTrue(game.cardsInGame.containsAll(RUINS), "every kind, whichever were dealt")
+
+		val threePlayers = Game(List(3) { Seat("P$it", ScriptedDecider()) }, kingdom = listOf(Marauder), Random(0), startingDeck = emptyList())
+		assertEquals(20, threePlayers.supply.pileNamed("Ruins")!!.size)
+		val noLooter = Game(List(2) { Seat("P$it", ScriptedDecider()) }, kingdom = listOf(Village), Random(0), startingDeck = emptyList())
+		assertNull(noLooter.supply.pileNamed("Ruins"))
+	}
+
+	@Test
+	fun `a Ruins belongs to the Ruins pile and goes back on top of it`() {
+		val survivors = game.put(alice.hand, Survivors).single()
+		assertSame(ruins, game.homePileOf(Survivors))
+		assertTrue(game.returnToPile(game.track(survivors)))
+		assertEquals(Survivors, ruins.top?.def)
+		assertEquals(11, ruins.size)
+	}
+
+	@Test
+	fun `the Ruins pile counts as an empty Supply pile once it runs out`() = runBlocking {
+		val before = game.supply.emptyPileCount
+		repeat(10) { alice.gains(ruins.top!!.def) }
+		assertTrue(ruins.isEmpty())
+		assertEquals(before + 1, game.supply.emptyPileCount)
+	}
+
+	@Test
+	fun `the log names the Ruins gained, which was on top for all to see`() {
+		val top = ruinsOnTop(1).single()
+		play(Marauder)
+		val log = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+		assertTrue(log.any { it.startsWith("  Bob gains ${top.name}") }, log.toString())
+	}
+
+	// ---- Looters ----
+
+	@Test
+	fun `Marauder gains a Spoils, and each other player gains the Ruins on top`() {
+		val top = ruinsOnTop(1)
+		play(Marauder)
+		assertEquals(listOf(Spoils), alice.discard.defs())
+		assertEquals(top, bob.discard.defs())
+		assertEquals(9, ruins.size)
+	}
+
+	@Test
+	fun `Marauder's Ruins come even with no Spoils left`() = runBlocking {
+		repeat(15) { alice.gains(Spoils) }
+		play(Marauder)
+		assertEquals(1, bob.discard.size)
+	}
+
+	@Test
+	fun `Cultist draws 2, gives a Ruins, and may play a Cultist from hand without an Action`() {
+		game.put(alice.deck, Copper, Copper, Copper, Copper)
+		game.put(alice.hand, Cultist)
+		val top = ruinsOnTop(2)
+		val actions = turn.actions
+		alice.script.pick(Cultist)
+		play(Cultist)
+		assertEquals(4, alice.hand.size)
+		assertEquals(top, bob.discard.defs(), "the first Cultist's Ruins first, then the second's on top of it")
+		assertEquals(actions, turn.actions)
+		assertEquals(listOf(Cultist, Cultist), alice.inPlay.defs())
+	}
+
+	@Test
+	fun `Moat must be revealed against each Cultist`() {
+		game.put(alice.deck, Copper, Copper, Copper, Copper)
+		game.put(alice.hand, Cultist)
+		game.put(bob.hand, Moat)
+		bob.script.pick(Moat) // against the first
+		alice.script.pick(Cultist)
+		bob.script.pickNothing() // not against the second
+		play(Cultist)
+		assertEquals(1, bob.discard.size)
+	}
+
+	@Test
+	fun `trashing Cultist draws 3 cards`() {
+		game.put(alice.deck, Copper, Copper, Copper)
+		game.put(alice.hand, Cultist)
+		alice.script.pick(Cultist)
+		play(Chapel)
+		assertEquals(3, alice.hand.size)
+	}
+
+	@Test
+	fun `Death Cart can trash itself for +$5`() {
+		alice.script.pick(DeathCart)
+		play(DeathCart)
+		assertEquals(5, turn.coins)
+		assertEquals(listOf(DeathCart), game.trash.defs())
+	}
+
+	@Test
+	fun `Death Cart can trash an Action from the hand instead, and stays in play`() {
+		game.put(alice.hand, Village, Copper)
+		alice.script.pick(Village)
+		play(DeathCart)
+		assertEquals(5, turn.coins)
+		assertEquals(listOf(Village), game.trash.defs())
+		assertEquals(listOf(DeathCart), alice.inPlay.defs())
+	}
+
+	@Test
+	fun `Death Cart gives nothing if nothing is trashed`() {
+		alice.script.pickNothing()
+		play(DeathCart)
+		assertEquals(0, turn.coins)
+		assertEquals(listOf(DeathCart), alice.inPlay.defs())
+	}
+
+	@Test
+	fun `Throne Room on Death Cart can't trash it twice, so the second play needs an Action from the hand`() {
+		game.put(alice.hand, DeathCart, Village)
+		alice.script.pick(DeathCart) // Throne Room
+		alice.script.pick(DeathCart) // first play: trash itself
+		alice.script.pick(Village) // second play: only the Village is left to trash
+		play(ThroneRoom)
+		assertEquals(10, turn.coins)
+		assertEquals(listOf(DeathCart, Village), game.trash.defs())
+	}
+
+	@Test
+	fun `Band of Misfits playing Death Cart can't trash the Supply's copy`() {
+		alice.script.pick(DeathCart) // from the Supply
+		play(BandOfMisfits) // no Action in hand: nothing to choose
+		assertEquals(0, turn.coins)
+		assertTrue(game.trash.isEmpty())
+	}
+
+	@Test
+	fun `gaining Death Cart gains the top 2 Ruins`() = runBlocking {
+		val top = ruinsOnTop(2)
+		alice.gains(DeathCart)
+		assertEquals(listOf(DeathCart) + top, alice.discard.defs())
+	}
+
+	// ---- Ruins ----
+
+	@Test
+	fun `the four plain Ruins`() {
+		game.put(alice.deck, Silver)
+		val (actions, buys) = turn.actions to turn.buys
+		play(AbandonedMine)
+		play(RuinedLibrary)
+		play(RuinedMarket)
+		play(RuinedVillage)
+		assertEquals(1, turn.coins)
+		assertEquals(listOf(Silver), alice.hand.defs())
+		assertEquals(buys + 1, turn.buys)
+		assertEquals(actions + 1, turn.actions)
+	}
+
+	@Test
+	fun `Survivors discards the top 2 cards, or puts them back in any order`() {
+		game.put(alice.deck, Copper, Estate, Gold, Silver) // Silver on top
+		alice.script.option("Discard them")
+		play(Survivors)
+		assertEquals(listOf(Silver, Gold), alice.discard.defs())
+
+		alice.script.option("Put them back in any order")
+		alice.script.order(Copper, Estate) // Copper on top
+		play(Survivors)
+		assertEquals(listOf(Copper, Estate), alice.deck.defs().takeLast(2).reversed())
 	}
 
 	// ---- Shelters ----

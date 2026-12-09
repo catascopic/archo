@@ -7,11 +7,12 @@ import dominion.cards.Ferryman
 import dominion.cards.Gold
 import dominion.cards.Island
 import dominion.cards.Joust
+import dominion.cards.Marauder
 import dominion.cards.Moat
 import dominion.cards.NativeVillage
 import dominion.cards.Pawn
-import dominion.cards.Province
 import dominion.cards.PirateShip
+import dominion.cards.Province
 import dominion.cards.REWARDS
 import dominion.cards.Silver
 import dominion.cards.Smithy
@@ -20,16 +21,16 @@ import dominion.cards.Village
 import dominion.cards.YoungWitch
 import dominion.game.AmountChoice
 import dominion.game.Answer
-import dominion.game.CardChoice
 import dominion.game.Card
+import dominion.game.CardChoice
 import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.NameFor
-import dominion.game.Overpayment
 import dominion.game.Option
 import dominion.game.OptionChoice
-import dominion.game.PlayerScope
+import dominion.game.Overpayment
 import dominion.game.Player
+import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.YesNoChoice
 import dominion.game.chosen
@@ -212,6 +213,14 @@ class ConsoleDeciderTest {
 		runBlocking { console("supply", "1").chooseOption(game, game.players[0], OptionChoice("Reveal Moat?", listOf(Option("Yes", true)))) }
 		assertContains(output, Regex("""Moat .* left  \(Bane\)"""))
 		assertContains(output, Regex("""Young Witch .* left  \(Ferryman's pile, not in the Supply\)"""))
+	}
+
+	@Test
+	fun `the Supply listing names the Ruins on top, and only that one`() {
+		val game = scriptedGame(kingdom = listOf(Marauder))
+		val ruins = game.supply.pileNamed("Ruins")!!
+		runBlocking { console("supply", "1").chooseOption(game, game.players[0], OptionChoice("Go on?", listOf(Option("Yes", true)))) }
+		assertContains(output, "${"Ruins".padEnd(NAME_WIDTH)} \$0  10 left  (${ruins.top!!.def.name} on top)")
 	}
 
 	@Test

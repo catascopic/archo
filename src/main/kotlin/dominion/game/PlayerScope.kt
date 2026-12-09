@@ -132,6 +132,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
+	 * Gains the top card of the pile [rule] made: "gains a Ruins" (Marauder), whichever Ruins is
+	 * on top. Null if it's empty, or no card in this game asks for it. See the other [gain].
+	 */
+	suspend fun gainFrom(rule: GameRule, dest: Destination = discardPile): Tracked? =
+		game.pile(rule)?.let { gainFrom(it, dest) }
+
+	/**
 	 * Gains a [card] because it was just bought: a gain like any other, except that it counts as
 	 * bought (Hoard), and carries what was [overpaid] for it, for its overpay ability.
 	 */

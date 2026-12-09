@@ -83,11 +83,17 @@ class Supply internal constructor(val piles: List<SupplyPile>) {
 	fun pileNamed(name: String): SupplyPile? = piles.firstOrNull { it.name == name }
 
 	/**
-	 * The pile a copy of [def] belongs to, for returning one (Ambassador): the pile named after
-	 * it, even if it's empty. Null for cards that aren't from the Supply. Split piles (Knights)
-	 * will need each card to remember the pile it started in instead.
+	 * Which pile each card belongs to: the one it started in (Rules § IV, "Split piles"), which
+	 * for a Ruins isn't named after it. Worked out once, while the piles are full.
 	 */
-	fun homePileOf(def: CardDef): SupplyPile? = pileNamed(def.name)
+	private val homes: Map<String, SupplyPile> = piles.flatMap { pile -> pile.map { it.def.name to pile } }.toMap()
+
+	/**
+	 * The pile a copy of [def] belongs to, for returning one (Ambassador): the one it started in,
+	 * even if it's empty now, or else the pile named after it (one that started empty: Curses in a
+	 * game of one). Null for cards that aren't from the Supply.
+	 */
+	fun homePileOf(def: CardDef): SupplyPile? = homes[def.name] ?: pileNamed(def.name)
 
 	val emptyPileCount: Int get() = piles.count { it.isEmpty() }
 }
@@ -172,6 +178,12 @@ class Game(
 	 */
 	private val cards = ArrayList<Card>()
 
+	/**
+	 * Each different card the game has, in the order they first came up in setup: for
+	 * [cardsInGame]. A pile only partly dealt (Ruins) adds every kind it could have had.
+	 */
+	private val cardKinds = LinkedHashSet<CardDef>()
+
 	/** Where each card is right now, by [Card.id], like [cards]. Only [setLocation] writes it. */
 	private val locations = ArrayList<Location>()
 
@@ -244,6 +256,7 @@ class Game(
 	 */
 	fun pile(rule: GameRule): Zone? = nonSupplyPiles[rule]
 		?: (rule as? GameRule.ExtraKingdomPile)?.let { extraPiles[it] }?.let { supply.pileNamed(it.name) }
+		?: (rule as? GameRule.ShuffledSupplyPile)?.takeIf { it in rules }?.let { supply.pileNamed(it.name) }
 
 	/** The Kingdom card chosen for [rule] (Young Witch's Bane), or null if no card in this game asks for one. */
 	fun cardChosenFor(rule: GameRule.ExtraKingdomPile): CardDef? = extraPiles[rule]
@@ -287,10 +300,11 @@ class Game(
 	 * during setup and none after. Worked out once, here, after `init` has made the starting
 	 * decks, and fixed from then on, so a pile that runs out (the Rewards all gained) still has its
 	 * card here. In the order the cards were made: the Supply's piles, the piles outside it, then
-	 * cards that are only in the starting decks (Shelters). The `cards` command lists these, and
-	 * naming a card suggests them.
+	 * cards that are only in the starting decks (Shelters). A shuffled pile only partly dealt
+	 * (Ruins) has every kind it could have had here, so the list doesn't give away which kinds were
+	 * left out. The `cards` command lists these, and naming a card suggests them.
 	 */
-	val cardsInGame: List<CardDef> = cards.map { it.def }.distinct()
+	val cardsInGame: List<CardDef> = cardKinds.toList()
 
 	fun player(id: PlayerId): Player = players[id.index]
 
@@ -474,7 +488,8 @@ class Game(
 		val added = rules.mapNotNull { rule ->
 			when (rule) {
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
-				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile -> null
+				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile,
+				is GameRule.ShuffledSupplyPile -> null
 			}
 		}
 		if (added.isEmpty()) return card.types
@@ -720,6 +735,7 @@ class Game(
 	internal fun createCard(def: CardDef, zone: Zone): Card {
 		val card = Card(cards.size, def)
 		cards += card
+		cardKinds += def
 		place(card, zone)
 		return card
 	}
@@ -772,11 +788,17 @@ class Game(
 		sizes[Province] = provincePileSize
 		if (usesColonies) sizes[Colony] = if (playerCount == 2) 8 else 12
 		sizes[Curse] = 10 * (playerCount - 1)
-		for (def in kingdom.sortedWith(compareBy({ it.printedCost }, { it.name }))) sizes[def] = kingdomPileSize(def)
-		val piles = sizes.map { (def, size) ->
-			SupplyPile(def.name).also { pile -> repeat(size) { createCard(def, pile) } }
+		fun pileOf(def: CardDef, size: Int) = SupplyPile(def.name).also { pile -> repeat(size) { createCard(def, pile) } }
+		val basic = sizes.map { (def, size) -> pileOf(def, size) }
+		// After the Curses: the shuffled piles the cards in the game add (Ruins), dealt from all
+		// their cards. The rest are left out of the game.
+		val added = rules.filterIsInstance<GameRule.ShuffledSupplyPile>().map { rule ->
+			cardKinds += rule.kinds
+			val dealt = rule.kinds.flatMap { def -> List(rule.copiesOfEach) { def } }.shuffled(random).take(rule.size(playerCount))
+			SupplyPile(rule.name, Visibility.TOP_CARD).also { pile -> dealt.forEach { createCard(it, pile) } }
 		}
-		return Supply(piles)
+		val kingdomPiles = kingdom.sortedWith(compareBy({ it.printedCost }, { it.name })).map { pileOf(it, kingdomPileSize(it)) }
+		return Supply(basic + added + kingdomPiles)
 	}
 
 	/** A Kingdom card's pile: its own size if it says (Rats), as many as the Victory piles for a Victory card, else 10. */
@@ -796,7 +818,7 @@ class Game(
 					val def = extraPiles.getValue(rule)
 					piles[rule] = NonSupplyPile(def.name).also { pile -> repeat(kingdomPileSize(def)) { createCard(def, pile) } }
 				}
-				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup -> {}
+				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.ShuffledSupplyPile -> {}
 			}
 		}
 		return piles

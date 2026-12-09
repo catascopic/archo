@@ -1244,5 +1244,23 @@ Round 4 is done:
 - Bots: Necropolis counts as a village; Hovel and Overgrown Estate are junk, to trash first.
   Hovel's trash is always taken. The Dark Ages bot games start with Shelters.
 
+Round 5 is done:
+- `GameRule.ShuffledSupplyPile` adds a non-Kingdom Supply pile that's shuffled and dealt from a
+  larger set: `Ruins` is 10 of each Ruins, of which as many as there are Curses go in the pile,
+  after the Curses. The pile is a `SupplyPile` with `Visibility.TOP_CARD`, which `Sight` already
+  handled (a discard pile's rule), so the log names a Ruins gained from the top and nothing else.
+  The console and the Python client name the card on top of a pile not named after it ("Ruins
+  … (Survivors on top)").
+- Each card's home pile is now the one it started in (`Supply.homes`), not the pile with its
+  name, so a returned Ruins goes back to the Ruins pile. Knights will need the same.
+- `gainFrom(rule)` gains the top card of a rule's pile ("each other player gains a Ruins").
+- `cardsInGame` lists every kind a shuffled pile could have had, not only those dealt.
+- The Looters name `Ruins` in `inGamesUsingThis` through a getter: the objects and the file's
+  top-level values are set up in turn, and an object reading a top-level value of its own file
+  while it's being set up can find it not yet set.
+- Bots: Ruins are junk (trashed first, Death Cart's choice too); Ruined Village counts as a
+  cantrip. Survivors puts the cards back only if both are worth drawing. A bot test that
+  replays an old random kingdom now chooses extra piles, since new cards change that kingdom.
+
 `OLD_Dominion/src/dominion/DarkAges.java` has the Java version of the set, to look at for how
 the trickier cards (Knights, Ruins, Hermit) were approached, not to copy.
