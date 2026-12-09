@@ -295,13 +295,21 @@ in the game, with its cost, types and summary, so a client can look cards up wit
 
 ### Messages
 
-One JSON object per message, its kind in `"type"`. They're the classes in `remote/Messages.kt`,
+Over plain TCP, one JSON object per line, its kind in `"type"`. They're the classes in `remote/Messages.kt`,
 written and read by kotlinx.serialization (`protocolJson`): a sealed type's subclass goes in
 `"type"` by its `@SerialName`, a null field is left out, and fields a reader doesn't know are
 ignored, so a newer server can add some without breaking an older client.
 
 From the server (`ServerMessage`):
-- `welcome`: protocol version, your seat, the players, and the game's cards (as above).
+- `seated`: the answer to a `hello`: your name, and a token that takes your place back if the
+  connection drops.
+- `lobby`: before the game, who has joined (bots included) and how many players it's still
+  waiting for. Sent to everyone joined whenever it changes.
+- `error`: something that couldn't be used at all: a line that isn't a message, or a refused
+  `hello` (wrong protocol version, no name, a name taken, an unknown token, a game already
+  started), after which the connection is closed.
+- `welcome`: protocol version, your seat, the players, and the game's cards (as above). Sent as
+  the game starts, and again on a resume.
 - `events`: what just happened, as this player saw it: each event's data (`EventData`), with
   hidden cards left out (see "What the engine needs first"), and its line of text.
 - `question`: a numbered question: for whom (a seat: someone else's during a turn you control),
@@ -313,12 +321,12 @@ From the server (`ServerMessage`):
   the client just answers it again.
 - `gameOver`: the result lines, as the console prints them, and the scores.
 
-From the client (`ClientMessage`), a reply named for its shape, each with the question's number,
-so a reply that crossed with a newer question is rejected, not applied to the wrong one: `cards`
-(ids), `option` (an index), `options` (indexes), `yesNo`, `name` (a card's name), and
-`spendCoffers` (how many, which is `Answer.SpendCoffers`: the engine then asks again, so a new
-question with a new number follows). Still to come, with the server: `hello`, with a name, or a
-token to resume a seat after a dropped connection.
+From the client (`ClientMessage`): first a `hello`, with the protocol version it speaks and a
+name to join with, or the token from `seated` to come back. Then replies, each named for its
+shape and with the question's number, so a reply that crossed with a newer question is
+rejected, not applied to the wrong one: `cards` (ids), `option` (an index), `options` (indexes),
+`yesNo`, `name` (a card's name), and `spendCoffers` (how many, which is `Answer.SpendCoffers`:
+the engine then asks again, so a new question with a new number follows).
 
 How each `Decider` call is asked and answered:
 
@@ -378,12 +386,23 @@ and the data it sends come from the same place.
   a bad reply is `rejected` rather than throwing inside the game. `start` sends the `welcome`
   and `finish` the `gameOver`.
 - `playerView`, the events as data, and the message classes (done).
-- A session per connection, with its seat, its own `EventFormatter`, and the question waiting,
-  if any. On a resume, it sends `welcome`, the log so far and that question again: the game was
-  simply waiting the whole time.
-- The transport: WebSocket (Ktor on the server, the `websockets` package in Python), which a web
-  page can use too. Newline-separated JSON over a plain socket would be simpler, but only for
-  Python.
+- `GameServer` (done), which hosts one game: it takes connections, seats each player who says
+  hello, and once they're all there, seats them with the bots in a random order and plays. Each
+  player's decider talks through channels; a pump passes what it sends on to the player's
+  connection, or drops it while they have none. On a resume (a hello with the token),
+  `RemoteDecider.replay` sends the `welcome`, the events so far and the question waiting again:
+  the game was simply waiting the whole time. A hello with a token while the old connection is
+  still open replaces it, which also covers a connection that died without either end noticing.
+  A player who leaves before the game starts gives up their place.
+- It all runs on one thread (`runBlocking`'s), one coroutine at a time, so nothing needs a lock:
+  only the socket reads and writes, which hold up a thread while they wait, go to
+  `Dispatchers.IO`.
+- The transport: plain TCP, a line of JSON per message. Nothing extra on either side (Python's
+  `socket` and `json` will do), and `ncat` can talk to it by hand. A browser can't open a plain
+  socket, so a web page will need a WebSocket endpoint as well: the same messages, a line each
+  becoming a frame each, beside the TCP one.
+- `dominion serve` sets the game up from the same options as a console game, plus `--players`
+  (how many connect), `--bot` (bots to add) and `--port`, and logs it as a spectator sees it.
 
 **Testing it without a network.** `ProtocolRoundTripTest` plays bot games over every kingdom
 card with each bot's every decision sent through the protocol: the question and the events are
@@ -393,6 +412,9 @@ every kind of question came up, and that no player's view holds another's deck s
 event kind comes up too, except the Embargo and Pirate Ship tokens, which these games happen
 not to produce. `RemoteDeciderTest` covers the channels themselves: the order of messages, each kind of
 rejection, Coffers and naming a card. Then the network is only a thin layer on top.
+`GameServerTest` plays it over real sockets on this machine, with clients that answer every
+question at random, among the answers that fit: none is rejected, and the engine takes them all.
+It also covers resuming, the lobby, and each refusal.
 
 ### In order
 
@@ -400,11 +422,12 @@ rejection, Coffers and naming a card. Then the network is only a thin layer on t
    Done: `Visibility`, `Sight` and `GameEvent.UnseenMove`.
 2. Message classes, `PlayerView` and `RemoteDecider`, with the bot-through-the-protocol tests.
    Done: `remote/`.
-3. The WebSocket server: a `dominion serve` command that seats remote players and bots in one
-   game, set up from the command line as now.
+3. The server: a `dominion serve` command that seats remote players and bots in one game, set
+   up from the command line as now. Done: `GameServer`, over plain TCP for now.
 4. The Python client.
 
-Later, perhaps: several games on one server, spectators, time limits, and replays. The game is
+Later, perhaps: a WebSocket endpoint for a web page, several games on one server, spectators,
+time limits, and replays. The game is
 seeded, so the seed and every answer in order should replay a game exactly, which would also
 give saving and resuming without writing out any game state, once a test shows replays are
 exact.

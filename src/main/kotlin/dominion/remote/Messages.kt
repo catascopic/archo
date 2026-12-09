@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
  * plain values ([SeenCard], [ZoneRef], seat numbers), so what's sent can't drag the game along.
  */
 
-/** The protocol's version, sent in [ServerMessage.Welcome]. Raise it when a message changes. */
+/** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
 const val PROTOCOL_VERSION = 1
 
 /**
@@ -49,7 +49,28 @@ data class CardInfo(val name: String, val cost: String, val types: List<String>,
 /** What the server sends. */
 @Serializable
 sealed interface ServerMessage {
-	/** Sent first: who the player is (their seat), who's playing, and every card in the game. */
+	/**
+	 * The answer to a [ClientMessage.Hello]: the player has a place in the game, as [name]. Sending
+	 * [token] in a later hello takes the place back, after a dropped connection.
+	 */
+	@Serializable
+	@SerialName("seated")
+	data class Seated(val name: String, val token: String) : ServerMessage
+
+	/** Before the game: who has joined so far, and how many more players it's waiting for. Sent to each of them whenever it changes. */
+	@Serializable
+	@SerialName("lobby")
+	data class Lobby(val players: List<String>, val waitingFor: Int) : ServerMessage
+
+	/**
+	 * Something the client sent couldn't be used at all: a line that isn't a message, or a hello
+	 * that's refused (then the connection is closed). Replies that don't fit get [Rejected] instead.
+	 */
+	@Serializable
+	@SerialName("error")
+	data class Error(val reason: String) : ServerMessage
+
+	/** Sent as the game starts, and again on a resume: who the player is (their seat), who's playing, and every card in the game. */
 	@Serializable
 	@SerialName("welcome")
 	data class Welcome(val protocol: Int, val you: Int, val players: List<String>, val cards: List<CardInfo>) : ServerMessage
@@ -94,6 +115,14 @@ sealed interface ClientMessage {
 	sealed interface Reply : ClientMessage {
 		val question: Int
 	}
+
+	/**
+	 * The first thing a client sends: the [protocol] version it speaks, and either a [name] to join
+	 * the game under or the [token] it was given ([ServerMessage.Seated]), to take its place back.
+	 */
+	@Serializable
+	@SerialName("hello")
+	data class Hello(val protocol: Int, val name: String? = null, val token: String? = null) : ClientMessage
 
 	/** Cards, by id: the ones chosen ([Ask.Cards]), or all of them in order, top first ([Ask.Order]). */
 	@Serializable

@@ -29,16 +29,22 @@ import dominion.game.Game
 import dominion.game.Player
 import dominion.game.Seat
 import dominion.game.costText
+import dominion.remote.GameServer
 import java.io.FileDescriptor
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.PrintStream
+import java.net.ServerSocket
 import java.nio.file.Path
 import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.main
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.optional
+import com.github.ajalt.clikt.parameters.groups.OptionGroup
+import com.github.ajalt.clikt.parameters.groups.provideDelegate
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
@@ -46,6 +52,7 @@ import com.github.ajalt.clikt.parameters.options.varargValues
 import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.enum
 import com.github.ajalt.clikt.parameters.types.int
+import com.github.ajalt.clikt.parameters.types.restrictTo
 import com.github.ajalt.clikt.parameters.types.path
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
@@ -69,6 +76,8 @@ Preview, and random cards come only from the ones named. Without it, they come f
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
 balanced buys money and a mix of Actions, with villages to play them.
+
+To host a game for players who connect from elsewhere, see dominion serve --help.
 
 Examples:
 
@@ -95,6 +104,67 @@ private class Setup(val kingdom: List<CardDef>, val colonies: Boolean, val extra
 		if (colonies) "\nWith Platinum and Colony." else ""
 
 	fun game(seats: List<Seat>, random: Random) = Game(seats, kingdom, random, usesColonies = colonies, extraPiles = extraPiles)
+}
+
+/**
+ * The kingdom for [cards] and the rest at random from [pool], whether it's with Colonies (if
+ * [colonies] doesn't say, by chance), and the extra piles its cards ask for, chosen with [random].
+ */
+private fun setUp(cards: List<CardDef>, pool: List<CardDef>, colonies: Boolean?, random: Random): Setup {
+	val kingdom = buildKingdom(cards, pool, random)
+	val withColonies = colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
+	// From the same pool as the random kingdom cards; if none there will do, from every card.
+	val extraPiles = try {
+		chooseExtraPiles(kingdom, pool, random)
+	} catch (_: IllegalArgumentException) {
+		chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random)
+	}
+	return Setup(kingdom, withColonies, extraPiles)
+}
+
+/**
+ * The options that say how to set the game up, which `dominion` and `dominion serve` share. An
+ * `OptionGroup` declares options as a command does, and a command takes them all in with
+ * `by SetupOptions()`.
+ */
+private class SetupOptions : OptionGroup() {
+	val seed by option("-s", "--seed", help = "Replay a kingdom and shuffle.").int()
+
+	// `varargValues` takes every word up to the next option: PowerShell splits `witch,moat` into two words.
+	val cardWords by option("-c", "--cards", help = "Cards to include, by name; the rest of the 10 are random.")
+		.varargValues().default(emptyList())
+
+	val expansionWords by option("-x", "--expansions", help = "Random cards only from these expansions: BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds, Preview.")
+		.varargValues().default(emptyList())
+
+	val preview by option("-p", "--preview", help = "Random cards can also be preview cards.").flag()
+
+	val withColonies by option("-C", "--colonies", help = "Play with Platinum and Colony.").flag()
+
+	val withoutColonies by option("-N", "--no-colonies", help = "Play without Platinum and Colony.").flag()
+
+	val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
+		.path(canBeFile = false)
+
+	/** The cards named with --cards. */
+	fun cards(): List<CardDef> = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
+
+	/** Where random kingdom cards come from. */
+	fun pool(): List<CardDef> {
+		// Without --expansions, random cards come from the expansions in print (the default: all of them).
+		val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS
+			else parseExpansions(expansionWords.joinToString(" "), EXPANSIONS)
+		return if (preview) (base + PREVIEW).distinct() else base
+	}
+
+	/** Whether to play with Colonies, if the command line said; null leaves it to chance. */
+	fun colonies(): Boolean? {
+		if (withColonies && withoutColonies) throw UsageError("--colonies and --no-colonies can't both be given.")
+		return if (withColonies) true else if (withoutColonies) false else null
+	}
+
+	// System.getProperty reads a Java system property; "user.home" is the user's home folder.
+	fun logDir(): Path = logDir ?: Path.of(System.getProperty("user.home"), "dominion-logs")
 }
 
 /** What the command line asked for. [pool] is where random kingdom cards come from. */
@@ -131,31 +201,15 @@ private class DominionCommand : CliktCommand() {
 
 	private val demoFlag by option("-d", "--demo", help = "Watch two bots play (takes --cards, --seed and --bot too).").flag()
 
-	private val seed by option("-s", "--seed", help = "Replay a kingdom and shuffle.").int()
-
-	// `varargValues` takes every word up to the next option: PowerShell splits `witch,moat` into two words.
-	private val cardWords by option("-c", "--cards", help = "Cards to include, by name; the rest of the 10 are random.")
-		.varargValues().default(emptyList())
+	private val setup by SetupOptions()
 
 	private val botWords by option("-b", "--bot", help = "The bot you play against: big (the default) or balanced. With demo, two bots: Alice's and Bob's.")
 		.varargValues().default(emptyList())
-
-	private val expansionWords by option("-x", "--expansions", help = "Random cards only from these expansions: BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds, Preview.")
-		.varargValues().default(emptyList())
-
-	private val preview by option("-p", "--preview", help = "Random cards can also be preview cards.").flag()
-
-	private val withColonies by option("-C", "--colonies", help = "Play with Platinum and Colony.").flag()
-
-	private val withoutColonies by option("-N", "--no-colonies", help = "Play without Platinum and Colony.").flag()
 
 	private val symbols by option("-y", "--symbols", help = "How to show \$ and Potions: plain (+\$3, the default) or emoji (+3🪙, 🧪).")
 		.enum<Symbols>(ignoreCase = true) { it.name.lowercase() }.default(Symbols.PLAIN)
 
 	private val colors by option("-k", "--colors", help = "Color card names by type (Treasure gold, Victory green, Curse purple, Reaction blue, Reserve tan, Duration orange, Action gray).").flag()
-
-	private val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
-		.path(canBeFile = false)
 
 	private val name by option("-n", "--name", help = "Your name in the scores (default: You). Games with bots only.")
 		.default("You")
@@ -171,26 +225,85 @@ private class DominionCommand : CliktCommand() {
 	}
 
 	private fun options(): Options {
-		if (withColonies && withoutColonies) throw UsageError("--colonies and --no-colonies can't both be given.")
+		val colonies = setup.colonies()
 		if (name.isBlank()) throw UsageError("--name can't be empty.")
-		val cards = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
-		val bots = botWords.map(BotKind::named)
-		// Without --expansions, random cards come from the expansions in print (the default: all of them).
-		val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS
-			else parseExpansions(expansionWords.joinToString(" "), EXPANSIONS)
-		val pool = if (preview) (base + PREVIEW).distinct() else base
-		val colonies = if (withColonies) true else if (withoutColonies) false else null
 		return Options(
-			demo = demoFlag || demoWord != null, seed = seed, cards = cards, bots = bots, pool = pool,
-			colonies = colonies, symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
-			// System.getProperty reads a Java system property; "user.home" is the user's home folder.
-			logDir = logDir ?: Path.of(System.getProperty("user.home"), "dominion-logs"),
-			name = name.trim(),
+			demo = demoFlag || demoWord != null, seed = setup.seed, cards = setup.cards(), bots = botWords.map(BotKind::named),
+			pool = setup.pool(), colonies = colonies, symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
+			logDir = setup.logDir(), name = name.trim(),
 		)
 	}
 }
 
-fun main(args: Array<String>) = DominionCommand().main(args)
+/** `dominion serve`: hosts a game that players join from elsewhere, with `dominion`'s setup options. */
+private class ServeCommand : CliktCommand(name = "dominion serve") {
+	override fun help(context: Context) =
+		"Host a game for players who connect from elsewhere, with bots in any other seats. Each player connects to the port, says hello with a name, and is seated; once they're all here, the game starts."
+
+	private val setup by SetupOptions()
+
+	private val players by option("-P", "--players", help = "How many players connect (default 2).")
+		.int().restrictTo(1..6).default(2)
+
+	private val botWords by option("-b", "--bot", help = "Bots to play too, one word each: big or balanced.")
+		.varargValues().default(emptyList())
+
+	private val port by option("-o", "--port", help = "The port players connect to (default 7777).")
+		.int().restrictTo(1..65535).default(7777)
+
+	override fun run() {
+		val cards = readingWords { setup.cards() }
+		val pool = readingWords { setup.pool() }
+		val bots = readingWords { botWords.map(BotKind::named) }
+		val colonies = setup.colonies()
+		if (players + bots.size !in 2..6) throw UsageError("Dominion is for 2 to 6 players, not ${players + bots.size}.")
+		val listener = try {
+			ServerSocket(port)
+		} catch (e: IOException) {
+			// `CliktError` makes Clikt print the message and exit, as it does for its own errors.
+			throw CliktError("Can't take connections on port $port: ${e.message}")
+		}
+		val seed = setup.seed ?: Random.nextInt(1_000_000)
+		val random = Random(seed) // picks the random kingdom cards, then seats the players and shuffles
+		val gameSetup = setUp(cards, pool, colonies, random)
+		runBlocking { serve(listener, seed, gameSetup, random, bots) }
+	}
+
+	/** Waits for the players and plays the game, logging it as someone watching would see it. */
+	private suspend fun serve(listener: ServerSocket, seed: Int, gameSetup: Setup, random: Random, bots: List<BotKind>) {
+		val title = "Dominion: a game for ${counted(players, "player")} from elsewhere" + (if (bots.isEmpty()) "" else " and ${counted(bots.size, "bot")}") + " (seed $seed)"
+		val log = GameLog.start(setup.logDir(), seed, listOf(title, gameSetup.describe(NameColors.OFF)))
+		println(title)
+		println(gameSetup.describe(NameColors.OFF))
+		val botSeats = bots.mapIndexed { i, bot -> Seat(if (bots.size == 1) "Bot" else "Bot ${i + 1}", bot.make()) }
+		println("Waiting for ${counted(players, "player")} on port ${listener.localPort}.")
+		// `use` closes the listener when the block ends, however it ends.
+		val game = listener.use {
+			GameServer(it, players, botSeats).run(random, { seats ->
+				gameSetup.game(seats.map { seat -> Seat(seat.name, LoggingDecider(seat.decider, log)) }, random)
+			})
+		}
+		log.finish(game, resultLines(game))
+		println()
+		resultLines(game).forEach(::println)
+	}
+}
+
+/** "1 player", "2 players". */
+private fun counted(count: Int, noun: String) = if (count == 1) "1 $noun" else "$count ${noun}s"
+
+/** Runs [read], reporting a bad name in what it reads (an IllegalArgumentException) as Clikt reports its own usage errors. */
+private inline fun <T> readingWords(read: () -> T): T = try {
+	read()
+} catch (e: IllegalArgumentException) {
+	throw UsageError(e.message ?: "Bad arguments.")
+}
+
+/** `dominion serve …` is the server; anything else is a game at this console. */
+fun main(args: Array<String>) {
+	if (args.firstOrNull() == "serve") ServeCommand().main(args.drop(1))
+	else DominionCommand().main(args)
+}
 
 private suspend fun play(options: Options) {
 	// Emoji need UTF-8, which Java uses for output only if the console's code page already is (the
@@ -198,15 +311,7 @@ private suspend fun play(options: Options) {
 	if (options.symbols == Symbols.EMOJI) System.setOut(PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8))
 	val seed = options.seed ?: Random.nextInt(1_000_000)
 	val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
-	val kingdom = buildKingdom(options.cards, options.pool, random)
-	val colonies = options.colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
-	// From the same pool as the random kingdom cards; if none there will do, from every card.
-	val extraPiles = try {
-		chooseExtraPiles(kingdom, options.pool, random)
-	} catch (_: IllegalArgumentException) {
-		chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random)
-	}
-	val setup = Setup(kingdom, colonies, extraPiles)
+	val setup = setUp(options.cards, options.pool, options.colonies, random)
 	if (options.demo) {
 		// No --bot: Big Money against balanced. One name: that bot in both seats.
 		val alice = options.bots.getOrElse(0) { BotKind.BIG }
