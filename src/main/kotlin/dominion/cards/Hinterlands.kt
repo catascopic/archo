@@ -25,7 +25,6 @@ import dominion.game.Victory
 import dominion.game.WhenDiscardThis
 import dominion.game.WhenGainThis
 import dominion.game.WhenTrashThis
-import dominion.game.isProtectedFromAttacks
 import dominion.game.named
 import dominion.game.notOfType
 import dominion.game.upTo
@@ -619,26 +618,28 @@ object Mandarin : CardDef("Mandarin", 5), Action, WhenGainThis {
  * +$1. Each other player reveals their top 2 cards, trashes a Silver or Gold among them that you
  * choose, discards the rest, and gains a Copper if neither was a Treasure; then you gain the
  * trashed cards that are still in the trash. When you buy it, the same attack happens, before
- * you gain it. Buying isn't playing an Attack, so Moat can't be revealed then, but Lighthouse
- * still protects: it's an Attack's effect either way.
+ * you gain it, to every other player: buying isn't playing an Attack, and Moat and Lighthouse
+ * only work against a played one (Noble Brigand 2; Lighthouse).
  */
 object NobleBrigand : CardDef("Noble Brigand", 4, CardType.ATTACK), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCoins(1)
-		val trashed = mutableListOf<Card>()
-		attack { robbedBy(attacker)?.let { trashed += it } }
-		gainTrashed(trashed)
+		rob(others.filterNot { isUnaffected(it.player) })
 	}
 
 	override fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: Card): Response? =
 		if (occurrence.bought == card && occurrence.buyer == player) {
-			Response(card, mandatory = true) {
-				val victims = others.filterNot { game.isProtectedFromAttacks(it.player) }
-				gainTrashed(victims.mapNotNull { it.robbedBy(this) })
-			}
+			Response(card, mandatory = true) { rob(others) }
 		} else {
 			null
 		}
+
+	/** The attack on [victims], in turn order; then this player gains what was trashed. */
+	private suspend fun PlayerScope.rob(victims: List<PlayerScope>) {
+		val trashed = victims.mapNotNull { it.robbedBy(this) }
+		// Only those still in the trash: a when-trash ability may have moved one.
+		for (card in trashed) if (game.zoneOf(card) === game.trash) gain(card)
+	}
 
 	/** The attack on this player, [robber] choosing: returns the card trashed, if one was. */
 	private suspend fun PlayerScope.robbedBy(robber: PlayerScope): Card? {
@@ -652,11 +653,6 @@ object NobleBrigand : CardDef("Noble Brigand", 4, CardType.ATTACK), Action, Trig
 		discardAll(revealed.toList())
 		if (!anyTreasure) gain(Copper)
 		return trashed
-	}
-
-	/** Gains the [trashed] cards still in the trash: a when-trash ability may have moved one. */
-	private suspend fun PlayerScope.gainTrashed(trashed: List<Card>) {
-		for (card in trashed) if (game.zoneOf(card) === game.trash) gain(card)
 	}
 }
 

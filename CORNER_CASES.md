@@ -661,8 +661,8 @@ Gain on when-buy; Grouping of effects.* (`HinterlandsFirstEditionTest`)
   first, then Carol. (`PlayerScope.othersFromCurrentPlayer`.) *Embassy erratum; Ill-Gotten Gains
   erratum.*
 - **Gaining Ill-Gotten Gains or buying Noble Brigand isn't playing an Attack**, so Moat can't be
-  revealed. Lighthouse still protects from Noble Brigand's buy, as it's an Attack's effect either
-  way. *Ill-Gotten Gains 2; Noble Brigand 2.*
+  revealed, and Lighthouse doesn't protect either: it only works when another player plays an
+  Attack card. *Ill-Gotten Gains 2; Noble Brigand 2; Lighthouse.*
 - **Noble Brigand gives a Copper to a player who revealed no Treasure**, with an empty deck too,
   but not to one who revealed only Coppers. Its buyer gains the trashed cards still in the trash,
   after everyone is attacked, and before gaining the Noble Brigand. *Noble Brigand.*

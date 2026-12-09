@@ -6,6 +6,7 @@ import dominion.game.GameEvent
 import dominion.game.MoveReason
 import dominion.game.PlayerScope
 import dominion.game.defs
+import dominion.game.isProtectedFromAttacks
 import dominion.game.put
 import dominion.game.script
 import kotlinx.coroutines.runBlocking
@@ -185,18 +186,21 @@ class HinterlandsFirstEditionTest : CardTest(
 	}
 
 	@Test
-	fun `Lighthouse protects from the attack of buying Noble Brigand`() = runBlocking {
+	fun `Lighthouse doesn't protect from the attack of buying Noble Brigand, as no Attack was played`() = runBlocking {
 		turn.cleanUp()
 		val carols = game.beginTurn(carol)
 		carols.play(game.put(carol.hand, Lighthouse).single())
 		carols.cleanUp()
 		val alices = game.beginTurn(alice)
+		assertTrue(game.isProtectedFromAttacks(carol), "from Attacks played until her next turn")
 		game.put(carol.deck, Estate, Gold)
 		game.put(alice.hand, Silver, Silver)
 		alice.script.pick(Silver, Silver)
 		alice.script.pick(NobleBrigand)
+		alice.script.pick(Gold) // Carol's
 		alices.buyPhase()
-		assertEquals(listOf<CardDef>(Estate, Gold), carol.deck.defs(), "untouched")
+		assertEquals(listOf<CardDef>(Estate), carol.discard.defs())
+		assertEquals(listOf<CardDef>(Gold, NobleBrigand), alice.discard.defs())
 		assertEquals(listOf<CardDef>(Copper), bob.discard.defs(), "Bob had no deck, so no Treasure")
 	}
 

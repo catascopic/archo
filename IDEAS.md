@@ -1083,8 +1083,9 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
      are.
    - Noble Brigand's when-buy overrides `Trigger.onCardBought` itself: it's the only "when you buy
      this" so far. A `WhenBuyThis` convenience can come with the next one (the older Farmland).
-     Its attack on buying has no play, so it skips players protected by Lighthouse itself
-     (`Game.isProtectedFromAttacks`), and Moat isn't offered, as no Attack was played.
+     Both the play and the buy go through one function given the victims: for the play, those
+     a Reaction or Lighthouse didn't make unaffected; for the buy, every other player, since
+     Moat and Lighthouse only work against a played Attack.
    Bots: they put Oracle's cards back if all are worth drawing (their own) or none are (another
    player's). None of these has a buy rule of its own, as they're used only when named.
 5. **Older versions of changed cards (not started):** Farmland (when-buy), Haggler and Highway
