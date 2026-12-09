@@ -22,10 +22,10 @@ import kotlin.test.assertTrue
 
 /**
  * When-trash and when-discard abilities, and the one route each for trashing and discarding.
- * Tunnel (a preview card) is the only one of our cards with such an ability so far, so these
- * tests also use stand-ins (below), each like a real card. They check that every way of trashing
- * or discarding sets those abilities off, and that cards trashed or discarded by one effect all
- * move before any ability resolves. Tunnel's own tests are in [PreviewTest].
+ * Tunnel is one of our cards with such an ability, and these tests also use stand-ins (below),
+ * each like a real card that isn't ours. They check that every way of trashing or discarding sets
+ * those abilities off, and that cards trashed or discarded by one effect all move before any
+ * ability resolves. Tunnel's, Weaver's and Trail's own tests are in [HinterlandsTest].
  *
  * Rules: Basic timing rules: When-trash abilities, When-discard abilities; Clean-up phase.
  */

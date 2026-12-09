@@ -1036,11 +1036,20 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
    must trash. A yes/no "discard this?" (Jack's top card) discards what isn't worth drawing. Inn's
    reveal takes every Action. Fool's Gold is always trashed for its Gold. None of these cards has
    a buy rule of its own, and Hinterlands isn't in random kingdoms until the set is done.
-2. **"You may play it":** Weaver and Trail (when discarded other than in Clean-up; Trail also
-   when gained or trashed), Berserker (when gained, with an Action in play) and Guard Dog (from
-   hand when another player plays an Attack). These are the second and third when-discard cards,
-   so `WhenDiscardThis` gets made here, and Tunnel moves onto it; Trail is the first
-   `WhenTrashThis`.
+2. **"You may play it" (done):** Weaver and Trail (when discarded other than in Clean-up; Trail
+   also when gained or trashed), Berserker (when gained, with an Action in play) and Guard Dog
+   (from hand when another player plays an Attack). Playing a card at an odd moment was already
+   there: `playNow` (Pirate, Clerk) puts it into its owner's play area using no Action, on
+   anyone's turn, and Clean-up discards every player's play area. New:
+   - `WhenDiscardThis` and `WhenTrashThis`, conveniences like `WhenGainThis`: only for the player
+     who discarded (trashed) this card. Every card with one says "you may" and "other than in
+     Clean-up", so they're responses the player may decline, not offered in anyone's Clean-up
+     (`PlayerScope.isCleanUp`); a card whose ability must happen would need a flag. Tunnel moved
+     onto `WhenDiscardThis`. A card with several (Trail) has one `movesThis` for all of them.
+   - Trail's when-gain ability is `WhenGainThis`, which is mandatory, so its "you may" is a
+     question inside; its other two are declinable responses. Both ways are "you may".
+   Bots: Trail is a cantrip; they always play Guard Dog against an Attack, and Weaver and Trail
+   whenever they can (a card responding to its own occurrence).
 3. **Exchanging:** Trader (2020) swaps a card just gained for a Silver: returning it to its pile
    and taking the Silver, which isn't gaining (Rules § IV, "Exchanging"). Then Nomads, whose +$2
    comes when it's gained or trashed, outside any play. Hinterlands joins random kingdoms here.

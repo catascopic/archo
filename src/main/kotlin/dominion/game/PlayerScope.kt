@@ -26,6 +26,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** The other players, in turn order starting from the one on this player's left. */
 	val others: List<PlayerScope> get() = game.playersAfter(player).map { PlayerScope(game, it) }
 
+	/** Whether it's anyone's Clean-up phase now ("other than in Clean-up": Tunnel, Weaver, Trail). */
+	val isCleanUp: Boolean get() = game.currentTurn?.phase == Phase.CLEAN_UP
+
 	/**
 	 * [other]'s scope, for an ability this player resolves that another player carries out
 	 * (Cauldron: you resolve it, and the victim gains the Curse).

@@ -620,6 +620,23 @@ later ability; Gained to your deck; Variable production; Cost reduction.* (`Hint
   Action costing up to the discarded card's cost.
 - **Witch's Hut reveals both cards before discarding them**, so whether both are Actions is
   settled then. With fewer than 2 to discard there's no "both". Moat protects. *Witch's Hut.*
+- **Reactions that play themselves** (Guard Dog, Weaver, Trail, Berserker) use no Action, on
+  anyone's turn. Played on another player's turn, the card stays in its owner's play area until
+  that turn's Clean-up, and only its +Cards do anything (the turn's pools are that player's).
+  *Reaction that plays itself; Effects when it's not your turn.*
+- **Guard Dog plays from the hand when another player plays an Attack**, before the Attack does
+  anything; not for your own. A Guard Dog drawn by one can be played too. It checks the hand
+  size after its first +2 Cards. It doesn't protect you. *Guard Dog.*
+- **Weaver and Trail play when discarded other than in Clean-up** (anyone's Clean-up), from
+  where they were discarded to. Discarded down to 3 (Militia), the discarding is done all at once
+  first, and Trail's card isn't discarded again. One shuffled in by another's draw is lost track
+  of and can't be played. *Village Green 4–7.*
+- **Trail plays when gained or trashed too**, from the trash (it was still trashed). Watchtower
+  trashing a gained Trail sets off both abilities, but it's played once at most: whichever plays
+  it first, the other has lost track of it. *Trail.*
+- **Berserker is played when gained if you have an Action in play as its ability resolves** (an
+  Action played by an earlier when-gain ability counts). It isn't optional, but once something
+  else has moved it (Watchtower), it can't be. *Berserker.*
 - **Farmland's trash isn't optional** (when gained), and it can't gain another Farmland, even as
   the only card costing exactly $2 more. *Farmland 2022.*
 

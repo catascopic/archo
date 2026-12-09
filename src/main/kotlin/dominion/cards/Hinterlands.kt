@@ -9,7 +9,6 @@ import dominion.game.CardType
 import dominion.game.GainLimit
 import dominion.game.Labeled
 import dominion.game.Occurrence
-import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
@@ -19,8 +18,11 @@ import dominion.game.Treasure
 import dominion.game.TreasureCard
 import dominion.game.Trigger
 import dominion.game.Victory
+import dominion.game.WhenDiscardThis
 import dominion.game.WhenGainThis
+import dominion.game.WhenTrashThis
 import dominion.game.notOfType
+import dominion.game.upTo
 
 // Hinterlands (2nd edition, 2022): cards that do something when they're gained, bought or
 // discarded, rather than only when played. Done in rounds, by what each part needs from the engine:
@@ -93,6 +95,28 @@ object Develop : CardDef("Develop", 3), Action {
 	}
 }
 
+/**
+ * +2 Cards, then +2 more if you have 5 or fewer cards in hand. When another player plays an
+ * Attack, you may play it from your hand first, before the Attack does anything: a Reaction that
+ * plays itself, using no Action, discarded in that turn's Clean-up. Several can be played against
+ * one Attack, one drawn by another included. It doesn't protect you.
+ */
+object GuardDog : CardDef("Guard Dog", 3, CardType.REACTION), Action, Trigger {
+	override suspend fun Play.effect() {
+		plusCards(2)
+		if (hand.size <= 5) plusCards(2)
+	}
+
+	/** "You may play this from your hand": so it needs to be still there when it resolves, as Pirate does. */
+	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? =
+		if (occurrence.attack.player != player && card in hand) {
+			val inHand = game.track(card)
+			Response(card, needs = listOf(inHand)) { playNow(inHand) }
+		} else {
+			null
+		}
+}
+
 /** +1 Card, +1 Action, +$1. Discard a card: the bonuses come even with no card left to discard. */
 object Oasis : CardDef("Oasis", 3), Action {
 	override suspend fun Play.effect() {
@@ -134,20 +158,13 @@ object Scheme : CardDef("Scheme", 3), Action {
  * It's a Reaction, but not one to an Attack or a gain, so [CardDef.types] can't work that out
  * from the interfaces: it's given as an extra type, as for Pirate.
  */
-object Tunnel : CardDef("Tunnel", 3, CardType.REACTION), Victory, Trigger {
+object Tunnel : CardDef("Tunnel", 3, CardType.REACTION), Victory, WhenDiscardThis {
 	override val victoryPointValue = 2
 
-	/** "When you discard this": only this very card, only for whoever discarded it, and not in Clean-up. */
-	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: Card): Response? =
-		// Not in anyone's Clean-up, not just yours.
-		if (occurrence.discarded.card == card && occurrence.discarder == player && game.currentTurn?.phase != Phase.CLEAN_UP) {
-			Response(card) {
-				reveal(card)
-				gain(Gold)
-			}
-		} else {
-			null
-		}
+	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
+		reveal(card.card)
+		gain(Gold)
+	}
 }
 
 /**
@@ -189,6 +206,79 @@ object SpiceMerchant : CardDef("Spice Merchant", 4), Action {
 	enum class Choice(override val label: String) : Labeled {
 		CARDS("+2 Cards, +1 Action"),
 		COINS("+1 Buy, +\$2"),
+	}
+}
+
+/**
+ * +1 Card, +1 Action. When you gain, trash or discard it, other than in Clean-up, you may play it,
+ * from wherever it went (from the trash too: it was still trashed), on anyone's turn, using no
+ * Action. Once something else has moved it, it can't be played: so a Trail that Watchtower
+ * trashes as it's gained is played once at most, though both abilities trigger.
+ */
+object Trail : CardDef("Trail", 4, CardType.REACTION), Action, WhenGainThis, WhenTrashThis, WhenDiscardThis {
+	/** One `movesThis` for all three abilities: playing it moves it. */
+	override val movesThis = true
+
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+	}
+
+	// The when-gain ability happens (it's mandatory), so its "you may" is a question; the others are
+	// responses the player may decline.
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		if (!isCleanUp && mayDo(Purpose.PLAY, card.card)) playNow(card)
+	}
+
+	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
+		playNow(card)
+	}
+
+	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
+		playNow(card)
+	}
+}
+
+/**
+ * Gain two Silvers, or a card costing up to $4. When you discard it other than in Clean-up, you
+ * may play it, from where it was discarded to, on anyone's turn, using no Action.
+ */
+object Weaver : CardDef("Weaver", 4, CardType.REACTION), Action, WhenDiscardThis {
+	override val movesThis = true
+
+	override suspend fun Play.effect() {
+		when (choose(Choice.entries)) {
+			Choice.SILVERS -> repeat(2) { gain(Silver) }
+			Choice.CARD -> gainCard(AnyCard costing upTo(4))
+		}
+	}
+
+	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
+		playNow(card)
+	}
+
+	enum class Choice(override val label: String) : Labeled {
+		SILVERS("Gain two Silvers"),
+		CARD("Gain a card costing up to \$4"),
+	}
+}
+
+/**
+ * Gain a card costing less than this; each other player discards down to 3. When you gain it, if
+ * you have an Action card in play then, it's played: not optional, using no Action, on anyone's
+ * turn. "Then" is as the ability resolves, so an Action played by an earlier when-gain ability
+ * counts. Once something else has moved it (Watchtower), it can't be played.
+ */
+object Berserker : CardDef("Berserker", 5, CardType.ATTACK), Action, WhenGainThis {
+	override val movesThis = true
+
+	override suspend fun Play.effect() {
+		gainCard(AnyCard costing lessThan(Berserker))
+		attack { discardDownTo(3) }
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		if (inPlay.any { it.isAction }) playNow(card)
 	}
 }
 
@@ -379,7 +469,7 @@ object Farmland : CardDef("Farmland", 6), Victory, WhenGainThis {
 }
 
 val HINTERLANDS: List<CardDef> = listOf(
-	Crossroads, FoolsGold, Develop, Oasis, Scheme, Tunnel, JackOfAllTrades, SpiceMerchant,
-	Cartographer, Cauldron, Haggler, Highway, Inn, Margrave, Souk, Stables, Wheelwright, WitchsHut,
-	BorderVillage, Farmland,
+	Crossroads, FoolsGold, Develop, GuardDog, Oasis, Scheme, Tunnel, JackOfAllTrades, SpiceMerchant,
+	Trail, Weaver, Berserker, Cartographer, Cauldron, Haggler, Highway, Inn, Margrave, Souk, Stables,
+	Wheelwright, WitchsHut, BorderVillage, Farmland,
 )

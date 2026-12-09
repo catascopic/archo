@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
  */
 class HinterlandsTest : CardTest(
 	players = 3,
-	kingdom = listOf(Village, Smithy, Moat, Watchtower, ThroneRoom, Farmland, Inn, Souk, BorderVillage, Tunnel),
+	kingdom = listOf(Village, Smithy, Moat, Watchtower, ThroneRoom, Farmland, Inn, Souk, BorderVillage, Tunnel, Trail, Berserker),
 ) {
 	/** Empties the Supply pile of [card]. */
 	private fun emptyPile(card: CardDef) {
@@ -122,6 +122,57 @@ class HinterlandsTest : CardTest(
 		alice.script.pick(Village) // $3; nothing costs $1
 		play(Develop)
 		assertEquals(listOf<CardDef>(Village), alice.deck.defs())
+	}
+
+	// ---- Guard Dog: a Reaction that plays itself ----
+
+	@Test
+	fun `Guard Dog draws 2, and 2 more with 5 or fewer cards in hand`() {
+		game.put(alice.deck, Copper, Copper, Copper, Copper)
+		game.put(alice.hand, Estate, Estate)
+		play(GuardDog)
+		assertEquals(2 + 2 + 2, alice.hand.size)
+	}
+
+	@Test
+	fun `with 6 cards in hand after drawing, Guard Dog draws no more`() {
+		game.put(alice.deck, Copper, Copper, Copper, Copper)
+		game.put(alice.hand, Estate, Estate, Estate, Estate)
+		play(GuardDog)
+		assertEquals(4 + 2, alice.hand.size)
+	}
+
+	@Test
+	fun `Bob may play Guard Dog when Alice plays an Attack, before it does anything, and it's discarded in her Clean-up`() = runBlocking {
+		game.put(bob.deck, Copper, Copper, Copper, Copper)
+		game.put(bob.hand, GuardDog, Estate, Estate, Estate)
+		bob.script.pick(GuardDog) // play it
+		bob.script.pick(Estate, Estate, Estate, Copper) // then Militia: down to 3, from 7
+		play(Militia)
+		assertEquals(3, bob.hand.size)
+		assertEquals(listOf<CardDef>(GuardDog), bob.inPlay.defs())
+		turn.cleanUp()
+		assertTrue(bob.inPlay.isEmpty())
+		assertTrue(GuardDog in bob.discard.defs())
+	}
+
+	@Test
+	fun `Guard Dog isn't played against your own Attack`() {
+		game.put(alice.hand, GuardDog)
+		play(Militia) // the script fails if Alice is asked
+		assertEquals(listOf<CardDef>(GuardDog), alice.hand.defs())
+	}
+
+	@Test
+	fun `a Guard Dog drawn by another can be played against the same Attack`() {
+		game.put(bob.deck, Copper, Copper, Copper, Copper, Copper, GuardDog, Copper) // the last is the top
+		game.put(bob.hand, GuardDog)
+		bob.script.pick(GuardDog) // play it: it draws the other
+		bob.script.pick(GuardDog) // play that one too
+		bob.script.pick(Copper, Copper, Copper) // Militia: down to 3, from 6
+		play(Militia)
+		assertEquals(listOf<CardDef>(GuardDog, GuardDog), bob.inPlay.defs())
+		assertEquals(3, bob.hand.size)
 	}
 
 	// ---- Oasis ----
@@ -250,6 +301,146 @@ class HinterlandsTest : CardTest(
 		play(SpiceMerchant)
 		assertEquals(0, turn.coins)
 		assertTrue(game.trash.isEmpty())
+	}
+
+	// ---- Trail: "you may play it" when gained, trashed or discarded ----
+
+	@Test
+	fun `gaining Trail, you may play it, using no Action`() = runBlocking {
+		game.put(alice.deck, Copper)
+		val actions = turn.actions
+		alice.script.yes() // play it
+		alice.gains(Trail)
+		assertEquals(listOf<CardDef>(Trail), alice.inPlay.defs())
+		assertEquals(listOf<CardDef>(Copper), alice.hand.defs())
+		assertEquals(actions + 1, turn.actions, "its +1 Action, with none used")
+	}
+
+	@Test
+	fun `playing a gained Trail is optional`() = runBlocking {
+		alice.script.no()
+		alice.gains(Trail)
+		assertEquals(listOf<CardDef>(Trail), alice.discard.defs())
+	}
+
+	@Test
+	fun `trashing Trail, you may play it from the trash`() {
+		game.put(alice.deck, Copper)
+		game.put(alice.hand, Trail, Estate)
+		alice.script.pick(Trail, Estate) // Chapel: trash both
+		alice.script.pick(Trail) // play it
+		play(Chapel)
+		assertEquals(listOf<CardDef>(Chapel, Trail), alice.inPlay.defs())
+		assertEquals(listOf<CardDef>(Estate), game.trash.defs())
+		assertEquals(listOf<CardDef>(Copper), alice.hand.defs())
+	}
+
+	@Test
+	fun `a Trail that Watchtower trashes as it's gained is played once at most`() = runBlocking {
+		game.put(alice.deck, Copper)
+		game.put(alice.hand, Watchtower)
+		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
+		alice.script.yes() // trash the Trail
+		alice.script.pick(Trail) // its when-trash ability: play it
+		// Its when-gain ability has lost track of it now, so the script fails if it asks.
+		alice.gains(Trail)
+		assertEquals(listOf<CardDef>(Trail), alice.inPlay.defs())
+		assertTrue(game.trash.isEmpty())
+	}
+
+	@Test
+	fun `Trail discarded to Militia draws after the discarding, which isn't done again`() {
+		game.put(bob.deck, Copper)
+		game.put(bob.hand, Trail, Estate, Copper, Copper, Copper)
+		bob.script.pick(Trail, Estate) // Militia: down to 3
+		bob.script.pick(Trail) // play it
+		play(Militia)
+		assertEquals(listOf<CardDef>(Trail), bob.inPlay.defs())
+		assertEquals(3 + 1, bob.hand.size, "Trail's card on top of the 3 (Village Green 5)")
+	}
+
+	@Test
+	fun `a Trail that another Trail's draw shuffles into the deck can't be played`() {
+		game.put(alice.hand, Trail, Trail)
+		alice.script.pick(Trail, Trail) // Cellar: discard both
+		alice.script.pick(Trail) // play one: its +1 Card shuffles the other in, and draws it
+		play(Cellar)
+		assertEquals(listOf<CardDef>(Cellar, Trail), alice.inPlay.defs())
+		assertEquals(listOf<CardDef>(Trail), alice.hand.defs())
+	}
+
+	// ---- Weaver ----
+
+	@Test
+	fun `Weaver gains two Silvers, or a card costing up to 4`() {
+		alice.script.option("Gain two Silvers")
+		play(Weaver)
+		assertEquals(listOf<CardDef>(Silver, Silver), alice.discard.defs())
+		alice.script.option("Gain a card costing up to \$4")
+		alice.script.pick(Smithy)
+		play(Weaver)
+		assertEquals(listOf<CardDef>(Silver, Silver, Smithy), alice.discard.defs())
+	}
+
+	@Test
+	fun `Weaver discarded on another player's turn may be played, and is discarded in that Clean-up without asking`() = runBlocking {
+		game.put(bob.hand, Weaver, Copper, Copper, Copper)
+		bob.script.pick(Weaver) // Militia: discard it
+		bob.script.pick(Weaver) // play it
+		bob.script.option("Gain two Silvers")
+		play(Militia)
+		assertEquals(listOf<CardDef>(Weaver), bob.inPlay.defs())
+		assertEquals(listOf<CardDef>(Silver, Silver), bob.discard.defs())
+		turn.cleanUp() // discarded in Clean-up: the script fails if Bob is asked to play it
+		assertEquals(listOf<CardDef>(Silver, Silver, Weaver), bob.discard.defs())
+	}
+
+	@Test
+	fun `playing a discarded Weaver is optional`() {
+		game.put(alice.deck, Copper)
+		game.put(alice.hand, Weaver)
+		alice.script.pick(Weaver) // Cellar: discard it
+		alice.script.pickNothing() // don't play it
+		play(Cellar)
+		assertEquals(listOf<CardDef>(Weaver), alice.discard.defs())
+	}
+
+	// ---- Berserker ----
+
+	@Test
+	fun `Berserker gains a cheaper card, and the others discard down to 3`() {
+		game.put(bob.hand, Estate, Copper, Copper, Copper)
+		alice.script.pick(Smithy)
+		bob.script.pick(Estate)
+		play(Berserker)
+		assertEquals(listOf<CardDef>(Smithy), alice.discard.defs())
+		assertEquals(listOf<CardDef>(Copper, Copper, Copper), bob.hand.defs())
+	}
+
+	@Test
+	fun `gaining Berserker with an Action in play plays it, without asking`() = runBlocking {
+		play(Village)
+		alice.script.pick(Silver) // the played Berserker's gain
+		alice.gains(Berserker)
+		assertEquals(listOf<CardDef>(Village, Berserker), alice.inPlay.defs())
+		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
+	}
+
+	@Test
+	fun `gaining Berserker with no Action in play doesn't play it`() = runBlocking {
+		alice.gains(Berserker)
+		assertEquals(listOf<CardDef>(Berserker), alice.discard.defs())
+	}
+
+	@Test
+	fun `a Berserker that Watchtower put onto the deck is lost track of, so it isn't played`() = runBlocking {
+		play(Village)
+		game.put(alice.hand, Watchtower)
+		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
+		alice.script.no() // onto the deck
+		alice.gains(Berserker)
+		assertEquals(listOf<CardDef>(Berserker), alice.deck.defs())
+		assertEquals(listOf<CardDef>(Village), alice.inPlay.defs())
 	}
 
 	// ---- Cartographer ----

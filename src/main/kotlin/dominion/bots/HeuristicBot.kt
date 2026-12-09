@@ -18,6 +18,7 @@ import dominion.cards.Demesne
 import dominion.cards.Diadem
 import dominion.cards.Develop
 import dominion.cards.Doctor
+import dominion.cards.GuardDog
 import dominion.cards.HorseTraders
 import dominion.cards.Duchy
 import dominion.cards.Estate
@@ -578,7 +579,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	private fun wantsToRespond(game: Game, player: Player, source: Card, subject: Card?): Boolean {
 		if (source.def is AttackReaction) return source !in revealedSinceLastPlay(game, player)
 		if (source.def == HorseTraders) return true
-		if (source == subject || source.def == Tunnel || source.def == Clerk) return true // Clerk: always worth playing
+		// Clerk and Guard Dog: always worth playing
+		if (source == subject || source.def == Tunnel || source.def == Clerk || source.def == GuardDog) return true
 		val gained = subject ?: return false
 		return when {
 			source.def is GainReaction -> isJunk(game, player, gained.def) || worthTopDecking(game, player, gained)

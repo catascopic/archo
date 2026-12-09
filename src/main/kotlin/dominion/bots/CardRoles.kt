@@ -49,6 +49,7 @@ import dominion.cards.SnowyVillage
 import dominion.cards.Spy
 import dominion.cards.ThroneRoom
 import dominion.cards.TidePools
+import dominion.cards.Trail
 import dominion.cards.Treasury
 import dominion.cards.University
 import dominion.cards.Upgrade
@@ -66,7 +67,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Bazaar, FishingVillage, NativeVillage, Lighthouse, Lookout, PearlDiver, Sailor, SeaChart, TidePools, Treasury, Warehouse,
 	Peddler, GrandMarket, WorkersVillage, City, KingsCourt,
 	Apothecary, ScryingPool, University, Alchemist, Familiar, Apprentice,
-	Crossroads, Oasis, Scheme, Cartographer, Highway, Inn, Wheelwright,
+	Crossroads, Oasis, Scheme, Cartographer, Highway, Inn, Wheelwright, Trail,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
