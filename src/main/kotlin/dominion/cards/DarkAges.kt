@@ -180,9 +180,6 @@ object Counterfeit : CardDef("Counterfeit", 5), Treasure {
  * trash this, +3 Cards.
  */
 object Cultist : CardDef("Cultist", 5, CardType.ATTACK, CardType.LOOTER), Action, WhenTrashThis {
-	// A getter, read when a game is set up: see [Ruins].
-	override val inGamesUsingThis: List<GameRule> get() = listOf(Ruins)
-
 	override suspend fun Play.effect() {
 		plusCards(2)
 		attack { gainFrom(Ruins) }
@@ -201,9 +198,6 @@ object Cultist : CardDef("Cultist", 5, CardType.ATTACK, CardType.LOOTER), Action
  * gain 2 Ruins, one at a time.
  */
 object DeathCart : CardDef("Death Cart", 4, CardType.LOOTER), Action, WhenGainThis {
-	// A getter, read when a game is set up: see [Ruins].
-	override val inGamesUsingThis: List<GameRule> get() = listOf(Ruins)
-
 	override suspend fun Play.effect() {
 		val itself = listOfNotNull(card.takeIf { canMoveSelf })
 		if (trash(ActionCard, from = hand + itself, optional = true, suffix = "for +\$5") != null) plusCoins(5)
@@ -344,8 +338,7 @@ object JunkDealer : CardDef("Junk Dealer", 5), Action {
 
 /** Gain a Spoils. Each other player gains a Ruins, in turn order, even if there was no Spoils for you. */
 object Marauder : CardDef("Marauder", 4, CardType.ATTACK, CardType.LOOTER), Action {
-	// A getter, read when a game is set up: see [Ruins].
-	override val inGamesUsingThis: List<GameRule> get() = listOf(Spoils.Pile, Ruins)
+	override val inGamesUsingThis = listOf(Spoils.Pile)
 
 	override suspend fun Play.effect() {
 		gain(Spoils)
@@ -725,11 +718,9 @@ object Survivors : CardDef("Survivors", 0, CardType.RUINS), Action {
 val RUINS: List<CardDef> = listOf(AbandonedMine, RuinedLibrary, RuinedMarket, RuinedVillage, Survivors)
 
 /**
- * The Ruins pile, in the Supply in a game with a Looter (Cultist, Death Cart, Marauder): as many
- * Ruins as there are Curses (10 for each player after the first), dealt from 10 of each, shuffled.
- * The Looters name it in `inGamesUsingThis` through a getter: a value set up with this file's
- * other top-level values (this one, [DARK_AGES]) can't be read safely while a card object is
- * still being set up, since [DARK_AGES] needs those objects too.
+ * The Ruins pile, in the Supply in a game where a Kingdom card is a Looter (Cultist, Death Cart,
+ * Marauder): the type brings it, through [RULES_BY_TYPE]. As many Ruins as there are Curses (10
+ * for each player after the first), dealt from 10 of each, shuffled.
  */
 val Ruins = GameRule.ShuffledSupplyPile("Ruins", RUINS, copiesOfEach = 10) { players -> 10 * (players - 1) }
 

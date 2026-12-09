@@ -4,9 +4,13 @@ import dominion.bots.HeuristicBot
 import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
 import dominion.cli.decideShelters
+import dominion.game.Action
+import dominion.game.CardDef
 import dominion.game.CardTest
+import dominion.game.CardType
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.Play
 import dominion.game.ScriptedDecider
 import dominion.game.Seat
 import dominion.game.Sight
@@ -842,6 +846,22 @@ class DarkAgesTest : CardTest(
 	}
 
 	@Test
+	fun `the Ruins come with the Looter type, not with the cards that have it`() {
+		assertTrue(Cultist.inGamesUsingThis.isEmpty())
+		val game = Game(List(2) { Seat("P$it", ScriptedDecider()) }, kingdom = listOf(StandInLooter), Random(0), startingDeck = emptyList())
+		assertEquals(10, game.supply.pileNamed("Ruins")!!.size)
+	}
+
+	@Test
+	fun `a Looter chosen as Ferryman's pile brings the Ruins too`() {
+		val game = Game(
+			List(2) { Seat("P$it", ScriptedDecider()) }, kingdom = listOf(Ferryman), Random(0), startingDeck = emptyList(),
+			extraPiles = mapOf(Ferryman.FerrymanPile to Marauder),
+		)
+		assertEquals(10, game.supply.pileNamed("Ruins")!!.size)
+	}
+
+	@Test
 	fun `a Ruins belongs to the Ruins pile and goes back on top of it`() {
 		val survivors = game.put(alice.hand, Survivors).single()
 		assertSame(ruins, game.homePileOf(Survivors))
@@ -1107,4 +1127,9 @@ class DarkAgesTest : CardTest(
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
 		}
 	}
+}
+
+/** A Looter that says nothing about Ruins: what brings them is its type. */
+private object StandInLooter : CardDef("Stand-in Looter", 4, CardType.LOOTER), Action {
+	override suspend fun Play.effect() {}
 }

@@ -743,7 +743,8 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   and discard, a card the attacker chooses. *Pillage 1–2.*
 - **Urchin's trash is only for another Attack card**, not Throne Room playing the same Urchin
   again, and only while it's in play. It happens before that Attack does anything. *Urchin 1–3.*
-- **The Ruins pile is in the Supply with a Looter**: as many Ruins as there are Curses, dealt from
+- **The Ruins pile is in the Supply when any Kingdom card is a Looter**, by its printed type (also
+  as Ferryman's pile): as many Ruins as there are Curses, dealt from
   the 50 shuffled, after the Curses. Only its top card is seen; the card list players get still
   names all five kinds, so it doesn't give away which were dealt. It's an Action pile costing $0
   that can be bought, and counts as an empty Supply pile once empty. *Rules § "Special setup";

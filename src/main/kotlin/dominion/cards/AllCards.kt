@@ -1,6 +1,8 @@
 package dominion.cards
 
 import dominion.game.CardDef
+import dominion.game.CardType
+import dominion.game.GameRule
 
 /** Every kingdom card we have, including the ones removed in 2nd editions and the [PREVIEW] cards. */
 val ALL_KINGDOM_CARDS: List<CardDef> = buildList {
@@ -55,4 +57,14 @@ val EXPANSIONS: Map<String, List<CardDef>> = mapOf(
 	"Hinterlands" to HINTERLANDS,
 	"DarkAges" to DARK_AGES,
 	"Preview" to PREVIEW,
+)
+
+/**
+ * What a card type brings to a game where any Kingdom card has it, as [CardDef.inGamesUsingThis]
+ * does for one card: "If any Kingdom card has the type Looter, include a Ruins pile" (Rules §
+ * "Special setup"). By printed type: what changes a card's types during a game doesn't change
+ * its pile's. Later sets add more (Fate: the Boons; Doom: the Hexes; Liaison: an Ally).
+ */
+val RULES_BY_TYPE: Map<CardType, List<GameRule>> = mapOf(
+	CardType.LOOTER to listOf(Ruins),
 )

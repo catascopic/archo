@@ -11,6 +11,7 @@ import dominion.cards.Gold
 import dominion.cards.Platinum
 import dominion.cards.Potion
 import dominion.cards.Province
+import dominion.cards.RULES_BY_TYPE
 import dominion.cards.SHELTERS
 import dominion.cards.Silver
 import kotlin.random.Random
@@ -206,20 +207,24 @@ class Game(
 
 	/**
 	 * Each of the game's rules, with the card that brought it into the game: the first that
-	 * names it, in kingdom order. For the console's status ("All game: … (Footpad)").
+	 * names it, in kingdom order. A card brings its own ([CardDef.inGamesUsingThis]), then those
+	 * of its printed types ([RULES_BY_TYPE]: a Looter brings the Ruins). For the console's status
+	 * ("All game: … (Footpad)").
 	 *
 	 * `buildMap { }` makes a map by running the block on a new mutable one, then hands it back
 	 * read-only. Like `mutableMapOf`, it keeps the order entries were first put in.
 	 */
 	internal val rulesFrom: Map<GameRule, CardDef> = buildMap {
 		for (card in kingdom + extraPiles.values) {
-			for (rule in card.inGamesUsingThis) putIfAbsent(rule, card)
+			val fromTypes = card.types.flatMap { RULES_BY_TYPE[it].orEmpty() }
+			for (rule in card.inGamesUsingThis + fromTypes) putIfAbsent(rule, card)
 		}
 	}
 
 	/**
-	 * What the cards in the game change for the whole game ("In games using this": Charlatan):
-	 * the kingdom's, and those of the cards chosen for extra piles (a Bane with a setup rule).
+	 * What the cards in the game change for the whole game ("In games using this": Charlatan;
+	 * a Looter's Ruins): the kingdom's, and those of the cards chosen for extra piles (a Bane with
+	 * a setup rule, a Looter as Ferryman's pile).
 	 * Each rule once, though several cards may name it (a pile they share). After [rulesFrom],
 	 * since properties are set up in the order they're written.
 	 */

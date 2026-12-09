@@ -1255,9 +1255,10 @@ Round 5 is done:
   name, so a returned Ruins goes back to the Ruins pile. Knights will need the same.
 - `gainFrom(rule)` gains the top card of a rule's pile ("each other player gains a Ruins").
 - `cardsInGame` lists every kind a shuffled pile could have had, not only those dealt.
-- The Looters name `Ruins` in `inGamesUsingThis` through a getter: the objects and the file's
-  top-level values are set up in turn, and an object reading a top-level value of its own file
-  while it's being set up can find it not yet set.
+- The Ruins come with the Looter type, not with the three cards: `RULES_BY_TYPE` (in
+  `AllCards.kt`) maps a type to the rules it brings to a game where any Kingdom card has it, as
+  `inGamesUsingThis` does for one card, and `Game` adds both. By printed type, as the rules
+  say for a pile. Fate, Doom, Liaison and the like will go there too.
 - Bots: Ruins are junk (trashed first, Death Cart's choice too); Ruined Village counts as a
   cantrip. Survivors puts the cards back only if both are worth drawing. A bot test that
   replays an old random kingdom now chooses extra piles, since new cards change that kingdom.
