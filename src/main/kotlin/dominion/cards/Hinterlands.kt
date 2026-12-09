@@ -1,0 +1,380 @@
+package dominion.cards
+
+import dominion.game.Action
+import dominion.game.ActionCard
+import dominion.game.AnyCard
+import dominion.game.Card
+import dominion.game.CardDef
+import dominion.game.CardType
+import dominion.game.GainLimit
+import dominion.game.Labeled
+import dominion.game.Occurrence
+import dominion.game.Phase
+import dominion.game.Play
+import dominion.game.Player
+import dominion.game.PlayerScope
+import dominion.game.Purpose
+import dominion.game.Response
+import dominion.game.Tracked
+import dominion.game.Treasure
+import dominion.game.TreasureCard
+import dominion.game.Trigger
+import dominion.game.Victory
+import dominion.game.WhenGainThis
+import dominion.game.lessThan
+import dominion.game.notOfType
+
+// Hinterlands (2nd edition, 2022): cards that do something when they're gained, bought or
+// discarded, rather than only when played. Done in rounds, by what each part needs from the engine:
+// see IDEAS.md. Border Village and Tunnel came first, as previews.
+
+/**
+ * Reveal your hand: +1 Card per Victory card in it. The first time you play a Crossroads this
+ * turn, +3 Actions too: played again by Throne Room, the second play gives none, and nor does a
+ * second Crossroads.
+ */
+object Crossroads : CardDef("Crossroads", 2), Action {
+	override suspend fun Play.effect() {
+		revealHand()
+		plusCards(hand.count { it.isVictory })
+		if (timesPlayed(Crossroads) == 1) plusActions(3)
+	}
+}
+
+/**
+ * A Treasure that makes $1 if it's the first Fool's Gold you played this turn, and $4 otherwise
+ * (played twice by Tiara, the second play makes $4). When another player gains a Province, on
+ * anyone's turn, you may trash it from your hand to gain a Gold onto your deck; with several in
+ * hand, each may. Trashing it any other way gains nothing.
+ *
+ * Its Reaction isn't to an Attack or to its owner's own gain, so [CardDef.types] can't work out
+ * the Reaction type from the interfaces: it's given outright, as for Tunnel.
+ */
+object FoolsGold : CardDef("Fool's Gold", 2, CardType.REACTION), Treasure, Trigger {
+	override val coinValue = 0 // what it makes is worked out as it's played
+
+	override suspend fun Play.effect() {
+		plusCoins(if (timesPlayed(FoolsGold) == 1) 1 else 4)
+	}
+
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? {
+		// Whoever gained it, the Province is still the card gained, even if something has moved it.
+		if (occurrence.gainer == player || card !in hand || occurrence.gained.card.def != Province) return null
+		// Not once only: another Fool's Gold in hand may react to the same Province.
+		return Response(card, oncePerOccurrence = false) {
+			if (trash(card)) gain(Gold, deck)
+		}
+	}
+}
+
+/**
+ * Trash a card from your hand. Gain a card costing exactly $1 more than it and one costing exactly
+ * $1 less, both onto your deck, one at a time, in the order you choose (so the second is on top).
+ * Costs are checked as each is gained. Trashing a $0 card gains only the one costing $1.
+ */
+object Develop : CardDef("Develop", 3), Action {
+	override suspend fun Play.effect() {
+		val more = GainLimit(+1, exact = true)
+		val less = GainLimit(-1, exact = true)
+		val trashed = trashFromHand(thenGain = more) ?: return
+		val both = listOf(more, less)
+		// Asked only when both are there to gain: otherwise the order can't matter.
+		val first = if (both.all { canGainFor(trashed, it) }) {
+			choose(both, "Gain which first? (the second ends up on top)") {
+				if (it == more) "The one costing \$1 more" else "The one costing \$1 less"
+			}
+		} else more
+		gainCardFor(trashed, first, deck)
+		gainCardFor(trashed, if (first == more) less else more, deck)
+	}
+}
+
+/** +1 Card, +1 Action, +$1. Discard a card: the bonuses come even with no card left to discard. */
+object Oasis : CardDef("Oasis", 3), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		plusCoins(1)
+		discardFromHand(1)
+	}
+}
+
+/**
+ * +1 Card, +1 Action. Once this turn, when you discard an Action card from play, you may put it
+ * onto your deck instead: this Scheme too. Each play gives one, so Throne Room's two plays may save
+ * two. A Duration that stays in play isn't discarded, so it can't be chosen.
+ */
+object Scheme : CardDef("Scheme", 3), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		thisTurn {
+			whenDiscards(player, about = "may put an Action card discarded from play onto the deck, once", condition = {
+				action, from -> from == inPlay && action.card.isAction
+			}, movesDiscardedCard = true) { action ->
+				if (mayPutOnDeck(action)) endThisAbility()
+			}
+		}
+	}
+}
+
+/**
+ * A Victory card worth 2 VP that you may reveal for a Gold when you discard it, but not in a
+ * Clean-up phase. Since only another card can make you discard it, that's on anyone's turn
+ * (Militia), and from wherever it's discarded: your hand, your deck (Sea Hag), or cards an Attack
+ * revealed (Bandit). Discarded along with other cards, it goes at the same time as them, so a
+ * Watchtower discarded with it has left your hand before the Gold comes. Revealing it for any
+ * other reason (Bureaucrat) gains nothing, and nor does putting it into your discard pile without
+ * discarding it (gaining it there).
+ *
+ * It's a Reaction, but not one to an Attack or a gain, so [CardDef.types] can't work that out
+ * from the interfaces: it's given as an extra type, as for Pirate.
+ */
+object Tunnel : CardDef("Tunnel", 3, CardType.REACTION), Victory, Trigger {
+	override val victoryPointValue = 2
+
+	/** "When you discard this": only this very card, only for whoever discarded it, and not in Clean-up. */
+	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: Card): Response? =
+		// Not in anyone's Clean-up, not just yours.
+		if (occurrence.discarded.card == card && occurrence.discarder == player && game.currentTurn?.phase != Phase.CLEAN_UP) {
+			Response(card) {
+				reveal(card)
+				gain(Gold)
+			}
+		} else {
+			null
+		}
+}
+
+/**
+ * Gain a Silver. Look at your top card: you may discard it, or else it goes back. Draw until you
+ * have 5 cards in hand (drawing, not +Cards). Then you may trash a non-Treasure from your hand.
+ * One step at a time, so the Silver's when-gain abilities come before the look.
+ */
+object JackOfAllTrades : CardDef("Jack of All Trades", 4), Action {
+	override suspend fun Play.effect() {
+		gain(Silver)
+		val top = lookAtTopOfDeck()
+		if (top != null) {
+			if (mayDo(Purpose.DISCARD, top)) discard(top) else putOnDeck(top)
+		}
+		if (hand.size < 5) draw(5 - hand.size)
+		trash(notOfType(CardType.TREASURE), from = hand, optional = true)
+	}
+}
+
+/**
+ * You may trash a Treasure from your hand. If you do, choose one: +2 Cards and +1 Action; or +1
+ * Buy and +$2. No Treasure trashed, no choice.
+ */
+object SpiceMerchant : CardDef("Spice Merchant", 4), Action {
+	override suspend fun Play.effect() {
+		trashFromHand(TreasureCard, optional = true) ?: return
+		when (choose(Choice.entries)) {
+			Choice.CARDS -> {
+				plusCards(2)
+				plusActions(1)
+			}
+			Choice.COINS -> {
+				plusBuys(1)
+				plusCoins(2)
+			}
+		}
+	}
+
+	enum class Choice(override val label: String) : Labeled {
+		CARDS("+2 Cards, +1 Action"),
+		COINS("+1 Buy, +\$2"),
+	}
+}
+
+/**
+ * +1 Card, +1 Action. Look at your top 4 cards: discard any number of them, and put the rest back
+ * in any order. They're set aside meanwhile, so a when-discard ability that draws can't draw them.
+ */
+object Cartographer : CardDef("Cartographer", 5), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		val looking = lookAtFromDeck(4)
+		discardAll(chooseCards(AnyCard, looking, Purpose.DISCARD))
+		putBackInAnyOrder(looking)
+	}
+}
+
+/**
+ * A Treasure-Attack: $2, +1 Buy. This turn, the third time you gain an Action card (counting those
+ * gained before it was played), each other player gains a Curse. Only if that third gain comes
+ * after it's played: one gained before means no Curses this turn. Played twice (Tiara), two Curses
+ * each. Players a Reaction protected when it was played (Moat) get none.
+ */
+object Cauldron : CardDef("Cauldron", 5, CardType.ATTACK), Treasure {
+	override val coinValue = 2
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		plusBuys(1)
+		// Who it affects is settled as it's played, when they could react, and kept for later.
+		val victims = mutableListOf<Player>()
+		attack { victims += player }
+		thisTurn {
+			whenGains(player, about = "the third Action card gained this turn gives each other player a Curse", condition = { gained ->
+				gained.card.isAction && game.currentTurn?.gainedBy(player).orEmpty().count { it.isAction } == 3
+			}) {
+				for (victim in others) if (victim.player in victims) victim.gain(Curse)
+			}
+		}
+	}
+}
+
+/**
+ * +$2. This turn, when you gain a card you bought, gain a cheaper non-Victory card. Its cost is
+ * the bought card's when this resolves, so another when-gain ability that changes it first counts.
+ * Throne Room makes it two cards per buy. Cards gained before it was played give none.
+ */
+object Haggler : CardDef("Haggler", 5), Action {
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		thisTurn {
+			whenGains(player, about = "a card bought gains a cheaper non-Victory card", onlyIfBought = true) { bought ->
+				val def = bought.card.def
+				gainCard(notOfType(CardType.VICTORY) costing lessThan(costOf(def), potionsIn(def)))
+			}
+		}
+	}
+}
+
+/** +1 Card, +1 Action. This turn, cards cost $1 less: Throne Room makes it $2. */
+object Highway : CardDef("Highway", 5), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		thisTurn { reduceCosts(1) }
+	}
+}
+
+/**
+ * +2 Cards, +2 Actions, then discard 2 cards. When you gain it, reveal any number of Action cards
+ * from your discard pile (this Inn too, if it's there) and shuffle them into your deck. The deck
+ * is shuffled even with none, and an Inn shuffled in is lost track of (Watchtower can't move it).
+ */
+object Inn : CardDef("Inn", 5), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusCards(2)
+		plusActions(2)
+		discardFromHand(2)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		val actions = chooseCards(ActionCard, discardPile, Purpose.REVEAL, suffix = "to shuffle into your deck")
+		reveal(actions)
+		shuffleIntoDeck(actions)
+	}
+}
+
+/** +3 Cards, +1 Buy. Each other player draws a card, then discards down to 3 cards in hand. */
+object Margrave : CardDef("Margrave", 5, CardType.ATTACK), Action {
+	override suspend fun Play.effect() {
+		plusCards(3)
+		plusBuys(1)
+		attack {
+			draw(1)
+			discardDownTo(3)
+		}
+	}
+}
+
+/**
+ * +1 Buy, +$7, then −$1 per card in your hand. The $ taken away comes from all you have this turn,
+ * not just from Souk's $7, but never below $0. When you gain it, you may trash up to 2 cards from
+ * your hand.
+ */
+object Souk : CardDef("Souk", 5), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		plusCoins(7)
+		minusCoins(hand.size)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		trashFromHand(0, 2)
+	}
+}
+
+/** You may discard a Treasure, for +3 Cards and +1 Action. */
+object Stables : CardDef("Stables", 5), Action {
+	override suspend fun Play.effect() {
+		if (discard(TreasureCard, from = hand, optional = true, suffix = "for +3 Cards and +1 Action") != null) {
+			plusCards(3)
+			plusActions(1)
+		}
+	}
+}
+
+/**
+ * +1 Card, +1 Action. You may discard a card, to gain an Action card costing as much as it or less
+ * (a copy of it, if it's an Action). The discard comes first, even if there's nothing to gain.
+ */
+object Wheelwright : CardDef("Wheelwright", 5), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		val sameOrLess = GainLimit(gains = ActionCard)
+		val discarded = discard(AnyCard, from = hand, optional = true, thenGain = sameOrLess) ?: return
+		gainCardFor(discarded, sameOrLess)
+	}
+}
+
+/**
+ * +4 Cards. Discard 2 cards, revealing them: if both are Action cards, each other player gains a
+ * Curse. Whether they are is seen as they're revealed, before they're discarded, so a discarded
+ * card that leaves the discard pile (Trail, later) still counts. With fewer than 2 to discard,
+ * there's no "both".
+ */
+object WitchsHut : CardDef("Witch's Hut", 5, CardType.ATTACK), Action {
+	override suspend fun Play.effect() {
+		plusCards(4)
+		val chosen = chooseCards(AnyCard, hand, Purpose.DISCARD, min = 2, max = 2, suffix = "(revealing them)")
+		reveal(chosen)
+		val bothActions = chosen.size == 2 && chosen.all { it.isAction }
+		discardAll(chosen)
+		if (bothActions) attack { gain(Curse) }
+	}
+}
+
+/**
+ * +1 Card, +2 Actions. When you gain it, gain a cheaper card. That isn't optional, and it happens
+ * even if Watchtower trashed the Border Village first (it was gained all the same); with a
+ * Watchtower in hand the player picks which resolves first.
+ */
+object BorderVillage : CardDef("Border Village", 6), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(2)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		val limit = costOf(BorderVillage)
+		gainCard(AnyCard costing lessThan(limit))
+	}
+}
+
+/**
+ * 2 VP. When you gain it, trash a card from your hand and gain a card costing exactly $2 more than
+ * it, other than a Farmland. Not optional: with a card in hand, one is trashed.
+ */
+object Farmland : CardDef("Farmland", 6), Victory, WhenGainThis {
+	override val victoryPointValue = 2
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		val upgrade = GainLimit(+2, exact = true, gains = AnyCard except Farmland)
+		val trashed = trashFromHand(thenGain = upgrade) ?: return
+		gainCardFor(trashed, upgrade)
+	}
+}
+
+val HINTERLANDS: List<CardDef> = listOf(
+	Crossroads, FoolsGold, Develop, Oasis, Scheme, Tunnel, JackOfAllTrades, SpiceMerchant,
+	Cartographer, Cauldron, Haggler, Highway, Inn, Margrave, Souk, Stables, Wheelwright, WitchsHut,
+	BorderVillage, Farmland,
+)

@@ -5,8 +5,8 @@ package dominion.game
  * says in words what it allows ([noun]), so a prompt made from it can't disagree with its filter.
  *
  * A spec is a head noun, then qualifiers:
- *  - the head is [AnyCard], a type ([TreasureCard], [ActionCard], [VictoryCard], [ofType]), or one
- *    card by name ([named]);
+ *  - the head is [AnyCard], a type ([TreasureCard], [ActionCard], [VictoryCard], [ofType]), any
+ *    card but one type ([notOfType]: "a non-Victory card"), or one card by name ([named]);
  *  - qualifiers narrow it: a cost ([costing], with [upTo], [exactly] or [lessThan]), a card left
  *    out ([except]), or anything else with its own words ([where]).
  *
@@ -100,6 +100,12 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 		}
 	}
 
+	/** Any card that isn't of [type] ([notOfType]): "non-Victory card", in the rules' words. */
+	internal data class NotOfType(val type: CardType) : Head {
+		override fun matches(game: Game, card: CardDef, instance: Card?) = !OfType(type).matches(game, card, instance)
+		override fun noun(plural: Boolean) = if (plural) "non-$type cards" else "non-$type card"
+	}
+
 	internal data class Named(val card: CardDef) : Head {
 		override fun matches(game: Game, card: CardDef, instance: Card?) = card == this.card
 		override fun noun(plural: Boolean) = if (plural) pluralOf(card.name) else card.name
@@ -144,6 +150,9 @@ val ActionCard = ofType(CardType.ACTION)
 val VictoryCard = ofType(CardType.VICTORY)
 
 fun ofType(type: CardType) = CardSpec(CardSpec.OfType(type))
+
+/** A card that isn't of [type]: `notOfType(CardType.VICTORY)` is "a non-Victory card" (Haggler). */
+fun notOfType(type: CardType) = CardSpec(CardSpec.NotOfType(type))
 
 /** One card, by name: `named(Copper)` is "a Copper". */
 fun named(card: CardDef) = CardSpec(CardSpec.Named(card))

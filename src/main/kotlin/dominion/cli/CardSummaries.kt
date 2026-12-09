@@ -219,11 +219,30 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Princess to "+1 Buy. This turn, cards cost \$2 less.",
 	TrustySteed to "Choose two different: +2 Cards; +2 Actions; +\$2; gain 4 Silvers and put your deck into your discard pile.",
 
-	DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
+	Crossroads to "Reveal your hand: +1 Card per Victory card in it. The first time you play a Crossroads this turn, +3 Actions.",
+	FoolsGold to "\$1 if it's the first Fool's Gold you've played this turn, otherwise \$4. When someone else gains a Province, you can trash it from your hand to gain a Gold onto your deck.",
+	Develop to "Trash a card from your hand. Gain a card costing exactly \$1 more and one costing exactly \$1 less, onto your deck, in either order.",
+	Oasis to "+1 Card, +1 Action, +\$1. Discard a card.",
+	Scheme to "+1 Card, +1 Action. This turn, you can put one of your Action cards onto your deck when you discard it from play.",
+	Tunnel to "2 VP. When you discard it, except in Clean-up, you can reveal it to gain a Gold.",
+	JackOfAllTrades to "Gain a Silver. Look at your top card and maybe discard it. Draw up to 5 cards in hand. You can trash a non-Treasure from your hand.",
+	SpiceMerchant to "You can trash a Treasure from your hand, for your choice of +2 Cards and +1 Action, or +1 Buy and +\$2.",
+	Cartographer to "+1 Card, +1 Action. Look at your top 4 cards; discard any of them and put the rest back in any order.",
+	Cauldron to "\$2, +1 Buy. This turn, the third time you gain an Action card, each other player gains a Curse.",
+	Haggler to "+\$2. This turn, when you gain a card you bought, gain a cheaper card that isn't a Victory card.",
+	Highway to "+1 Card, +1 Action. This turn, cards cost \$1 less.",
+	Inn to "+2 Cards, +2 Actions, then discard 2 cards. When you gain this, shuffle any Action cards from your discard pile into your deck.",
+	Margrave to "+3 Cards, +1 Buy. Others draw a card, then discard down to 3 cards in hand.",
+	Souk to "+1 Buy, +\$7, then -\$1 per card in your hand (not below \$0). When you gain this, trash up to 2 cards from your hand.",
+	Stables to "You can discard a Treasure for +3 Cards and +1 Action.",
+	Wheelwright to "+1 Card, +1 Action. You can discard a card to gain an Action card costing as much as it or less.",
+	WitchsHut to "+4 Cards. Discard 2 cards, revealed: if both are Actions, others gain a Curse.",
 	BorderVillage to "+1 Card, +2 Actions. When you gain this, gain a card costing less than it.",
+	Farmland to "2 VP. When you gain this, trash a card from your hand and gain a card (not Farmland) costing exactly \$2 more.",
+
+	DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 	BandOfMisfits to "Play an Action card from the Supply that costs less than this, without taking it (not a Command or Duration).",
-	Tunnel to "2 VP. When you discard it, except in Clean-up, you can reveal it to gain a Gold.",
 )
 
 fun summaryOf(card: CardDef): String = SUMMARIES[card] ?: "(no summary yet)"

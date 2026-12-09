@@ -178,7 +178,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 	private fun bonus(bonus: Bonus, amount: Int): String = when (bonus) {
 		Bonus.ACTIONS -> "+$amount Action${if (amount == 1) "" else "s"}"
 		Bonus.BUYS -> "+$amount Buy${if (amount == 1) "" else "s"}"
-		Bonus.COINS -> "+\$$amount"
+		Bonus.COINS -> if (amount < 0) "-\$${-amount}" else "+\$$amount" // Souk takes $ away
 		Bonus.CARDS -> "+$amount Card${if (amount == 1) "" else "s"}"
 	}
 

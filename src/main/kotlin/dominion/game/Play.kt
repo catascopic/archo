@@ -39,6 +39,9 @@ class Play internal constructor(
 	/** "+$N". */
 	fun plusCoins(amount: Int) = turn.giveBonus(Bonus.COINS, amount, this)
 
+	/** "−$N": takes $ away from what you have this turn, but not below $0 (Souk). See [Turn.minusCoins]. */
+	fun minusCoins(amount: Int) = turn.minusCoins(amount, this)
+
 	/**
 	 * This Treasure produces its coin value: the printed one, after this turn's changes to what
 	 * it makes (Coppersmith). Not the same as [plusCoins], which those changes don't touch.

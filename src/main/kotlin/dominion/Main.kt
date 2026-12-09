@@ -65,15 +65,16 @@ import kotlin.random.Random
 private const val HELP_EPILOG = """Card names ignore case and spaces, and the start of a name is enough: --cards throne council.
 Random cards come from Base Set, Intrigue, Seaside, Prosperity, Alchemy and Cornucopia & Guilds (the
 cards we have so far). The 1st-edition cards (Base set's six, Coppersmith, Great Hall, Saboteur, Scout,
-Secret Chamber, Tribute, Seaside's eight, Prosperity's nine) are only used if you name them. Preview
-cards (Distant Lands, Snowy Village, Border Village, Band of Misfits, Tunnel) are used if you name them,
-or at random with --preview.
+Secret Chamber, Tribute, Seaside's eight, Prosperity's nine) are only used if you name them, and so
+are the Hinterlands cards until that set is finished (or --expansions names it). Preview cards
+(Distant Lands, Snowy Village, Band of Misfits) are used if you name them, or at random with --preview.
 
 Whether to play with Platinum and Colony is random, more likely the more Prosperity cards are in
 the kingdom (never with none), unless --colonies or --no-colonies says.
 
---expansions takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds and
-Preview, and random cards come only from the ones named. Without it, they come from all but Preview.
+--expansions takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds,
+Hinterlands and Preview, and random cards come only from the ones named. Without it, they come from
+all but Hinterlands and Preview.
 
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
 balanced buys money and a mix of Actions, with villages to play them.
@@ -135,7 +136,7 @@ private class SetupOptions : OptionGroup() {
 	val cardWords by option("-c", "--cards", help = "Cards to include, by name; the rest of the 10 are random.")
 		.varargValues().default(emptyList())
 
-	val expansionWords by option("-x", "--expansions", help = "Random cards only from these expansions: BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds, Preview.")
+	val expansionWords by option("-x", "--expansions", help = "Random cards only from these expansions: BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds, Hinterlands, Preview.")
 		.varargValues().default(emptyList())
 
 	val preview by option("-p", "--preview", help = "Random cards can also be preview cards.").flag()

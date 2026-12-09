@@ -8,8 +8,10 @@ import dominion.cards.Apprentice
 import dominion.cards.Bazaar
 import dominion.cards.BorderVillage
 import dominion.cards.Caravan
+import dominion.cards.Cartographer
 import dominion.cards.Cellar
 import dominion.cards.City
+import dominion.cards.Crossroads
 import dominion.cards.Familiar
 import dominion.cards.Festival
 import dominion.cards.FishingVillage
@@ -17,6 +19,8 @@ import dominion.cards.GrandMarket
 import dominion.cards.GreatHall
 import dominion.cards.Harbinger
 import dominion.cards.Haven
+import dominion.cards.Highway
+import dominion.cards.Inn
 import dominion.cards.KingsCourt
 import dominion.cards.Laboratory
 import dominion.cards.Lighthouse
@@ -28,6 +32,7 @@ import dominion.cards.Mill
 import dominion.cards.MiningVillage
 import dominion.cards.Minion
 import dominion.cards.NativeVillage
+import dominion.cards.Oasis
 import dominion.cards.Pawn
 import dominion.cards.PearlDiver
 import dominion.cards.Peddler
@@ -35,6 +40,7 @@ import dominion.cards.Poacher
 import dominion.cards.Sailor
 import dominion.cards.Scout
 import dominion.cards.ScryingPool
+import dominion.cards.Scheme
 import dominion.cards.SeaChart
 import dominion.cards.SecretPassage
 import dominion.cards.Sentry
@@ -48,6 +54,7 @@ import dominion.cards.University
 import dominion.cards.Upgrade
 import dominion.cards.Village
 import dominion.cards.Warehouse
+import dominion.cards.Wheelwright
 import dominion.cards.WishingWell
 import dominion.cards.WorkersVillage
 
@@ -59,6 +66,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Bazaar, FishingVillage, NativeVillage, Lighthouse, Lookout, PearlDiver, Sailor, SeaChart, TidePools, Treasury, Warehouse,
 	Peddler, GrandMarket, WorkersVillage, City, KingsCourt,
 	Apothecary, ScryingPool, University, Alchemist, Familiar, Apprentice,
+	Crossroads, Oasis, Scheme, Cartographer, Highway, Inn, Wheelwright,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
@@ -67,7 +75,7 @@ internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt)
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
 internal val VILLAGES: Set<CardDef> = setOf(
 	Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
-	WorkersVillage, City, University,
+	WorkersVillage, City, University, Crossroads, Inn,
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */

@@ -181,7 +181,7 @@ Each has a test; the test name is given where it isn't obvious.
 ### Trashing and discarding
 *Rules: Basic timing rules: When-trash abilities, When-discard abilities; Clean-up phase.*
 (`WhenTrashAndDiscardTest`, with Tunnel and stand-ins for Fortress, Market Square and Alchemist,
-since none of our other cards has these abilities yet; Tunnel's own cases in `PreviewTest`)
+since none of our other cards has these abilities yet; Tunnel's own cases in `HinterlandsTest`)
 
 - **Several cards trashed or discarded by one effect move at once** (Chapel, Sentry, Steward,
   Trading Post; Militia since 2022, Cellar), and only then do their when-trash or when-discard
@@ -206,7 +206,7 @@ since none of our other cards has these abilities yet; Tunnel's own cases in `Pr
   player's turn, and from wherever that discards it: the hand (Militia), the deck (Sea Hag), or
   cards an Attack revealed (Bandit). **Each Tunnel discarded at once may gain a Gold**, and
   revealing it is optional. **Revealing it for some other reason gains nothing** (Bureaucrat).
-  *Tunnel; When you discard this.* (`PreviewTest`)
+  *Tunnel; When you discard this.* (`HinterlandsTest`)
 - **Mint trashes Treasures whenever it's gained** (2022), bought or not, on anyone's turn: the
   gainer's Treasures in play, all at once, except Durations (Astrolabe). The $ they made is
   kept, so the rest of the Buy phase can spend it. It happens even if Watchtower trashed the
@@ -575,6 +575,51 @@ timing for certain cards (Horse Traders).* (`CornucopiaGuildsFirstEditionTest`)
 - **Taxman** trashes first, after any Reactions; then each other player with 5 or more cards in
   hand discards a copy of it or reveals their hand to show they have none; then you gain the
   Treasure onto your deck. Trashing nothing, the others aren't touched and nothing is gained.
+
+### Hinterlands
+*Rules: each card's Card Reference entry; Get from deck, then discard; Triggered ability; Set up a
+later ability; Gained to your deck; Variable production; Cost reduction.* (`HinterlandsTest`)
+
+- **"The first time you played a Crossroads (Fool's Gold) this turn" counts plays**, this one
+  included: Throne Room's second play of a Crossroads gives no +3 Actions, and Tiara's second play
+  of a Fool's Gold makes $4. *Crossroads; Fool's Gold.*
+- **Fool's Gold reacts to another player gaining a Province, on anyone's turn**, from the hand,
+  and each copy in hand may react to the same Province; the Gold goes onto the deck. Not for your
+  own Province. *Fool's Gold.*
+- **Develop gains its two cards one at a time, onto the deck, in the order chosen**, so the
+  second is on top. With nothing at one of the two costs (a $2 card trashed: nothing costs $1),
+  only the other is gained, and the order isn't asked. *Develop.*
+- **Oasis gives its bonuses with no card to discard.** *Oasis.*
+- **Scheme chooses as a card is discarded from play**, in Clean-up or not; it may choose itself,
+  and saves one card per play (Throne Room: two). *Scheme 2016.*
+- **Jack of All Trades goes in order: gain, look and maybe discard, draw, trash.** The top card
+  is set aside while looked at; it's discarded or goes back. "Draw until 5" draws (it isn't
+  +Cards), and nothing with 5 in hand already. The trash is a non-Treasure, optional.
+- **Spice Merchant's choice comes only if a Treasure was trashed.**
+- **Cartographer's cards are set aside while looked at**, as Sentry's are. *Reveal / look at
+  cards and discard.*
+- **Cauldron counts every Action card you gained this turn, but only a third gain after it's
+  played gives the Curses**: three gained before it, none; one before and two after, yes.
+  Another player's gains don't count, and nor do non-Actions. It's an Attack: a player who
+  revealed Moat when it was played gets no Curse. Played twice, twice. *Cauldron.*
+- **Haggler triggers on gaining a card you bought** (2022), not on buying, and only for buys
+  after it's played; the cheaper card is worked out from the bought card's cost as Haggler's
+  ability resolves. A card gained without buying gives nothing. *Haggler.*
+- **Highway's reduction is set up by playing it** (2022), so it lasts the turn even if the
+  Highway leaves play, and Throne Room doubles it. Costs stop at $0. *Highway.*
+- **Inn's Actions come from the discard pile, the Inn too** if it was gained there, and the deck
+  is shuffled even with none chosen. An Inn shuffled in is lost track of, so a Watchtower in hand
+  isn't offered for it afterwards. *Inn.*
+- **Margrave's victims draw first, then discard down to 3.** *Get from deck, then discard.*
+- **Souk's −$1 per card comes off everything you have**, not just its own $7, but never below
+  $0: with $3 already and 9 cards in hand, $1 is left. The log shows what it takes, "-$7".
+  Its when-gain trash is optional. *Souk.*
+- **Stables and Wheelwright give nothing without their discard**; Wheelwright's gain is an
+  Action costing up to the discarded card's cost.
+- **Witch's Hut reveals both cards before discarding them**, so whether both are Actions is
+  settled then. With fewer than 2 to discard there's no "both". Moat protects. *Witch's Hut.*
+- **Farmland's trash isn't optional** (when gained), and it can't gain another Farmland, even as
+  the only card costing exactly $2 more. *Farmland 2022.*
 
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;

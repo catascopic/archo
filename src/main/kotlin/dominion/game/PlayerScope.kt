@@ -191,6 +191,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		return game.move(card, deck.under(cardsAbove))
 	}
 
+	/** Shuffles [cards] into the deck: they go in, then the whole deck is shuffled, even with none (Inn). */
+	fun shuffleIntoDeck(cards: Iterable<Card>) = game.shuffleIntoDeck(player, cards.toList())
+
 	/** Puts [card] on the bottom of the deck (Pearl Diver, putting back the card it looked at). */
 	fun putOnBottomOfDeck(card: Card): Boolean = game.move(card, deck.onBottom)
 
@@ -675,6 +678,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	suspend fun gainCardFor(trashed: Card, thenGain: GainLimit, dest: Destination = discardPile): Tracked? =
 		gainCard(thenGain.specFor(game, trashed.def), dest)
+
+	/** Whether the Supply has a card [gainCardFor] could gain now, for giving up [given] (Develop: is there one to order?). */
+	fun canGainFor(given: Card, thenGain: GainLimit): Boolean =
+		game.supply.topCards.any { thenGain.allows(game, given.def, it.def) }
 
 	/** "to your hand" or "onto your deck" for a gain's prompt; nothing for the usual discard pile. */
 	private fun toWhere(dest: Destination): String? = when {

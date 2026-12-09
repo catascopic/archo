@@ -169,6 +169,19 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	}
 
 	/**
+	 * "−$[amount]" from a card's instructions (Souk): takes $ away from the turn's pool, not just
+	 * from what that card gave, but never below $0. It isn't a bonus, so no [BonusChange] applies.
+	 * The log shows it as a negative +$. Like a bonus, another player's card takes nothing.
+	 */
+	internal fun minusCoins(amount: Int, from: Play) {
+		if (from.player != player) return
+		val lost = minOf(amount, record.coins)
+		if (lost <= 0) return
+		record.coins -= lost
+		game.record(GameEvent.BonusGiven(player.id, Bonus.COINS, -lost))
+	}
+
+	/**
 	 * +$[count] for spending that many Coffers. It isn't a bonus from a card, so no [BonusChange]
 	 * applies to it. [PlayerScope] checks that they can be spent.
 	 */

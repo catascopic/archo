@@ -1005,3 +1005,42 @@ by what each part needed from the engine:
      it's set aside, not revealed, and doesn't protect. So `CardType.REACTION` is given outright.
    Bots: they set Horse Traders aside for every Attack. None of these cards has a buy rule of its
    own yet.
+
+## Hinterlands
+
+The 2022 second edition, in cards/Hinterlands.kt, with the 1st edition's removed cards and the
+older versions of Trader, Farmland, Haggler and Highway in a "1st edition only" section. Border
+Village and Tunnel came first, as previews (they proved out "when you gain this" from outside the
+hand and "when you discard this"). The rest is done in rounds, by what each needs from the engine:
+
+1. **Cards that need little (done):** Crossroads, Fool's Gold, Develop, Oasis, Scheme, Jack of
+   All Trades, Spice Merchant, Cartographer, Cauldron, Haggler, Highway, Inn, Margrave, Souk,
+   Stables, Wheelwright, Witch's Hut, Farmland; Border Village and Tunnel moved over from the
+   previews, with their tests. New:
+   - `notOfType(type)`, a `CardSpec` head worded as the rules word it: "a non-Victory card"
+     (Haggler), "a non-Treasure card" (Jack of All Trades).
+   - `Play.minusCoins` (Souk): takes $ from the turn's pool, not below $0. It isn't a bonus, so
+     no `BonusChange` touches it; the log shows it as a negative `BonusGiven`, "-$3".
+   - `PlayerScope.shuffleIntoDeck` (Inn): the cards go into the deck, then it's shuffled, even
+     with none; `canGainFor`, whether a gain for a given-up card has anything to take (Develop
+     asks the order only when both of its gains do).
+   - Fool's Gold's Reaction is a plain `onCardGained` (another player's gain, from the hand), and
+     Cauldron's Curses go to the players its Attack affected when it was played, kept as a list
+     of players for the ability it sets up.
+   Bots: Crossroads and Inn count as villages; Oasis, Scheme, Cartographer, Highway and
+   Wheelwright as cantrips. Develop is played only with junk to trash, like the other cards that
+   must trash. A yes/no "discard this?" (Jack's top card) discards what isn't worth drawing. Inn's
+   reveal takes every Action. Fool's Gold is always trashed for its Gold. None of these cards has
+   a buy rule of its own, and Hinterlands isn't in random kingdoms until the set is done.
+2. **"You may play it":** Weaver and Trail (when discarded other than in Clean-up; Trail also
+   when gained or trashed), Berserker (when gained, with an Action in play) and Guard Dog (from
+   hand when another player plays an Attack). These are the second and third when-discard cards,
+   so `WhenDiscardThis` gets made here, and Tunnel moves onto it; Trail is the first
+   `WhenTrashThis`.
+3. **Exchanging:** Trader (2020) swaps a card just gained for a Silver: returning it to its pile
+   and taking the Silver, which isn't gaining (Rules § IV, "Exchanging"). Then Nomads, whose +$2
+   comes when it's gained or trashed, outside any play. Hinterlands joins random kingdoms here.
+4. **The 1st edition:** Cache, Embassy, Ill-Gotten Gains, Mandarin, Silk Road, Oracle, Duchess
+   (a rule for the whole game), Nomad Camp (gained onto the deck), Noble Brigand (the first
+   "when you buy this", `WhenBuyThis`), and the older Farmland (when-buy), Haggler and Highway
+   (`whileInPlay`), and Trader (a when-would-gain Reaction, as Possession's gain rule is).

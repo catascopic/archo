@@ -6,11 +6,8 @@ import dominion.cli.chooseExtraPiles
 import dominion.game.CardDef
 import dominion.game.Game
 import dominion.game.GameEvent
-import dominion.game.PlayerScope
-import dominion.game.Zone
 import dominion.game.Seat
 import dominion.game.CardTest
-import dominion.game.CardType
 import dominion.game.Treasure
 import dominion.game.defs
 import dominion.game.put
@@ -24,7 +21,7 @@ import kotlin.test.assertTrue
 /** Preview cards from later expansions. Alice plays them on her turn, as in [BaseSetTest]. */
 class PreviewTest : CardTest(
 	players = 2,
-	kingdom = listOf(Watchtower, Workshop, Artisan, Replace, Witch, Ironworks, BorderVillage, RoyalSeal, Smithy, Tunnel),
+	kingdom = listOf(Watchtower, Workshop, Artisan, Replace, Witch, Ironworks, RoyalSeal, Smithy),
 ) {
 
 	@Test
@@ -118,109 +115,11 @@ class PreviewTest : CardTest(
 		assertEquals(3, nextTurn.actions)
 	}
 
-	// ---- Border Village: a trigger that isn't in the hand ----
-
-	private fun aliceGains(card: CardDef, to: Zone = alice.discard) = runBlocking { PlayerScope(game, alice).gain(card, to) }
-
-	@Test
-	fun `gaining Border Village gains a cheaper card, without asking first`() {
-		alice.script.pick(Duchy) // the only question: which card costing less than $6
-		aliceGains(BorderVillage)
-		assertEquals(listOf<CardDef>(BorderVillage, Duchy), alice.discard.defs())
-	}
-
-	@Test
-	fun `Border Village's gain happens even if Watchtower trashed it first`() {
-		game.put(alice.hand, Watchtower)
-		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
-		alice.script.yes() // trash the Border Village
-		alice.script.pick(Silver) // its ability still resolves: gain a cheaper card
-		alice.script.pickNothing() // the Silver's own window: don't reveal Watchtower
-		aliceGains(BorderVillage)
-		assertEquals(listOf<CardDef>(BorderVillage), game.trash.defs())
-		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
-	}
-
-	@Test
-	fun `a Smithy put on the deck covers the Border Village, so Watchtower loses track of it`() {
-		// The rules' own example (The "lose track" rule, example 4): Border Village gained onto the deck.
-		game.put(alice.hand, Watchtower)
-		alice.script.pick(BorderVillage) // its ability first...
-		alice.script.pick(Smithy) // ...gains a Smithy, and in the Smithy's window...
-		alice.script.pick(Watchtower)
-		alice.script.no() // ...Watchtower puts the Smithy onto the deck, on top of the Border Village
-		aliceGains(BorderVillage, to = alice.deck) // the script would fail if Watchtower were offered again
-		assertEquals(listOf<CardDef>(BorderVillage, Smithy), alice.deck.defs(), "bottom to top")
-	}
-
 	@Test
 	fun `the log shows it going to the mat`() {
 		play(DistantLands)
 		val log = EventFormatter(game)
 		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice puts Distant Lands on their Tavern mat" })
-	}
-
-	// ---- Tunnel: a when-discard ability ----
-
-	@Test
-	fun `Tunnel is a Victory-Reaction worth 2 VP, with a Victory card's pile`() {
-		assertEquals(listOf(CardType.VICTORY, CardType.REACTION), Tunnel.types.toList())
-		game.put(alice.hand, Tunnel)
-		assertEquals(2, game.score(alice))
-		assertEquals(8, game.supply.pileNamed(Tunnel.name)!!.size, "8 with 2 players")
-	}
-
-	@Test
-	fun `discarding Tunnel, you may reveal it to gain a Gold`() {
-		game.put(alice.deck, Copper) // for Cellar to draw, so it doesn't shuffle the Tunnel back
-		game.put(alice.hand, Tunnel)
-		alice.script.pick(Tunnel) // Cellar: discard it
-		alice.script.pick(Tunnel) // reveal it
-		play(Cellar)
-		assertEquals(listOf<CardDef>(Tunnel, Gold), alice.discard.defs())
-		assertEquals(listOf<CardDef>(Copper), alice.hand.defs(), "then Cellar draws")
-		val revealed = game.events.filterIsInstance<GameEvent.Revealed>().single()
-		assertEquals(listOf<CardDef>(Tunnel), revealed.cards.defs())
-	}
-
-	@Test
-	fun `revealing Tunnel is optional`() {
-		game.put(alice.deck, Copper)
-		game.put(alice.hand, Tunnel)
-		alice.script.pick(Tunnel)
-		alice.script.pickNothing() // don't reveal it
-		play(Cellar)
-		assertEquals(listOf<CardDef>(Tunnel), alice.discard.defs())
-	}
-
-	@Test
-	fun `each Tunnel discarded at once can gain a Gold`() {
-		game.put(alice.deck, Copper, Copper)
-		game.put(alice.hand, Tunnel, Tunnel)
-		alice.script.pick(Tunnel, Tunnel) // Cellar: discard both
-		alice.script.pick(Tunnel) // reveal one...
-		alice.script.pick(Tunnel) // ...then the other
-		play(Cellar)
-		assertEquals(listOf<CardDef>(Tunnel, Tunnel, Gold, Gold), alice.discard.defs())
-	}
-
-	@Test
-	fun `Tunnel works on another player's turn, discarded from cards an Attack revealed`() {
-		game.put(bob.deck, Copper, Tunnel)
-		// Bandit: no Treasure to trash but Copper, so Bob just discards both. Then:
-		bob.script.pick(Tunnel) // reveal it for a Gold
-		play(Bandit)
-		assertEquals(listOf<CardDef>(Copper, Gold, Tunnel), bob.discard.defs().sortedBy { it.name })
-		assertEquals(Gold, bob.discard.top?.def, "gained after both were discarded")
-	}
-
-	@Test
-	fun `revealing Tunnel for Bureaucrat isn't discarding it, so it gains nothing`() {
-		game.put(bob.hand, Tunnel)
-		bob.script.pick(Tunnel) // the Victory card to put onto his deck
-		play(Bureaucrat)
-		assertEquals(listOf<CardDef>(Tunnel), bob.deck.defs())
-		assertTrue(bob.discard.isEmpty(), "no Gold")
 	}
 }
 
@@ -239,37 +138,6 @@ class PreviewBotGameTest {
 
 		val played = game.events.filterIsInstance<GameEvent.Played>().map { it.card.def }.filter { it !is Treasure }
 		assertEquals(listOf(Village, SnowyVillage, Smithy), played)
-	}
-
-	@Test
-	fun `the bot gains a cheaper card with Border Village and uses Royal Seal on good cards`() = runBlocking {
-		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = listOf(BorderVillage, RoyalSeal), Random(0))
-		val bot = game.players[0]
-		val scope = PlayerScope(game, bot)
-		val before = game.cardsOf(bot).size
-		scope.gain(BorderVillage)
-		assertEquals(before + 2, game.cardsOf(bot).size, "Border Village and something cheaper")
-
-		game.put(bot.inPlay, RoyalSeal)
-		scope.gain(Gold)
-		assertEquals(Gold, bot.deck.top?.def)
-		scope.gain(Province)
-		assertEquals(Province, bot.discard.top?.def)
-	}
-
-	@Test
-	fun `the bot reveals Tunnel for a Gold, even when it's discarded along with other cards`() = runBlocking {
-		val game = Game(
-			listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())),
-			kingdom = listOf(Tunnel), Random(0), startingDeck = emptyList(),
-		)
-		val bot = game.players[0]
-		game.put(bot.hand, Tunnel, Copper, Copper, Copper, Copper)
-
-		PlayerScope(game, bot).discardDownTo(3) // as for Militia: the Tunnel and a Copper, at once
-
-		assertTrue(Tunnel in bot.discard.defs())
-		assertEquals(Gold, bot.discard.top?.def)
 	}
 
 	@Test

@@ -16,6 +16,7 @@ import dominion.cards.CrystalBall
 import dominion.cards.Curse
 import dominion.cards.Demesne
 import dominion.cards.Diadem
+import dominion.cards.Develop
 import dominion.cards.Doctor
 import dominion.cards.HorseTraders
 import dominion.cards.Duchy
@@ -85,13 +86,15 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	/**
 	 * A yes/no question about a card, judged by what yes does to it: a card goes onto the deck if
-	 * it's worth drawing next, is trashed only if it's junk, and is played or set aside always
-	 * (Sailor, Vassal, Library: an Action it can't play now).
+	 * it's worth drawing next and is discarded if it isn't, is trashed only if it's junk, and is
+	 * played or set aside always (Sailor, Vassal, Library: an Action it can't play now).
 	 */
 	override suspend fun confirm(game: Game, player: Player, choice: YesNoChoice): Answer<Boolean> =
 		Answer.Chosen(when (choice.purpose) {
 			Purpose.TOP_DECK -> worthTopDecking(game, player, choice.card)
 			Purpose.TRASH -> isJunk(game, player, choice.card.def) || surplus(game, player, choice.card.def) > 0
+			// The top card of its deck (Jack of All Trades): discarded unless it's worth drawing.
+			Purpose.DISCARD -> !worthTopDecking(game, player, choice.card)
 			else -> true
 		})
 
@@ -163,6 +166,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				val worthIt = if (choice.min == 0) options.filter { worthTopDecking(game, player, it) } else options
 				listOfNotNull(worthIt.maxByOrNull { game.costOf(it.def) })
 			}
+			// Any number from the discard pile (Inn): every Action, to shuffle them back into the deck.
+			Purpose.REVEAL if choice.max > 1 -> options
 			Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { game.typesOf(it).size }) // Courtier: more types, more choices
 			Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
 			Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
@@ -642,7 +647,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		val TAKES_THE_BEST = setOf(Purpose.GAIN, Purpose.BUY, Purpose.DISCARD_FOR_OPPONENT, Purpose.TRASH_FOR_OPPONENT)
 
 		/** Actions that must trash a card from the hand, if there's one. */
-		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute)
+		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop)
 
 		/** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */
 		const val MONEY_TO_KEEP = 6

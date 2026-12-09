@@ -55,6 +55,18 @@ class CardSpecTest {
 		assertFalse(AnyCard.where("that isn't Gold") { it != Gold }.allows(Gold))
 	}
 
+	@Test
+	fun `a card not of a type, worded as the rules do`() {
+		val nonVictory = notOfType(CardType.VICTORY)
+		assertTrue(nonVictory.allows(Copper, Smithy))
+		assertFalse(nonVictory.allows(Estate))
+		assertFalse(nonVictory.allows(GreatHall), "an Action-Victory card is still a Victory card")
+		assertEquals("a non-Victory card", nonVictory.one())
+		assertEquals("non-Treasure cards costing up to \$4", (notOfType(CardType.TREASURE) costing upTo(4)).noun(plural = true))
+		assertTrue(notOfType(CardType.TREASURE).matches(game, Curse))
+		assertFalse(notOfType(CardType.TREASURE).matches(game(Charlatan), Curse), "with Charlatan, a Curse is a Treasure")
+	}
+
 	// ---- Words ----
 
 	@Test

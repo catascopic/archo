@@ -136,7 +136,8 @@ sealed interface GameEvent {
 	/**
 	 * [player] got [amount] of a bonus from a card: +Actions, +Buys or +$, after this turn's
 	 * changes to it. Not +Cards, which is a [Drew], and not the $ a Treasure makes by its value
-	 * (Copper's $1), which goes without saying.
+	 * (Copper's $1), which goes without saying. A negative [amount] of $ is $ taken away (Souk's
+	 * "−$1 per card in your hand").
 	 */
 	data class BonusGiven(val player: PlayerId, val bonus: Bonus, val amount: Int) : GameEvent
 

@@ -653,6 +653,16 @@ class Game(
 		record(GameEvent.Shuffled(player.id, count))
 	}
 
+	/**
+	 * Puts [cards] into [player]'s deck and shuffles it (Inn's Actions from the discard pile). It
+	 * shuffles even with no cards to add. Every card in the deck is lost track of.
+	 */
+	fun shuffleIntoDeck(player: Player, cards: List<Card>) {
+		for (card in cards) move(card, player.deck, together = cards.size)
+		shuffleDeck(player)
+		record(GameEvent.Shuffled(player.id, player.deck.size))
+	}
+
 	/** Shuffling loses track of every card in the deck. */
 	private fun shuffleDeck(player: Player) {
 		player.deck.shuffle(random)
