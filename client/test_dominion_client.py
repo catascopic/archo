@@ -2,6 +2,7 @@
 
 import _thread
 import json
+import re
 import socket
 import threading
 import unittest
@@ -384,7 +385,7 @@ class Sessions(unittest.TestCase):
 	def test_details_says_what_each_card_does_under_it(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
 					"ask": {"type": "cards", "purpose": "TRASH", "min": 0, "max": 2, "optional": False,
-							"options": [offered(1, "Copper"), offered(2, "Smithy")]}, "view": view()}
+							"options": [offered(1, "Copper"), offered(2, "Copper"), offered(3, "Smithy")]}, "view": view()}
 
 		def script(server):
 			c = server.accept()
@@ -397,10 +398,27 @@ class Sessions(unittest.TestCase):
 			c.close()
 
 		_, shown, _ = session(script, ["details", "1", "details", ""])
-		# Shown again after the command, with each card's text lined up under its name.
-		self.assertIn("  1) Smithy\n     ($4, Action): +3 Cards.\n  2) Copper\n     ($0, Treasure): $1.\n", shown)
+		# Shown again after the command, with each card's text in a column after the longest option.
+		self.assertIn("  1) Smithy      ($4, Action): +3 Cards.\n  2) Copper x2   ($0, Treasure): $1.\n", shown)
 		after_off = shown.split("Details off.")[1]
 		self.assertNotIn("+3 Cards", after_off)
+
+	def test_details_line_up_whatever_the_symbols_and_colors(self):
+		shown = []
+		client = Client(Screen(symbols="emoji", colors=True, write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS)
+		client.details = True
+		names = ["Smithy", "Familiar", "Copper"]
+		labels = [f"{client.screen.paint(name, name.ljust(18))} {client.book.by_name[name]['cost']}  (10 left)" for name in names]
+		client.show_card_list(labels, names)
+		# Where each line's details start, as the screen shows it: color codes take no room, and an
+		# emoji is two columns wide (one character in Python, which counts code points).
+		def width(text: str) -> int:
+			return sum(2 if ord(char) > 0xFFFF else 1 for char in re.sub(r"\x1b\[[0-9;]*m", "", text))
+
+		starts = [width(line.split("   (")[0]) for line in "".join(shown).splitlines()]
+		self.assertEqual(3, len(starts))
+		self.assertEqual(1, len(set(starts)), "".join(shown))
 
 	def test_quitting_says_how_to_come_back(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Pick one", "coffers": 0,

@@ -458,7 +458,8 @@ One file, standard library only, so it's copied to another machine and run:
 `ConsoleDecider` does, from the messages alone: the same prompts, hints, input rules and
 messages ("sil" for Silver, "copper copper", Enter, `all`, `done`, `coffers 2`), the same status
 lines, and the `help`, `cards`, `details`, `supply` and `status` commands, plus `trash`. (`details`
-turns on a line under each card a question lists, saying what it does, as `cards` does.) It answers questions
+adds to each card a question lists what it does, as `cards` says it, in a column after the longest
+option, measured as printed: no color codes, an emoji two columns.) It answers questions
 with no real choice itself, as the console does, and checks what's typed before sending it, so
 the server's `rejected` should only come from a client that's out of step with the server.
 

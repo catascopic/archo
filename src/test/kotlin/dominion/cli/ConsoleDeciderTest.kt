@@ -10,6 +10,7 @@ import dominion.cards.Joust
 import dominion.cards.Moat
 import dominion.cards.NativeVillage
 import dominion.cards.Pawn
+import dominion.cards.Province
 import dominion.cards.PirateShip
 import dominion.cards.REWARDS
 import dominion.cards.Silver
@@ -81,16 +82,34 @@ class ConsoleDeciderTest {
 	}
 
 	@Test
-	fun `details says what each card does, under it, until turned off`() {
-		game.put(alice.hand, Copper, Smithy)
+	fun `details says what each card does, in a column after the names, until turned off`() {
+		game.put(alice.hand, Copper, Copper, Smithy)
 		val console = console("details", "1", "details", "1")
 		choose(console, handChoice())
-		// The list is shown again after the command, now with each card's text lined up under its name.
-		assertContains(output, "  1) Smithy\n     (\$4, Action): +3 Cards.")
-		assertContains(output, "  2) Copper\n     (\$0, Treasure): \$1.")
+		// The list is shown again after the command, now with each card's text after the longest option.
+		assertContains(output, "  1) Smithy      (\$4, Action): +3 Cards.\n  2) Copper x2   (\$0, Treasure): \$1.\n")
 		output.clear()
 		choose(console, handChoice()) // asked with details on; 'details' turns them off, and it's asked again
 		assertFalse("+3 Cards" in output.toString().substringAfter("Details off."), "turned off again")
+	}
+
+	@Test
+	fun `in a Supply list the details come after the counts, lined up whatever the symbols and colors`() {
+		val console = ConsoleDecider(
+			readLine = ArrayDeque(listOf("details", "")).let { lines -> { lines.removeFirstOrNull() } },
+			write = { output.append(it) },
+			symbols = Symbols.EMOJI,
+			colors = NameColors.ON,
+		)
+		val supply = game.supply.topCards.filter { it.def == Smithy || it.def == Copper || it.def == Province }
+		runBlocking { console.chooseCards(game, alice, CardChoice("Gain a card", Purpose.GAIN, supply, 0, 1)) }
+		// Where each line's details start, as the screen shows it: without the color codes, whose
+		// length differs by card. The coin emoji is two chars and two columns wide, so `length` is the width.
+		val starts = output.lines().filter { "): " in it && "left)" in it }.map { line ->
+			line.replace(Regex("\u001B\\[[0-9;]*m"), "").substringBefore("   (").length
+		}
+		assertEquals(3, starts.size, output.toString())
+		assertEquals(1, starts.distinct().size, "the details line up:\n$output")
 	}
 
 	@Test

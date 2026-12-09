@@ -42,6 +42,7 @@ ACTION_COLOR = (160, 160, 160)
 
 # An amount as the server writes it: "$3", "$4P", "$" alone. The groups are the digits and the Potions.
 MONEY = re.compile(r"\$(\d*)(P*)")
+COLOR_CODE = re.compile(r"\x1b\[[0-9;]*m")  # what colors text in a terminal, which takes up no room on the screen
 
 
 class BadInput(Exception):
@@ -346,6 +347,11 @@ class Screen:
 	def line(self, text: str = "") -> None:
 		self.write(self.render(text) + "\n")
 
+	def shown_width(self, text: str) -> int:
+		"""How many columns text takes once printed: amounts in these symbols, no color codes, an emoji two wide."""
+		shown = COLOR_CODE.sub("", self.render(text))
+		return sum(2 if ord(char) > 0xFFFF else 1 for char in shown)
+
 	def paint(self, name: str, text: str | None = None) -> str:
 		"""text (the card's name, maybe padded) in the card's color, if colors are on."""
 		text = name if text is None else text
@@ -617,10 +623,8 @@ class Client:
 			self.line()
 			self.show_status(question)
 			self.line(f"{question['prompt']} {range_hint(ask, play_all)}")
-			width = len(str(len(grouped)))
-			for i, copies in enumerate(grouped):
-				self.line(f"  {(str(i + 1) + ')').rjust(width + 1)} {self.describe_option(question['view'], copies, from_supply)}")
-				self.show_details(copies[0]["name"], indent=width + 4)
+			labels = [self.describe_option(question["view"], copies, from_supply) for copies in grouped]
+			self.show_card_list(labels, [copies[0]["name"] for copies in grouped])
 
 		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all)))
 
@@ -698,9 +702,7 @@ class Client:
 		def render() -> None:
 			self.line()
 			self.line(f"{question['prompt']}: list the numbers from the top card down (Enter keeps this order)")
-			for i, card in enumerate(cards):
-				self.line(f"  {i + 1}) {card['name']}")
-				self.show_details(card["name"], indent=len(str(i + 1)) + 4)
+			self.show_card_list([card["name"] for card in cards], [card["name"] for card in cards])
 
 		def parse(text: str) -> dict:
 			order = parse_order(text, len(cards))
@@ -822,11 +824,20 @@ class Client:
 		for card in self.book.cards:
 			self.line(f"  {card['name']} {about_card(card)}")
 
-	def show_details(self, name: str, indent: int) -> None:
-		"""Under a card in a list, what it does, lined up with its name: when 'details' is on."""
-		card = self.book.by_name.get(name)
-		if self.details and card:
-			self.line(" " * indent + about_card(card))
+	def show_card_list(self, labels: list[str], names: list[str]) -> None:
+		"""
+		A numbered list of cards: each label, for the card named at the same place in names. With
+		'details' on, what each card does follows on its line, all lined up in a column after the
+		longest label (in a Supply list, after the counts).
+		"""
+		width = len(str(len(labels)))
+		numbered = [f"  {(str(i + 1) + ')').rjust(width + 1)} {label}" for i, label in enumerate(labels)]
+		column = max((self.screen.shown_width(text) for text in numbered), default=0)
+		for text, name in zip(numbered, names):
+			card = self.book.by_name.get(name)
+			if self.details and card:
+				text += " " * (column - self.screen.shown_width(text) + 3) + about_card(card)
+			self.line(text)
 
 	def show_help(self) -> None:
 		self.line()

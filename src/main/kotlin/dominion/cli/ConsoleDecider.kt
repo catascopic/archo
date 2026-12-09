@@ -32,6 +32,9 @@ import dominion.game.oneOfEachName
 
 internal const val NAME_WIDTH = 18
 
+/** The code that colors text in a terminal ([NameColors]), which takes up no room on the screen. */
+private val COLOR_CODE = Regex("""\u001B\[[0-9;]*m""")
+
 /** Thrown when the person at the console types `quit`, or their input ends. */
 class QuitGame : Exception("The player left the game")
 
@@ -95,11 +98,7 @@ class ConsoleDecider(
 			line()
 			showStatus(game, player)
 			line("${choice.prompt} ${rangeHint(choice, playAllByDefault)}")
-			val width = groups.size.toString().length
-			groups.forEachIndexed { i, copies ->
-				line("  ${"${i + 1})".padStart(width + 1)} ${describeOption(game, copies, fromSupply)}")
-				showDetails(game, copies.first().def, indent = width + 4)
-			}
+			showCardList(game, groups.map { describeOption(game, it, fromSupply) }, groups.map { it.first().def })
 		}) { text -> parseCards(text, groups, choice, playAllByDefault) }
 	}
 
@@ -238,10 +237,7 @@ class ConsoleDecider(
 		return ask(game, player, render = {
 			line()
 			line("$prompt: list the numbers from the top card down (Enter keeps this order)")
-			cards.forEachIndexed { i, card ->
-				line("  ${i + 1}) ${card.def}")
-				showDetails(game, card.def, indent = (i + 1).toString().length + 4)
-			}
+			showCardList(game, cards.map { it.def.name }, cards.map { it.def })
 		}) { text ->
 			val picked = tokens(text).map { token ->
 				val n = token.toIntOrNull() ?: bad("Use the numbers, e.g. \"2 1\".")
@@ -483,10 +479,29 @@ class ConsoleDecider(
 	/** "($4, Action): +3 Cards.", what `cards` says of a card after its name. */
 	private fun aboutCard(game: Game, def: CardDef) = "(${costOf(game, def)}, ${game.typesOf(def).joinToString("-")}): ${summaryOf(def)}"
 
-	/** Under a card in a list, what it does, lined up with its name: when `details` is on. */
-	private fun showDetails(game: Game, def: CardDef, indent: Int) {
-		if (details) line(" ".repeat(indent) + aboutCard(game, def))
+	/**
+	 * A numbered list of cards: each of [labels], for the card in [defs] at the same place. With
+	 * `details` on, what each card does follows on its line, all lined up in a column after the
+	 * longest label (in a Supply list, after the counts).
+	 */
+	private fun showCardList(game: Game, labels: List<String>, defs: List<CardDef>) {
+		val width = labels.size.toString().length
+		val numbered = labels.mapIndexed { i, label -> "  ${"${i + 1})".padStart(width + 1)} $label" }
+		val column = numbered.maxOfOrNull(::shownWidth) ?: 0
+		numbered.forEachIndexed { i, text ->
+			line(if (details) text + " ".repeat(column - shownWidth(text) + 3) + aboutCard(game, defs[i]) else text)
+		}
 	}
+
+	/**
+	 * How many columns [text] takes once printed: its amounts in this console's symbols, without
+	 * the codes that color it, and an emoji (a code point beyond the first 65,536) two columns wide.
+	 * `codePoints()` goes by characters as Unicode counts them, where `length` would count an emoji
+	 * as two Java chars.
+	 */
+	private fun shownWidth(text: String): Int =
+		symbols.render(text).replace(COLOR_CODE, "").codePoints().toArray()
+			.sumOf { if (Character.isSupplementaryCodePoint(it)) 2 else 1 }
 
 	private fun showHelp() {
 		line()
