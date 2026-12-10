@@ -20,7 +20,8 @@ import re
 import socket
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 
 PROTOCOL_VERSION = 1
 DEFAULT_PORT = 7777
@@ -51,7 +52,7 @@ ACTION_COLOR = (160, 160, 160)
 # console (ConsoleDecider's KEPT_BY_ENTER) has the same list.
 KEPT_BY_ENTER = {"Spoils"}
 
-def color_of_types(types: list[str]) -> tuple[int, int, int]:
+def color_of_types(types: Sequence[str]) -> tuple[int, int, int]:
 	"""The name color for something with these types: the first of TYPE_COLORS it has, else the Action gray."""
 	for card_type, rgb in TYPE_COLORS:
 		if card_type in types:
@@ -76,6 +77,212 @@ class ConnectionLost(Exception):
 	"""The connection to the server ended."""
 
 
+class BadMessage(Exception):
+	"""The server sent something that isn't in the form this client knows: a field it should have is missing."""
+
+
+# ---- What the server sends ----
+#
+# The messages are JSON, which Python reads as dictionaries. These are the shapes the client uses
+# most, as frozen dataclasses: the same names and fields as the Kotlin project's Messages.kt. Each
+# is made from its JSON object by from_json, which needs every field the server always sends, and
+# ignores any others, so that a newer server's extra fields don't break this client. The rest of
+# the messages are still read as dictionaries.
+
+
+def fields_of(kind: str, data: dict, *names: str) -> list:
+	"""The values of the fields called names in data, a JSON object of this kind; a missing one is a BadMessage."""
+	try:
+		return [data[name] for name in names]
+	except KeyError as e:
+		raise BadMessage(f"A {kind} from the server has no {e.args[0]!r} field (is this client older than the server?).") from None
+
+
+@dataclass(frozen=True)
+class SeenCard:
+	"""A card the player can see: its id in this game, and its name."""
+
+	id: int
+	name: str
+
+	@classmethod
+	def from_json(cls, data: dict) -> "SeenCard":
+		return cls(*fields_of("card", data, "id", "name"))
+
+
+@dataclass(frozen=True)
+class ZoneRef:
+	"""A zone: its kind ("HAND", "SUPPLY", ...), its name as the game has it, and whose it is (a seat), if anyone's."""
+
+	kind: str
+	name: str
+	owner: int | None = None
+
+	@classmethod
+	def from_json(cls, data: dict) -> "ZoneRef":
+		kind, name = fields_of("zone", data, "kind", "name")
+		return cls(kind, name, data.get("owner"))
+
+
+@dataclass(frozen=True)
+class OfferedCard:
+	"""A card offered in a choice: which, what it costs now, and where it is."""
+
+	id: int
+	name: str
+	cost: str
+	zone: ZoneRef
+
+	@classmethod
+	def from_json(cls, data: dict) -> "OfferedCard":
+		id_, name, cost, zone = fields_of("offered card", data, "id", "name", "cost", "zone")
+		return cls(id_, name, cost, ZoneRef.from_json(zone))
+
+
+@dataclass(frozen=True)
+class PileInfo:
+	"""
+	A pile: its top card and what that costs now, if there is one; how many are left; and what's on
+	it or what it is ("1 Embargo token", "Bane"). A pile outside the Supply also has its cards by
+	name, since it can hold several different ones. types are the pile's own, so that a used-up pile
+	can still be colored; None for a pile of several different cards outside the Supply.
+	"""
+
+	name: str
+	top: SeenCard | None
+	cost: str | None
+	size: int
+	notes: tuple[str, ...]
+	cards: tuple[str, ...] | None = None
+	types: tuple[str, ...] | None = None
+
+	@classmethod
+	def from_json(cls, data: dict) -> "PileInfo":
+		name, size, notes = fields_of("pile", data, "name", "size", "notes")
+		top, cards, types = data.get("top"), data.get("cards"), data.get("types")
+		return cls(
+			name, SeenCard.from_json(top) if top is not None else None, data.get("cost"), size, tuple(notes),
+			tuple(cards) if cards is not None else None, tuple(types) if types is not None else None,
+		)
+
+
+# What a question asks, one class for each way the server asks. A purpose or why is the engine's
+# name for what the choice is for ("TRASH", "BLOCK_GAIN"). subject is the card it's about, if any.
+
+
+@dataclass(frozen=True)
+class CardsAsk:
+	"""Choose between min and max of the options, or none if optional. Reply with the options' ids."""
+
+	purpose: str
+	options: tuple[OfferedCard, ...]
+	min: int
+	max: int
+	optional: bool
+	subject: SeenCard | None = None
+
+	@classmethod
+	def from_json(cls, data: dict) -> "CardsAsk":
+		purpose, options, low, high, optional = fields_of("cards question", data, "purpose", "options", "min", "max", "optional")
+		return cls(purpose, tuple(map(OfferedCard.from_json, options)), low, high, optional, seen_card(data.get("subject")))
+
+
+@dataclass(frozen=True)
+class OptionAsk:
+	"""Choose one of the options, by its index."""
+
+	options: tuple[str, ...]
+	subject: SeenCard | None = None
+
+	@classmethod
+	def from_json(cls, data: dict) -> "OptionAsk":
+		(options,) = fields_of("option question", data, "options")
+		return cls(tuple(options), seen_card(data.get("subject")))
+
+
+@dataclass(frozen=True)
+class OptionsAsk:
+	"""Choose count different ones of the options, together, by their indexes."""
+
+	options: tuple[str, ...]
+	count: int
+	subject: SeenCard | None = None
+
+	@classmethod
+	def from_json(cls, data: dict) -> "OptionsAsk":
+		options, count = fields_of("options question", data, "options", "count")
+		return cls(tuple(options), count, seen_card(data.get("subject")))
+
+
+@dataclass(frozen=True)
+class YesNoAsk:
+	"""Yes or no, where yes does the purpose to the card."""
+
+	purpose: str
+	card: SeenCard
+
+	@classmethod
+	def from_json(cls, data: dict) -> "YesNoAsk":
+		purpose, card = fields_of("yes/no question", data, "purpose", "card")
+		return cls(purpose, SeenCard.from_json(card))
+
+
+@dataclass(frozen=True)
+class AmountAsk:
+	"""How much: one of the amounts, as written ("$2"), the first always none. Reply with its index."""
+
+	amounts: tuple[str, ...]
+	subject: SeenCard | None = None
+
+	@classmethod
+	def from_json(cls, data: dict) -> "AmountAsk":
+		(amounts,) = fields_of("amount question", data, "amounts")
+		return cls(tuple(amounts), seen_card(data.get("subject")))
+
+
+@dataclass(frozen=True)
+class NameAsk:
+	"""Name a card, any card; the suggestions are those that could make a difference. about is the seat it affects."""
+
+	why: str
+	about: int
+	suggestions: tuple[str, ...]
+
+	@classmethod
+	def from_json(cls, data: dict) -> "NameAsk":
+		why, about, suggestions = fields_of("name question", data, "why", "about", "suggestions")
+		return cls(why, about, tuple(suggestions))
+
+
+@dataclass(frozen=True)
+class OrderAsk:
+	"""Put the cards in order, top first."""
+
+	cards: tuple[SeenCard, ...]
+
+	@classmethod
+	def from_json(cls, data: dict) -> "OrderAsk":
+		(cards,) = fields_of("order question", data, "cards")
+		return cls(tuple(map(SeenCard.from_json, cards)))
+
+
+Ask = CardsAsk | OptionAsk | OptionsAsk | YesNoAsk | AmountAsk | NameAsk | OrderAsk
+ASK_KINDS: dict[str, type] = {
+	"cards": CardsAsk, "option": OptionAsk, "options": OptionsAsk, "yesNo": YesNoAsk, "amount": AmountAsk, "name": NameAsk, "order": OrderAsk,
+}
+
+
+def ask_from_json(data: dict) -> Ask | None:
+	"""The question's ask as the class for its kind, or None for a kind this client doesn't know (it may be older than the server)."""
+	kind = ASK_KINDS.get(data.get("type", ""))
+	return kind.from_json(data) if kind else None
+
+
+def seen_card(data: dict | None) -> SeenCard | None:
+	"""A card the server may leave out."""
+	return SeenCard.from_json(data) if data is not None else None
+
+
 # ---- Reading what's typed ----
 #
 # Each of these takes what was typed and gives the answer it means, or raises BadInput with what to
@@ -94,7 +301,7 @@ def to_int(word: str) -> int | None:
 		return None
 
 
-def pick_index(word: str, names: list[str], labels: list[str] | None = None) -> int:
+def pick_index(word: str, names: Sequence[str], labels: Sequence[str] | None = None) -> int:
 	"""
 	Which of names word means: a number from 1, the full name, or the start of exactly one name.
 	If it could be several, labels tell them apart in the reply ("Estate (your hand)").
@@ -117,21 +324,15 @@ def pick_index(word: str, names: list[str], labels: list[str] | None = None) -> 
 	raise BadInput(f"\"{word}\" could be {' or '.join((labels or names)[i] for i in matches)}.")
 
 
-def zone_key(option: dict) -> tuple:
-	"""Which zone an offered card is in, as something to compare."""
-	zone = option["zone"]
-	return zone["kind"], zone["name"], zone.get("owner")
-
-
-def count_hint(ask: dict) -> str:
-	low, high = ask["min"], ask["max"]
+def count_hint(ask: CardsAsk) -> str:
+	low, high = ask.min, ask.max
 	count = f"Choose exactly {low}." if low == high else f"Choose between {low} and {high}."
-	return f"{count} Or Enter for none." if ask["optional"] else count
+	return f"{count} Or Enter for none." if ask.optional else count
 
 
-def treasure_hint(ask: dict) -> str:
+def treasure_hint(ask: CardsAsk) -> str:
 	"""What Enter does when playing Treasures, given the Treasures on offer."""
-	names = sorted({option["name"] for option in ask["options"]})
+	names = sorted({option.name for option in ask.options})
 	kept = [name for name in names if name in KEPT_BY_ENTER]
 	if not kept:
 		return "(Enter = all, pick some, or 'done' to stop)"
@@ -140,13 +341,13 @@ def treasure_hint(ask: dict) -> str:
 	return f"(Enter = all but {' and '.join(kept)}, pick some, or 'done' to stop)"
 
 
-def range_hint(ask: dict, play_all_by_default: bool) -> str:
-	low, high, optional = ask["min"], ask["max"], ask["optional"]
+def range_hint(ask: CardsAsk, play_all_by_default: bool) -> str:
+	low, high, optional = ask.min, ask.max, ask.optional
 	if play_all_by_default:
 		return treasure_hint(ask)
 	if low == 0 and high == 1:
 		return "(pick one, or Enter for none)"
-	if low == 0 and high >= len(ask["options"]):
+	if low == 0 and high >= len(ask.options):
 		return "(pick any number, or Enter for none)"
 	if low == 0:
 		return f"(pick up to {high}, or Enter for none)"
@@ -159,34 +360,36 @@ def range_hint(ask: dict, play_all_by_default: bool) -> str:
 	return f"(pick {low} to {high})"
 
 
-def forced_answer(ask: dict, groups: list[list[dict]]) -> list[dict] | None:
+def forced_answer(ask: CardsAsk, groups: list[list[OfferedCard]]) -> list[OfferedCard] | None:
 	"""The answer when there's no real choice: every option is required, or they're all the same card."""
-	if ask["optional"]:
+	if ask.optional:
 		return None  # declining is a real choice
-	if ask["min"] == len(ask["options"]):
-		return ask["options"]
-	if len(groups) == 1 and ask["min"] == ask["max"]:
-		return ask["options"][: ask["min"]]
+	if ask.min == len(ask.options):
+		return list(ask.options)
+	if len(groups) == 1 and ask.min == ask.max:
+		return list(ask.options[: ask.min])
 	return None
 
 
-def parse_cards(text: str, groups: list[list[dict]], ask: dict, play_all_by_default: bool, labels: list[str] | None = None) -> list[dict]:
+def parse_cards(
+	text: str, groups: list[list[OfferedCard]], ask: CardsAsk, play_all_by_default: bool, labels: list[str] | None = None,
+) -> list[OfferedCard]:
 	"""The options chosen: each word, a number or a name, takes one more copy of the card it names."""
 	words = tokens(text)
 	if not words:
 		if play_all_by_default:
-			return [option for option in ask["options"] if option["name"] not in KEPT_BY_ENTER]  # may be none: that stops
-		if ask["min"] == 0 or ask["optional"]:
+			return [option for option in ask.options if option.name not in KEPT_BY_ENTER]  # may be none: that stops
+		if ask.min == 0 or ask.optional:
 			return []
 		raise BadInput(count_hint(ask))
 	# Playing Treasures asks again after each answer, so Enter can't mean "stop": it means "all".
 	if play_all_by_default and len(words) == 1 and words[0].lower() == "done":
 		return []
 	if len(words) == 1 and words[0].lower() == "all":
-		if len(ask["options"]) > ask["max"]:
+		if len(ask.options) > ask.max:
 			raise BadInput(f"You can't choose them all. {count_hint(ask)}")
-		return ask["options"]
-	names = [copies[0]["name"] for copies in groups]
+		return list(ask.options)
+	names = [copies[0].name for copies in groups]
 	taken = [0] * len(groups)
 	chosen = []
 	for word in words:
@@ -194,10 +397,10 @@ def parse_cards(text: str, groups: list[list[dict]], ask: dict, play_all_by_defa
 		copies = groups[index]
 		if taken[index] == len(copies):
 			there = "is only 1" if len(copies) == 1 else f"are only {len(copies)}"
-			raise BadInput(f"There {there} {copies[0]['name']} to choose.")
+			raise BadInput(f"There {there} {copies[0].name} to choose.")
 		chosen.append(copies[taken[index]])
 		taken[index] += 1
-	if not ask["min"] <= len(chosen) <= ask["max"]:
+	if not ask.min <= len(chosen) <= ask.max:
 		raise BadInput(count_hint(ask))
 	return chosen
 
@@ -219,7 +422,7 @@ def amount_key(text: str) -> str:
 	return "0" + key if key.startswith("P") else key
 
 
-def parse_amount(text: str, labels: list[str]) -> int:
+def parse_amount(text: str, labels: Sequence[str]) -> int:
 	"""Which amount was typed, as it's written ("2", "$2", "1P", "P"); Enter is the first, none."""
 	if text == "":
 		return 0
@@ -242,7 +445,7 @@ def parse_numbers(text: str, count: int, example: str) -> list[int]:
 	return picked
 
 
-def parse_options(text: str, labels: list[str], count: int) -> list[int]:
+def parse_options(text: str, labels: Sequence[str], count: int) -> list[int]:
 	"""Exactly count different options, by number."""
 	example = " ".join(str(i) for i in range(1, count + 1))
 	picked = parse_numbers(text, len(labels), example)
@@ -265,7 +468,7 @@ def squash(name: str) -> str:
 	return "".join(c for c in name.lower() if c.isalpha())
 
 
-def parse_name(text: str, suggestions: list[str], known: list[str]) -> str:
+def parse_name(text: str, suggestions: Sequence[str], known: Sequence[str]) -> str:
 	"""
 	A card's name: the full name, or the start of one (case and spaces don't matter). A start that
 	fits several cards is taken if it fits only one suggested one. The server knows every card
@@ -399,7 +602,7 @@ class Screen:
 		red, green, blue = self.book.color(name)
 		return f"\x1b[38;2;{red};{green};{blue}m{text}\x1b[0m"
 
-	def paint_types(self, types: list[str] | None, text: str) -> str:
+	def paint_types(self, types: Sequence[str] | None, text: str) -> str:
 		"""text in the color of something with these types (a pile, even a used-up one), if colors are on and there are types."""
 		if not self.colors or types is None:
 			return text
@@ -626,91 +829,92 @@ class Client:
 			render()
 
 	def answer(self, question: dict) -> dict:
-		ask = question["ask"]
-		kind = ask["type"]
-		if kind == "cards":
-			return self.choose_cards(question, ask)
-		if kind == "option":
-			return self.choose_option(question, ask)
-		if kind == "options":
-			return self.choose_options(question, ask)
-		if kind == "yesNo":
-			# Enter answers where a slip costs little: no to trashing, yes to playing.
-			default = {"TRASH": False, "PLAY": True}.get(ask["purpose"])
-			return self.ask_yes_no(question, default, lambda yes: {"type": "yesNo", "question": question["id"], "yes": yes})
-		if kind == "amount":
-			return self.choose_amount(question, ask)
-		if kind == "name":
-			return self.name_card(question, ask)
-		if kind == "order":
-			return self.order_cards(question, ask)
-		self.line(f"This client can't answer a question of the kind \"{kind}\": it may be older than the server.")
-		raise Quit()
+		ask = ask_from_json(question["ask"])
+		match ask:
+			case CardsAsk():
+				return self.choose_cards(question, ask)
+			case OptionAsk():
+				return self.choose_option(question, ask)
+			case OptionsAsk():
+				return self.choose_options(question, ask)
+			case YesNoAsk():
+				# Enter answers where a slip costs little: no to trashing, yes to playing.
+				default = {"TRASH": False, "PLAY": True}.get(ask.purpose)
+				return self.ask_yes_no(question, default, lambda yes: {"type": "yesNo", "question": question["id"], "yes": yes})
+			case AmountAsk():
+				return self.choose_amount(question, ask)
+			case NameAsk():
+				return self.name_card(question, ask)
+			case OrderAsk():
+				return self.order_cards(question, ask)
+			case _:
+				self.line(f"This client can't answer a question of the kind \"{question['ask'].get('type')}\": it may be older than the server.")
+				raise Quit()
 
-	def choose_cards(self, question: dict, ask: dict) -> dict:
-		options = ask["options"]
-		from_supply = all(option["zone"]["kind"] == "SUPPLY" for option in options)
+	def choose_cards(self, question: dict, ask: CardsAsk) -> dict:
+		options = ask.options
+		from_supply = all(option.zone.kind == "SUPPLY" for option in options)
 		# Cards from more than one zone (Hermit's "from your discard pile or hand") are told apart
 		# by zone too, so you can say which copy you mean.
-		zones = list(dict.fromkeys(zone_key(option) for option in options))
+		zones = list(dict.fromkeys(option.zone for option in options))
 		by_zone = not from_supply and len(zones) > 1
 		# One numbered line per different card. Supply piles stay in Supply order; other cards are
 		# sorted, zone by zone in the order the options came in.
-		groups: dict[tuple, list[dict]] = {}
+		groups: dict[tuple, list[OfferedCard]] = {}
 		for option in options:
-			groups.setdefault((option["name"], zone_key(option) if by_zone else None), []).append(option)
+			groups.setdefault((option.name, option.zone if by_zone else None), []).append(option)
 		grouped = list(groups.values())
 		if not from_supply:
-			grouped.sort(key=lambda copies: (zones.index(zone_key(copies[0])), self.book.sort_key(copies[0]["name"])))
+			grouped.sort(key=lambda copies: (zones.index(copies[0].zone), self.book.sort_key(copies[0].name)))
 		notes = [self.zone_note(question, copies[0]) if by_zone else "" for copies in grouped]
-		labels = [copies[0]["name"] + note for copies, note in zip(grouped, notes)]
+		labels = [copies[0].name + note for copies, note in zip(grouped, notes)]
 
-		def reply(chosen: list[dict]) -> dict:
-			return {"type": "cards", "question": question["id"], "cards": [option["id"] for option in chosen]}
+		def reply(chosen: list[OfferedCard]) -> dict:
+			return {"type": "cards", "question": question["id"], "cards": [option.id for option in chosen]}
 
 		forced = forced_answer(ask, grouped)
 		if forced is not None:
-			self.line(f"{question['prompt']}: {', '.join(option['name'] for option in forced)}")
+			self.line(f"{question['prompt']}: {', '.join(option.name for option in forced)}")
 			return reply(forced)
-		play_all = ask["purpose"] == "PLAY" and ask["min"] == 0 and all(self.book.is_type(o["name"], "Treasure") for o in options)
+		play_all = ask.purpose == "PLAY" and ask.min == 0 and all(self.book.is_type(o.name, "Treasure") for o in options)
 
 		def render() -> None:
 			self.line()
 			self.show_status(question)
 			self.line(f"{question['prompt']} {range_hint(ask, play_all)}")
 			shown = [self.describe_option(question["view"], copies, from_supply, note) for copies, note in zip(grouped, notes)]
-			self.show_card_list(shown, [copies[0]["name"] for copies in grouped])
+			self.show_card_list(shown, [copies[0].name for copies in grouped])
 
 		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels)))
 
-	def zone_note(self, question: dict, option: dict) -> str:
+	def zone_note(self, question: dict, option: OfferedCard) -> str:
 		"""Where an option is, when it could be in more than one zone: " (your hand)"."""
-		zone = option["zone"]
-		owner = zone.get("owner")
-		if owner is None:
+		zone = option.zone
+		if zone.owner is None:
 			whose = "the"
-		elif owner == question["player"]:
+		elif zone.owner == question["player"]:
 			whose = "your"
 		else:
-			whose = f"{question['view']['players'][owner]['name']}'s"
-		return f" ({whose} {zone['name']})"
+			whose = f"{question['view']['players'][zone.owner]['name']}'s"
+		return f" ({whose} {zone.name})"
 
-	def describe_option(self, view: dict, copies: list[dict], from_supply: bool, note: str = "") -> str:
-		name = copies[0]["name"]
+	def describe_option(self, view: dict, copies: list[OfferedCard], from_supply: bool, note: str = "") -> str:
+		name = copies[0].name
 		if not from_supply:
 			return self.screen.paint(name) + note + ("" if len(copies) == 1 else f" x{len(copies)}")
-		pile = next((p for p in view["supply"] if p.get("top") and p["top"]["id"] == copies[0]["id"]), None)
-		left = pile["size"] if pile else 0
-		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {copies[0]['cost']}  ({left} left)"
+		piles = [PileInfo.from_json(pile) for pile in view["supply"]]
+		pile = next((p for p in piles if p.top and p.top.id == copies[0].id), None)
+		left = pile.size if pile else 0
+		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {copies[0].cost}  ({left} left)"
 
-	def choose_option(self, question: dict, ask: dict) -> dict:
-		options = ask["options"]
+	def choose_option(self, question: dict, ask: OptionAsk) -> dict:
+		options = ask.options
 
 		def reply(index: int) -> dict:
 			return {"type": "option", "question": question["id"], "index": index}
 
 		# A plain yes or no that isn't about doing something to a card (Chancellor's): no default.
-		if options == ["Yes", "No"]:
+		if options == ("Yes", "No"):
 			return self.ask_yes_no(question, None, lambda yes: reply(0 if yes else 1))
 
 		def render() -> None:
@@ -731,8 +935,8 @@ class Client:
 
 		return self.ask(question, render, lambda text: reply(parse_yes_no(text, default)))
 
-	def choose_options(self, question: dict, ask: dict) -> dict:
-		options, count = ask["options"], ask["count"]
+	def choose_options(self, question: dict, ask: OptionsAsk) -> dict:
+		options, count = ask.options, ask.count
 		example = " ".join(str(i) for i in range(1, count + 1))
 
 		def render() -> None:
@@ -743,9 +947,9 @@ class Client:
 
 		return self.ask(question, render, lambda text: {"type": "options", "question": question["id"], "indexes": parse_options(text, options, count)})
 
-	def choose_amount(self, question: dict, ask: dict) -> dict:
+	def choose_amount(self, question: dict, ask: AmountAsk) -> dict:
 		"""No numbered list: with amounts, "2" meaning the second option would be a trap."""
-		labels = ask["amounts"]
+		labels = ask.amounts
 
 		def render() -> None:
 			self.line()
@@ -753,9 +957,9 @@ class Client:
 
 		return self.ask(question, render, lambda text: {"type": "option", "question": question["id"], "index": parse_amount(text, labels)})
 
-	def name_card(self, question: dict, ask: dict) -> dict:
-		suggestions = ask["suggestions"]
-		known = list(dict.fromkeys(suggestions + [card["name"] for card in self.book.cards]))  # without repeats, in order
+	def name_card(self, question: dict, ask: NameAsk) -> dict:
+		suggestions = ask.suggestions
+		known = list(dict.fromkeys([*suggestions, *(card["name"] for card in self.book.cards)]))  # without repeats, in order
 
 		def render() -> None:
 			self.line()
@@ -763,17 +967,17 @@ class Client:
 
 		return self.ask(question, render, lambda text: {"type": "name", "question": question["id"], "name": parse_name(text, suggestions, known)})
 
-	def order_cards(self, question: dict, ask: dict) -> dict:
-		cards = ask["cards"]
+	def order_cards(self, question: dict, ask: OrderAsk) -> dict:
+		cards = ask.cards
 
 		def render() -> None:
 			self.line()
 			self.line(f"{question['prompt']}: list the numbers from the top card down (Enter keeps this order)")
-			self.show_card_list([card["name"] for card in cards], [card["name"] for card in cards])
+			self.show_card_list([card.name for card in cards], [card.name for card in cards])
 
 		def parse(text: str) -> dict:
 			order = parse_order(text, len(cards))
-			return {"type": "cards", "question": question["id"], "cards": [cards[i]["id"] for i in order]}
+			return {"type": "cards", "question": question["id"], "cards": [cards[i].id for i in order]}
 
 		return self.ask(question, render, parse)
 
@@ -882,28 +1086,28 @@ class Client:
 
 	def show_supply(self, view: dict) -> None:
 		self.line()
-		for pile in view["supply"]:
-			name, top = pile["name"], pile.get("top")
+		for pile in map(PileInfo.from_json, view["supply"]):
+			top = pile.top
 			# A pile of several different cards (Ruins) says which is on top.
-			shown = ([f"{top['name']} on top"] if top is not None and top["name"] != name else []) + pile["notes"]
+			shown = ([f"{top.name} on top"] if top is not None and top.name != pile.name else []) + list(pile.notes)
 			notes = f"  ({', '.join(shown)})" if shown else ""
 			if top is None:
 				# An empty pile has no top card to ask, so it's colored by the types the server sends for it.
-				self.line(f"  {self.screen.paint_types(pile.get('types'), name.ljust(NAME_WIDTH))} (empty){notes}")
+				self.line(f"  {self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))} (empty){notes}")
 			else:
-				self.line(f"  {self.screen.paint(top['name'], name.ljust(NAME_WIDTH))} {pile['cost']}  {pile['size']} left{notes}")
+				self.line(f"  {self.screen.paint(top.name, pile.name.ljust(NAME_WIDTH))} {pile.cost}  {pile.size} left{notes}")
 		for text in view["shared"]:  # shared mats (Trade Route)
 			self.line(f"  {text}")
 		# A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.
-		for pile in view["otherPiles"]:
-			cards = pile.get("cards") or []
+		for pile in map(PileInfo.from_json, view["otherPiles"]):
+			cards = list(pile.cards or ())
 			# A pile of one card is that card's color, even used up; a pile of several has no types to color by.
-			name = self.screen.paint_types(pile.get("types"), pile["name"].ljust(NAME_WIDTH))
+			name = self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))
 			if len(set(cards)) == 1:
-				contents = f"{pile['cost']}  {pile['size']} left"
+				contents = f"{pile.cost}  {pile.size} left"
 			else:
 				contents = self.screen.grouped(cards) or "(empty)"
-			self.line(f"  {name} {contents}  ({', '.join(pile['notes'])})")
+			self.line(f"  {name} {contents}  ({', '.join(pile.notes)})")
 
 	def show_trash(self, view: dict) -> None:
 		self.line()

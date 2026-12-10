@@ -7,8 +7,11 @@ import socket
 import threading
 import unittest
 
+from dataclasses import FrozenInstanceError
+
 from dominion_client import (
-	NAME_WIDTH, PROTOCOL_VERSION, BadInput, CardBook, Client, Connection, Screen, collapse_repeats, forced_answer, join_bonuses,
+	NAME_WIDTH, PROTOCOL_VERSION, AmountAsk, BadInput, BadMessage, CardBook, CardsAsk, Client, Connection, NameAsk, OfferedCard,
+	OptionAsk, OptionsAsk, OrderAsk, PileInfo, Screen, YesNoAsk, ask_from_json, collapse_repeats, forced_answer, join_bonuses,
 	parse_address, parse_amount, parse_cards, parse_name, parse_options, parse_order, pick_index, range_hint, run,
 )
 
@@ -27,6 +30,16 @@ def offered(id_, name, kind="HAND"):
 	return {"id": id_, "name": name, "cost": next(c["cost"] for c in CARDS if c["name"] == name), "zone": {"kind": kind, "name": kind.lower(), "owner": 0}}
 
 
+def card(id_, name, kind="HAND"):
+	"""An offered card as the client holds it, made from the JSON the server would send."""
+	return OfferedCard.from_json(offered(id_, name, kind))
+
+
+def cards_ask(options, low=0, high=2, optional=False, purpose="TRASH"):
+	"""A cards question as the client holds it, with options made by card()."""
+	return CardsAsk(purpose, tuple(options), low, high, optional)
+
+
 def card_ask(options, low=0, high=2, optional=False, purpose="TRASH"):
 	return {"type": "cards", "purpose": purpose, "options": options, "min": low, "max": high, "optional": optional}
 
@@ -34,8 +47,77 @@ def card_ask(options, low=0, high=2, optional=False, purpose="TRASH"):
 def grouped_by_name(options):
 	groups = {}
 	for option in options:
-		groups.setdefault(option["name"], []).append(option)
+		groups.setdefault(option.name, []).append(option)
 	return list(groups.values())
+
+
+class ReadingMessages(unittest.TestCase):
+	"""The server's JSON objects as dataclasses: every field it always sends is needed, any others are ignored."""
+
+	def test_an_offered_card_is_read_with_its_zone(self):
+		offered_card = OfferedCard.from_json({"id": 7, "name": "Smithy", "cost": "$4", "zone": {"kind": "HAND", "name": "hand", "owner": 1}})
+		self.assertEqual((7, "Smithy", "$4"), (offered_card.id, offered_card.name, offered_card.cost))
+		self.assertEqual(("HAND", "hand", 1), (offered_card.zone.kind, offered_card.zone.name, offered_card.zone.owner))
+		supply = OfferedCard.from_json({"id": 8, "name": "Silver", "cost": "$3", "zone": {"kind": "SUPPLY", "name": "the Supply"}})
+		self.assertIsNone(supply.zone.owner, "a zone nobody owns has no owner")
+
+	def test_they_are_frozen_and_equal_by_value(self):
+		first, second = card(1, "Copper"), card(1, "Copper")
+		self.assertEqual(first, second)
+		self.assertEqual(first.zone, second.zone)
+		self.assertEqual(1, len({first.zone, second.zone}), "a zone can be used as a dictionary key")
+		with self.assertRaises(FrozenInstanceError):
+			first.name = "Gold"  # type: ignore[misc]
+
+	def test_a_missing_field_is_an_error_but_an_extra_one_is_not(self):
+		with self.assertRaisesRegex(BadMessage, "offered card from the server has no 'cost'"):
+			OfferedCard.from_json({"id": 1, "name": "Copper", "zone": {"kind": "HAND", "name": "hand"}})
+		with self.assertRaisesRegex(BadMessage, "zone from the server has no 'kind'"):
+			OfferedCard.from_json({"id": 1, "name": "Copper", "cost": "$0", "zone": {"name": "hand"}})
+		extra = OfferedCard.from_json({"id": 1, "name": "Copper", "cost": "$0", "zone": {"kind": "HAND", "name": "hand"}, "colour": "red"})
+		self.assertEqual("Copper", extra.name)
+
+	def test_a_pile_has_an_optional_top_and_types(self):
+		used_up = PileInfo.from_json({"name": "Spoils", "top": None, "cost": None, "size": 0, "notes": ["not in the Supply"], "cards": [], "types": ["Treasure"]})
+		self.assertIsNone(used_up.top)
+		self.assertEqual(("Treasure",), used_up.types)
+		self.assertEqual(("not in the Supply",), used_up.notes)
+		full = PileInfo.from_json({"name": "Silver", "top": {"id": 50, "name": "Silver"}, "cost": "$3", "size": 40, "notes": []})
+		self.assertEqual((50, "Silver"), (full.top.id, full.top.name))
+		self.assertIsNone(full.types, "a server that doesn't say leaves it unknown")
+		self.assertIsNone(full.cards)
+		with self.assertRaisesRegex(BadMessage, "pile from the server has no 'size'"):
+			PileInfo.from_json({"name": "Silver", "top": None, "notes": []})
+
+
+class ReadingQuestions(unittest.TestCase):
+	"""A question's ask is read as the class for its kind."""
+
+	def test_each_kind_of_ask_is_read_as_its_class(self):
+		cards = ask_from_json(card_ask([offered(1, "Copper")], low=1, high=1, purpose="TRASH"))
+		self.assertIsInstance(cards, CardsAsk)
+		self.assertEqual(("Copper",), tuple(o.name for o in cards.options))
+		self.assertEqual((1, 1, False, "TRASH"), (cards.min, cards.max, cards.optional, cards.purpose))
+		self.assertIsNone(cards.subject)
+		self.assertEqual(OptionAsk(("Yes", "No")), ask_from_json({"type": "option", "options": ["Yes", "No"]}))
+		self.assertEqual(OptionsAsk(("A", "B"), 2), ask_from_json({"type": "options", "options": ["A", "B"], "count": 2}))
+		yes_no = ask_from_json({"type": "yesNo", "purpose": "PLAY", "card": {"id": 4, "name": "Spoils"}})
+		self.assertEqual(YesNoAsk("PLAY", yes_no.card), yes_no)
+		self.assertEqual("Spoils", yes_no.card.name)
+		self.assertEqual(AmountAsk(("$0", "$1")), ask_from_json({"type": "amount", "amounts": ["$0", "$1"]}))
+		self.assertEqual(NameAsk("WISH", 0, ("Gold",)), ask_from_json({"type": "name", "why": "WISH", "about": 0, "suggestions": ["Gold"]}))
+		order = ask_from_json({"type": "order", "cards": [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Estate"}]})
+		self.assertEqual([1, 2], [c.id for c in order.cards])
+		self.assertIsInstance(order, OrderAsk)
+
+	def test_a_subject_is_read_when_there_is_one(self):
+		ask = ask_from_json({"type": "option", "options": ["Trash", "Discard"], "subject": {"id": 9, "name": "Smithy"}})
+		self.assertEqual("Smithy", ask.subject.name)
+
+	def test_a_kind_it_does_not_know_is_none_and_a_missing_field_is_an_error(self):
+		self.assertIsNone(ask_from_json({"type": "somethingNew"}))
+		with self.assertRaisesRegex(BadMessage, "cards question from the server has no 'min' field"):
+			ask_from_json({"type": "cards", "purpose": "TRASH", "options": [], "max": 1, "optional": False})
 
 
 class ReadingWhatsTyped(unittest.TestCase):
@@ -59,11 +141,11 @@ class ReadingWhatsTyped(unittest.TestCase):
 			pick_index("estate", names, ["Estate (your discard pile)", "Estates (your hand)", "Estate (your hand)"])
 
 	def test_each_word_takes_one_more_copy(self):
-		options = [offered(1, "Copper"), offered(2, "Copper"), offered(3, "Estate")]
+		options = [card(1, "Copper"), card(2, "Copper"), card(3, "Estate")]
 		groups = grouped_by_name(options)
-		ask = card_ask(options)
-		self.assertEqual([1, 2], [o["id"] for o in parse_cards("copper copper", groups, ask, False)])
-		self.assertEqual([3, 1], [o["id"] for o in parse_cards("e,1", groups, ask, False)])
+		ask = cards_ask(options)
+		self.assertEqual([1, 2], [o.id for o in parse_cards("copper copper", groups, ask, False)])
+		self.assertEqual([3, 1], [o.id for o in parse_cards("e,1", groups, ask, False)])
 		with self.assertRaisesRegex(BadInput, "There is only 1 Estate"):
 			parse_cards("estate estate", groups, ask, False)
 		with self.assertRaisesRegex(BadInput, "Choose between 0 and 2"):
@@ -72,44 +154,44 @@ class ReadingWhatsTyped(unittest.TestCase):
 			parse_cards("all", groups, ask, False)
 
 	def test_enter_is_none_or_all(self):
-		options = [offered(1, "Copper"), offered(2, "Silver")]
+		options = [card(1, "Copper"), card(2, "Silver")]
 		groups = grouped_by_name(options)
-		self.assertEqual([], parse_cards("", groups, card_ask(options), False))
+		self.assertEqual([], parse_cards("", groups, cards_ask(options), False))
 		with self.assertRaisesRegex(BadInput, "Choose exactly 1"):
-			parse_cards("", groups, card_ask(options, low=1, high=1), False)
-		self.assertEqual([], parse_cards("", groups, card_ask(options, low=1, high=1, optional=True), False))
+			parse_cards("", groups, cards_ask(options, low=1, high=1), False)
+		self.assertEqual([], parse_cards("", groups, cards_ask(options, low=1, high=1, optional=True), False))
 		# Playing Treasures: Enter plays them all, and "done" stops.
-		play = card_ask(options, low=0, high=2, purpose="PLAY")
-		self.assertEqual([1, 2], [o["id"] for o in parse_cards("", groups, play, True)])
+		play = cards_ask(options, low=0, high=2, purpose="PLAY")
+		self.assertEqual([1, 2], [o.id for o in parse_cards("", groups, play, True)])
 		self.assertEqual([], parse_cards("done", groups, play, True))
 
 	def test_enter_leaves_spoils_in_hand_but_naming_it_plays_it(self):
-		options = [offered(1, "Copper"), offered(2, "Spoils")]
+		options = [card(1, "Copper"), card(2, "Spoils")]
 		groups = grouped_by_name(options)
-		play = card_ask(options, low=0, high=2, purpose="PLAY")
-		self.assertEqual([1], [o["id"] for o in parse_cards("", groups, play, True)])
-		self.assertEqual([2], [o["id"] for o in parse_cards("spoils", groups, play, True)])
-		self.assertEqual([1, 2], [o["id"] for o in parse_cards("all", groups, play, True)])
+		play = cards_ask(options, low=0, high=2, purpose="PLAY")
+		self.assertEqual([1], [o.id for o in parse_cards("", groups, play, True)])
+		self.assertEqual([2], [o.id for o in parse_cards("spoils", groups, play, True)])
+		self.assertEqual([1, 2], [o.id for o in parse_cards("all", groups, play, True)])
 		self.assertEqual("(Enter = all but Spoils, pick some, or 'done' to stop)", range_hint(play, True))
 		# With only Spoils left, Enter plays nothing.
-		only = card_ask([offered(2, "Spoils")], low=0, high=1, purpose="PLAY")
-		self.assertEqual([], parse_cards("", grouped_by_name(only["options"]), only, True))
+		only = cards_ask([card(2, "Spoils")], low=0, high=1, purpose="PLAY")
+		self.assertEqual([], parse_cards("", grouped_by_name(only.options), only, True))
 		self.assertEqual("(pick Spoils to play it, or Enter to keep it)", range_hint(only, True))
 
 	def test_no_real_choice_is_answered_without_asking(self):
-		options = [offered(1, "Copper"), offered(2, "Copper")]
+		options = [card(1, "Copper"), card(2, "Copper")]
 		groups = grouped_by_name(options)
-		self.assertEqual([1], [o["id"] for o in forced_answer(card_ask(options, 1, 1), groups)])
-		self.assertEqual([1, 2], [o["id"] for o in forced_answer(card_ask(options, 2, 2), groups)])
-		self.assertIsNone(forced_answer(card_ask(options, 1, 1, optional=True), groups), "declining is a choice")
-		self.assertIsNone(forced_answer(card_ask(options + [offered(3, "Estate")], 1, 1), grouped_by_name(options + [offered(3, "Estate")])))
+		self.assertEqual([1], [o.id for o in forced_answer(cards_ask(options, 1, 1), groups)])
+		self.assertEqual([1, 2], [o.id for o in forced_answer(cards_ask(options, 2, 2), groups)])
+		self.assertIsNone(forced_answer(cards_ask(options, 1, 1, optional=True), groups), "declining is a choice")
+		self.assertIsNone(forced_answer(cards_ask(options + [card(3, "Estate")], 1, 1), grouped_by_name(options + [card(3, "Estate")])))
 
 	def test_the_range_hint(self):
-		options = [offered(1, "Copper"), offered(2, "Silver"), offered(3, "Estate")]
-		self.assertEqual("(pick one, or Enter for none)", range_hint(card_ask(options, 0, 1), False))
-		self.assertEqual("(pick up to 2, or Enter for none)", range_hint(card_ask(options, 0, 2), False))
-		self.assertEqual("(pick 2)", range_hint(card_ask(options, 2, 2), False))
-		self.assertEqual("(pick 1, or Enter for none)", range_hint(card_ask(options, 1, 1, optional=True), False))
+		options = [card(1, "Copper"), card(2, "Silver"), card(3, "Estate")]
+		self.assertEqual("(pick one, or Enter for none)", range_hint(cards_ask(options, 0, 1), False))
+		self.assertEqual("(pick up to 2, or Enter for none)", range_hint(cards_ask(options, 0, 2), False))
+		self.assertEqual("(pick 2)", range_hint(cards_ask(options, 2, 2), False))
+		self.assertEqual("(pick 1, or Enter for none)", range_hint(cards_ask(options, 1, 1, optional=True), False))
 
 	def test_amounts_are_typed_as_written(self):
 		labels = ["$0", "$1", "$2", "$0P", "$1P"]
@@ -536,6 +618,21 @@ class Sessions(unittest.TestCase):
 
 		_, shown, _ = session(script, ["status", "1"])
 		self.assertIn("Looking at: Silver x2\nLooking at (Bot): 1 card\nRevealed (Bot): Estate\n", shown)
+
+	def test_a_question_of_a_kind_it_does_not_know_leaves_the_game(self):
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Do something new", "coffers": 0,
+					"ask": {"type": "somethingNew"}, "view": view()}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T9"}, WELCOME, question)
+			c.file.readline()  # nothing more comes: the connection ends
+			c.close()
+
+		status, shown, _ = session(script, [])
+		self.assertEqual(0, status)
+		self.assertIn('This client can\'t answer a question of the kind "somethingNew": it may be older than the server.', shown)
 
 	def test_quitting_says_how_to_come_back(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Pick one", "coffers": 0,
