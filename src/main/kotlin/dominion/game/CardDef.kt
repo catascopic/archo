@@ -325,6 +325,12 @@ interface Trigger {
 	/** Another player (or this one) has just played an Attack, which hasn't done anything yet. */
 	fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? = null
 
+	/**
+	 * A card has just been played and has resolved (Royal Carriage, Coin of the Realm: "after you
+	 * play an Action card"). After each play: Throne Room's two plays are two of these.
+	 */
+	fun PlayerScope.onCardPlayed(occurrence: Occurrence.CardPlayed, card: Card): Response? = null
+
 	/** Someone has just bought a card, and hasn't gained it yet (for "when you buy this"). */
 	fun PlayerScope.onCardBought(occurrence: Occurrence.CardBought, card: Card): Response? = null
 
@@ -348,6 +354,9 @@ interface Trigger {
 	 * It's for cards that do something at the start of every turn while somewhere.)
 	 */
 	fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: Card): Response? = null
+
+	/** A player's Buy phase is ending (Wine Merchant: "at the end of your Buy phase"). */
+	fun PlayerScope.onBuyPhaseEnded(occurrence: Occurrence.BuyPhaseEnded, card: Card): Response? = null
 }
 
 /**
@@ -375,6 +384,24 @@ interface AttackReaction : Trigger {
 			null
 		}
 	}
+}
+
+/**
+ * "When another player plays an Attack card, you may first play this from your hand" (Guard Dog,
+ * Caravan Guard): a Reaction that plays itself (Rules § "Reaction that plays itself"). It's
+ * played before the Attack does anything, uses no Action, and is discarded in that turn's
+ * Clean-up, unless it's a Duration with something still to come. Several can be played against
+ * one Attack, one drawn by another included. It doesn't protect its player.
+ */
+interface PlaysItselfOnAttack : Trigger {
+	/** "From your hand": so it needs to be still there when it resolves, as Pirate does. */
+	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? =
+		if (occurrence.attack.player != player && card in hand) {
+			val inHand = game.track(card)
+			Response(card, needs = listOf(inHand)) { playNow(inHand) }
+		} else {
+			null
+		}
 }
 
 /**

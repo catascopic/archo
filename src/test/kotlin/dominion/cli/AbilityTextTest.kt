@@ -6,6 +6,7 @@ import dominion.cards.Charlatan
 import dominion.cards.Collection
 import dominion.cards.Duchy
 import dominion.cards.Footpad
+import dominion.cards.Hireling
 import dominion.cards.Lighthouse
 import dominion.cards.Monkey
 import dominion.cards.Possession
@@ -44,6 +45,12 @@ class AbilityTextTest : CardTest(players = 2, kingdom = listOf(Footpad, Charlata
 			),
 			linesFor(alice),
 		)
+	}
+
+	@Test
+	fun `an ability at the start of each turn says so`() {
+		play(Hireling)
+		assertEquals(listOf("At the start of each of your turns: Hireling"), linesFor(alice))
 	}
 
 	@Test

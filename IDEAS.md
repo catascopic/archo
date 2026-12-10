@@ -1364,11 +1364,34 @@ needs, the biggest engine changes last:
    - Messenger's "the first card you gain in your Buy phase": the turn's gains by phase, as
      Hermit's check already reads them.
    - Miser's Coppers on the Tavern mat, which is already a field (Distant Lands).
-2. **Durations that last, and a Reaction that plays itself:** Hireling (stays in play for the rest
-   of the game, `Lifetime.Unlimited`) and Caravan Guard ("when another player plays an Attack,
-   you may first play this from your hand", on their turn: Sailor's `playNow`, from a
-   response window to `AttackPlayed`).
-3. **Reserve cards, calling:** Distant Lands moves here; Coin of the Realm, Royal Carriage,
+2. **Durations that last, and a Reaction that plays itself** (done): Hireling and Caravan Guard.
+   As built:
+   - Hireling: `Play.atStartOfEachTurn`, a `Lifetime.Unlimited` ability whose behavior,
+     `AtStartOfEachTurn`, isn't once-only. Like any Duration's ability it keeps its card in play
+     (and a throne-room that played it) for as long as it lasts, which is for good unless the
+     card is lost track of. It has no next-turn check, so one set up during the start of a turn
+     starts then: the window looks for responses again after each one resolves.
+   - Caravan Guard's Reaction is Guard Dog's, so it became an interface both cards use,
+     `PlaysItselfOnAttack`, beside `AttackReaction` (the revealing kind). Its later +$1 keeps it
+     in play through the attacker's Clean-up with no new code: Clean-up keeps every player's
+     cards that abilities still to come hold.
+3. **Reserve cards, calling** (done). As built:
+   - `PlayerScope.mayCall(card) { … }` is "you may call this, to …": a response, while the card
+     is on the Tavern mat, that moves it into play (`MoveReason.CALL`, logged "Alice calls
+     Guide") and then runs the rest as a play of the card. It isn't a play: no Action, no
+     `CardPlayed`, not counted. Running it as a `Play` gives it the bonuses and a handle to the
+     card, so Royal Carriage's call is `playAsThroneRoom(…, firstIsReplay = true)`, which keeps it
+     in play beside a Duration it replays.
+   - The response window asks the cards on each player's Tavern mat too, and `Trigger` gained
+     `onCardPlayed` and `onBuyPhaseEnded`. Each card overrides the one its call window needs.
+   - Distant Lands moved here from the previews. Wine Merchant is a plain optional response
+     that discards it from the mat.
+   - Bots call when it helps (`HeuristicBot.wantsToCall`): Coin of the Realm only when out of
+     Actions with one to play, Royal Carriage for a card costing $4 or more, Duplicate for
+     anything but junk and Copper, Guide for a hand with no Action and less than $4, Ratcatcher
+     and Transmogrify with junk to trash.
+
+   Planned: Distant Lands moves here; Coin of the Realm, Royal Carriage,
    Duplicate, Guide, Ratcatcher, Transmogrify, Wine Merchant. New: calling a card, moving it from
    the Tavern mat into play without playing it, offered at a window while it's on the mat:
    after you play an Action (Coin of the Realm, Royal Carriage), when you gain a card (Duplicate),

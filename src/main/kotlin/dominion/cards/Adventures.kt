@@ -3,7 +3,15 @@ package dominion.cards
 import dominion.game.ANY_NUMBER
 import dominion.game.Action
 import dominion.game.AnyCard
+import dominion.game.Card
 import dominion.game.CardType
+import dominion.game.GainLimit
+import dominion.game.Occurrence
+import dominion.game.Response
+import dominion.game.ScoringScope
+import dominion.game.Trigger
+import dominion.game.Victory
+import dominion.game.upTo
 import dominion.game.Extension
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
@@ -11,6 +19,7 @@ import dominion.game.Labeled
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
+import dominion.game.PlaysItselfOnAttack
 import dominion.game.Purpose
 import dominion.game.TreasureCard
 import dominion.game.Tracked
@@ -83,6 +92,41 @@ object Artificer : KingdomCard("Artificer", 5), Action {
 	}
 }
 
+/**
+ * +1 Card, +1 Action, and +$1 at the start of your next turn. When another player plays an Attack,
+ * you may first play it from your hand: then the +1 Action is wasted (it's not your turn), the
+ * +$1 comes on your next turn, and it stays in play until that turn's Clean-up.
+ */
+object CaravanGuard : KingdomCard("Caravan Guard", 3, CardType.DURATION, CardType.REACTION), Action, PlaysItselfOnAttack {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		atStartOfNextTurn { plusCoins(1) }
+	}
+}
+
+/** $1, and onto your Tavern mat. Called after you play an Action card: +2 Actions, and no $. */
+object CoinOfTheRealm : KingdomCard("Coin of the Realm", 2, CardType.RESERVE), Treasure, Trigger {
+	override val coinValue = 1
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		moveSelf(tavernMat)
+	}
+
+	override fun PlayerScope.onCardPlayed(occurrence: Occurrence.CardPlayed, card: Card): Response? =
+		if (occurrence.play.player == player && occurrence.play.card.isAction) mayCall(card) { plusActions(2) } else null
+}
+
+/** Onto your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0. It's never called. */
+object DistantLands : KingdomCard("Distant Lands", 5, CardType.RESERVE), Action, Victory {
+	override suspend fun Play.effect() {
+		moveSelf(tavernMat)
+	}
+
+	override fun ScoringScope.victoryPoints(card: Card) = if (zoneOf(card) == tavernMat) 4 else 0
+}
+
 /** +1 Action. Now and at the start of your next turn: +2 Cards, then discard 2 cards. */
 object Dungeon : KingdomCard("Dungeon", 3, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
@@ -98,6 +142,21 @@ object Dungeon : KingdomCard("Dungeon", 3, CardType.DURATION), Action {
 }
 
 /**
+ * Onto your Tavern mat. Called when you gain a card costing up to $6 (as it costs then), on
+ * anyone's turn: gain a copy of it. Several can be called for one gain.
+ */
+object Duplicate : KingdomCard("Duplicate", 4, CardType.RESERVE), Action, Trigger {
+	override suspend fun Play.effect() {
+		moveSelf(tavernMat)
+	}
+
+	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? {
+		val gained = occurrence.gained.card
+		return if (occurrence.gainer == player && (AnyCard costing upTo(6)).matches(game, gained)) mayCall(card) { gain(gained.def) } else null
+	}
+}
+
+/**
  * +2 Cards. Sets aside up to 2 cards from your hand face down, and puts them into your hand at
  * the start of your next turn. With none set aside, nothing is set up, so it's discarded this turn.
  */
@@ -108,6 +167,17 @@ object Gear : KingdomCard("Gear", 3, CardType.DURATION), Action {
 		if (chosen.isEmpty()) return
 		val setAside = chosen.map { setAsideFaceDown(it, "set aside with Gear") }
 		atStartOfNextTurn { for (card in setAside) putIntoHand(card) }
+	}
+}
+
+/**
+ * At the start of each of your turns for the rest of the game, +1 Card, starting this turn if
+ * it's played at the start of it. It stays in play for good, and so does a throne-room that
+ * played it: each play adds its own +1 Card.
+ */
+object Hireling : KingdomCard("Hireling", 6, CardType.DURATION), Action {
+	override suspend fun Play.effect() {
+		atStartOfEachTurn { plusCards(1) }
 	}
 }
 
@@ -135,6 +205,28 @@ object Giant : KingdomCard("Giant", 5, CardType.ATTACK), Action {
 			}
 		}
 	}
+}
+
+/**
+ * +1 Card, +1 Action, and onto your Tavern mat. Called at the start of your turn: discard your
+ * hand (even an empty one) and draw 5 cards.
+ */
+object Guide : KingdomCard("Guide", 3, CardType.RESERVE), Action, Trigger {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		moveSelf(tavernMat)
+	}
+
+	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: Card): Response? =
+		if (occurrence.player == player) {
+			mayCall(card) {
+				discardAll(hand)
+				draw(5)
+			}
+		} else {
+			null
+		}
 }
 
 /**
@@ -254,6 +346,18 @@ object Ranger : KingdomCard("Ranger", 4), Action {
 	}
 }
 
+/** +1 Card, +1 Action, and onto your Tavern mat. Called at the start of your turn: trash a card from your hand. */
+object Ratcatcher : KingdomCard("Ratcatcher", 2, CardType.RESERVE), Action, Trigger {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		moveSelf(tavernMat)
+	}
+
+	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: Card): Response? =
+		if (occurrence.player == player) mayCall(card) { trashFromHand(1) } else null
+}
+
 /**
  * +1 Action. Trashes this or a card from your hand, then looks at one card from the top of your
  * deck per $1 the trashed card costs (now, after any cost reduction), puts one of them into your
@@ -272,6 +376,28 @@ object Raze : KingdomCard("Raze", 2), Action {
 		val kept = chooseCard(AnyCard, looking, Purpose.TAKE_INTO_HAND, optional = false) ?: return
 		putIntoHand(kept)
 		discardAll(looking)
+	}
+}
+
+/**
+ * +1 Action, and onto your Tavern mat. Called after you play an Action card that's still in
+ * play: replay it, as a throne-room does, so it stays in play with a Duration it replays. Not
+ * after calling a card, nor after a Duration's ability from an earlier turn: those aren't plays.
+ */
+object RoyalCarriage : KingdomCard("Royal Carriage", 5, CardType.RESERVE), Action, Trigger {
+	override suspend fun Play.effect() {
+		plusActions(1)
+		moveSelf(tavernMat)
+	}
+
+	override fun PlayerScope.onCardPlayed(occurrence: Occurrence.CardPlayed, card: Card): Response? {
+		val played = occurrence.play
+		val stillInPlay = game.isTrackable(played.thisCard)
+		return if (played.player == player && played.card.isAction && stillInPlay) {
+			mayCall(card, alsoNeeds = listOf(played.thisCard)) { playAsThroneRoom(played.card, times = 1, firstIsReplay = true) }
+		} else {
+			null
+		}
 	}
 }
 
@@ -311,6 +437,29 @@ object SwampHag : KingdomCard("Swamp Hag", 5, CardType.ATTACK, CardType.DURATION
 	}
 }
 
+/**
+ * +1 Action, and onto your Tavern mat. Called at the start of your turn: trash a card from your
+ * hand, and gain a card costing up to $1 more than it, to your hand.
+ */
+object Transmogrify : KingdomCard("Transmogrify", 4, CardType.RESERVE), Action, Trigger {
+	private val upgrade = GainLimit(+1)
+
+	override suspend fun Play.effect() {
+		plusActions(1)
+		moveSelf(tavernMat)
+	}
+
+	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: Card): Response? =
+		if (occurrence.player == player) {
+			mayCall(card) {
+				val trashed = trashFromHand(AnyCard, upgrade) ?: return@mayCall
+				gainCardFor(trashed, upgrade, dest = hand)
+			}
+		} else {
+			null
+		}
+}
+
 /** $2. When played, gains a Gold and then a Copper; with no Golds left, still the Copper. */
 object TreasureTrove : KingdomCard("Treasure Trove", 5), Treasure {
 	override val coinValue = 2
@@ -322,8 +471,31 @@ object TreasureTrove : KingdomCard("Treasure Trove", 5), Treasure {
 	}
 }
 
-/** The Adventures Kingdom piles implemented so far: round 1 of the plan in IDEAS.md. */
+/**
+ * +1 Buy, +$4, and onto your Tavern mat. At the end of your Buy phase, with $2 or more unspent,
+ * you may discard it from the mat. It's never called.
+ */
+object WineMerchant : KingdomCard("Wine Merchant", 5, CardType.RESERVE), Action, Trigger {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		plusCoins(4)
+		moveSelf(tavernMat)
+	}
+
+	override fun PlayerScope.onBuyPhaseEnded(occurrence: Occurrence.BuyPhaseEnded, card: Card): Response? {
+		val unspent = game.currentTurn?.coins ?: 0
+		return if (occurrence.player == player && card in tavernMat && unspent >= 2) {
+			val onMat = game.track(card)
+			Response(card, needs = listOf(onMat)) { discard(onMat) }
+		} else {
+			null
+		}
+	}
+}
+
+/** The Adventures Kingdom piles implemented so far: rounds 1 to 3 of the plan in IDEAS.md. */
 val ADVENTURES: List<KingdomPile> = listOf(
-	Amulet, Artificer, Dungeon, Gear, Giant, HauntedWoods, LostCity, Magpie, Messenger, Miser, Port, Ranger, Raze,
-	Storyteller, SwampHag, TreasureTrove,
+	Amulet, Artificer, CaravanGuard, CoinOfTheRealm, DistantLands, Dungeon, Duplicate, Gear, Giant, Guide, HauntedWoods,
+	Hireling, LostCity, Magpie, Messenger, Miser, Port, Ranger, Ratcatcher, Raze, RoyalCarriage, Storyteller, SwampHag,
+	Transmogrify, TreasureTrove, WineMerchant,
 )

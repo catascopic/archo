@@ -2,7 +2,8 @@ package dominion.game
 
 /** Why a card moved, for the game log. Triggers don't key off this: see [Occurrence]. */
 /** Why a card moved. EXCHANGE: taken from its pile for a card returned to its own (Trader), which isn't gaining it. */
-enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE, RETURN, EXCHANGE }
+/** Why a card moved. [CALL]: from the Tavern mat into play, calling a Reserve card (not playing it). */
+enum class MoveReason { DRAW, GAIN, TRASH, DISCARD, PLAY, PASS, PUT, SET_ASIDE, RETURN, EXCHANGE, CALL }
 
 /**
  * Something that happened: the game log, used by tests, the demo and later by clients. It's only
@@ -78,8 +79,11 @@ sealed interface GameEvent {
 	/** [leftIn] is where the card was played from and stayed (the Supply, for Band of Misfits); null if it was put into play. */
 	data class Played(val player: PlayerId, val card: Card, val leftIn: Zone? = null) : GameEvent
 
-	/** An ability [card] set up earlier happened now (Caravan's +1 Card at the start of the next turn). */
-	data class LaterAbilityResolved(val player: PlayerId, val card: Card) : GameEvent
+	/**
+	 * An ability [card] set up earlier happened now (Caravan's +1 Card at the start of the next
+	 * turn). [eachTurn]: it happens at the start of every turn (Hireling), not once.
+	 */
+	data class LaterAbilityResolved(val player: PlayerId, val card: Card, val eachTurn: Boolean = false) : GameEvent
 
 	/**
 	 * Something set off [card]'s ongoing ability, and [player] is resolving it: Monkey's owner

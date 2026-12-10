@@ -788,7 +788,7 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
 
 ### Adventures
 *Rules: each card's Card Reference entry; Durations; Get from deck, then discard.*
-(`AdventuresTest`, round 1 so far)
+(`AdventuresTest`, rounds 1 to 3 so far)
 
 - **Treasure Trove gains its Copper even with no Golds left.** *Treasure Trove.*
 - **Magpie: a revealed Treasure goes into the hand, and anything else back on top.** An Action
@@ -821,6 +821,35 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   It's one token per player, which both cards turn. Giant's victim with no card to reveal, even
   after shuffling, gains a Curse; one costing $3 to $6 is trashed; any other is discarded and
   gains a Curse. *Giant; Ranger; Journey token.*
+- **Hireling's +1 Card comes at the start of each of its player's turns for the rest of the
+  game**, and it stays in play for good. Throne Room on it gives +2 Cards each turn and stays
+  too. Played at the start of a turn (Farmhands), it draws that turn already, unlike "your next
+  turn" abilities. Moved out of play, it stops after that turn (2025 rule). *Hireling; Rules §
+  "Play a card at the start of your turn".*
+- **Caravan Guard played against another player's Attack** draws its card then; its +1 Action
+  does nothing on their turn; it stays in play through their Clean-up and gives +$1 at the start
+  of its player's turn, then is discarded in that turn's Clean-up. Several can be played against
+  one Attack, one drawn by another included, and none against your own. *Caravan Guard; Rules §
+  "Reaction that plays itself".*
+- **Calling a Reserve card isn't playing it**: it moves from the Tavern mat into play, uses no
+  Action, isn't counted among the cards played this turn, and sets off nothing a play does. It's
+  discarded in that turn's Clean-up, which is another player's when called on their turn
+  (Duplicate). *Rules § "Reserve cards".*
+- **A Reserve card played at the start of a turn can be called in that same start of turn**
+  (Farmhands playing a Guide). *Rules § "Play a card at the start of your turn".*
+- **A Reserve played again by Throne Room goes to the mat only once**; the second play can't move
+  it (Distant Lands, and every Reserve the same way).
+- **Coin of the Realm and Royal Carriage are called after an Action card is played**, several
+  for one Action. Not after a Treasure, and not after a card is called. Coin of the Realm's call
+  gives +2 Actions and no $. *Coin of the Realm; Royal Carriage.*
+- **Royal Carriage replays only a card still in play** (not one that put itself on a mat,
+  Island; not itself, which is on the Tavern mat by then). It's a throne-room, so it stays in play
+  with a Duration it replays until the Duration is done. *Royal Carriage; Rules § "Play a card
+  multiple times".*
+- **Duplicate is called for a card costing up to $6 when gained**, on anyone's turn; the copy is
+  a gain too, so a second Duplicate can be called for it. *Duplicate.*
+- **Wine Merchant is discarded from the mat, not called**, at the end of its player's Buy phase
+  with $2 or more unspent. *Wine Merchant.*
 
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;

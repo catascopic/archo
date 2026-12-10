@@ -2,7 +2,12 @@ package dominion.bots
 
 import dominion.cards.Alchemist
 import dominion.cards.Artificer
+import dominion.cards.CaravanGuard
 import dominion.cards.Dungeon
+import dominion.cards.Guide
+import dominion.cards.Ratcatcher
+import dominion.cards.RoyalCarriage
+import dominion.cards.Transmogrify
 import dominion.cards.LostCity
 import dominion.cards.Magpie
 import dominion.cards.Port
@@ -98,7 +103,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Crossroads, Oasis, Scheme, Cartographer, Highway, Inn, Wheelwright, Trail,
 	Forager, Ironmonger, JunkDealer, Mystic, Rebuild, Sage, Vagrant, WanderingMinstrel, Fortress, MarketSquare, Rats,
 	Procession, BanditCamp, Urchin, Madman, Necropolis, RuinedVillage, DameMolly, SirBailey,
-	Artificer, Dungeon, LostCity, Magpie, Port, Raze, Storyteller,
+	Artificer, CaravanGuard, Dungeon, LostCity, Magpie, Port, Raze, Storyteller, Guide, Ratcatcher, RoyalCarriage, Transmogrify,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */

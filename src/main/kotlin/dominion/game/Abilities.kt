@@ -143,6 +143,25 @@ class AtStartOfTurn(private val effect: suspend Play.() -> Unit) : Triggered {
 }
 
 /**
+ * At the start of each of the owner's turns, [effect] happens, as a play of its card in that turn
+ * (Hireling's +1 Card). Not once: it lasts as long as the ability does, for the rest of the game
+ * unless its card is lost track of. Set up during the start of a turn (a Hireling played then), it
+ * starts with that turn, since the window looks for responses again after each one resolves
+ * (Rules § "Play a card at the start of your turn").
+ */
+class AtStartOfEachTurn(private val effect: suspend Play.() -> Unit) : Triggered {
+	override val once = false
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
+		if (occurrence !is Occurrence.TurnStarting || occurrence.player != ability.owner || resolver != ability.owner) return null
+		return ability.response(game) {
+			game.record(GameEvent.LaterAbilityResolved(ability.owner.id, ability.card, eachTurn = true))
+			ability.resolveAsPlay(game, effect)
+		}
+	}
+}
+
+/**
  * At the start of the owner's next turn, they play the ability's card, set aside until then
  * (Farmhands: see [PlayerScope.playAtStartOfNextTurn]). The card is the ability's [Ability.handle],
  * so it's what the player sees when ordering it among other start-of-turn abilities, and two

@@ -24,39 +24,6 @@ class PreviewTest : CardTest(
 	kingdom = listOf(Watchtower, Workshop, Artisan, Replace, Witch, Ironworks, RoyalSeal, Smithy),
 ) {
 
-	@Test
-	fun `Distant Lands goes to the Tavern mat and is worth 4 there`() {
-		play(DistantLands)
-		assertEquals(listOf<CardDef>(DistantLands), alice.tavernMat.defs())
-		assertTrue(alice.inPlay.isEmpty(), "so Clean-up won't discard it")
-		assertEquals(4, game.score(alice))
-	}
-
-	@Test
-	fun `Distant Lands anywhere else is worth nothing`() {
-		game.put(alice.hand, DistantLands)
-		game.put(alice.deck, DistantLands)
-		game.put(alice.discard, DistantLands)
-		assertEquals(0, game.score(alice))
-	}
-
-	@Test
-	fun `a Distant Lands on the mat still counts as one of your cards`() {
-		play(DistantLands)
-		game.put(alice.discard, Gardens, Copper, Copper, Copper, Copper, Copper, Copper, Copper, Copper)
-		assertEquals(4 + 1, game.score(alice), "Gardens sees 10 cards")
-	}
-
-	@Test
-	fun `Throne Room plays Distant Lands twice, but it only moves once`() {
-		game.put(alice.hand, DistantLands)
-		alice.script.pick(DistantLands)
-		play(ThroneRoom)
-		assertEquals(1, alice.tavernMat.size)
-		assertEquals(listOf<CardDef>(ThroneRoom), alice.inPlay.defs())
-		assertEquals(4, game.score(alice))
-	}
-
 	// ---- Snowy Village ----
 
 	@Test

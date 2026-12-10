@@ -64,7 +64,8 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			is GameEvent.Played ->
 				"  ${subject(event.player, "play", "plays")} ${event.card.def}" +
 					if (event.leftIn is SupplyPile) " from the Supply, leaving it there" else ""
-			is GameEvent.LaterAbilityResolved -> "  ${subject(event.player, "resolve", "resolves")} ${event.card.def} from last turn"
+			is GameEvent.LaterAbilityResolved ->
+				"  ${subject(event.player, "resolve", "resolves")} ${event.card.def} ${if (event.eachTurn) "(each turn)" else "from last turn"}"
 			is GameEvent.OngoingAbilityResolved -> "  ${subject(event.player, "resolve", "resolves")} ${event.card.def}"
 			is GameEvent.Bought ->
 				"  ${subject(event.player, "buy", "buys")} ${event.card}" + if (event.overpaid.isNone) "" else ", overpaying ${event.overpaid}"
@@ -130,6 +131,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			MoveReason.PASS -> describePass(move, card)
 			MoveReason.RETURN -> "  ${subject(who, "return", "returns")} $card to ${zone(move.to)}"
 			MoveReason.EXCHANGE -> "  ${subject(who, "take", "takes")} $card in exchange"
+			MoveReason.CALL -> "  ${subject(who, "call", "calls")} $card"
 			// Cards put somewhere get a line where it's worth one; which card it was, only if seen.
 			MoveReason.PUT -> when {
 				move.to is PlayerMat -> "  ${subject(who, "put", "puts")} $card on ${zone(move.to)}"

@@ -6,6 +6,7 @@ import dominion.game.AfterTurn
 import dominion.game.AtEndOfBuyPhase
 import dominion.game.AtEndOfTurn
 import dominion.game.AtStartOfCleanUp
+import dominion.game.AtStartOfEachTurn
 import dominion.game.AtStartOfTurn
 import dominion.game.AttackProtection
 import dominion.game.BonusChange
@@ -86,6 +87,7 @@ private fun whenItWorks(ability: Ability, viewer: Player): String {
 	val lifetime = ability.lifetime
 	return when (ability.does) {
 		is AtStartOfTurn, PlayAtStartOfTurn -> "At the start of $whose next turn"
+		is AtStartOfEachTurn -> "At the start of each of $whose turns"
 		is AtEndOfBuyPhase -> "At the end of $whose Buy phase"
 		is AtStartOfCleanUp -> "At the start of $whose Clean-up"
 		is AtEndOfTurn ->
@@ -113,7 +115,7 @@ private fun whatItDoes(ability: Ability, viewer: Player): String? {
 		is PlayerControl -> "${says(does.controller, viewer, "make")} ${whose(does.controlled, viewer)} decisions"
 		is AfterTurn -> "${says(does.taker, viewer, "take")} an extra turn"
 		PlayAtStartOfTurn -> "play ${ability.name}"
-		is CoinValueChange, is BonusChange, is AtStartOfTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
+		is CoinValueChange, is BonusChange, is AtStartOfTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
 		is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
 	}
 }

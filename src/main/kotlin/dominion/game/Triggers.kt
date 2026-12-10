@@ -309,7 +309,8 @@ private fun Game.lookForOffers(
 
 /**
  * Every response this player could make right now: one at most from each card in their hand,
- * their play area, and the occurrence's own cards ([Trigger]); and one from each ability in effect
+ * their play area, their Tavern mat (Reserve cards, to be called), and the occurrence's own cards
+ * ([Trigger]); and one from each ability in effect
  * that the occurrence sets off for them: those set up, those of cards in play, and the game
  * rules' ([Game.abilitiesInEffect]). This is the one place that looks at which kind of occurrence
  * it is for cards; they just override the method for the kinds they care about.
@@ -318,6 +319,7 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence, inEffect: List<Abili
 	val candidates = LinkedHashSet<Card>().apply {
 		addAll(hand)
 		addAll(inPlay)
+		addAll(tavernMat)
 		addAll(occurrence.subjects)
 	}
 	val fromCards = candidates.mapNotNull { card ->
@@ -326,14 +328,14 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence, inEffect: List<Abili
 		with(trigger) {
 			when (occurrence) {
 				is Occurrence.AttackPlayed -> onAttackPlayed(occurrence, card)
-				// No card in hand or play reacts to plays yet (Royal Carriage, Citadel will).
-				is Occurrence.CardPlayed -> null
+				is Occurrence.CardPlayed -> onCardPlayed(occurrence, card)
 				is Occurrence.CardBought -> onCardBought(occurrence, card)
 				is Occurrence.CardGained -> onCardGained(occurrence, card)
 				is Occurrence.CardTrashed -> onCardTrashed(occurrence, card)
 				is Occurrence.CardDiscarded -> onCardDiscarded(occurrence, card)
 				is Occurrence.TurnStarting -> onTurnStarting(occurrence, card)
-				is Occurrence.BuyPhaseEnded, is Occurrence.CleanUpStarting, is Occurrence.TurnEnding -> null
+				is Occurrence.BuyPhaseEnded -> onBuyPhaseEnded(occurrence, card)
+				is Occurrence.CleanUpStarting, is Occurrence.TurnEnding -> null
 				// No card responds between turns: only abilities set up for then (Outpost's).
 				is Occurrence.TurnEnded -> null
 			}
@@ -356,7 +358,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 	val occurrence = occurrences.first()
 	val prompt = when (occurrence) {
 		is Occurrence.AttackPlayed -> "${occurrence.attack.player} played ${occurrence.attack.card.def}. Reveal a Reaction?"
-		is Occurrence.CardPlayed -> "You played ${occurrence.play.card.def}. Choose which ability resolves next"
+		is Occurrence.CardPlayed -> "You played ${occurrence.play.card.def}. $next"
 		is Occurrence.CardBought -> "${who(occurrence.buyer)} bought ${occurrence.bought.def}. $next"
 		// Someone else's gain can set off your abilities too (Monkey), and so can their trashing
 		// one of your cards (Swindler).
@@ -364,7 +366,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		is Occurrence.CardTrashed -> "${who(occurrence.trasher)} trashed ${names(occurrences)}. $next"
 		is Occurrence.CardDiscarded -> "${who(occurrence.discarder)} discarded ${names(occurrences)}. $next"
 		is Occurrence.TurnStarting -> "Start of your turn. $next"
-		is Occurrence.BuyPhaseEnded -> "End of your Buy phase. Choose which ability resolves next"
+		is Occurrence.BuyPhaseEnded -> "End of your Buy phase. $next"
 		is Occurrence.CleanUpStarting -> "Start of your Clean-up. Choose which ability resolves next"
 		is Occurrence.TurnEnding -> "End of your turn. Choose which ability resolves next"
 		is Occurrence.TurnEnded -> "End of your turn. Choose which ability resolves next"

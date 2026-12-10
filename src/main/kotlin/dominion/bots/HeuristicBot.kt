@@ -10,7 +10,15 @@ import dominion.cards.BagOfGold
 import dominion.cards.Bank
 import dominion.cards.Bishop
 import dominion.cards.Amulet
+import dominion.cards.CaravanGuard
 import dominion.cards.Catacombs
+import dominion.cards.CoinOfTheRealm
+import dominion.cards.Duplicate
+import dominion.cards.Guide
+import dominion.cards.Ratcatcher
+import dominion.cards.RoyalCarriage
+import dominion.cards.Transmogrify
+import dominion.cards.WineMerchant
 import dominion.cards.Miser
 import dominion.cards.Storyteller
 import dominion.cards.Clerk
@@ -642,17 +650,19 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 *  - a Watchtower for a gained card it will want to trash (a Curse), or one worth drawing
 	 *    next turn (Gold, an Action). Its next question, "trash it?", asks [isJunk] again;
 	 *  - Tunnel always: a free Gold. It needs its own rule because when it's discarded along with
-	 *    other cards (Militia), the choice is about all of them, so there's no single [subject].
+	 *    other cards (Militia), the choice is about all of them, so there's no single [subject];
+	 *  - a Reserve card when calling it helps ([wantsToCall]).
 	 * The engine stops offering a response that could no longer move the card, so these need
 	 * no once-only rule.
 	 */
 	private fun wantsToRespond(game: Game, player: Player, source: Card, subject: Card?): Boolean {
 		if (source.def is AttackReaction) return source !in revealedSinceLastPlay(game, player)
 		if (source.def == HorseTraders) return true
-		// Clerk and Guard Dog: always worth playing
-		if (source == subject || source.def == Tunnel || source.def == Clerk || source.def == GuardDog) return true
+		// Clerk, Guard Dog and Caravan Guard: always worth playing
+		if (source == subject || source.def == Tunnel || source.def == Clerk || source.def == GuardDog || source.def == CaravanGuard) return true
 		// Urchin into a Mercenary, a terminal: only if the deck has room for one more.
 		if (source.def == Urchin) return roomForAnotherTerminal(game, player)
+		if (source.def in RESERVES) return wantsToCall(game, player, source.def, subject)
 		val gained = subject ?: return false
 		return when {
 			source.def is GainReaction -> isJunk(game, player, gained.def) || worthTopDecking(game, player, gained)
@@ -660,6 +670,23 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			source.def == Trader -> isJunk(game, player, gained.def)
 			else -> true
 		}
+	}
+
+	/**
+	 * Whether to call [reserve] from the Tavern mat now (Wine Merchant's is discarding it, which
+	 * always helps: it comes back to be played again). [subject] is the card played (Coin of the
+	 * Realm, Royal Carriage) or gained (Duplicate).
+	 */
+	private fun wantsToCall(game: Game, player: Player, reserve: CardDef, subject: Card?): Boolean = when (reserve) {
+		// +2 Actions, only with no Action left and one in hand worth playing.
+		CoinOfTheRealm -> (game.currentTurn?.actions ?: 1) == 0 && player.hand.any { game.isType(it, CardType.ACTION) && worthPlaying(game, player, it.def) }
+		// Replaying is worth it for a card costing $4 or more; cheaper ones are kept for a better one.
+		RoyalCarriage -> subject != null && game.costOf(subject.def) >= 4
+		Duplicate -> subject != null && subject.def != Copper && !isJunk(game, player, subject.def)
+		// A new hand when this one has no Action and little money.
+		Guide -> player.hand.none { game.isType(it, CardType.ACTION) } && player.hand.sumOf { game.baseCoinValueOf(it.def) ?: 0 } < 4
+		Ratcatcher, Transmogrify -> hasJunkToTrash(game, player, reserve)
+		else -> true
 	}
 
 	/** Whether [card] is worth drawing next turn, rather than where it is: an Action or real money, not in hand. */
@@ -736,6 +763,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		val TAKES_THE_BEST = setOf(Purpose.GAIN, Purpose.BUY, Purpose.DISCARD_FOR_OPPONENT, Purpose.TRASH_FOR_OPPONENT)
 
 		/** Actions that must trash a card from the hand, if there's one. */
+		/** The Reserve cards that can be called (or, Wine Merchant, discarded from the mat). */
+		val RESERVES: Set<CardDef> = setOf(CoinOfTheRealm, RoyalCarriage, Duplicate, Guide, Ratcatcher, Transmogrify, WineMerchant)
+
 		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader, Altar, Forager, JunkDealer, Rats)
 
 		/** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */

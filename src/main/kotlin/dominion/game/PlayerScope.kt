@@ -504,6 +504,25 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
+	 * "You may call this, to …" (Reserve cards): a response, while [card] is on this player's
+	 * Tavern mat, that moves it into play and then does [then]. Calling isn't playing (Rules §
+	 * "Reserve cards"): it uses no Action, isn't counted as a play, and sets off nothing that a
+	 * play does. [then] runs as a play of the card all the same, in whoever's turn it is (Duplicate
+	 * on another player's), so bonuses work as usual and it has a handle to the card in play. The
+	 * card is discarded in that turn's Clean-up, unless what [then] sets up keeps it (Royal
+	 * Carriage replaying a Duration). Null if the card isn't on the mat. [alsoNeeds]: other cards
+	 * it needs where they are, or it isn't offered (Royal Carriage: the card it would replay).
+	 */
+	fun mayCall(card: Card, alsoNeeds: List<Tracked> = emptyList(), then: suspend Play.() -> Unit): Response? {
+		if (card !in tavernMat) return null
+		val onMat = game.track(card)
+		return Response(card, needs = listOf(onMat) + alsoNeeds) {
+			val turn = game.currentTurn
+			if (turn != null && game.move(onMat, inPlay, reason = MoveReason.CALL)) Play(turn, card, game.track(card), player).then()
+		}
+	}
+
+	/**
 	 * Sets [card] aside face up, to be played at the start of this player's next turn (Farmhands,
 	 * when gained): then it's played as [playNow] plays a card, using no Action, in the Action
 	 * phase's place, so a Treasure can be played there too. It's an ability no play set up, so

@@ -15,6 +15,7 @@ import dominion.game.Labeled
 import dominion.game.Occurrence
 import dominion.game.Play
 import dominion.game.Player
+import dominion.game.PlaysItselfOnAttack
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.Response
@@ -109,20 +110,11 @@ object Develop : KingdomCard("Develop", 3), Action {
  * plays itself, using no Action, discarded in that turn's Clean-up. Several can be played against
  * one Attack, one drawn by another included. It doesn't protect you.
  */
-object GuardDog : KingdomCard("Guard Dog", 3, CardType.REACTION), Action, Trigger {
+object GuardDog : KingdomCard("Guard Dog", 3, CardType.REACTION), Action, PlaysItselfOnAttack {
 	override suspend fun Play.effect() {
 		plusCards(2)
 		if (hand.size <= 5) plusCards(2)
 	}
-
-	/** "You may play this from your hand": so it needs to be still there when it resolves, as Pirate does. */
-	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? =
-		if (occurrence.attack.player != player && card in hand) {
-			val inHand = game.track(card)
-			Response(card, needs = listOf(inHand)) { playNow(inHand) }
-		} else {
-			null
-		}
 }
 
 /** +1 Card, +1 Action, +$1. Discard a card: the bonuses come even with no card left to discard. */

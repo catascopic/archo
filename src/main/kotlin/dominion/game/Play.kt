@@ -82,6 +82,14 @@ class Play internal constructor(
 	fun atStartOfNextTurn(effect: suspend Play.() -> Unit): Ability = setUpAbility(Lifetime.Unlimited, AtStartOfTurn(effect))
 
 	/**
+	 * Sets up [effect] to happen at the start of each of this player's turns for the rest of the
+	 * game (Hireling's +1 Card), this one too if it's being started now. The card stays in play
+	 * for good, and so does a throne-room that played it. It stops after the turn this play loses
+	 * track of the card, if it ever does (2025 rule).
+	 */
+	fun atStartOfEachTurn(effect: suspend Play.() -> Unit): Ability = setUpAbility(Lifetime.Unlimited, AtStartOfEachTurn(effect))
+
+	/**
 	 * [taker] takes an extra turn after this one: extra turns always come between turns. Each
 	 * card says when it doesn't happen, as [condition], checked then rather than now: Outpost and
 	 * the other 2023 extra-turn cards give at most a second turn in a row, Possession at most one
