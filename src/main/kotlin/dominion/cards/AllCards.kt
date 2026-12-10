@@ -21,6 +21,7 @@ val ALL_KINGDOM_CARDS: List<KingdomPile> = buildList {
 	addAll(HINTERLANDS)
 	addAll(HINTERLANDS_FIRST_EDITION)
 	addAll(DARK_AGES)
+	addAll(ADVENTURES)
 	addAll(PREVIEW)
 }
 
@@ -42,6 +43,7 @@ val CURRENT_KINGDOM_CARDS: List<KingdomPile> = buildList {
 	addAll(CORNUCOPIA_GUILDS)
 	addAll(HINTERLANDS)
 	addAll(DARK_AGES)
+	addAll(ADVENTURES)
 }
 
 /**
@@ -57,6 +59,7 @@ val EXPANSIONS: Map<String, List<KingdomPile>> = mapOf(
 	"CornucopiaGuilds" to CORNUCOPIA_GUILDS,
 	"Hinterlands" to HINTERLANDS,
 	"DarkAges" to DARK_AGES,
+	"Adventures" to ADVENTURES,
 	"Preview" to PREVIEW,
 )
 

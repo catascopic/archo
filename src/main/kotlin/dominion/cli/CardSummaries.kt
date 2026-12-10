@@ -319,6 +319,24 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Vagrant to "+1 Card, +1 Action. Reveal your top card: a Curse, Ruins, Shelter or Victory card goes into your hand.",
 	WanderingMinstrel to "+1 Card, +2 Actions. Reveal your top 3 cards: put the Actions back in any order, discard the rest.",
 
+	// Adventures
+	Amulet to "Now and at the start of your next turn, choose: +\$1, trash a card from your hand, or gain a Silver.",
+	Artificer to "+1 Card, +1 Action, +\$1. Discard any number of cards; you can gain a card costing exactly \$1 per card discarded, onto your deck.",
+	Dungeon to "+1 Action. Now and at the start of your next turn: +2 Cards, then discard 2 cards.",
+	Gear to "+2 Cards. Set aside up to 2 cards from your hand face down; at the start of your next turn, put them into your hand.",
+	Giant to "Turn your Journey token over. Face down: +\$1. Face up: +\$5, and others reveal their top card, trash it if it costs \$3 to \$6, else discard it and gain a Curse.",
+	HauntedWoods to "At the start of your next turn, +3 Cards. Until then, others put their hand onto their deck whenever they gain a card they bought.",
+	LostCity to "+2 Cards, +2 Actions. When you gain this, each other player draws a card.",
+	Magpie to "+1 Card, +1 Action. Reveal your top card: a Treasure goes into your hand; an Action or Victory card gains you a Magpie.",
+	Messenger to "+1 Buy, +\$2. You can put your deck into your discard pile. When it's the first card you gain in your Buy phase, gain a card costing up to \$4, and everyone else gains a copy.",
+	Miser to "Put a Copper from your hand onto your Tavern mat, or +\$1 per Copper on your Tavern mat.",
+	Port to "+1 Card, +2 Actions. When you gain this, gain another Port (which doesn't bring a third).",
+	Ranger to "+1 Buy. Turn your Journey token over; if it's face up, +5 Cards.",
+	Raze to "+1 Action. Trash this or a card from your hand. Look at a card from your deck per \$1 it costs; put one into your hand, discard the rest.",
+	Storyteller to "+1 Action. Play up to 3 Treasures from your hand. Then +1 Card, and pay all your \$ for +1 Card per \$1.",
+	SwampHag to "At the start of your next turn, +\$3. Until then, others gain a Curse whenever they gain a card they bought.",
+	TreasureTrove to "\$2. Gain a Gold and a Copper.",
+
 	DistantLands to "Put this on your Tavern mat. Worth 4 VP if it's on your Tavern mat at the end of the game, otherwise 0.",
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )

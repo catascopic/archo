@@ -9,7 +9,10 @@ import dominion.cards.Apprentice
 import dominion.cards.BagOfGold
 import dominion.cards.Bank
 import dominion.cards.Bishop
+import dominion.cards.Amulet
 import dominion.cards.Catacombs
+import dominion.cards.Miser
+import dominion.cards.Storyteller
 import dominion.cards.Clerk
 import dominion.cards.Copper
 import dominion.cards.Coronet
@@ -60,6 +63,7 @@ import dominion.cards.Transmute
 import dominion.cards.TreasureMap
 import dominion.cards.TrustySteed
 import dominion.cards.Tunnel
+import dominion.cards.Urchin
 import dominion.game.ActionCard
 import dominion.game.Answer
 import dominion.game.AnyCard
@@ -152,7 +156,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				options.all { game.isType(it, CardType.TREASURE) } -> {
 					val playable = treasuresToPlay(game, player, options)
 					// Only one may be played (Tiara, or the last Treasure in hand): the one that makes the most.
-					if (choice.max == 1) listOfNotNull(playable.maxByOrNull { game.baseCoinValueOf(it.def) ?: 0 }) else playable
+					// At most as many as it may play (Storyteller: 3).
+					if (choice.max == 1) listOfNotNull(playable.maxByOrNull { game.baseCoinValueOf(it.def) ?: 0 }) else playable.take(choice.max)
 				}
 				options.all { game.zoneOf(it) is SupplyPile } -> // Band of Misfits
 					listOfNotNull(options.maxByOrNull { supplyPlayPriority(game, player, it.def) })
@@ -251,6 +256,17 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		if (Survivors.Choice.PUT_BACK in values && subject != null) {
 			val keep = allWorthDrawing(game, subject)
 			return values.indexOf(if (keep) Survivors.Choice.PUT_BACK else Survivors.Choice.DISCARD)
+		}
+		// Amulet: trash junk from the hand if there is some, else the $1.
+		if (Amulet.Choice.TRASH in values) {
+			val junk = player.hand.any { isJunk(game, player, it.def) }
+			return values.indexOf(if (junk) Amulet.Choice.TRASH else Amulet.Choice.COINS)
+		}
+		// Miser: stash Coppers until the mat has 2, then take the $ (and when there's no Copper to stash).
+		if (Miser.Choice.COINS in values) {
+			val onMat = player.tavernMat.count { it.def == Copper }
+			val stash = onMat < 2 && Copper in player.hand
+			return values.indexOf(if (stash) Miser.Choice.COPPER else Miser.Choice.COINS)
 		}
 		// Graverobber: take a card from the trash it would buy, else remodel an Action.
 		if (Graverobber.Choice.GAIN in values) {
@@ -435,6 +451,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	private fun playPriority(game: Game, card: CardDef): Int {
 		val group = when {
 			card == SnowyVillage -> 50
+			// Last of the non-terminals: it pays the $ the hand has made for cards, so the
+			// others come first, to draw more Treasures for it and leave Actions for what it draws.
+			card == Storyteller -> 60
 			card in NON_TERMINALS -> 100
 			else -> 0
 		}
@@ -632,6 +651,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		if (source.def == HorseTraders) return true
 		// Clerk and Guard Dog: always worth playing
 		if (source == subject || source.def == Tunnel || source.def == Clerk || source.def == GuardDog) return true
+		// Urchin into a Mercenary, a terminal: only if the deck has room for one more.
+		if (source.def == Urchin) return roomForAnotherTerminal(game, player)
 		val gained = subject ?: return false
 		return when {
 			source.def is GainReaction -> isJunk(game, player, gained.def) || worthTopDecking(game, player, gained)

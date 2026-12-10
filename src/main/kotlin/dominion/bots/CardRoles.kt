@@ -1,6 +1,13 @@
 package dominion.bots
 
 import dominion.cards.Alchemist
+import dominion.cards.Artificer
+import dominion.cards.Dungeon
+import dominion.cards.LostCity
+import dominion.cards.Magpie
+import dominion.cards.Port
+import dominion.cards.Raze
+import dominion.cards.Storyteller
 import dominion.cards.Apothecary
 import dominion.cards.Apprentice
 import dominion.cards.BanditCamp
@@ -77,6 +84,8 @@ import dominion.cards.WishingWell
 import dominion.cards.WorkersVillage
 import dominion.game.Action
 import dominion.game.CardDef
+import dominion.game.Game
+import dominion.game.Player
 
 /** Actions the bots play first because they give +Actions (or, for Throne Room and King's Court, are usually worth it). */
 internal val NON_TERMINALS: Set<CardDef> = setOf(
@@ -89,6 +98,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Crossroads, Oasis, Scheme, Cartographer, Highway, Inn, Wheelwright, Trail,
 	Forager, Ironmonger, JunkDealer, Mystic, Rebuild, Sage, Vagrant, WanderingMinstrel, Fortress, MarketSquare, Rats,
 	Procession, BanditCamp, Urchin, Madman, Necropolis, RuinedVillage, DameMolly, SirBailey,
+	Artificer, Dungeon, LostCity, Magpie, Port, Raze, Storyteller,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
@@ -98,7 +108,7 @@ internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt, Processi
 internal val VILLAGES: Set<CardDef> = setOf(
 	Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
 	WorkersVillage, City, University, Crossroads, Inn, WanderingMinstrel, Fortress, BanditCamp, Madman, Necropolis,
-	DameMolly,
+	DameMolly, LostCity, Port,
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */
@@ -111,6 +121,17 @@ internal enum class ActionRole {
 
 	/** Leaves more Actions than it used: Village. */
 	VILLAGE,
+}
+
+/**
+ * Whether [player]'s deck has room for one more terminal Action: one per 10 cards, counting the
+ * new one, plus one per village. Buying one (see `BalancedBuyRules`), or turning an Urchin into a
+ * Mercenary.
+ */
+internal fun roomForAnotherTerminal(game: Game, player: Player): Boolean {
+	val cards = game.cardsOf(player)
+	val roles = cards.mapNotNull { actionRole(it.def) }
+	return roles.count { it == ActionRole.TERMINAL } + 1 <= roles.count { it == ActionRole.VILLAGE } + (cards.size + 1) / 10
 }
 
 /**

@@ -51,6 +51,8 @@ sealed interface Occurrence {
 	 * Route's tokens move from it), or the trash (Lurker). [bought]: this is the gain that buying
 	 * it led to, for "when you gain a card, if you bought it" (Hoard). A copy gained on when-buy
 	 * (Talisman) wasn't. [overpaid]: what the buyer paid beyond its cost, for its overpay ability.
+	 * [itsWhenGainTriggers]: false for a card whose own when-gain ability mustn't trigger this time
+	 * (Port's "another Port, that doesn't come with another"); other abilities still do.
 	 */
 	class CardGained(
 		val gainer: Player,
@@ -58,6 +60,7 @@ sealed interface Occurrence {
 		val from: Zone,
 		val bought: Boolean = false,
 		val overpaid: Overpayment = Overpayment.NONE,
+		val itsWhenGainTriggers: Boolean = true,
 	) : Occurrence {
 		override val firstPlayer: Player get() = gainer
 		override val subjects: List<Card> get() = listOf(gained.card)

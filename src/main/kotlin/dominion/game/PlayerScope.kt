@@ -72,6 +72,19 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	val isCleanUp: Boolean get() = game.currentTurn?.phase == Phase.CLEAN_UP
 
 	/**
+	 * Whether it's this player's own turn, and with [inPhase], that phase of it ("in your Buy
+	 * phase": Messenger). Between turns it's nobody's.
+	 */
+	fun isYourTurn(inPhase: Phase? = null): Boolean =
+		game.currentTurn?.let { it.player == player && (inPhase == null || it.phase == inPhase) } == true
+
+	/**
+	 * Every card this player gained this turn, whoever's turn it is, or only in [inPhase]. See
+	 * [Turn.gainedBy]. None between turns.
+	 */
+	fun gainedThisTurn(inPhase: Phase? = null): List<Card> = game.currentTurn?.gainedBy(player, inPhase).orEmpty()
+
+	/**
 	 * [other]'s scope, for an ability this player resolves that another player carries out
 	 * (Cauldron: you resolve it, and the victim gains the Curse).
 	 */
@@ -104,6 +117,18 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		if (controllerGains { gain(card) }) return null
 		val from = game.pileToGainFrom(card) ?: return null
 		return afterGaining(game.gain(player, card, dest), from)
+	}
+
+	/**
+	 * Gains [card] as [gain] does, except that its own when-gain ability doesn't trigger this time:
+	 * Port's "gain another Port (that doesn't come with another)". Other when-gain abilities, the
+	 * player's own included (Watchtower), still do.
+	 */
+	@OptIn(BypassesTriggers::class)
+	suspend fun gainWithoutItsWhenGain(card: CardDef, dest: Destination = discardPile): Tracked? {
+		if (controllerGains { gainWithoutItsWhenGain(card) }) return null
+		val from = game.pileToGainFrom(card) ?: return null
+		return afterGaining(game.gain(player, card, dest), from, itsWhenGainTriggers = false)
 	}
 
 	/** Gains this particular card from wherever it is (the trash, for Lurker). See the other [gain]. */
@@ -166,10 +191,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		from: Zone,
 		bought: Boolean = false,
 		overpaid: Overpayment = Overpayment.NONE,
+		itsWhenGainTriggers: Boolean = true,
 	): Tracked? {
 		val tracked = game.track(gained ?: return null)
 		game.currentTurn?.record?.recordGain(player, tracked.card)
-		game.respondTo(Occurrence.CardGained(player, tracked, from, bought, overpaid))
+		game.respondTo(Occurrence.CardGained(player, tracked, from, bought, overpaid, itsWhenGainTriggers))
 		return tracked
 	}
 
@@ -853,6 +879,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * "Trash a card from your hand": the start of Remodel and its kind. [what] narrows the card
 	 * ("Trash a Treasure", Mine), and [thenGain] tells the player what it will turn into. With
 	 * [optional] the player may trash nothing. Returns the trashed card, or null if none was chosen.
+	 *
+	 * Which to use for trashing from the hand: this one when the card says what kind of card, or
+	 * goes on to use the trashed card (`trashFromHand(AnyCard, upgrade)`,
+	 * `val trashed = trashFromHand(AnyCard) ?: return`). The one taking counts when the card only
+	 * says how many: `trashFromHand(1)` for "trash a card" with nothing more about it,
+	 * `trashFromHand(0, 1)` for "you may". The general [trash] of a spec is for other zones,
+	 * not the hand alone (`from = revealed`, `from = hand + itself`).
 	 */
 	suspend fun trashFromHand(
 		what: CardSpec,
@@ -875,6 +908,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Trashes between [min] and [max] cards from the hand, as the player chooses (fewer, if the
 	 * hand is too small). Trashed all at once, so when-trash abilities resolve after every card is
 	 * gone. Returns the trashed cards. The prompt is worded from the numbers unless [prompt] is given.
+	 *
+	 * For cards that say only how many: `trashFromHand(0, 4)` (Chapel), `trashFromHand(1)` for
+	 * "trash a card", `trashFromHand(0, 1)` for "you may trash a card". When the card names a kind
+	 * of card or uses the trashed card afterwards, use the other `trashFromHand`, of a spec.
 	 */
 	suspend fun trashFromHand(min: Int, max: Int = min, prompt: String = trashPrompt(min, max)): List<Card> =
 		trashAll(chooseCards(prompt, hand, Purpose.TRASH, min, max))

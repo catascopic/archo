@@ -179,9 +179,6 @@ class Play internal constructor(
 	/** Every card you played this turn, this one included, once per play. */
 	val playedThisTurn: List<Card> get() = turn.playedBy(player)
 
-	/** Every card you gained this turn, or only in [inPhase]. See [Turn.gainedBy]. */
-	fun gainedThisTurn(inPhase: Phase? = null): List<Card> = turn.gainedBy(player, inPhase)
-
 	fun timesPlayed(card: CardDef): Int = playedThisTurn.count { it.def == card }
 
 	/** Players who revealed a Reaction that makes them unaffected by this play. */

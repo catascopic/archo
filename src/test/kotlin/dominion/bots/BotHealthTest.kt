@@ -19,17 +19,22 @@ import kotlinx.coroutines.runBlocking
 /**
  * Watches a bot without changing what it does: at the start of each Buy phase, counts the Action
  * cards still in hand. Those are Actions the bot drew but couldn't play ("terminal collision").
+ * A card stranded again at its next Buy phase counts once: Haunted Woods puts a player's hand
+ * back on their deck whenever they buy a card, so one stranded card would otherwise count every turn.
  */
 private class Watcher(private val bot: Decider) : Decider by bot {
 	var turns = 0
 	var turnsWithStrandedActions = 0
 	var strandedActions = 0
 	private var lastTurn = -1
+	private var strandedLastTime = emptySet<Card>()
 
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		if (choice.purpose == Purpose.BUY && game.turnNumber != lastTurn) {
 			lastTurn = game.turnNumber
-			val stranded = player.hand.count { it.def is Action }
+			val strandedNow = player.hand.filter { it.def is Action }.toSet()
+			val stranded = (strandedNow - strandedLastTime).size
+			strandedLastTime = strandedNow
 			turns += 1
 			strandedActions += stranded
 			if (stranded > 0) turnsWithStrandedActions += 1

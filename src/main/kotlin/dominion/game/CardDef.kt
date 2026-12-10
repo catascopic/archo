@@ -459,7 +459,7 @@ interface WhenGainThis : Trigger {
 	suspend fun PlayerScope.whenGainThis(card: Tracked)
 
 	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? {
-		if (occurrence.gained.card != card || player != occurrence.gainer) return null
+		if (occurrence.gained.card != card || player != occurrence.gainer || !occurrence.itsWhenGainTriggers) return null
 		val gained = occurrence.gained
 		return Response(card, mandatory = !optional, needs = if (movesThis) listOf(gained) else emptyList()) {
 			whenGainThis(gained)

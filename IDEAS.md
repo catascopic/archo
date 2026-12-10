@@ -1341,8 +1341,22 @@ player token. Most of what's new is engine: Events are the first things bought t
 and the tokens are the first things a player owns that sit on Supply piles. Rounds, by what each
 needs, the biggest engine changes last:
 
-1. **Cards that need little:** Treasure Trove, Magpie, Lost City, Port, Raze, Artificer, Miser,
-   Storyteller, Amulet, Dungeon, Gear, Haunted Woods, Swamp Hag, Messenger, Giant, Ranger. New:
+1. **Cards that need little** (done): Treasure Trove, Magpie, Lost City, Port, Raze, Artificer,
+   Miser, Storyteller, Amulet, Dungeon, Gear, Haunted Woods, Swamp Hag, Messenger, Giant, Ranger.
+   As built:
+   - Port's second Port is a gain whose own when-gain doesn't trigger: `gainWithoutItsWhenGain`,
+     which marks the `CardGained` occurrence, and `WhenGainThis` skips a gain so marked. The
+     rest of the gain is ordinary (other cards' when-gain responses, Watchtower).
+   - Haunted Woods and Swamp Hag are Corsair's pattern: the attack sets up a `whenGains` on the
+     attacker's `untilNextTurn`, for the victim, `onlyIfBought`.
+   - The bots: the new Actions have roles (all but the attacks and Miser are non-terminals; Lost
+     City and Port are villages), Amulet trashes junk or takes $1, Miser stashes Coppers until
+     the mat has 2, and Storyteller is played after the other non-terminals. Turning an Urchin
+     into a Mercenary now waits for room in the deck for another terminal (the rule buying one
+     uses, now `roomForAnotherTerminal`). `BotHealthTest` counts a card stranded on consecutive
+     turns once, since Haunted Woods puts the stranded card back on top each time.
+
+   Planned:
    - The Journey token (Giant, Ranger; Pilgrimage later): face up or down, a player extension
      that starts face up.
    - "Gains a card they bought" (Haunted Woods, Swamp Hag): a when-gain that knows the gain came

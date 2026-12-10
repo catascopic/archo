@@ -786,6 +786,42 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
 - **Overgrown Estate's +1 Card goes to whoever trashes it**, which under Swindler is the victim:
   each other player trashes their own top card. *Overgrown Estate; Swindler.*
 
+### Adventures
+*Rules: each card's Card Reference entry; Durations; Get from deck, then discard.*
+(`AdventuresTest`, round 1 so far)
+
+- **Treasure Trove gains its Copper even with no Golds left.** *Treasure Trove.*
+- **Magpie: a revealed Treasure goes into the hand, and anything else back on top.** An Action
+  or Victory card also gains a Magpie, one Magpie for a card with both types (Mill). A card that's
+  a Treasure and a Victory card (Harem) does both; untested, since no such card is in yet. *Magpie.*
+- **Port's when-gain gains a Port whose own when-gain doesn't trigger**, so no third one: the
+  gain is told not to raise that card's own when-gain ability (`gainWithoutItsWhenGain`), and
+  other players' when-gain responses still see it. *Port.*
+- **Raze may trash itself or a card from hand**, and looks at one card per $1 of the trashed
+  card's cost now (Bridge: a Gold looks at 4). Played again by Throne Room after trashing itself,
+  it offers only the hand, and choosing nothing is choosing Raze, which it can't trash: nothing
+  happens, and +1 Action still comes. *Raze.*
+- **Artificer discarding nothing may gain a card costing exactly $0**, onto the deck. The gain
+  is optional. *Artificer.*
+- **Miser's option says what it pays now**; only Coppers on the Tavern mat count (not Distant
+  Lands). With no Copper in hand, putting one there does nothing. *Miser.*
+- **Storyteller plays up to 3 Treasures, then draws 1, then pays all its $**, the $ made before
+  it included, for a card each. Potions aren't $, so they'd stay (untested). *Storyteller.*
+- **Amulet, Dungeon: each time is a choice of its own**, now and next turn. *Amulet; Dungeon.*
+- **Gear setting nothing aside isn't a Duration that stays**: it's discarded this turn. The
+  cards it sets aside are face down. *Gear.*
+- **Haunted Woods and Swamp Hag trigger on a gain of a card that was bought**, on any turn while
+  they last, and not on other gains (Workshop). Haunted Woods' victim puts the whole hand onto the
+  deck in any order. Two Swamp Hags mean two Curses for each card bought. They stop at the start
+  of their player's next turn. *Haunted Woods; Swamp Hag.*
+- **Messenger's when-gain needs it to be the first card gained in its player's own Buy phase**:
+  bought after another card, or gained in the Action phase (Workshop), it does nothing. The others
+  gain a copy only of a card actually gained. *Messenger.*
+- **The Journey token starts face up, so a player's first Giant or Ranger turns it face down.**
+  It's one token per player, which both cards turn. Giant's victim with no card to reveal, even
+  after shuffling, gains a Curse; one costing $3 to $6 is trashed; any other is discarded and
+  gains a Curse. *Giant; Ranger; Journey token.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

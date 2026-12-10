@@ -223,14 +223,11 @@ object BalancedBuyRules : BuyRules {
 	 *  - a village fits only while there are more terminals than villages to play them with.
 	 */
 	private fun fitsDeck(game: Game, player: Player, card: CardDef): Boolean {
-		val cards = game.cardsOf(player)
-		val roles = cards.mapNotNull { actionRole(it.def) }
-		val terminals = roles.count { it == ActionRole.TERMINAL }
-		val villages = roles.count { it == ActionRole.VILLAGE }
+		val roles = game.cardsOf(player).mapNotNull { actionRole(it.def) }
 		return when (actionRole(card)) {
 			ActionRole.CANTRIP -> true
-			ActionRole.TERMINAL -> terminals + 1 <= villages + (cards.size + 1) / 10
-			ActionRole.VILLAGE -> villages < terminals
+			ActionRole.TERMINAL -> roomForAnotherTerminal(game, player)
+			ActionRole.VILLAGE -> roles.count { it == ActionRole.VILLAGE } < roles.count { it == ActionRole.TERMINAL }
 			null -> false
 		}
 	}
