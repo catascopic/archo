@@ -12,6 +12,6 @@ fun grouped(game: Game, cards: Iterable<Card>, colors: NameColors = NameColors.O
 	cards.map { it.def }.sortedWith(displayOrder(game)).groupingBy { it }.eachCount().entries
 		.joinToString { (def, count) -> colors.paint(def) + if (count == 1) "" else " x$count" }
 
-/** The order cards are listed in: by type (in printed order: Action, Treasure, Victory, …), then by cost. */
+/** The order cards are listed in: by first type, in printed order (Action, Treasure, Victory, …), then by cost. */
 fun displayOrder(game: Game): Comparator<CardDef> =
-	compareBy({ game.typesOf(it).first().ordinal }, { -game.costOf(it) }, { -game.potionsIn(it) }, { it.name })
+	compareBy({ game.typesOf(it).first().precedence }, { -game.costOf(it) }, { -game.potionsIn(it) }, { it.name })

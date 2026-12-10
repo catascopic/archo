@@ -495,7 +495,7 @@ class Game(
 		}
 		if (added.isEmpty()) return card.types
 		val all = card.types + added
-		return CardType.entries.filterTo(LinkedHashSet()) { it in all }
+		return CardType.inPrintedOrder(all)
 	}
 
 	fun typesOf(card: Card): Set<CardType> = typesOf(card.def)

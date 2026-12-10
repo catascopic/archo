@@ -93,10 +93,12 @@ abstract class KingdomCard(
 class SplitPile(
 	override val name: String,
 	override val printedCost: Int,
-	override val types: Set<CardType>,
+	types: Set<CardType>,
 	private val cards: List<CardDef>,
 	override val shuffled: Boolean,
 ) : KingdomPile {
+	override val types: Set<CardType> = CardType.inPrintedOrder(types)
+
 	override val potion: Boolean get() = false
 
 	override val kinds: List<CardDef> = cards.distinct()

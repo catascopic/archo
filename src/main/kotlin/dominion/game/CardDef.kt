@@ -1,38 +1,59 @@
 package dominion.game
 
-/** Dominion's card types, in the order they're printed on a card ("Action–Attack"). */
-enum class CardType(private val label: String) {
-	ACTION("Action"),
-	TREASURE("Treasure"),
-	RESERVE("Reserve"), // before Victory: Distant Lands is "Action–Reserve–Victory"
-	VICTORY("Victory"),
-	CURSE("Curse"),
-	ATTACK("Attack"),
-	DURATION("Duration"), // before Reaction: Pirate is "Action–Duration–Reaction"
-	REACTION("Reaction"),
+/**
+ * Dominion's card types, declared as they came into the game: the Base set's, then each later
+ * set's in turn.
+ *
+ * [precedence] is the order they're printed in on a card: "Action–Duration–Attack" (Blockade),
+ * "Action–Attack–Knight–Victory" (Dame Josephine), "Victory–Reaction" (Tunnel). It isn't the
+ * order they came in, nor is Victory always last, but every card printed with several types agrees
+ * on one order, which these numbers follow. They go up in tens to leave room for the types still to
+ * come between them (Night before Duration; Castle after Victory). Use [inPrintedOrder] to order some.
+ */
+enum class CardType(private val label: String, val precedence: Int) {
+	// The Base set's.
+	ACTION("Action", 10),
+	TREASURE("Treasure", 20),
+	VICTORY("Victory", 70),
+	CURSE("Curse", 80),
+	ATTACK("Attack", 40),
 
-	/** Plays other cards; can't play Commands itself, so it can't loop (Band of Misfits). Last: "Action–Duration–Command". */
-	COMMAND("Command"),
+	/** From Seaside, but as common as the Base set's. */
+	DURATION("Duration", 30),
 
-	/** Tournament's cards, in the Prize pile outside the Supply (Cornucopia 1st edition). Last: "Action–Attack–Prize". */
-	PRIZE("Prize"),
+	/** In the Base set too (Moat), and after Victory: "Victory–Reaction" (Tunnel). */
+	REACTION("Reaction", 90),
 
-	/** Joust's cards, in the Reward pile outside the Supply. Last: "Action–Treasure–Reward". */
-	REWARD("Reward"),
+	/** Cornucopia: Tournament's cards, in the Prize pile outside the Supply. */
+	PRIZE("Prize", 110),
 
-	/** Dark Ages: a pile every player gains from with Looters (Cultist). Last: "Action–Ruins". */
-	RUINS("Ruins"),
+	/** Dark Ages: a pile every player gains from with Looters (Cultist). */
+	RUINS("Ruins", 130),
 
-	/** Dark Ages: what starts the game instead of the Estates (Hovel). Last: "Victory–Shelter". */
-	SHELTER("Shelter"),
+	/** Dark Ages: what starts the game instead of the Estates (Hovel), after Reaction: "Reaction–Shelter". */
+	SHELTER("Shelter", 140),
 
-	/** Dark Ages: puts the Ruins pile in the game (Cultist). Last: "Action–Attack–Looter". */
-	LOOTER("Looter"),
+	/** Dark Ages: puts the Ruins pile in the game (Cultist). */
+	LOOTER("Looter", 150),
 
-	/** Dark Ages: the ten different cards of the Knights pile. Last: "Action–Attack–Knight". */
-	KNIGHT("Knight");
+	/** Dark Ages: the ten different cards of the Knights pile, before Victory: "Action–Attack–Knight–Victory". */
+	KNIGHT("Knight", 60),
+
+	/** Adventures (Distant Lands, a preview), before Victory: "Action–Reserve–Victory". */
+	RESERVE("Reserve", 50),
+
+	/** The 2019 errata: plays other cards, and can't play Commands itself, so it can't loop (Band of Misfits). */
+	COMMAND("Command", 100),
+
+	/** Cornucopia and Guilds' 2nd edition: Joust's cards, in the Reward pile outside the Supply. */
+	REWARD("Reward", 120);
 
 	override fun toString() = label
+
+	companion object {
+		/** [types] in the order they're printed on a card. */
+		fun inPrintedOrder(types: Iterable<CardType>): Set<CardType> = types.sortedBy { it.precedence }.toCollection(LinkedHashSet())
+	}
 }
 
 /**
@@ -70,7 +91,7 @@ abstract class CardDef(
 			if (this@CardDef is AttackReaction || this@CardDef is GainReaction) add(CardType.REACTION)
 			addAll(extraTypes)
 		}
-		CardType.entries.filterTo(LinkedHashSet()) { it in found }
+		CardType.inPrintedOrder(found)
 	}
 
 	/**

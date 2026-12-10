@@ -26,8 +26,12 @@ PROTOCOL_VERSION = 1
 DEFAULT_PORT = 7777
 NAME_WIDTH = 18
 
-# The card types in the order the server lists them in; a card is listed with the first type it has.
-TYPE_ORDER = ["Action", "Treasure", "Reserve", "Victory", "Curse", "Attack", "Duration", "Reaction", "Command", "Prize", "Reward"]
+# The card types in the order they're printed on a card, which is how the server lists cards: by
+# the first type each has.
+TYPE_ORDER = [
+	"Action", "Treasure", "Duration", "Attack", "Reserve", "Knight", "Victory", "Curse", "Reaction", "Command", "Prize",
+	"Reward", "Ruins", "Shelter", "Looter",
+]
 
 # Name colors (--colors): the first of these types a card has decides its color; any other card is gray.
 TYPE_COLORS = [

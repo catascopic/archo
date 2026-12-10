@@ -1264,9 +1264,17 @@ Round 5 is done:
   replays an old random kingdom now chooses extra piles, since new cards change that kingdom.
 
 Round 6 is done, and with it Dark Ages:
-- The Knights extend an abstract `Knight` class, which plays each one's own ability and then the
-  attack they share; Sir Vander adds `WhenTrashThis`, Dame Josephine `Victory`. The pile is
-  `val Knights`, a shuffled `SplitPile`, declared before `DARK_AGES` since that list names it.
+- The Knights extend an abstract `Knight` class with `knightAbility()`, what all ten do; each
+  Knight's `effect` does its own part and then calls it, as the card reads. (Not the class
+  calling each one's part: that would hide the order in the class.) Sir Vander adds
+  `WhenTrashThis`, Dame Josephine `Victory`. The pile is `val Knights`, a shuffled `SplitPile`,
+  declared before `DARK_AGES` since that list names it.
+- `CardType` is declared in a natural order, the Base set's types then each later one as it came,
+  and each has a `precedence`, the order it's printed in on a card. Every card printed with
+  several types agrees on one order, though Victory isn't always last ("Victory–Reaction":
+  Tunnel) and Duration comes before Attack ("Action–Duration–Attack": Blockade, which printed
+  wrongly before). `CardType.inPrintedOrder` sorts some; the Python client's `TYPE_ORDER`
+  follows it.
 - `--cards` takes "knights"; a single Knight's name is an error that says to choose the pile.
 - The remote `welcome` has `piles`: the kingdom's piles that aren't cards (Knights), described
   as cards are, so the Python client's kingdom line shows "Knights $5". They're in its card book
