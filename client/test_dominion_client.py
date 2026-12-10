@@ -11,7 +11,7 @@ from dataclasses import FrozenInstanceError
 
 from dominion_client import (
 	NAME_WIDTH, PROTOCOL_VERSION, AmountAsk, BadInput, BadMessage, CardBook, CardsAsk, Client, Connection, NameAsk, OfferedCard,
-	OptionAsk, OptionsAsk, OrderAsk, PileInfo, Screen, YesNoAsk, ask_from_json, collapse_repeats, forced_answer, join_bonuses,
+	OptionAsk, OptionsAsk, OrderAsk, PileInfo, PlayerView, Screen, YesNoAsk, ask_from_json, collapse_repeats, forced_answer, join_bonuses,
 	parse_address, parse_amount, parse_cards, parse_name, parse_options, parse_order, pick_index, range_hint, run,
 )
 
@@ -88,6 +88,48 @@ class ReadingMessages(unittest.TestCase):
 		self.assertIsNone(full.cards)
 		with self.assertRaisesRegex(BadMessage, "pile from the server has no 'size'"):
 			PileInfo.from_json({"name": "Silver", "top": None, "notes": []})
+
+
+class ReadingTheView(unittest.TestCase):
+	"""The table as the server sends it, read as classes: what a viewer may not see is None."""
+
+	def test_the_view_is_read_with_its_players_and_piles(self):
+		table = PlayerView.from_json(view(hand=[{"id": 1, "name": "Copper"}], coffers=2))
+		self.assertEqual(0, table.you)
+		self.assertEqual((1, 1, "ACTION"), (table.turn.actions, table.turn.buys, table.turn.phase))
+		self.assertFalse(table.turn.actions_ignored, "the server leaves it out unless it's true")
+		me, bot = table.players
+		self.assertEqual(("Max", 2, 5), (me.name, me.coffers, me.deck_size))
+		self.assertEqual(["Copper"], [c.name for c in me.hand])
+		self.assertEqual(10, len(me.cards))
+		self.assertIsNone(bot.hand, "another player's hand isn't sent")
+		self.assertIsNone(bot.deck_size)
+		self.assertIsNone(bot.discard_top)
+		self.assertEqual(("Silver", 50), (table.supply[0].name, table.supply[0].top.id))
+		self.assertEqual((8, None, 0, 3), (table.game_end.provinces_left, table.game_end.colonies_left, table.game_end.empty_piles, table.game_end.empty_piles_to_end))
+
+	def test_no_turn_between_turns_and_zones_keep_what_may_be_seen(self):
+		between = PlayerView.from_json(view(turn=False))
+		self.assertIsNone(between.turn)
+		mat = {"zone": {"kind": "MAT", "name": "Island mat", "owner": 0}, "count": 2, "cards": [{"id": 5, "name": "Island"}]}
+		hidden = {"zone": {"kind": "SET_ASIDE", "name": "set aside", "owner": 1}, "count": 3, "faceDown": True}
+		table = view()
+		table["players"][0]["zones"] = [mat, hidden]
+		first, second = PlayerView.from_json(table).players[0].zones
+		self.assertEqual(("MAT", 2, False, ["Island"]), (first.zone.kind, first.count, first.face_down, [c.name for c in first.cards]))
+		self.assertEqual((3, True, None), (second.count, second.face_down, second.cards))
+
+	def test_a_missing_field_is_an_error_and_it_is_frozen(self):
+		table = view()
+		del table["gameEnd"]
+		with self.assertRaisesRegex(BadMessage, "view from the server has no 'gameEnd' field"):
+			PlayerView.from_json(table)
+		player = view()["players"][0]
+		del player["coffers"]
+		with self.assertRaisesRegex(BadMessage, "player from the server has no 'coffers' field"):
+			PlayerView.from_json(dict(view(), players=[player]))
+		with self.assertRaises(FrozenInstanceError):
+			PlayerView.from_json(view()).you = 1  # type: ignore[misc]
 
 
 class ReadingQuestions(unittest.TestCase):
@@ -257,15 +299,15 @@ class Showing(unittest.TestCase):
 	def test_used_up_piles_keep_their_color(self):
 		shown = []
 		client = Client(Screen(colors=True, write=shown.append), lambda: None)
-		view = {
-			"supply": [{"name": "Ruins", "top": None, "cost": None, "size": 0, "notes": [], "types": ["Action", "Ruins"]}],
-			"shared": [],
-			"otherPiles": [
+		table = dict(
+			view(),
+			supply=[{"name": "Ruins", "top": None, "cost": None, "size": 0, "notes": [], "types": ["Action", "Ruins"]}],
+			otherPiles=[
 				{"name": "Spoils", "top": None, "cost": None, "size": 0, "notes": ["not in the Supply"], "cards": [], "types": ["Treasure"]},
 				{"name": "Prizes", "top": None, "cost": None, "size": 0, "notes": [], "cards": [], "types": None},
 			],
-		}
-		client.show_supply(view)
+		)
+		client.show_supply(PlayerView.from_json(table))
 		text = "".join(shown)
 		self.assertIn(f"\x1b[38;2;150;100;60m{'Ruins'.ljust(NAME_WIDTH)}\x1b[0m (empty)", text)
 		self.assertIn(f"\x1b[38;2;240;200;40m{'Spoils'.ljust(NAME_WIDTH)}\x1b[0m (empty)", text)
@@ -564,7 +606,7 @@ class Sessions(unittest.TestCase):
 			{"name": "Silver", "top": {"id": 1, "name": "Silver"}, "cost": "$3", "size": 40, "notes": []},
 			{"name": "Ruins", "top": {"id": 2, "name": "Survivors"}, "cost": "$0", "size": 10, "notes": []},
 		]
-		client.show_supply(dict(view(), supply=supply))
+		client.show_supply(PlayerView.from_json(dict(view(), supply=supply)))
 		text = "".join(shown)
 		self.assertIn(f"  {'Silver'.ljust(NAME_WIDTH)} $3  40 left\n", text)
 		self.assertIn(f"  {'Ruins'.ljust(NAME_WIDTH)} $0  10 left  (Survivors on top)\n", text)

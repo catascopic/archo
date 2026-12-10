@@ -166,6 +166,125 @@ class PileInfo:
 		)
 
 
+def seen_cards(data: list[dict] | None) -> tuple[SeenCard, ...] | None:
+	"""Cards the server may leave out, because the viewer may not see them."""
+	return tuple(map(SeenCard.from_json, data)) if data is not None else None
+
+
+# The table as one player sees it, sent with every question. A field of the JSON written in
+# camelCase (inPlay) is here in snake_case (in_play).
+
+
+@dataclass(frozen=True)
+class TurnInfo:
+	"""The turn being played: whose, its number, its phase, and its counters; and whether +Actions give nothing more (Snowy Village)."""
+
+	player: int
+	number: int
+	phase: str
+	actions: int
+	buys: int
+	coins: int
+	potions: int
+	actions_ignored: bool = False
+
+	@classmethod
+	def from_json(cls, data: dict) -> "TurnInfo":
+		player, number, phase, actions, buys, coins, potions = fields_of(
+			"turn", data, "player", "number", "phase", "actions", "buys", "coins", "potions")
+		return cls(player, number, phase, actions, buys, coins, potions, data.get("actionsIgnored", False))
+
+
+@dataclass(frozen=True)
+class ZoneInfo:
+	"""A mat or cards set aside: its cards if the viewer may see them, how many there are, and whether it's face down."""
+
+	zone: ZoneRef
+	count: int
+	cards: tuple[SeenCard, ...] | None = None
+	face_down: bool = False
+
+	@classmethod
+	def from_json(cls, data: dict) -> "ZoneInfo":
+		zone, count = fields_of("zone's contents", data, "zone", "count")
+		return cls(ZoneRef.from_json(zone), count, seen_cards(data.get("cards")), data.get("faceDown", False))
+
+
+@dataclass(frozen=True)
+class PlayerInfo:
+	"""
+	One player, as the viewer sees them. The hand is there only if the viewer may see it, and so are
+	the sizes only its owner knows (deck_size, discard_size) and cards, every card they have by name.
+	"""
+
+	seat: int
+	name: str
+	hand_size: int
+	hand: tuple[SeenCard, ...] | None
+	deck_size: int | None
+	discard_size: int | None
+	cards: tuple[str, ...] | None
+	discard_top: SeenCard | None
+	in_play: tuple[SeenCard, ...]
+	zones: tuple[ZoneInfo, ...]
+	vp_tokens: int
+	coffers: int
+	score: int
+	tokens: tuple[str, ...]
+
+	@classmethod
+	def from_json(cls, data: dict) -> "PlayerInfo":
+		seat, name, hand_size, in_play, zones, vp_tokens, coffers, score, tokens = fields_of(
+			"player", data, "seat", "name", "handSize", "inPlay", "zones", "vpTokens", "coffers", "score", "tokens")
+		cards = data.get("cards")
+		return cls(
+			seat, name, hand_size, seen_cards(data.get("hand")), data.get("deckSize"), data.get("discardSize"),
+			tuple(cards) if cards is not None else None, seen_card(data.get("discardTop")),
+			seen_cards(in_play), tuple(map(ZoneInfo.from_json, zones)), vp_tokens, coffers, score, tuple(tokens),
+		)
+
+
+@dataclass(frozen=True)
+class GameEndInfo:
+	"""How close the game is to ending: the ways it can end."""
+
+	provinces_left: int
+	colonies_left: int | None
+	empty_piles: int
+	empty_piles_to_end: int
+
+	@classmethod
+	def from_json(cls, data: dict) -> "GameEndInfo":
+		provinces_left, empty_piles, empty_piles_to_end = fields_of("game end", data, "provincesLeft", "emptyPiles", "emptyPilesToEnd")
+		return cls(provinces_left, data.get("coloniesLeft"), empty_piles, empty_piles_to_end)
+
+
+@dataclass(frozen=True)
+class PlayerView:
+	"""The table as one player sees it: the turn, every player, the piles, the trash, and what's in effect."""
+
+	you: int
+	turn: TurnInfo | None
+	players: tuple[PlayerInfo, ...]
+	supply: tuple[PileInfo, ...]
+	other_piles: tuple[PileInfo, ...]
+	trash: tuple[SeenCard, ...]
+	shared: tuple[str, ...]
+	in_effect: tuple[str, ...]
+	game_end: GameEndInfo
+
+	@classmethod
+	def from_json(cls, data: dict) -> "PlayerView":
+		you, players, supply, other_piles, trash, shared, in_effect, game_end = fields_of(
+			"view", data, "you", "players", "supply", "otherPiles", "trash", "shared", "inEffect", "gameEnd")
+		turn = data.get("turn")
+		return cls(
+			you, TurnInfo.from_json(turn) if turn is not None else None, tuple(map(PlayerInfo.from_json, players)),
+			tuple(map(PileInfo.from_json, supply)), tuple(map(PileInfo.from_json, other_piles)),
+			seen_cards(trash), tuple(shared), tuple(in_effect), GameEndInfo.from_json(game_end),
+		)
+
+
 # What a question asks, one class for each way the server asks. A purpose or why is the engine's
 # name for what the choice is for ("TRASH", "BLOCK_GAIN"). subject is the card it's about, if any.
 
@@ -617,8 +736,8 @@ class Screen:
 		return ", ".join(self.paint(name) + ("" if count == 1 else f" x{count}") for name, count in counts.items())
 
 
-def names_of(cards: list[dict] | None) -> list[str]:
-	return [card["name"] for card in cards or []]
+def names_of(cards: Sequence[SeenCard] | None) -> list[str]:
+	return [card.name for card in cards or ()]
 
 
 # ---- The connection ----
@@ -794,6 +913,7 @@ class Client:
 		Commands like help can be typed at any question; after one, the question is shown again.
 		'coffers' is answered instead of the question, which the server then asks again.
 		"""
+		view = PlayerView.from_json(question["view"])
 		render()
 		while True:
 			self.screen.write("> ")
@@ -812,16 +932,16 @@ class Client:
 				self.details = not self.details
 				self.line("Details on: questions that list cards say what each one does. 'details' again turns them off." if self.details else "Details off.")
 			elif command == "supply":
-				self.show_supply(question["view"])
+				self.show_supply(view)
 			elif command == "status":
-				self.show_full_status(question)
+				self.show_full_status(view, question["player"])
 			elif command == "trash":
-				self.show_trash(question["view"])
+				self.show_trash(view)
 			else:
 				try:
 					words = tokens(command)
 					if words and words[0] == "coffers":
-						return {"type": "spendCoffers", "question": question["id"], "count": self.coffers_to_spend(question, words[1:])}
+						return {"type": "spendCoffers", "question": question["id"], "count": self.coffers_to_spend(question, view, words[1:])}
 					return parse(text)
 				except BadInput as e:
 					self.line(str(e))
@@ -852,7 +972,7 @@ class Client:
 				raise Quit()
 
 	def choose_cards(self, question: dict, ask: CardsAsk) -> dict:
-		options = ask.options
+		options, view, seat = ask.options, PlayerView.from_json(question["view"]), question["player"]
 		from_supply = all(option.zone.kind == "SUPPLY" for option in options)
 		# Cards from more than one zone (Hermit's "from your discard pile or hand") are told apart
 		# by zone too, so you can say which copy you mean.
@@ -866,7 +986,7 @@ class Client:
 		grouped = list(groups.values())
 		if not from_supply:
 			grouped.sort(key=lambda copies: (zones.index(copies[0].zone), self.book.sort_key(copies[0].name)))
-		notes = [self.zone_note(question, copies[0]) if by_zone else "" for copies in grouped]
+		notes = [self.zone_note(view, seat, copies[0]) if by_zone else "" for copies in grouped]
 		labels = [copies[0].name + note for copies, note in zip(grouped, notes)]
 
 		def reply(chosen: list[OfferedCard]) -> dict:
@@ -880,30 +1000,29 @@ class Client:
 
 		def render() -> None:
 			self.line()
-			self.show_status(question)
+			self.show_status(view, seat)
 			self.line(f"{question['prompt']} {range_hint(ask, play_all)}")
-			shown = [self.describe_option(question["view"], copies, from_supply, note) for copies, note in zip(grouped, notes)]
+			shown = [self.describe_option(view, copies, from_supply, note) for copies, note in zip(grouped, notes)]
 			self.show_card_list(shown, [copies[0].name for copies in grouped])
 
 		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels)))
 
-	def zone_note(self, question: dict, option: OfferedCard) -> str:
+	def zone_note(self, view: PlayerView, seat: int, option: OfferedCard) -> str:
 		"""Where an option is, when it could be in more than one zone: " (your hand)"."""
 		zone = option.zone
 		if zone.owner is None:
 			whose = "the"
-		elif zone.owner == question["player"]:
+		elif zone.owner == seat:
 			whose = "your"
 		else:
-			whose = f"{question['view']['players'][zone.owner]['name']}'s"
+			whose = f"{view.players[zone.owner].name}'s"
 		return f" ({whose} {zone.name})"
 
-	def describe_option(self, view: dict, copies: list[OfferedCard], from_supply: bool, note: str = "") -> str:
+	def describe_option(self, view: PlayerView, copies: list[OfferedCard], from_supply: bool, note: str = "") -> str:
 		name = copies[0].name
 		if not from_supply:
 			return self.screen.paint(name) + note + ("" if len(copies) == 1 else f" x{len(copies)}")
-		piles = [PileInfo.from_json(pile) for pile in view["supply"]]
-		pile = next((p for p in piles if p.top and p.top.id == copies[0].id), None)
+		pile = next((p for p in view.supply if p.top and p.top.id == copies[0].id), None)
 		left = pile.size if pile else 0
 		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {copies[0].cost}  ({left} left)"
 
@@ -981,13 +1100,13 @@ class Client:
 
 		return self.ask(question, render, parse)
 
-	def coffers_to_spend(self, question: dict, args: list[str]) -> int:
+	def coffers_to_spend(self, question: dict, view: PlayerView, args: list[str]) -> int:
 		"""
 		How many Coffers 'coffers N' spends, checked here so a mistake is shown at once. 'coffers'
 		alone spends one: spending all of them was too easy to do by accident.
 		"""
 		spendable = question["coffers"]
-		if question["view"]["players"][question["player"]]["coffers"] == 0:
+		if view.players[question["player"]].coffers == 0:
 			raise BadInput("You have no Coffers.")
 		if spendable == 0:
 			raise BadInput("You can only spend Coffers on your own turn.")
@@ -1002,91 +1121,86 @@ class Client:
 
 	# ---- What the commands show ----
 
-	def show_status(self, question: dict) -> None:
+	def show_status(self, view: PlayerView, seat: int) -> None:
 		"""Your counters on your own turn, how close the game is to ending, then your hand."""
-		view, seat = question["view"], question["player"]
-		me = view["players"][seat]
-		turn = view.get("turn")
-		if turn is not None and turn["player"] == seat:
-			ignored = " (more +Actions ignored)" if turn.get("actionsIgnored") else ""
-			coffers = f" | Coffers {me['coffers']}" if me["coffers"] > 0 else ""
-			counters = f"Actions {turn['actions']}{ignored} | Buys {turn['buys']} | {cost_text(turn['coins'], turn['potions'])}{coffers}"
+		me = view.players[seat]
+		turn = view.turn
+		if turn is not None and turn.player == seat:
+			ignored = " (more +Actions ignored)" if turn.actions_ignored else ""
+			coffers = f" | Coffers {me.coffers}" if me.coffers > 0 else ""
+			counters = f"Actions {turn.actions}{ignored} | Buys {turn.buys} | {cost_text(turn.coins, turn.potions)}{coffers}"
 			self.line(f"{counters}    {self.end_of_game(view)}")
-			if me["inPlay"]:
-				self.line(f"In play: {self.screen.grouped(names_of(me['inPlay']))}")
-		self.line(f"Hand: {self.screen.grouped(names_of(me.get('hand'))) or '(empty)'}")
-		for zone in me["zones"]:
-			if zone["faceDown"] and zone.get("cards"):
-				label = "Set aside face down" if zone["zone"]["kind"] == "SET_ASIDE" else zone["zone"]["name"]
-				self.line(f"{label}: {self.screen.grouped(names_of(zone['cards']))}")
+			if me.in_play:
+				self.line(f"In play: {self.screen.grouped(names_of(me.in_play))}")
+		self.line(f"Hand: {self.screen.grouped(names_of(me.hand)) or '(empty)'}")
+		for zone in me.zones:
+			if zone.face_down and zone.cards:
+				label = "Set aside face down" if zone.zone.kind == "SET_ASIDE" else zone.zone.name
+				self.line(f"{label}: {self.screen.grouped(names_of(zone.cards))}")
 		# Everyone's, since they matter to everyone (Blockade: gaining a copy costs you a Curse).
-		for each in view["players"]:
-			face_up = [card for zone in each["zones"] if zone["zone"]["kind"] == "SET_ASIDE" and not zone["faceDown"] for card in zone.get("cards") or []]
+		for each in view.players:
+			face_up = [card for zone in each.zones if zone.zone.kind == "SET_ASIDE" and not zone.face_down for card in zone.cards or ()]
 			if face_up:
-				who = "You have" if each["seat"] == seat else f"{each['name']} has"
+				who = "You have" if each.seat == seat else f"{each.name} has"
 				self.line(f"{who} set aside: {self.screen.grouped(names_of(face_up))}")
 		self.show_momentary(view, seat)
 
-	def show_momentary(self, view: dict, seat: int) -> None:
+	def show_momentary(self, view: PlayerView, seat: int) -> None:
 		"""
 		Everyone's cards out for the moment, while someone decides what to do with them: 'Looking
 		at: Gold, Estate' (Catacombs), 'Revealed (Bob): Silver', or how many if you can't see them.
 		"""
-		for each in view["players"]:
-			for zone in each["zones"]:
-				if zone["zone"]["kind"] != "MOMENTARY":
+		for each in view.players:
+			for zone in each.zones:
+				if zone.zone.kind != "MOMENTARY":
 					continue
-				whose = "" if each["seat"] == seat else f" ({each['name']})"
-				cards, count = zone.get("cards"), zone["count"]
-				shown = self.screen.grouped(names_of(cards)) if cards is not None else f"{count} card{'' if count == 1 else 's'}"
-				name = zone["zone"]["name"]
+				whose = "" if each.seat == seat else f" ({each.name})"
+				shown = self.screen.grouped(names_of(zone.cards)) if zone.cards is not None else f"{zone.count} card{'' if zone.count == 1 else 's'}"
+				name = zone.zone.name
 				# Not `capitalize()`, which would lowercase the rest ("set aside by Possession").
 				self.line(f"{name[:1].upper()}{name[1:]}{whose}: {shown}")
 
 	@staticmethod
-	def end_of_game(view: dict) -> str:
+	def end_of_game(view: PlayerView) -> str:
 		"""'Provinces left: 5 | Colonies left: 7 | Empty piles: 1/3': the ways the game can end."""
-		end = view["gameEnd"]
-		colonies = f" | Colonies left: {end['coloniesLeft']}" if end.get("coloniesLeft") is not None else ""
-		return f"Provinces left: {end['provincesLeft']}{colonies} | Empty piles: {end['emptyPiles']}/{end['emptyPilesToEnd']}"
+		end = view.game_end
+		colonies = f" | Colonies left: {end.colonies_left}" if end.colonies_left is not None else ""
+		return f"Provinces left: {end.provinces_left}{colonies} | Empty piles: {end.empty_piles}/{end.empty_piles_to_end}"
 
-	def show_full_status(self, question: dict) -> None:
-		view, seat = question["view"], question["player"]
-		me = view["players"][seat]
+	def show_full_status(self, view: PlayerView, seat: int) -> None:
+		me = view.players[seat]
 		grouped = self.screen.grouped
 		self.line()
-		if me.get("deckSize") is not None:
-			top = f" ({me['discardTop']['name']} on top)" if me.get("discardTop") else ""
-			self.line(f"Deck: {me['deckSize']} cards | Discard pile: {me['discardSize']} cards{top}")
-		self.line("Score: " + ", ".join(f"{'You' if p['seat'] == seat else p['name']} {p['score']}" for p in view["players"]))
-		self.line(f"Hand: {grouped(names_of(me.get('hand'))) or '(empty)'}")
+		if me.deck_size is not None:
+			top = f" ({me.discard_top.name} on top)" if me.discard_top else ""
+			self.line(f"Deck: {me.deck_size} cards | Discard pile: {me.discard_size} cards{top}")
+		self.line("Score: " + ", ".join(f"{'You' if p.seat == seat else p.name} {p.score}" for p in view.players))
+		self.line(f"Hand: {grouped(names_of(me.hand)) or '(empty)'}")
 		self.show_momentary(view, seat)
-		if me.get("cards") is not None:
-			self.line(f"Your cards: {grouped(me['cards'])}")
-		for each in view["players"]:
-			own = each["seat"] == seat
-			whose = "Your" if own else f"{each['name']}'s"
-			for zone in each["zones"]:
-				if zone["zone"]["kind"] != "MAT":
+		if me.cards is not None:
+			self.line(f"Your cards: {grouped(list(me.cards))}")
+		for each in view.players:
+			whose = "Your" if each.seat == seat else f"{each.name}'s"
+			for zone in each.zones:
+				if zone.zone.kind != "MAT":
 					continue
 				# Face down: only its owner sees what's there.
-				cards = zone.get("cards")
-				contents = grouped(names_of(cards)) if cards is not None else f"{zone['count']} card(s)"
-				self.line(f"{whose} {zone['zone']['name']}: {contents}")
-			for text in each["tokens"]:
+				contents = grouped(names_of(zone.cards)) if zone.cards is not None else f"{zone.count} card(s)"
+				self.line(f"{whose} {zone.zone.name}: {contents}")
+			for text in each.tokens:
 				self.line(f"{whose} {text}")
-			if each["vpTokens"] > 0:
-				self.line(f"{whose} VP tokens: {each['vpTokens']}")
-			if each["coffers"] > 0:
-				self.line(f"{whose} Coffers: {each['coffers']}")
-		if view["inEffect"]:
+			if each.vp_tokens > 0:
+				self.line(f"{whose} VP tokens: {each.vp_tokens}")
+			if each.coffers > 0:
+				self.line(f"{whose} Coffers: {each.coffers}")
+		if view.in_effect:
 			self.line("In effect:")
-			for text in view["inEffect"]:
+			for text in view.in_effect:
 				self.line(f"  {text}")
 
-	def show_supply(self, view: dict) -> None:
+	def show_supply(self, view: PlayerView) -> None:
 		self.line()
-		for pile in map(PileInfo.from_json, view["supply"]):
+		for pile in view.supply:
 			top = pile.top
 			# A pile of several different cards (Ruins) says which is on top.
 			shown = ([f"{top.name} on top"] if top is not None and top.name != pile.name else []) + list(pile.notes)
@@ -1096,10 +1210,10 @@ class Client:
 				self.line(f"  {self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))} (empty){notes}")
 			else:
 				self.line(f"  {self.screen.paint(top.name, pile.name.ljust(NAME_WIDTH))} {pile.cost}  {pile.size} left{notes}")
-		for text in view["shared"]:  # shared mats (Trade Route)
+		for text in view.shared:  # shared mats (Trade Route)
 			self.line(f"  {text}")
 		# A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.
-		for pile in map(PileInfo.from_json, view["otherPiles"]):
+		for pile in view.other_piles:
 			cards = list(pile.cards or ())
 			# A pile of one card is that card's color, even used up; a pile of several has no types to color by.
 			name = self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))
@@ -1109,9 +1223,9 @@ class Client:
 				contents = self.screen.grouped(cards) or "(empty)"
 			self.line(f"  {name} {contents}  ({', '.join(pile.notes)})")
 
-	def show_trash(self, view: dict) -> None:
+	def show_trash(self, view: PlayerView) -> None:
 		self.line()
-		self.line(f"Trash: {self.screen.grouped(names_of(view['trash'])) or '(empty)'}")
+		self.line(f"Trash: {self.screen.grouped(names_of(view.trash)) or '(empty)'}")
 
 	def show_cards(self) -> None:
 		self.line()
