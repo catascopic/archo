@@ -1479,7 +1479,30 @@ needs, the biggest engine changes last:
      row. Expedition: more cards in the next hand (Outpost's `drawInCleanUp`). Save: a card set
      aside until the end of turn, after drawing.
    - Bots: Big Money ignores Events; the balanced bot buys a few with spare Buys.
-6. **Tokens on piles:** Lost Arts, Pathfinding, Seaway, Training, Ferry, Plan, and Teacher. New:
+6. **Tokens on piles** (done). As built:
+   - `PileToken` (game/Tokens.kt): the six kinds, the four "+" ones with their `Bonus`. Where a
+     player's are is a player extension, `PileTokens`. `PlayerScope.moveToken` puts one on a pile:
+     given, or chosen among `actionSupplyPiles` (the Action Supply piles by their type, empty
+     ones too). Logged as `GameEvent.PileTokenMoved`.
+   - What the tokens do isn't kept anywhere: `Game.abilitiesInEffect` works it out each time from
+     where they are (`pileTokenAbility`), as it does a rule's abilities. A "+" token is Champion's
+     `PlayBonus` for cards from its pile, given in `Turn.resolve` before Reactions; the −$2 cost
+     token is a `CostChange`, said only while it's its owner's turn; the Trashing token is a
+     `whenGains` for cards from its pile. "From its pile" is a new `CardSpec`, `fromPile(pile)`
+     for a `SupplyPile`, which goes by the pile a card belongs to (`homePileOf`).
+   - Choosing a pile is an option whose value is a `PileForToken` (token and pile), so a bot can
+     judge it: the pile it has the most cards from, then the one it wants most. Teacher's
+     choice of token offers the `PileToken`s themselves.
+   - Teacher is Disciple's upgrade (its pile comes with Peasant's), called as Guide is.
+   - The Supply listing and the view's pile notes say whose tokens are on each pile ("Alice's +1
+     Card token", `pileTokenNotes`), and each player's status lists their own. No protocol change:
+     the notes were already sent, and the log entry is a new kind of event, which clients show by
+     its text.
+   - Bots: Teacher is called when there's a pile with none of its tokens and cards it owns; with
+     no card worth buying, the balanced bot buys a token Event for a token it hasn't put out, if
+     it has Actions.
+
+   Planned: Lost Arts, Pathfinding, Seaway, Training, Ferry, Plan, and Teacher. New:
    - A player's +1 Card, +1 Action, +1 Buy and +$1 tokens, each on at most one Action Supply pile
      (an empty one too), a before-play ability for that player: "you first get" the bonus, before
      other players' Reactions to an Attack. Tokens stay when cards leave the pile, and one moves

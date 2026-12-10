@@ -721,7 +721,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 
 	@Test
 	fun `Page and Peasant bring their lines' piles outside the Supply, 5 cards each`() {
-		for (upgrade in listOf(TreasureHunter, Warrior, Hero, Champion, Soldier, Fugitive, Disciple)) {
+		for (upgrade in listOf(TreasureHunter, Warrior, Hero, Champion, Soldier, Fugitive, Disciple, Teacher)) {
 			assertEquals(5, outside(upgrade).size, "$upgrade")
 			assertTrue(game.supply.pileFor(upgrade) == null, "$upgrade isn't in the Supply")
 		}

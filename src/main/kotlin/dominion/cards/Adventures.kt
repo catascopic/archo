@@ -29,6 +29,7 @@ import dominion.game.Labeled
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
+import dominion.game.PileToken
 import dominion.game.PlaysItselfOnAttack
 import dominion.game.Purpose
 import dominion.game.TreasureCard
@@ -366,12 +367,12 @@ object Page : KingdomCard("Page", 2, CardType.TRAVELLER), Action, Traveller {
 
 /**
  * +1 Buy, +$1. Discarded from play, it may be exchanged for a Soldier, the first step of its
- * line: Soldier, Fugitive, Disciple (and Teacher, still to come). A game with Peasant has those
- * piles, 5 cards each, outside the Supply.
+ * line: Soldier, Fugitive, Disciple, Teacher. A game with Peasant has those piles, 5 cards each,
+ * outside the Supply.
  */
 object Peasant : KingdomCard("Peasant", 2, CardType.TRAVELLER), Action, Traveller {
 	override val upgrade = Soldier
-	override val inGamesUsingThis = listOf(Soldier.Pile, Fugitive.Pile, Disciple.Pile)
+	override val inGamesUsingThis = listOf(Soldier.Pile, Fugitive.Pile, Disciple.Pile, Teacher.Pile)
 
 	override suspend fun Play.effect() {
 		plusBuys(1)
@@ -660,11 +661,11 @@ object Fugitive : CardDef("Fugitive", 4, CardType.TRAVELLER), Action, Traveller 
 
 /**
  * You may play an Action card from your hand twice, then gain a copy of it (from the Supply
- * only). A Traveller, but not exchanged for anything yet: Teacher, its upgrade, comes in a later
- * round.
+ * only). Discarded from play, it may be exchanged for a Teacher.
  */
-object Disciple : CardDef("Disciple", 5, CardType.TRAVELLER), Action {
+object Disciple : CardDef("Disciple", 5, CardType.TRAVELLER), Action, Traveller {
 	val Pile = GameRule.PileOutsideSupply(Disciple, 5)
+	override val upgrade = Teacher
 
 	override suspend fun Play.effect() {
 		val action = chooseCard(ActionCard, hand, Purpose.PLAY, optional = true) ?: return
@@ -673,8 +674,31 @@ object Disciple : CardDef("Disciple", 5, CardType.TRAVELLER), Action {
 	}
 }
 
+/**
+ * Onto your Tavern mat. Called at the start of your turn: you move your +1 Card, +1 Action, +1
+ * Buy or +$1 token to an Action Supply pile you have none of your tokens on (others' don't
+ * count). The last of Peasant's line, and not a Traveller itself.
+ */
+object Teacher : CardDef("Teacher", 6, CardType.RESERVE), Action, Trigger {
+	val Pile = GameRule.PileOutsideSupply(Teacher, 5)
+
+	override suspend fun Play.effect() {
+		moveSelf(tavernMat)
+	}
+
+	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: Card): Response? =
+		if (occurrence.player == player) {
+			mayCall(card) {
+				val token = choose(PileToken.PLUS, "Move which token to an Action Supply pile with none of your tokens?")
+				moveToken(token, actionSupplyPiles.filter { tokensOn(it).isEmpty() })
+			}
+		} else {
+			null
+		}
+}
+
 /** The Traveller upgrades, in their piles outside the Supply. */
-val TRAVELLER_UPGRADES: List<CardDef> = listOf(TreasureHunter, Warrior, Hero, Champion, Soldier, Fugitive, Disciple)
+val TRAVELLER_UPGRADES: List<CardDef> = listOf(TreasureHunter, Warrior, Hero, Champion, Soldier, Fugitive, Disciple, Teacher)
 
 /** The Adventures Kingdom piles implemented so far: rounds 1 to 4 of the plan in IDEAS.md. */
 val ADVENTURES: List<KingdomPile> = listOf(
@@ -686,7 +710,6 @@ val ADVENTURES: List<KingdomPile> = listOf(
 // ---- Events: bought instead of a card, for what buying them does ([Event]) ----
 
 /** Once per turn. With no Treasures in play, gains a card costing up to $4. */
-/** Once per turn. With no Treasures in play, you gain a card costing up to $4. */
 object Alms : Event("Alms", 0, Limit.ONCE_PER_TURN) {
 	override suspend fun EventScope.effect() {
 		if (inPlay.none { game.isType(it, CardType.TREASURE) }) gainCardCostingUpTo(4)
@@ -820,7 +843,59 @@ object TravellingFair : Event("Travelling Fair", 2) {
 	}
 }
 
-/** The Adventures Events, implemented in round 5 of the plan in IDEAS.md. */
+// Events that move a token onto a Supply pile ([PileToken]), from round 6.
+
+/** Moves your −$2 cost token to an Action Supply pile: cards from it cost $2 less on your turns. */
+object Ferry : Event("Ferry", 3) {
+	override suspend fun EventScope.effect() {
+		moveToken(PileToken.MINUS_COST)
+	}
+}
+
+/** Moves your +1 Action token to an Action Supply pile: playing a card from it gives +1 Action first. */
+object LostArts : Event("Lost Arts", 6) {
+	override suspend fun EventScope.effect() {
+		moveToken(PileToken.PLUS_ACTION)
+	}
+}
+
+/** Moves your +1 Card token to an Action Supply pile: playing a card from it gives +1 Card first. */
+object Pathfinding : Event("Pathfinding", 8) {
+	override suspend fun EventScope.effect() {
+		moveToken(PileToken.PLUS_CARD)
+	}
+}
+
+/**
+ * Moves your Trashing token to an Action Supply pile: when you gain a card from it, from
+ * anywhere and on anyone's turn, you may trash a card from your hand (2022 wording).
+ */
+object Plan : Event("Plan", 3) {
+	override suspend fun EventScope.effect() {
+		moveToken(PileToken.TRASHING)
+	}
+}
+
+/**
+ * Gains an Action card costing up to $4, then moves your +1 Buy token to its pile: only if a card
+ * was gained, and to its pile whatever it costs later.
+ */
+object Seaway : Event("Seaway", 5) {
+	override suspend fun EventScope.effect() {
+		val gained = gainCard(ActionCard costing upTo(4)) ?: return
+		game.supply.homePileOf(gained.card.def)?.let { moveToken(PileToken.PLUS_BUY, to = it) }
+	}
+}
+
+/** Moves your +$1 token to an Action Supply pile: playing a card from it gives +$1 first. */
+object Training : Event("Training", 6) {
+	override suspend fun EventScope.effect() {
+		moveToken(PileToken.PLUS_COIN)
+	}
+}
+
+/** The Adventures Events implemented so far: rounds 5 and 6 of the plan in IDEAS.md. */
 val ADVENTURES_EVENTS: List<Event> = listOf(
-	Alms, Ball, Bonfire, Borrow, Expedition, Mission, Pilgrimage, Quest, Raid, Save, ScoutingParty, Trade, TravellingFair,
+	Alms, Ball, Bonfire, Borrow, Expedition, Ferry, LostArts, Mission, Pathfinding, Pilgrimage, Plan, Quest, Raid, Save,
+	ScoutingParty, Seaway, Trade, Training, TravellingFair,
 )

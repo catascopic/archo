@@ -1,3 +1,5 @@
+Quest: Can the effect just let you pick 0 to 6 cards in your hand, test if it's a valid choice, and re-prompt if not?
+
 Design overhaul
 
 

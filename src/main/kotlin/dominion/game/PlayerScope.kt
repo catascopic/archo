@@ -571,6 +571,32 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		}
 	}
 
+	// ---- Tokens on Supply piles (Adventures) ----
+
+	/** The Action Supply piles, empty ones too: where the Adventures tokens go. A split pile counts by its Randomizer's types. */
+	val actionSupplyPiles: List<SupplyPile> get() = game.supply.piles.filter { CardType.ACTION in it.types }
+
+	/** This player's tokens on [pile]. */
+	fun tokensOn(pile: SupplyPile): List<PileToken> = player.extensions.get<PileTokens>()?.on(pile).orEmpty()
+
+	/** Puts this player's [token] on [to], from wherever it was. */
+	fun moveToken(token: PileToken, to: SupplyPile) {
+		player.extensions.getOrPut(::PileTokens).put(token, to)
+		game.record(GameEvent.PileTokenMoved(player.id, token, to.name))
+	}
+
+	/**
+	 * This player moves their [token] to one of [piles] they choose, by default any Action Supply
+	 * pile (Lost Arts). Returns the pile, or null with none to choose from.
+	 */
+	suspend fun moveToken(token: PileToken, piles: List<SupplyPile> = actionSupplyPiles): SupplyPile? {
+		if (piles.isEmpty()) return null
+		// The move is logged, so the choice needn't be.
+		val pile = choose(piles.map { PileForToken(token, it) }, "Move your ${token.label} to a pile", inLog = false).pile
+		moveToken(token, pile)
+		return pile
+	}
+
 	/**
 	 * Sets [card] aside face up, to be played at the start of this player's next turn (Farmhands,
 	 * when gained): then it's played as [playNow] plays a card, using no Action, in the Action

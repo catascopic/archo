@@ -613,12 +613,13 @@ class Abilities internal constructor() {
 /**
  * Every ability working right now, whatever it came from: those set up and kept in [Abilities],
  * oldest first; then what's printed on each player's cards in play ([CardDef.whileInPlay]); then
- * what the game's rules give each player ([GameRule.GlobalAbilities]). The trigger window asks these
+ * what the game's rules give each player ([GameRule.GlobalAbilities]); then what each player's
+ * tokens on Supply piles do ([PileTokens]). The trigger window asks these
  * for responses, and [modifiers] reads them, so an ability works the same way wherever it's from.
  *
- * The last two kinds aren't kept anywhere: they're worked out now, from where the cards are and
- * what the rules say, so a card's abilities work exactly while it's in play, and a rule's follow
- * its tokens.
+ * The last three kinds aren't kept anywhere: they're worked out now, from where the cards and
+ * tokens are and what the rules say, so a card's abilities work exactly while it's in play, and a
+ * rule's and a token's follow the tokens.
  */
 internal fun Game.abilitiesInEffect(): List<Ability> {
 	val printed = players.flatMap { player ->
@@ -634,7 +635,13 @@ internal fun Game.abilitiesInEffect(): List<Ability> {
 		if (rule !is GameRule.GlobalAbilities) emptyList()
 		else players.flatMap { player -> abilitiesSaid(player, null, Lifetime.Unlimited, rule.name ?: card.name, from = rule, say = rule.setUp) }
 	}
-	return abilities.inEffect(this) + printed + fromRules
+	// Each player's tokens on Supply piles, from where they are now (Pathfinding, Ferry, Plan).
+	val fromTokens = players.flatMap { player ->
+		player.extensions.get<PileTokens>()?.placed.orEmpty().flatMap { (token, pile) ->
+			abilitiesSaid(player, null, Lifetime.Unlimited, token.label, from = token) { pileTokenAbility(token, pile) }
+		}
+	}
+	return abilities.inEffect(this) + printed + fromRules + fromTokens
 }
 
 /**

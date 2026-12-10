@@ -31,3 +31,77 @@ class MinusCardToken : Extension {
 
 	override fun shown() = if (onDeck) "-1 Card token: on the deck (one card fewer at the next draw)" else null
 }
+
+/**
+ * Adventures' tokens a player puts on Supply piles, one of each per player: the four "+" tokens,
+ * which give their bonus first whenever their player plays a card from that pile (Pathfinding,
+ * Lost Arts, Seaway, Training, Teacher); the −$2 cost token, which makes cards from it cost $2 less
+ * on their player's turns (Ferry); and the Trashing token, which lets its player trash a card from
+ * their hand when they gain a card from it (Plan). Rules § IV, "Adventures tokens", and each one's
+ * entry. Where each player's are is a [PileTokens].
+ *
+ * An `enum class` can have properties, set by each constant's constructor call, like a Java enum's.
+ */
+enum class PileToken(override val label: String, val bonus: Bonus? = null) : Labeled {
+	PLUS_CARD("+1 Card token", Bonus.CARDS),
+	PLUS_ACTION("+1 Action token", Bonus.ACTIONS),
+	PLUS_BUY("+1 Buy token", Bonus.BUYS),
+	PLUS_COIN("+\$1 token", Bonus.COINS),
+	MINUS_COST("-\$2 cost token"),
+	TRASHING("Trashing token"),
+	;
+
+	companion object {
+		/** The four that give a bonus, which Teacher moves. */
+		val PLUS: List<PileToken> = entries.filter { it.bonus != null }
+	}
+}
+
+/**
+ * Which Supply pile each of a player's [PileToken]s is on, for those they've put out. A token stays
+ * on its pile when the cards leave it, the pile empty included, and moves only when the player
+ * puts it on another one. What the tokens do is worked out from here each time it's asked
+ * ([pileTokenAbility]), so moving one is all it takes.
+ */
+class PileTokens : Extension {
+	private val where = LinkedHashMap<PileToken, SupplyPile>()
+
+	/** Each token put out so far, with its pile. */
+	val placed: Map<PileToken, SupplyPile> get() = where
+
+	/** The pile [token] is on, if it's been put on one. */
+	fun pileOf(token: PileToken): SupplyPile? = where[token]
+
+	/** This player's tokens on [pile]. */
+	fun on(pile: SupplyPile): List<PileToken> = PileToken.entries.filter { where[it] === pile }
+
+	internal fun put(token: PileToken, pile: SupplyPile) {
+		where[token] = pile
+	}
+
+	override fun shown() = if (where.isEmpty()) null else where.entries.joinToString { (token, pile) -> "${token.label} on ${pile.name}" }
+}
+
+/** One Supply pile a token can be moved to: the option a player picks it by, which a bot can judge by both. */
+data class PileForToken(val token: PileToken, val pile: SupplyPile) : Labeled {
+	override val label: String get() = pile.name
+}
+
+/**
+ * What [token] on [pile] does for this scope's player, said as the abilities a card says
+ * ([Game.abilitiesInEffect] works it out afresh each time, as for a rule). Nothing here keeps the
+ * scope: the trigger's code gets its own.
+ */
+internal fun OngoingScope.pileTokenAbility(token: PileToken, pile: SupplyPile) {
+	val fromIt = fromPile(pile)
+	when (token) {
+		PileToken.PLUS_CARD, PileToken.PLUS_ACTION, PileToken.PLUS_BUY, PileToken.PLUS_COIN ->
+			firstGetWhenPlaying(fromIt, token.bonus!!)
+		// "On your turns": worked out each time, so it holds exactly while it's this player's turn.
+		PileToken.MINUS_COST -> if (game.currentTurn?.player == player) reduceCosts(2, fromIt)
+		PileToken.TRASHING ->
+			whenGains(player, about = "may trash a card from the hand", condition = { gained -> game.supply.homePileOf(gained.card.def) === pile }) {
+				trashFromHand(0, 1)
+			}
+	}
+}

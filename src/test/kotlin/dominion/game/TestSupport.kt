@@ -81,8 +81,12 @@ class ScriptedDecider : Decider {
 		return Answer.Chosen(pickMatching(step.defs, choice.options, choice.prompt))
 	}
 
+	/** Every option question asked so far, so a test can check what was offered. */
+	val optionChoices = mutableListOf<OptionChoice>()
+
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> {
 		spending()?.let { return it }
+		optionChoices += choice
 		val step = next<PickOption>(player, choice.prompt)
 		return Answer.Chosen(step.index ?: choice.labels.indexOf(step.label).takeIf { it >= 0 }
 			?: throw AssertionError("No option \"${step.label}\" for \"${choice.prompt}\": ${choice.labels}"))

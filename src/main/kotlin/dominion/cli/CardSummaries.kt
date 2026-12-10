@@ -358,7 +358,8 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Champion to "+1 Action. For the rest of the game, others' Attacks don't affect you, and you get +1 Action before each Action you play.",
 	Soldier to "+\$2, +\$1 per other Attack you have in play. Others with 4+ cards in hand discard one. Discarded from play: can exchange for a Fugitive.",
 	Fugitive to "+2 Cards, +1 Action. Discard a card. Discarded from play: can exchange for a Disciple.",
-	Disciple to "You can play an Action from your hand twice; gain a copy of it.",
+	Disciple to "You can play an Action from your hand twice; gain a copy of it. Discarded from play: can exchange for a Teacher.",
+	Teacher to "Put it on your Tavern mat. At the start of your turn, call it to move your +1 Card, +1 Action, +1 Buy or +\$1 token to an Action Supply pile with none of your tokens.",
 
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )
@@ -379,6 +380,12 @@ private val EVENT_SUMMARIES: Map<Event, String> = mapOf(
 	Save to "Once per turn: +1 Buy. Set aside a card from your hand; put it into your hand at the end of the turn, after drawing.",
 	ScoutingParty to "+1 Buy. Look at your top 5 cards; discard 3, put the rest back in any order.",
 	Trade to "Trash up to 2 cards from your hand. Gain a Silver per card trashed.",
+	Ferry to "Move your -\$2 cost token to an Action Supply pile: cards from it cost \$2 less on your turns.",
+	LostArts to "Move your +1 Action token to an Action Supply pile: playing a card from it gives +1 Action first.",
+	Pathfinding to "Move your +1 Card token to an Action Supply pile: playing a card from it gives +1 Card first.",
+	Plan to "Move your Trashing token to an Action Supply pile: gaining a card from it, you may trash a card from your hand.",
+	Seaway to "Gain an Action card costing up to \$4, and move your +1 Buy token to its pile: playing a card from it gives +1 Buy first.",
+	Training to "Move your +\$1 token to an Action Supply pile: playing a card from it gives +\$1 first.",
 	TravellingFair to "+2 Buys. When you gain a card this turn, you can put it onto your deck.",
 )
 

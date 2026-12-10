@@ -103,6 +103,9 @@ sealed interface GameEvent {
 	/** [player] bought the Event [event]. */
 	data class EventBought(val player: PlayerId, val event: Event) : GameEvent
 
+	/** [player] put their [token] on the Supply pile named [pile], moving it from where it was, if anywhere. */
+	data class PileTokenMoved(val player: PlayerId, val token: PileToken, val pile: String) : GameEvent
+
 	/** [player] put an Embargo token on the Supply pile named [pile], which now has [total]. */
 	data class EmbargoTokenAdded(val player: PlayerId, val pile: String, val total: Int) : GameEvent
 

@@ -316,6 +316,11 @@ sealed interface EventData {
 	@SerialName("eventBought")
 	data class EventBought(val player: Int, val event: String) : EventData
 
+	/** [token]: "PLUS_CARD", "PLUS_ACTION", "PLUS_BUY", "PLUS_COIN", "MINUS_COST" or "TRASHING"; [pile]: the Supply pile it's on now. */
+	@Serializable
+	@SerialName("pileTokenMoved")
+	data class PileTokenMoved(val player: Int, val token: String, val pile: String) : EventData
+
 	@Serializable
 	@SerialName("embargoTokenAdded")
 	data class EmbargoTokenAdded(val player: Int, val pile: String, val total: Int) : EventData

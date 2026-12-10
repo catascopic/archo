@@ -4,8 +4,16 @@ import dominion.cards.Altar
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.Event
+import dominion.game.PileToken
+import dominion.game.PileTokens
 import dominion.cards.Alms
 import dominion.cards.Expedition
+import dominion.cards.Ferry
+import dominion.cards.LostArts
+import dominion.cards.Pathfinding
+import dominion.cards.Plan
+import dominion.cards.Seaway
+import dominion.cards.Training
 import dominion.game.KingdomPile
 import dominion.cards.Anvil
 import dominion.cards.Bandit
@@ -142,14 +150,28 @@ internal fun wantsFirstPotion(game: Game, player: Player, wants: (CardDef) -> Bo
  */
 object BalancedBuyRules : BuyRules {
 	/**
-	 * With nothing worth buying left: Alms when it gains a card (no Treasures in play), then
-	 * Expedition, for a bigger next hand. The others need judgment this bot doesn't have yet.
+	 * With nothing worth buying left: Alms when it gains a card (no Treasures in play); then an
+	 * Event that puts out a token it hasn't put out yet, once its deck has an Action for the token
+	 * to help, the best token first; then Expedition, for a bigger next hand. The others need
+	 * judgment this bot doesn't have yet.
 	 */
-	override fun eventToBuy(game: Game, player: Player, events: List<Event>): Event? = when {
-		Alms in events && player.inPlay.none { game.isType(it, CardType.TREASURE) } -> Alms
-		Expedition in events -> Expedition
-		else -> null
+	override fun eventToBuy(game: Game, player: Player, events: List<Event>): Event? {
+		if (Alms in events && player.inPlay.none { game.isType(it, CardType.TREASURE) }) return Alms
+		val tokens = player.extensions.get<PileTokens>()
+		val hasActions = game.cardsOf(player).any { game.isType(it, CardType.ACTION) }
+		val newToken = TOKEN_EVENTS.firstOrNull { (event, token) -> event in events && hasActions && tokens?.pileOf(token) == null }
+		return newToken?.first ?: Expedition.takeIf { it in events }
 	}
+
+	/** The Events that put out a token, best first: a +1 Card token beats a +1 Action, and so on. */
+	private val TOKEN_EVENTS: List<Pair<Event, PileToken>> = listOf(
+		Pathfinding to PileToken.PLUS_CARD,
+		LostArts to PileToken.PLUS_ACTION,
+		Training to PileToken.PLUS_COIN,
+		Seaway to PileToken.PLUS_BUY,
+		Plan to PileToken.TRASHING,
+		Ferry to PileToken.MINUS_COST,
+	)
 
 	/**
 	 * Cards this bot plays badly, so it never buys or gains them by choice. (It still plays them

@@ -127,6 +127,15 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 		override fun noun(plural: Boolean) = "${if (plural) "cards" else "card"} from the ${pile.name} pile"
 	}
 
+	/**
+	 * Any card that belongs to a Supply pile ([fromPile]), wherever it is now: "card from the
+	 * Smithy pile". By the pile, not the cards in it now, so it holds for an empty pile too.
+	 */
+	internal data class FromSupplyPile(val pile: SupplyPile) : Head {
+		override fun matches(game: Game, card: CardDef, instance: Card?) = game.supply.homePileOf(card) === pile
+		override fun noun(plural: Boolean) = "${if (plural) "cards" else "card"} from the ${pile.name} pile"
+	}
+
 	internal data class Named(val card: CardDef) : Head {
 		override fun matches(game: Game, card: CardDef, instance: Card?) = card == this.card
 		override fun noun(plural: Boolean) = if (plural) pluralOf(card.name) else card.name
@@ -200,6 +209,9 @@ fun named(card: CardDef) = CardSpec(CardSpec.Named(card))
  * any card from a split pile ("a card from the Knights pile").
  */
 fun fromPile(pile: KingdomPile): CardSpec = pile.kinds.singleOrNull()?.let(::named) ?: CardSpec(CardSpec.FromPile(pile))
+
+/** Any card that belongs to the Supply pile [pile], even after it's empty (Adventures tokens): "a card from the Smithy pile". */
+fun fromPile(pile: SupplyPile): CardSpec = CardSpec(CardSpec.FromSupplyPile(pile))
 
 /** "a Treasure", "an Action card", "an Estate". */
 internal fun withArticle(noun: String) = (if (noun.first().uppercaseChar() in "AEIOU") "an " else "a ") + noun

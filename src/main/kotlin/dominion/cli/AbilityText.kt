@@ -23,9 +23,11 @@ import dominion.game.KingdomPile
 import dominion.game.Lifetime
 import dominion.game.Modifier
 import dominion.game.PlayAtStartOfTurn
+import dominion.game.PileTokens
 import dominion.game.PlayBonus
 import dominion.game.Player
 import dominion.game.PlayerControl
+import dominion.game.SupplyPile
 import dominion.game.WhenBuys
 import dominion.game.WhenDiscards
 import dominion.game.WhenGains
@@ -125,6 +127,14 @@ private fun whatItDoes(ability: Ability, viewer: Player): String? {
 		is CoinValueChange, is BonusChange, is AtStartOfTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
 		is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
 	}
+}
+
+/**
+ * Whose Adventures tokens are on [pile], for the Supply listing: "Alice's +1 Card token". Named
+ * for everyone the same way, the viewer's too, as the listing is the same for everyone.
+ */
+internal fun pileTokenNotes(game: Game, pile: SupplyPile): List<String> = game.players.flatMap { player ->
+	player.extensions.get<PileTokens>()?.on(pile).orEmpty().map { "$player's ${it.label}" }
 }
 
 /** "you", or the player's name. */

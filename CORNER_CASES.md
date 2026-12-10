@@ -919,6 +919,32 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
 - **Travelling Fair's when-gain lasts the turn**, for each card gained, bought or not, which may
   go onto the deck. *Travelling Fair.*
 
+#### Adventures tokens on piles
+*Rules § IV, "Adventures tokens" and "Split piles: Pile type and cost"; each token's entry; Teacher;
+Seaway.* (`PileTokensTest`)
+
+- **A token goes on any Action Supply pile, an empty one too**, by the pile's type (a split pile's
+  Randomizer), not its top card's, and never on Copper's or Estate's. It stays when the cards
+  leave, and moves only when put somewhere else. *"Adventures tokens".*
+- **A "+" token's bonus comes first, each time its owner plays a card from the pile**: before the
+  card's instructions and before other players react to an Attack (Moat is revealed after the
+  +1 Card is drawn), once per play (Throne Room: twice), for any card that belongs to the pile,
+  the pile emptied or not. Other players' tokens do nothing for you. *"Adventures tokens".*
+- **The −$2 cost token lowers the cost of cards from its pile on its owner's turns only**, for
+  everyone's cards then, along with Bridge and the rest, and never below $0. *Your −$2 Cost
+  token.*
+- **The Trashing token triggers when its owner gains a card from its pile**: from anywhere (the
+  trash too) and on anyone's turn, and the trashing is optional. Another player gaining from the
+  pile, or its owner gaining from another pile, does nothing. *Your Trashing token (2022
+  wording).*
+- **Seaway moves the +1 Buy token only if it gained a card**, to that card's pile. *Seaway.*
+- **Teacher moves one of the four "+" tokens to a pile with none of its player's tokens**: their
+  −$2 cost and Trashing tokens count, other players' don't. Disciple exchanges for it. *Teacher.*
+- **Expected, not tested**: a card played while left where it is (Band of Misfits from the
+  Supply) gets the token's bonus like any other play of a card from the pile; Seaway's token stays
+  put if the pile's cards cost more later; a +1 Action token's bonus on another player's turn
+  (Caravan Guard) does nothing useful.
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

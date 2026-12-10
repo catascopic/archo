@@ -17,6 +17,7 @@ import dominion.cards.Catacombs
 import dominion.cards.CoinOfTheRealm
 import dominion.cards.Duplicate
 import dominion.cards.Guide
+import dominion.cards.Teacher
 import dominion.cards.Ratcatcher
 import dominion.cards.RoyalCarriage
 import dominion.cards.Transmogrify
@@ -91,6 +92,10 @@ import dominion.game.Overpayment
 import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.SupplyPile
+import dominion.game.PileForToken
+import dominion.game.PileToken
+import dominion.game.PileTokens
+import dominion.game.PlayerScope
 import dominion.game.YesNoChoice
 import dominion.game.GainLimit
 import dominion.game.between
@@ -327,6 +332,22 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				.filter { limit.allows(game, subject.def, it.def) }
 				.maxOfOrNull { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
 			return values.indices.maxBy { bestGain(values[it] as GainLimit) }
+		}
+		// A pile for one of its Adventures tokens (Pathfinding, Teacher): the one it has most cards
+		// from, which the token helps most, and among those the one it wants most to buy.
+		if (values.all { it is PileForToken }) {
+			fun score(pile: SupplyPile): Int {
+				val owned = game.cardsOf(player).count { game.supply.homePileOf(it.def) === pile }
+				val wanted = pile.top?.let { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
+				return owned * 1000 + wanted
+			}
+			return values.indices.maxBy { score((values[it] as PileForToken).pile) }
+		}
+		// Teacher: which token to move. One not out yet, the best first; with all out, the +1 Card.
+		if (values.all { it is PileToken }) {
+			val tokens = player.extensions.get<PileTokens>()
+			val next = TEACHER_TOKENS.firstOrNull { it in values && tokens?.pileOf(it) == null } ?: PileToken.PLUS_CARD
+			return values.indexOf(next).coerceAtLeast(0)
 		}
 		// Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
 		// know what the others want.
@@ -698,6 +719,10 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		// A new hand when this one has no Action and little money.
 		Guide -> player.hand.none { game.isType(it, CardType.ACTION) } && player.hand.sumOf { game.baseCoinValueOf(it.def) ?: 0 } < 4
 		Ratcatcher, Transmogrify -> hasJunkToTrash(game, player, reserve)
+		// A token onto a pile without its tokens, if one of them has cards it owns for the token to help.
+		Teacher -> PlayerScope(game, player).let { you ->
+			you.actionSupplyPiles.any { pile -> you.tokensOn(pile).isEmpty() && game.cardsOf(player).any { game.supply.homePileOf(it.def) === pile } }
+		}
 		else -> true
 	}
 
@@ -776,7 +801,10 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 		/** Actions that must trash a card from the hand, if there's one. */
 		/** The Reserve cards that can be called (or, Wine Merchant, discarded from the mat). */
-		val RESERVES: Set<CardDef> = setOf(CoinOfTheRealm, RoyalCarriage, Duplicate, Guide, Ratcatcher, Transmogrify, WineMerchant)
+		val RESERVES: Set<CardDef> = setOf(CoinOfTheRealm, RoyalCarriage, Duplicate, Guide, Ratcatcher, Transmogrify, WineMerchant, Teacher)
+
+		/** The tokens Teacher moves, in the order the bot puts them out. */
+		val TEACHER_TOKENS: List<PileToken> = listOf(PileToken.PLUS_CARD, PileToken.PLUS_ACTION, PileToken.PLUS_COIN, PileToken.PLUS_BUY)
 
 		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader, Altar, Forager, JunkDealer, Rats)
 

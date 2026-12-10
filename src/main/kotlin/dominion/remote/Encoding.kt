@@ -5,6 +5,7 @@ import dominion.cards.Province
 import dominion.cli.inEffect
 import dominion.cli.isMomentary
 import dominion.cli.pileSummaryOf
+import dominion.cli.pileTokenNotes
 import dominion.cli.resultLines
 import dominion.cli.summaryOf
 import dominion.game.Bonus
@@ -102,6 +103,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.Bought ->
 		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it.isNone }?.toString())
 	is GameEvent.EventBought -> EventData.EventBought(event.player.index, event.event.name)
+	is GameEvent.PileTokenMoved -> EventData.PileTokenMoved(event.player.index, event.token.name, event.pile)
 	is GameEvent.EmbargoTokenAdded -> EventData.EmbargoTokenAdded(event.player.index, event.pile, event.total)
 	is GameEvent.TradeRouteTokenMoved -> EventData.TradeRouteTokenMoved(event.pile, event.total)
 	is GameEvent.PirateShipTokenAdded -> EventData.PirateShipTokenAdded(event.player.index, event.total)
@@ -167,7 +169,9 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 				tokens = player.extensions.shown(),
 			)
 		},
-		supply = game.supply.piles.map { pile -> pileInfo(game, pile, pile.extensions.shown() + game.extraPileRulesOf(pile).map { it.name }) },
+		supply = game.supply.piles.map { pile ->
+			pileInfo(game, pile, pile.extensions.shown() + pileTokenNotes(game, pile) + game.extraPileRulesOf(pile).map { it.name })
+		},
 		otherPiles = game.pilesOutsideSupply.map { pile ->
 			pileInfo(game, pile, game.extraPileRulesOf(pile).map { it.name } + "not in the Supply").copy(cards = pile.map { it.def.name })
 		},
