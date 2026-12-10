@@ -15,6 +15,7 @@ from dominion_client import (
 CARDS = [
 	{"name": "Copper", "cost": "$0", "types": ["Treasure"], "summary": "$1."},
 	{"name": "Silver", "cost": "$3", "types": ["Treasure"], "summary": "$2."},
+	{"name": "Spoils", "cost": "$0", "types": ["Treasure"], "summary": "$3. Returns to the Spoils pile when played."},
 	{"name": "Estate", "cost": "$2", "types": ["Victory"], "summary": "1 VP."},
 	{"name": "Smithy", "cost": "$4", "types": ["Action"], "summary": "+3 Cards."},
 	{"name": "Throne Room", "cost": "$4", "types": ["Action"], "summary": "Play an Action twice."},
@@ -81,6 +82,19 @@ class ReadingWhatsTyped(unittest.TestCase):
 		play = card_ask(options, low=0, high=2, purpose="PLAY")
 		self.assertEqual([1, 2], [o["id"] for o in parse_cards("", groups, play, True)])
 		self.assertEqual([], parse_cards("done", groups, play, True))
+
+	def test_enter_leaves_spoils_in_hand_but_naming_it_plays_it(self):
+		options = [offered(1, "Copper"), offered(2, "Spoils")]
+		groups = grouped_by_name(options)
+		play = card_ask(options, low=0, high=2, purpose="PLAY")
+		self.assertEqual([1], [o["id"] for o in parse_cards("", groups, play, True)])
+		self.assertEqual([2], [o["id"] for o in parse_cards("spoils", groups, play, True)])
+		self.assertEqual([1, 2], [o["id"] for o in parse_cards("all", groups, play, True)])
+		self.assertEqual("(Enter = all but Spoils, pick some, or 'done' to stop)", range_hint(play, True))
+		# With only Spoils left, Enter plays nothing.
+		only = card_ask([offered(2, "Spoils")], low=0, high=1, purpose="PLAY")
+		self.assertEqual([], parse_cards("", grouped_by_name(only["options"]), only, True))
+		self.assertEqual("(pick Spoils to play it, or Enter to keep it)", range_hint(only, True))
 
 	def test_no_real_choice_is_answered_without_asking(self):
 		options = [offered(1, "Copper"), offered(2, "Copper")]
@@ -157,6 +171,30 @@ class Showing(unittest.TestCase):
 		screen = Screen(colors=True)
 		screen.book = CardBook(CARDS)
 		self.assertEqual("\x1b[38;2;240;200;40mCopper\x1b[0m", screen.paint("Copper"))
+
+	def test_used_up_piles_keep_their_color(self):
+		shown = []
+		client = Client(Screen(colors=True, write=shown.append), lambda: None)
+		view = {
+			"supply": [{"name": "Ruins", "top": None, "cost": None, "size": 0, "notes": [], "types": ["Action", "Ruins"]}],
+			"shared": [],
+			"otherPiles": [
+				{"name": "Spoils", "top": None, "cost": None, "size": 0, "notes": ["not in the Supply"], "cards": [], "types": ["Treasure"]},
+				{"name": "Prizes", "top": None, "cost": None, "size": 0, "notes": [], "cards": [], "types": None},
+			],
+		}
+		client.show_supply(view)
+		text = "".join(shown)
+		self.assertIn(f"\x1b[38;2;150;100;60m{'Ruins'.ljust(NAME_WIDTH)}\x1b[0m (empty)", text)
+		self.assertIn(f"\x1b[38;2;240;200;40m{'Spoils'.ljust(NAME_WIDTH)}\x1b[0m (empty)", text)
+		self.assertIn(f"  {'Prizes'.ljust(NAME_WIDTH)} (empty)", text)  # no one color for a pile of several cards
+
+	def test_the_cards_command_colors_names(self):
+		shown = []
+		client = Client(Screen(colors=True, write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS)
+		client.show_cards()
+		self.assertIn("  \x1b[38;2;240;200;40mCopper\x1b[0m (", "".join(shown))
 
 	def test_shelters_are_red_and_ruins_brown(self):
 		screen = Screen(colors=True)

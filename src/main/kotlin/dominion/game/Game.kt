@@ -813,15 +813,21 @@ class Game(
 	private fun dealt(pile: KingdomPile): List<CardDef> =
 		pile.deal(players.size).let { if (pile.shuffled) it.shuffled(random) else it }.asReversed()
 
+	/** The types of the card [defs] are all copies of, or null if they're several different cards. */
+	private fun typesOfOne(defs: List<CardDef>): Set<CardType>? = defs.distinct().singleOrNull()?.types
+
 	private fun buildNonSupplyPiles(): Map<GameRule, NonSupplyPile> {
 		val piles = linkedMapOf<GameRule, NonSupplyPile>()
 		for (rule in rules) {
 			when (rule) {
-				is GameRule.PileOutsideSupply ->
-					piles[rule] = NonSupplyPile(rule.name).also { pile -> rule.cards(players.size).forEach { createCard(it, pile) } }
+				is GameRule.PileOutsideSupply -> {
+					val defs = rule.cards(players.size)
+					piles[rule] = NonSupplyPile(rule.name, typesOfOne(defs)).also { pile -> defs.forEach { createCard(it, pile) } }
+				}
 				is GameRule.ExtraKingdomPile -> if (!rule.inSupply) {
 					val kingdomPile = extraPiles.getValue(rule)
-					piles[rule] = NonSupplyPile(kingdomPile.name).also { pile -> dealt(kingdomPile).forEach { createCard(it, pile) } }
+					val defs = dealt(kingdomPile)
+					piles[rule] = NonSupplyPile(kingdomPile.name, typesOfOne(defs)).also { pile -> defs.forEach { createCard(it, pile) } }
 				}
 				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.ShuffledSupplyPile -> {}
 			}

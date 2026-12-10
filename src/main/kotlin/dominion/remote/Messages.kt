@@ -426,7 +426,16 @@ data class ZoneInfo(val zone: ZoneRef, val count: Int, val cards: List<SeenCard>
  * its [cards] by name, since it can hold several different ones (Joust's Rewards).
  */
 @Serializable
-data class PileInfo(val name: String, val top: SeenCard?, val cost: String?, val size: Int, val notes: List<String>, val cards: List<String>? = null)
+data class PileInfo(
+	val name: String,
+	val top: SeenCard?,
+	val cost: String?,
+	val size: Int,
+	val notes: List<String>,
+	val cards: List<String>? = null,
+	/** The pile's types, so a used-up pile can still be colored; null for a pile of several different cards outside the Supply. */
+	val types: List<String>? = null,
+)
 
 /** How close the game is to ending: the ways it can end. */
 @Serializable

@@ -182,5 +182,10 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 
 private fun pileInfo(game: Game, pile: Zone, notes: List<String>): PileInfo {
 	val top = pile.top
-	return PileInfo(pile.name, top?.let(::seenCard), top?.let { costNow(game, it.def) }, pile.size, notes)
+	val types = when (pile) {
+		is SupplyPile -> pile.types
+		is NonSupplyPile -> pile.types
+		else -> null
+	}
+	return PileInfo(pile.name, top?.let(::seenCard), top?.let { costNow(game, it.def) }, pile.size, notes, types = types?.map { "$it" })
 }

@@ -3,6 +3,7 @@ package dominion.cli
 import dominion.cards.Colony
 import dominion.cards.EVERY_CARD
 import dominion.cards.Province
+import dominion.cards.Spoils
 import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.Bonus
@@ -30,6 +31,14 @@ import dominion.game.describe
 import dominion.game.oneOfEachName
 
 internal const val NAME_WIDTH = 18
+
+/**
+ * Treasures that Enter doesn't play when you're playing Treasures, because playing them uses them up
+ * (Spoils goes back to its pile), so whether to is a real choice. Name one to play it. A set of
+ * names, kept here rather than on the cards: it's how this console answers, not a rule of the game.
+ * The Python client has the same list.
+ */
+internal val KEPT_BY_ENTER: Set<CardDef> = setOf(Spoils)
 
 /** The code that colors text in a terminal ([NameColors]), which takes up no room on the screen. */
 private val COLOR_CODE = Regex("""\u001B\[[0-9;]*m""")
@@ -331,7 +340,7 @@ class ConsoleDecider(
 	): List<Card> {
 		val words = tokens(text)
 		if (words.isEmpty()) return when {
-			playAllByDefault -> choice.options
+			playAllByDefault -> choice.options.filter { it.def !in KEPT_BY_ENTER } // may be none: that stops
 			choice.min == 0 || choice.optional -> emptyList()
 			else -> bad(countHint(choice))
 		}
@@ -379,7 +388,7 @@ class ConsoleDecider(
 	// ---- What gets printed ----
 
 	private fun rangeHint(choice: CardChoice, playAllByDefault: Boolean) = when {
-		playAllByDefault -> "(Enter = all, pick some, or 'done' to stop)"
+		playAllByDefault -> treasureHint(choice.options.map { it.def }.distinct())
 		choice.min == 0 && choice.max == 1 -> "(pick one, or Enter for none)"
 		choice.min == 0 && choice.max >= choice.options.size -> "(pick any number, or Enter for none)"
 		choice.min == 0 -> "(pick up to ${choice.max}, or Enter for none)"
@@ -387,6 +396,16 @@ class ConsoleDecider(
 		choice.optional -> "(pick ${choice.min} to ${choice.max}, or Enter for none)"
 		choice.min == choice.max -> "(pick ${choice.min})"
 		else -> "(pick ${choice.min} to ${choice.max})"
+	}
+
+	/** What Enter does when playing Treasures, given the kinds of Treasure in [kinds]. */
+	private fun treasureHint(kinds: List<CardDef>): String {
+		val kept = kinds.filter { it in KEPT_BY_ENTER }.joinToString(" and ") { it.name }
+		return when {
+			kept.isEmpty() -> "(Enter = all, pick some, or 'done' to stop)"
+			kinds.all { it in KEPT_BY_ENTER } -> "(pick $kept to play it, or Enter to keep it)"
+			else -> "(Enter = all but $kept, pick some, or 'done' to stop)"
+		}
 	}
 
 	private fun countHint(choice: CardChoice): String {
@@ -504,7 +523,7 @@ class ConsoleDecider(
 			val onTop = listOfNotNull(top?.takeIf { it.def.name != pile.name }?.let { "${it.def.name} on top" })
 			val shown = onTop + pile.extensions.shown() + game.extraPileRulesOf(pile).map { it.name } // "Bane"
 			val tokens = if (shown.isEmpty()) "" else "  (${shown.joinToString()})"
-			line((if (top == null) "  ${pile.name.padEnd(NAME_WIDTH)} (empty)" else "  ${colors.paint(top.def, pile.name.padEnd(NAME_WIDTH))} ${costOf(game, top.def)}  ${pile.size} left") + tokens)
+			line((if (top == null) "  ${colors.paint(pile.types, pile.name.padEnd(NAME_WIDTH))} (empty)" else "  ${colors.paint(top.def, pile.name.padEnd(NAME_WIDTH))} ${costOf(game, top.def)}  ${pile.size} left") + tokens)
 		}
 		for (text in game.extensions.shown()) line("  $text") // shared mats (Trade Route)
 		// A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.
@@ -512,8 +531,8 @@ class ConsoleDecider(
 			val kinds = pile.oneOfEachName()
 			val contents = if (kinds.size == 1) "${costOf(game, kinds.single().def)}  ${pile.size} left" else listed(game, pile).ifEmpty { "(empty)" }
 			val notes = game.extraPileRulesOf(pile).map { it.name } + "not in the Supply" // "Ferryman's pile"
-			// A pile of one card is that card's color; a pile of several (Prizes) has no one color.
-			val name = pile.name.padEnd(NAME_WIDTH).let { if (kinds.size == 1) colors.paint(kinds.single().def, it) else it }
+			// A pile of one card is that card's color, even used up; a pile of several (Prizes) has no one color.
+			val name = pile.name.padEnd(NAME_WIDTH).let { text -> pile.types?.let { colors.paint(it, text) } ?: text }
 			line("  $name $contents  (${notes.joinToString()})")
 		}
 	}
@@ -521,7 +540,7 @@ class ConsoleDecider(
 	private fun showCards(game: Game) {
 		line()
 		for (def in game.cardsInGame) { // not what's left: an empty pile's card is still in the game
-			line("  ${def.name} ${aboutCard(game, def)}")
+			line("  ${colors.paint(def)} ${aboutCard(game, def)}")
 		}
 	}
 
@@ -557,7 +576,7 @@ class ConsoleDecider(
 		line("Answer with option numbers or card names: any unambiguous start works (\"sil\" for Silver).")
 		line("Separate several with spaces or commas. Repeat one to take more copies: \"copper copper\" or \"1 1\".")
 		line("  all      choose every option")
-		line("  Enter    choose nothing (when playing Treasures: play them all); at (y/N) or (Y/n), the capital one")
+		line("  Enter    choose nothing (when playing Treasures: play them all, but not Spoils); at (y/N) or (Y/n), the capital one")
 		line("  done     when playing Treasures: stop, keeping the rest in hand")
 		line("  cards    what each card in this game does")
 		line("  details  turn on or off saying what each card does whenever you're asked to pick cards")

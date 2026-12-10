@@ -1237,6 +1237,12 @@ Round 3 is done:
   Rats gain from Ferryman's pile too.
 - `returnToPile(tracked)` puts a card back on its own pile, in the Supply or not, unless it has
   been lost track of. Such a pile now reads "the Spoils pile" in the log.
+- Spoils is used up when played, so playing it is a real choice, unlike any other Treasure.
+  When playing Treasures, Enter plays them all except Spoils, and with only Spoils left it plays
+  nothing; naming it (or `all`) plays it. The list is a set of names in each client
+  (`KEPT_BY_ENTER`), not a flag on the card: it's how the console answers, not a rule of the
+  game, and it keeps the card definitions and the protocol as they are. A second such card
+  would mean adding its name to both lists.
 - Hermit's choice is the first to offer cards from two zones at once. The console and the Python
   client now list such a choice zone by zone ("Estate (your hand)"), so you can say which copy;
   a name two lines share then needs the number.

@@ -221,8 +221,11 @@ class SupplyPile internal constructor(
  * A pile outside the Supply ([GameRule.PileOutsideSupply]: Joust's Rewards; and
  * Ferryman's pile). Only a card that says to gain from it can, and it never counts as an empty
  * Supply pile. Everyone can see what's in it.
+ *
+ * [types] are the printed types of the one card it was made of, or null for a pile of several
+ * different cards (Rewards). They're kept because a used-up pile has no cards left to ask.
  */
-class NonSupplyPile internal constructor(name: String) : Zone(name, null) {
+class NonSupplyPile internal constructor(name: String, val types: Set<CardType>? = null) : Zone(name, null) {
 	/** "the Spoils pile", as the cards say it ("return this to the Spoils pile"). */
 	override fun describe(whose: String) = "the $name pile"
 }

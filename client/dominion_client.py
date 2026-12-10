@@ -46,6 +46,19 @@ TYPE_COLORS = [
 ]
 ACTION_COLOR = (160, 160, 160)
 
+# Treasures that Enter doesn't play when you're playing Treasures, because playing them uses them up
+# (Spoils goes back to its pile), so whether to is a real choice. Name one to play it. The Kotlin
+# console (ConsoleDecider's KEPT_BY_ENTER) has the same list.
+KEPT_BY_ENTER = {"Spoils"}
+
+def color_of_types(types: list[str]) -> tuple[int, int, int]:
+	"""The name color for something with these types: the first of TYPE_COLORS it has, else the Action gray."""
+	for card_type, rgb in TYPE_COLORS:
+		if card_type in types:
+			return rgb
+	return ACTION_COLOR
+
+
 # An amount as the server writes it: "$3", "$4P", "$" alone. The groups are the digits and the Potions.
 MONEY = re.compile(r"\$(\d*)(P*)")
 COLOR_CODE = re.compile(r"\x1b\[[0-9;]*m")  # what colors text in a terminal, which takes up no room on the screen
@@ -116,10 +129,21 @@ def count_hint(ask: dict) -> str:
 	return f"{count} Or Enter for none." if ask["optional"] else count
 
 
+def treasure_hint(ask: dict) -> str:
+	"""What Enter does when playing Treasures, given the Treasures on offer."""
+	names = sorted({option["name"] for option in ask["options"]})
+	kept = [name for name in names if name in KEPT_BY_ENTER]
+	if not kept:
+		return "(Enter = all, pick some, or 'done' to stop)"
+	if len(kept) == len(names):
+		return f"(pick {' and '.join(kept)} to play it, or Enter to keep it)"
+	return f"(Enter = all but {' and '.join(kept)}, pick some, or 'done' to stop)"
+
+
 def range_hint(ask: dict, play_all_by_default: bool) -> str:
 	low, high, optional = ask["min"], ask["max"], ask["optional"]
 	if play_all_by_default:
-		return "(Enter = all, pick some, or 'done' to stop)"
+		return treasure_hint(ask)
 	if low == 0 and high == 1:
 		return "(pick one, or Enter for none)"
 	if low == 0 and high >= len(ask["options"]):
@@ -151,7 +175,7 @@ def parse_cards(text: str, groups: list[list[dict]], ask: dict, play_all_by_defa
 	words = tokens(text)
 	if not words:
 		if play_all_by_default:
-			return ask["options"]
+			return [option for option in ask["options"] if option["name"] not in KEPT_BY_ENTER]  # may be none: that stops
 		if ask["min"] == 0 or ask["optional"]:
 			return []
 		raise BadInput(count_hint(ask))
@@ -336,11 +360,7 @@ class CardBook:
 		return min(orders, default=len(TYPE_ORDER)), -coins, -potions, name
 
 	def color(self, name: str) -> tuple[int, int, int]:
-		types = self.types(name)
-		for card_type, rgb in TYPE_COLORS:
-			if card_type in types:
-				return rgb
-		return ACTION_COLOR
+		return color_of_types(self.types(name))
 
 
 class Screen:
@@ -377,6 +397,13 @@ class Screen:
 		if not self.colors:
 			return text
 		red, green, blue = self.book.color(name)
+		return f"\x1b[38;2;{red};{green};{blue}m{text}\x1b[0m"
+
+	def paint_types(self, types: list[str] | None, text: str) -> str:
+		"""text in the color of something with these types (a pile, even a used-up one), if colors are on and there are types."""
+		if not self.colors or types is None:
+			return text
+		red, green, blue = color_of_types(types)
 		return f"\x1b[38;2;{red};{green};{blue}m{text}\x1b[0m"
 
 	def grouped(self, names: list[str]) -> str:
@@ -861,7 +888,8 @@ class Client:
 			shown = ([f"{top['name']} on top"] if top is not None and top["name"] != name else []) + pile["notes"]
 			notes = f"  ({', '.join(shown)})" if shown else ""
 			if top is None:
-				self.line(f"  {name.ljust(NAME_WIDTH)} (empty){notes}")
+				# An empty pile has no top card to ask, so it's colored by the types the server sends for it.
+				self.line(f"  {self.screen.paint_types(pile.get('types'), name.ljust(NAME_WIDTH))} (empty){notes}")
 			else:
 				self.line(f"  {self.screen.paint(top['name'], name.ljust(NAME_WIDTH))} {pile['cost']}  {pile['size']} left{notes}")
 		for text in view["shared"]:  # shared mats (Trade Route)
@@ -869,10 +897,10 @@ class Client:
 		# A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.
 		for pile in view["otherPiles"]:
 			cards = pile.get("cards") or []
-			name = pile["name"].ljust(NAME_WIDTH)
+			# A pile of one card is that card's color, even used up; a pile of several has no types to color by.
+			name = self.screen.paint_types(pile.get("types"), pile["name"].ljust(NAME_WIDTH))
 			if len(set(cards)) == 1:
 				contents = f"{pile['cost']}  {pile['size']} left"
-				name = self.screen.paint(cards[0], name)  # a pile of one card is that card's color
 			else:
 				contents = self.screen.grouped(cards) or "(empty)"
 			self.line(f"  {name} {contents}  ({', '.join(pile['notes'])})")
@@ -884,7 +912,7 @@ class Client:
 	def show_cards(self) -> None:
 		self.line()
 		for card in self.book.cards:
-			self.line(f"  {card['name']} {about_card(card)}")
+			self.line(f"  {self.screen.paint(card['name'])} {about_card(card)}")
 
 	def show_card_list(self, labels: list[str], names: list[str]) -> None:
 		"""
@@ -906,7 +934,7 @@ class Client:
 		self.line("Answer with option numbers or card names: any unambiguous start works (\"sil\" for Silver).")
 		self.line("Separate several with spaces or commas. Repeat one to take more copies: \"copper copper\" or \"1 1\".")
 		self.line("  all      choose every option")
-		self.line("  Enter    choose nothing (when playing Treasures: play them all); at (y/N) or (Y/n), the capital one")
+		self.line("  Enter    choose nothing (when playing Treasures: play them all, but not Spoils); at (y/N) or (Y/n), the capital one")
 		self.line("  done     when playing Treasures: stop, keeping the rest in hand")
 		self.line("  cards    what each card in this game does")
 		self.line("  details  turn on or off saying what each card does whenever you're asked to pick cards")

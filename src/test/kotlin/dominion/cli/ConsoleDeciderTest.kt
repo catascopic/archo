@@ -36,6 +36,8 @@ import dominion.game.YesNoChoice
 import dominion.game.chosen
 import dominion.game.put
 import dominion.game.scriptedGame
+import dominion.cards.BanditCamp
+import dominion.cards.Spoils
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -151,6 +153,23 @@ class ConsoleDeciderTest {
 	}
 
 	@Test
+	fun `Enter leaves Spoils in hand, but naming it plays it`() {
+		game.put(alice.hand, Copper, Silver, Spoils)
+		val enter = choose(console(""), handChoice(purpose = Purpose.PLAY))
+		assertEquals(listOf("Copper", "Silver"), enter.map { it.def.name })
+		assertContains(output, "(Enter = all but Spoils, pick some, or 'done' to stop)")
+		assertEquals(listOf("Spoils"), choose(console("spoils"), handChoice(purpose = Purpose.PLAY)).map { it.def.name })
+		assertEquals(3, choose(console("all"), handChoice(purpose = Purpose.PLAY)).size) // asking for all is explicit
+	}
+
+	@Test
+	fun `with only Spoils left, Enter plays nothing`() {
+		game.put(alice.hand, Spoils)
+		assertEquals(0, choose(console(""), handChoice(purpose = Purpose.PLAY)).size)
+		assertContains(output, "(pick Spoils to play it, or Enter to keep it)")
+	}
+
+	@Test
 	fun `an optional choice can be declined even though it has a minimum, and is always asked`() {
 		game.put(alice.hand, Copper, Estate)
 		val optionalTwo = CardChoice("Discard 2", Purpose.DISCARD, alice.hand.toList(), 2, 2, optional = true)
@@ -205,6 +224,46 @@ class ConsoleDeciderTest {
 		runBlocking { console("cards", "1").chooseOption(game, game.players[0], OptionChoice("Reveal Moat?", listOf(Option("Yes", true)))) }
 		assertContains(output, "Smithy (")
 		for (reward in REWARDS) assertContains(output, "${reward.name} (")
+	}
+
+	@Test
+	fun `with colors on, the cards command colors each name`() {
+		val console = ConsoleDecider(
+			readLine = ArrayDeque(listOf("cards", "1")).let { lines -> { lines.removeFirstOrNull() } },
+			write = { output.append(it) },
+			colors = NameColors.ON,
+		)
+		runBlocking { console.chooseOption(game, game.players[0], OptionChoice("Reveal Moat?", listOf(Option("Yes", true)))) }
+		assertContains(output, "  ${NameKind.ACTION.escape}Smithy\u001B[0m (")
+		assertContains(output, "  ${NameKind.TREASURE.escape}Copper\u001B[0m (")
+	}
+
+	@Test
+	fun `with colors on, a used-up pile outside the Supply keeps its color`() {
+		val game = scriptedGame(kingdom = listOf(BanditCamp))
+		val console = ConsoleDecider(
+			readLine = ArrayDeque(listOf("supply", "1")).let { lines -> { lines.removeFirstOrNull() } },
+			write = { output.append(it) },
+			colors = NameColors.ON,
+		)
+		val spoils = game.pile(Spoils.Pile)!!
+		while (!spoils.isEmpty()) game.trash(spoils.top!!)
+		runBlocking { console.chooseOption(game, game.players[0], OptionChoice("Reveal Moat?", listOf(Option("Yes", true)))) }
+		assertContains(output, "${NameKind.TREASURE.escape}${"Spoils".padEnd(NAME_WIDTH)}\u001B[0m")
+	}
+
+	@Test
+	fun `with colors on, an empty Supply pile keeps its color`() {
+		val game = scriptedGame(kingdom = listOf(Smithy), extraPiles = mapOf())
+		val console = ConsoleDecider(
+			readLine = ArrayDeque(listOf("supply", "1")).let { lines -> { lines.removeFirstOrNull() } },
+			write = { output.append(it) },
+			colors = NameColors.ON,
+		)
+		val smithies = game.supply.pileNamed(Smithy.name)!!
+		while (!smithies.isEmpty()) game.trash(smithies.top!!)
+		runBlocking { console.chooseOption(game, game.players[0], OptionChoice("Reveal Moat?", listOf(Option("Yes", true)))) }
+		assertContains(output, "${NameKind.ACTION.escape}${"Smithy".padEnd(NAME_WIDTH)}\u001B[0m (empty)")
 	}
 
 	@Test
