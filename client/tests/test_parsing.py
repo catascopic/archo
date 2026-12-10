@@ -1,0 +1,110 @@
+"""What's typed, read as answers."""
+
+import unittest
+
+from dominion_client.parsing import BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, pick_index, range_hint
+
+from .fixtures import card, cards_ask, grouped_by_name
+
+
+class ReadingWhatsTyped(unittest.TestCase):
+	def test_an_option_is_picked_by_number_name_or_the_start_of_one(self):
+		names = ["Silver", "Smithy", "Throne Room"]
+		self.assertEqual(1, pick_index("2", names))
+		self.assertEqual(0, pick_index("SILVER", names))
+		self.assertEqual(1, pick_index("sm", names))
+		self.assertEqual(2, pick_index("throneroom", names))
+		with self.assertRaisesRegex(BadInput, "could be Silver or Smithy"):
+			pick_index("s", names)
+		with self.assertRaisesRegex(BadInput, "from 1 to 3"):
+			pick_index("4", names)
+		with self.assertRaisesRegex(BadInput, "Nothing here matches"):
+			pick_index("gold", names)
+
+	def test_a_name_two_options_share_needs_the_number(self):
+		names = ["Estate", "Estates", "Estate"]
+		self.assertEqual(1, pick_index("estates", names))
+		with self.assertRaisesRegex(BadInput, r"could be Estate \(your discard pile\) or Estate \(your hand\)"):
+			pick_index("estate", names, ["Estate (your discard pile)", "Estates (your hand)", "Estate (your hand)"])
+
+	def test_each_word_takes_one_more_copy(self):
+		options = [card(1, "Copper"), card(2, "Copper"), card(3, "Estate")]
+		groups = grouped_by_name(options)
+		ask = cards_ask(options)
+		self.assertEqual([1, 2], [o.id for o in parse_cards("copper copper", groups, ask, False)])
+		self.assertEqual([3, 1], [o.id for o in parse_cards("e,1", groups, ask, False)])
+		with self.assertRaisesRegex(BadInput, "There is only 1 Estate"):
+			parse_cards("estate estate", groups, ask, False)
+		with self.assertRaisesRegex(BadInput, "Choose between 0 and 2"):
+			parse_cards("1 1 2", groups, ask, False)
+		with self.assertRaisesRegex(BadInput, "can't choose them all"):
+			parse_cards("all", groups, ask, False)
+
+	def test_enter_is_none_or_all(self):
+		options = [card(1, "Copper"), card(2, "Silver")]
+		groups = grouped_by_name(options)
+		self.assertEqual([], parse_cards("", groups, cards_ask(options), False))
+		with self.assertRaisesRegex(BadInput, "Choose exactly 1"):
+			parse_cards("", groups, cards_ask(options, low=1, high=1), False)
+		self.assertEqual([], parse_cards("", groups, cards_ask(options, low=1, high=1, optional=True), False))
+		# Playing Treasures: Enter plays them all, and "done" stops.
+		play = cards_ask(options, low=0, high=2, purpose="PLAY")
+		self.assertEqual([1, 2], [o.id for o in parse_cards("", groups, play, True)])
+		self.assertEqual([], parse_cards("done", groups, play, True))
+
+	def test_enter_leaves_spoils_in_hand_but_naming_it_plays_it(self):
+		options = [card(1, "Copper"), card(2, "Spoils")]
+		groups = grouped_by_name(options)
+		play = cards_ask(options, low=0, high=2, purpose="PLAY")
+		self.assertEqual([1], [o.id for o in parse_cards("", groups, play, True)])
+		self.assertEqual([2], [o.id for o in parse_cards("spoils", groups, play, True)])
+		self.assertEqual([1, 2], [o.id for o in parse_cards("all", groups, play, True)])
+		self.assertEqual("(Enter = all but Spoils, pick some, or 'done' to stop)", range_hint(play, True))
+		# With only Spoils left, Enter plays nothing.
+		only = cards_ask([card(2, "Spoils")], low=0, high=1, purpose="PLAY")
+		self.assertEqual([], parse_cards("", grouped_by_name(only.options), only, True))
+		self.assertEqual("(pick Spoils to play it, or Enter to keep it)", range_hint(only, True))
+
+	def test_no_real_choice_is_answered_without_asking(self):
+		options = [card(1, "Copper"), card(2, "Copper")]
+		groups = grouped_by_name(options)
+		self.assertEqual([1], [o.id for o in forced_answer(cards_ask(options, 1, 1), groups)])
+		self.assertEqual([1, 2], [o.id for o in forced_answer(cards_ask(options, 2, 2), groups)])
+		self.assertIsNone(forced_answer(cards_ask(options, 1, 1, optional=True), groups), "declining is a choice")
+		self.assertIsNone(forced_answer(cards_ask(options + [card(3, "Estate")], 1, 1), grouped_by_name(options + [card(3, "Estate")])))
+
+	def test_the_range_hint(self):
+		options = [card(1, "Copper"), card(2, "Silver"), card(3, "Estate")]
+		self.assertEqual("(pick one, or Enter for none)", range_hint(cards_ask(options, 0, 1), False))
+		self.assertEqual("(pick up to 2, or Enter for none)", range_hint(cards_ask(options, 0, 2), False))
+		self.assertEqual("(pick 2)", range_hint(cards_ask(options, 2, 2), False))
+		self.assertEqual("(pick 1, or Enter for none)", range_hint(cards_ask(options, 1, 1, optional=True), False))
+
+	def test_amounts_are_typed_as_written(self):
+		labels = ["$0", "$1", "$2", "$0P", "$1P"]
+		self.assertEqual(0, parse_amount("", labels))
+		self.assertEqual(2, parse_amount("2", labels))
+		self.assertEqual(2, parse_amount("$2", labels))
+		self.assertEqual(3, parse_amount("p", labels))
+		self.assertEqual(4, parse_amount("1P", labels))
+		with self.assertRaisesRegex(BadInput, r"from \$0 to \$1P"):
+			parse_amount("5", labels)
+
+	def test_options_and_orders_by_number(self):
+		self.assertEqual([2, 0], parse_options("3 1", ["a", "b", "c"], 2))
+		with self.assertRaisesRegex(BadInput, "exactly 2"):
+			parse_options("1", ["a", "b", "c"], 2)
+		with self.assertRaisesRegex(BadInput, "must be different"):
+			parse_options("1 1", ["a", "b", "c"], 2)
+		self.assertEqual([1, 0, 2], parse_order("2", 3), "the rest keep their order, below")
+		self.assertEqual([0, 1, 2], parse_order("", 3))
+		with self.assertRaisesRegex(BadInput, "only go in one place"):
+			parse_order("1 1", 3)
+
+	def test_naming_a_card(self):
+		known = ["Silver", "Smithy", "Copper", "Estate"]
+		self.assertEqual("Smithy", parse_name("smithy", ["Silver"], known))
+		self.assertEqual("Silver", parse_name("s", ["Silver"], known), "the only suggestion that fits")
+		with self.assertRaisesRegex(BadInput, "could be Silver or Smithy"):
+			parse_name("s", [], known)
+		self.assertEqual("Platinum", parse_name("Platinum", [], known), "a card this client doesn't know goes to the server as typed")

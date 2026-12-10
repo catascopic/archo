@@ -1,0 +1,536 @@
+"""One player's side of a game: what the server sends, shown, and its questions answered by the person at the keyboard."""
+
+from collections.abc import Callable, Sequence
+
+from .messages import (
+	AmountAsk, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
+)
+from .parsing import (
+	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_yes_no, pick_index, range_hint,
+	to_int, tokens,
+)
+from .screen import NAME_WIDTH, CardBook, Screen, about_card, collapse_repeats, cost_text, join_bonuses
+
+
+class Quit(Exception):
+	"""The player typed quit, or their input ended."""
+
+
+def names_of(cards: Sequence[SeenCard] | None) -> list[str]:
+	return [card.name for card in cards or ()]
+
+
+class Client:
+	"""
+	One player's side of a game: shows what the server sends, and has the person at the keyboard
+	answer its questions. read_line gives the next line typed, or None once input has ended.
+	"""
+
+	def __init__(self, screen: Screen, read_line: Callable[[], str | None]):
+		self.screen = screen
+		self.read_line = read_line
+		self.token: str | None = None
+		self.seated = False  # on this connection
+		self.welcomed = False
+		self.over = False
+		self.events_shown = 0  # of the game's events, so a replay after a dropped connection doesn't show them again
+		self.events_received = 0  # since the last welcome
+		self.question: dict | None = None
+		self.players: list[str] = []
+		self.waiting_for: int | None = None  # the seat last said to be keeping the game waiting, until something moves on
+		self.details = False  # whether a question that lists cards says what each one does (the 'details' command)
+
+	def line(self, text: str = "") -> None:
+		self.screen.line(text)
+
+	@property
+	def book(self) -> CardBook:
+		return self.screen.book
+
+	def play(self, connection, hello: dict) -> None:
+		"""Says hello on connection, then shows what comes and answers questions until the game is over."""
+		self.seated = False
+		connection.send(hello)
+		while not self.over:
+			reply = self.handle(connection.receive())
+			if reply is not None:
+				connection.send(reply)
+
+	def handle(self, message: dict) -> dict | None:
+		"""Shows message, and gives the reply to send, if it needs one. Kinds this client doesn't know are skipped."""
+		kind = message.get("type")
+		if kind == "seated":
+			self.seated = True
+			if self.token is None:
+				self.line(f"You're in as {message["name"]}. If you leave or lose the connection, come back with --token {message["token"]}")
+			self.token = message["token"]
+		elif kind == "lobby":
+			waiting = message["waitingFor"]
+			here = f"Here: {", ".join(message["players"])}."
+			self.line(f"{here} Waiting for {waiting} more {"player" if waiting == 1 else "players"}." if waiting else f"{here} Everyone's here.")
+		elif kind == "error":
+			self.line(f"The server says: {message["reason"]}")
+		elif kind == "welcome":
+			self.welcome(message)
+		elif kind == "events":
+			self.show_events(message["events"])
+		elif kind == "waiting":
+			# Said once while the same player keeps deciding, and again on a new turn or after your own question.
+			seat = message["player"]
+			if seat != self.waiting_for:
+				self.waiting_for = seat
+				name = self.players[seat] if seat < len(self.players) else f"seat {seat}"
+				self.line(f"Waiting for {name}...")
+		elif kind == "question":
+			self.question = message
+			self.waiting_for = None
+			# The cards' types as they are now, for this question and what's shown until the next one.
+			self.book.types_now = PlayerView.from_json(message["view"]).types_now
+			return self.answer(message)
+		elif kind == "rejected":
+			self.line(f"The server says: {message["reason"]}")
+			if self.question is not None and message["question"] == self.question["id"]:
+				return self.answer(self.question)
+		elif kind == "gameOver":
+			self.line()
+			for text in message["lines"]:
+				self.line(text)
+			self.over = True
+		return None
+
+	def welcome(self, message: dict) -> None:
+		self.screen.book = CardBook(message["cards"], message.get("piles", []), message.get("events", []))
+		self.players = message["players"]
+		self.events_received = 0  # the events come again from the start
+		if not self.welcomed:
+			self.welcomed = True
+			you = message["you"]
+			players = [f"{name} (you)" if seat == you else name for seat, name in enumerate(self.players)]
+			self.line(f"Players, in turn order: {", ".join(players)}")
+			self.show_setup(message)
+			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, trash, quit.")
+
+	def show_setup(self, welcome: dict) -> None:
+		"""The kingdom, with costs, then the extra piles ("Bane: Pawn") and whether it's with Colonies or Shelters, as the console game starts."""
+		kingdom = welcome.get("kingdom", [])
+		if kingdom:
+			self.line("Kingdom: " + ", ".join(f"{self.screen.paint(name)} {self.book.by_name.get(name, {}).get("cost", "")}" for name in kingdom))
+		events = welcome.get("events", [])
+		if events:
+			self.line("Events: " + ", ".join(f"{event["name"]} {event["cost"]}" for event in events))
+		for pile, card in welcome.get("extraPiles", {}).items():
+			self.line(f"{pile}: {self.screen.paint(card)}")
+		if welcome.get("colonies"):
+			self.line("With Platinum and Colony.")
+		if welcome.get("shelters"):
+			self.line("With Shelters.")
+
+	def show_events(self, events: list[dict]) -> None:
+		lines = []
+		for seen in events:
+			index = self.events_received
+			self.events_received += 1
+			if index < self.events_shown:
+				continue  # shown before the connection dropped
+			self.events_shown = index + 1
+			if seen["event"].get("type") == "turnStarted":
+				self.waiting_for = None
+			if seen.get("text") is not None:
+				lines.append(seen["text"])
+		for text in collapse_repeats(join_bonuses(lines)):
+			self.line(text)
+
+	# ---- Asking ----
+
+	@staticmethod
+	def reply(question: dict, kind: str, **fields) -> dict:
+		"""The reply to question: a message of this kind, with these fields."""
+		return {"type": kind, "question": question["id"], **fields}
+
+	def show_options(self, options: Sequence[str]) -> None:
+		for i, option in enumerate(options):
+			self.line(f"  {i + 1}) {option}")
+
+	def ask(self, question: dict, render: Callable[[], None], parse: Callable[[str], dict]) -> dict:
+		"""
+		Shows the question with render, then reads lines until parse accepts one and gives the reply.
+		Commands like help can be typed at any question; after one, the question is shown again.
+		'coffers' is answered instead of the question, which the server then asks again.
+		"""
+		view = PlayerView.from_json(question["view"])
+		render()
+		while True:
+			self.screen.write("> ")
+			text = self.read_line()
+			if text is None:
+				raise Quit()
+			text = text.strip()
+			command = text.lower()
+			if command in ("quit", "exit"):
+				raise Quit()
+			elif command in ("help", "?"):
+				self.show_help()
+			elif command == "cards":
+				self.show_cards()
+			elif command == "details":
+				self.details = not self.details
+				self.line("Details on: questions that list cards say what each one does. 'details' again turns them off." if self.details else "Details off.")
+			elif command == "supply":
+				self.show_supply(view)
+			elif command == "status":
+				self.show_full_status(view, question["player"])
+			elif command == "trash":
+				self.show_trash(view)
+			else:
+				try:
+					words = tokens(command)
+					if words and words[0] == "coffers":
+						return self.reply(question, "spendCoffers", count=self.coffers_to_spend(question, view, words[1:]))
+					return parse(text)
+				except BadInput as e:
+					self.line(str(e))
+					continue
+			render()
+
+	def answer(self, question: dict) -> dict:
+		ask = ask_from_json(question["ask"])
+		match ask:
+			case CardsAsk():
+				return self.choose_cards(question, ask)
+			case OptionAsk():
+				return self.choose_option(question, ask)
+			case OptionsAsk():
+				return self.choose_options(question, ask)
+			case YesNoAsk():
+				# Enter answers where a slip costs little: no to trashing, yes to playing.
+				default = {"TRASH": False, "PLAY": True}.get(ask.purpose)
+				return self.ask_yes_no(question, default, lambda yes: self.reply(question, "yesNo", yes=yes))
+			case AmountAsk():
+				return self.choose_amount(question, ask)
+			case NameAsk():
+				return self.name_card(question, ask)
+			case OrderAsk():
+				return self.order_cards(question, ask)
+			case BuyAsk():
+				return self.choose_buy(question, ask)
+			case _:
+				self.line(f"This client can't answer a question of the kind \"{question["ask"].get("type")}\": it may be older than the server.")
+				raise Quit()
+
+	def choose_cards(self, question: dict, ask: CardsAsk) -> dict:
+		options, view, seat = ask.options, PlayerView.from_json(question["view"]), question["player"]
+		from_supply = all(option.zone.kind == "SUPPLY" for option in options)
+		# Cards from more than one zone (Hermit's "from your discard pile or hand") are told apart
+		# by zone too, so you can say which copy you mean.
+		zones = list(dict.fromkeys(option.zone for option in options))
+		by_zone = not from_supply and len(zones) > 1
+		# One numbered line per different card. Supply piles stay in Supply order; other cards are
+		# sorted, zone by zone in the order the options came in.
+		groups: dict[tuple, list[OfferedCard]] = {}
+		for option in options:
+			groups.setdefault((option.name, option.zone if by_zone else None), []).append(option)
+		grouped = list(groups.values())
+		if not from_supply:
+			grouped.sort(key=lambda copies: (zones.index(copies[0].zone), self.book.sort_key(copies[0].name)))
+		notes = [self.zone_note(view, seat, copies[0]) if by_zone else "" for copies in grouped]
+		labels = [copies[0].name + note for copies, note in zip(grouped, notes)]
+
+		def reply(chosen: list[OfferedCard]) -> dict:
+			return self.reply(question, "cards", cards=[option.id for option in chosen])
+
+		forced = forced_answer(ask, grouped)
+		if forced is not None:
+			self.line(f"{question["prompt"]}: {", ".join(option.name for option in forced)}")
+			return reply(forced)
+		play_all = ask.purpose == "PLAY" and ask.min == 0 and all(self.book.is_type(o.name, "Treasure") for o in options)
+
+		def render() -> None:
+			self.line()
+			self.show_status(view, seat)
+			self.line(f"{question["prompt"]} {range_hint(ask, play_all)}")
+			shown = [self.describe_option(view, copies, from_supply, note) for copies, note in zip(grouped, notes)]
+			self.show_card_list(shown, [copies[0].name for copies in grouped])
+
+		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels)))
+
+	def choose_buy(self, question: dict, ask: BuyAsk) -> dict:
+		"""The Buy phase with Events: one list, the Supply's cards and then the Events, chosen by number or name, or Enter to stop."""
+		view, seat = PlayerView.from_json(question["view"]), question["player"]
+		names = [card.name for card in ask.cards] + [event.name for event in ask.events]
+		labels = [self.describe_option(view, [card], True) for card in ask.cards] + [f"{self.screen.paint_event(event.name.ljust(NAME_WIDTH))} {event.cost}  (Event)" for event in ask.events]
+
+		def render() -> None:
+			self.line()
+			self.show_status(view, seat)
+			self.line(f"{question["prompt"]} (pick a card or an Event, or Enter for none)")
+			self.show_card_list(labels, names)
+
+		def parse(text: str) -> dict:
+			words = tokens(text)
+			if not words:
+				return self.reply(question, "buy")
+			if len(words) > 1:
+				raise BadInput("Buy one at a time: you'll be asked again while you have Buys.")
+			index = pick_index(words[0], names)
+			if index < len(ask.cards):
+				return self.reply(question, "buy", card=ask.cards[index].id)
+			return self.reply(question, "buy", event=ask.events[index - len(ask.cards)].name)
+
+		return self.ask(question, render, parse)
+
+	def zone_note(self, view: PlayerView, seat: int, option: OfferedCard) -> str:
+		"""Where an option is, when it could be in more than one zone: " (your hand)"."""
+		zone = option.zone
+		if zone.owner is None:
+			whose = "the"
+		elif zone.owner == seat:
+			whose = "your"
+		else:
+			whose = f"{view.players[zone.owner].name}'s"
+		return f" ({whose} {zone.name})"
+
+	def describe_option(self, view: PlayerView, copies: list[OfferedCard], from_supply: bool, note: str = "") -> str:
+		name = copies[0].name
+		if not from_supply:
+			return self.screen.paint(name) + note + ("" if len(copies) == 1 else f" x{len(copies)}")
+		pile = next((p for p in view.supply if p.top and p.top.id == copies[0].id), None)
+		left = pile.size if pile else 0
+		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {copies[0].cost}  ({left} left)"
+
+	def choose_option(self, question: dict, ask: OptionAsk) -> dict:
+		options = ask.options
+
+		def reply(index: int) -> dict:
+			return self.reply(question, "option", index=index)
+
+		# A plain yes or no that isn't about doing something to a card (Chancellor's): no default.
+		if options == ("Yes", "No"):
+			return self.ask_yes_no(question, None, lambda yes: reply(0 if yes else 1))
+
+		def render() -> None:
+			self.line()
+			self.line(question["prompt"])
+			self.show_options(options)
+
+		return self.ask(question, render, lambda text: reply(pick_index(text, options)))
+
+	def ask_yes_no(self, question: dict, default: bool | None, reply: Callable[[bool], dict]) -> dict:
+		"""Asks for y or n. With a default, Enter answers it, and the prompt shows it as the capital letter."""
+		hint = {True: "Y/n", False: "y/N", None: "y/n"}[default]
+
+		def render() -> None:
+			self.line()
+			self.line(f"{question["prompt"]} ({hint})")
+
+		return self.ask(question, render, lambda text: reply(parse_yes_no(text, default)))
+
+	def choose_options(self, question: dict, ask: OptionsAsk) -> dict:
+		options, count = ask.options, ask.count
+		example = " ".join(str(i) for i in range(1, count + 1))
+
+		def render() -> None:
+			self.line()
+			self.line(f"{question["prompt"]} (pick {count}, e.g. \"{example}\")")
+			self.show_options(options)
+
+		return self.ask(question, render, lambda text: self.reply(question, "options", indexes=parse_options(text, options, count)))
+
+	def choose_amount(self, question: dict, ask: AmountAsk) -> dict:
+		"""No numbered list: with amounts, "2" meaning the second option would be a trap."""
+		labels = ask.amounts
+
+		def render() -> None:
+			self.line()
+			self.line(f"{question["prompt"]} ({labels[0]} to {labels[-1]}; Enter: {labels[0]})")
+
+		return self.ask(question, render, lambda text: self.reply(question, "option", index=parse_amount(text, labels)))
+
+	def name_card(self, question: dict, ask: NameAsk) -> dict:
+		suggestions = ask.suggestions
+		known = list(dict.fromkeys([*suggestions, *(card["name"] for card in self.book.cards)]))  # without repeats, in order
+
+		def render() -> None:
+			self.line()
+			self.line(f"{question["prompt"]} (type any card's name; 'supply' shows the Supply)")
+
+		return self.ask(question, render, lambda text: self.reply(question, "name", name=parse_name(text, suggestions, known)))
+
+	def order_cards(self, question: dict, ask: OrderAsk) -> dict:
+		cards = ask.cards
+
+		def render() -> None:
+			self.line()
+			self.line(f"{question["prompt"]}: list the numbers from the top card down (Enter keeps this order)")
+			self.show_card_list([card.name for card in cards], [card.name for card in cards])
+
+		def parse(text: str) -> dict:
+			order = parse_order(text, len(cards))
+			return self.reply(question, "cards", cards=[cards[i].id for i in order])
+
+		return self.ask(question, render, parse)
+
+	def coffers_to_spend(self, question: dict, view: PlayerView, args: list[str]) -> int:
+		"""
+		How many Coffers 'coffers N' spends, checked here so a mistake is shown at once. 'coffers'
+		alone spends one: spending all of them was too easy to do by accident.
+		"""
+		spendable = question["coffers"]
+		if view.players[question["player"]].coffers == 0:
+			raise BadInput("You have no Coffers.")
+		if spendable == 0:
+			raise BadInput("You can only spend Coffers on your own turn.")
+		count = 1 if not args else to_int(args[0]) if len(args) == 1 else None
+		if count is None:
+			raise BadInput(f"Type 'coffers' and how many to spend, like 'coffers 2' (you can spend {spendable}).")
+		if count < 1:
+			raise BadInput("Spend at least 1.")
+		if count > spendable:
+			raise BadInput(f"You have only {spendable} Coffers.")
+		return count
+
+	# ---- What the commands show ----
+
+	def show_status(self, view: PlayerView, seat: int) -> None:
+		"""Your counters on your own turn, how close the game is to ending, then your hand."""
+		me = view.players[seat]
+		turn = view.turn
+		if turn is not None and turn.player == seat:
+			ignored = " (more +Actions ignored)" if turn.actions_ignored else ""
+			coffers = f" | Coffers {me.coffers}" if me.coffers > 0 else ""
+			counters = f"Actions {turn.actions}{ignored} | Buys {turn.buys} | {cost_text(turn.coins, turn.potions)}{coffers}"
+			self.line(f"{counters}    {self.end_of_game(view)}")
+			if me.in_play:
+				self.line(f"In play: {self.screen.grouped(names_of(me.in_play))}")
+		self.line(f"Hand: {self.screen.grouped(names_of(me.hand)) or "(empty)"}")
+		for zone in me.zones:
+			if zone.face_down and zone.cards:
+				label = "Set aside face down" if zone.zone.kind == "SET_ASIDE" else zone.zone.name
+				self.line(f"{label}: {self.screen.grouped(names_of(zone.cards))}")
+		# Everyone's, since they matter to everyone (Blockade: gaining a copy costs you a Curse).
+		for each in view.players:
+			face_up = [card for zone in each.zones if zone.zone.kind == "SET_ASIDE" and not zone.face_down for card in zone.cards or ()]
+			if face_up:
+				who = "You have" if each.seat == seat else f"{each.name} has"
+				self.line(f"{who} set aside: {self.screen.grouped(names_of(face_up))}")
+		self.show_momentary(view, seat)
+
+	def show_momentary(self, view: PlayerView, seat: int) -> None:
+		"""
+		Everyone's cards out for the moment, while someone decides what to do with them: 'Looking
+		at: Gold, Estate' (Catacombs), 'Revealed (Bob): Silver', or how many if you can't see them.
+		"""
+		for each in view.players:
+			for zone in each.zones:
+				if zone.zone.kind != "MOMENTARY":
+					continue
+				whose = "" if each.seat == seat else f" ({each.name})"
+				shown = self.screen.grouped(names_of(zone.cards)) if zone.cards is not None else f"{zone.count} card{"" if zone.count == 1 else "s"}"
+				name = zone.zone.name
+				# Not `capitalize()`, which would lowercase the rest ("set aside by Possession").
+				self.line(f"{name[:1].upper()}{name[1:]}{whose}: {shown}")
+
+	@staticmethod
+	def end_of_game(view: PlayerView) -> str:
+		"""'Provinces left: 5 | Colonies left: 7 | Empty piles: 1/3': the ways the game can end."""
+		end = view.game_end
+		colonies = f" | Colonies left: {end.colonies_left}" if end.colonies_left is not None else ""
+		return f"Provinces left: {end.provinces_left}{colonies} | Empty piles: {end.empty_piles}/{end.empty_piles_to_end}"
+
+	def show_full_status(self, view: PlayerView, seat: int) -> None:
+		me = view.players[seat]
+		grouped = self.screen.grouped
+		self.line()
+		if me.deck_size is not None:
+			top = f" ({me.discard_top.name} on top)" if me.discard_top else ""
+			self.line(f"Deck: {me.deck_size} cards | Discard pile: {me.discard_size} cards{top}")
+		self.line("Score: " + ", ".join(f"{"You" if p.seat == seat else p.name} {p.score}" for p in view.players))
+		self.line(f"Hand: {grouped(names_of(me.hand)) or "(empty)"}")
+		self.show_momentary(view, seat)
+		if me.cards is not None:
+			self.line(f"Your cards: {grouped(list(me.cards))}")
+		for each in view.players:
+			whose = "Your" if each.seat == seat else f"{each.name}'s"
+			for zone in each.zones:
+				if zone.zone.kind != "MAT":
+					continue
+				# Face down: only its owner sees what's there.
+				contents = grouped(names_of(zone.cards)) if zone.cards is not None else f"{zone.count} card(s)"
+				self.line(f"{whose} {zone.zone.name}: {contents}")
+			for text in each.tokens:
+				self.line(f"{whose} {text}")
+			if each.vp_tokens > 0:
+				self.line(f"{whose} VP tokens: {each.vp_tokens}")
+			if each.coffers > 0:
+				self.line(f"{whose} Coffers: {each.coffers}")
+		if view.in_effect:
+			self.line("In effect:")
+			for text in view.in_effect:
+				self.line(f"  {text}")
+
+	def show_supply(self, view: PlayerView) -> None:
+		self.line()
+		for pile in view.supply:
+			top = pile.top
+			# A pile of several different cards (Ruins) says which is on top.
+			shown = ([f"{top.name} on top"] if top is not None and top.name != pile.name else []) + list(pile.notes)
+			notes = f"  ({", ".join(shown)})" if shown else ""
+			if top is None:
+				# An empty pile has no top card to ask, so it's colored by the types the server sends for it.
+				self.line(f"  {self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))} (empty){notes}")
+			else:
+				self.line(f"  {self.screen.paint(top.name, pile.name.ljust(NAME_WIDTH))} {pile.cost}  {pile.size} left{notes}")
+		for text in view.shared:  # shared mats (Trade Route)
+			self.line(f"  {text}")
+		# A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.
+		for pile in view.other_piles:
+			cards = list(pile.cards or ())
+			# A pile of one card is that card's color, even used up; a pile of several has no types to color by.
+			name = self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))
+			if len(set(cards)) == 1:
+				contents = f"{pile.cost}  {pile.size} left"
+			else:
+				contents = self.screen.grouped(cards) or "(empty)"
+			self.line(f"  {name} {contents}  ({", ".join(pile.notes)})")
+		for event in self.book.events:
+			self.line(f"  {self.screen.paint_event(event["name"].ljust(NAME_WIDTH))} {event["cost"]}  (Event)")
+
+	def show_trash(self, view: PlayerView) -> None:
+		self.line()
+		self.line(f"Trash: {self.screen.grouped(names_of(view.trash)) or "(empty)"}")
+
+	def show_cards(self) -> None:
+		self.line()
+		for card in self.book.cards:
+			self.line(f"  {self.screen.paint(card["name"])} {about_card(card)}")
+		for event in self.book.events:
+			self.line(f"  {self.screen.paint_event(event["name"])} {about_card(event)}")
+
+	def show_card_list(self, labels: list[str], names: list[str]) -> None:
+		"""
+		A numbered list of cards: each label, for the card named at the same place in names. With
+		'details' on, what each card does follows on its line, all lined up in a column after the
+		longest label (in a Supply list, after the counts).
+		"""
+		width = len(str(len(labels)))
+		numbered = [f"  {(str(i + 1) + ")").rjust(width + 1)} {label}" for i, label in enumerate(labels)]
+		column = max((self.screen.shown_width(text) for text in numbered), default=0)
+		for text, name in zip(numbered, names):
+			card = self.book.by_name.get(name)
+			if self.details and card:
+				text += " " * (column - self.screen.shown_width(text) + 3) + about_card(card)
+			self.line(text)
+
+	def show_help(self) -> None:
+		self.line()
+		self.line("Answer with option numbers or card names: any unambiguous start works (\"sil\" for Silver).")
+		self.line("Separate several with spaces or commas. Repeat one to take more copies: \"copper copper\" or \"1 1\".")
+		self.line("  all      choose every option")
+		self.line("  Enter    choose nothing (when playing Treasures: play them all, but not Spoils); at (y/N) or (Y/n), the capital one")
+		self.line("  done     when playing Treasures: stop, keeping the rest in hand")
+		self.line("  cards    what each card in this game does")
+		self.line("  details  turn on or off saying what each card does whenever you're asked to pick cards")
+		self.line("  supply   how many of each card are left")
+		self.line("  status   your hand, deck, discard pile, cards and the score")
+		self.line("  trash    what's in the trash")
+		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
+		self.line("  quit     leave the game: it waits for you, and --token brings you back")

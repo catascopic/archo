@@ -1,0 +1,222 @@
+"""
+Reading what's typed. Each of these takes what was typed and gives the answer it means, or raises
+BadInput with what to type instead: the same rules and messages as the console game's
+(ConsoleDecider).
+"""
+
+import re
+from collections.abc import Sequence
+
+from .messages import CardsAsk, OfferedCard
+
+
+# Treasures that Enter doesn't play when you're playing Treasures, because playing them uses them up
+# (Spoils goes back to its pile), so whether to is a real choice. Name one to play it. The Kotlin
+# console (ConsoleDecider's KEPT_BY_ENTER) has the same list.
+KEPT_BY_ENTER = {"Spoils"}
+
+
+class BadInput(Exception):
+	"""What was typed doesn't answer the question: the message is shown and the question asked again."""
+
+
+def tokens(text: str) -> list[str]:
+	"""The words typed, split at spaces and commas."""
+	return [word for word in re.split(r"[,\s]+", text) if word]
+
+
+def to_int(word: str) -> int | None:
+	try:
+		return int(word)
+	except ValueError:
+		return None
+
+
+def pick_index(word: str, names: Sequence[str], labels: Sequence[str] | None = None) -> int:
+	"""
+	Which of names word means: a number from 1, the full name, or the start of exactly one name.
+	If it could be several, labels tell them apart in the reply ("Estate (your hand)").
+	"""
+	number = to_int(word)
+	if number is not None:
+		if 1 <= number <= len(names):
+			return number - 1
+		raise BadInput(f"Pick a number from 1 to {len(names)}.")
+	key = word.lower()
+	squashed = [name.lower().replace(" ", "") for name in names]  # so "throne" and "throneroom" both work
+	# A full name wins over the start of a longer one, unless two options have it (one per zone).
+	matches = [i for i, name in enumerate(squashed) if name == key]
+	if not matches:
+		matches = [i for i, name in enumerate(squashed) if name.startswith(key)]
+	if len(matches) == 1:
+		return matches[0]
+	if not matches:
+		raise BadInput(f"Nothing here matches \"{word}\". Type a number or a card name, or 'help'.")
+	raise BadInput(f"\"{word}\" could be {" or ".join((labels or names)[i] for i in matches)}.")
+
+
+def count_hint(ask: CardsAsk) -> str:
+	low, high = ask.min, ask.max
+	count = f"Choose exactly {low}." if low == high else f"Choose between {low} and {high}."
+	return f"{count} Or Enter for none." if ask.optional else count
+
+
+def treasure_hint(ask: CardsAsk) -> str:
+	"""What Enter does when playing Treasures, given the Treasures on offer."""
+	names = sorted({option.name for option in ask.options})
+	kept = [name for name in names if name in KEPT_BY_ENTER]
+	if not kept:
+		return "(Enter = all, pick some, or 'done' to stop)"
+	if len(kept) == len(names):
+		return f"(pick {" and ".join(kept)} to play it, or Enter to keep it)"
+	return f"(Enter = all but {" and ".join(kept)}, pick some, or 'done' to stop)"
+
+
+def range_hint(ask: CardsAsk, play_all_by_default: bool) -> str:
+	low, high, optional = ask.min, ask.max, ask.optional
+	if play_all_by_default:
+		return treasure_hint(ask)
+	if low == 0 and high == 1:
+		return "(pick one, or Enter for none)"
+	if low == 0 and high >= len(ask.options):
+		return "(pick any number, or Enter for none)"
+	if low == 0:
+		return f"(pick up to {high}, or Enter for none)"
+	if optional and low == high:
+		return f"(pick {low}, or Enter for none)"
+	if optional:
+		return f"(pick {low} to {high}, or Enter for none)"
+	if low == high:
+		return f"(pick {low})"
+	return f"(pick {low} to {high})"
+
+
+def forced_answer(ask: CardsAsk, groups: list[list[OfferedCard]]) -> list[OfferedCard] | None:
+	"""The answer when there's no real choice: every option is required, or they're all the same card."""
+	if ask.optional:
+		return None  # declining is a real choice
+	if ask.min == len(ask.options):
+		return list(ask.options)
+	if len(groups) == 1 and ask.min == ask.max:
+		return list(ask.options[: ask.min])
+	return None
+
+
+def parse_cards(
+	text: str, groups: list[list[OfferedCard]], ask: CardsAsk, play_all_by_default: bool, labels: list[str] | None = None,
+) -> list[OfferedCard]:
+	"""The options chosen: each word, a number or a name, takes one more copy of the card it names."""
+	words = tokens(text)
+	if not words:
+		if play_all_by_default:
+			return [option for option in ask.options if option.name not in KEPT_BY_ENTER]  # may be none: that stops
+		if ask.min == 0 or ask.optional:
+			return []
+		raise BadInput(count_hint(ask))
+	# Playing Treasures asks again after each answer, so Enter can't mean "stop": it means "all".
+	if play_all_by_default and len(words) == 1 and words[0].lower() == "done":
+		return []
+	if len(words) == 1 and words[0].lower() == "all":
+		if len(ask.options) > ask.max:
+			raise BadInput(f"You can't choose them all. {count_hint(ask)}")
+		return list(ask.options)
+	names = [copies[0].name for copies in groups]
+	taken = [0] * len(groups)
+	chosen = []
+	for word in words:
+		index = pick_index(word, names, labels)
+		copies = groups[index]
+		if taken[index] == len(copies):
+			there = "is only 1" if len(copies) == 1 else f"are only {len(copies)}"
+			raise BadInput(f"There {there} {copies[0].name} to choose.")
+		chosen.append(copies[taken[index]])
+		taken[index] += 1
+	if not ask.min <= len(chosen) <= ask.max:
+		raise BadInput(count_hint(ask))
+	return chosen
+
+
+def parse_yes_no(text: str, default: bool | None) -> bool:
+	answer = text.lower()
+	if answer in ("y", "yes"):
+		return True
+	if answer in ("n", "no"):
+		return False
+	if answer == "" and default is not None:
+		return default
+	raise BadInput("Type y or n.")
+
+
+def amount_key(text: str) -> str:
+	"""An amount reduced to its digits and Potions, so "$2" and "2" match, and "p" matches "$0P"."""
+	key = "".join(c for c in text.upper() if c.isdigit() or c == "P")
+	return "0" + key if key.startswith("P") else key
+
+
+def parse_amount(text: str, labels: Sequence[str]) -> int:
+	"""Which amount was typed, as it's written ("2", "$2", "1P", "P"); Enter is the first, none."""
+	if text == "":
+		return 0
+	for index, label in enumerate(labels):
+		if amount_key(label) == amount_key(text):
+			return index
+	raise BadInput(f"Type an amount from {labels[0]} to {labels[-1]}.")
+
+
+def parse_numbers(text: str, count: int, example: str) -> list[int]:
+	"""The numbers typed, from 1 to count, as indexes from 0."""
+	picked = []
+	for word in tokens(text):
+		number = to_int(word)
+		if number is None:
+			raise BadInput(f"Use the numbers, e.g. \"{example}\".")
+		if not 1 <= number <= count:
+			raise BadInput(f"Pick numbers from 1 to {count}.")
+		picked.append(number - 1)
+	return picked
+
+
+def parse_options(text: str, labels: Sequence[str], count: int) -> list[int]:
+	"""Exactly count different options, by number."""
+	example = " ".join(str(i) for i in range(1, count + 1))
+	picked = parse_numbers(text, len(labels), example)
+	if len(set(picked)) != len(picked):
+		raise BadInput("The choices must be different.")
+	if len(picked) != count:
+		raise BadInput(f"Choose exactly {count}.")
+	return picked
+
+
+def parse_order(text: str, count: int) -> list[int]:
+	"""An order for count cards, top first: the numbers listed, then any left out, as they were."""
+	picked = parse_numbers(text, count, "2 1")
+	if len(set(picked)) != len(picked):
+		raise BadInput("Each card can only go in one place.")
+	return picked + [i for i in range(count) if i not in picked]
+
+
+def squash(name: str) -> str:
+	return "".join(c for c in name.lower() if c.isalpha())
+
+
+def parse_name(text: str, suggestions: Sequence[str], known: Sequence[str]) -> str:
+	"""
+	A card's name: the full name, or the start of one (case and spaces don't matter). A start that
+	fits several cards is taken if it fits only one suggested one. The server knows every card
+	there is and this client only the game's, so a name that fits none here is sent as typed.
+	"""
+	key = squash(text)
+	if not key:
+		raise BadInput("Type a card's name.")
+	for name in known:
+		if squash(name) == key:
+			return name
+	suggested = [name for name in suggestions if squash(name).startswith(key)]
+	if len(suggested) == 1:
+		return suggested[0]
+	matches = [name for name in known if squash(name).startswith(key)]
+	if len(matches) == 1:
+		return matches[0]
+	if matches:
+		raise BadInput(f"\"{text}\" could be {" or ".join(matches)}.")
+	return text

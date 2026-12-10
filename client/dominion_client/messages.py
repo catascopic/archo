@@ -1,0 +1,333 @@
+"""
+What the server sends. The messages are JSON, which Python reads as dictionaries. These are the
+shapes the client uses most, as frozen dataclasses: the same names and fields as the Kotlin
+project's Messages.kt. A field written in snake_case here (in_play) is the JSON's camelCase one
+(inPlay). Each is made from its JSON object by from_json, which reads the fields from their types:
+a field that may be None, or has a default, may be left out by the server, and any other is
+needed. Fields this client doesn't know are ignored, so that a newer server's extra fields don't
+break it. The rest of the messages are still read as dictionaries.
+"""
+
+import dataclasses
+import functools
+import typing
+from dataclasses import dataclass
+from types import UnionType
+from typing import ClassVar, Self
+
+# The protocol this client speaks, said in its hello: the server turns away any other.
+
+
+PROTOCOL_VERSION = 3
+
+
+class BadMessage(Exception):
+	"""The server sent something that isn't in the form this client knows: a field it should have is missing."""
+
+
+class FromJson:
+	"""What a message class made from JSON has: from_json, and its description for errors ("offered card")."""
+
+	DESCRIPTION: ClassVar[str]
+
+	@classmethod
+	def from_json(cls, data: dict) -> Self:
+		"""One of this class from its JSON object; a field it needs that isn't there is a BadMessage."""
+		values = {}
+		for field in dataclasses.fields(cls):  # type: ignore[arg-type]
+			key, field_type = camel_case(field.name), field_types(cls)[field.name]
+			if key in data:
+				values[field.name] = from_json_value(field_type, data[key])
+			elif field.default is dataclasses.MISSING and field.default_factory is dataclasses.MISSING:
+				if not may_be_none(field_type):
+					raise BadMessage(f"A {cls.DESCRIPTION} from the server has no {key!r} field (is this client older than the server?).")
+				values[field.name] = None
+		return cls(**values)
+
+
+@functools.cache
+def field_types(cls: type) -> dict[str, type]:
+	"""The types of a dataclass's fields, by name (looked up once per class)."""
+	return typing.get_type_hints(cls)
+
+
+def camel_case(name: str) -> str:
+	"""'in_play' as 'inPlay'."""
+	first, *rest = name.split("_")
+	return first + "".join(word.capitalize() for word in rest)
+
+
+def may_be_none(field_type) -> bool:
+	return type(None) in typing.get_args(field_type)
+
+
+def from_json_value(field_type, value):
+	"""value, from JSON, as field_type: a message class, a tuple (from a list), a dict (from an object), or as it is."""
+	if value is None:
+		return None
+	if isinstance(field_type, UnionType):  # X | None: the X
+		(field_type,) = [t for t in typing.get_args(field_type) if t is not type(None)]
+	if typing.get_origin(field_type) is tuple:  # tuple[X, ...]
+		(item_type, _) = typing.get_args(field_type)
+		return tuple(from_json_value(item_type, item) for item in value)
+	if typing.get_origin(field_type) is dict:  # dict[str, X]
+		(_, item_type) = typing.get_args(field_type)
+		return {key: from_json_value(item_type, item) for key, item in value.items()}
+	if isinstance(field_type, type) and issubclass(field_type, FromJson):
+		return field_type.from_json(value)
+	return value
+
+
+@dataclass(frozen=True)
+class SeenCard(FromJson):
+	"""A card the player can see: its id in this game, and its name."""
+
+	DESCRIPTION = "card"
+
+	id: int
+	name: str
+
+
+@dataclass(frozen=True)
+class ZoneRef(FromJson):
+	"""A zone: its kind ("HAND", "SUPPLY", ...), its name as the game has it, and whose it is (a seat), if anyone's."""
+
+	DESCRIPTION = "zone"
+
+	kind: str
+	name: str
+	owner: int | None = None
+
+
+@dataclass(frozen=True)
+class OfferedCard(FromJson):
+	"""A card offered in a choice: which, what it costs now, and where it is."""
+
+	DESCRIPTION = "offered card"
+
+	id: int
+	name: str
+	cost: str
+	zone: ZoneRef
+
+
+@dataclass(frozen=True)
+class PileInfo(FromJson):
+	"""
+	A pile: its top card and what that costs now, if there is one; how many are left; and what's on
+	it or what it is ("1 Embargo token", "Bane"). A pile outside the Supply also has its cards by
+	name, since it can hold several different ones. types are the pile's own, so that a used-up pile
+	can still be colored; None for a pile of several different cards outside the Supply.
+	"""
+
+	DESCRIPTION = "pile"
+
+	name: str
+	top: SeenCard | None
+	cost: str | None
+	size: int
+	notes: tuple[str, ...]
+	cards: tuple[str, ...] | None = None
+	types: tuple[str, ...] | None = None
+
+
+# The table as one player sees it, sent with every question.
+
+
+@dataclass(frozen=True)
+class TurnInfo(FromJson):
+	"""The turn being played: whose, its number, its phase, and its counters; and whether +Actions give nothing more (Snowy Village)."""
+
+	DESCRIPTION = "turn"
+
+	player: int
+	number: int
+	phase: str
+	actions: int
+	buys: int
+	coins: int
+	potions: int
+	actions_ignored: bool = False
+
+
+@dataclass(frozen=True)
+class ZoneInfo(FromJson):
+	"""A mat or cards set aside: its cards if the viewer may see them, how many there are, and whether it's face down."""
+
+	DESCRIPTION = "zone's contents"
+
+	zone: ZoneRef
+	count: int
+	cards: tuple[SeenCard, ...] | None = None
+	face_down: bool = False
+
+
+@dataclass(frozen=True)
+class PlayerInfo(FromJson):
+	"""
+	One player, as the viewer sees them. The hand is there only if the viewer may see it, and so are
+	the sizes only its owner knows (deck_size, discard_size) and cards, every card they have by name.
+	"""
+
+	DESCRIPTION = "player"
+
+	seat: int
+	name: str
+	hand_size: int
+	hand: tuple[SeenCard, ...] | None
+	deck_size: int | None
+	discard_size: int | None
+	cards: tuple[str, ...] | None
+	discard_top: SeenCard | None
+	in_play: tuple[SeenCard, ...]
+	zones: tuple[ZoneInfo, ...]
+	vp_tokens: int
+	coffers: int
+	score: int
+	tokens: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class GameEndInfo(FromJson):
+	"""How close the game is to ending: the ways it can end."""
+
+	DESCRIPTION = "game end"
+
+	provinces_left: int
+	colonies_left: int | None
+	empty_piles: int
+	empty_piles_to_end: int
+
+
+@dataclass(frozen=True)
+class PlayerView(FromJson):
+	"""
+	The table as one player sees it: the turn, every player, the piles, the trash, and what's in
+	effect. types_now has the cards whose types are different right now from the welcome's, by
+	name (Estates, on the turns of a player with Inheritance's Estate token out).
+	"""
+
+	DESCRIPTION = "view"
+
+	you: int
+	turn: TurnInfo | None
+	players: tuple[PlayerInfo, ...]
+	supply: tuple[PileInfo, ...]
+	other_piles: tuple[PileInfo, ...]
+	trash: tuple[SeenCard, ...]
+	shared: tuple[str, ...]
+	in_effect: tuple[str, ...]
+	game_end: GameEndInfo
+	types_now: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
+
+
+# What a question asks, one class for each way the server asks. A purpose or why is the engine's
+# name for what the choice is for ("TRASH", "BLOCK_GAIN"). subject is the card it's about, if any.
+
+
+@dataclass(frozen=True)
+class CardsAsk(FromJson):
+	"""Choose between min and max of the options, or none if optional. Reply with the options' ids."""
+
+	DESCRIPTION = "cards question"
+
+	purpose: str
+	options: tuple[OfferedCard, ...]
+	min: int
+	max: int
+	optional: bool
+	subject: SeenCard | None = None
+
+
+@dataclass(frozen=True)
+class OptionAsk(FromJson):
+	"""Choose one of the options, by its index."""
+
+	DESCRIPTION = "option question"
+
+	options: tuple[str, ...]
+	subject: SeenCard | None = None
+
+
+@dataclass(frozen=True)
+class OptionsAsk(FromJson):
+	"""Choose count different ones of the options, together, by their indexes."""
+
+	DESCRIPTION = "options question"
+
+	options: tuple[str, ...]
+	count: int
+	subject: SeenCard | None = None
+
+
+@dataclass(frozen=True)
+class YesNoAsk(FromJson):
+	"""Yes or no, where yes does the purpose to the card."""
+
+	DESCRIPTION = "yes/no question"
+
+	purpose: str
+	card: SeenCard
+
+
+@dataclass(frozen=True)
+class AmountAsk(FromJson):
+	"""How much: one of the amounts, as written ("$2"), the first always none. Reply with its index."""
+
+	DESCRIPTION = "amount question"
+
+	amounts: tuple[str, ...]
+	subject: SeenCard | None = None
+
+
+@dataclass(frozen=True)
+class NameAsk(FromJson):
+	"""Name a card, any card; the suggestions are those that could make a difference. about is the seat it affects."""
+
+	DESCRIPTION = "name question"
+
+	why: str
+	about: int
+	suggestions: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class OrderAsk(FromJson):
+	"""Put the cards in order, top first."""
+
+	DESCRIPTION = "order question"
+
+	cards: tuple[SeenCard, ...]
+
+
+@dataclass(frozen=True)
+class OfferedEvent(FromJson):
+	"""An Event offered to buy: its name and cost."""
+
+	DESCRIPTION = "offered Event"
+
+	name: str
+	cost: str
+
+
+@dataclass(frozen=True)
+class BuyAsk(FromJson):
+	"""The Buy phase in a game with Events: one of the cards or the Events, or nothing to stop buying."""
+
+	DESCRIPTION = "buy question"
+
+	cards: tuple[OfferedCard, ...]
+	events: tuple[OfferedEvent, ...]
+
+
+type Ask = CardsAsk | OptionAsk | OptionsAsk | YesNoAsk | AmountAsk | NameAsk | OrderAsk | BuyAsk
+ASK_KINDS: dict[str, type[FromJson]] = {
+	"cards": CardsAsk, "option": OptionAsk, "options": OptionsAsk, "yesNo": YesNoAsk, "amount": AmountAsk, "name": NameAsk, "order": OrderAsk,
+	"buy": BuyAsk,
+}
+
+
+def ask_from_json(data: dict) -> Ask | None:
+	"""The question's ask as the class for its kind, or None for a kind this client doesn't know (it may be older than the server)."""
+	kind = ASK_KINDS.get(data.get("type", ""))
+	return kind.from_json(data) if kind else None  # type: ignore[return-value]

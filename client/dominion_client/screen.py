@@ -1,0 +1,178 @@
+"""
+How things are shown: amounts of $ and Potions in the chosen symbols, card names in color, the
+cards' costs and types as the welcome and the latest view say (CardBook), and the log's lines
+tidied up.
+"""
+
+import re
+import sys
+from collections.abc import Callable, Sequence
+
+
+NAME_WIDTH = 18
+
+
+# The card types in the order they're printed on a card, which is how the server lists cards: by
+# the first type each has.
+TYPE_ORDER = [
+	"Action", "Treasure", "Duration", "Attack", "Reserve", "Knight", "Victory", "Curse", "Reaction", "Command", "Prize",
+	"Reward", "Ruins", "Shelter", "Looter",
+]
+
+# Name colors (--colors): the first of these types a card has decides its color; any other card is gray.
+TYPE_COLORS = [
+	("Treasure", (240, 200, 40)),
+	("Shelter", (225, 70, 60)),
+	("Victory", (70, 190, 90)),
+	("Curse", (170, 90, 200)),
+	("Ruins", (150, 100, 60)),
+	("Reaction", (80, 140, 240)),
+	("Reserve", (210, 180, 140)),
+	("Duration", (240, 140, 40)),
+]
+ACTION_COLOR = (160, 160, 160)
+
+
+def color_of_types(types: Sequence[str]) -> tuple[int, int, int]:
+	"""The name color for something with these types: the first of TYPE_COLORS it has, else the Action gray."""
+	for card_type, rgb in TYPE_COLORS:
+		if card_type in types:
+			return rgb
+	return ACTION_COLOR
+
+
+# An amount as the server writes it: "$3", "$4P", "$" alone. The groups are the digits and the Potions.
+MONEY = re.compile(r"\$(\d*)(P*)")
+COLOR_CODE = re.compile(r"\x1b\[[0-9;]*m")  # what colors text in a terminal, which takes up no room on the screen
+
+
+BONUS_LINE = re.compile(r"(  (?:You get|.+ gets) )\+.*")
+
+
+def join_bonuses(lines: list[str]) -> list[str]:
+	"""A player's bonuses in a row as one line: "  Bob gets +2 Actions, +1 Buy, +$2" (Festival)."""
+	result: list[str] = []
+	for text in lines:
+		match = BONUS_LINE.fullmatch(text)
+		last = BONUS_LINE.fullmatch(result[-1]) if result else None
+		if match and last and match[1] == last[1]:
+			result[-1] += ", " + text.removeprefix(match[1])
+		else:
+			result.append(text)
+	return result
+
+
+def collapse_repeats(lines: list[str]) -> list[str]:
+	"""Runs of the same line as one, with a count: "  You play Copper x3"."""
+	result = []
+	for i, text in enumerate(lines):
+		if i > 0 and lines[i - 1] == text:
+			continue
+		count = 1
+		while i + count < len(lines) and lines[i + count] == text:
+			count += 1
+		result.append(text if count == 1 else f"{text} x{count}")
+	return result
+
+
+def about_card(card: dict) -> str:
+	"""What 'cards' says of a card after its name, like "($4, Action): +3 Cards." for Smithy."""
+	return f"({card["cost"]}, {"-".join(card["types"])}): {card["summary"]}"
+
+
+def cost_value(cost: str | None) -> tuple[int, int]:
+	"""'$4P' as (4, 1)."""
+	match = MONEY.search(cost or "")
+	if not match:
+		return 0, 0
+	return int(match.group(1) or 0), len(match.group(2))
+
+
+def cost_text(coins: int, potions: int = 0) -> str:
+	return f"${coins}" + "P" * potions
+
+
+class CardBook:
+	"""
+	The game's cards, from the welcome: each one's printed cost, types and what it does. Also the kingdom's
+	piles that aren't cards (Knights), by name, for showing the kingdom, though they aren't listed with the cards,
+	and the game's Events, described as cards are. types_now is the latest view's: the cards whose
+	types are different for now.
+	"""
+
+	def __init__(self, cards: list[dict], piles: list[dict] | None = None, events: list[dict] | None = None):
+		self.cards = cards
+		self.events = events or []
+		self.by_name = {card["name"]: card for card in (piles or []) + cards + self.events}
+		self.types_now: dict[str, tuple[str, ...]] = {}
+
+	def types(self, name: str) -> Sequence[str]:
+		"""A card's types now: the welcome's, unless the latest view says they're different for now."""
+		return self.types_now.get(name) or self.by_name.get(name, {}).get("types", [])
+
+	def is_type(self, name: str, card_type: str) -> bool:
+		return card_type in self.types(name)
+
+	def sort_key(self, name: str):
+		"""The order cards are listed in: by type (Actions, then Treasures, ...), then most expensive first."""
+		orders = [TYPE_ORDER.index(t) for t in self.types(name) if t in TYPE_ORDER]
+		coins, potions = cost_value(self.by_name.get(name, {}).get("cost"))
+		return min(orders, default=len(TYPE_ORDER)), -coins, -potions, name
+
+	def color(self, name: str) -> tuple[int, int, int]:
+		return color_of_types(self.types(name))
+
+
+class Screen:
+	"""Where everything is printed: amounts of $ and Potions in the chosen symbols, card names in color if asked."""
+
+	def __init__(self, symbols: str = "plain", colors: bool = False, write: Callable[[str], None] | None = None):
+		self.symbols = symbols
+		self.colors = colors
+		self.write = write or self._print
+		self.book = CardBook([])
+
+	@staticmethod
+	def _print(text: str) -> None:
+		sys.stdout.write(text)
+		sys.stdout.flush()
+
+	def render(self, text: str) -> str:
+		"""text with its amounts in this screen's symbols: "+$3" or "+3🪙", "$4P" or "4🪙🧪"."""
+		if self.symbols != "emoji":
+			return text
+		return MONEY.sub(lambda m: m.group(1) + "🪙" + "🧪" * len(m.group(2)), text)
+
+	def line(self, text: str = "") -> None:
+		self.write(self.render(text) + "\n")
+
+	def shown_width(self, text: str) -> int:
+		"""How many columns text takes once printed: amounts in these symbols, no color codes, an emoji two wide."""
+		shown = COLOR_CODE.sub("", self.render(text))
+		return sum(2 if ord(char) > 0xFFFF else 1 for char in shown)
+
+	def paint(self, name: str, text: str | None = None) -> str:
+		"""text (the card's name, maybe padded) in the card's color, if colors are on."""
+		text = name if text is None else text
+		if not self.colors:
+			return text
+		red, green, blue = self.book.color(name)
+		return f"\x1b[38;2;{red};{green};{blue}m{text}\x1b[0m"
+
+	def paint_types(self, types: Sequence[str] | None, text: str) -> str:
+		"""text in the color of something with these types (a pile, even a used-up one), if colors are on and there are types."""
+		if not self.colors or types is None:
+			return text
+		red, green, blue = color_of_types(types)
+		return f"\x1b[38;2;{red};{green};{blue}m{text}\x1b[0m"
+
+	def paint_event(self, text: str) -> str:
+		"""text, an Event's name, in the Actions' gray (an Event has no types), if colors are on."""
+		return self.paint_types((), text)
+
+	def grouped(self, names: list[str]) -> str:
+		"""'Smithy, Copper x3, Estate': the cards in listing order, with a count for copies."""
+		counts: dict[str, int] = {}
+		for name in sorted(names, key=self.book.sort_key):
+			counts[name] = counts.get(name, 0) + 1
+		return ", ".join(self.paint(name) + ("" if count == 1 else f" x{count}") for name, count in counts.items())

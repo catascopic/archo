@@ -1,0 +1,26 @@
+"""
+A console client for Dominion games hosted with `dominion serve`.
+
+	python dominion.pyz --name Max                    a server on this machine, port 7777
+	python dominion.pyz 192.168.1.20 --name Max       a server on another machine
+	python dominion.pyz 192.168.1.20:7000 --token T   come back to your place in a game
+
+dominion.pyz is this package as one file, to send to anyone who wants to play: make_pyz.py makes
+it. In the client folder, `python -m dominion_client` runs the package the same way.
+
+It plays like the console game: you see the log as your player sees it, then each question,
+answered by typing, with the same commands (help, cards, supply, status, coffers, quit). The
+server words everything (the log, the prompts, what the cards do); this client lays it out, and
+checks what's typed before sending it, so a slip is caught here with the console's messages.
+
+It needs Python 3.12 or later, and nothing outside its standard library. The messages are in the Kotlin project's IDEAS.md,
+"Remote play: the protocol": one JSON object per line, each way, over TCP.
+
+The modules, each using only ones listed before it:
+	messages     what the server sends, read as classes
+	parsing      what's typed, read as answers
+	screen       how things are shown: amounts, colors, the cards' types and costs, the log's lines
+	connection   the connection to the server: a line of JSON each way
+	client       one player's side of a game: what comes, shown, and the questions answered
+	main         the command line, and coming back after a dropped connection
+"""

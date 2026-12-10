@@ -477,12 +477,21 @@ It also covers resuming, the lobby, and each refusal.
    Done: `remote/`.
 3. The server: a `dominion serve` command that seats remote players and bots in one game, set
    up from the command line as now. Done: `GameServer`, over plain TCP for now.
-4. The Python client. Done: `client/dominion_client.py`, which plays like the console game.
+4. The Python client. Done: the `client/dominion_client` package, which plays like the console game.
 
 ### The Python client
 
-One file, standard library only, so it's copied to another machine and run:
-`python dominion_client.py host --name Max` (or `--token` to come back). It does what
+Standard library only, and sent as one file so it's copied to another machine and run:
+`python dominion.pyz host --name Max` (or `--token` to come back). It started as one
+`dominion_client.py`, and was split into a package once it passed 1,400 lines, with autoplay
+settings still to come. `client/make_pyz.py` zips the package into `dominion.pyz` (the
+standard library's `zipapp`: Python runs a zip that has a `__main__.py`), with a `__main__.py`
+of its own that passes on `main()`'s exit status, which zipapp's generated one drops. In the
+client folder, `python -m dominion_client` runs the package directly. The modules, each using
+only ones before it: `messages`, `parsing` (what's typed), `screen` (how things are shown, and
+`CardBook`), `connection`, `client` (`Client`), `main` (the command line and reconnecting).
+
+It does what
 `ConsoleDecider` does, from the messages alone: the same prompts, hints, input rules and
 messages ("sil" for Silver, "copper copper", Enter, `all`, `done`, `coffers 2`), the same status
 lines, and the `help`, `cards`, `details`, `supply` and `status` commands, plus `trash`. (`details`
@@ -491,14 +500,16 @@ option, measured as printed: no color codes, an emoji two columns.) It answers q
 with no real choice itself, as the console does, and checks what's typed before sending it, so
 the server's `rejected` should only come from a client that's out of step with the server.
 
-It lists cards by type and cost as the console does, from the types and costs in the `welcome`
-(costs as they were then: Bridge's changes don't reorder a hand). After a dropped connection it
+It lists cards by type and cost as the console does, from the types and printed costs in the
+`welcome` (Bridge's changes don't reorder a hand), with the types the latest view's `typesNow`
+says are different for now (an Estate under Inheritance is listed with the Actions). After a dropped connection it
 tries to get back in for a minute with its token, and skips the events in the replay it has
 already shown. `quit` just leaves: the game waits, and the token brings the player back.
 
-Its tests (`client/test_dominion_client.py`, `python -m unittest` in that folder) check the input
-rules, and whole sessions against a fake server on a real socket: a game, a rejected reply,
-Coffers, a dropped connection, a refused hello, and quitting.
+Its tests (`client/tests`, a test module for each of the package's, run with `python -m unittest`
+in the client folder) check the messages and the input rules, and whole sessions against a fake
+server on a real socket: a game, a rejected reply, Coffers, a dropped connection, a refused
+hello, and quitting. One makes the `.pyz` and runs it from another folder.
 
 It waits for the server in half-second slices, not one blocking read: on Windows, Ctrl+C can't
 interrupt a read from a socket, so it did nothing until the next message came. Since a file from
@@ -510,6 +521,12 @@ turn or after a question of its own.
 
 What the Kotlin console has and this doesn't, yet: saving its own log file (the server saves
 one, as someone watching sees the game).
+
+Planned: autoplay, as dominion.games has it. The client answers some questions itself, each
+kind turned on by the player, so the engine keeps offering every legal choice: first, declining
+to call Coin of the Realm unless it could help now (your Action phase, no Actions left, an Action
+in hand, by its types now). There will be many settings, so they go in a configuration file
+rather than on the command line, in a module of their own.
 
 Later, perhaps: a WebSocket endpoint for a web page, several games on one server, spectators,
 time limits, and replays. The game is

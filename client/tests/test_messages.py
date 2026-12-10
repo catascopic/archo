@@ -1,0 +1,130 @@
+"""The server's messages, read as classes."""
+
+import unittest
+from dataclasses import FrozenInstanceError
+
+from dominion_client.messages import (
+	AmountAsk, BadMessage, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PileInfo, PlayerView, YesNoAsk,
+	ask_from_json,
+)
+
+from .fixtures import card, card_ask, offered, view
+
+
+class ReadingMessages(unittest.TestCase):
+	"""The server's JSON objects as dataclasses: every field it always sends is needed, any others are ignored."""
+
+	def test_an_offered_card_is_read_with_its_zone(self):
+		offered_card = OfferedCard.from_json({"id": 7, "name": "Smithy", "cost": "$4", "zone": {"kind": "HAND", "name": "hand", "owner": 1}})
+		self.assertEqual((7, "Smithy", "$4"), (offered_card.id, offered_card.name, offered_card.cost))
+		self.assertEqual(("HAND", "hand", 1), (offered_card.zone.kind, offered_card.zone.name, offered_card.zone.owner))
+		supply = OfferedCard.from_json({"id": 8, "name": "Silver", "cost": "$3", "zone": {"kind": "SUPPLY", "name": "the Supply"}})
+		self.assertIsNone(supply.zone.owner, "a zone nobody owns has no owner")
+
+	def test_they_are_frozen_and_equal_by_value(self):
+		first, second = card(1, "Copper"), card(1, "Copper")
+		self.assertEqual(first, second)
+		self.assertEqual(first.zone, second.zone)
+		self.assertEqual(1, len({first.zone, second.zone}), "a zone can be used as a dictionary key")
+		with self.assertRaises(FrozenInstanceError):
+			first.name = "Gold"  # type: ignore[misc]
+
+	def test_a_missing_field_is_an_error_but_an_extra_one_is_not(self):
+		with self.assertRaisesRegex(BadMessage, "offered card from the server has no 'cost'"):
+			OfferedCard.from_json({"id": 1, "name": "Copper", "zone": {"kind": "HAND", "name": "hand"}})
+		with self.assertRaisesRegex(BadMessage, "zone from the server has no 'kind'"):
+			OfferedCard.from_json({"id": 1, "name": "Copper", "cost": "$0", "zone": {"name": "hand"}})
+		extra = OfferedCard.from_json({"id": 1, "name": "Copper", "cost": "$0", "zone": {"kind": "HAND", "name": "hand"}, "colour": "red"})
+		self.assertEqual("Copper", extra.name)
+
+	def test_a_pile_has_an_optional_top_and_types(self):
+		used_up = PileInfo.from_json({"name": "Spoils", "top": None, "cost": None, "size": 0, "notes": ["not in the Supply"], "cards": [], "types": ["Treasure"]})
+		self.assertIsNone(used_up.top)
+		self.assertEqual(("Treasure",), used_up.types)
+		self.assertEqual(("not in the Supply",), used_up.notes)
+		full = PileInfo.from_json({"name": "Silver", "top": {"id": 50, "name": "Silver"}, "cost": "$3", "size": 40, "notes": []})
+		self.assertEqual((50, "Silver"), (full.top.id, full.top.name))
+		self.assertIsNone(full.types, "a server that doesn't say leaves it unknown")
+		self.assertIsNone(full.cards)
+		with self.assertRaisesRegex(BadMessage, "pile from the server has no 'size'"):
+			PileInfo.from_json({"name": "Silver", "top": None, "notes": []})
+
+
+class ReadingTheView(unittest.TestCase):
+	"""The table as the server sends it, read as classes: what a viewer may not see is None."""
+
+	def test_the_view_is_read_with_its_players_and_piles(self):
+		table = PlayerView.from_json(view(hand=[{"id": 1, "name": "Copper"}], coffers=2))
+		self.assertEqual(0, table.you)
+		self.assertEqual((1, 1, "ACTION"), (table.turn.actions, table.turn.buys, table.turn.phase))
+		self.assertFalse(table.turn.actions_ignored, "the server leaves it out unless it's true")
+		me, bot = table.players
+		self.assertEqual(("Max", 2, 5), (me.name, me.coffers, me.deck_size))
+		self.assertEqual(["Copper"], [c.name for c in me.hand])
+		self.assertEqual(10, len(me.cards))
+		self.assertIsNone(bot.hand, "another player's hand isn't sent")
+		self.assertIsNone(bot.deck_size)
+		self.assertIsNone(bot.discard_top)
+		self.assertEqual(("Silver", 50), (table.supply[0].name, table.supply[0].top.id))
+		self.assertEqual((8, None, 0, 3), (table.game_end.provinces_left, table.game_end.colonies_left, table.game_end.empty_piles, table.game_end.empty_piles_to_end))
+
+	def test_no_turn_between_turns_and_zones_keep_what_may_be_seen(self):
+		between = PlayerView.from_json(view(turn=False))
+		self.assertIsNone(between.turn)
+		mat = {"zone": {"kind": "MAT", "name": "Island mat", "owner": 0}, "count": 2, "cards": [{"id": 5, "name": "Island"}]}
+		hidden = {"zone": {"kind": "SET_ASIDE", "name": "set aside", "owner": 1}, "count": 3, "faceDown": True}
+		table = view()
+		table["players"][0]["zones"] = [mat, hidden]
+		first, second = PlayerView.from_json(table).players[0].zones
+		self.assertEqual(("MAT", 2, False, ["Island"]), (first.zone.kind, first.count, first.face_down, [c.name for c in first.cards]))
+		self.assertEqual((3, True, None), (second.count, second.face_down, second.cards))
+
+	def test_types_now_are_read_by_name_and_none_when_left_out(self):
+		self.assertEqual({}, PlayerView.from_json(view()).types_now)
+		inherited = PlayerView.from_json(dict(view(), typesNow={"Estate": ["Action", "Victory", "Command"]}))
+		self.assertEqual({"Estate": ("Action", "Victory", "Command")}, inherited.types_now)
+
+	def test_a_missing_field_is_an_error_and_it_is_frozen(self):
+		table = view()
+		del table["gameEnd"]
+		with self.assertRaisesRegex(BadMessage, "view from the server has no 'gameEnd' field"):
+			PlayerView.from_json(table)
+		player = view()["players"][0]
+		del player["coffers"]
+		with self.assertRaisesRegex(BadMessage, "player from the server has no 'coffers' field"):
+			PlayerView.from_json(dict(view(), players=[player]))
+		with self.assertRaises(FrozenInstanceError):
+			PlayerView.from_json(view()).you = 1  # type: ignore[misc]
+
+
+class ReadingQuestions(unittest.TestCase):
+	"""A question's ask is read as the class for its kind."""
+
+	def test_each_kind_of_ask_is_read_as_its_class(self):
+		cards = ask_from_json(card_ask([offered(1, "Copper")], low=1, high=1, purpose="TRASH"))
+		self.assertIsInstance(cards, CardsAsk)
+		self.assertEqual(("Copper",), tuple(o.name for o in cards.options))
+		self.assertEqual((1, 1, False, "TRASH"), (cards.min, cards.max, cards.optional, cards.purpose))
+		self.assertIsNone(cards.subject)
+		self.assertEqual(OptionAsk(("Yes", "No")), ask_from_json({"type": "option", "options": ["Yes", "No"]}))
+		self.assertEqual(OptionsAsk(("A", "B"), 2), ask_from_json({"type": "options", "options": ["A", "B"], "count": 2}))
+		yes_no = ask_from_json({"type": "yesNo", "purpose": "PLAY", "card": {"id": 4, "name": "Spoils"}})
+		self.assertEqual(YesNoAsk("PLAY", yes_no.card), yes_no)
+		self.assertEqual("Spoils", yes_no.card.name)
+		self.assertEqual(AmountAsk(("$0", "$1")), ask_from_json({"type": "amount", "amounts": ["$0", "$1"]}))
+		self.assertEqual(NameAsk("WISH", 0, ("Gold",)), ask_from_json({"type": "name", "why": "WISH", "about": 0, "suggestions": ["Gold"]}))
+		order = ask_from_json({"type": "order", "cards": [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Estate"}]})
+		self.assertEqual([1, 2], [c.id for c in order.cards])
+		self.assertIsInstance(order, OrderAsk)
+		buy = ask_from_json({"type": "buy", "cards": [offered(5, "Silver", "SUPPLY")], "events": [{"name": "Alms", "cost": "$0"}]})
+		self.assertIsInstance(buy, BuyAsk)
+		self.assertEqual((("Silver",), ("Alms",)), (tuple(c.name for c in buy.cards), tuple(e.name for e in buy.events)))
+
+	def test_a_subject_is_read_when_there_is_one(self):
+		ask = ask_from_json({"type": "option", "options": ["Trash", "Discard"], "subject": {"id": 9, "name": "Smithy"}})
+		self.assertEqual("Smithy", ask.subject.name)
+
+	def test_a_kind_it_does_not_know_is_none_and_a_missing_field_is_an_error(self):
+		self.assertIsNone(ask_from_json({"type": "somethingNew"}))
+		with self.assertRaisesRegex(BadMessage, "cards question from the server has no 'min' field"):
+			ask_from_json({"type": "cards", "purpose": "TRASH", "options": [], "max": 1, "optional": False})
