@@ -264,10 +264,14 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 * different instructions.
 	 */
 	private fun instructionsFor(play: Play): Instructions {
+		val playable = play.card.def as? Playable
+		if (playable != null) return { with(playable) { effect() } }
+		// A card that's an Action only for now has the instructions that make it one: an Estate,
+		// while an Estate token is out (Inheritance), plays the card with its player's.
+		if (game.isType(play.card, CardType.ACTION)) return { playCardWithEstateToken() }
 		// A card that's a Treasure only by a rule (a Curse with Charlatan) has no instructions of
 		// its own: it makes its $, as a plain Treasure does.
-		val playable = play.card.def as? Playable ?: return { produceCoins() }
-		return { with(playable) { effect() } }
+		return { produceCoins() }
 	}
 
 	internal suspend fun take() {

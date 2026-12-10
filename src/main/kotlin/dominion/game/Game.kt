@@ -494,9 +494,9 @@ class Game(
 	// A card's types in this game: the printed ones, plus what the kingdom adds. Rules code asks
 	// these, or [CardQueries] in card code, never `def.isType` or `def is Treasure`: a Curse with
 	// Charlatan is a Treasure, but its definition isn't one. (`def is Treasure` is still right for
-	// using a Treasure's own members.) Today every copy of a card has the same types; when an
-	// effect changes some copies only (Inheritance: your Estates), the [Card] versions are
-	// where that goes.
+	// using a Treasure's own members.) Every copy of a card has the same types, though they can
+	// change with whose turn it is (Inheritance); when an effect changes some copies only, the
+	// [Card] versions are where that goes.
 
 	/** [card]'s types in this game, in printed order ("Treasure–Curse"). */
 	fun typesOf(card: CardDef): Set<CardType> {
@@ -506,7 +506,10 @@ class Game(
 				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile,
 				is GameRule.ShuffledSupplyPile -> null
 			}
-		}
+		}.toMutableList()
+		// Inheritance: on the turns of a player whose Estate token is out, every Estate is also a
+		// Command Action. Its pile's types stay the printed ones (Rules § IV, "Split piles").
+		if (card == Estate && estatesAreActions()) added += listOf(CardType.ACTION, CardType.COMMAND)
 		if (added.isEmpty()) return card.types
 		val all = card.types + added
 		return CardType.inPrintedOrder(all)
@@ -518,8 +521,11 @@ class Game(
 
 	fun isType(card: Card, type: CardType): Boolean = type in typesOf(card)
 
-	/** Whether [card] can be played: an Action or Treasure as printed, or a Treasure by a rule. */
-	fun isPlayable(card: Card): Boolean = card.def is Playable || isType(card, CardType.TREASURE)
+	/**
+	 * Whether [card] can be played: an Action or Treasure as printed, or one by a rule (a Curse
+	 * with Charlatan) or for now (an Estate, with an Estate token out).
+	 */
+	fun isPlayable(card: Card): Boolean = card.def is Playable || isType(card, CardType.TREASURE) || isType(card, CardType.ACTION)
 
 	// ---- Where cards are ----
 

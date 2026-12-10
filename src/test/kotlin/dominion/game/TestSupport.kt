@@ -75,8 +75,12 @@ class ScriptedDecider : Decider {
 	/** The prompt of every question answered so far, in order (not those a Coffers spend put off). */
 	val prompts = mutableListOf<String>()
 
+	/** Every card question asked so far, so a test can check what was offered. */
+	val cardChoices = mutableListOf<CardChoice>()
+
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		spending()?.let { return it }
+		cardChoices += choice
 		val step = next<PickCards>(player, choice.prompt)
 		return Answer.Chosen(pickMatching(step.defs, choice.options, choice.prompt))
 	}

@@ -945,6 +945,27 @@ Seaway.* (`PileTokensTest`)
   put if the pile's cards cost more later; a +1 Action token's bonus on another player's turn
   (Caravan Guard) does nothing useful.
 
+#### Inheritance and the Estate token
+*Rules: Inheritance and Your Estate token in the Card Reference; § VII, "Play a card while leaving
+it".* (`InheritanceTest`)
+
+- **Inheritance sets aside an Action from the Supply costing up to $4, not a Command or a
+  Duration**: it isn't gained, and stays the buyer's card (it scores for them). *Inheritance.*
+- **During the turns of a player with their Estate token out, every Estate is an
+  Action–Victory–Command card**: anyone's, wherever it is (the Supply and the trash too); not on
+  other players' turns, unless they have one out too. The Estate pile stays a Victory pile.
+  *Your Estate token.*
+- **An Estate played as an Action plays the card with its player's Estate token, leaving it set
+  aside**: from the Action phase, with Throne Room (twice), and a card that would move itself
+  (Feast) can't, though the rest of it happens. *Your Estate token; "Play a card while leaving it".*
+- **Another player's Estate played on the owner's turn plays that player's own card**, or does
+  nothing if they have no Estate token. *Your Estate token.*
+- **Band of Misfits can't play an Estate from the Supply on the owner's turn**: it's a Command
+  card then. *Your Estate token.*
+- **Expected, not tested**: Estates aren't Actions when Vineyards are scored, at the end of the
+  game, when it's no one's turn; the card with the Estate token gives no when-gain, Reaction or
+  other ability to the Estates, since they only play it.
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

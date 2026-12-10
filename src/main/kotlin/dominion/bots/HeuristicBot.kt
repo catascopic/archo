@@ -93,6 +93,8 @@ import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.SupplyPile
 import dominion.game.PileForToken
+import dominion.game.EstateToken
+import dominion.game.Playable
 import dominion.game.PileToken
 import dominion.game.PileTokens
 import dominion.game.PlayerScope
@@ -186,7 +188,11 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				}
 				options.all { game.zoneOf(it) is SupplyPile } -> // Band of Misfits
 					listOfNotNull(options.maxByOrNull { supplyPlayPriority(game, player, it.def) })
-				else -> listOfNotNull(options.filter { worthPlaying(game, player, it.def) }.maxByOrNull { playPriority(game, it.def) })
+				// Judged by what each plays: an Estate that's an Action (Inheritance), as the card it plays.
+				else -> options.mapNotNull { card -> playedAs(game, player, card)?.let { card to it } }
+					.filter { (_, played) -> worthPlaying(game, player, played) }
+					.maxByOrNull { (_, played) -> playPriority(game, played) }
+					.let { listOfNotNull(it?.first) }
 			}
 			// A Reward (Joust) or Prize (Tournament), or Tournament's Duchy instead.
 			Purpose.GAIN if options.any { it.def in REWARDS || it.def in PRIZES } ->
@@ -223,6 +229,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
 			Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
 			Purpose.SET_ASIDE -> listOfNotNull(options.maxByOrNull { setAsidePriority(game, player, it.def) })
+			// Inheritance: a card worth playing whenever an Estate turns up, a non-terminal above all.
+			Purpose.INHERIT -> listOfNotNull(options.maxByOrNull { (if (it.def in NON_TERMINALS) 100 else 0) + it.def.printedCost })
 			Purpose.REMOVE_FROM_DECK -> listOfNotNull(options.maxByOrNull { removePriority(game, player, it.def) })
 			// Ambassador: junk only, the worst first. With nothing to spare it must still reveal
 			// one, and [fitToLimits] picks the cheapest.
@@ -593,6 +601,14 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * trashes the deck's money, and bots that always played one thinned their decks down to a few
 	 * cards that could never buy a Province.
 	 */
+	/**
+	 * The card playing [card] plays: itself, or for an Estate that's an Action now (Inheritance),
+	 * the card with [player]'s Estate token; null if that's nothing (they have no Estate token).
+	 */
+	private fun playedAs(game: Game, player: Player, card: Card): CardDef? =
+		if (card.def is Playable || !game.isType(card, CardType.ACTION)) card.def
+		else player.extensions.get<EstateToken>()?.card?.def
+
 	private fun worthPlaying(game: Game, player: Player, card: CardDef): Boolean = when (card) {
 		TreasureMap -> player.hand.count { it.def == TreasureMap } >= 2
 		in MUST_TRASH -> hasJunkToTrash(game, player, card)

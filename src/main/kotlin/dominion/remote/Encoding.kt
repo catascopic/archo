@@ -104,6 +104,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it.isNone }?.toString())
 	is GameEvent.EventBought -> EventData.EventBought(event.player.index, event.event.name)
 	is GameEvent.PileTokenMoved -> EventData.PileTokenMoved(event.player.index, event.token.name, event.pile)
+	is GameEvent.EstateTokenMoved -> EventData.EstateTokenMoved(event.player.index, event.card.name)
 	is GameEvent.EmbargoTokenAdded -> EventData.EmbargoTokenAdded(event.player.index, event.pile, event.total)
 	is GameEvent.TradeRouteTokenMoved -> EventData.TradeRouteTokenMoved(event.pile, event.total)
 	is GameEvent.PirateShipTokenAdded -> EventData.PirateShipTokenAdded(event.player.index, event.total)

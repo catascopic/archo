@@ -381,6 +381,8 @@ private val EVENT_SUMMARIES: Map<Event, String> = mapOf(
 	ScoutingParty to "+1 Buy. Look at your top 5 cards; discard 3, put the rest back in any order.",
 	Trade to "Trash up to 2 cards from your hand. Gain a Silver per card trashed.",
 	Ferry to "Move your -\$2 cost token to an Action Supply pile: cards from it cost \$2 less on your turns.",
+	Inheritance to "Once per game: set aside a non-Command, non-Duration Action costing up to \$4 from the Supply, with your Estate token. " +
+		"On your turns, Estates are also Command Actions that play it, leaving it there.",
 	LostArts to "Move your +1 Action token to an Action Supply pile: playing a card from it gives +1 Action first.",
 	Pathfinding to "Move your +1 Card token to an Action Supply pile: playing a card from it gives +1 Card first.",
 	Plan to "Move your Trashing token to an Action Supply pile: gaining a card from it, you may trash a card from your hand.",

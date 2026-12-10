@@ -82,6 +82,31 @@ class PileTokens : Extension {
 	override fun shown() = if (where.isEmpty()) null else where.entries.joinToString { (token, pile) -> "${token.label} on ${pile.name}" }
 }
 
+/**
+ * A player's Estate token (Inheritance), on [card]: an Action they set aside from the Supply,
+ * which stays theirs, set aside, for the rest of the game. During their turns, every Estate
+ * (anyone's, wherever it is) is also a Command Action ([Game.typesOf]), whose play plays the card
+ * with the Estate token of whoever plays it, leaving it there ([playCardWithEstateToken]).
+ */
+class EstateToken : Extension {
+	var card: Card? = null
+		internal set
+
+	override fun shown() = card?.let { "Estate token on ${it.def} (on your turns, Estates play it)" }
+}
+
+/** Whether Estates are Command Actions right now: during the turn of a player with their Estate token out. */
+internal fun Game.estatesAreActions(): Boolean = currentTurn?.player?.extensions?.get<EstateToken>()?.card != null
+
+/**
+ * What an Estate does when it's played as an Action: plays the card with its player's Estate
+ * token, leaving it where it is. Without one (another player's turn made it an Action), nothing.
+ */
+internal suspend fun Play.playCardWithEstateToken() {
+	val card = player.extensions.get<EstateToken>()?.card ?: return
+	playLeavingIt(card)
+}
+
 /** One Supply pile a token can be moved to: the option a player picks it by, which a bot can judge by both. */
 data class PileForToken(val token: PileToken, val pile: SupplyPile) : Labeled {
 	override val label: String get() = pile.name

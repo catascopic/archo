@@ -106,6 +106,9 @@ sealed interface GameEvent {
 	/** [player] put their [token] on the Supply pile named [pile], moving it from where it was, if anywhere. */
 	data class PileTokenMoved(val player: PlayerId, val token: PileToken, val pile: String) : GameEvent
 
+	/** [player] put their Estate token on [card], which they set aside (Inheritance). */
+	data class EstateTokenMoved(val player: PlayerId, val card: CardDef) : GameEvent
+
 	/** [player] put an Embargo token on the Supply pile named [pile], which now has [total]. */
 	data class EmbargoTokenAdded(val player: PlayerId, val pile: String, val total: Int) : GameEvent
 

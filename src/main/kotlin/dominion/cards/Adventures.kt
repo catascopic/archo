@@ -894,8 +894,21 @@ object Training : Event("Training", 6) {
 	}
 }
 
-/** The Adventures Events implemented so far: rounds 5 and 6 of the plan in IDEAS.md. */
+/**
+ * Once per game: sets aside an Action from the Supply costing up to $4, neither a Command nor a
+ * Duration, with your Estate token on it. On your turns, every Estate is also a Command Action
+ * that plays that card, leaving it there ([dominion.game.EstateToken]).
+ */
+object Inheritance : Event("Inheritance", 7, Limit.ONCE_PER_GAME) {
+	override suspend fun EventScope.effect() {
+		val allowed = ActionCard costing upTo(4) except CardType.COMMAND except CardType.DURATION
+		val card = chooseCard(allowed, game.supply.topCards, Purpose.INHERIT, optional = false) ?: return
+		moveEstateToken(card)
+	}
+}
+
+/** The Adventures Events implemented so far: rounds 5 to 7 of the plan in IDEAS.md. */
 val ADVENTURES_EVENTS: List<Event> = listOf(
-	Alms, Ball, Bonfire, Borrow, Expedition, Ferry, LostArts, Mission, Pathfinding, Pilgrimage, Plan, Quest, Raid, Save,
+	Alms, Ball, Bonfire, Borrow, Expedition, Ferry, Inheritance, LostArts, Mission, Pathfinding, Pilgrimage, Plan, Quest, Raid, Save,
 	ScoutingParty, Seaway, Trade, Training, TravellingFair,
 )

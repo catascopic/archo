@@ -322,6 +322,10 @@ sealed interface EventData {
 	data class PileTokenMoved(val player: Int, val token: String, val pile: String) : EventData
 
 	@Serializable
+	@SerialName("estateTokenMoved")
+	data class EstateTokenMoved(val player: Int, val card: String) : EventData
+
+	@Serializable
 	@SerialName("embargoTokenAdded")
 	data class EmbargoTokenAdded(val player: Int, val pile: String, val total: Int) : EventData
 

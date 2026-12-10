@@ -26,6 +26,12 @@ enum class Purpose {
 	REMOVE_FROM_DECK,
 
 	/**
+	 * Choosing the card your Estates will play from now on (Inheritance). Best is one worth
+	 * playing whenever an Estate is drawn.
+	 */
+	INHERIT,
+
+	/**
 	 * Returning a card from your hand to the Supply (Ambassador): it leaves your deck, and
 	 * others may gain copies. Best is junk.
 	 */

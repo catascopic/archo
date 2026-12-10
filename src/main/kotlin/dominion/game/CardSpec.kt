@@ -277,6 +277,7 @@ private fun phrasing(purpose: Purpose): Pair<String, String?> = when (purpose) {
 	Purpose.GIVE -> "Choose" to null
 	Purpose.SET_ASIDE -> "Set aside" to null
 	Purpose.REMOVE_FROM_DECK -> "Set aside" to null
+	Purpose.INHERIT -> "Set aside" to "with your Estate token"
 	Purpose.RETURN_TO_SUPPLY -> "Return" to "to the Supply"
 	Purpose.TAKE_INTO_HAND -> "Take" to "into your hand"
 	Purpose.REACT -> "Reveal" to null

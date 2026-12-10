@@ -9,6 +9,7 @@ import dominion.game.PileTokens
 import dominion.cards.Alms
 import dominion.cards.Expedition
 import dominion.cards.Ferry
+import dominion.cards.Inheritance
 import dominion.cards.LostArts
 import dominion.cards.Pathfinding
 import dominion.cards.Plan
@@ -150,13 +151,16 @@ internal fun wantsFirstPotion(game: Game, player: Player, wants: (CardDef) -> Bo
  */
 object BalancedBuyRules : BuyRules {
 	/**
-	 * With nothing worth buying left: Alms when it gains a card (no Treasures in play); then an
+	 * With nothing worth buying left: Alms when it gains a card (no Treasures in play); then
+	 * Inheritance, while it has 3 Estates or more; then an
 	 * Event that puts out a token it hasn't put out yet, once its deck has an Action for the token
 	 * to help, the best token first; then Expedition, for a bigger next hand. The others need
 	 * judgment this bot doesn't have yet.
 	 */
 	override fun eventToBuy(game: Game, player: Player, events: List<Event>): Event? {
 		if (Alms in events && player.inPlay.none { game.isType(it, CardType.TREASURE) }) return Alms
+		// Its Estates become a card it plays: best while it still has most of them.
+		if (Inheritance in events && game.cardsOf(player).count { it.def == Estate } >= 3) return Inheritance
 		val tokens = player.extensions.get<PileTokens>()
 		val hasActions = game.cardsOf(player).any { game.isType(it, CardType.ACTION) }
 		val newToken = TOKEN_EVENTS.firstOrNull { (event, token) -> event in events && hasActions && tokens?.pileOf(token) == null }

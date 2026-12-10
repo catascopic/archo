@@ -1511,7 +1511,26 @@ needs, the biggest engine changes last:
    - The Trashing token (Plan): when its owner gains a card from that pile, they may trash a card
      from their hand.
    - The Supply listing and the view show whose tokens are on each pile.
-7. **Inheritance and the Estate token:** set aside a non-Command, non-Duration Action from the
+7. **Inheritance and the Estate token** (done). As built:
+   - The plan below was wrong about whose Estates change: during the turns of a player with their
+     Estate token out, *every* Estate in the game is a Command Action, anyone's, wherever it is
+     (Your Estate token). So an Estate's types depend only on whose turn it is, and every copy
+     has the same ones: `Game.typesOf(CardDef)` adds Action and Command for Estate while the
+     current player has an `EstateToken` (game/Tokens.kt: a player extension with the set-aside
+     card). The Supply pile's types stay the printed ones.
+   - `isPlayable` also lets an Action by types alone be played, and `Turn.instructionsFor`, the
+     place kept for instructions that aren't the card's own, gives such an Estate its: play the
+     card with its player's Estate token, leaving it there (`playLeavingIt`, Band of Misfits'
+     mechanism), or nothing if that player has none.
+   - `PlayerScope.moveEstateToken` sets the card aside face up in a zone of the player's, so it
+     stays theirs and scores, and logs `GameEvent.EstateTokenMoved` (protocol event
+     `estateTokenMoved`). The status shows it.
+   - Inheritance's choice has a `Purpose` of its own, `INHERIT`, so a bot picks the card for its
+     Estates (a non-terminal, then the dearest) rather than junk to set aside. A bot judges an
+     Estate it may play as the card it plays, and buys Inheritance, with nothing better, while it
+     has 3 Estates or more.
+
+   Planned: set aside a non-Command, non-Duration Action from the
    Supply costing up to $4, and put the Estate token on it. During its owner's turns, their Estates
    are also Command Actions that play that card, leaving it there (Band of Misfits' mechanism).
    It changes the types and abilities of every Estate its owner has, wherever it is, only on

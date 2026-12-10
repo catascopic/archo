@@ -576,6 +576,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** The Action Supply piles, empty ones too: where the Adventures tokens go. A split pile counts by its Randomizer's types. */
 	val actionSupplyPiles: List<SupplyPile> get() = game.supply.piles.filter { CardType.ACTION in it.types }
 
+	/**
+	 * Sets [card] aside, face up, and moves this player's Estate token to it (Inheritance): it
+	 * stays theirs, and on their turns their Estates play it ([EstateToken]).
+	 */
+	fun moveEstateToken(to: Card) {
+		setAsideFaceUp(to, "set aside with the Estate token")
+		player.extensions.getOrPut(::EstateToken).card = to
+		game.record(GameEvent.EstateTokenMoved(player.id, to.def))
+	}
+
 	/** This player's tokens on [pile]. */
 	fun tokensOn(pile: SupplyPile): List<PileToken> = player.extensions.get<PileTokens>()?.on(pile).orEmpty()
 
