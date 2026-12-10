@@ -42,6 +42,7 @@ class Client:
 		self.players: list[str] = []
 		self.waiting_for: int | None = None  # the seat last said to be keeping the game waiting, until something moves on
 		self.details = False  # whether a question that lists cards says what each one does (the 'details' command)
+		self.autoplay_paused = False  # whether the person has turned autoplay off for now, to be asked everything (the 'autoplay' command)
 
 	def line(self, text: str = "") -> None:
 		self.screen.line(text)
@@ -183,7 +184,7 @@ class Client:
 			elif command == "trash":
 				self.show_trash(view)
 			elif command == "autoplay":
-				self.show_autoplay()
+				self.switch_autoplay()
 			else:
 				try:
 					words = tokens(command)
@@ -196,9 +197,12 @@ class Client:
 			render()
 
 	def answer(self, question: dict, autoplay: bool = True) -> dict:
-		"""The reply to question: autoplay's, if a setting that's on answers it (and autoplay is allowed), or else the person's."""
+		"""
+		The reply to question: autoplay's, if a setting that's on answers it (and autoplay is
+		allowed, and not turned off for now), or else the person's.
+		"""
 		ask = ask_from_json(question["ask"])
-		if autoplay and ask is not None:
+		if autoplay and not self.autoplay_paused and ask is not None:
 			automatic = self.autoplay.answer(question, ask, PlayerView.from_json(question["view"]), self.book)
 			if automatic is not None:
 				return automatic
@@ -528,6 +532,20 @@ class Client:
 				text += " " * (column - self.screen.shown_width(text) + 3) + about_card(card)
 			self.line(text)
 
+	def switch_autoplay(self) -> None:
+		"""
+		The 'autoplay' command: turns every autoplay setting off, so the person is asked everything,
+		or back on as the file sets them; then lists them. With none on in the file, it only lists them.
+		"""
+		if self.autoplay.on:
+			self.autoplay_paused = not self.autoplay_paused
+			self.line()
+			if self.autoplay_paused:
+				self.line("Autoplay off: you'll be asked everything. 'autoplay' again turns it back on.")
+			else:
+				self.line("Autoplay back on. 'autoplay' again turns it off.")
+		self.show_autoplay()
+
 	def show_autoplay(self) -> None:
 		"""Each autoplay setting, on or off, with what it does; and the file they're set in."""
 		path = self.autoplay.path
@@ -535,7 +553,8 @@ class Client:
 		if path is None:
 			self.line("Autoplay is off: no settings file was read.")
 		elif path.is_file():
-			self.line(f"Autoplay, as set in {path} (it's read when the client starts):")
+			now = " (all off for now)" if self.autoplay_paused else ""
+			self.line(f"Autoplay, as set in {path}{now} (the file is read when the client starts):")
 		else:
 			self.line(f"Autoplay is off. To turn some on, make {path}, with lines like these, and start the client again:")
 			self.line("  [autoplay]")
@@ -558,5 +577,5 @@ class Client:
 		self.line("  status   your hand, deck, discard pile, cards and the score")
 		self.line("  trash    what's in the trash")
 		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
-		self.line("  autoplay which questions are answered for you, and where to turn that on")
+		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
 		self.line("  quit     leave the game: it waits for you, and --token brings you back")

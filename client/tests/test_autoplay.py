@@ -100,6 +100,25 @@ class TheClientAutoplays(unittest.TestCase):
 		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, reply)
 		self.assertIn("Use an ability?", "".join(shown))
 
+	def test_the_autoplay_command_turns_it_all_off_and_back_on(self):
+		# Asked, since calling could help: the person turns autoplay off, then calls.
+		client, shown = self.client(["autoplay", "1", "1", "autoplay", "1"])
+		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, client.handle(calling(actions=0)))
+		self.assertIn("Autoplay off: you'll be asked everything.", "".join(shown))
+		# Now asked even what autoplay would have declined.
+		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, client.handle(calling(actions=1)))
+		# Turned back on while answering another, and then it declines without asking again.
+		client.handle(calling(actions=0))
+		self.assertIn("Autoplay back on.", "".join(shown))
+		self.assertEqual(DECLINED, client.handle(calling(actions=1)))
+
+	def test_with_nothing_on_the_command_only_lists_the_settings(self):
+		client, shown = self.client(["autoplay", "1"], on=frozenset())
+		client.handle(calling(actions=0))
+		self.assertNotIn("Autoplay off:", "".join(shown))
+		self.assertIn("  coin-of-the-realm  off  ", "".join(shown))
+		self.assertFalse(client.autoplay_paused)
+
 	def test_the_autoplay_command_lists_the_settings(self):
 		client, shown = self.client(["autoplay", "1"])
 		client.handle(calling(actions=0))

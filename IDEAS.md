@@ -534,7 +534,9 @@ they're in a file, not on the command line: `dominion.toml` in the client's fold
 `dominion.pyz`, or the folder with the package), read with the standard library's `tomllib`,
 under `[autoplay]`, each a name and true or false. No file: all off. A setting or table it doesn't
 know, or a value that isn't true or false, is said at the start and left off; the rest still
-count. The `autoplay` command lists the settings, on or off, and the file. An answer autoplay gave
+count. The `autoplay` command turns them all off for now, so the person takes full control and
+is asked everything, and again turns them back on, as `details` switches; either way it lists
+the settings and the file (with none on, it only lists them). An answer autoplay gave
 that the server rejects is asked of the person, so it can't loop.
 
 - `coin-of-the-realm`: asked only whether to call Coin of the Realm (copies of it alone), the
