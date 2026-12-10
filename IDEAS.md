@@ -1290,7 +1290,9 @@ Round 6 is done, and with it Dark Ages:
   `WhenTrashThis`, Dame Josephine `Victory`. The pile is `val Knights`, a shuffled `SplitPile`,
   declared before `DARK_AGES` since that list names it.
 - `CardType` is declared in a natural order, the Base set's types then each later one as it came,
-  and each has a `precedence`, the order it's printed in on a card. Every card printed with
+  and each has a `precedence`, the order it's printed in on a card: its place in the companion's
+  `PRINTED_ORDER` list (it was a number per type, in tens, which was harder to read and to slot a
+  new type into). Every card printed with
   several types agrees on one order, though Victory isn't always last ("Victory–Reaction":
   Tunnel) and Duration comes before Attack ("Action–Duration–Attack": Blockade, which printed
   wrongly before). `CardType.inPrintedOrder` sorts some; the Python client's `TYPE_ORDER`
@@ -1328,3 +1330,80 @@ not `CardDef`s, since the Knights pile is ten different cards known by a Randomi
 
 `OLD_Dominion/src/dominion/DarkAges.java` has the Java version of the set, to look at for how
 the trickier cards (Knights, Ruins, Hermit) were approached, not to copy.
+
+## Adventures
+
+The set has had no new edition, only errata (Bridge Troll, Caravan Guard, Haunted Woods, Swamp
+Hag, Champion, Mission, Page, Relic and Travelling Fair have earlier versions), so it goes in one
+file, cards/Adventures.kt, as the cards read now. Distant Lands moves over from the previews.
+It's 30 Kingdom cards, 10 Traveller upgrades outside the Supply, 20 Events, and 9 kinds of
+player token. Most of what's new is engine: Events are the first things bought that aren't cards,
+and the tokens are the first things a player owns that sit on Supply piles. Rounds, by what each
+needs, the biggest engine changes last:
+
+1. **Cards that need little:** Treasure Trove, Magpie, Lost City, Port, Raze, Artificer, Miser,
+   Storyteller, Amulet, Dungeon, Gear, Haunted Woods, Swamp Hag, Messenger, Giant, Ranger. New:
+   - The Journey token (Giant, Ranger; Pilgrimage later): face up or down, a player extension
+     that starts face up.
+   - "Gains a card they bought" (Haunted Woods, Swamp Hag): a when-gain that knows the gain came
+     from a buy.
+   - Messenger's "the first card you gain in your Buy phase": the turn's gains by phase, as
+     Hermit's check already reads them.
+   - Miser's Coppers on the Tavern mat, which is already a field (Distant Lands).
+2. **Durations that last, and a Reaction that plays itself:** Hireling (stays in play for the rest
+   of the game, `Lifetime.Unlimited`) and Caravan Guard ("when another player plays an Attack,
+   you may first play this from your hand", on their turn: Sailor's `playNow`, from a
+   response window to `AttackPlayed`).
+3. **Reserve cards, calling:** Distant Lands moves here; Coin of the Realm, Royal Carriage,
+   Duplicate, Guide, Ratcatcher, Transmogrify, Wine Merchant. New: calling a card, moving it from
+   the Tavern mat into play without playing it, offered at a window while it's on the mat:
+   after you play an Action (Coin of the Realm, Royal Carriage), when you gain a card (Duplicate),
+   at the start of your turn (Guide, Ratcatcher, Transmogrify), at the end of your Buy phase
+   (Wine Merchant). Several at one window are resolved in the order the player picks, as
+   start-of-turn Durations are. Royal Carriage replays the Action only if it's still in play: the
+   lose-track rule.
+4. **Travellers:** Page (Treasure Hunter, Warrior, Hero, Champion) and Peasant (Soldier,
+   Fugitive, Disciple; Teacher waits for round 6). New:
+   - "When you discard this from play": a when-discard window in Clean-up, where a Traveller may
+     be exchanged (`Game.exchange`, as Trader and Hermit do) for the next card in its line.
+   - The upgrades' piles are outside the Supply (`GameRule.PileOutsideSupply`, as Spoils), set up
+     when Page or Peasant is in the kingdom. Their cost's `*` is only a reminder.
+   - Champion: for the rest of the game, other players' Attacks don't affect you (as Lighthouse,
+     with no end), and +1 Action before each Action you play.
+   - Small tokens a player takes: the −$1 token (Bridge Troll; Ball later), which takes $1 off
+     the next +$ they get, and the −1 Card token (Relic; Raid, Borrow later), which takes a card
+     off the next draw. Both are player extensions.
+5. **Events:** the first things bought that aren't cards. Alms, Ball, Bonfire, Borrow, Expedition,
+   Mission, Pilgrimage, Quest, Raid, Save, Scouting Party, Trade, Travelling Fair. New:
+   - An Event is a definition like a card's, with a cost (never changed: not by Bridge) and a
+     buy ability, but no copies and no pile. The game has a list of the ones in it.
+   - Buying one uses a Buy and $, in the Buy phase, instead of a card. "Once per turn" and "once
+     per game" limit buying it, not paying for it.
+   - The buy question offers cards and Events together, so the console, the remote protocol and
+     the Python client learn a choice that isn't only cards, and both clients list the Events with
+     the Supply.
+   - Setup: Events come up at random as the rules suggest, dealt in with the Randomizers until 10
+     Kingdom piles, at most 2 of them; `--cards` takes Event names too.
+   - Mission: an extra turn (as Outpost), in which cards can't be bought, and not a third in a
+     row. Expedition: more cards in the next hand (Outpost's `drawInCleanUp`). Save: a card set
+     aside until the end of turn, after drawing.
+   - Bots: Big Money ignores Events; the balanced bot buys a few with spare Buys.
+6. **Tokens on piles:** Lost Arts, Pathfinding, Seaway, Training, Ferry, Plan, and Teacher. New:
+   - A player's +1 Card, +1 Action, +1 Buy and +$1 tokens, each on at most one Action Supply pile
+     (an empty one too), a before-play ability for that player: "you first get" the bonus, before
+     other players' Reactions to an Attack. Tokens stay when cards leave the pile, and one moves
+     when it's put somewhere else.
+   - The −$2 cost token (Ferry): cards from its pile cost $2 less on its owner's turns.
+   - The Trashing token (Plan): when its owner gains a card from that pile, they may trash a card
+     from their hand.
+   - The Supply listing and the view show whose tokens are on each pile.
+7. **Inheritance and the Estate token:** set aside a non-Command, non-Duration Action from the
+   Supply costing up to $4, and put the Estate token on it. During its owner's turns, their Estates
+   are also Command Actions that play that card, leaving it there (Band of Misfits' mechanism).
+   It changes the types and abilities of every Estate its owner has, wherever it is, only on
+   their turns: the first ability that changes a card's types for one player and not another.
+
+To decide before round 5: what an Event is called in the code. `Game.events` is the event log
+already, and `GameEvent` the log's entries, so the Event cards need another name in the code
+(`Landscape`, which Landmarks and Projects would later share, or `EventCard`), even if the text
+the players see says "Event".

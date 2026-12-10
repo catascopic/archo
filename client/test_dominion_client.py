@@ -309,9 +309,9 @@ class Showing(unittest.TestCase):
 		)
 		client.show_supply(PlayerView.from_json(table))
 		text = "".join(shown)
-		self.assertIn(f"\x1b[38;2;150;100;60m{'Ruins'.ljust(NAME_WIDTH)}\x1b[0m (empty)", text)
-		self.assertIn(f"\x1b[38;2;240;200;40m{'Spoils'.ljust(NAME_WIDTH)}\x1b[0m (empty)", text)
-		self.assertIn(f"  {'Prizes'.ljust(NAME_WIDTH)} (empty)", text)  # no one color for a pile of several cards
+		self.assertIn(f"\x1b[38;2;150;100;60m{"Ruins".ljust(NAME_WIDTH)}\x1b[0m (empty)", text)
+		self.assertIn(f"\x1b[38;2;240;200;40m{"Spoils".ljust(NAME_WIDTH)}\x1b[0m (empty)", text)
+		self.assertIn(f"  {"Prizes".ljust(NAME_WIDTH)} (empty)", text)  # no one color for a pile of several cards
 
 	def test_the_cards_command_colors_names(self):
 		shown = []
@@ -608,8 +608,8 @@ class Sessions(unittest.TestCase):
 		]
 		client.show_supply(PlayerView.from_json(dict(view(), supply=supply)))
 		text = "".join(shown)
-		self.assertIn(f"  {'Silver'.ljust(NAME_WIDTH)} $3  40 left\n", text)
-		self.assertIn(f"  {'Ruins'.ljust(NAME_WIDTH)} $0  10 left  (Survivors on top)\n", text)
+		self.assertIn(f"  {"Silver".ljust(NAME_WIDTH)} $3  40 left\n", text)
+		self.assertIn(f"  {"Ruins".ljust(NAME_WIDTH)} $0  10 left  (Survivors on top)\n", text)
 
 	def test_the_kingdom_shows_a_pile_that_isnt_a_card_with_its_cost(self):
 		shown = []
@@ -626,7 +626,7 @@ class Sessions(unittest.TestCase):
 		client.screen.book = CardBook(CARDS)
 		client.details = True
 		names = ["Smithy", "Familiar", "Copper"]
-		labels = [f"{client.screen.paint(name, name.ljust(18))} {client.book.by_name[name]['cost']}  (10 left)" for name in names]
+		labels = [f"{client.screen.paint(name, name.ljust(18))} {client.book.by_name[name]["cost"]}  (10 left)" for name in names]
 		client.show_card_list(labels, names)
 		# Where each line's details start, as the screen shows it: color codes take no room, and an
 		# emoji is two columns wide (one character in Python, which counts code points).

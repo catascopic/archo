@@ -4,53 +4,72 @@ package dominion.game
  * Dominion's card types, declared as they came into the game: the Base set's, then each later
  * set's in turn.
  *
- * [precedence] is the order they're printed in on a card: "Action–Duration–Attack" (Blockade),
- * "Action–Attack–Knight–Victory" (Dame Josephine), "Victory–Reaction" (Tunnel). It isn't the
- * order they came in, nor is Victory always last, but every card printed with several types agrees
- * on one order, which these numbers follow. They go up in tens to leave room for the types still to
- * come between them (Night before Duration; Castle after Victory). Use [inPrintedOrder] to order some.
+ * The order they're printed in on a card is another one, kept in a list of its own
+ * ([PRINTED_ORDER]): "Action–Duration–Attack" (Blockade), "Action–Attack–Knight–Victory" (Dame
+ * Josephine), "Victory–Reaction" (Tunnel). It isn't the order they came in, nor is Victory always
+ * last, but every card printed with several types agrees on one order. Use [inPrintedOrder] to
+ * order some.
  */
-enum class CardType(private val label: String, val precedence: Int) {
+enum class CardType(private val label: String) {
 	// The Base set's.
-	ACTION("Action", 10),
-	TREASURE("Treasure", 20),
-	VICTORY("Victory", 70),
-	CURSE("Curse", 80),
-	ATTACK("Attack", 40),
+	ACTION("Action"),
+	TREASURE("Treasure"),
+	VICTORY("Victory"),
+	CURSE("Curse"),
+	ATTACK("Attack"),
 
 	/** From Seaside, but as common as the Base set's. */
-	DURATION("Duration", 30),
+	DURATION("Duration"),
 
 	/** In the Base set too (Moat), and after Victory: "Victory–Reaction" (Tunnel). */
-	REACTION("Reaction", 90),
+	REACTION("Reaction"),
 
 	/** Cornucopia: Tournament's cards, in the Prize pile outside the Supply. */
-	PRIZE("Prize", 110),
+	PRIZE("Prize"),
 
 	/** Dark Ages: a pile every player gains from with Looters (Cultist). */
-	RUINS("Ruins", 130),
+	RUINS("Ruins"),
 
 	/** Dark Ages: what starts the game instead of the Estates (Hovel), after Reaction: "Reaction–Shelter". */
-	SHELTER("Shelter", 140),
+	SHELTER("Shelter"),
 
 	/** Dark Ages: puts the Ruins pile in the game (Cultist). */
-	LOOTER("Looter", 150),
+	LOOTER("Looter"),
 
 	/** Dark Ages: the ten different cards of the Knights pile, before Victory: "Action–Attack–Knight–Victory". */
-	KNIGHT("Knight", 60),
+	KNIGHT("Knight"),
 
 	/** Adventures (Distant Lands, a preview), before Victory: "Action–Reserve–Victory". */
-	RESERVE("Reserve", 50),
+	RESERVE("Reserve"),
 
 	/** The 2019 errata: plays other cards, and can't play Commands itself, so it can't loop (Band of Misfits). */
-	COMMAND("Command", 100),
+	COMMAND("Command"),
 
 	/** Cornucopia and Guilds' 2nd edition: Joust's cards, in the Reward pile outside the Supply. */
-	REWARD("Reward", 120);
+	REWARD("Reward");
 
 	override fun toString() = label
 
+	/** Where this type is printed on a card: before the types with a higher one. See [PRINTED_ORDER]. */
+	val precedence: Int get() = PRINTED_ORDER.indexOf(this)
+
 	companion object {
+		/**
+		 * Every type, in the order they're printed on a card. A type still to come goes in its place
+		 * here too (Night before Duration; Castle after Victory). In the companion object, rather
+		 * than given to each entry, because an entry can't refer to the ones declared after it.
+		 */
+		private val PRINTED_ORDER = listOf(
+			ACTION, TREASURE, DURATION, ATTACK, RESERVE, KNIGHT, VICTORY, CURSE,
+			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER,
+		)
+
+		init {
+			check(PRINTED_ORDER.toSet() == entries.toSet() && PRINTED_ORDER.size == entries.size) {
+				"PRINTED_ORDER must list every card type once"
+			}
+		}
+
 		/** [types] in the order they're printed on a card. */
 		fun inPrintedOrder(types: Iterable<CardType>): Set<CardType> = types.sortedBy { it.precedence }.toCollection(LinkedHashSet())
 	}
