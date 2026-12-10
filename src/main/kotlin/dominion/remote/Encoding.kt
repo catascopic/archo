@@ -97,6 +97,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.Played -> EventData.Played(event.player.index, seenCard(event.card), event.leftIn?.let { zoneRef(game, it) })
 	is GameEvent.LaterAbilityResolved -> EventData.LaterAbilityResolved(event.player.index, seenCard(event.card))
 	is GameEvent.OngoingAbilityResolved -> EventData.OngoingAbilityResolved(event.player.index, seenCard(event.card))
+	is GameEvent.MinusTokenChanged -> EventData.MinusTokenChanged(event.player.index, event.token.name, event.on)
 	is GameEvent.Bought ->
 		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it.isNone }?.toString())
 	is GameEvent.EmbargoTokenAdded -> EventData.EmbargoTokenAdded(event.player.index, event.pile, event.total)

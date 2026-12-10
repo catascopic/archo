@@ -279,6 +279,11 @@ sealed interface EventData {
 	@SerialName("ongoingAbilityResolved")
 	data class OngoingAbilityResolved(val player: Int, val card: SeenCard) : EventData
 
+	/** [token]: "COIN" (the −$1 token) or "CARD" (the −1 Card token); [on]: taken or put on the deck, not used up. */
+	@Serializable
+	@SerialName("minusTokenChanged")
+	data class MinusTokenChanged(val player: Int, val token: String, val on: Boolean) : EventData
+
 	/** [overpaid] is how much more than its cost was paid, if any ("$2"). */
 	@Serializable
 	@SerialName("bought")

@@ -145,11 +145,12 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 
 	/**
 	 * Every +Cards, +Actions, +Buys and +$ comes through here, with the scope of the player it's for
-	 * (a play, or an ability outside one), so effects that change bonuses step in at this one place: Snowy Village
-	 * through a [BonusChange]. (Way of the Chameleon, which turns +Cards into +$, will need
+	 * (a play, an ability outside one, or spending Coffers, which is +$ too), so effects that change
+	 * bonuses step in at this one place: Snowy Village through a [BonusChange], and the −$1 token. (Way of the Chameleon, which turns +Cards into +$, will need
 	 * changes that can swap the kind of bonus, not just the amount.)
 	 */
-	internal fun giveBonus(bonus: Bonus, amount: Int, from: PlayerScope, inLog: Boolean = true) {
+	internal fun giveBonus(bonus: Bonus, given: Int, from: PlayerScope, inLog: Boolean = true) {
+		val amount = if (bonus == Bonus.COINS) afterMinusCoinToken(from.player, given) else given
 		// Another player's card played on this turn (Pirate as a Reaction): their own pools are
 		// empty on someone else's turn and nothing uses them, so only +Cards does anything. And
 		// this turn's changes (Snowy Village) are for this turn's player.
@@ -182,11 +183,16 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	}
 
 	/**
-	 * +$[count] for spending that many Coffers. It isn't a bonus from a card, so no [BonusChange]
-	 * applies to it. [PlayerScope] checks that they can be spent.
+	 * What +$[amount] comes to for [who]: $1 less if they have their −$1 token, which then goes
+	 * back. Only for +$1 or more, and on anyone's turn ("Getting +$ lets you remove your −$
+	 * token", even when the $ itself does nothing).
 	 */
-	internal fun addCoinsFromCoffers(count: Int) {
-		record.coins += count
+	private fun afterMinusCoinToken(who: Player, amount: Int): Int {
+		val token = who.extensions.get<MinusCoinToken>()
+		if (amount < 1 || token == null || !token.held) return amount
+		token.held = false
+		game.record(GameEvent.MinusTokenChanged(who.id, MinusToken.COIN, on = false))
+		return amount - 1
 	}
 
 	/**
@@ -227,6 +233,10 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			val play = Play(this, card, self, by)
 			record.recordPlay(by, card)
 			game.record(GameEvent.Played(by.id, card, leftIn))
+			// "When you play …, you first get" (Champion): before Reactions and the card's instructions.
+			for (first in game.modifiers<PlayBonus>(owner = by)) {
+				if (first.which.matches(game, card)) giveBonus(first.bonus, first.amount, play)
+			}
 			// Reactions happen when an Attack is played, before it does anything. So Moat works
 			// against Minion and Replace even though they only sometimes attack.
 			if (game.isType(card, CardType.ATTACK)) {

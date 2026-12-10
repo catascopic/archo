@@ -6,6 +6,7 @@ import dominion.game.Answer
 import dominion.game.CardChoice
 import dominion.game.CardTest
 import dominion.game.GainLimit
+import dominion.game.MinusCoinToken
 import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.Phase
@@ -20,6 +21,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
@@ -78,6 +80,19 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		alice.script.spendCoffers(2)
 		assertFailsWith<IllegalArgumentException> { play(Hamlet) }
 		assertEquals(1, alice.coffers)
+	}
+
+	@Test
+	fun `spending Coffers is +$, so the -$1 token comes off it`() {
+		PlayerScope(game, alice).takeMinusCoinToken()
+		alice.takesCoffers(2)
+		game.put(alice.deck, Copper)
+		alice.script.spendCoffers(2)
+		alice.script.pickNothing()
+		alice.script.pickNothing()
+		play(Hamlet)
+		assertEquals(1, turn.coins)
+		assertFalse(alice.extensions.get<MinusCoinToken>()!!.held)
 	}
 
 	@Test

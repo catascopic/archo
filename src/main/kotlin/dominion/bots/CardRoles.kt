@@ -43,6 +43,11 @@ import dominion.cards.Lighthouse
 import dominion.cards.Lookout
 import dominion.cards.Lurker
 import dominion.cards.Madman
+import dominion.cards.Page
+import dominion.cards.TreasureHunter
+import dominion.cards.Fugitive
+import dominion.cards.Champion
+import dominion.cards.Disciple
 import dominion.cards.Market
 import dominion.cards.MarketSquare
 import dominion.cards.Merchant
@@ -104,10 +109,11 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Forager, Ironmonger, JunkDealer, Mystic, Rebuild, Sage, Vagrant, WanderingMinstrel, Fortress, MarketSquare, Rats,
 	Procession, BanditCamp, Urchin, Madman, Necropolis, RuinedVillage, DameMolly, SirBailey,
 	Artificer, CaravanGuard, Dungeon, LostCity, Magpie, Port, Raze, Storyteller, Guide, Ratcatcher, RoyalCarriage, Transmogrify,
+	Page, TreasureHunter, Fugitive, Champion,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
-internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt, Procession)
+internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt, Procession, Disciple)
 
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
 internal val VILLAGES: Set<CardDef> = setOf(

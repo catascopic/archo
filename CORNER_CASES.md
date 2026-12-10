@@ -788,7 +788,7 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
 
 ### Adventures
 *Rules: each card's Card Reference entry; Durations; Get from deck, then discard.*
-(`AdventuresTest`, rounds 1 to 3 so far)
+(`AdventuresTest`, rounds 1 to 4 so far)
 
 - **Treasure Trove gains its Copper even with no Golds left.** *Treasure Trove.*
 - **Magpie: a revealed Treasure goes into the hand, and anything else back on top.** An Action
@@ -850,6 +850,36 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   a gain too, so a second Duplicate can be called for it. *Duplicate.*
 - **Wine Merchant is discarded from the mat, not called**, at the end of its player's Buy phase
   with $2 or more unspent. *Wine Merchant.*
+- **A Traveller is exchanged when discarded from play**, in Clean-up as at any other time, and
+  only then: not from the hand. Exchanging isn't gaining, so nothing that responds to a gain is
+  offered (Watchtower), and the turn gained nothing. It's offered only while the card is still in
+  the discard pile it went to and its upgrade's pile has one, and the player may keep it instead.
+  Page and Peasant bring their lines' piles outside the Supply, 5 cards each. *Rules §
+  "Travellers"; "Exchanging".*
+- **Treasure Hunter counts what the player to the right gained on their last turn**, in any phase,
+  and nothing with no such turn yet. *Treasure Hunter.*
+- **Warrior discards one card at a time per Traveller in play, itself included**, and trashes each
+  only if it's still in the discard pile and costs $3 or $4. *Warrior.*
+- **Soldier counts other Attacks in play**, not itself. *Soldier.*
+- **Champion's +1 Action comes before the Action card does anything**, even before Reactions to
+  an Attack: so it comes before Snowy Village, which then stops later ones that turn. Not for
+  itself on its first play; played twice by Throne Room, the second play already gets +1, and
+  later ones +2. It stays in play for good, with the Throne Room, and keeps others' Attacks off its
+  player for the rest of the game. *Champion; Snowy Village.*
+- **"Gain a copy" is only from the Supply** (`gainCopyOf`), and only when the top card of that
+  pile has the name: Disciple playing a Soldier gains no Soldier, and Mint, Talisman, Ambassador,
+  Jester, Messenger and Duplicate work the same way. *Rules § "Gain a copy".*
+- **Bridge Troll's −$1 cost and +1 Buy come now and again at the start of its player's next turn**,
+  each for that turn only. *Bridge Troll.*
+- **The −$1 token comes off the next +$1 or more**, from an Action or a Treasure, and goes back;
+  +$0 leaves it, and taking it again while held does nothing. Coffers spent count as +$ too
+  (`CoffersTest`). *Rules § "−$1 token".*
+- **The −1 Card token is removed in place of the first card drawn**, before any shuffle: drawing
+  1 draws nothing, even with no cards to draw, and a shuffle doesn't happen for it. It applies to
+  the Clean-up draw too, and putting it there again while it's there does nothing. Revealing or
+  looking at cards leaves it. A card that draws until the hand has so many (Library, Watchtower,
+  Jack of All Trades: `drawUntil`) loses one draw to it and still draws up to its number; with the
+  hand full already, it leaves the token. *Rules § "−1 Card token".*
 
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;

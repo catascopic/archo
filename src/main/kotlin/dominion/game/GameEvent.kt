@@ -80,6 +80,12 @@ sealed interface GameEvent {
 	data class Played(val player: PlayerId, val card: Card, val leftIn: Zone? = null) : GameEvent
 
 	/**
+	 * [player]'s −$1 token or −1 Card token ([token]) came into effect ([on]: Bridge Troll had them
+	 * take it, Relic had them put it on their deck), or did its work and went back (not [on]).
+	 */
+	data class MinusTokenChanged(val player: PlayerId, val token: MinusToken, val on: Boolean) : GameEvent
+
+	/**
 	 * An ability [card] set up earlier happened now (Caravan's +1 Card at the start of the next
 	 * turn). [eachTurn]: it happens at the start of every turn (Hireling), not once.
 	 */

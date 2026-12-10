@@ -381,8 +381,8 @@ object Jester : KingdomCard("Jester", 5, CardType.ATTACK), Action {
 				// Not logged as a choice: the gain right after says who it was, in words that don't need "they" explained.
 				val whoGains = attacker.choose(Choice.entries, "$player discarded ${discarded.def}: who gains a copy?", subject = discarded, inLog = false)
 				when (whoGains) {
-					Choice.THEY_GAIN -> gain(discarded.def)
-					Choice.YOU_GAIN -> attacker.gain(discarded.def)
+					Choice.THEY_GAIN -> gainCopyOf(discarded.def)
+					Choice.YOU_GAIN -> attacker.gainCopyOf(discarded.def)
 				}
 			}
 		}

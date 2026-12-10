@@ -563,12 +563,27 @@ class Game(
 
 	/**
 	 * Draws up to [count] cards. When the deck runs out, the discard pile is shuffled to form a
-	 * new deck; if both are empty, drawing stops early.
+	 * new deck; if both are empty, drawing stops early. A −1 Card token on the deck
+	 * ([MinusCardToken]) takes the first card's place. Cards that draw until the hand has so many
+	 * (Library) draw one at a time, so the token costs them a draw and they go on, and one whose
+	 * hand is full already doesn't draw and leaves it, as the rules say.
 	 */
-	fun draw(player: Player, count: Int = 1): List<Card> =
-		moveFromDeck(player, count, player.hand, MoveReason.DRAW).also { drawn ->
+	fun draw(player: Player, count: Int = 1): List<Card> {
+		if (count < 1) return emptyList()
+		// The −1 Card token is removed in place of the first card, before any shuffle.
+		val token = player.extensions.get<MinusCardToken>()
+		val toDraw = if (token != null && token.onDeck) {
+			token.onDeck = false
+			record(GameEvent.MinusTokenChanged(player.id, MinusToken.CARD, on = false))
+			count - 1
+		} else {
+			count
+		}
+		if (toDraw == 0) return emptyList()
+		return moveFromDeck(player, toDraw, player.hand, MoveReason.DRAW).also { drawn ->
 			if (drawn.isNotEmpty()) record(GameEvent.Drew(player.id, drawn.size))
 		}
+	}
 
 	/**
 	 * Gains a [def] from the Supply to [to] (the player's discard pile by default).

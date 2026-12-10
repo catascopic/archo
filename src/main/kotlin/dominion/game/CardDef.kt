@@ -42,6 +42,9 @@ enum class CardType(private val label: String) {
 	/** Adventures (Distant Lands, a preview), before Victory: "Action–Reserve–Victory". */
 	RESERVE("Reserve"),
 
+	/** Adventures: exchanged for the next card in its line when discarded from play (Page), after Attack: "Action–Attack–Traveller". */
+	TRAVELLER("Traveller"),
+
 	/** The 2019 errata: plays other cards, and can't play Commands itself, so it can't loop (Band of Misfits). */
 	COMMAND("Command"),
 
@@ -60,7 +63,7 @@ enum class CardType(private val label: String) {
 		 * than given to each entry, because an entry can't refer to the ones declared after it.
 		 */
 		private val PRINTED_ORDER = listOf(
-			ACTION, TREASURE, DURATION, ATTACK, RESERVE, KNIGHT, VICTORY, CURSE,
+			ACTION, TREASURE, DURATION, ATTACK, TRAVELLER, RESERVE, KNIGHT, VICTORY, CURSE,
 			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER,
 		)
 
@@ -518,6 +521,26 @@ interface WhenDiscardThis : Trigger {
 		return Response(card, mandatory = !optional, needs = if (movesThis) listOf(discarded) else emptyList()) {
 			whenDiscardThis(discarded)
 		}
+	}
+}
+
+/**
+ * A Traveller (Adventures: Page, Peasant, and the upgrades in their lines): "When you discard this
+ * from play, you may exchange it for [upgrade]". From play only, in Clean-up or not, and only by
+ * the player who discards it. It's offered only while the exchange could happen: the card is
+ * still in the discard pile it went to (another when-discard ability that moved it first means it
+ * can't be exchanged), and there's an [upgrade] in its pile ("Exchanging"). Exchanging isn't
+ * gaining, so nothing triggers.
+ */
+interface Traveller : Trigger {
+	/** What this is exchanged for: the next card in its line (Page's Treasure Hunter). */
+	val upgrade: CardDef
+
+	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: Card): Response? {
+		val discarded = occurrence.discarded
+		if (discarded.card != card || player != occurrence.discarder || occurrence.from !== inPlay) return null
+		if (!game.canExchange(discarded, upgrade)) return null
+		return Response(card, needs = listOf(discarded)) { exchange(discarded, upgrade) }
 	}
 }
 

@@ -3,7 +3,10 @@ package dominion.cards
 import dominion.cli.EventFormatter
 import dominion.game.CardDef
 import dominion.game.CardTest
+import dominion.game.MinusCardToken
+import dominion.game.MinusCoinToken
 import dominion.game.Player
+import dominion.game.PlayerScope
 import dominion.game.Turn
 import dominion.game.defs
 import dominion.game.put
@@ -15,7 +18,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * Adventures, rounds 1 to 3 (IDEAS.md, "Adventures"). Alice plays the cards; Bob and Carol are
+ * Adventures, rounds 1 to 4 (IDEAS.md, "Adventures"). Alice plays the cards; Bob and Carol are
  * the others.
  *
  * Rules: each card's Card Reference entry.
@@ -697,5 +700,290 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		assertEquals(5, alice.hand.size)
 		play(Giant)
 		assertEquals(1, turn.coins, "Giant turned it face down")
+	}
+
+	// ---- Round 4: Travellers, Bridge Troll, Relic, the −$1 and −1 Card tokens ----
+
+	private fun outside(card: CardDef) = game.pilesOutsideSupply.single { it.name == card.name }
+
+	private fun minusCoinTokenHeld(player: Player) = player.extensions.get<MinusCoinToken>()?.held == true
+
+	private fun minusCardTokenOnDeck(player: Player) = player.extensions.get<MinusCardToken>()?.onDeck == true
+
+	/** Ends [turn] and starts Alice's next: for a third turn, since [nextTurn] always ends the first. */
+	private fun nextTurnAfter(turn: Turn): Turn = runBlocking {
+		turn.cleanUp()
+		game.beginTurn(alice).also { it.startOfTurn() }
+	}
+
+	/** Plays [card] from [player]'s hand in [turn], a turn after Alice's first. */
+	private fun play(turn: Turn, card: CardDef, player: Player = alice) = runBlocking { turn.play(game.put(player.hand, card).single()) }
+
+	@Test
+	fun `Page and Peasant bring their lines' piles outside the Supply, 5 cards each`() {
+		for (upgrade in listOf(TreasureHunter, Warrior, Hero, Champion, Soldier, Fugitive, Disciple)) {
+			assertEquals(5, outside(upgrade).size, "$upgrade")
+			assertTrue(game.supply.pileFor(upgrade) == null, "$upgrade isn't in the Supply")
+		}
+	}
+
+	@Test
+	fun `Page discarded from play in Clean-up is exchanged for a Treasure Hunter, which isn't a gain`() = runBlocking {
+		repeat(6) { game.put(alice.deck, Copper) }
+		game.put(alice.hand, Watchtower) // a gain would offer it
+		play(Page)
+		val pages = game.supply.pileFor(Page)!!.size
+		alice.script.pick(Page)
+		turn.cleanUp()
+		assertEquals(listOf<CardDef>(TreasureHunter, Watchtower, Copper), alice.discard.defs(), "then the hand, with Page's Copper")
+		assertEquals(pages + 1, game.supply.pileFor(Page)!!.size, "back on its pile")
+		assertEquals(4, outside(TreasureHunter).size)
+		assertTrue(turn.gainedBy(alice).isEmpty())
+	}
+
+	@Test
+	fun `a Traveller can be kept, and isn't offered from the hand or once its upgrade has run out`() = runBlocking {
+		repeat(6) { game.put(alice.deck, Copper) }
+		game.put(alice.hand, Peasant) // discarded from the hand: not asked
+		play(Peasant)
+		play(Page)
+		alice.script.pickNothing() // keeps the Peasant
+		repeat(5) { alice.gains(TreasureHunter) } // the Treasure Hunters run out: the Page isn't asked
+		turn.cleanUp()
+		assertEquals(2, alice.discard.defs().count { it == Peasant })
+		assertTrue(Page in alice.discard.defs())
+	}
+
+	@Test
+	fun `Treasure Hunter gains a Silver per card the player to the right gained on their last turn`() {
+		val carols = turnOf(carol) // Carol is to Alice's right
+		buy(carols, coins = 8, Silver, Estate)
+		runBlocking { PlayerScope(game, carol).gain(Curse) } // gained outside the Buy phase counts too
+		runBlocking { carols.cleanUp() }
+		val next = game.beginTurn(alice)
+		val coins = next.coins
+		val actions = next.actions
+		play(next, TreasureHunter)
+		assertEquals(listOf<CardDef>(Silver, Silver, Silver), alice.discard.defs())
+		assertEquals(coins + 1, next.coins)
+		assertEquals(actions + 1, next.actions)
+	}
+
+	@Test
+	fun `Treasure Hunter gains nothing when the player to the right hasn't had a turn`() {
+		play(TreasureHunter)
+		assertTrue(alice.discard.isEmpty())
+	}
+
+	@Test
+	fun `Warrior makes each other player discard a card per Traveller in play, trashing those costing $3 or $4`() {
+		repeat(2) { game.put(alice.deck, Copper) }
+		game.put(alice.inPlay, Page)
+		game.put(bob.deck, Copper, Silver) // Silver on top
+		game.put(carol.deck, Gold, Village)
+		play(Warrior)
+		assertEquals(2, alice.hand.size)
+		assertEquals(listOf<CardDef>(Copper), bob.discard.defs())
+		assertEquals(listOf<CardDef>(Gold), carol.discard.defs())
+		assertTrue(Silver in game.trash && Village in game.trash)
+	}
+
+	@Test
+	fun `Hero gives $2 and gains a Treasure of any cost`() {
+		alice.script.pick(Gold)
+		play(Hero)
+		assertEquals(2, turn.coins)
+		assertEquals(listOf<CardDef>(Gold), alice.discard.defs())
+	}
+
+	@Test
+	fun `Champion gives +1 Action before each later Action, not itself, and stays in play for good`() {
+		repeat(20) { game.put(alice.deck, Copper) }
+		val actions = turn.actions
+		play(Champion)
+		assertEquals(actions + 1, turn.actions)
+		play(Village)
+		assertEquals(actions + 1 + 1 + 2, turn.actions)
+		val next = nextTurnAfter(nextTurn())
+		val now = next.actions
+		play(next, Village)
+		assertEquals(now + 1 + 2, next.actions)
+		assertTrue(Champion in alice.inPlay.defs())
+	}
+
+	@Test
+	fun `Champion's +1 Action comes before Snowy Village, which stops the rest`() {
+		val actions = turn.actions
+		play(Champion)
+		play(SnowyVillage)
+		play(Village)
+		assertEquals(actions + 1 + 1 + 4, turn.actions)
+	}
+
+	@Test
+	fun `Champion played twice by Throne Room gives +1 Action for its second play, and +2 after`() {
+		repeat(20) { game.put(alice.deck, Copper) }
+		val actions = turn.actions
+		game.put(alice.hand, Champion)
+		alice.script.pick(Champion)
+		play(ThroneRoom)
+		assertEquals(actions + 1 + 1 + 1, turn.actions)
+		play(Village)
+		assertEquals(actions + 3 + 2 + 2, turn.actions)
+		nextTurn()
+		assertEquals(listOf<CardDef>(ThroneRoom, Champion), alice.inPlay.defs())
+	}
+
+	@Test
+	fun `Champion keeps other players' Attacks off you for the rest of the game`() {
+		repeat(20) { game.put(alice.deck, Copper) }
+		play(Champion)
+		val bobs = turnOf(bob)
+		play(bobs, Militia, player = bob) // Alice isn't asked to discard
+		assertEquals(5, alice.hand.size)
+	}
+
+	@Test
+	fun `Soldier gives $2 and $1 per other Attack in play, and makes those with 4 or more cards discard one`() {
+		game.put(alice.inPlay, Militia)
+		game.put(bob.hand, Copper, Copper, Estate, Copper)
+		game.put(carol.hand, Copper, Copper, Copper)
+		bob.script.pick(Estate)
+		play(Soldier)
+		assertEquals(3, turn.coins)
+		assertEquals(listOf<CardDef>(Estate), bob.discard.defs())
+		assertEquals(3, carol.hand.size)
+	}
+
+	@Test
+	fun `Fugitive draws 2, gives +1 Action, then discards a card`() {
+		game.put(alice.deck, Estate, Copper)
+		val actions = turn.actions
+		alice.script.pick(Estate)
+		play(Fugitive)
+		assertEquals(actions + 1, turn.actions)
+		assertEquals(listOf<CardDef>(Copper), alice.hand.defs())
+		assertEquals(listOf<CardDef>(Estate), alice.discard.defs())
+	}
+
+	@Test
+	fun `Disciple plays an Action twice and gains a copy of it`() {
+		game.put(alice.deck, Copper, Copper)
+		val actions = turn.actions
+		alice.script.pick(Village)
+		game.put(alice.hand, Village)
+		play(Disciple)
+		assertEquals(actions + 4, turn.actions)
+		assertEquals(listOf<CardDef>(Village), alice.discard.defs())
+	}
+
+	@Test
+	fun `Disciple gains no copy of a card from outside the Supply`() {
+		game.put(alice.hand, Soldier)
+		alice.script.pick(Soldier)
+		play(Disciple)
+		assertEquals(4, turn.coins, "played twice")
+		assertTrue(alice.discard.isEmpty())
+		assertEquals(5, outside(Soldier).size)
+	}
+
+	@Test
+	fun `Bridge Troll gives the others their -$1 token, and +1 Buy and $1 off costs this turn and next`() {
+		repeat(20) { game.put(alice.deck, Copper) }
+		val buys = turn.buys
+		play(BridgeTroll)
+		assertTrue(minusCoinTokenHeld(bob) && minusCoinTokenHeld(carol))
+		assertEquals(buys + 1, turn.buys)
+		assertEquals(2, game.costOf(Village))
+		val next = nextTurn()
+		assertEquals(1 + 1, next.buys)
+		assertEquals(2, game.costOf(Village))
+		nextTurnAfter(next)
+		assertEquals(3, game.costOf(Village))
+	}
+
+	@Test
+	fun `the -$1 token takes $1 off the next +$, once, and taking it again while held does nothing`() {
+		val bobs = turnOf(bob)
+		val them = PlayerScope(game, bob)
+		them.takeMinusCoinToken()
+		them.takeMinusCoinToken()
+		play(bobs, Peasant, player = bob)
+		assertEquals(0, bobs.coins)
+		assertFalse(minusCoinTokenHeld(bob))
+		play(bobs, Peasant, player = bob)
+		assertEquals(1, bobs.coins)
+		val log = EventFormatter(game)
+		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Bob returns their -\$1 token, getting \$1 less" })
+	}
+
+	@Test
+	fun `the -$1 token comes off a Treasure's $ too, and stays through +$0`() {
+		val bobs = turnOf(bob)
+		PlayerScope(game, bob).takeMinusCoinToken()
+		play(bobs, Champion, player = bob) // no +$
+		assertTrue(minusCoinTokenHeld(bob))
+		play(bobs, Silver, player = bob)
+		assertEquals(1, bobs.coins)
+		assertFalse(minusCoinTokenHeld(bob))
+	}
+
+	@Test
+	fun `Relic makes $2 and puts each other player's -1 Card token on their deck`() {
+		play(Relic)
+		assertEquals(2, turn.coins)
+		assertTrue(minusCardTokenOnDeck(bob) && minusCardTokenOnDeck(carol))
+		val log = EventFormatter(game)
+		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Bob puts their -1 Card token on their deck" })
+	}
+
+	@Test
+	fun `the -1 Card token is removed in place of the first card drawn`() {
+		game.put(alice.deck, Silver, Gold) // Gold on top
+		PlayerScope(game, alice).putMinusCardTokenOnDeck()
+		PlayerScope(game, alice).putMinusCardTokenOnDeck() // already there: nothing more
+		play(Page) // +1 Card: just the token
+		assertTrue(alice.hand.isEmpty())
+		assertFalse(minusCardTokenOnDeck(alice))
+		play(Page)
+		assertEquals(listOf<CardDef>(Gold), alice.hand.defs())
+	}
+
+	@Test
+	fun `the -1 Card token goes even with no cards to draw, and without a shuffle`() {
+		game.put(alice.discard, Copper, Copper)
+		PlayerScope(game, alice).putMinusCardTokenOnDeck()
+		play(Page)
+		assertFalse(minusCardTokenOnDeck(alice))
+		assertTrue(alice.hand.isEmpty())
+		assertEquals(2, alice.discard.size, "not shuffled")
+	}
+
+	@Test
+	fun `the -1 Card token makes the Clean-up hand one card short`() = runBlocking {
+		repeat(10) { game.put(alice.deck, Copper) }
+		PlayerScope(game, alice).putMinusCardTokenOnDeck()
+		turn.cleanUp()
+		assertEquals(4, alice.hand.size)
+	}
+
+	@Test
+	fun `the -1 Card token costs a draw-until card one draw, and it still draws up to its number`() {
+		repeat(10) { game.put(alice.deck, Copper) }
+		PlayerScope(game, alice).putMinusCardTokenOnDeck()
+		play(Library)
+		assertEquals(7, alice.hand.size)
+		assertFalse(minusCardTokenOnDeck(alice))
+		assertEquals(3, alice.deck.size)
+	}
+
+	@Test
+	fun `a draw-until card with the hand full already leaves the -1 Card token`() {
+		repeat(7) { game.put(alice.hand, Copper) }
+		game.put(alice.deck, Copper)
+		PlayerScope(game, alice).putMinusCardTokenOnDeck()
+		play(Watchtower)
+		assertTrue(minusCardTokenOnDeck(alice))
+		assertEquals(1, alice.deck.size)
 	}
 }

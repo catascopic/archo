@@ -44,8 +44,8 @@ sealed interface Lifetime {
 	/**
 	 * No time limit. For an ability that happens once, at a moment still to come (Caravan's start
 	 * of next turn, Outpost's extra turn), it lasts until it has happened. A game rule's abilities
-	 * have it too ([GameRule.GlobalAbilities]: Footpad's draw), and later, abilities for the rest of
-	 * the game (Champion) will.
+	 * have it too ([GameRule.GlobalAbilities]: Footpad's draw), and so do abilities for the rest of
+	 * the game ([Play.forRestOfGame]: Champion).
 	 */
 	data object Unlimited : Lifetime
 
@@ -108,6 +108,13 @@ class PlayerControl(val controlled: Player, val controller: Player) : Modifier
 
 /** Attacks other players play don't affect the owner (Lighthouse). See [Game.isProtectedFromAttacks]. */
 data object AttackProtection : Modifier
+
+/**
+ * Each time the owner plays a card [which] allows, they first get +[amount] [bonus], before the
+ * card does anything, and before other players react to it if it's an Attack (Champion: +1 Action
+ * for each Action card). It's a bonus, so Snowy Village's "+Actions give nothing" applies to it.
+ */
+class PlayBonus(val which: CardSpec, val bonus: Bonus, val amount: Int) : Modifier
 
 /**
  * Triggers on occurrences. The trigger window asks every ability in effect for a response to

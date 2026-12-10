@@ -179,7 +179,7 @@ object JackOfAllTrades : KingdomCard("Jack of All Trades", 4), Action {
 		if (top != null) {
 			if (mayDo(Purpose.DISCARD, top)) discard(top) else putOnDeck(top)
 		}
-		if (hand.size < 5) draw(5 - hand.size)
+		drawUntil(5)
 		trash(notOfType(CardType.TREASURE), from = hand, optional = true)
 	}
 }

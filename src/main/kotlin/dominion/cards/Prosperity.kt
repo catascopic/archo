@@ -73,7 +73,7 @@ object Mint : KingdomCard("Mint", 5), Action, WhenGainThis {
 		val treasure = chooseCard(
 			TreasureCard, hand, Purpose.GAIN, optional = true, verb = "Reveal") ?: return
 		reveal(treasure)
-		gain(treasure.def)
+		gainCopyOf(treasure.def)
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
@@ -89,9 +89,7 @@ object Mint : KingdomCard("Mint", 5), Action, WhenGainThis {
 object Watchtower : KingdomCard("Watchtower", 3), Action, GainReaction {
 	override suspend fun Play.effect() {
 		// "Draw until", not +Cards: nothing that changes bonuses affects it.
-		while (hand.size < 6) {
-			if (draw(1).isEmpty()) break // nothing left to draw
-		}
+		drawUntil(6)
 	}
 
 	override suspend fun PlayerScope.reactToGain(gained: Tracked) {
@@ -570,7 +568,7 @@ object Talisman : KingdomCard("Talisman", 4), Treasure {
 			about = "gains a copy of each non-Victory card bought for \$4 or less",
 			// "$4 or less" has no Potion in it.
 			condition = { it.cost <= 4 && potionsIn(it.bought.def) == 0 && !it.bought.isVictory },
-		) { purchase -> gain(purchase.bought.def) }
+		) { purchase -> gainCopyOf(purchase.bought.def) }
 	}
 }
 

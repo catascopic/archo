@@ -493,7 +493,7 @@ object Ambassador : KingdomCard("Ambassador", 3, CardType.ATTACK), Action {
 			it.def == revealed.def && canReturnToSupply(it.def)
 		}
 		returning.forEach { returnToSupply(it) }
-		attack { gain(revealed.def) }
+		attack { gainCopyOf(revealed.def) }
 	}
 }
 

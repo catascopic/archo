@@ -2,13 +2,18 @@ package dominion.cards
 
 import dominion.game.ANY_NUMBER
 import dominion.game.Action
+import dominion.game.ActionCard
 import dominion.game.AnyCard
+import dominion.game.Bonus
 import dominion.game.Card
+import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.GainLimit
+import dominion.game.GameRule
 import dominion.game.Occurrence
 import dominion.game.Response
 import dominion.game.ScoringScope
+import dominion.game.Traveller
 import dominion.game.Trigger
 import dominion.game.Victory
 import dominion.game.upTo
@@ -93,6 +98,22 @@ object Artificer : KingdomCard("Artificer", 5), Action {
 }
 
 /**
+ * Each other player it affects takes their −$1 token. +1 Buy, and cards cost $1 less this turn;
+ * at the start of your next turn, the same again.
+ */
+object BridgeTroll : KingdomCard("Bridge Troll", 5, CardType.ATTACK, CardType.DURATION), Action {
+	override suspend fun Play.effect() {
+		attack { takeMinusCoinToken() }
+		plusBuys(1)
+		thisTurn { reduceCosts(1) }
+		atStartOfNextTurn {
+			plusBuys(1)
+			thisTurn { reduceCosts(1) }
+		}
+	}
+}
+
+/**
  * +1 Card, +1 Action, and +$1 at the start of your next turn. When another player plays an Attack,
  * you may first play it from your hand: then the +1 Action is wasted (it's not your turn), the
  * +$1 comes on your next turn, and it stays in play until that turn's Clean-up.
@@ -152,7 +173,7 @@ object Duplicate : KingdomCard("Duplicate", 4, CardType.RESERVE), Action, Trigge
 
 	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? {
 		val gained = occurrence.gained.card
-		return if (occurrence.gainer == player && (AnyCard costing upTo(6)).matches(game, gained)) mayCall(card) { gain(gained.def) } else null
+		return if (occurrence.gainer == player && (AnyCard costing upTo(6)).matches(game, gained)) mayCall(card) { gainCopyOf(gained.def) } else null
 	}
 }
 
@@ -294,7 +315,7 @@ object Messenger : KingdomCard("Messenger", 4), Action, WhenGainThis {
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		if (isYourTurn(inPhase = Phase.BUY) && gainedThisTurn(Phase.BUY).first() == card.card) {
 			val gained = gainCardCostingUpTo(4) ?: return
-			for (other in others) other.gain(gained.card.def)
+			for (other in others) other.gainCopyOf(gained.card.def)
 		}
 	}
 }
@@ -320,6 +341,36 @@ object Miser : KingdomCard("Miser", 4), Action {
 	enum class Choice(override val label: String) : Labeled {
 		COPPER("Put a Copper from your hand onto your Tavern mat"),
 		COINS("+\$1 per Copper on your Tavern mat"),
+	}
+}
+
+/**
+ * +1 Card, +1 Action. Discarded from play, it may be exchanged for a Treasure Hunter, the first
+ * step of its line: Treasure Hunter, Warrior, Hero, Champion. A game with Page has those four
+ * piles, 5 cards each, outside the Supply.
+ */
+object Page : KingdomCard("Page", 2, CardType.TRAVELLER), Action, Traveller {
+	override val upgrade = TreasureHunter
+	override val inGamesUsingThis = listOf(TreasureHunter.Pile, Warrior.Pile, Hero.Pile, Champion.Pile)
+
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+	}
+}
+
+/**
+ * +1 Buy, +$1. Discarded from play, it may be exchanged for a Soldier, the first step of its
+ * line: Soldier, Fugitive, Disciple (and Teacher, still to come). A game with Peasant has those
+ * piles, 5 cards each, outside the Supply.
+ */
+object Peasant : KingdomCard("Peasant", 2, CardType.TRAVELLER), Action, Traveller {
+	override val upgrade = Soldier
+	override val inGamesUsingThis = listOf(Soldier.Pile, Fugitive.Pile, Disciple.Pile)
+
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		plusCoins(1)
 	}
 }
 
@@ -376,6 +427,16 @@ object Raze : KingdomCard("Raze", 2), Action {
 		val kept = chooseCard(AnyCard, looking, Purpose.TAKE_INTO_HAND, optional = false) ?: return
 		putIntoHand(kept)
 		discardAll(looking)
+	}
+}
+
+/** $2. Each other player it affects puts their −1 Card token on their deck. */
+object Relic : KingdomCard("Relic", 5, CardType.ATTACK), Treasure {
+	override val coinValue = 2
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		attack { putMinusCardTokenOnDeck() }
 	}
 }
 
@@ -493,9 +554,126 @@ object WineMerchant : KingdomCard("Wine Merchant", 5, CardType.RESERVE), Action,
 	}
 }
 
-/** The Adventures Kingdom piles implemented so far: rounds 1 to 3 of the plan in IDEAS.md. */
+// ---- Traveller upgrades: outside the Supply, in piles of 5 that Page and Peasant bring ----
+//
+// Each is exchanged for the next card in its line when discarded from play ([Traveller]). Their
+// costs are printed with a "*", which only says they aren't in the Supply.
+
+/**
+ * +1 Action, +$1. Gains a Silver for each card the player to your right gained on their last
+ * turn: the whole turn, from before it ended, not anything gained since.
+ */
+object TreasureHunter : CardDef("Treasure Hunter", 3, CardType.TRAVELLER), Action, Traveller {
+	val Pile = GameRule.PileOutsideSupply(TreasureHunter, 5)
+	override val upgrade = Warrior
+
+	override suspend fun Play.effect() {
+		plusActions(1)
+		plusCoins(1)
+		val right = game.playerToTheRightOf(player)
+		val theyGained = game.lastTurnOf(right)?.gainedBy(right).orEmpty()
+		repeat(theyGained.size) { gain(Silver) }
+	}
+}
+
+/**
+ * +2 Cards. For each Traveller you have in play, this one included, each other player it affects
+ * discards their top card, and trashes it if it costs $3 or $4. One card at a time, so they
+ * reshuffle as they need to; a card that leaves their discard pile as it's discarded (a
+ * Reaction to being discarded) isn't trashed.
+ */
+object Warrior : CardDef("Warrior", 4, CardType.ATTACK, CardType.TRAVELLER), Action, Traveller {
+	val Pile = GameRule.PileOutsideSupply(Warrior, 5)
+	override val upgrade = Hero
+
+	override suspend fun Play.effect() {
+		plusCards(2)
+		val travellers = inPlay.count { game.isType(it, CardType.TRAVELLER) }
+		attack {
+			repeat(travellers) {
+				val top = discardFromDeck() ?: return@attack
+				if (top in discardPile && (AnyCard costing between(3, 4)).matches(game, top)) trash(top)
+			}
+		}
+	}
+}
+
+/** +$2. Gain a Treasure card, of any cost. */
+object Hero : CardDef("Hero", 5, CardType.TRAVELLER), Action, Traveller {
+	val Pile = GameRule.PileOutsideSupply(Hero, 5)
+	override val upgrade = Champion
+
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		gainCard(TreasureCard)
+	}
+}
+
+/**
+ * +1 Action. For the rest of the game, other players' Attacks don't affect you, and each time
+ * you play an Action card you first get +1 Action. It stays in play for good; played twice, it
+ * gives +2 Actions. Not for itself as it's first played, since that comes before it's set up.
+ */
+object Champion : CardDef("Champion", 6, CardType.DURATION), Action {
+	val Pile = GameRule.PileOutsideSupply(Champion, 5)
+
+	override suspend fun Play.effect() {
+		plusActions(1)
+		forRestOfGame {
+			protectFromAttacks()
+			firstGetWhenPlaying(ActionCard, Bonus.ACTIONS)
+		}
+	}
+}
+
+/**
+ * +$2, then +$1 more for each other Attack you have in play. Each other player it affects with 4
+ * or more cards in hand discards a card.
+ */
+object Soldier : CardDef("Soldier", 3, CardType.ATTACK, CardType.TRAVELLER), Action, Traveller {
+	val Pile = GameRule.PileOutsideSupply(Soldier, 5)
+	override val upgrade = Fugitive
+
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		plusCoins(inPlay.count { it != card && game.isType(it, CardType.ATTACK) })
+		attack { if (hand.size >= 4) discardFromHand(1) }
+	}
+}
+
+/** +2 Cards, +1 Action, then discard a card. */
+object Fugitive : CardDef("Fugitive", 4, CardType.TRAVELLER), Action, Traveller {
+	val Pile = GameRule.PileOutsideSupply(Fugitive, 5)
+	override val upgrade = Disciple
+
+	override suspend fun Play.effect() {
+		plusCards(2)
+		plusActions(1)
+		discardFromHand(1)
+	}
+}
+
+/**
+ * You may play an Action card from your hand twice, then gain a copy of it (from the Supply
+ * only). A Traveller, but not exchanged for anything yet: Teacher, its upgrade, comes in a later
+ * round.
+ */
+object Disciple : CardDef("Disciple", 5, CardType.TRAVELLER), Action {
+	val Pile = GameRule.PileOutsideSupply(Disciple, 5)
+
+	override suspend fun Play.effect() {
+		val action = chooseCard(ActionCard, hand, Purpose.PLAY, optional = true) ?: return
+		playAsThroneRoom(action, times = 2)
+		gainCopyOf(action.def)
+	}
+}
+
+/** The Traveller upgrades, in their piles outside the Supply. */
+val TRAVELLER_UPGRADES: List<CardDef> = listOf(TreasureHunter, Warrior, Hero, Champion, Soldier, Fugitive, Disciple)
+
+/** The Adventures Kingdom piles implemented so far: rounds 1 to 4 of the plan in IDEAS.md. */
 val ADVENTURES: List<KingdomPile> = listOf(
-	Amulet, Artificer, CaravanGuard, CoinOfTheRealm, DistantLands, Dungeon, Duplicate, Gear, Giant, Guide, HauntedWoods,
-	Hireling, LostCity, Magpie, Messenger, Miser, Port, Ranger, Ratcatcher, Raze, RoyalCarriage, Storyteller, SwampHag,
-	Transmogrify, TreasureTrove, WineMerchant,
+	Amulet, Artificer, BridgeTroll, CaravanGuard, CoinOfTheRealm, DistantLands, Dungeon, Duplicate, Gear, Giant, Guide,
+	HauntedWoods, Hireling, LostCity, Magpie, Messenger, Miser, Page, Peasant, Port, Ranger, Ratcatcher, Raze, Relic,
+	RoyalCarriage, Storyteller, SwampHag, Transmogrify, TreasureTrove, WineMerchant,
 )

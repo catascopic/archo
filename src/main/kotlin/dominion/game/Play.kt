@@ -133,6 +133,13 @@ class Play internal constructor(
 	 */
 	fun during(extraTurn: ExtraTurn, setUp: OngoingScope.() -> Unit) = abilitiesLasting(Lifetime.DuringTurn(extraTurn)).setUp()
 
+	/**
+	 * Sets up ongoing abilities that last for the rest of the game (Champion). From a Duration
+	 * they keep it in play for good, unless this play loses track of it, and then they stop after
+	 * this turn (2025 rule).
+	 */
+	fun forRestOfGame(setUp: OngoingScope.() -> Unit) = abilitiesLasting(Lifetime.Unlimited).setUp()
+
 	/** Sets up ongoing abilities that last for the rest of this turn (Merchant, Bridge). */
 	fun thisTurn(setUp: OngoingScope.() -> Unit) = abilitiesLasting(Lifetime.ThisTurn).setUp()
 
@@ -281,6 +288,12 @@ class OngoingScope internal constructor(
 
 	/** Attacks other players play don't affect you (Lighthouse). */
 	fun protectFromAttacks() = setUp(AttackProtection)
+
+	/**
+	 * When you play a card [which] allows, you first get +[amount] [bonus] (Champion:
+	 * `firstGetWhenPlaying(ActionCard, Bonus.ACTIONS)`). See [PlayBonus].
+	 */
+	fun firstGetWhenPlaying(which: CardSpec, bonus: Bonus, amount: Int = 1) = setUp(PlayBonus(which, bonus, amount))
 
 	/**
 	 * Cards cost $[amount] less (Bridge: `reduceCosts(1)`), or only those [which] allows (Quarry:

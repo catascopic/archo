@@ -1399,7 +1399,32 @@ needs, the biggest engine changes last:
    (Wine Merchant). Several at one window are resolved in the order the player picks, as
    start-of-turn Durations are. Royal Carriage replays the Action only if it's still in play: the
    lose-track rule.
-4. **Travellers:** Page (Treasure Hunter, Warrior, Hero, Champion) and Peasant (Soldier,
+4. **Travellers, Bridge Troll, Relic** (done). As built:
+   - `Traveller` (a `Trigger`, beside `WhenDiscardThis`) has the card's `upgrade` and offers the
+     exchange on a `CardDiscarded` from play by its owner, in Clean-up too (`WhenDiscardThis`
+     skips Clean-up; Clean-up already discards play one card at a time, each with a window). It's
+     offered only while `canExchange` holds, so a card moved by another when-discard ability
+     isn't. The new `CardType.TRAVELLER` prints after Attack.
+   - Page and Peasant name their lines' piles in `inGamesUsingThis`, 5 cards each
+     (`PileOutsideSupply`); the upgrades are plain `CardDef`s, listed in `TRAVELLER_UPGRADES`
+     among the non-Kingdom cards. Disciple has the Traveller type but no exchange until Teacher.
+   - "Gain a copy" is `PlayerScope.gainCopyOf`, from the Supply only (Rules § "Gain a copy"), and
+     the cards that say it (Mint, Talisman, Ambassador, Jester, Messenger, Duplicate) use it now,
+     so none of them takes a card from a pile outside the Supply.
+   - Champion: `Play.forRestOfGame { … }`, a `Lifetime.Unlimited` block, with
+     `protectFromAttacks()` and `firstGetWhenPlaying(ActionCard, Bonus.ACTIONS)`, a new modifier
+     (`PlayBonus`) that `Turn.resolve` applies right after the play is recorded, before
+     Reactions and the card's instructions. Round 6's +1 Action token will be one too. As a
+     Duration's ability it keeps Champion in play for good.
+   - The tokens (game/Tokens.kt): `MinusCoinToken` and `MinusCardToken`, player extensions with
+     one flag each, shown in the status while in effect. `Turn.giveBonus`, which spent Coffers go through too, takes the
+     −$1 off +$1 or more; `Game.draw` takes the −1 Card off the count before drawing, so no
+     shuffle happens for it. Both log as `GameEvent.MinusTokenChanged`.
+   - The bots always exchange (it's the card's own response), and treat Page, Treasure Hunter,
+     Fugitive and Champion as non-terminals and Disciple as a throne-room. They don't buy Page
+     or Peasant much yet.
+
+   Planned: Page (Treasure Hunter, Warrior, Hero, Champion) and Peasant (Soldier,
    Fugitive, Disciple; Teacher waits for round 6). New:
    - "When you discard this from play": a when-discard window in Clean-up, where a Traveller may
      be exchanged (`Game.exchange`, as Trader and Hermit do) for the next card in its line.

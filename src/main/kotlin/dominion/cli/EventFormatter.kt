@@ -7,6 +7,7 @@ import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.LookingAtZone
+import dominion.game.MinusToken
 import dominion.game.MoveReason
 import dominion.game.Phase
 import dominion.game.PlayerId
@@ -67,6 +68,14 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			is GameEvent.LaterAbilityResolved ->
 				"  ${subject(event.player, "resolve", "resolves")} ${event.card.def} ${if (event.eachTurn) "(each turn)" else "from last turn"}"
 			is GameEvent.OngoingAbilityResolved -> "  ${subject(event.player, "resolve", "resolves")} ${event.card.def}"
+			is GameEvent.MinusTokenChanged -> when (event.token) {
+				MinusToken.COIN ->
+					if (event.on) "  ${subject(event.player, "take", "takes")} ${their(event.player)} -\$1 token"
+					else "  ${subject(event.player, "return", "returns")} ${their(event.player)} -\$1 token, getting \$1 less"
+				MinusToken.CARD ->
+					if (event.on) "  ${subject(event.player, "put", "puts")} ${their(event.player)} -1 Card token on ${their(event.player)} deck"
+					else "  ${subject(event.player, "remove", "removes")} ${their(event.player)} -1 Card token, drawing one card fewer"
+			}
 			is GameEvent.Bought ->
 				"  ${subject(event.player, "buy", "buys")} ${event.card}" + if (event.overpaid.isNone) "" else ", overpaying ${event.overpaid}"
 			is GameEvent.EmbargoTokenAdded ->
@@ -230,6 +239,9 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 	private fun zone(zone: Zone): String = zone.describe(zone.owner?.let(::possessive) ?: "")
 
 	private fun hand(player: PlayerId): String = zone(game.player(player).hand)
+
+	/** "your" or "their", after [subject]: "You take your", "Bob takes their". */
+	private fun their(player: PlayerId) = if (player == viewer) "your" else "their"
 
 	/** "You play" or "Bot plays". */
 	private fun subject(player: PlayerId, youVerb: String, theyVerb: String) =

@@ -64,8 +64,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * On whoever's turn it is, for this player: on another player's turn, only +Cards does
 	 * anything (see [Turn.giveBonus]). Between turns there are no pools to add to.
 	 */
-	private fun giveBonus(bonus: Bonus, amount: Int) {
-		game.currentTurn?.giveBonus(bonus, amount, this)
+	private fun giveBonus(bonus: Bonus, amount: Int, inLog: Boolean = true) {
+		game.currentTurn?.giveBonus(bonus, amount, this, inLog)
 	}
 
 	/** Whether it's anyone's Clean-up phase now ("other than in Clean-up": Tunnel, Weaver, Trail). */
@@ -94,6 +94,24 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	fun draw(count: Int = 1): List<Card> = game.draw(player, count)
 
+	/**
+	 * "Draw until you have [handSize] cards in hand" (Library, Watchtower, Jack of All Trades), until
+	 * the hand has [handSize] or there's nothing left to draw. With [eachDrawn], one card at a
+	 * time, each handed to it before the next (Library sets Actions aside); without, together, as
+	 * one draw. A −1 Card token on the deck takes one draw and the drawing goes on; with the hand
+	 * full already, it's left there.
+	 *
+	 * `(suspend (Card) -> Unit)?` is a function type that may be null: the parentheses make the `?`
+	 * apply to the whole type, not to its Unit result.
+	 */
+	suspend fun drawUntil(handSize: Int, eachDrawn: (suspend (Card) -> Unit)? = null) {
+		while (hand.size < handSize) {
+			val drawn = draw(if (eachDrawn == null) handSize - hand.size else 1)
+			if (eachDrawn != null) for (card in drawn) eachDrawn(card)
+			if (drawn.isEmpty() && deck.isEmpty() && discardPile.isEmpty()) return
+		}
+	}
+
 	// Gaining, trashing and discarding set off abilities ("when you gain / trash / discard…"),
 	// so each has one route, here: it moves the cards, then opens a trigger window. Every other
 	// way of doing them (Play.trashThis, discardFromDeck, Clean-up) comes through these. Game's
@@ -117,6 +135,17 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		if (controllerGains { gain(card) }) return null
 		val from = game.pileToGainFrom(card) ?: return null
 		return afterGaining(game.gain(player, card, dest), from)
+	}
+
+	/**
+	 * "Gain a copy of it" (Disciple, Duplicate, Jester, Messenger): only from the Supply, and only
+	 * if its pile's top card has that name (Rules § "Gain a copy"). So not a Spoils or a Traveller
+	 * upgrade from outside the Supply, and not a Knight from under a different one. Null if
+	 * there's none to gain. See [gain].
+	 */
+	suspend fun gainCopyOf(card: CardDef, dest: Destination = discardPile): Tracked? {
+		val top = game.supply.pileFor(card)?.top ?: return null
+		return gain(top, dest)
 	}
 
 	/**
@@ -364,7 +393,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			"$player can't spend $count Coffers now (they may spend ${game.coffersSpendableBy(player)})"
 		}
 		player.coffers -= count
-		game.currentTurn!!.addCoinsFromCoffers(count) // `!!`: there is one, or no Coffers could be spent
+		giveBonus(Bonus.COINS, count, inLog = false) // logged as the spending, just below
 		game.record(GameEvent.CoffersSpent(player.id, count, player.coffers))
 	}
 
@@ -501,6 +530,22 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		if (!game.isTrackable(card)) return false
 		turn.play(card.card, times, by = player)
 		return true
+	}
+
+	/** "Takes their −$1 token" (Bridge Troll's victims): see [MinusCoinToken]. Nothing if they have it already. */
+	fun takeMinusCoinToken() {
+		val token = player.extensions.getOrPut(::MinusCoinToken)
+		if (token.held) return
+		token.held = true
+		game.record(GameEvent.MinusTokenChanged(player.id, MinusToken.COIN, on = true))
+	}
+
+	/** "Puts their −1 Card token on their deck" (Relic's victims): see [MinusCardToken]. Nothing if it's there already. */
+	fun putMinusCardTokenOnDeck() {
+		val token = player.extensions.getOrPut(::MinusCardToken)
+		if (token.onDeck) return
+		token.onDeck = true
+		game.record(GameEvent.MinusTokenChanged(player.id, MinusToken.CARD, on = true))
 	}
 
 	/**

@@ -118,11 +118,8 @@ object Laboratory : KingdomCard("Laboratory", 5), Action {
 object Library : KingdomCard("Library", 5), Action {
 	override suspend fun Play.effect() {
 		val setAside = newSetAsideZone()
-		while (hand.size < 7) {
-			val drawn = draw().singleOrNull() ?: break // deck and discard pile are both empty
-			if (drawn.isAction && mayDo(Purpose.SET_ASIDE, drawn)) {
-				game.move(drawn, setAside)
-			}
+		drawUntil(7) { drawn ->
+			if (drawn.isAction && mayDo(Purpose.SET_ASIDE, drawn)) game.move(drawn, setAside)
 		}
 		discardAll(setAside)
 	}

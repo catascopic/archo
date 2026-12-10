@@ -3,6 +3,7 @@ package dominion.cli
 import dominion.cards.Bridge
 import dominion.cards.Caravan
 import dominion.cards.Charlatan
+import dominion.cards.Champion
 import dominion.cards.Collection
 import dominion.cards.Duchy
 import dominion.cards.Footpad
@@ -51,6 +52,18 @@ class AbilityTextTest : CardTest(players = 2, kingdom = listOf(Footpad, Charlata
 	fun `an ability at the start of each turn says so`() {
 		play(Hireling)
 		assertEquals(listOf("At the start of each of your turns: Hireling"), linesFor(alice))
+	}
+
+	@Test
+	fun `abilities for the rest of the game say so, and Champion's +1 Action names the cards it's for`() {
+		play(Champion)
+		assertEquals(
+			listOf(
+				"From now on: Attacks don't affect you (Champion)",
+				"From now on: You get +1 Action before each Action card you play (Champion)",
+			),
+			linesFor(alice),
+		)
 	}
 
 	@Test

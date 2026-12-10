@@ -9,6 +9,7 @@ import dominion.game.AtStartOfCleanUp
 import dominion.game.AtStartOfEachTurn
 import dominion.game.AtStartOfTurn
 import dominion.game.AttackProtection
+import dominion.game.Bonus
 import dominion.game.BonusChange
 import dominion.game.BuyBan
 import dominion.game.CleanUpDraw
@@ -20,6 +21,7 @@ import dominion.game.KingdomPile
 import dominion.game.Lifetime
 import dominion.game.Modifier
 import dominion.game.PlayAtStartOfTurn
+import dominion.game.PlayBonus
 import dominion.game.Player
 import dominion.game.PlayerControl
 import dominion.game.WhenBuys
@@ -112,6 +114,7 @@ private fun whatItDoes(ability: Ability, viewer: Player): String? {
 		is CostChange -> "${does.which.noun(plural = true)} cost \$${does.amount} less"
 		is BuyBan -> "${who(owner, viewer)} can't buy ${does.card}"
 		is CleanUpDraw -> "${whose(owner, viewer)} Clean-up draws ${does.count} cards"
+		is PlayBonus -> "${says(owner, viewer, "get")} ${bonusText(does.bonus, does.amount)} before each ${does.which.noun(plural = false)} ${says(owner, viewer, "play")}"
 		is PlayerControl -> "${says(does.controller, viewer, "make")} ${whose(does.controlled, viewer)} decisions"
 		is AfterTurn -> "${says(does.taker, viewer, "take")} an extra turn"
 		PlayAtStartOfTurn -> "play ${ability.name}"
@@ -122,6 +125,14 @@ private fun whatItDoes(ability: Ability, viewer: Player): String? {
 
 /** "you", or the player's name. */
 private fun who(player: Player, viewer: Player) = if (player == viewer) "you" else "$player"
+
+/** "+1 Action", "+2 Cards", "+\$1". */
+private fun bonusText(bonus: Bonus, amount: Int): String = when (bonus) {
+	Bonus.COINS -> "+\$$amount"
+	Bonus.CARDS -> "+$amount Card${if (amount == 1) "" else "s"}"
+	Bonus.ACTIONS -> "+$amount Action${if (amount == 1) "" else "s"}"
+	Bonus.BUYS -> "+$amount Buy${if (amount == 1) "" else "s"}"
+}
 
 /** "your", or "Bob's". */
 private fun whose(player: Player, viewer: Player) = if (player == viewer) "your" else "$player's"
