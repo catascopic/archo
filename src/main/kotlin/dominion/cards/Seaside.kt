@@ -565,8 +565,7 @@ object Navigator : KingdomCard("Navigator", 4), Action {
 		plusCoins(2)
 		val looking = lookAtFromDeck(5)
 		if (!looking.isEmpty()) {
-			val cards = looking.joinToString { it.def.name }
-			when (choose(Choice.entries, "You look at $cards")) {
+			when (choose(Choice.entries)) {
 				Choice.PUT_BACK -> putBackInAnyOrder(looking)
 				Choice.DISCARD -> discardAll(looking)
 			}

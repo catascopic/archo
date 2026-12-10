@@ -1,11 +1,13 @@
 package dominion.bots
 
+import dominion.cards.Altar
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.cards.Anvil
 import dominion.cards.Bandit
 import dominion.cards.Bank
 import dominion.cards.Bridge
+import dominion.cards.Catacombs
 import dominion.cards.Chapel
 import dominion.cards.Charlatan
 import dominion.cards.Clerk
@@ -15,8 +17,10 @@ import dominion.cards.Collection
 import dominion.cards.Contraband
 import dominion.cards.Corsair
 import dominion.cards.CouncilRoom
+import dominion.cards.Counterfeit
 import dominion.cards.Courtier
 import dominion.cards.CrystalBall
+import dominion.cards.Cultist
 import dominion.cards.Curse
 import dominion.cards.Cutpurse
 import dominion.cards.Duchy
@@ -25,12 +29,16 @@ import dominion.cards.Footpad
 import dominion.cards.Gold
 import dominion.cards.Hoard
 import dominion.cards.Investment
+import dominion.cards.JackOfAllTrades
 import dominion.cards.Jester
 import dominion.cards.Journeyman
+import dominion.cards.Knights
 import dominion.cards.Library
 import dominion.cards.Lookout
 import dominion.cards.Lurker
 import dominion.cards.Magnate
+import dominion.cards.Marauder
+import dominion.cards.Margrave
 import dominion.cards.MerchantGuild
 import dominion.cards.MerchantShip
 import dominion.cards.Militia
@@ -47,7 +55,9 @@ import dominion.cards.Rabble
 import dominion.cards.Remake
 import dominion.cards.TreasureMap
 import dominion.cards.Rats
+import dominion.cards.Rebuild
 import dominion.cards.RoyalSeal
+import dominion.cards.Scavenger
 import dominion.cards.SeaWitch
 import dominion.cards.Silver
 import dominion.cards.Smithy
@@ -239,15 +249,17 @@ object BigMoneyBuyRules : BuyRules {
 		Chapel, Wharf, Outpost, Remake, Soothsayer,
 		Witch, Torturer, CouncilRoom, Bridge, Bandit,
 		Charlatan, Monument, MerchantGuild,
+		Margrave, JackOfAllTrades, Altar, Rebuild,
 		SeaWitch, Corsair, MerchantShip, Pirate,
 		Magnate, Tiara, Vault,
 		Footpad, Jester, Journeyman, YoungWitch,
+		Catacombs, Counterfeit, Cultist, Marauder, Scavenger,
 		Library, Smithy, Clerk, Militia, Rabble, Cutpurse,
 		Mine, Courtier,
 	)
 
 	private val onlyOne = setOf(Chapel, Mine, Courtier, Clerk, Remake, Soothsayer)
-	// Farm? Nobles?
+	// Farm? Nobles? Hunting Grounds?
 	// Replace? Trading Post?
 
 	const val MAX_ACTION_PERCENT = 10

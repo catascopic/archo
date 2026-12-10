@@ -34,9 +34,14 @@ val protocolJson = Json {
 @Serializable
 data class SeenCard(val id: Int, val name: String)
 
-/** The kinds of zone, so a client can tell a hand from a mat without reading names. */
+/**
+ * The kinds of zone, so a client can tell a hand from a mat without reading names. [MOMENTARY] is
+ * cards an effect has out for the moment, while someone decides what to do with them: its name
+ * says how ("looking at", "revealed", "set aside" by Library). [SET_ASIDE] is cards set aside for
+ * longer (Haven, Blockade).
+ */
 @Serializable
-enum class ZoneKind { HAND, DECK, DISCARD, PLAY, TRASH, SUPPLY, PILE, MAT, SET_ASIDE }
+enum class ZoneKind { HAND, DECK, DISCARD, PLAY, TRASH, SUPPLY, PILE, MAT, SET_ASIDE, MOMENTARY }
 
 /** A zone: its kind, its name as the game has it ("Island mat", "set aside with Haven"), and whose it is (a seat). */
 @Serializable
@@ -300,6 +305,11 @@ sealed interface EventData {
 	@SerialName("drew")
 	data class Drew(val player: Int, val count: Int) : EventData
 
+	/** How many cards were taken from the top of a deck to look at, after the moves that took them (which name them for the one looking). */
+	@Serializable
+	@SerialName("lookedAt")
+	data class LookedAt(val player: Int, val count: Int) : EventData
+
 	/** [bonus] is "actions", "buys" or "coins". */
 	@Serializable
 	@SerialName("bonusGiven")
@@ -394,7 +404,10 @@ data class PlayerInfo(
 	val cards: List<String>? = null,
 	val discardTop: SeenCard? = null,
 	val inPlay: List<SeenCard>,
-	/** Their mats and cards set aside, each with its cards if the viewer may see them. */
+	/**
+	 * Their mats, cards set aside, and cards out for the moment ([ZoneKind.MOMENTARY]), each with
+	 * its cards if the viewer may see them.
+	 */
 	val zones: List<ZoneInfo>,
 	val vpTokens: Int,
 	val coffers: Int,

@@ -224,6 +224,20 @@ class ConsoleDeciderTest {
 	}
 
 	@Test
+	fun `status shows the cards being looked at or revealed, and only how many of another's looked at`() {
+		// Catacombs: Alice is asked what to do with the cards she's looking at.
+		val bob = game.players[1]
+		game.put(alice.deck, Gold, Gold)
+		game.put(bob.deck, Silver, Estate) // Estate on top
+		PlayerScope(game, alice).lookAtFromDeck(2)
+		PlayerScope(game, bob).lookAtFromDeck(1)
+		PlayerScope(game, bob).revealFromDeck(1)
+		val choice = OptionChoice("Choose one", listOf(Option("Put them into your hand", 0), Option("Discard them, +3 Cards", 1)))
+		runBlocking { console("status", "1").chooseOption(game, alice, choice) }
+		assertContains(output, "Looking at: Gold x2\nLooking at (Bob): 1 card\nRevealed (Bob): Silver\n")
+	}
+
+	@Test
 	fun `status lists the hand`() {
 		game.put(alice.hand, Estate, Copper)
 		choose(console("status", "1"), handChoice())

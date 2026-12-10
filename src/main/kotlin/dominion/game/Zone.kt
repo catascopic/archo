@@ -184,6 +184,13 @@ open class FaceDownZone internal constructor(name: String, owner: PlayerId) : Zo
  */
 class FaceUpZone internal constructor(name: String, owner: PlayerId) : Zone(name, owner)
 
+/**
+ * Cards a player is looking at, taken from their deck for the moment (Catacombs, Sentry), which
+ * only they see. A separate class so the display can tell them from other cards set aside: the
+ * log names them, and the status shows them while the player decides what to do with them.
+ */
+class LookingAtZone internal constructor(owner: PlayerId) : Zone("looking at", owner, Visibility.OWNER)
+
 /** A player mat whose cards are face down (Native Village's): a [FaceDownZone] that lasts all game. */
 class FaceDownMat internal constructor(name: String, owner: PlayerId) : FaceDownZone(name, owner)
 

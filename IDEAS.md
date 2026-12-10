@@ -281,10 +281,20 @@ along with Clean-up's. `joinBonuses` joins a player's bonuses in a row into one 
 +2 Actions, +1 Buy, +$2", by the lines' text, as `collapseRepeats` does with repeats; the Python
 client does the same to the lines it's sent.
 
+**Done: looking at cards.** Cards a player looks at go into a `LookingAtZone`, which only they
+see, and `lookAtFromDeck` records a `GameEvent.LookedAt` with how many after the moves, just as
+a draw does: "You look at Copper, Silver, Gold", "Bob looks at the top 3 cards of their deck". So
+a card that looks needn't put the cards in its own prompt (Navigator and Survivors used to, and
+Catacombs forgot). Revealing already had its `Revealed` event. While a question waits, the
+status of both clients shows everyone's cards out for the moment ("Looking at: Gold, Estate",
+"Revealed (Bob): Silver", "Looking at (Bob): 1 card"): zones `isMomentary` picks out, a plain
+`Zone` a card made for the moment or a `LookingAtZone`. The full status (the `status` command)
+shows them too, since a question among options (Catacombs') shows no status of its own.
+
 **Still to do.** *Batches* of other moves: "Bob discards 2 cards" rather than "a card x2", and
 "You discard Copper, Estate" (a `Drew`-like event after a `discardAll` would do). The "revealed" and "looking at" zones
-are still told apart by name where a prompt words them (`sourceOf`), which is wording, not
-visibility. Bots read the game state directly; if they should ever play fair, `Visibility` is
+are told apart where a prompt words them (`sourceOf`): "looking at" by its class, "revealed"
+still by name. Bots read the game state directly; if they should ever play fair, `Visibility` is
 what to limit them by.
 
 *Where a card came from.* A move's line doesn't always say where the card was: "Alice trashes
@@ -393,7 +403,9 @@ ignored (Snowy Village); your hand, and every card you have; each player's play 
 discard pile sizes, the discard pile's top card, hand size, mats and set-aside cards (face-down
 ones as a count, except your own), VP tokens, Coffers and score; the Supply and the piles
 outside it (with what's in those), with costs as they are now, sizes and tokens; the trash; and
-what's in effect (`inEffect`). A zone someone is only looking at isn't in it. It's built by the server each time, as `playerView(game, sight)`
+what's in effect (`inEffect`). Cards out for the moment, while someone decides what to do with
+them, are in it too, as zones of kind `MOMENTARY` named for what's happening ("looking at",
+"revealed", "set aside" by Library): their cards for whoever may see them, else how many. It's built by the server each time, as `playerView(game, sight)`
 (in `remote/Encoding.kt`), so it can't hold more than that player may know: another player's
 hand is only a size, and deck and discard pile sizes go only to their owner.
 

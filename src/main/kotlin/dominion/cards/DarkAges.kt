@@ -838,7 +838,7 @@ object Survivors : CardDef("Survivors", 0, CardType.RUINS), Action {
 	override suspend fun Play.effect() {
 		val looking = lookAtFromDeck(2)
 		if (!looking.isEmpty()) {
-			when (choose(Choice.entries, "You look at ${looking.joinToString { it.def.name }}", subject = looking.top)) {
+			when (choose(Choice.entries, subject = looking.top)) {
 				Choice.DISCARD -> discardAll(looking)
 				Choice.PUT_BACK -> putBackInAnyOrder(looking)
 			}

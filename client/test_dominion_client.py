@@ -466,6 +466,30 @@ class Sessions(unittest.TestCase):
 		self.assertEqual(3, len(starts))
 		self.assertEqual(1, len(set(starts)), "".join(shown))
 
+	def test_status_shows_the_cards_being_looked_at_or_revealed(self):
+		# Catacombs: you're looking at 2 cards; Ann is looking at one you can't see, and has revealed another.
+		looking = view()
+		looking["players"][0]["zones"] = [
+			{"zone": {"kind": "MOMENTARY", "name": "looking at", "owner": 0}, "count": 2, "cards": [{"id": 7, "name": "Silver"}, {"id": 8, "name": "Silver"}]},
+		]
+		looking["players"][1]["zones"] = [
+			{"zone": {"kind": "MOMENTARY", "name": "looking at", "owner": 1}, "count": 1},
+			{"zone": {"kind": "MOMENTARY", "name": "revealed", "owner": 1}, "count": 1, "cards": [{"id": 9, "name": "Estate"}]},
+		]
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Choose one", "coffers": 0,
+					"ask": {"type": "option", "options": ["Put them into your hand", "Discard them, +3 Cards"]}, "view": looking}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		_, shown, _ = session(script, ["status", "1"])
+		self.assertIn("Looking at: Silver x2\nLooking at (Bot): 1 card\nRevealed (Bot): Estate\n", shown)
+
 	def test_quitting_says_how_to_come_back(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Pick one", "coffers": 0,
 					"ask": {"type": "option", "options": ["Trash", "Discard"]}, "view": view()}

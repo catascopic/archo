@@ -3,9 +3,8 @@ package dominion.game
 /** For "any number of cards": a `max` that never limits the choice. */
 const val ANY_NUMBER = Int.MAX_VALUE
 
-/** The names of the zones cards wait in while revealed or looked at, which a prompt can then name. */
+/** The name of the zone cards wait in while revealed, which a prompt can then name. */
 private const val REVEALED = "revealed"
-private const val LOOKING_AT = "looking at"
 
 /**
  * Everything that can be done to or by one player: their zones, the primitives applied to
@@ -456,8 +455,14 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		return revealed
 	}
 
-	/** Takes up to [count] cards from the top of the deck to look at privately. */
-	fun lookAtFromDeck(count: Int): Zone = newLookingAtZone().also { game.moveFromDeck(player, count, it, MoveReason.PUT) }
+	/**
+	 * Takes up to [count] cards from the top of the deck to look at privately. Everyone is told
+	 * how many ([GameEvent.LookedAt]); only this player sees which.
+	 */
+	fun lookAtFromDeck(count: Int): Zone = newLookingAtZone().also { looking ->
+		val moved = game.moveFromDeck(player, count, looking, MoveReason.PUT)
+		if (moved.isNotEmpty()) game.record(GameEvent.LookedAt(player.id, moved.size))
+	}
 
 	/**
 	 * Plays [card] right now, outside the usual plays in your Action and Buy phases, on whoever's
@@ -546,7 +551,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	fun newSetAsideZone(name: String = "set aside"): Zone = Zone(name, player.id)
 
 	/** A fresh zone for cards this player is looking at, which only they see (Pearl Diver, Sentry). */
-	private fun newLookingAtZone(): Zone = Zone(LOOKING_AT, player.id, Visibility.OWNER)
+	private fun newLookingAtZone(): Zone = LookingAtZone(player.id)
 
 	/** A fresh zone for cards set aside face up across turns (Blockade), shown to everyone. */
 	fun newFaceUpZone(name: String): FaceUpZone = FaceUpZone(name, player.id)
@@ -730,7 +735,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		from is Zone && (from === hand || from === discardPile || from === game.trash) -> "from ${from.phrase}"
 		from is SupplyTopCards -> "from ${from.describe()}"
 		from is Zone && from.owner == player.id && from.name == REVEALED -> "you revealed"
-		from is Zone && from.owner == player.id && from.name == LOOKING_AT -> "you're looking at"
+		from is LookingAtZone && from.owner == player.id -> "you're looking at"
 		else -> null
 	}
 

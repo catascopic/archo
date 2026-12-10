@@ -812,6 +812,9 @@ it (`EventFormatterTest`).
 - **A draw is seen by the player drawing**: "You draw Copper, Silver"; everyone else sees how
   many, "Bob draws 2 cards". Clean-up's draw of the next hand isn't logged, nor Clean-up's
   discards: every turn does them.
+- **Cards looked at from the top of a deck are seen by the one looking** (Catacombs, Sentry):
+  "You look at Copper, Silver"; everyone else sees how many, "Bob looks at the top 2 cards of
+  their deck". A shuffle partway comes first, and the cards are still one line.
 - **Choosing among a card's options is seen by everyone** ("Bob chooses: +1 Card and +$1",
   Pawn; `GameEvent.OptionsChosen`), since the choice is made openly. But not whether to respond
   to something (choosing none would give away a Reaction in hand), and not a choice whose result

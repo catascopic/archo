@@ -792,6 +792,23 @@ class Client:
 			if face_up:
 				who = "You have" if each["seat"] == seat else f"{each['name']} has"
 				self.line(f"{who} set aside: {self.screen.grouped(names_of(face_up))}")
+		self.show_momentary(view, seat)
+
+	def show_momentary(self, view: dict, seat: int) -> None:
+		"""
+		Everyone's cards out for the moment, while someone decides what to do with them: 'Looking
+		at: Gold, Estate' (Catacombs), 'Revealed (Bob): Silver', or how many if you can't see them.
+		"""
+		for each in view["players"]:
+			for zone in each["zones"]:
+				if zone["zone"]["kind"] != "MOMENTARY":
+					continue
+				whose = "" if each["seat"] == seat else f" ({each['name']})"
+				cards, count = zone.get("cards"), zone["count"]
+				shown = self.screen.grouped(names_of(cards)) if cards is not None else f"{count} card{'' if count == 1 else 's'}"
+				name = zone["zone"]["name"]
+				# Not `capitalize()`, which would lowercase the rest ("set aside by Possession").
+				self.line(f"{name[:1].upper()}{name[1:]}{whose}: {shown}")
 
 	@staticmethod
 	def end_of_game(view: dict) -> str:
@@ -810,6 +827,7 @@ class Client:
 			self.line(f"Deck: {me['deckSize']} cards | Discard pile: {me['discardSize']} cards{top}")
 		self.line("Score: " + ", ".join(f"{'You' if p['seat'] == seat else p['name']} {p['score']}" for p in view["players"]))
 		self.line(f"Hand: {grouped(names_of(me.get('hand'))) or '(empty)'}")
+		self.show_momentary(view, seat)
 		if me.get("cards") is not None:
 			self.line(f"Your cards: {grouped(me['cards'])}")
 		for each in view["players"]:

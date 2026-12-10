@@ -3,6 +3,7 @@ package dominion.remote
 import dominion.cards.Colony
 import dominion.cards.Province
 import dominion.cli.inEffect
+import dominion.cli.isMomentary
 import dominion.cli.pileSummaryOf
 import dominion.cli.resultLines
 import dominion.cli.summaryOf
@@ -48,6 +49,7 @@ internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
 		zone === owner?.discard -> ZoneKind.DISCARD
 		zone === owner?.inPlay -> ZoneKind.PLAY
 		zone is PlayerMat || zone is FaceDownMat -> ZoneKind.MAT
+		isMomentary(game, zone) -> ZoneKind.MOMENTARY
 		else -> ZoneKind.SET_ASIDE
 	}
 	return ZoneRef(kind, zone.name, zone.owner?.index)
@@ -110,6 +112,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 		},
 	)
 	is GameEvent.Drew -> EventData.Drew(event.player.index, event.count)
+	is GameEvent.LookedAt -> EventData.LookedAt(event.player.index, event.count)
 	is GameEvent.BonusGiven -> EventData.BonusGiven(event.player.index, event.bonus.name.lowercase(), event.amount)
 	is GameEvent.OptionsChosen -> EventData.OptionsChosen(event.player.index, event.options)
 	is GameEvent.CardNamed -> EventData.CardNamed(event.player.index, event.card.name)
@@ -138,9 +141,9 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 		},
 		players = game.players.map { player ->
 			val own = player == viewer
-			// Mats and cards set aside: not, for instance, the cards someone is looking at.
+			// Mats, cards set aside, and cards out for the moment (looked at, revealed).
 			val others = game.cardsOf(player).mapNotNull(game::zoneOf).distinct()
-				.filter { it is PlayerMat || it is FaceDownZone || it is FaceUpZone }
+				.filter { it is PlayerMat || it is FaceDownZone || it is FaceUpZone || isMomentary(game, it) }
 				.sortedBy { it.name }
 			PlayerInfo(
 				seat = player.id.index,

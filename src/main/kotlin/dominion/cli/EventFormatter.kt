@@ -6,6 +6,7 @@ import dominion.game.FaceDownMat
 import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.LookingAtZone
 import dominion.game.MoveReason
 import dominion.game.Phase
 import dominion.game.PlayerId
@@ -26,7 +27,8 @@ import dominion.game.Zone
  * does anyway is left out: Clean-up's discards and draw, and the hands drawn before the first turn.
  *
  * Feed it every event, in order: it remembers the previous event, whose turn it is and its phase,
- * and the cards drawn since the last [GameEvent.Drew], which words them.
+ * and the cards drawn since the last [GameEvent.Drew], which words them (and the same for cards
+ * looked at, and [GameEvent.LookedAt]).
  */
 class EventFormatter(private val game: Game, private val viewer: PlayerId? = null) {
 	private val sight = Sight(viewer)
@@ -36,6 +38,9 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 
 	/** The cards of the draw being made, as the viewer saw them: a name, or null for a card they didn't see. */
 	private val drawing = mutableListOf<String?>()
+
+	/** The same for the cards being taken from a deck to look at. */
+	private val lookingAt = mutableListOf<String?>()
 
 	/** Where the card last taken from the bottom of a deck went (Pearl Diver), so where it goes next can be shown. */
 	private var lookingAtFromBottom: Zone? = null
@@ -74,6 +79,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 				null
 			}
 			is GameEvent.Drew -> describeDraw(event.player)
+			is GameEvent.LookedAt -> describeLook(event.player)
 			is GameEvent.BonusGiven -> "  ${subject(event.player, "get", "gets")} ${bonus(event.bonus, event.amount)}"
 			is GameEvent.OptionsChosen -> "  ${subject(event.player, "choose", "chooses")}: ${event.options.joinToString(" and ")}"
 			is GameEvent.CardNamed -> "  ${subject(event.player, "name", "names")} ${event.card}"
@@ -134,6 +140,11 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 				// its owner sees which (Pearl Diver).
 				move.from is Deck && fromBottom ->
 					"  ${subject(who, "look", "looks")} at the bottom card of ${zone(move.from)}" + (seen?.let { ", $it" } ?: "")
+				// Worded with the others looked at, at the LookedAt that follows them.
+				move.to is LookingAtZone -> {
+					lookingAt += seen?.name
+					null
+				}
 				move.from === lookingAtFromBottom && move.to is Deck ->
 					if (move.placement == Placement.Bottom) "  ${subject(who, "put", "puts")} it back on the bottom"
 					else "  ${subject(who, "put", "puts")} it on top of ${zone(move.to)}"
@@ -171,6 +182,18 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 		// `all { it != null }` reads as "every one has a name"; `filterNotNull` gives them as non-null strings.
 		val what = if (cards.all { it != null }) cards.filterNotNull().joinToString() else counted(cards.size)
 		return "  ${subject(player, "draw", "draws")} $what"
+	}
+
+	/**
+	 * The cards just taken from a deck to look at: by name for the one looking ("You look at
+	 * Gold, Estate"), else how many ("Bob looks at the top 2 cards of their deck").
+	 */
+	private fun describeLook(player: PlayerId): String {
+		val cards = lookingAt.toList()
+		lookingAt.clear()
+		if (cards.all { it != null }) return "  ${subject(player, "look", "looks")} at ${cards.filterNotNull().joinToString()}"
+		val top = if (cards.size == 1) "the top card" else "the top ${cards.size} cards"
+		return "  ${subject(player, "look", "looks")} at $top of ${zone(game.player(player).deck)}"
 	}
 
 	private fun counted(cards: Int) = if (cards == 1) "a card" else "$cards cards"

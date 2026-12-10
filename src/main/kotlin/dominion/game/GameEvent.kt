@@ -135,6 +135,14 @@ sealed interface GameEvent {
 	data class Drew(val player: PlayerId, val count: Int) : GameEvent
 
 	/**
+	 * [player] took [count] cards from the top of their deck to look at (Catacombs, Sentry), after
+	 * the moves that took them. How many is open to everyone; which cards, only to [player], in
+	 * those moves. Not a card looked at from the bottom of the deck (Pearl Diver), which its move
+	 * says on its own.
+	 */
+	data class LookedAt(val player: PlayerId, val count: Int) : GameEvent
+
+	/**
 	 * [player] got [amount] of a bonus from a card: +Actions, +Buys or +$, after this turn's
 	 * changes to it. Not +Cards, which is a [Drew], and not the $ a Treasure makes by its value
 	 * (Copper's $1), which goes without saying. A negative [amount] of $ is $ taken away (Souk's

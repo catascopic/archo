@@ -15,11 +15,13 @@ import dominion.game.FaceDownMat
 import dominion.game.FaceDownZone
 import dominion.game.FaceUpZone
 import dominion.game.Game
+import dominion.game.LookingAtZone
 import dominion.game.NameChoice
 import dominion.game.OptionChoice
 import dominion.game.Player
 import dominion.game.PlayerMat
 import dominion.game.Purpose
+import dominion.game.Sight
 import dominion.game.SupplyPile
 import dominion.game.YesNoChoice
 import dominion.game.Zone
@@ -427,6 +429,22 @@ class ConsoleDecider(
 			val faceUp = game.cardsOf(each).filter { game.zoneOf(it) is FaceUpZone }
 			if (faceUp.isNotEmpty()) line("${if (each == player) "You have" else "${each.name} has"} set aside: ${listed(game, faceUp)}")
 		}
+		showMomentary(game, player)
+	}
+
+	/**
+	 * Everyone's cards out for the moment, while someone decides what to do with them: "Looking
+	 * at: Gold, Estate" (Catacombs), "Revealed (Bob): Silver", or how many if [player] can't see them.
+	 */
+	private fun showMomentary(game: Game, player: Player) {
+		val sight = Sight(player.id)
+		for (each in game.players) {
+			for (zone in momentaryZonesOf(game, each)) {
+				val whose = if (each == player) "" else " (${each.name})"
+				val shown = if (sight.seesInto(zone)) listed(game, zone) else "${zone.size} card${if (zone.size == 1) "" else "s"}"
+				line("${zone.name.capitalized()}$whose: $shown")
+			}
+		}
 	}
 
 	/**
@@ -437,6 +455,13 @@ class ConsoleDecider(
 		game.cardsOf(player).mapNotNull(game::zoneOf).distinct()
 			.filter { it is PlayerMat || it is FaceDownMat }
 			.sortedBy { it.name }
+
+	/**
+	 * [player]'s zones holding cards an effect has out for the moment ([isMomentary]): "looking
+	 * at", "revealed", "set aside".
+	 */
+	private fun momentaryZonesOf(game: Game, player: Player): List<Zone> =
+		game.cardsOf(player).mapNotNull(game::zoneOf).distinct().filter { isMomentary(game, it) }.sortedBy { it.name }
 
 	/** "Provinces left: 5 | Colonies left: 7 | Empty piles: 1/3": the ways the game can end. */
 	private fun endOfGameStatus(game: Game): String {
@@ -451,6 +476,7 @@ class ConsoleDecider(
 			(player.discard.top?.let { " (${it.def} on top)" } ?: ""))
 		line("Score: " + game.players.joinToString { "${if (it == player) "You" else it.name} ${game.score(it)}" })
 		line("Hand: ${listed(game, player.hand).ifEmpty { "(empty)" }}")
+		showMomentary(game, player)
 		line("Your cards: ${listed(game, game.cardsOf(player))}")
 		for (each in game.players) {
 			val whose = if (each == player) "Your" else "${each.name}'s"
@@ -538,4 +564,15 @@ class ConsoleDecider(
 		line("  coffers  on your turn, at any question: spend Coffers for +\$1 each (\"coffers 2\"; alone, 1)")
 		line("  quit     leave the game")
 	}
+}
+
+/**
+ * Whether [zone] holds cards an effect has taken out of a player's usual zones for a moment,
+ * while it decides what to do with them: cards being looked at, revealed, or set aside (Library).
+ * Not a mat, nor cards set aside for longer (Haven, Blockade), which are zones of their own kinds.
+ */
+internal fun isMomentary(game: Game, zone: Zone): Boolean {
+	val owner = zone.owner?.let(game::player) ?: return false
+	// `::class` is the zone's own class, which for a plain Zone is exactly Zone, not a subclass.
+	return zone is LookingAtZone || zone::class == Zone::class && zone !== owner.hand && zone !== owner.discard
 }

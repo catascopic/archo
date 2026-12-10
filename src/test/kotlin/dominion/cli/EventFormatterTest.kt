@@ -159,6 +159,37 @@ class EventFormatterTest : CardTest(players = 3) {
 	}
 
 	@Test
+	fun `cards looked at are named for the one looking, and counted for the others`() {
+		// Catacombs.
+		game.put(alice.deck, Gold, Silver, Copper) // Copper on top
+		val start = game.events.size
+		PlayerScope(game, alice).lookAtFromDeck(3)
+		assertEquals(listOf("  You look at Copper, Silver, Gold"), logFor(alice, start))
+		assertEquals(listOf("  Alice looks at the top 3 cards of their deck"), logFor(bob, start))
+		assertEquals(listOf("  Alice looks at the top 3 cards of their deck"), logFor(null, start))
+	}
+
+	@Test
+	fun `a look that runs out of deck shuffles first, and still names every card after`() {
+		game.put(alice.deck, Copper)
+		game.put(alice.discard, Gold)
+		val start = game.events.size
+		PlayerScope(game, alice).lookAtFromDeck(2)
+		assertEquals(listOf("  You shuffle", "  You look at Copper, Gold"), logFor(alice, start))
+		assertEquals(listOf("  Alice shuffles", "  Alice looks at the top 2 cards of their deck"), logFor(bob, start))
+	}
+
+	@Test
+	fun `one card looked at is the top card`() {
+		// Crystal Ball.
+		game.put(alice.deck, Gold)
+		val start = game.events.size
+		PlayerScope(game, alice).lookAtTopOfDeck()
+		assertEquals(listOf("  You look at Gold"), logFor(alice, start))
+		assertEquals(listOf("  Alice looks at the top card of their deck"), logFor(bob, start))
+	}
+
+	@Test
 	fun `a whole deck put into the discard pile is one line`() {
 		// Chancellor moves it card by card, each from the bottom, but nobody looks at any of them.
 		game.put(alice.deck, Copper, Silver, Gold)
