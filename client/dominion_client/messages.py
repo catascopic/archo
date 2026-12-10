@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 3
+PROTOCOL_VERSION = 4
 
 
 class BadMessage(Exception):
@@ -227,7 +227,11 @@ class PlayerView(FromJson):
 
 @dataclass(frozen=True)
 class CardsAsk(FromJson):
-	"""Choose between min and max of the options, or none if optional. Reply with the options' ids."""
+	"""
+	Choose between min and max of the options, or none if optional. Reply with the options' ids.
+	rule is what the cards chosen must also be together, or None for nothing more:
+	"differentNames" (Pilgrimage) is no two with the same name. See parsing.rule_problem.
+	"""
 
 	DESCRIPTION = "cards question"
 
@@ -237,6 +241,7 @@ class CardsAsk(FromJson):
 	max: int
 	optional: bool
 	subject: SeenCard | None = None
+	rule: str | None = None
 
 
 @dataclass(frozen=True)

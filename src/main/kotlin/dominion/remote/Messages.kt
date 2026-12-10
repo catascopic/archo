@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 3
+const val PROTOCOL_VERSION = 4
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -206,7 +206,12 @@ sealed interface ClientMessage {
  */
 @Serializable
 sealed interface Ask {
-	/** Choose between [min] and [max] of [options], or none if [optional]. Reply with [ClientMessage.Cards]. */
+	/**
+	 * Choose between [min] and [max] of [options], or none if [optional]. Reply with
+	 * [ClientMessage.Cards]. [rule] is what the cards chosen must also be together, by name, or
+	 * left out for nothing more: `"differentNames"`, no two with the same name (Pilgrimage). A
+	 * reply that breaks it is rejected, as one with too many cards is.
+	 */
 	@Serializable
 	@SerialName("cards")
 	data class Cards(
@@ -216,6 +221,7 @@ sealed interface Ask {
 		val max: Int,
 		val optional: Boolean,
 		val subject: SeenCard? = null,
+		val rule: String? = null,
 	) : Ask
 
 	/** Choose one of [options]. Reply with [ClientMessage.Option]. */

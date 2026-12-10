@@ -71,7 +71,46 @@ data class CardChoice(
 	 * `min > 0`; a choice with `min == 0` already allows nothing.
 	 */
 	val optional: Boolean = false,
-)
+	/**
+	 * What the cards chosen together must also be, beyond how many ([CardRule.DifferentNames],
+	 * Pilgrimage), or null for nothing more. Like [min] and [max], an answer that breaks it isn't
+	 * an answer: the engine refuses it, and a decider that knows the rule never gives one.
+	 */
+	val rule: CardRule? = null,
+) {
+	/** Whether [chosen] keeps [rule], however many there are. */
+	fun keepsRule(chosen: List<Card>): Boolean = rule?.problemWith(chosen) == null
+}
+
+/**
+ * Something the cards chosen together must be, as data rather than code, so every decider can
+ * follow it: a bot picks only cards that keep it, a person's client can dim the options that
+ * would break it, and a remote client is told it by name (`"rule": "differentNames"`).
+ *
+ * A `sealed interface` is like Java's: its implementations are all in this file, so a `when` over
+ * one needs no `else`. A `data object` is an `object` (a singleton) whose `toString()` is its name.
+ */
+sealed interface CardRule {
+	/** Why [chosen] breaks this rule, in words for the player, or null if it keeps it. */
+	fun problemWith(chosen: List<Card>): String?
+
+	/** The most of [options] that can be chosen together while keeping this rule. */
+	fun mostOf(options: List<Card>): Int
+
+	/**
+	 * No two of the cards chosen have the same name: "differently named cards" (Pilgrimage). All
+	 * the copies are offered, so a person can pick whichever copy they see; picking one rules out
+	 * the rest.
+	 */
+	data object DifferentNames : CardRule {
+		override fun problemWith(chosen: List<Card>): String? {
+			val twice = chosen.groupBy { it.def.name }.entries.firstOrNull { it.value.size > 1 } ?: return null
+			return "${twice.key} is chosen twice, but the cards must have different names."
+		}
+
+		override fun mostOf(options: List<Card>): Int = options.differentlyNamedCount()
+	}
+}
 
 /**
  * One option in an [OptionChoice]: what it says ([label], for people) and the [value] the card

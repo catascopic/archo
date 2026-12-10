@@ -106,6 +106,8 @@ class ReadingQuestions(unittest.TestCase):
 		self.assertEqual(("Copper",), tuple(o.name for o in cards.options))
 		self.assertEqual((1, 1, False, "TRASH"), (cards.min, cards.max, cards.optional, cards.purpose))
 		self.assertIsNone(cards.subject)
+		self.assertIsNone(cards.rule, "left out when there's none")
+		self.assertEqual("differentNames", ask_from_json(card_ask([], purpose="GAIN") | {"rule": "differentNames"}).rule)
 		self.assertEqual(OptionAsk(("Yes", "No")), ask_from_json({"type": "option", "options": ["Yes", "No"]}))
 		self.assertEqual(OptionsAsk(("A", "B"), 2), ask_from_json({"type": "options", "options": ["A", "B"], "count": 2}))
 		yes_no = ask_from_json({"type": "yesNo", "purpose": "PLAY", "card": {"id": 4, "name": "Spoils"}})

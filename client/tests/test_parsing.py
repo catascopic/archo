@@ -40,6 +40,21 @@ class ReadingWhatsTyped(unittest.TestCase):
 		with self.assertRaisesRegex(BadInput, "can't choose them all"):
 			parse_cards("all", groups, ask, False)
 
+	def test_a_rule_of_different_names_refuses_a_second_copy_and_all_while_there_is_one(self):
+		options = [card(1, "Silver"), card(2, "Silver"), card(3, "Smithy")]
+		groups = grouped_by_name(options)
+		ask = cards_ask(options, purpose="GAIN", rule="differentNames")
+		with self.assertRaisesRegex(BadInput, "Silver is chosen twice, but the cards must have different names"):
+			parse_cards("silver silver", groups, ask, False)
+		with self.assertRaisesRegex(BadInput, "can't choose them all"):
+			parse_cards("all", groups, cards_ask(options, high=3, rule="differentNames"), False)
+		self.assertEqual([3, 1], [o.id for o in parse_cards("smithy silver", groups, ask, False)])
+
+	def test_a_rule_the_client_does_not_know_is_left_to_the_server(self):
+		options = [card(1, "Silver"), card(2, "Silver")]
+		ask = cards_ask(options, rule="someNewRule")
+		self.assertEqual([1, 2], [o.id for o in parse_cards("silver silver", grouped_by_name(options), ask, False)])
+
 	def test_enter_is_none_or_all(self):
 		options = [card(1, "Copper"), card(2, "Silver")]
 		groups = grouped_by_name(options)

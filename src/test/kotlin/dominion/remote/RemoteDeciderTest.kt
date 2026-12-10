@@ -11,6 +11,7 @@ import dominion.cards.Silver
 import dominion.game.Answer
 import dominion.game.BuyChoice
 import dominion.game.CardChoice
+import dominion.game.CardRule
 import dominion.game.CardTest
 import dominion.game.PlayerScope
 import dominion.game.Purchase
@@ -22,6 +23,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
@@ -101,6 +103,30 @@ class RemoteDeciderTest : CardTest(players = 3) {
 
 		fromClient.send(ClientMessage.Cards(question.id, listOf(estate, copper)))
 		assertEquals(Answer.Chosen(listOf(choice.options[1], choice.options[0])), answer.await())
+	}
+
+	@Test
+	fun `a choice's rule is sent by name, and a reply that breaks it is rejected`() = runBlocking {
+		val choice = CardChoice("Choose up to 3", Purpose.GAIN, game.put(alice.inPlay, Gold, Gold, Silver), 0, 2, rule = CardRule.DifferentNames)
+		val answer = async { remote.chooseCards(game, alice, choice) }
+		val question = next<ServerMessage.Question>()
+		assertEquals("differentNames", assertIs<Ask.Cards>(question.ask).rule)
+		val (gold, otherGold, silver) = choice.options.map { it.id }
+
+		fromClient.send(ClientMessage.Cards(question.id, listOf(gold, otherGold)))
+		assertEquals("Gold is chosen twice, but the cards must have different names.", next<ServerMessage.Rejected>().reason)
+		fromClient.send(ClientMessage.Cards(question.id, listOf(otherGold, silver)))
+		assertEquals(Answer.Chosen(listOf(choice.options[1], choice.options[2])), answer.await())
+	}
+
+	@Test
+	fun `a choice without a rule sends none`() = runBlocking {
+		val choice = trashChoice(Copper)
+		async { remote.chooseCards(game, alice, choice) }
+		val question = next<ServerMessage.Question>()
+		assertNull(assertIs<Ask.Cards>(question.ask).rule)
+		assertFalse("rule" in protocolJson.encodeToString(ServerMessage.serializer(), question), "left out, not sent as null")
+		fromClient.send(ClientMessage.Cards(question.id, emptyList()))
 	}
 
 	@Test

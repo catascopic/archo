@@ -7,6 +7,7 @@ import dominion.game.Purchase
 import dominion.game.costText
 import dominion.game.Card
 import dominion.game.CardChoice
+import dominion.game.CardRule
 import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.OptionChoice
@@ -52,12 +53,19 @@ internal fun asked(game: Game, choice: CardChoice) = Asked(
 		max = choice.max,
 		optional = choice.optional,
 		subject = choice.subject?.let(::seenCard),
+		rule = choice.rule?.let(::ruleName),
 	),
 ) { reply ->
 	val chosen = cardsById(reply.expect<ClientMessage.Cards>("cards").cards, choice.options)
 	val fits = chosen.size in choice.min..choice.max || choice.optional && chosen.isEmpty()
 	if (!fits) bad("Choose ${if (choice.optional) "none, or " else ""}${choice.min} to ${choice.max} cards")
+	choice.rule?.problemWith(chosen)?.let(::bad)
 	chosen
+}
+
+/** A rule's name in the protocol (see [Ask.Cards.rule]). */
+private fun ruleName(rule: CardRule): String = when (rule) {
+	CardRule.DifferentNames -> "differentNames"
 }
 
 /** A card from the Supply by id, or an Event by name, or neither to stop: one of what's offered, and not both. */

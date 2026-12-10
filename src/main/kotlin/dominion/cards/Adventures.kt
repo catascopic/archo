@@ -7,6 +7,7 @@ import dominion.game.AnyCard
 import dominion.game.Bonus
 import dominion.game.Card
 import dominion.game.CardDef
+import dominion.game.CardRule
 import dominion.game.CardType
 import dominion.game.GainLimit
 import dominion.game.GameRule
@@ -767,10 +768,9 @@ object Mission : Event("Mission", 4) {
 object Pilgrimage : Event("Pilgrimage", 4, Limit.ONCE_PER_TURN) {
 	override suspend fun EventScope.effect() {
 		if (!turnJourneyTokenOver()) return
-		val names = inPlay.distinctBy { it.def }
 		val chosen = chooseCards(
 			"Choose up to 3 differently named cards you have in play: you gain a copy of each, in the order you name them",
-			names, Purpose.GAIN, max = 3,
+			inPlay, Purpose.GAIN, max = 3, rule = CardRule.DifferentNames,
 		)
 		for (card in chosen) gainCopyOf(card.def)
 	}

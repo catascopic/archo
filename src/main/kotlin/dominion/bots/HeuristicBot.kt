@@ -475,10 +475,15 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	/**
 	 * Trims to [CardChoice.max], or tops up to [CardChoice.min] with the cheapest remaining
 	 * options. If choosing nothing is allowed ([CardChoice.optional]) and the bot doesn't like
-	 * enough cards, it chooses nothing rather than topping up.
+	 * enough cards, it chooses nothing rather than topping up. Either way it skips a card that
+	 * would break the choice's [CardChoice.rule] (a second Gold, for Pilgrimage).
 	 */
 	private fun fitToLimits(game: Game, preferred: List<Card>, choice: CardChoice): List<Card> {
-		val chosen = preferred.take(choice.max).toMutableList()
+		val chosen = mutableListOf<Card>()
+		fun takeFrom(cards: List<Card>, upTo: Int) {
+			for (card in cards) if (chosen.size < upTo && card !in chosen && choice.keepsRule(chosen + card)) chosen += card
+		}
+		takeFrom(preferred, choice.max)
 		if (chosen.size < choice.min) {
 			if (choice.optional) return emptyList()
 			val rest = choice.options.filterNot { it in chosen }
@@ -487,7 +492,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			} else {
 				rest.sortedBy { game.costOf(it.def) } // must give something up: give up the least
 			}
-			chosen += fill.take(choice.min - chosen.size)
+			takeFrom(fill, choice.min)
 		}
 		return chosen
 	}

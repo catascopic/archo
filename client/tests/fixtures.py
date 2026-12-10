@@ -23,9 +23,9 @@ def card(id_, name, kind="HAND"):
 	return OfferedCard.from_json(offered(id_, name, kind))
 
 
-def cards_ask(options, low=0, high=2, optional=False, purpose="TRASH"):
+def cards_ask(options, low=0, high=2, optional=False, purpose="TRASH", rule=None):
 	"""A cards question as the client holds it, with options made by card()."""
-	return CardsAsk(purpose, tuple(options), low, high, optional)
+	return CardsAsk(purpose, tuple(options), low, high, optional, rule=rule)
 
 
 def card_ask(options, low=0, high=2, optional=False, purpose="TRASH"):

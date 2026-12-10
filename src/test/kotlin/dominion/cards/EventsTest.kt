@@ -2,6 +2,7 @@ package dominion.cards
 
 import dominion.cli.describe
 import dominion.game.CardDef
+import dominion.game.CardRule
 import dominion.game.CardTest
 import dominion.game.Event
 import dominion.game.EventScope
@@ -15,7 +16,9 @@ import dominion.game.script
 import dominion.game.scriptedGame
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -194,6 +197,31 @@ class EventsTest : CardTest(players = 3, kingdom = listOf(Bridge, Village, Smith
 		buyPhase(coins = 4)
 		assertTrue(alice.extensions.getOrPut(::JourneyToken).faceUp)
 		assertEquals(listOf<CardDef>(Village, Copper), alice.discard.defs(), "Spoils' pile isn't in this game, so there's no Spoils to gain")
+	}
+
+	@Test
+	fun `Pilgrimage offers every card in play, for a choice of differently named ones`() {
+		alice.extensions.getOrPut(::JourneyToken).turnOver()
+		game.put(alice.inPlay, Gold, Gold, Village)
+		alice.script.buy(Pilgrimage)
+		alice.script.pick(Gold, Village)
+		buyPhase(coins = 4)
+		val choice = alice.script.cardChoices.single()
+		assertEquals(3, choice.options.size, "both Golds, so either can be picked")
+		assertEquals(CardRule.DifferentNames, choice.rule)
+		assertEquals(2, choice.max, "only 2 names among them")
+		assertEquals(listOf<CardDef>(Gold, Village), alice.discard.defs())
+	}
+
+	@Test
+	fun `Pilgrimage refuses two cards with the same name`() {
+		alice.extensions.getOrPut(::JourneyToken).turnOver()
+		game.put(alice.inPlay, Gold, Gold, Village)
+		alice.script.buy(Pilgrimage)
+		alice.script.pick(Gold, Gold)
+		val refused = assertFailsWith<IllegalArgumentException> { buyPhase(coins = 4) }
+		assertContains(refused.message.orEmpty(), "Gold is chosen twice")
+		assertTrue(alice.discard.isEmpty())
 	}
 
 	@Test

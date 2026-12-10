@@ -739,7 +739,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Asks this player to choose between [min] and [max] cards from [from] that pass [filter].
 	 * If there aren't enough options, they choose as many as they can. With [optional] they may
 	 * also choose none at all, even though [min] is above 0 ("you may discard 2 cards"); with
-	 * `min = 0` it changes nothing.
+	 * `min = 0` it changes nothing. [rule] is what the cards chosen together must also be
+	 * ([CardRule.DifferentNames]); it can lower how many can be chosen.
 	 */
 	suspend fun chooseCards(
 		prompt: String,
@@ -750,8 +751,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		optional: Boolean = false,
 		subject: Card? = null,
 		thenGain: GainLimit? = null,
+		rule: CardRule? = null,
 		filter: (Card) -> Boolean = { true },
-	): List<Card> = chooseCards(CardPick(AnyCard, from, purpose, min, max, optional, subject, thenGain, prompt = { prompt }, filter = filter))
+	): List<Card> = chooseCards(CardPick(AnyCard, from, purpose, min, max, optional, subject, thenGain, prompt = { prompt }, rule = rule, filter = filter))
 
 	/**
 	 * Asks the question [pick] describes: the one place a choice of cards is asked, which every
@@ -761,12 +763,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	internal suspend fun chooseCards(pick: CardPick): List<Card> {
 		while (true) {
 			val options = pick.from.filter { pick.what.matches(game, it) && pick.filter(it) }
-			val most = minOf(pick.max, options.size)
+			val most = minOf(pick.max, pick.rule?.mostOf(options) ?: options.size)
 			val least = minOf(pick.min, most)
 			if (most == 0) return emptyList()
 			val mayChooseNone = pick.optional && least > 0
 			val text = pick.promptText()
-			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone)
+			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone, pick.rule)
 			val chosen = when (val answer = game.deciderFor(player).chooseCards(game, player, choice)) {
 				is Answer.Chosen -> answer.value
 				is Answer.SpendCoffers -> {
@@ -780,6 +782,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			require(chosen.toSet().size == chosen.size && options.containsAll(chosen)) {
 				"$player chose cards that weren't options for \"$text\": $chosen"
 			}
+			require(choice.keepsRule(chosen)) { "$player's choice for \"$text\" breaks its rule: ${pick.rule?.problemWith(chosen)}" }
 			return chosen
 		}
 	}
@@ -1183,8 +1186,8 @@ class Dig(val found: List<Card>, private val revealed: Zone) : Iterable<Card> {
 
 /**
  * A choice of cards before it's asked: which cards ([what] in [from], passing [filter]), how many
- * ([min] to [max]; with [optional], also none), what for ([purpose]), and the words of its
- * prompt. Every way of choosing cards (the verbs, `trash`, `discard`, `putOnDeck` and the rest, and
+ * ([min] to [max]; with [optional], also none), what else they must be together ([rule]), what
+ * for ([purpose]), and the words of its prompt. Every way of choosing cards (the verbs, `trash`, `discard`, `putOnDeck` and the rest, and
  * `chooseCards` itself) makes one and hands it to [PlayerScope.chooseCards], the one place a
  * choice of cards is asked. So each passes its parameters on once, as one value, rather than
  * down through every layer.
@@ -1209,6 +1212,7 @@ internal data class CardPick(
 	val source: String? = null,
 	val verb: String? = null,
 	val prompt: (() -> String)? = null,
+	val rule: CardRule? = null,
 	val filter: (Card) -> Boolean = { true },
 ) {
 	/** The prompt as it reads now. `?.invoke()` calls a lambda that may be null. */

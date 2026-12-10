@@ -91,6 +91,20 @@ def range_hint(ask: CardsAsk, play_all_by_default: bool) -> str:
 	return f"(pick {low} to {high})"
 
 
+def rule_problem(ask: CardsAsk, chosen: list[OfferedCard]) -> str | None:
+	"""
+	Why the chosen cards break the question's rule, in words for the player, or None if they keep
+	it. A rule this client doesn't know is left for the server to check.
+	"""
+	if ask.rule == "differentNames":
+		seen = set()
+		for option in chosen:
+			if option.name in seen:
+				return f"{option.name} is chosen twice, but the cards must have different names."
+			seen.add(option.name)
+	return None
+
+
 def forced_answer(ask: CardsAsk, groups: list[list[OfferedCard]]) -> list[OfferedCard] | None:
 	"""The answer when there's no real choice: every option is required, or they're all the same card."""
 	if ask.optional:
@@ -117,7 +131,7 @@ def parse_cards(
 	if play_all_by_default and len(words) == 1 and words[0].lower() == "done":
 		return []
 	if len(words) == 1 and words[0].lower() == "all":
-		if len(ask.options) > ask.max:
+		if len(ask.options) > ask.max or rule_problem(ask, list(ask.options)):
 			raise BadInput(f"You can't choose them all. {count_hint(ask)}")
 		return list(ask.options)
 	names = [copies[0].name for copies in groups]
@@ -133,6 +147,8 @@ def parse_cards(
 		taken[index] += 1
 	if not ask.min <= len(chosen) <= ask.max:
 		raise BadInput(count_hint(ask))
+	if problem := rule_problem(ask, chosen):
+		raise BadInput(problem)
 	return chosen
 
 

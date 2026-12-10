@@ -378,7 +378,7 @@ class ConsoleDecider(
 		// Playing Treasures asks again after each answer, so Enter can't mean "stop": it means "all".
 		if (playAllByDefault && words.singleOrNull()?.lowercase() == "done") return emptyList()
 		if (words.singleOrNull()?.lowercase() == "all") {
-			if (choice.options.size > choice.max) bad("You can't choose them all. ${countHint(choice)}")
+			if (choice.options.size > choice.max || !choice.keepsRule(choice.options)) bad("You can't choose them all. ${countHint(choice)}")
 			return choice.options
 		}
 		// Each word takes one more copy of the card it names.
@@ -390,6 +390,7 @@ class ConsoleDecider(
 			copies[taken[index]++]
 		}
 		if (chosen.size !in choice.min..choice.max) bad(countHint(choice))
+		choice.rule?.problemWith(chosen)?.let { bad(it) }
 		return chosen
 	}
 

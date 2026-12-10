@@ -28,6 +28,7 @@ import dominion.game.BuyChoice
 import dominion.game.Purchase
 import dominion.game.Card
 import dominion.game.CardChoice
+import dominion.game.CardRule
 import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.NameFor
@@ -124,6 +125,16 @@ class ConsoleDeciderTest {
 		val chosen = choose(console("cop, COPPER e"), handChoice())
 		assertEquals(listOf("Copper", "Copper", "Estate"), chosen.names())
 		assertContains(output, "Copper x3")
+	}
+
+	@Test
+	fun `a choice of differently named cards refuses a second copy, and 'all' while there's one`() {
+		game.put(alice.inPlay, Gold, Gold, Village)
+		val choice = CardChoice("Choose up to 2 differently named cards", Purpose.GAIN, alice.inPlay.toList(), 0, 2, rule = CardRule.DifferentNames)
+		val chosen = choose(console("gold gold", "all", "village gold"), choice)
+		assertEquals(listOf("Village", "Gold"), chosen.names())
+		assertContains(output, "Gold is chosen twice, but the cards must have different names.")
+		assertContains(output, "You can't choose them all.")
 	}
 
 	@Test

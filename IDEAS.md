@@ -378,7 +378,7 @@ How each `Decider` call is asked and answered:
 
 | Call | `ask` | What it holds | Reply |
 | --- | --- | --- | --- |
-| `chooseCards` | `cards` | `purpose`, cards (id, name, cost now, zone), `min`, `max`, `optional`, `subject` | `cards` |
+| `chooseCards` | `cards` | `purpose`, cards (id, name, cost now, zone), `min`, `max`, `optional`, `subject`, `rule` | `cards` |
 | `chooseOption` | `option` | labels, `subject` | `option` |
 | `chooseOptions` | `options` | labels, `count`, `subject` | `options` |
 | `confirm` | `yesNo` | `purpose`, the card it's about | `yesNo` |
@@ -392,6 +392,18 @@ what's different for now. Types go by name, since every copy of a card has the s
 
 Protocol 3 added `typesNow` and made the `welcome`'s costs and types the lasting ones (before,
 the costs and types right then).
+
+**A choice's rule** (protocol 4). A card question offers the cards where they are, so a graphical
+client can have them clicked on the table rather than picked from a list. When the cards chosen
+must also be something together, the question says so in `rule`, by name, and leaves it out when
+there's nothing more: `"differentNames"` is no two with the same name (Pilgrimage, which offers
+every card in play, all three Golds; once one is picked, a client can dim the other two). It's
+part of what makes a reply legal, like `min` and `max`: the server rejects a reply that breaks it,
+and the text clients check it as it's typed. In the engine it's `CardChoice.rule`, a `CardRule`,
+data rather than a check in code so that every decider can follow it (a bot takes one copy of
+each name); `CardRule.mostOf` lowers `max` to what the options allow. A rule the Python client
+doesn't know it leaves to the server. Set aside for now: Quest as one choice of cards (1 Attack,
+2 Curses or 6 cards), which would need a rule of alternatives.
 
 An example, a Chapel:
 

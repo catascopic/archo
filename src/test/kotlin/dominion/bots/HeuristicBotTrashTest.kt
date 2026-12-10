@@ -13,6 +13,7 @@ import dominion.cards.Silver
 import dominion.cli.buildKingdom
 import dominion.cli.chooseExtraPiles
 import dominion.game.CardChoice
+import dominion.game.CardRule
 import dominion.game.Game
 import dominion.game.Purpose
 import dominion.game.Seat
@@ -49,6 +50,15 @@ class HeuristicBotTrashTest {
 		assertTrue(confirms(Purpose.TOP_DECK, Gold), "a Gold is worth drawing next")
 		assertFalse(confirms(Purpose.TOP_DECK, Estate), "an Estate isn't")
 		assertTrue(confirms(Purpose.PLAY, Silver))
+	}
+
+	@Test
+	fun `with a rule of different names, the bot takes one copy of each, when choosing and when topping up`() = runBlocking {
+		val options = game.put(bot.inPlay, Gold, Gold, Silver)
+		val gained = HeuristicBot().chooseCards(game, bot, CardChoice("Gain copies", Purpose.GAIN, options, 0, 2, rule = CardRule.DifferentNames)).chosen()
+		assertEquals(listOf(Gold, Silver), gained.map { it.def })
+		val trashed = HeuristicBot().chooseCards(game, bot, CardChoice("Trash 2", Purpose.TRASH, options, 2, 2, rule = CardRule.DifferentNames)).chosen()
+		assertEquals(listOf(Silver, Gold), trashed.map { it.def }, "it must give up 2: the cheapest, but only one Gold")
 	}
 
 	@Test
