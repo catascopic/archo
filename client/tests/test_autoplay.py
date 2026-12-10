@@ -1,0 +1,144 @@
+"""Autoplay: the settings file, and the questions each setting answers."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import dominion_client
+from dominion_client.autoplay import Autoplay, client_folder, coin_of_the_realm, load
+from dominion_client.client import Client
+from dominion_client.messages import PlayerView, ask_from_json
+from dominion_client.screen import CardBook, Screen
+
+from .fixtures import CARDS, card_ask, offered, view
+
+COIN = {"name": "Coin of the Realm", "cost": "$2", "types": ["Treasure", "Reserve"], "summary": "$1. To the Tavern mat; call after an Action for +2 Actions."}
+ROYAL_CARRIAGE = {"name": "Royal Carriage", "cost": "$5", "types": ["Action", "Reserve"], "summary": "+1 Action. To the Tavern mat; call to replay an Action."}
+BOOK = CardBook(CARDS + [COIN, ROYAL_CARRIAGE])
+
+
+def on_mat(id_, name):
+	return dict(offered(id_, "Copper"), name=name, cost="$2", zone={"kind": "MAT", "name": "Tavern mat", "owner": 0})
+
+
+def calling(*mat, actions=0, hand=("Smithy",), phase="ACTION", seat=0, types_now=None, actions_ignored=False):
+	"""Alice (seat 0) is asked whether to call what's on her mat, on her turn, with this left: the question and its view."""
+	table = view(hand=[{"id": 20 + i, "name": name} for i, name in enumerate(hand)])
+	table["turn"] |= {"actions": actions, "phase": phase, "actionsIgnored": actions_ignored}
+	if types_now:
+		table["typesNow"] = types_now
+	ask = card_ask([on_mat(10 + i, name) for i, name in enumerate(mat or ("Coin of the Realm",))], low=1, high=1, optional=True, purpose="REACT")
+	return {"type": "question", "id": 7, "player": seat, "prompt": "You played Village. Use an ability?", "coffers": 0, "ask": ask, "view": table}
+
+
+def autoplayed(question, book=BOOK):
+	"""What the Coin of the Realm setting answers: its reply, or None to ask."""
+	return coin_of_the_realm(question, ask_from_json(question["ask"]), PlayerView.from_json(question["view"]), book)
+
+
+DECLINED = {"type": "cards", "question": 7, "cards": []}
+NOWHERE = Path(tempfile.gettempdir()) / "no such folder" / "dominion.toml"
+
+
+class CoinOfTheRealm(unittest.TestCase):
+	def test_declined_while_there_are_actions_left(self):
+		self.assertEqual(DECLINED, autoplayed(calling(actions=1)))
+
+	def test_asked_with_no_actions_left_and_an_action_in_hand(self):
+		self.assertIsNone(autoplayed(calling(actions=0)))
+
+	def test_declined_with_no_action_in_hand(self):
+		self.assertEqual(DECLINED, autoplayed(calling(hand=("Copper", "Estate"))))
+		self.assertEqual(DECLINED, autoplayed(calling(hand=())))
+
+	def test_an_estate_is_an_action_while_the_view_says_so(self):
+		inherited = {"Estate": ["Action", "Victory", "Command"]}
+		book = CardBook(CARDS + [COIN])
+		book.types_now = inherited  # as the client sets it from each question's view
+		self.assertIsNone(autoplayed(calling(hand=("Estate",), types_now=inherited), book))
+		self.assertEqual(DECLINED, autoplayed(calling(hand=("Estate",)), CardBook(CARDS + [COIN])))
+
+	def test_declined_outside_the_action_phase_and_when_actions_are_ignored(self):
+		self.assertEqual(DECLINED, autoplayed(calling(phase="BUY")))
+		self.assertEqual(DECLINED, autoplayed(calling(actions_ignored=True)), "after Snowy Village, +2 Actions gives nothing")
+
+	def test_several_copies_are_declined_together(self):
+		self.assertEqual(DECLINED, autoplayed(calling("Coin of the Realm", "Coin of the Realm", actions=2)))
+
+	def test_left_to_the_player_when_something_else_is_offered_too(self):
+		self.assertIsNone(autoplayed(calling("Coin of the Realm", "Royal Carriage", actions=2)))
+		self.assertIsNone(autoplayed(calling("Royal Carriage", actions=2)))
+
+	def test_only_the_question_whether_to_call(self):
+		question = calling(actions=2)
+		question["ask"]["purpose"] = "TRASH"
+		self.assertIsNone(autoplayed(question))
+		required = calling(actions=2)
+		required["ask"]["optional"] = False
+		self.assertIsNone(autoplayed(required), "declining isn't allowed")
+
+
+class TheClientAutoplays(unittest.TestCase):
+	def client(self, typed=(), on=frozenset({"coin-of-the-realm"})):
+		lines = iter(typed)
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: next(lines, None), Autoplay(on, NOWHERE))
+		client.screen.book = CardBook(CARDS + [COIN])
+		return client, shown
+
+	def test_it_answers_without_asking_and_only_when_turned_on(self):
+		client, shown = self.client()
+		self.assertEqual(DECLINED, client.handle(calling(actions=1)))
+		self.assertEqual("", "".join(shown), "nothing shown, nothing asked")
+		off, _ = self.client(["1"], on=frozenset())
+		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, off.handle(calling(actions=1)))
+
+	def test_a_rejected_answer_is_asked_of_the_person(self):
+		client, shown = self.client(["1"])
+		client.handle(calling(actions=1))
+		reply = client.handle({"type": "rejected", "question": 7, "reason": "Not now"})
+		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, reply)
+		self.assertIn("Use an ability?", "".join(shown))
+
+	def test_the_autoplay_command_lists_the_settings(self):
+		client, shown = self.client(["autoplay", "1"])
+		client.handle(calling(actions=0))
+		text = "".join(shown)
+		self.assertIn(f"Autoplay is off. To turn some on, make {NOWHERE}", text, "no such file")
+		self.assertIn("  coin-of-the-realm  on   Don't ask to call Coin of the Realm", text)
+
+
+class TheSettingsFile(unittest.TestCase):
+	def loaded(self, text):
+		with tempfile.TemporaryDirectory() as folder:
+			path = Path(folder) / "dominion.toml"
+			path.write_text(text, encoding="utf-8")
+			settings, problems = load(path)
+			return settings.on, [problem.replace(str(path), "FILE") for problem in problems]
+
+	def test_settings_are_on_when_true(self):
+		self.assertEqual((frozenset({"coin-of-the-realm"}), []), self.loaded("[autoplay]\ncoin-of-the-realm = true  # a comment\n"))
+		self.assertEqual((frozenset(), []), self.loaded("[autoplay]\ncoin-of-the-realm = false\n"))
+
+	def test_no_file_is_all_off(self):
+		settings, problems = load(NOWHERE)
+		self.assertEqual((frozenset(), []), (settings.on, problems))
+
+	def test_what_cant_be_used_is_said_and_left_off(self):
+		on, problems = self.loaded("[autoplay]\ncoin-of-the-realm = true\ncoin-of-realm = true\nroyal-seal = \"yes\"\n[colors]\n")
+		self.assertEqual(frozenset({"coin-of-the-realm"}), on, "the rest still counts")
+		self.assertEqual([
+			"FILE: there's no setting [colors], so it's left out.",
+			"FILE: there's no autoplay setting 'coin-of-realm', so it's left out. There are: coin-of-the-realm.",
+			"FILE: there's no autoplay setting 'royal-seal', so it's left out. There are: coin-of-the-realm.",
+		], problems)
+		on, problems = self.loaded("[autoplay]\ncoin-of-the-realm = 1\n")
+		self.assertEqual((frozenset(), ["FILE: autoplay setting 'coin-of-the-realm' should be true or false, so it's off."]), (on, problems))
+
+	def test_a_file_that_isnt_toml_turns_autoplay_off(self):
+		on, problems = self.loaded("[autoplay\n")
+		self.assertEqual(frozenset(), on)
+		self.assertTrue(problems[0].startswith("Can't read FILE, so autoplay is off: "), problems)
+
+	def test_it_is_in_the_client_folder(self):
+		self.assertEqual(Path(dominion_client.__file__).resolve().parent.parent, client_folder())

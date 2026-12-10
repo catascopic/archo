@@ -20,6 +20,7 @@ The modules, each using only ones listed before it:
 	messages     what the server sends, read as classes
 	parsing      what's typed, read as answers
 	screen       how things are shown: amounts, colors, the cards' types and costs, the log's lines
+	autoplay     questions answered without asking, as the player sets in dominion.toml
 	connection   the connection to the server: a line of JSON each way
 	client       one player's side of a game: what comes, shown, and the questions answered
 	main         the command line, and coming back after a dropped connection

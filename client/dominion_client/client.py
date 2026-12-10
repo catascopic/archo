@@ -2,8 +2,10 @@
 
 from collections.abc import Callable, Sequence
 
+from .autoplay import SETTINGS, Autoplay
 from .messages import (
 	AmountAsk, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
+	reply_to,
 )
 from .parsing import (
 	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_yes_no, pick_index, range_hint,
@@ -26,9 +28,10 @@ class Client:
 	answer its questions. read_line gives the next line typed, or None once input has ended.
 	"""
 
-	def __init__(self, screen: Screen, read_line: Callable[[], str | None]):
+	def __init__(self, screen: Screen, read_line: Callable[[], str | None], autoplay: Autoplay = Autoplay()):
 		self.screen = screen
 		self.read_line = read_line
+		self.autoplay = autoplay
 		self.token: str | None = None
 		self.seated = False  # on this connection
 		self.welcomed = False
@@ -90,7 +93,8 @@ class Client:
 		elif kind == "rejected":
 			self.line(f"The server says: {message["reason"]}")
 			if self.question is not None and message["question"] == self.question["id"]:
-				return self.answer(self.question)
+				# The person answers, even if autoplay did before: it would only be turned down again.
+				return self.answer(self.question, autoplay=False)
 		elif kind == "gameOver":
 			self.line()
 			for text in message["lines"]:
@@ -142,10 +146,7 @@ class Client:
 
 	# ---- Asking ----
 
-	@staticmethod
-	def reply(question: dict, kind: str, **fields) -> dict:
-		"""The reply to question: a message of this kind, with these fields."""
-		return {"type": kind, "question": question["id"], **fields}
+	reply = staticmethod(reply_to)
 
 	def show_options(self, options: Sequence[str]) -> None:
 		for i, option in enumerate(options):
@@ -181,6 +182,8 @@ class Client:
 				self.show_full_status(view, question["player"])
 			elif command == "trash":
 				self.show_trash(view)
+			elif command == "autoplay":
+				self.show_autoplay()
 			else:
 				try:
 					words = tokens(command)
@@ -192,8 +195,13 @@ class Client:
 					continue
 			render()
 
-	def answer(self, question: dict) -> dict:
+	def answer(self, question: dict, autoplay: bool = True) -> dict:
+		"""The reply to question: autoplay's, if a setting that's on answers it (and autoplay is allowed), or else the person's."""
 		ask = ask_from_json(question["ask"])
+		if autoplay and ask is not None:
+			automatic = self.autoplay.answer(question, ask, PlayerView.from_json(question["view"]), self.book)
+			if automatic is not None:
+				return automatic
 		match ask:
 			case CardsAsk():
 				return self.choose_cards(question, ask)
@@ -520,6 +528,23 @@ class Client:
 				text += " " * (column - self.screen.shown_width(text) + 3) + about_card(card)
 			self.line(text)
 
+	def show_autoplay(self) -> None:
+		"""Each autoplay setting, on or off, with what it does; and the file they're set in."""
+		path = self.autoplay.path
+		self.line()
+		if path is None:
+			self.line("Autoplay is off: no settings file was read.")
+		elif path.is_file():
+			self.line(f"Autoplay, as set in {path} (it's read when the client starts):")
+		else:
+			self.line(f"Autoplay is off. To turn some on, make {path}, with lines like these, and start the client again:")
+			self.line("  [autoplay]")
+			self.line(f"  {SETTINGS[0].name} = true")
+		width = max(len(setting.name) for setting in SETTINGS)
+		for setting in SETTINGS:
+			state = "on " if setting.name in self.autoplay.on else "off"
+			self.line(f"  {setting.name.ljust(width)}  {state}  {setting.about}")
+
 	def show_help(self) -> None:
 		self.line()
 		self.line("Answer with option numbers or card names: any unambiguous start works (\"sil\" for Silver).")
@@ -533,4 +558,5 @@ class Client:
 		self.line("  status   your hand, deck, discard pile, cards and the score")
 		self.line("  trash    what's in the trash")
 		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
+		self.line("  autoplay which questions are answered for you, and where to turn that on")
 		self.line("  quit     leave the game: it waits for you, and --token brings you back")

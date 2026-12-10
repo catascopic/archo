@@ -43,3 +43,5 @@ bin/
 
 ### Python ###
 __pycache__/
+# The client's settings (autoplay): each player's own.
+client/dominion.toml

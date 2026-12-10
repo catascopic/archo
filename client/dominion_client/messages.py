@@ -331,3 +331,8 @@ def ask_from_json(data: dict) -> Ask | None:
 	"""The question's ask as the class for its kind, or None for a kind this client doesn't know (it may be older than the server)."""
 	kind = ASK_KINDS.get(data.get("type", ""))
 	return kind.from_json(data) if kind else None  # type: ignore[return-value]
+
+
+def reply_to(question: dict, kind: str, **fields) -> dict:
+	"""The reply to question: a message of this kind, with these fields."""
+	return {"type": kind, "question": question["id"], **fields}

@@ -28,3 +28,13 @@ class MakingThePyz(unittest.TestCase):
 			nameless = subprocess.run([sys.executable, str(pyz)], capture_output=True, text=True, cwd=folder)
 			self.assertEqual(2, nameless.returncode, "argparse's status for a bad command line")
 			self.assertIn("give --name to join a game", nameless.stderr)
+
+	def test_its_settings_file_is_the_one_next_to_it(self):
+		with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as elsewhere:
+			pyz = make_pyz(Path(folder) / "dominion.pyz")
+			(Path(folder) / "dominion.toml").write_text("[autoplay]\nno-such-setting = true\n", encoding="utf-8")
+			# Nothing listens on port 1, so it stops there, having read the settings.
+			ran = subprocess.run([sys.executable, str(pyz), "localhost:1", "--name", "Max"], capture_output=True, text=True, cwd=elsewhere)
+			self.assertIn("there's no autoplay setting 'no-such-setting'", ran.stdout)
+			self.assertIn("Can't connect to the server", ran.stdout)
+			self.assertEqual(1, ran.returncode)

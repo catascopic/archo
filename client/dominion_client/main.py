@@ -5,6 +5,7 @@ import sys
 import time
 from collections.abc import Callable
 
+from . import autoplay
 from .client import Client, Quit
 from .connection import Connection, ConnectionLost
 from .messages import PROTOCOL_VERSION
@@ -103,7 +104,10 @@ def main(argv: list[str] | None = None) -> int:
 	sys.stdout.reconfigure(encoding="utf-8" if args.symbols == "emoji" else sys.stdout.encoding, errors="replace")
 	hello = {"type": "hello", "protocol": PROTOCOL_VERSION}
 	hello.update({"token": args.token} if args.token else {"name": args.name})
-	client = Client(Screen(args.symbols, args.colors), read_console_line)
+	settings, problems = autoplay.load()
+	client = Client(Screen(args.symbols, args.colors), read_console_line, settings)
+	for problem in problems:
+		client.line(problem)
 	try:
 		return run(client, lambda: Connection(host, port), hello)
 	except KeyboardInterrupt:

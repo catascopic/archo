@@ -489,7 +489,8 @@ standard library's `zipapp`: Python runs a zip that has a `__main__.py`), with a
 of its own that passes on `main()`'s exit status, which zipapp's generated one drops. In the
 client folder, `python -m dominion_client` runs the package directly. The modules, each using
 only ones before it: `messages`, `parsing` (what's typed), `screen` (how things are shown, and
-`CardBook`), `connection`, `client` (`Client`), `main` (the command line and reconnecting).
+`CardBook`), `autoplay` (below), `connection`, `client` (`Client`), `main` (the command line
+and reconnecting).
 
 It does what
 `ConsoleDecider` does, from the messages alone: the same prompts, hints, input rules and
@@ -522,11 +523,26 @@ turn or after a question of its own.
 What the Kotlin console has and this doesn't, yet: saving its own log file (the server saves
 one, as someone watching sees the game).
 
-Planned: autoplay, as dominion.games has it. The client answers some questions itself, each
-kind turned on by the player, so the engine keeps offering every legal choice: first, declining
-to call Coin of the Realm unless it could help now (your Action phase, no Actions left, an Action
-in hand, by its types now). There will be many settings, so they go in a configuration file
-rather than on the command line, in a module of their own.
+The Python client is meant to become the only console client, and the Kotlin console
+(`ConsoleDecider`) to be retired. So what's new for players goes in the Python client only,
+starting with autoplay.
+
+**Autoplay** (`dominion_client/autoplay.py`), as dominion.games has it: the client answers some
+questions itself, each kind only if the player turns it on, so the engine keeps offering every
+legal choice and a player who wants them all still gets asked. There will be many settings, so
+they're in a file, not on the command line: `dominion.toml` in the client's folder (next to
+`dominion.pyz`, or the folder with the package), read with the standard library's `tomllib`,
+under `[autoplay]`, each a name and true or false. No file: all off. A setting or table it doesn't
+know, or a value that isn't true or false, is said at the start and left off; the rest still
+count. The `autoplay` command lists the settings, on or off, and the file. An answer autoplay gave
+that the server rejects is asked of the person, so it can't loop.
+
+- `coin-of-the-realm`: asked only whether to call Coin of the Realm (copies of it alone), the
+  client says no unless it could help now: your Action phase, no Actions left, +Actions not
+  ignored (Snowy Village), and an Action in hand by its types now (`typesNow`: an Estate under
+  Inheritance). It's still asked between Throne Room's two plays, whose second needs no Action:
+  the question doesn't say it's inside a Throne Room, and asking a few times more there was
+  judged fine. Not when Royal Carriage is offered too: that's a real choice.
 
 Later, perhaps: a WebSocket endpoint for a web page, several games on one server, spectators,
 time limits, and replays. The game is
