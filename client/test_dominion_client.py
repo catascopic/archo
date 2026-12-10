@@ -323,6 +323,16 @@ class Showing(unittest.TestCase):
 		client.show_cards()
 		self.assertIn("  \x1b[38;2;240;200;40mCopper\x1b[0m (", "".join(shown))
 
+	def test_events_are_colored_like_actions(self):
+		screen = Screen(colors=True)
+		self.assertEqual(f"{screen.paint_types(["Action"], "Alms")}", screen.paint_event("Alms"))
+		self.assertEqual("Alms", Screen().paint_event("Alms"))
+		shown = []
+		client = Client(Screen(colors=True, write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS, events=[{"name": "Alms", "cost": "$0", "types": [], "summary": ""}])
+		client.show_cards()
+		self.assertIn("  \x1b[38;2;160;160;160mAlms\x1b[0m (", "".join(shown))
+
 	def test_shelters_are_red_and_ruins_brown(self):
 		screen = Screen(colors=True)
 		screen.book = CardBook([

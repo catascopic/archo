@@ -842,6 +842,12 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
 - **Coin of the Realm and Royal Carriage are called after an Action card is played**, several
   for one Action. Not after a Treasure, and not after a card is called. Coin of the Realm's call
   gives +2 Actions and no $. *Coin of the Realm; Royal Carriage.*
+- **Coin of the Realm is only offered when calling it now could matter** (expected, not a rule):
+  with no Action left, in your Action phase, an Action in hand to use the Actions on, and not
+  partway through resolving another play. The window comes back after every Action, so waiting
+  never loses anything, and an Estate with Inheritance playing a Throne Room's card twice would
+  otherwise ask three times. Inside Throne Room the Actions look like 0 but its second play is
+  free, so it's offered once, after Throne Room. *Coin of the Realm; `TurnRecord.playsResolving`.*
 - **Royal Carriage replays only a card still in play** (not one that put itself on a mat,
   Island; not itself, which is on the Tavern mat by then). It's a throne-room, so it stays in play
   with a Duration it replays until the Duration is done. *Royal Carriage; Rules § "Play a card

@@ -131,7 +131,7 @@ class ConsoleDecider(
 		catchUp(game, player)
 		val names = choice.cards.map { it.def.name } + choice.events.map { it.name }
 		val labels = choice.cards.map { describeOption(game, player, listOf(it), fromSupply = true, byZone = false) } +
-			choice.events.map { "${it.name.padEnd(NAME_WIDTH)} ${costText(it.cost, 0)}  (Event)" }
+			choice.events.map { "${colors.paint(it, it.name.padEnd(NAME_WIDTH))} ${costText(it.cost, 0)}  (Event)" }
 		val abouts = choice.cards.map { aboutCard(game, it.def) } + choice.events.map(::aboutEvent)
 		return ask(game, player, render = {
 			line()
@@ -566,7 +566,7 @@ class ConsoleDecider(
 			val name = pile.name.padEnd(NAME_WIDTH).let { text -> pile.types?.let { colors.paint(it, text) } ?: text }
 			line("  $name $contents  (${notes.joinToString()})")
 		}
-		for (event in game.events) line("  ${event.name.padEnd(NAME_WIDTH)} ${costText(event.cost, 0)}  (Event)")
+		for (event in game.events) line("  ${colors.paint(event, event.name.padEnd(NAME_WIDTH))} ${costText(event.cost, 0)}  (Event)")
 	}
 
 	private fun showCards(game: Game) {
@@ -574,7 +574,7 @@ class ConsoleDecider(
 		for (def in game.cardsInGame) { // not what's left: an empty pile's card is still in the game
 			line("  ${colors.paint(def)} ${aboutCard(game, def)}")
 		}
-		for (event in game.events) line("  ${event.name} ${aboutEvent(event)}")
+		for (event in game.events) line("  ${colors.paint(event)} ${aboutEvent(event)}")
 	}
 
 	/** "($2, Event): +2 Buys. …", what `cards` says of an Event after its name. */

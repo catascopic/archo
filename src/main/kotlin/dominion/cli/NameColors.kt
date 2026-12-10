@@ -2,6 +2,7 @@ package dominion.cli
 
 import dominion.game.CardDef
 import dominion.game.CardType
+import dominion.game.Event
 
 /**
  * What kind of thing a name is, which decides its color when the console prints it (`--colors`).
@@ -82,6 +83,11 @@ enum class NameColors {
 	/** [text], which is about something with [types] (a Kingdom pile's name), colored as a card with them would be. */
 	fun paint(types: Set<CardType>, text: String): String =
 		if (this == ON) "${NameKind.of(types).escape}$text$RESET" else text
+
+	/** [text], which is about [event], in the Events' color (the Actions' gray) if colors are on. */
+	fun paint(event: Event, text: String = event.name): String = paint(NameKind.EVENT, text)
+
+	private fun paint(kind: NameKind, text: String): String = if (this == ON) "${kind.escape}$text$RESET" else text
 
 	private companion object {
 		const val RESET = "\u001B[0m"

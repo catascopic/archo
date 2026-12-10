@@ -725,6 +725,10 @@ class Screen:
 		red, green, blue = color_of_types(types)
 		return f"\x1b[38;2;{red};{green};{blue}m{text}\x1b[0m"
 
+	def paint_event(self, text: str) -> str:
+		"""text, an Event's name, in the Actions' gray (an Event has no types), if colors are on."""
+		return self.paint_types((), text)
+
 	def grouped(self, names: list[str]) -> str:
 		"""'Smithy, Copper x3, Estate': the cards in listing order, with a count for copies."""
 		counts: dict[str, int] = {}
@@ -1022,7 +1026,7 @@ class Client:
 		"""The Buy phase with Events: one list, the Supply's cards and then the Events, chosen by number or name, or Enter to stop."""
 		view, seat = PlayerView.from_json(question["view"]), question["player"]
 		names = [card.name for card in ask.cards] + [event.name for event in ask.events]
-		labels = [self.describe_option(view, [card], True) for card in ask.cards] + [f"{event.name.ljust(NAME_WIDTH)} {event.cost}  (Event)" for event in ask.events]
+		labels = [self.describe_option(view, [card], True) for card in ask.cards] + [f"{self.screen.paint_event(event.name.ljust(NAME_WIDTH))} {event.cost}  (Event)" for event in ask.events]
 
 		def render() -> None:
 			self.line()
@@ -1257,7 +1261,7 @@ class Client:
 				contents = self.screen.grouped(cards) or "(empty)"
 			self.line(f"  {name} {contents}  ({", ".join(pile.notes)})")
 		for event in self.book.events:
-			self.line(f"  {event["name"].ljust(NAME_WIDTH)} {event["cost"]}  (Event)")
+			self.line(f"  {self.screen.paint_event(event["name"].ljust(NAME_WIDTH))} {event["cost"]}  (Event)")
 
 	def show_trash(self, view: PlayerView) -> None:
 		self.line()
@@ -1268,7 +1272,7 @@ class Client:
 		for card in self.book.cards:
 			self.line(f"  {self.screen.paint(card["name"])} {about_card(card)}")
 		for event in self.book.events:
-			self.line(f"  {event["name"]} {about_card(event)}")
+			self.line(f"  {self.screen.paint_event(event["name"])} {about_card(event)}")
 
 	def show_card_list(self, labels: list[str], names: list[str]) -> None:
 		"""
