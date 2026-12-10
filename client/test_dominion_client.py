@@ -158,6 +158,15 @@ class Showing(unittest.TestCase):
 		screen.book = CardBook(CARDS)
 		self.assertEqual("\x1b[38;2;240;200;40mCopper\x1b[0m", screen.paint("Copper"))
 
+	def test_shelters_are_red_and_ruins_brown(self):
+		screen = Screen(colors=True)
+		screen.book = CardBook([
+			{"name": "Hovel", "cost": "$1", "types": ["Reaction", "Shelter"], "summary": ""},
+			{"name": "Ruined Village", "cost": "$0", "types": ["Action", "Ruins"], "summary": ""},
+		])
+		self.assertEqual("\x1b[38;2;225;70;60mHovel\x1b[0m", screen.paint("Hovel"))
+		self.assertEqual("\x1b[38;2;150;100;60mRuined Village\x1b[0m", screen.paint("Ruined Village"))
+
 
 # ---- Whole sessions, against a fake server on a real socket ----
 

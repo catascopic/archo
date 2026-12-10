@@ -3,6 +3,7 @@ package dominion.bots
 import dominion.cards.Altar
 import dominion.game.CardDef
 import dominion.game.CardType
+import dominion.game.KingdomPile
 import dominion.cards.Anvil
 import dominion.cards.Bandit
 import dominion.cards.Bank
@@ -242,10 +243,12 @@ object BalancedBuyRules : BuyRules {
  */
 object BigMoneyBuyRules : BuyRules {
 	/**
-	 * Best first. Terminal draw and attacks, mostly: one in a deck of treasure is played nearly
-	 * every shuffle. `internal` so a test can check its band (see [priority]).
+	 * Kingdom piles, best first. Terminal draw and attacks, mostly: one in a deck of treasure is
+	 * played nearly every shuffle. A pile, not a card, so a pile of different cards can be listed
+	 * (Knights): any card from it counts as listed. `internal` so a test can check its band (see
+	 * [priority]).
 	 */
-	internal val whitelist: List<CardDef> = listOf(
+	internal val whitelist: List<KingdomPile> = listOf(
 		Chapel, Wharf, Outpost, Remake, Soothsayer,
 		Witch, Torturer, CouncilRoom, Bridge, Bandit,
 		Charlatan, Monument, MerchantGuild,
@@ -253,10 +256,17 @@ object BigMoneyBuyRules : BuyRules {
 		SeaWitch, Corsair, MerchantShip, Pirate,
 		Magnate, Tiara, Vault,
 		Footpad, Jester, Journeyman, YoungWitch,
-		Catacombs, Counterfeit, Cultist, Marauder, Scavenger,
+		Catacombs, Counterfeit, Cultist, Knights, Marauder, Scavenger,
 		Library, Smithy, Clerk, Militia, Rabble, Cutpurse,
 		Mine, Courtier,
 	)
+
+	/**
+	 * Every card the listed piles hold: a Knight is listed by the Knights pile. (`in whitelist`
+	 * would only find cards that are piles themselves, KingdomCards.) `flatMap` makes one list
+	 * of each pile's [KingdomPile.kinds].
+	 */
+	private val listedCards: Set<CardDef> = whitelist.flatMap { it.kinds }.toSet()
 
 	private val onlyOne = setOf(Chapel, Mine, Courtier, Clerk, Remake, Soothsayer)
 	// Farm? Nobles? Hunting Grounds?
@@ -282,8 +292,8 @@ object BigMoneyBuyRules : BuyRules {
 			Gold -> 5000
 			Duchy if nearEnd(game, 5) -> 4000
 			Estate if nearEnd(game, 2) -> 3000
-			Potion if wantsFirstPotion(game, player) { it in whitelist } -> 2900 // just above the whitelist, whose Potion cards need it
-			in whitelist -> whitelistPriority(game, player, card)
+			Potion if wantsFirstPotion(game, player) { it in listedCards } -> 2900 // just above the whitelist, whose Potion cards need it
+			in listedCards -> whitelistPriority(game, player, card)
 			Silver -> 1000
 			Copper if needsCopper(game, player) -> 100
 			else -> 0 // never Curse or anything else, nor Copper unless the deck has almost no money
@@ -293,13 +303,14 @@ object BigMoneyBuyRules : BuyRules {
 	override fun mostWanted(card: CardDef): Int? = if (card in onlyOne) 1 else null
 
 	/**
-	 * A listed card's place in the whitelist's band: higher the nearer the top. 0 if the deck
-	 * has no room for another Action, or [card] is in [onlyOne] and the deck already has one.
+	 * A listed card's place in the whitelist's band, by its pile's: higher the nearer the top. 0
+	 * if the deck has no room for another Action, or [card] is in [onlyOne] and the deck already
+	 * has one.
 	 */
 	private fun whitelistPriority(game: Game, player: Player, card: CardDef): Int = when {
 		!roomForAnotherAction(game, player) -> 0
 		card in onlyOne && game.cardsOf(player).any { it.def == card } -> 0
-		else -> 2000 + (whitelist.size - whitelist.indexOf(card))
+		else -> 2000 + (whitelist.size - whitelist.indexOfFirst { card in it.kinds })
 	}
 
 	/** Counting the card about to be gained: so in the 10-card starting deck the first one is allowed (1 of 11). */

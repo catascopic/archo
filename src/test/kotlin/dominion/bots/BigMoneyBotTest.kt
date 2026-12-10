@@ -7,6 +7,7 @@ import dominion.cards.Copper
 import dominion.cards.Duchy
 import dominion.cards.Estate
 import dominion.cards.Gold
+import dominion.cards.Knights
 import dominion.cards.Market
 import dominion.cards.Province
 import dominion.cards.Silver
@@ -56,10 +57,19 @@ class BigMoneyBotTest {
 	fun `near the end, an Estate beats every listed Action, and every listed Action beats Silver`() {
 		leaveProvinces(2)
 		fun priority(card: CardDef) = BigMoneyBuyRules.priority(game, bot, card)
-		for (card in BigMoneyBuyRules.whitelist) {
+		for (card in BigMoneyBuyRules.whitelist.flatMap { it.kinds }) {
 			assertTrue(priority(card) < priority(Estate), "$card")
 			assertTrue(priority(card) > priority(Silver), "$card")
 		}
+	}
+
+	@Test
+	fun `a listed pile of different cards lists each of them, so whichever Knight is on top`() = runBlocking {
+		val game = Game(listOf(Seat("A", BigMoneyBot()), Seat("B", BigMoneyBot())), kingdom = listOf(Knights, Smithy), random = Random(0))
+		val knight = game.supply.pileNamed(Knights.name)!!.top!!
+		val options = listOf(knight, game.supply.pileFor(Silver)!!.top!!)
+		val bought = BigMoneyBot().chooseCards(game, game.players[0], CardChoice("Buy a card", Purpose.BUY, options, 0, 1)).chosen()
+		assertEquals(listOf(knight), bought)
 	}
 
 	@Test

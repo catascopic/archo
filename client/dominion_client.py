@@ -36,8 +36,10 @@ TYPE_ORDER = [
 # Name colors (--colors): the first of these types a card has decides its color; any other card is gray.
 TYPE_COLORS = [
 	("Treasure", (240, 200, 40)),
+	("Shelter", (225, 70, 60)),
 	("Victory", (70, 190, 90)),
 	("Curse", (170, 90, 200)),
+	("Ruins", (150, 100, 60)),
 	("Reaction", (80, 140, 240)),
 	("Reserve", (210, 180, 140)),
 	("Duration", (240, 140, 40)),
@@ -867,11 +869,13 @@ class Client:
 		# A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.
 		for pile in view["otherPiles"]:
 			cards = pile.get("cards") or []
+			name = pile["name"].ljust(NAME_WIDTH)
 			if len(set(cards)) == 1:
 				contents = f"{pile['cost']}  {pile['size']} left"
+				name = self.screen.paint(cards[0], name)  # a pile of one card is that card's color
 			else:
 				contents = self.screen.grouped(cards) or "(empty)"
-			self.line(f"  {pile['name'].ljust(NAME_WIDTH)} {contents}  ({', '.join(pile['notes'])})")
+			self.line(f"  {name} {contents}  ({', '.join(pile['notes'])})")
 
 	def show_trash(self, view: dict) -> None:
 		self.line()

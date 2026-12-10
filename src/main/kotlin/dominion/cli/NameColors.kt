@@ -7,16 +7,17 @@ import dominion.game.CardType
  * What kind of thing a name is, which decides its color when the console prints it (`--colors`).
  * Each kind has its color as red, green and blue from 0 to 255.
  *
- * The first nine are the kinds of card, in the order that settles a card with several types: the
+ * The first ten are the kinds of card, in the order that settles a card with several types: the
  * first one a card has wins, so a Treasure–Victory card is a Treasure. [of] does that. The rest are
  * things that aren't cards; nothing in the game uses them yet, but the palette is kept in one place.
- * Shelter and Night have no [CardType] yet, so no card is either until they do.
+ * Night has no [CardType] yet, so no card is one until it does.
  */
 enum class NameKind(val red: Int, val green: Int, val blue: Int) {
 	TREASURE(240, 200, 40),
+	SHELTER(225, 70, 60),
 	VICTORY(70, 190, 90),
 	CURSE(170, 90, 200),
-	SHELTER(225, 70, 60),
+	RUINS(150, 100, 60),
 	NIGHT(115, 135, 160),
 	REACTION(80, 140, 240),
 	RESERVE(210, 180, 140),
@@ -49,8 +50,10 @@ enum class NameKind(val red: Int, val green: Int, val blue: Int) {
 		/** The kind of a card, or of a Kingdom pile (Knights), with [types]. */
 		fun of(types: Set<CardType>): NameKind = when {
 			CardType.TREASURE in types -> TREASURE
+			CardType.SHELTER in types -> SHELTER
 			CardType.VICTORY in types -> VICTORY
 			CardType.CURSE in types -> CURSE
+			CardType.RUINS in types -> RUINS
 			CardType.REACTION in types -> REACTION
 			CardType.RESERVE in types -> RESERVE
 			CardType.DURATION in types -> DURATION

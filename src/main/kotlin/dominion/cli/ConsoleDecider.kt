@@ -512,7 +512,9 @@ class ConsoleDecider(
 			val kinds = pile.oneOfEachName()
 			val contents = if (kinds.size == 1) "${costOf(game, kinds.single().def)}  ${pile.size} left" else listed(game, pile).ifEmpty { "(empty)" }
 			val notes = game.extraPileRulesOf(pile).map { it.name } + "not in the Supply" // "Ferryman's pile"
-			line("  ${pile.name.padEnd(NAME_WIDTH)} $contents  (${notes.joinToString()})")
+			// A pile of one card is that card's color; a pile of several (Prizes) has no one color.
+			val name = pile.name.padEnd(NAME_WIDTH).let { if (kinds.size == 1) colors.paint(kinds.single().def, it) else it }
+			line("  $name $contents  (${notes.joinToString()})")
 		}
 	}
 

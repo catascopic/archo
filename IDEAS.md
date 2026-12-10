@@ -891,7 +891,9 @@ they did before):
   has since been reworked by hand (Charlatan, Monument, Magnate, Tiara, Clerk and Rabble in;
   Mountebank and Goons out). Its tiers are 100 apart, so the whitelist has a band of its own
   (2001 to 2999) however long it grows, and `onlyOne` lists the cards it buys a single copy of
-  (Chapel, Mine, Courtier, Clerk, Remake, Soothsayer).
+  (Chapel, Mine, Courtier, Clerk, Remake, Soothsayer). The whitelist lists Kingdom piles, not
+  cards, so a split pile can be on it: any card from a listed pile counts, ranked by its pile
+  (Knights, so the bot buys whichever Knight is on top).
 - Copies beyond that one, which come some other way (another player's Jester), are trashed as
   junk is. `BuyRules.mostWanted` says how many copies of a card the rules want, if there's a
   limit (Big Money: 1 of each `onlyOne` card; the balanced rules have none), and the bot's
