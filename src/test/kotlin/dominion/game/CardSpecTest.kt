@@ -15,6 +15,7 @@ import dominion.cards.Smithy
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -81,6 +82,17 @@ class CardSpecTest {
 		assertEquals("a Treasure other than Copper", (TreasureCard except Copper).one())
 		assertEquals("a card costing up to \$4", (AnyCard costing upTo(4)).one())
 		assertEquals("an Action card costing less than \$5", (ActionCard costing lessThan(5)).one())
+	}
+
+	@Test
+	fun `names joined with or allow either, and name each, but not with a type`() {
+		val spec = named(Silver) or named(Gold)
+		assertTrue(spec.matches(game, Gold) && spec.matches(game, Silver))
+		assertFalse(spec.matches(game, Copper))
+		assertEquals("a Silver or Gold", spec.one())
+		assertEquals("Silvers or Golds", spec.noun(plural = true))
+		assertEquals("a Copper or Silver or Gold", (named(Copper) or spec).one())
+		assertFailsWith<IllegalArgumentException> { named(Silver) or TreasureCard }
 	}
 
 	@Test

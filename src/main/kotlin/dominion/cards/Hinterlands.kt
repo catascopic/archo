@@ -637,10 +637,7 @@ object NobleBrigand : KingdomCard("Noble Brigand", 4, CardType.ATTACK), Action, 
 		val trashed = attack {
 			val revealed = revealFromDeck(2)
 			val anyTreasure = revealed.any { it.isTreasure }
-			val target = attacker.chooseCard(
-				"Trash one of $player's revealed Silvers and Golds",
-				revealed, Purpose.TRASH_FOR_OPPONENT, optional = false,
-			) { it.def == Silver || it.def == Gold }
+			val target = attacker.chooseCard(named(Silver) or named(Gold), revealed, Purpose.TRASH_FOR_OPPONENT, optional = false)
 			val taken = target?.let { trashAndTrack(it) }
 			discardAll(revealed.toList())
 			if (!anyTreasure) gain(Copper)

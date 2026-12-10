@@ -322,11 +322,7 @@ object Thief : KingdomCard("Thief", 4, CardType.ATTACK), Action {
 		attack {
 			val revealed = revealFromDeck(2)
 			revealedBy += this to revealed
-			val target = attacker.chooseCard(
-				"Trash one of $player's revealed Treasures",
-				revealed, Purpose.TRASH_FOR_OPPONENT, optional = false) {
-				it.isTreasure
-			}
+			val target = attacker.chooseCard(TreasureCard, revealed, Purpose.TRASH_FOR_OPPONENT, optional = false)
 			if (target != null) trashAndTrack(target)?.let { trashed += it }
 		}
 		// Only those that haven't moved since: a when-trash ability may have moved one.

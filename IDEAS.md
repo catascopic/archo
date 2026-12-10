@@ -67,8 +67,13 @@ list that knows it's the Supply), so Lurker's "from the Supply" isn't written by
 choice can also name where the cards are when nothing else says it (`source`), and use another
 verb than its purpose's (`verb = "Reveal"`, Mint, whose purpose is the gain). Cards being revealed or looked at are named
 by their zone: "a Treasure other than Copper you revealed" (Bandit), "a card you're looking at"
-(Lookout, Sentry). Prompts that aren't a filtered pick keep their own words where the card has
-something to say: ones naming a player (Thief, Pirate, Swindler), what a looked-at card is
+(Lookout, Sentry). Another player's zones are named by whose they are, "from Bob's hand", "Bob
+revealed"; and a choice made for another player (`DISCARD_FOR_OPPONENT`, `TRASH_FOR_OPPONENT`)
+says who'll do it, from the zone's owner: "Choose a Treasure Bob revealed for Bob to trash"
+(Thief, Pirate Ship, Noble Brigand's `named(Silver) or named(Gold)`), "Choose a card from Bob's
+hand for Bob to discard" (Pillage, Advisor). Prompts that aren't a filtered pick keep their own
+words where the card has something to say: ones naming a player (Pirate, Swindler, Spy's yes or
+no), what a looked-at card is
 (Crystal Ball), Secret Passage's "anywhere in your deck", and Ambassador's, whose "can be
 returned" is a rule rather than words. Otherwise the prompt is generated, and a card gives its own
 words only to say something the generated one can't. The log printed just above each question

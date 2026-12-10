@@ -150,9 +150,7 @@ object Advisor : KingdomCard("Advisor", 4), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val revealed = revealFromDeck(3)
-		val chosen = playerToLeft.chooseCard(
-			"Choose a card $player revealed for them to discard", 
-			revealed, Purpose.DISCARD_FOR_OPPONENT, optional = false)
+		val chosen = playerToLeft.chooseCard(AnyCard, revealed, Purpose.DISCARD_FOR_OPPONENT, optional = false)
 		if (chosen != null) discard(chosen)
 		putAllIntoHand(revealed)
 	}

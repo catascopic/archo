@@ -159,6 +159,7 @@ class HinterlandsFirstEditionTest : CardTest(
 		assertTrue(game.trash.isEmpty())
 		assertEquals(listOf<CardDef>(Estate), bob.discard.defs())
 		assertEquals(listOf<CardDef>(Estate, Estate, Copper), carol.discard.defs())
+		assertEquals(listOf("Choose a Silver or Gold Bob revealed for Bob to trash"), alice.script.prompts)
 	}
 
 	@Test

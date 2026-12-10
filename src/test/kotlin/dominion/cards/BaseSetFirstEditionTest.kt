@@ -146,6 +146,10 @@ class BaseSetFirstEditionTest : CardTest(players = 3, kingdom = listOf(Moat, Tun
 		assertEquals(listOf<CardDef>(Silver), game.trash.defs())
 		assertEquals(listOf<CardDef>(Estate), bob.discard.defs())
 		assertEquals(listOf<CardDef>(Copper), carol.discard.defs())
+		assertEquals(
+			listOf("Choose a Treasure Bob revealed for Bob to trash", "Choose a Treasure Carol revealed for Carol to trash"),
+			alice.script.prompts.take(2),
+		)
 	}
 
 	@Test

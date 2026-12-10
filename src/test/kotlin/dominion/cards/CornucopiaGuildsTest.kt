@@ -119,6 +119,7 @@ class CornucopiaGuildsTest : CardTest(players = 3, kingdom = listOf(Farmhands, A
 		assertEquals(actions + 1, turn.actions)
 		assertEquals(setOf<CardDef>(Copper, Silver), alice.hand.defs().toSet())
 		assertEquals(listOf<CardDef>(Gold), alice.discard.defs())
+		assertEquals(listOf("Choose a card Alice revealed for Alice to discard"), bob.script.prompts)
 	}
 
 	@Test

@@ -246,6 +246,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		assertEquals(listOf<CardDef>(Copper), bob.discard.defs())
 		assertEquals(listOf<CardDef>(Estate), carol.discard.defs())
 		assertEquals(1, alice.extensions.getOrPut(PirateShip::Mat).tokens, "one token, though two players trashed")
+		assertEquals("Choose a Treasure Bob revealed for Bob to trash", alice.script.prompts[1])
 	}
 
 	@Test

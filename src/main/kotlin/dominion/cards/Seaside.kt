@@ -632,9 +632,7 @@ object PirateShip : KingdomCard("Pirate Ship", 4, CardType.ATTACK), Action {
 				var anyTrashed = false
 				attack {
 					val revealed = revealFromDeck(2)
-					val target = attacker.chooseCard("Trash one of $player's revealed Treasures", revealed, Purpose.TRASH_FOR_OPPONENT, optional = false) {
-						it.isTreasure
-					}
+					val target = attacker.chooseCard(TreasureCard, revealed, Purpose.TRASH_FOR_OPPONENT, optional = false)
 					if (target != null && trash(target)) anyTrashed = true
 					discardAll(revealed)
 				}

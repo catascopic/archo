@@ -7,7 +7,7 @@ package dominion.game
  * A spec is a head noun, then qualifiers:
  *  - the head is [AnyCard], a type ([TreasureCard], [ActionCard], [VictoryCard], [ofType]), any
  *    card but one type ([notOfType]: "a non-Victory card"), one card by name ([named]), or any
- *    card from a Kingdom pile ([fromPile]);
+ *    card from a Kingdom pile ([fromPile]); types, or names, can be joined with [or];
  *  - qualifiers narrow it: a cost ([costing], with [upTo], [exactly], [lessThan] or [between]), a card or
  *    types left out ([except]), or anything else with its own words ([where]).
  *
@@ -35,19 +35,25 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 
 	/**
 	 * A card of either type: `ActionCard or TreasureCard` is "an Action or Treasure" (Farmhands).
-	 * Only for plain types, before any qualifier: what "a Treasure costing $4 or an Action card"
-	 * should say is a question for a card that needs it.
+	 * Or either card by name: `named(Silver) or named(Gold)` is "a Silver or Gold" (Noble Brigand).
+	 * Only types with types and names with names, and before any qualifier: what "a Treasure
+	 * costing $4 or an Action card" should say is a question for a card that needs it.
 	 */
 	infix fun or(other: CardSpec): CardSpec {
-		val types = listOf(this, other).flatMap { spec ->
-			require(spec.qualifiers.isEmpty()) { "Only plain types can be joined with or: $spec" }
-			when (val head = spec.head) {
-				is OfType -> listOf(head.type)
-				is OfAnyType -> head.types
-				else -> throw IllegalArgumentException("Only types can be joined with or: $spec")
-			}
+		val heads = listOf(this, other).map { spec ->
+			require(spec.qualifiers.isEmpty()) { "Only plain types or names can be joined with or: $spec" }
+			spec.head
 		}
-		return CardSpec(OfAnyType(types.distinct()))
+		// `all { it is OfType || it is OfAnyType }`: an `is` check, like Java's `instanceof`.
+		if (heads.all { it is OfType || it is OfAnyType }) {
+			val types = heads.flatMap { if (it is OfType) listOf(it.type) else (it as OfAnyType).types }
+			return CardSpec(OfAnyType(types.distinct()))
+		}
+		if (heads.all { it is Named || it is AnyNamed }) {
+			val cards = heads.flatMap { if (it is Named) listOf(it.card) else (it as AnyNamed).cards }
+			return CardSpec(AnyNamed(cards.distinct()))
+		}
+		throw IllegalArgumentException("Only types with types, or names with names, can be joined with or: $this, $other")
 	}
 
 	/** Without one card: `TreasureCard except Copper`. */
@@ -141,6 +147,12 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 		override fun noun(plural: Boolean) = if (plural) pluralOf(card.name) else card.name
 	}
 
+	/** Any of several cards by name ([or]): "Silver or Gold", in the plural "Silvers or Golds". */
+	internal data class AnyNamed(val cards: List<CardDef>) : Head {
+		override fun matches(game: Game, card: CardDef, instance: Card?) = card in cards
+		override fun noun(plural: Boolean) = cards.joinToString(" or ") { Named(it).noun(plural) }
+	}
+
 	/** What narrows a spec: [Cost], or one of the kinds here. */
 	sealed interface Qualifier {
 		val description: String
@@ -224,6 +236,8 @@ internal fun pluralOf(name: String) = "${name}s"
  * [verb]), how many from [min], [max] and [optional], the cards from [what], where they are from
  * [source], and anything the card adds ([suffix], "for +1 Action"). So "You may trash a Treasure from
  * your hand", "Put a Victory card from your hand onto your deck", "Discard any number of cards".
+ * A choice made for another player ([Purpose.DISCARD_FOR_OPPONENT]) says who'll do it, [doneBy]:
+ * "Choose a card from Bob's hand for Bob to discard".
  */
 internal fun choicePrompt(
 	purpose: Purpose,
@@ -235,8 +249,9 @@ internal fun choicePrompt(
 	after: String? = null,
 	suffix: String? = null,
 	verb: String? = null,
+	doneBy: String? = null,
 ): String {
-	val (purposeVerb, purposeAfter) = phrasing(purpose)
+	val (purposeVerb, purposeAfter) = phrasing(purpose, doneBy)
 	val count = countOf(what, min, max)
 	val mayChooseNone = optional || (min == 0 && max == 1)
 	val start = verb ?: purposeVerb
@@ -264,13 +279,18 @@ private fun countOf(what: CardSpec, min: Int, max: Int): String {
 	}
 }
 
-/** The verb for [purpose], and what follows the cards ("onto your deck"). */
-private fun phrasing(purpose: Purpose): Pair<String, String?> = when (purpose) {
+/**
+ * The verb for [purpose], and what follows the cards ("onto your deck"). One done by another
+ * player, [doneBy], is a choice for them: "Choose … for Bob to trash".
+ */
+private fun phrasing(purpose: Purpose, doneBy: String? = null): Pair<String, String?> = when (purpose) {
 	Purpose.PLAY -> "Play" to null
 	Purpose.GAIN -> "Gain" to null
 	Purpose.BUY -> "Buy" to null
-	Purpose.TRASH, Purpose.TRASH_FOR_OPPONENT -> "Trash" to null
-	Purpose.DISCARD, Purpose.DISCARD_FOR_OPPONENT -> "Discard" to null
+	Purpose.TRASH -> "Trash" to null
+	Purpose.TRASH_FOR_OPPONENT -> "Choose" to "for ${doneBy ?: "them"} to trash"
+	Purpose.DISCARD -> "Discard" to null
+	Purpose.DISCARD_FOR_OPPONENT -> "Choose" to "for ${doneBy ?: "them"} to discard"
 	Purpose.TOP_DECK -> "Put" to "onto your deck"
 	Purpose.REVEAL -> "Reveal" to null
 	Purpose.PASS -> "Pass" to null

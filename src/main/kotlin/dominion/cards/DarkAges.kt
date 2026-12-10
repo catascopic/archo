@@ -401,8 +401,7 @@ object Pillage : KingdomCard("Pillage", 5, CardType.ATTACK), Action {
 		attack {
 			if (hand.size >= 5) {
 				revealHand()
-				attacker.chooseCard("Choose a card for $player to discard", hand, Purpose.DISCARD_FOR_OPPONENT, optional = false)
-					?.let { discard(it) }
+				attacker.chooseCard(AnyCard, hand, Purpose.DISCARD_FOR_OPPONENT, optional = false)?.let { discard(it) }
 			}
 		}
 	}

@@ -871,7 +871,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		suffix: String? = null,
 		source: String? = sourceOf(from),
 		verb: String? = null,
-	): List<Card> = chooseCards(CardPick(what, from, purpose, min, max, optional, subject, thenGain, suffix, source, verb))
+	): List<Card> = chooseCards(CardPick(what, from, purpose, min, max, optional, subject, thenGain, suffix, source, verb, doneBy = otherOwnerOf(from)))
 
 	/** Asks for one card that [what] allows, with a prompt worded from the choice ([chooseCards]). */
 	suspend fun chooseCard(
@@ -884,20 +884,36 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		suffix: String? = null,
 		source: String? = sourceOf(from),
 		verb: String? = null,
-	): Card? = chooseOne(CardPick(what, from, purpose, optional = optional, subject = subject, thenGain = thenGain, suffix = suffix, source = source, verb = verb))
+	): Card? = chooseOne(
+		CardPick(what, from, purpose, optional = optional, subject = subject, thenGain = thenGain, suffix = suffix, source = source, verb = verb, doneBy = otherOwnerOf(from)),
+	)
 
 	/**
-	 * Where [from] is, for a prompt: "from your hand", or for this player's cards set aside by
-	 * [revealFromDeck] and [lookAtFromDeck], "you revealed" and "you're looking at". Nothing for
-	 * zones a prompt needn't name.
+	 * Where [from] is, for a prompt: "from your hand", "from Bob's hand", or for cards set aside by
+	 * [revealFromDeck], "you revealed" or "Bob revealed", and by [lookAtFromDeck], "you're looking
+	 * at". Nothing for zones a prompt needn't name.
 	 */
-	private fun sourceOf(from: Iterable<Card>): String? = when {
-		from is Zone && (from === hand || from === discardPile || from === game.trash) -> "from ${from.phrase}"
-		from is SupplyTopCards -> "from ${from.describe()}"
-		from is Zone && from.owner == player.id && from.name == REVEALED -> "you revealed"
-		from is LookingAtZone && from.owner == player.id -> "you're looking at"
-		else -> null
+	private fun sourceOf(from: Iterable<Card>): String? {
+		if (from is SupplyTopCards) return "from ${from.describe()}"
+		if (from !is Zone) return null
+		// `?.let(game::player)`: the zone's owner, if it has one. `game::player` is a function reference.
+		val owner = from.owner?.let(game::player)
+		return when {
+			from === game.trash -> "from ${from.phrase}"
+			owner == null -> null
+			from === owner.hand || from === owner.discard -> "from ${from.phrase}"
+			from.name == REVEALED -> if (owner == player) "you revealed" else "${owner.name} revealed"
+			from is LookingAtZone && owner == player -> "you're looking at"
+			else -> null
+		}
 	}
+
+	/**
+	 * The name of the player whose cards [from] are, if they aren't this player's: who'll do what
+	 * this player chooses for them ([Purpose.DISCARD_FOR_OPPONENT], Pillage).
+	 */
+	private fun otherOwnerOf(from: Iterable<Card>): String? =
+		(from as? Zone)?.owner?.takeIf { it != player.id }?.let { game.player(it).name }
 
 	/** Asks the player to choose a card from the Supply that passes [filter], without gaining it. */
 	suspend fun chooseFromSupply(
@@ -1214,7 +1230,9 @@ internal data class CardPick(
 	val prompt: (() -> String)? = null,
 	val rule: CardRule? = null,
 	val filter: (Card) -> Boolean = { true },
+	/** Who'll do [purpose] to the cards chosen, if it's another player: see [choicePrompt]. */
+	val doneBy: String? = null,
 ) {
 	/** The prompt as it reads now. `?.invoke()` calls a lambda that may be null. */
-	fun promptText(): String = prompt?.invoke() ?: choicePrompt(purpose, what, min, max, optional, source, suffix = suffix, verb = verb)
+	fun promptText(): String = prompt?.invoke() ?: choicePrompt(purpose, what, min, max, optional, source, suffix = suffix, verb = verb, doneBy = doneBy)
 }

@@ -768,6 +768,7 @@ class DarkAgesTest : CardTest(
 		assertEquals(listOf(Spoils, Spoils), alice.discard.defs())
 		assertEquals(listOf(Gold), bob.discard.defs())
 		assertTrue(game.log.filterIsInstance<GameEvent.Revealed>().single().wholeHand)
+		assertEquals(listOf("Choose a card from Bob's hand for Bob to discard"), alice.script.prompts)
 	}
 
 	@Test
