@@ -760,13 +760,18 @@ object Mission : Event("Mission", 4) {
 
 /**
  * Once per turn. Turns your Journey token over; then if it's face up, you choose up to 3
- * differently named cards you have in play, and gain a copy of each, from the Supply.
+ * differently named cards you have in play, and gain a copy of each, from the Supply, in the
+ * order you named them. All are chosen before any is gained, and it's a copy of the card named:
+ * one that has left play since (Mandarin put it on the deck) is still gained (Pilgrimage 4).
  */
 object Pilgrimage : Event("Pilgrimage", 4, Limit.ONCE_PER_TURN) {
 	override suspend fun EventScope.effect() {
 		if (!turnJourneyTokenOver()) return
 		val names = inPlay.distinctBy { it.def }
-		val chosen = chooseCards("Choose up to 3 differently named cards you have in play, to gain a copy of each", names, Purpose.GAIN, max = 3)
+		val chosen = chooseCards(
+			"Choose up to 3 differently named cards you have in play: you gain a copy of each, in the order you name them",
+			names, Purpose.GAIN, max = 3,
+		)
 		for (card in chosen) gainCopyOf(card.def)
 	}
 }

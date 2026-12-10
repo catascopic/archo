@@ -911,7 +911,9 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   Outpost 4–5.*
 - **Pilgrimage turns the Journey token over whatever turned it last**, and does something only
   when that leaves it face up: a copy each of up to 3 differently named cards in play, from the
-  Supply only (Spoils from play gains nothing). *Pilgrimage.*
+  Supply only (Spoils from play gains nothing). All are chosen first, then gained in the order
+  named, which the prompt says. A copy of a chosen card is gained even if an earlier gain took
+  that card out of play (Mandarin putting the Treasures onto the deck). *Pilgrimage 4.*
 - **Quest discards what it can of the choice, and gains a Gold only for all of it**: one Curse is
   discarded for nothing, and 6 cards asked of a smaller hand are all discarded for nothing.
   *Quest.*

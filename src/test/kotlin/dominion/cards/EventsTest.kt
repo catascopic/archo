@@ -27,7 +27,7 @@ import kotlinx.coroutines.runBlocking
  *
  * Rules: § "Events and Projects", and each Event's Card Reference entry.
  */
-class EventsTest : CardTest(players = 3, kingdom = listOf(Bridge, Village, Smithy, Militia, Outpost, Moat), events = ADVENTURES_EVENTS) {
+class EventsTest : CardTest(players = 3, kingdom = listOf(Bridge, Village, Smithy, Militia, Outpost, Moat, Mandarin), events = ADVENTURES_EVENTS) {
 	/** Alice's Buy phase with $[coins] and [buys] Buys, and no Treasures in hand: her script says what she buys. */
 	private fun buyPhase(coins: Int, buys: Int = 1) = runBlocking {
 		turn.record.coins = coins
@@ -194,6 +194,27 @@ class EventsTest : CardTest(players = 3, kingdom = listOf(Bridge, Village, Smith
 		buyPhase(coins = 4)
 		assertTrue(alice.extensions.getOrPut(::JourneyToken).faceUp)
 		assertEquals(listOf<CardDef>(Village, Copper), alice.discard.defs(), "Spoils' pile isn't in this game, so there's no Spoils to gain")
+	}
+
+	@Test
+	fun `Pilgrimage gains the copies in the order the cards were named, not the order they're in play`() {
+		alice.extensions.getOrPut(::JourneyToken).turnOver()
+		game.put(alice.inPlay, Village, Smithy, Copper)
+		alice.script.buy(Pilgrimage)
+		alice.script.pick(Copper, Smithy, Village)
+		buyPhase(coins = 4)
+		assertEquals(listOf<CardDef>(Copper, Smithy, Village), alice.discard.defs(), "the first gained at the bottom")
+	}
+
+	@Test
+	fun `Pilgrimage still gains a copy of a Treasure that an earlier gain took out of play (Pilgrimage 4)`() {
+		alice.extensions.getOrPut(::JourneyToken).turnOver()
+		val silver = game.put(alice.inPlay, Mandarin, Silver)[1]
+		alice.script.buy(Pilgrimage)
+		alice.script.pick(Mandarin, Silver)
+		buyPhase(coins = 4)
+		assertEquals(silver, alice.deck.top, "gaining Mandarin put the Silver in play onto the deck")
+		assertEquals(listOf<CardDef>(Mandarin, Silver), alice.discard.defs(), "and a copy of it was still gained")
 	}
 
 	@Test
