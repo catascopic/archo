@@ -276,6 +276,11 @@ private class TestClient(port: Int) : AutoCloseable {
 		is Ask.Amount -> ClientMessage.Option(question.id, random.nextInt(ask.amounts.size))
 		is Ask.Name -> ClientMessage.Name(question.id, ask.suggestions.randomOrNull(random) ?: "Copper")
 		is Ask.Order -> ClientMessage.Cards(question.id, ask.cards.shuffled(random).map { it.id })
+		is Ask.Buy -> when (random.nextInt(3)) {
+			0 -> ClientMessage.Buy(question.id, card = ask.cards.randomOrNull(random)?.id)
+			1 -> ClientMessage.Buy(question.id, event = ask.events.randomOrNull(random)?.name)
+			else -> ClientMessage.Buy(question.id)
+		}
 	}
 
 	override fun close() = socket.close()

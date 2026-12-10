@@ -100,6 +100,9 @@ sealed interface GameEvent {
 	/** [player] bought [card], paying [overpaid] more than it cost ([Overpay]). */
 	data class Bought(val player: PlayerId, val card: CardDef, val overpaid: Overpayment = Overpayment.NONE) : GameEvent
 
+	/** [player] bought the Event [event]. */
+	data class EventBought(val player: PlayerId, val event: Event) : GameEvent
+
 	/** [player] put an Embargo token on the Supply pile named [pile], which now has [total]. */
 	data class EmbargoTokenAdded(val player: PlayerId, val pile: String, val total: Int) : GameEvent
 

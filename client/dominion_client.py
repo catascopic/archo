@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from types import UnionType
 from typing import ClassVar, Self
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 DEFAULT_PORT = 7777
 NAME_WIDTH = 18
 
@@ -364,9 +364,30 @@ class OrderAsk(FromJson):
 	cards: tuple[SeenCard, ...]
 
 
-type Ask = CardsAsk | OptionAsk | OptionsAsk | YesNoAsk | AmountAsk | NameAsk | OrderAsk
+@dataclass(frozen=True)
+class OfferedEvent(FromJson):
+	"""An Event offered to buy: its name and cost."""
+
+	DESCRIPTION = "offered Event"
+
+	name: str
+	cost: str
+
+
+@dataclass(frozen=True)
+class BuyAsk(FromJson):
+	"""The Buy phase in a game with Events: one of the cards or the Events, or nothing to stop buying."""
+
+	DESCRIPTION = "buy question"
+
+	cards: tuple[OfferedCard, ...]
+	events: tuple[OfferedEvent, ...]
+
+
+type Ask = CardsAsk | OptionAsk | OptionsAsk | YesNoAsk | AmountAsk | NameAsk | OrderAsk | BuyAsk
 ASK_KINDS: dict[str, type[FromJson]] = {
 	"cards": CardsAsk, "option": OptionAsk, "options": OptionsAsk, "yesNo": YesNoAsk, "amount": AmountAsk, "name": NameAsk, "order": OrderAsk,
+	"buy": BuyAsk,
 }
 
 
@@ -636,12 +657,14 @@ def cost_text(coins: int, potions: int = 0) -> str:
 class CardBook:
 	"""
 	The game's cards, from the welcome: each one's cost, types and what it does. Also the kingdom's
-	piles that aren't cards (Knights), by name, for showing the kingdom, though they aren't listed with the cards.
+	piles that aren't cards (Knights), by name, for showing the kingdom, though they aren't listed with the cards,
+	and the game's Events, described as cards are.
 	"""
 
-	def __init__(self, cards: list[dict], piles: list[dict] | None = None):
+	def __init__(self, cards: list[dict], piles: list[dict] | None = None, events: list[dict] | None = None):
 		self.cards = cards
-		self.by_name = {card["name"]: card for card in (piles or []) + cards}
+		self.events = events or []
+		self.by_name = {card["name"]: card for card in (piles or []) + cards + self.events}
 
 	def types(self, name: str) -> list[str]:
 		return self.by_name.get(name, {}).get("types", [])
@@ -841,7 +864,7 @@ class Client:
 		return None
 
 	def welcome(self, message: dict) -> None:
-		self.screen.book = CardBook(message["cards"], message.get("piles", []))
+		self.screen.book = CardBook(message["cards"], message.get("piles", []), message.get("events", []))
 		self.players = message["players"]
 		self.events_received = 0  # the events come again from the start
 		if not self.welcomed:
@@ -857,6 +880,9 @@ class Client:
 		kingdom = welcome.get("kingdom", [])
 		if kingdom:
 			self.line("Kingdom: " + ", ".join(f"{self.screen.paint(name)} {self.book.by_name.get(name, {}).get("cost", "")}" for name in kingdom))
+		events = welcome.get("events", [])
+		if events:
+			self.line("Events: " + ", ".join(f"{event["name"]} {event["cost"]}" for event in events))
 		for pile, card in welcome.get("extraPiles", {}).items():
 			self.line(f"{pile}: {self.screen.paint(card)}")
 		if welcome.get("colonies"):
@@ -950,6 +976,8 @@ class Client:
 				return self.name_card(question, ask)
 			case OrderAsk():
 				return self.order_cards(question, ask)
+			case BuyAsk():
+				return self.choose_buy(question, ask)
 			case _:
 				self.line(f"This client can't answer a question of the kind \"{question["ask"].get("type")}\": it may be older than the server.")
 				raise Quit()
@@ -989,6 +1017,31 @@ class Client:
 			self.show_card_list(shown, [copies[0].name for copies in grouped])
 
 		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels)))
+
+	def choose_buy(self, question: dict, ask: BuyAsk) -> dict:
+		"""The Buy phase with Events: one list, the Supply's cards and then the Events, chosen by number or name, or Enter to stop."""
+		view, seat = PlayerView.from_json(question["view"]), question["player"]
+		names = [card.name for card in ask.cards] + [event.name for event in ask.events]
+		labels = [self.describe_option(view, [card], True) for card in ask.cards] + [f"{event.name.ljust(NAME_WIDTH)} {event.cost}  (Event)" for event in ask.events]
+
+		def render() -> None:
+			self.line()
+			self.show_status(view, seat)
+			self.line(f"{question["prompt"]} (pick a card or an Event, or Enter for none)")
+			self.show_card_list(labels, names)
+
+		def parse(text: str) -> dict:
+			words = tokens(text)
+			if not words:
+				return self.reply(question, "buy")
+			if len(words) > 1:
+				raise BadInput("Buy one at a time: you'll be asked again while you have Buys.")
+			index = pick_index(words[0], names)
+			if index < len(ask.cards):
+				return self.reply(question, "buy", card=ask.cards[index].id)
+			return self.reply(question, "buy", event=ask.events[index - len(ask.cards)].name)
+
+		return self.ask(question, render, parse)
 
 	def zone_note(self, view: PlayerView, seat: int, option: OfferedCard) -> str:
 		"""Where an option is, when it could be in more than one zone: " (your hand)"."""
@@ -1203,6 +1256,8 @@ class Client:
 			else:
 				contents = self.screen.grouped(cards) or "(empty)"
 			self.line(f"  {name} {contents}  ({", ".join(pile.notes)})")
+		for event in self.book.events:
+			self.line(f"  {event["name"].ljust(NAME_WIDTH)} {event["cost"]}  (Event)")
 
 	def show_trash(self, view: PlayerView) -> None:
 		self.line()
@@ -1212,6 +1267,8 @@ class Client:
 		self.line()
 		for card in self.book.cards:
 			self.line(f"  {self.screen.paint(card["name"])} {about_card(card)}")
+		for event in self.book.events:
+			self.line(f"  {event["name"]} {about_card(event)}")
 
 	def show_card_list(self, labels: list[str], names: list[str]) -> None:
 		"""

@@ -208,7 +208,7 @@ class CornucopiaGuildsFirstEditionTest : CardTest(players = 3) {
 		assertEquals(listOf<CardDef>(Silver), game.trash.defs())
 		assertEquals(listOf<CardDef>(Silver), bob.discard.defs())
 		assertEquals(5, carol.hand.size)
-		assertTrue(game.events.any { it is GameEvent.Revealed && it.player == carol.id && it.wholeHand }, "Carol shows she has no Silver")
+		assertTrue(game.log.any { it is GameEvent.Revealed && it.player == carol.id && it.wholeHand }, "Carol shows she has no Silver")
 		assertEquals(listOf<CardDef>(Gold), alice.deck.defs())
 	}
 
@@ -220,7 +220,7 @@ class CornucopiaGuildsFirstEditionTest : CardTest(players = 3) {
 		alice.script.pick(Gold)
 		play(Taxman)
 		assertEquals(4, bob.hand.size)
-		assertTrue(game.events.none { it is GameEvent.Revealed && it.player == bob.id })
+		assertTrue(game.log.none { it is GameEvent.Revealed && it.player == bob.id })
 	}
 
 	@Test

@@ -34,12 +34,18 @@ import dominion.cli.NameColors
 import dominion.cli.QuitGame
 import dominion.cli.Symbols
 import dominion.cli.buildKingdom
+import dominion.game.Event
+import dominion.cli.parseExpansionEvents
+import dominion.cli.parseKingdomNames
+import dominion.cli.KingdomNames
+import dominion.cards.EXPANSION_EVENTS
+import dominion.cards.CURRENT_EVENTS
+import dominion.cards.ALL_EVENTS
 import dominion.cli.chooseExtraPiles
 import dominion.cli.collapseRepeats
 import dominion.cli.decideColonies
 import dominion.cli.decideShelters
 import dominion.cli.joinBonuses
-import dominion.cli.parseCardNames
 import dominion.cli.parseExpansions
 import dominion.cli.resultLines
 import dominion.game.Decider
@@ -100,40 +106,46 @@ private enum class BotKind(val title: String, val make: () -> Decider) {
 	}
 }
 
-/** The kingdom, whether the game is with Colonies and with Shelters, and the extra piles its cards asked for (Young Witch's Bane). */
+/** The kingdom, its Events, whether the game is with Colonies and with Shelters, and the extra piles its cards asked for (Young Witch's Bane). */
 private class Setup(
 	val kingdom: List<KingdomPile>,
+	val events: List<Event>,
 	val colonies: Boolean,
 	val shelters: Boolean,
 	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile>,
 ) {
 	/** What's printed before the game, the Kingdom's names in [colors]. */
 	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
+		(if (events.isEmpty()) "" else "\nEvents: " + events.joinToString { "${it.name} ${costText(it.cost, 0)}" }) +
 		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: $card" } +
 		(if (colonies) "\nWith Platinum and Colony." else "") +
 		if (shelters) "\nWith Shelters." else ""
 
 	fun game(seats: List<Seat>, random: Random) =
-		Game(seats, kingdom, random, usesColonies = colonies, usesShelters = shelters, extraPiles = extraPiles)
+		Game(seats, kingdom, random, usesColonies = colonies, usesShelters = shelters, extraPiles = extraPiles, events = events)
 }
 
 /**
- * The kingdom for [cards] and the rest at random from [pool], whether it's with Colonies and with
- * Shelters (if [colonies] or [shelters] doesn't say, by chance), and the extra piles its cards ask
- * for, chosen with [random].
+ * The kingdom and Events for [cards] and the rest at random from [pool], whether it's with
+ * Colonies and with Shelters (if [colonies] or [shelters] doesn't say, by chance), and the extra
+ * piles its cards ask for, chosen with [random].
  */
-private fun setUp(cards: List<KingdomPile>, pool: List<KingdomPile>, colonies: Boolean?, shelters: Boolean?, random: Random): Setup {
-	val kingdom = buildKingdom(cards, pool, random)
+private fun setUp(cards: KingdomNames, pool: Pool, colonies: Boolean?, shelters: Boolean?, random: Random): Setup {
+	val dealt = buildKingdom(cards.piles, cards.events, pool.piles, pool.events, random)
+	val kingdom = dealt.piles
 	val withColonies = colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
 	val withShelters = shelters ?: decideShelters(kingdom, random)
 	// From the same pool as the random kingdom cards; if none there will do, from every card.
 	val extraPiles = try {
-		chooseExtraPiles(kingdom, pool, random)
+		chooseExtraPiles(kingdom, pool.piles, random)
 	} catch (_: IllegalArgumentException) {
 		chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random)
 	}
-	return Setup(kingdom, withColonies, withShelters, extraPiles)
+	return Setup(kingdom, dealt.events, withColonies, withShelters, extraPiles)
 }
+
+/** Where random kingdom cards ([piles]) and Events come from. */
+private class Pool(val piles: List<KingdomPile>, val events: List<Event>)
 
 /**
  * The options that say how to set the game up, which `dominion` and `dominion serve` share. An
@@ -144,10 +156,10 @@ private class SetupOptions : OptionGroup() {
 	val seed by option("-s", "--seed", help = "Replay a kingdom and shuffle.").int()
 
 	// `varargValues` takes every word up to the next option: PowerShell splits `witch,moat` into two words.
-	val cardWords by option("-c", "--cards", help = "Cards to include, by name; the rest of the 10 are random.")
+	val cardWords by option("-c", "--cards", help = "Cards and Events to include, by name; the rest of the 10 cards are random, and a random game can have up to 2 Events.")
 		.varargValues().default(emptyList())
 
-	val expansionWords by option("-x", "--expansions", help = "Random cards only from these expansions: BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds, Hinterlands, DarkAges, Preview.")
+	val expansionWords by option("-x", "--expansions", help = "Random cards (and Events) only from these expansions: ${EXPANSIONS.keys.joinToString()}.")
 		.varargValues().default(emptyList())
 
 	val preview by option("-p", "--preview", help = "Random cards can also be preview cards.").flag()
@@ -163,15 +175,16 @@ private class SetupOptions : OptionGroup() {
 	val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
 		.path(canBeFile = false)
 
-	/** The cards named with --cards. */
-	fun cards(): List<KingdomPile> = parseCardNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS)
+	/** The cards and Events named with --cards. */
+	fun cards(): KingdomNames = parseKingdomNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS, ALL_EVENTS)
 
-	/** Where random kingdom cards come from. */
-	fun pool(): List<KingdomPile> {
+	/** Where random kingdom cards and Events come from. */
+	fun pool(): Pool {
 		// Without --expansions, random cards come from the expansions in print (the default: all of them).
-		val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS
-			else parseExpansions(expansionWords.joinToString(" "), EXPANSIONS)
-		return if (preview) (base + PREVIEW).distinct() else base
+		val text = expansionWords.joinToString(" ")
+		val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS else parseExpansions(text, EXPANSIONS)
+		val events = if (expansionWords.isEmpty()) CURRENT_EVENTS else parseExpansionEvents(text, EXPANSIONS, EXPANSION_EVENTS)
+		return Pool(if (preview) (base + PREVIEW).distinct() else base, events)
 	}
 
 	/** Whether to play with Colonies, if the command line said; null leaves it to chance. */
@@ -194,9 +207,9 @@ private class SetupOptions : OptionGroup() {
 private class Options(
 	val demo: Boolean,
 	val seed: Int?,
-	val cards: List<KingdomPile>,
+	val cards: KingdomNames,
 	val bots: List<BotKind>,
-	val pool: List<KingdomPile>,
+	val pool: Pool,
 	/** Whether to play with Colonies, if the command line said; null leaves it to chance. */
 	val colonies: Boolean?,
 	/** Whether to start with Shelters, if the command line said; null leaves it to chance. */
@@ -382,7 +395,7 @@ private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: Bo
 	game.playToEnd()
 	log.finish(game, resultLines(game))
 	val formatter = EventFormatter(game)
-	collapseRepeats(joinBonuses(game.events.mapNotNull(formatter::describe))).forEach { println(symbols.render(it)) }
+	collapseRepeats(joinBonuses(game.log.mapNotNull(formatter::describe))).forEach { println(symbols.render(it)) }
 	printScores(game, colors)
 }
 

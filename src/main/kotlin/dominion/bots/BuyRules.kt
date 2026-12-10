@@ -3,6 +3,9 @@ package dominion.bots
 import dominion.cards.Altar
 import dominion.game.CardDef
 import dominion.game.CardType
+import dominion.game.Event
+import dominion.cards.Alms
+import dominion.cards.Expedition
 import dominion.game.KingdomPile
 import dominion.cards.Anvil
 import dominion.cards.Bandit
@@ -90,6 +93,9 @@ interface BuyRules {
 	 * Jester), are worth trashing.
 	 */
 	fun mostWanted(card: CardDef): Int? = null
+
+	/** Which of [events] to buy, asked only when no card is worth buying; null for none (Big Money never does). */
+	fun eventToBuy(game: Game, player: Player, events: List<Event>): Event? = null
 }
 
 internal fun provincesLeft(game: Game) = game.supply.pileNamed(Province.name)?.size ?: 0
@@ -135,6 +141,16 @@ internal fun wantsFirstPotion(game: Game, player: Player, wants: (CardDef) -> Bo
  * room for (see [fitsDeck]).
  */
 object BalancedBuyRules : BuyRules {
+	/**
+	 * With nothing worth buying left: Alms when it gains a card (no Treasures in play), then
+	 * Expedition, for a bigger next hand. The others need judgment this bot doesn't have yet.
+	 */
+	override fun eventToBuy(game: Game, player: Player, events: List<Event>): Event? = when {
+		Alms in events && player.inPlay.none { game.isType(it, CardType.TREASURE) } -> Alms
+		Expedition in events -> Expedition
+		else -> null
+	}
+
 	/**
 	 * Cards this bot plays badly, so it never buys or gains them by choice. (It still plays them
 	 * if it ends up with one, from Masquerade say.) A smarter bot would need a shorter list.

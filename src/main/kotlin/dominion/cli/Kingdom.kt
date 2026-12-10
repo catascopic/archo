@@ -2,6 +2,7 @@ package dominion.cli
 
 import dominion.cards.DARK_AGES
 import dominion.cards.rulesOf
+import dominion.game.Event
 import dominion.game.KingdomPile
 import dominion.game.GameRule
 import kotlin.random.Random
@@ -19,12 +20,24 @@ import kotlin.random.Random
  *
  * @throws IllegalArgumentException for a name that matches no pile, or more than one.
  */
-fun parseCardNames(text: String, cards: List<KingdomPile>): List<KingdomPile> {
-	val squashed = cards.associateBy { squash(it.name) }
+fun parseCardNames(text: String, cards: List<KingdomPile>): List<KingdomPile> = parseKingdomNames(text, cards, emptyList()).piles
+
+/** The Kingdom piles and the Events named for a game ([parseKingdomNames]). */
+data class KingdomNames(val piles: List<KingdomPile>, val events: List<Event>)
+
+/**
+ * Reads the names of Kingdom piles and Events typed by a person, together: "witch, moat,
+ * travelling fair". Read as [parseCardNames] reads card names, with [events] among them.
+ *
+ * @throws IllegalArgumentException for a name that matches nothing, or more than one thing.
+ */
+fun parseKingdomNames(text: String, cards: List<KingdomPile>, events: List<Event>): KingdomNames {
+	// Piles and Events in one map, so a name is looked up among both. `Any` is Kotlin's Object.
+	val squashed: Map<String, Any> = cards.associateBy { squash(it.name) } + events.associateBy { squash(it.name) }
 	// The cards in piles not named after them (Sir Martin, in the Knights), which are chosen by the pile.
 	val inOtherPiles = cards.flatMap { pile -> pile.kinds.filter { it.name != pile.name }.map { squash(it.name) to (it to pile) } }.toMap()
 	val words = text.split(',', ' ', '\t').filter { it.isNotBlank() }
-	val found = mutableListOf<KingdomPile>()
+	val found = mutableListOf<Any>()
 	var i = 0
 	while (i < words.size) {
 		// The longest run of words that spells a full name exactly ("council room"), if any...
@@ -52,10 +65,55 @@ fun parseCardNames(text: String, cards: List<KingdomPile>): List<KingdomPile> {
 		}
 		i += 1
 	}
-	return found.distinct()
+	val distinct = found.distinct()
+	// `filterIsInstance` keeps the elements of one type, and its result is a list of that type.
+	return KingdomNames(distinct.filterIsInstance<KingdomPile>(), distinct.filterIsInstance<Event>())
 }
 
 private fun squash(name: String) = name.lowercase().filter { it.isLetter() }
+
+/**
+ * A kingdom of [size] cards and its Events: everything in [chosen] and [chosenEvents], the
+ * kingdom filled up with random cards from [pool], and the Events with those dealt along the way
+ * from [eventPool]. As the rules suggest, the Events are shuffled in with the cards, and those that
+ * come up before the kingdom is full are used, no more than 2 in all (Rules § "Preparation").
+ * Named Events count towards the 2; more than 2 named are all used.
+ *
+ * With no Events to deal (an empty [eventPool], or 2 named), it's [buildKingdom]: the same
+ * shuffle, so seeds replay as before for pools without Events. With the kingdom all named,
+ * [random] isn't touched and no Events are dealt.
+ */
+fun buildKingdom(
+	chosen: List<KingdomPile>,
+	chosenEvents: List<Event>,
+	pool: List<KingdomPile>,
+	eventPool: List<Event>,
+	random: Random,
+	size: Int = 10,
+): KingdomNames {
+	val eventsWanted = MAX_EVENTS - chosenEvents.size
+	val missing = size - chosen.size
+	if (eventPool.isEmpty() || eventsWanted <= 0 || missing <= 0) {
+		return KingdomNames(buildKingdom(chosen, pool, random, size), chosenEvents)
+	}
+	val dealt = ((pool - chosen.toSet()) + (eventPool - chosenEvents.toSet())).shuffled(random)
+	val piles = mutableListOf<KingdomPile>()
+	val events = mutableListOf<Event>()
+	for (next in dealt) {
+		if (piles.size == missing) break
+		when (next) {
+			is KingdomPile -> piles += next
+			is Event -> if (events.size < eventsWanted) events += next
+		}
+	}
+	return KingdomNames(inKingdomOrder(chosen + piles), chosenEvents + events)
+}
+
+/** The most Events a random game deals: the rules suggest no more than 2 landscape cards. */
+const val MAX_EVENTS = 2
+
+/** The order a kingdom is listed in: by cost, then name. */
+private fun inKingdomOrder(piles: List<KingdomPile>) = piles.sortedWith(compareBy({ it.printedCost }, { it.potion }, { it.name }))
 
 /**
  * A kingdom of [size] cards: everything in [chosen], filled up with random cards from [pool].
@@ -65,7 +123,7 @@ private fun squash(name: String) = name.lowercase().filter { it.isLetter() }
 fun buildKingdom(chosen: List<KingdomPile>, pool: List<KingdomPile>, random: Random, size: Int = 10): List<KingdomPile> {
 	val missing = size - chosen.size
 	val fill = if (missing <= 0) emptyList() else (pool - chosen.toSet()).shuffled(random).take(missing)
-	return (chosen + fill).sortedWith(compareBy({ it.printedCost }, { it.potion }, { it.name }))
+	return inKingdomOrder(chosen + fill)
 }
 
 /**
@@ -75,7 +133,15 @@ fun buildKingdom(chosen: List<KingdomPile>, pool: List<KingdomPile>, random: Ran
  *
  * @throws IllegalArgumentException for a name that matches no expansion, or more than one.
  */
-fun parseExpansions(text: String, expansions: Map<String, List<KingdomPile>>): List<KingdomPile> {
+fun parseExpansions(text: String, expansions: Map<String, List<KingdomPile>>): List<KingdomPile> =
+	expansionNames(text, expansions.keys).flatMap { expansions.getValue(it) }.distinct()
+
+/** The Events of the expansions named in [text], read as [parseExpansions] reads them: [events] has each expansion's. */
+fun parseExpansionEvents(text: String, expansions: Map<String, List<KingdomPile>>, events: Map<String, List<Event>>): List<Event> =
+	expansionNames(text, expansions.keys).flatMap { events[it].orEmpty() }.distinct()
+
+/** The expansions named in [text], each once, from [expansions]. */
+private fun expansionNames(text: String, expansions: Collection<String>): List<String> {
 	val words = text.split(',', ' ', '\t').filter { it.isNotBlank() }
 	val names = mutableListOf<String>()
 	var i = 0
@@ -83,7 +149,7 @@ fun parseExpansions(text: String, expansions: Map<String, List<KingdomPile>>): L
 		// The longest run of words that spells a full name exactly ("base set"), if any...
 		val exact = (words.size downTo i + 1).firstNotNullOfOrNull { end ->
 			val spelled = squash(words.subList(i, end).joinToString(""))
-			expansions.keys.firstOrNull { squash(it) == spelled }?.let { it to end }
+			expansions.firstOrNull { squash(it) == spelled }?.let { it to end }
 		}
 		if (exact != null) {
 			names += exact.first
@@ -93,15 +159,15 @@ fun parseExpansions(text: String, expansions: Map<String, List<KingdomPile>>): L
 		// ...otherwise the one name that starts with this word.
 		val word = words[i]
 		val wanted = squash(word)
-		val matches = expansions.keys.filter { squash(it).startsWith(wanted) }
+		val matches = expansions.filter { squash(it).startsWith(wanted) }
 		names += when (matches.size) {
 			1 -> matches.single()
-			0 -> throw IllegalArgumentException("No expansion called \"$word\". Choose from ${expansions.keys.joinToString()}.")
+			0 -> throw IllegalArgumentException("No expansion called \"$word\". Choose from ${expansions.joinToString()}.")
 			else -> throw IllegalArgumentException("\"$word\" could be ${matches.joinToString(" or ")}.")
 		}
 		i += 1
 	}
-	return names.distinct().flatMap { expansions.getValue(it) }.distinct()
+	return names.distinct()
 }
 
 /**

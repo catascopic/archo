@@ -160,6 +160,8 @@ class Game(
 	 * ([dominion.cli.chooseExtraPiles]); there must be one for each, and none besides.
 	 */
 	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
+	/** The Events in this game (Adventures), which can be bought as cards are. Setup chooses them with the kingdom. */
+	val events: List<Event> = emptyList(),
 ) {
 	init {
 		require(seats.size in 2..6) { "Dominion is for 2 to 6 players" }
@@ -199,7 +201,7 @@ class Game(
 	/** What cards keep for the whole game that the engine doesn't track itself. See [Extension]. */
 	val extensions = Extensions()
 
-	val events: List<GameEvent>
+	val log: List<GameEvent>
 		field = mutableListOf<GameEvent>()
 
 	/**
@@ -459,7 +461,19 @@ class Game(
 	 */
 	fun canBuy(player: Player, card: CardDef): Boolean =
 		with(card) { PlayerScope(this@Game, player).mayBuyThis() } &&
-			modifiers<BuyBan>(owner = player).none { it.card == card }
+			modifiers<BuyBan>(owner = player).none { it.card == card } &&
+			modifiers<CardBuyingBan>(owner = player).isEmpty()
+
+	/**
+	 * Whether [player] may buy [event] now, cost aside: one bought "once per turn" (Alms) only if
+	 * it hasn't been this turn, and one bought "once per game" only if they've never bought it.
+	 * Like a card, only in their own Buy phase, which the caller sees to.
+	 */
+	fun canBuy(player: Player, event: Event): Boolean = when (event.limit) {
+		Event.Limit.NONE -> true
+		Event.Limit.ONCE_PER_TURN -> current?.eventsBought?.contains(event) != true
+		Event.Limit.ONCE_PER_GAME -> turns.none { it.player == player && event in it.eventsBought }
+	}
 
 	/** How much $ playing the Treasure [card] makes right now. */
 	fun coinValueOf(card: Card): Int {
@@ -700,7 +714,7 @@ class Game(
 	// ---- Internals ----
 
 	internal fun record(event: GameEvent) {
-		events += event
+		log += event
 	}
 
 	/**

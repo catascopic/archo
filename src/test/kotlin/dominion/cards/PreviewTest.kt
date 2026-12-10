@@ -86,7 +86,7 @@ class PreviewTest : CardTest(
 	fun `the log shows it going to the mat`() {
 		play(DistantLands)
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice puts Distant Lands on their Tavern mat" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice puts Distant Lands on their Tavern mat" })
 	}
 }
 
@@ -103,7 +103,7 @@ class PreviewBotGameTest {
 
 		game.playTurn()
 
-		val played = game.events.filterIsInstance<GameEvent.Played>().map { it.card.def }.filter { it !is Treasure }
+		val played = game.log.filterIsInstance<GameEvent.Played>().map { it.card.def }.filter { it !is Treasure }
 		assertEquals(listOf(Village, SnowyVillage, Smithy), played)
 	}
 

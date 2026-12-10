@@ -38,7 +38,7 @@ class ProsperityBuyingTest : CardTest(
 		gold(1)
 		buy(Silver)
 		assertEquals(listOf<CardDef>(Silver, Silver), alice.discard.defs())
-		val gains = game.events.filterIsInstance<GameEvent.Moved>().filter { it.reason == MoveReason.GAIN }
+		val gains = game.log.filterIsInstance<GameEvent.Moved>().filter { it.reason == MoveReason.GAIN }
 		assertEquals(2, gains.size)
 	}
 

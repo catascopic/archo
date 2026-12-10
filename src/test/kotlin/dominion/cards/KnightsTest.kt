@@ -190,7 +190,7 @@ class KnightsTest : CardTest(
 		bob.script.pick(Estate)
 		carol.script.pick(Estate)
 		play(SirMichael)
-		val log = EventFormatter(game).let { formatter -> game.events.mapNotNull(formatter::describe).map { it.trim() } }
+		val log = EventFormatter(game).let { formatter -> game.log.mapNotNull(formatter::describe).map { it.trim() } }
 		val carolDiscards = log.indexOfFirst { it.startsWith("Carol discards") }
 		val bobReveals = log.indexOfFirst { it.startsWith("Bob reveals") }
 		assertTrue(carolDiscards in 0..<bobReveals, log.joinToString("\n"))

@@ -18,6 +18,11 @@ import dominion.game.Trigger
 import dominion.game.Victory
 import dominion.game.upTo
 import dominion.game.Extension
+import dominion.game.ofType
+import dominion.game.named
+import dominion.game.EventScope
+import dominion.game.Event
+import dominion.game.Event.Limit
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.Labeled
@@ -676,4 +681,146 @@ val ADVENTURES: List<KingdomPile> = listOf(
 	Amulet, Artificer, BridgeTroll, CaravanGuard, CoinOfTheRealm, DistantLands, Dungeon, Duplicate, Gear, Giant, Guide,
 	HauntedWoods, Hireling, LostCity, Magpie, Messenger, Miser, Page, Peasant, Port, Ranger, Ratcatcher, Raze, Relic,
 	RoyalCarriage, Storyteller, SwampHag, Transmogrify, TreasureTrove, WineMerchant,
+)
+
+// ---- Events: bought instead of a card, for what buying them does ([Event]) ----
+
+/** Once per turn. With no Treasures in play, gains a card costing up to $4. */
+/** Once per turn. With no Treasures in play, you gain a card costing up to $4. */
+object Alms : Event("Alms", 0, Limit.ONCE_PER_TURN) {
+	override suspend fun EventScope.effect() {
+		if (inPlay.none { game.isType(it, CardType.TREASURE) }) gainCardCostingUpTo(4)
+	}
+}
+
+/** You take your −$1 token, then gain two cards costing up to $4, one after the other, even if you had the token already. */
+object Ball : Event("Ball", 5) {
+	override suspend fun EventScope.effect() {
+		takeMinusCoinToken()
+		gainCardCostingUpTo(4)
+		gainCardCostingUpTo(4)
+	}
+}
+
+/** Trashes up to two Coppers you have in play (only Coppers, since 2022). */
+object Bonfire : Event("Bonfire", 3) {
+	override suspend fun EventScope.effect() {
+		trashAll(chooseCards(named(Copper), inPlay, Purpose.TRASH, max = 2))
+	}
+}
+
+/** Once per turn. +1 Buy, and if your −1 Card token isn't on your deck, you put it there and get +$1. */
+object Borrow : Event("Borrow", 0, Limit.ONCE_PER_TURN) {
+	override suspend fun EventScope.effect() {
+		plusBuys(1)
+		if (putMinusCardTokenOnDeck()) plusCoins(1)
+	}
+}
+
+/** This turn's Clean-up draws 2 more cards. Bought twice, 4 more. */
+object Expedition : Event("Expedition", 3) {
+	override suspend fun EventScope.effect() {
+		thisTurn { drawExtraInCleanUp(2) }
+	}
+}
+
+/**
+ * You take an extra turn after this one, but not a third turn in a row (2023 wording, as Outpost).
+ * In it you can't buy cards, though you can buy Events and gain cards other ways.
+ */
+object Mission : Event("Mission", 4) {
+	override suspend fun EventScope.effect() {
+		val extraTurn = takeExtraTurn(player) { taker -> turnsInARow(taker) < 2 }
+		during(extraTurn) { forbidBuyingCards() }
+	}
+}
+
+/**
+ * Once per turn. Turns your Journey token over; then if it's face up, you choose up to 3
+ * differently named cards you have in play, and gain a copy of each, from the Supply.
+ */
+object Pilgrimage : Event("Pilgrimage", 4, Limit.ONCE_PER_TURN) {
+	override suspend fun EventScope.effect() {
+		if (!turnJourneyTokenOver()) return
+		val names = inPlay.distinctBy { it.def }
+		val chosen = chooseCards("Choose up to 3 differently named cards you have in play, to gain a copy of each", names, Purpose.GAIN, max = 3)
+		for (card in chosen) gainCopyOf(card.def)
+	}
+}
+
+/**
+ * You may discard an Attack, two Curses or six cards from your hand. You discard what you can of
+ * the one you choose, and gain a Gold only if that was all of it.
+ */
+object Quest : Event("Quest", 0) {
+	enum class Choice(override val label: String) : Labeled {
+		ATTACK("Discard an Attack"),
+		CURSES("Discard 2 Curses"),
+		SIX_CARDS("Discard 6 cards"),
+		NOTHING("Discard nothing"),
+	}
+
+	override suspend fun EventScope.effect() {
+		val discarded = when (choose(Choice.entries, "Quest: discard for a Gold?")) {
+			Choice.ATTACK -> discardAll(chooseCards(ofType(CardType.ATTACK), hand, Purpose.DISCARD, min = 1, max = 1)).size == 1
+			Choice.CURSES -> discardAll(hand.filter { it.def == Curse }.take(2)).size == 2
+			Choice.SIX_CARDS -> discardAll(chooseCards(AnyCard, hand, Purpose.DISCARD, min = 6, max = 6)).size == 6
+			Choice.NOTHING -> false
+		}
+		if (discarded) gain(Gold)
+	}
+}
+
+/**
+ * Gains a Silver per Silver you have in play, and each other player puts their −1 Card token on
+ * their deck. Not an Attack, so nothing reacts to it, and Champion and Lighthouse don't stop it.
+ */
+object Raid : Event("Raid", 5) {
+	override suspend fun EventScope.effect() {
+		repeat(inPlay.count { it.def == Silver }) { gain(Silver) }
+		for (other in others) other.putMinusCardTokenOnDeck()
+	}
+}
+
+/**
+ * Once per turn. +1 Buy. Sets a card from your hand aside face down, and puts it into your hand
+ * at the end of the turn, after Clean-up has drawn.
+ */
+object Save : Event("Save", 1, Limit.ONCE_PER_TURN) {
+	override suspend fun EventScope.effect() {
+		plusBuys(1)
+		val card = chooseCard(AnyCard, hand, Purpose.SET_ASIDE, optional = false) ?: return
+		val saved = setAsideFaceDown(card, "set aside with Save")
+		thisTurn { atEndOfTurn(about = "puts the card set aside into the hand") { putIntoHand(saved) } }
+	}
+}
+
+/** +1 Buy. Looks at your top 5 cards, discards 3 of them (all, with 3 or fewer), and puts the rest back in any order. */
+object ScoutingParty : Event("Scouting Party", 2) {
+	override suspend fun EventScope.effect() {
+		plusBuys(1)
+		val looking = lookAtFromDeck(5)
+		discardAll(chooseCards(AnyCard, looking, Purpose.DISCARD, min = 3, max = 3))
+		putBackInAnyOrder(looking)
+	}
+}
+
+/** Trashes up to 2 cards from your hand, all at once, then gains a Silver per card trashed. */
+object Trade : Event("Trade", 5) {
+	override suspend fun EventScope.effect() {
+		repeat(trashFromHand(0, 2).size) { gain(Silver) }
+	}
+}
+
+/** +2 Buys. When you gain a card this turn, you may put it onto your deck. */
+object TravellingFair : Event("Travelling Fair", 2) {
+	override suspend fun EventScope.effect() {
+		plusBuys(2)
+		thisTurn { whenGains(player, about = "may put each gained card onto the deck", movesGainedCard = true) { gained -> mayPutOnDeck(gained) } }
+	}
+}
+
+/** The Adventures Events, implemented in round 5 of the plan in IDEAS.md. */
+val ADVENTURES_EVENTS: List<Event> = listOf(
+	Alms, Ball, Bonfire, Borrow, Expedition, Mission, Pilgrimage, Quest, Raid, Save, ScoutingParty, Trade, TravellingFair,
 )

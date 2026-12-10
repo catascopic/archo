@@ -47,7 +47,7 @@ class OverpayTest : CardTest(
 		runBlocking { turn.buyPhase() }
 		assertEquals(0, turn.coins)
 		assertEquals(2, count(Silver))
-		val lines = game.events.mapNotNull(EventFormatter(game, viewer = bob.id)::describe).map { it.trim() }
+		val lines = game.log.mapNotNull(EventFormatter(game, viewer = bob.id)::describe).map { it.trim() }
 		assertContains(lines, "Alice buys Masterpiece, overpaying \$2")
 	}
 

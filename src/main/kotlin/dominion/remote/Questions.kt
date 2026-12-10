@@ -2,6 +2,9 @@ package dominion.remote
 
 import dominion.cards.EVERY_CARD
 import dominion.game.AmountChoice
+import dominion.game.BuyChoice
+import dominion.game.Purchase
+import dominion.game.costText
 import dominion.game.Card
 import dominion.game.CardChoice
 import dominion.game.Game
@@ -55,6 +58,22 @@ internal fun asked(game: Game, choice: CardChoice) = Asked(
 	val fits = chosen.size in choice.min..choice.max || choice.optional && chosen.isEmpty()
 	if (!fits) bad("Choose ${if (choice.optional) "none, or " else ""}${choice.min} to ${choice.max} cards")
 	chosen
+}
+
+/** A card from the Supply by id, or an Event by name, or neither to stop: one of what's offered, and not both. */
+internal fun asked(game: Game, choice: BuyChoice) = Asked(
+	Ask.Buy(
+		cards = choice.cards.map { OfferedCard(it.id, it.def.name, costNow(game, it.def), zoneRef(game, game.zoneOf(it)!!)) },
+		events = choice.events.map { OfferedEvent(it.name, costText(it.cost, 0)) },
+	),
+) { reply ->
+	val buy = reply.expect<ClientMessage.Buy>("buy")
+	when {
+		buy.card != null && buy.event != null -> bad("Buy a card or an Event, not both")
+		buy.card != null -> Purchase.OfCard(cardsById(listOf(buy.card), choice.cards).single())
+		buy.event != null -> Purchase.OfEvent(choice.events.find { it.name.equals(buy.event, ignoreCase = true) } ?: bad("${buy.event} isn't an Event you can buy now"))
+		else -> null
+	}
 }
 
 internal fun asked(choice: OptionChoice) = Asked(Ask.Option(choice.labels, choice.subject?.let(::seenCard))) { reply ->

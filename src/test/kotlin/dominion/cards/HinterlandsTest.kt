@@ -44,7 +44,7 @@ class HinterlandsTest : CardTest(
 		play(Crossroads)
 		assertEquals(3 + 2, alice.hand.size)
 		assertEquals(actions + 3, turn.actions)
-		assertTrue(game.events.filterIsInstance<GameEvent.Revealed>().single().wholeHand)
+		assertTrue(game.log.filterIsInstance<GameEvent.Revealed>().single().wholeHand)
 	}
 
 	@Test
@@ -373,7 +373,7 @@ class HinterlandsTest : CardTest(
 		assertEquals(silvers - 1, game.supply.pileNamed(Silver.name)!!.size)
 		assertEquals(listOf<CardDef>(Duchy), turn.gainedBy(alice).map { it.def }, "the Duchy was gained; the Silver wasn't")
 		assertEquals(listOf<CardDef>(Trader), alice.hand.defs())
-		assertTrue(game.events.filterIsInstance<GameEvent.Moved>().any { it.reason == MoveReason.EXCHANGE && it.card.def == Silver })
+		assertTrue(game.log.filterIsInstance<GameEvent.Moved>().any { it.reason == MoveReason.EXCHANGE && it.card.def == Silver })
 	}
 
 	@Test
@@ -685,7 +685,7 @@ class HinterlandsTest : CardTest(
 		alice.gains(Inn)
 		assertEquals(setOf<CardDef>(Gold, Smithy, Inn), alice.deck.defs().toSet())
 		assertEquals(setOf<CardDef>(Copper, Village), alice.discard.defs().toSet())
-		assertEquals(3, game.events.filterIsInstance<GameEvent.Shuffled>().single().cardCount)
+		assertEquals(3, game.log.filterIsInstance<GameEvent.Shuffled>().single().cardCount)
 	}
 
 	@Test
@@ -694,7 +694,7 @@ class HinterlandsTest : CardTest(
 		alice.script.pickNothing()
 		alice.gains(Inn)
 		assertEquals(listOf<CardDef>(Inn), alice.discard.defs())
-		assertEquals(1, game.events.filterIsInstance<GameEvent.Shuffled>().size)
+		assertEquals(1, game.log.filterIsInstance<GameEvent.Shuffled>().size)
 	}
 
 	@Test
@@ -748,7 +748,7 @@ class HinterlandsTest : CardTest(
 		play(Souk)
 		assertEquals(0, turn.coins)
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice gets -\$7" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice gets -\$7" })
 	}
 
 	@Test
@@ -818,7 +818,7 @@ class HinterlandsTest : CardTest(
 		assertEquals(4, alice.hand.size)
 		assertEquals(listOf<CardDef>(Curse), bob.discard.defs())
 		assertEquals(listOf<CardDef>(Curse), carol.discard.defs())
-		val revealed = game.events.filterIsInstance<GameEvent.Revealed>().single()
+		val revealed = game.log.filterIsInstance<GameEvent.Revealed>().single()
 		assertEquals(setOf<CardDef>(Village, Smithy), revealed.cards.defs().toSet())
 	}
 
@@ -927,7 +927,7 @@ class HinterlandsTest : CardTest(
 		play(Cellar)
 		assertEquals(listOf<CardDef>(Tunnel, Gold), alice.discard.defs())
 		assertEquals(listOf<CardDef>(Copper), alice.hand.defs(), "then Cellar draws")
-		val revealed = game.events.filterIsInstance<GameEvent.Revealed>().single()
+		val revealed = game.log.filterIsInstance<GameEvent.Revealed>().single()
 		assertEquals(listOf<CardDef>(Tunnel), revealed.cards.defs())
 	}
 

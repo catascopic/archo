@@ -498,7 +498,7 @@ class DarkAgesTest : CardTest(
 		play(Procession)
 		assertEquals(listOf(Feast), game.trash.defs())
 		assertEquals(listOf(Duchy, Duchy, Graverobber), alice.discard.defs())
-		assertEquals(1, game.events.count { it is GameEvent.Moved && it.to === game.trash })
+		assertEquals(1, game.log.count { it is GameEvent.Moved && it.to === game.trash })
 	}
 
 	@Test
@@ -531,7 +531,7 @@ class DarkAgesTest : CardTest(
 		game.put(alice.deck, Rats)
 		play(Rats)
 		assertTrue(game.trash.isEmpty())
-		assertTrue(game.events.filterIsInstance<GameEvent.Revealed>().single().wholeHand)
+		assertTrue(game.log.filterIsInstance<GameEvent.Revealed>().single().wholeHand)
 	}
 
 	@Test
@@ -637,7 +637,7 @@ class DarkAgesTest : CardTest(
 		assertEquals(3, turn.coins)
 		assertTrue(alice.inPlay.isEmpty())
 		assertEquals(16, pile("Spoils").size)
-		val log = EventFormatter(game, viewer = bob.id).let { f -> game.events.mapNotNull(f::describe) }
+		val log = EventFormatter(game, viewer = bob.id).let { f -> game.log.mapNotNull(f::describe) }
 		assertTrue("  Alice returns Spoils to the Spoils pile" in log, log.toString())
 	}
 
@@ -767,7 +767,7 @@ class DarkAgesTest : CardTest(
 		assertEquals(listOf(Pillage), game.trash.defs())
 		assertEquals(listOf(Spoils, Spoils), alice.discard.defs())
 		assertEquals(listOf(Gold), bob.discard.defs())
-		assertTrue(game.events.filterIsInstance<GameEvent.Revealed>().single().wholeHand)
+		assertTrue(game.log.filterIsInstance<GameEvent.Revealed>().single().wholeHand)
 	}
 
 	@Test
@@ -882,7 +882,7 @@ class DarkAgesTest : CardTest(
 	fun `the log names the Ruins gained, which was on top for all to see`() {
 		val top = ruinsOnTop(1).single()
 		play(Marauder)
-		val log = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+		val log = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
 		assertTrue(log.any { it.startsWith("  Bob gains ${top.name}") }, log.toString())
 	}
 

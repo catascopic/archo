@@ -330,6 +330,12 @@ class OngoingScope internal constructor(
 	/** Your Clean-up draws [count] cards instead of 5 (Outpost). */
 	fun drawInCleanUp(count: Int) = setUp(CleanUpDraw(count))
 
+	/** Your Clean-up draws [count] more cards than it would otherwise (Expedition). */
+	fun drawExtraInCleanUp(count: Int) = setUp(CleanUpExtraDraw(count))
+
+	/** You can't buy cards, only Events (Mission's extra turn). */
+	fun forbidBuyingCards() = setUp(CardBuyingBan)
+
 	// ---- Abilities that trigger (see [Triggered]) ----
 
 	/**

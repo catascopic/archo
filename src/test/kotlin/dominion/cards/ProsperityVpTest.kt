@@ -29,7 +29,7 @@ class ProsperityVpTest : CardTest(
 	players = 3,
 	kingdom = listOf(Monument, Bishop, Investment, Collection, CountingHouse, Mountebank, Bridge, Tiara, Smithy, Moat),
 ) {
-	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
 
 	/** Empties the Supply pile of [card]. */
 	private fun emptyPile(card: CardDef) {

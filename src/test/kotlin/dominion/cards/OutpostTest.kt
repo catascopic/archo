@@ -46,12 +46,12 @@ class OutpostTest {
 
 	/** Who took each turn so far, with "+" for an extra turn: "Alice", "Alice+", "Bob". */
 	private fun turns(): List<String> =
-		game.events.filterIsInstance<GameEvent.TurnStarted>().map { game.player(it.player).name + if (it.extra) "+" else "" }
+		game.log.filterIsInstance<GameEvent.TurnStarted>().map { game.player(it.player).name + if (it.extra) "+" else "" }
 
 	/** Everything that happened in turn [n] (counting from 1), up to the start of the next. */
 	private fun eventsOf(n: Int): List<GameEvent> {
-		val starts = game.events.indices.filter { game.events[it] is GameEvent.TurnStarted }
-		return game.events.subList(starts[n - 1], starts.getOrElse(n) { game.events.size })
+		val starts = game.log.indices.filter { game.log[it] is GameEvent.TurnStarted }
+		return game.log.subList(starts[n - 1], starts.getOrElse(n) { game.log.size })
 	}
 
 	private fun drawnIn(n: Int) = eventsOf(n).count { it is GameEvent.Moved && it.reason == MoveReason.DRAW }
@@ -94,7 +94,7 @@ class OutpostTest {
 		playTurn()
 
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "=== Turn 2: Alice (extra turn) ===" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "=== Turn 2: Alice (extra turn) ===" })
 	}
 
 	@Test
@@ -274,7 +274,7 @@ class OutpostBotTest {
 			)
 			game.playToEnd(turnLimit = 300)
 			if (game.isOver) games += 1
-			extraTurns += game.events.count { it is GameEvent.TurnStarted && it.extra }
+			extraTurns += game.log.count { it is GameEvent.TurnStarted && it.extra }
 		}
 		println("Outpost: $extraTurns extra turns in $games finished games")
 		assertEquals(20, games)

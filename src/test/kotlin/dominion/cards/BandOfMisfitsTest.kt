@@ -38,10 +38,10 @@ class BandOfMisfitsTest : CardTest(
 		assertEquals(smithies, pileSize(Smithy), "the Smithy never left its pile")
 		assertEquals(listOf<CardDef>(BandOfMisfits), alice.inPlay.defs(), "so Clean-up won't discard the Smithy")
 		assertEquals(1, turn.actions, "Smithy gives no Actions (the test plays Band of Misfits without spending one)")
-		val played = game.events.filterIsInstance<GameEvent.Played>().last()
+		val played = game.log.filterIsInstance<GameEvent.Played>().last()
 		assertTrue(played.leftIn is SupplyPile)
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice plays Smithy from the Supply, leaving it there" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice plays Smithy from the Supply, leaving it there" })
 	}
 
 	@Test
@@ -152,7 +152,7 @@ class BandOfMisfitsBotTest {
 		game.put(bot.deck, Copper, Copper, Copper, Copper, Copper, Copper, Copper)
 		game.put(bot.hand, *inHand)
 		turn.play(game.put(bot.hand, BandOfMisfits).single())
-		game.events.filterIsInstance<GameEvent.Played>().single { it.leftIn != null }.card.def
+		game.log.filterIsInstance<GameEvent.Played>().single { it.leftIn != null }.card.def
 	}
 
 	private val kingdom = listOf<KingdomPile>(BandOfMisfits, Smithy, Village, Lurker, ThroneRoom)

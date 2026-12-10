@@ -74,7 +74,7 @@ class ProsperityTreasuresTest : CardTest(
 		game.put(alice.deck, Gold)
 		alice.script.option("Put it back")
 		play(CrystalBall)
-		val moves = game.events.filterIsInstance<GameEvent.Moved>().filter { it.card.def == Gold }
+		val moves = game.log.filterIsInstance<GameEvent.Moved>().filter { it.card.def == Gold }
 		assertEquals(listOf(alice.deck, moves[0].to), moves.map { it.from })
 		assertEquals(listOf(moves[0].to, alice.deck), moves.map { it.to })
 		assertEquals(listOf<CardDef>(Gold), alice.deck.defs())
@@ -221,8 +221,8 @@ class ProsperityTreasuresTest : CardTest(
 		game.put(alice.deck, Copper, Tunnel)
 		alice.script.pick(Tunnel) // reveal it for a Gold
 		play(Venture)
-		val gold = game.events.indexOfFirst { it is GameEvent.Moved && it.reason == MoveReason.GAIN && it.card.def == Gold }
-		val copper = game.events.indexOfFirst { it is GameEvent.Played && it.card.def == Copper }
+		val gold = game.log.indexOfFirst { it is GameEvent.Moved && it.reason == MoveReason.GAIN && it.card.def == Gold }
+		val copper = game.log.indexOfFirst { it is GameEvent.Played && it.card.def == Copper }
 		assertTrue(gold in 0 until copper, "gained Gold at $gold, played Copper at $copper")
 		assertEquals(2, turn.coins)
 	}
@@ -256,7 +256,7 @@ class ProsperityTreasuresBotTest {
 
 	/** The $ the bot made this turn: what's left, plus what it spent on buying. */
 	private fun Game.coinsMade(turn: Turn) =
-		turn.coins + events.filterIsInstance<GameEvent.Bought>().sumOf { costOf(it.card) }
+		turn.coins + log.filterIsInstance<GameEvent.Bought>().sumOf { costOf(it.card) }
 
 	/** Starts [bot]'s turn with exactly [hand] in hand and [deck] as the deck (last is the top). */
 	private fun Game.setUp(hand: List<CardDef>, deck: List<CardDef> = emptyList()) = players[0].let { bot ->

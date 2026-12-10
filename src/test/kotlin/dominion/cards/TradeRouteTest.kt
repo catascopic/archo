@@ -25,7 +25,7 @@ class TradeRouteTest : CardTest(
 	players = 2,
 	kingdom = listOf(TradeRoute, Gardens, GreatHall, Lurker, Watchtower, Workshop),
 ) {
-	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
 	private fun tokenOf(card: CardDef) = game.supply.pileNamed(card.name)!!.extensions.get<TradeRoute.Token>()
 	private fun hasToken(card: CardDef) = tokenOf(card)?.onPile == true
 	private val mat get() = game.extensions.getOrPut(TradeRoute::Mat).tokens

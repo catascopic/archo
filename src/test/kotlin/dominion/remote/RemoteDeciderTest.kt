@@ -1,15 +1,22 @@
 package dominion.remote
 
+import dominion.cards.Alms
 import dominion.cards.Copper
+import dominion.cards.Expedition
+import dominion.cards.TravellingFair
+import dominion.cli.summaryOf
 import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Silver
 import dominion.game.Answer
+import dominion.game.BuyChoice
 import dominion.game.CardChoice
 import dominion.game.CardTest
 import dominion.game.PlayerScope
+import dominion.game.Purchase
 import dominion.game.Purpose
 import dominion.game.put
+import dominion.game.scriptedGame
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
@@ -94,6 +101,35 @@ class RemoteDeciderTest : CardTest(players = 3) {
 
 		fromClient.send(ClientMessage.Cards(question.id, listOf(estate, copper)))
 		assertEquals(Answer.Chosen(listOf(choice.options[1], choice.options[0])), answer.await())
+	}
+
+	@Test
+	fun `the buy question with Events takes a card by id or an Event by name, or neither, but not both`() = runBlocking {
+		val cards = game.supply.topCards.filter { it.def == Copper || it.def == Silver }
+		val choice = BuyChoice("Buy a card (you have \$3)", cards, listOf(Alms, Expedition))
+		val answer = async { remote.chooseBuy(game, alice, choice) }
+		val question = next<ServerMessage.Question>()
+		val ask = assertIs<Ask.Buy>(question.ask)
+		assertEquals(listOf(OfferedEvent("Alms", "\$0"), OfferedEvent("Expedition", "\$3")), ask.events)
+		assertEquals(listOf("Copper", "Silver"), ask.cards.map { it.name })
+
+		fromClient.send(ClientMessage.Buy(question.id, card = cards[0].id, event = "Alms")) // both
+		fromClient.send(ClientMessage.Buy(question.id, event = "Ball")) // not offered
+		fromClient.send(ClientMessage.Cards(question.id, listOf(cards[0].id))) // the wrong kind of answer
+		repeat(3) { next<ServerMessage.Rejected>() }
+		fromClient.send(ClientMessage.Buy(question.id, event = "expedition"))
+		assertEquals(Answer.Chosen(Purchase.OfEvent(Expedition)), answer.await())
+
+		val nothing = async { remote.chooseBuy(game, alice, choice) }
+		fromClient.send(ClientMessage.Buy(next<ServerMessage.Question>().id))
+		assertEquals(Answer.Chosen(null), nothing.await())
+	}
+
+	@Test
+	fun `the welcome describes the game's Events as cards are described`() = runBlocking {
+		val withEvents = scriptedGame(events = listOf(TravellingFair))
+		val welcome = welcome(withEvents, withEvents.players[0].id)
+		assertEquals(listOf(CardInfo("Travelling Fair", "\$2", listOf("Event"), summaryOf(TravellingFair))), welcome.events)
 	}
 
 	@Test

@@ -32,7 +32,7 @@ class HinterlandsFirstEditionTest : CardTest(
 	}
 
 	/** Who gained a [card], in order. */
-	private fun gainersOf(card: CardDef) = game.events.filterIsInstance<GameEvent.Moved>()
+	private fun gainersOf(card: CardDef) = game.log.filterIsInstance<GameEvent.Moved>()
 		.filter { it.reason == MoveReason.GAIN && it.card.def == card }
 		.map { it.to.owner }
 

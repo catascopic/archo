@@ -101,6 +101,15 @@ class BuyBan(val card: CardDef) : Modifier
 class CleanUpDraw(val count: Int) : Modifier
 
 /**
+ * The owner's Clean-up draws [count] more cards than it would otherwise (Expedition): after
+ * Outpost's 3, 3 more. Several add up.
+ */
+class CleanUpExtraDraw(val count: Int) : Modifier
+
+/** The owner can't buy cards at all, though they may still buy Events (Mission's extra turn). See [Game.canBuy]. */
+data object CardBuyingBan : Modifier
+
+/**
  * [controller] makes [controlled]'s decisions, and gains what they would gain instead of them
  * (Possession, the only card that does either). See [Game.controllerOf].
  */

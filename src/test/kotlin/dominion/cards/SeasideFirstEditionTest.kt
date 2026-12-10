@@ -29,7 +29,7 @@ import kotlinx.coroutines.runBlocking
 class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassador, Embargo, ThroneRoom, Moat)) {
 	private fun pile(card: CardDef) = game.supply.pileNamed(card.name)!!
 
-	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
 
 	// ---- Ambassador ----
 
@@ -206,7 +206,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		alice.script.option("Put it back on the bottom")
 		play(PearlDiver)
 		assertEquals(listOf<CardDef>(Gold, Copper, Copper), alice.deck.defs())
-		val moves = game.events.filterIsInstance<GameEvent.Moved>().filter { it.card.def == Gold }
+		val moves = game.log.filterIsInstance<GameEvent.Moved>().filter { it.card.def == Gold }
 		assertEquals(listOf(alice.deck, moves[0].to), moves.map { it.from })
 		assertTrue(moves[0].to != alice.deck)
 		assertTrue("  You put it back on the bottom" in log(), log().toString())
@@ -227,7 +227,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		play(PearlDiver)
 		assertEquals(2, alice.deck.size)
 		assertTrue(alice.discard.isEmpty())
-		assertTrue(game.events.any { it is GameEvent.Shuffled })
+		assertTrue(game.log.any { it is GameEvent.Shuffled })
 	}
 
 	// ---- Pirate Ship ----

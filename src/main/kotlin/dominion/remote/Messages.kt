@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 1
+const val PROTOCOL_VERSION = 2
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -94,6 +94,8 @@ sealed interface ServerMessage {
 		val colonies: Boolean = false,
 		val shelters: Boolean = false,
 		val piles: List<CardInfo> = emptyList(),
+		/** The game's Events (Adventures), described as cards are, with the type "Event". */
+		val events: List<CardInfo> = emptyList(),
 	) : ServerMessage
 
 	/**
@@ -178,6 +180,14 @@ sealed interface ClientMessage {
 	@SerialName("name")
 	data class Name(override val question: Int, val name: String) : Reply
 
+	/**
+	 * What to buy ([Ask.Buy]): the card with id [card], or the Event named [event], or neither to
+	 * stop buying. Not both.
+	 */
+	@Serializable
+	@SerialName("buy")
+	data class Buy(override val question: Int, val card: Int? = null, val event: String? = null) : Reply
+
 	/** Spend [count] Coffers for +$1 each instead of answering: the question is then asked again, with a new number. */
 	@Serializable
 	@SerialName("spendCoffers")
@@ -228,6 +238,14 @@ sealed interface Ask {
 	@SerialName("name")
 	data class Name(val why: String, val about: Int, val suggestions: List<String>) : Ask
 
+	/**
+	 * The Buy phase in a game with Events: one of [cards] or [events], or nothing to stop buying.
+	 * Reply with [ClientMessage.Buy]. (Without Events, buying is an [Ask.Cards] with purpose "BUY".)
+	 */
+	@Serializable
+	@SerialName("buy")
+	data class Buy(val cards: List<OfferedCard>, val events: List<OfferedEvent>) : Ask
+
 	/** Put [cards] in order, top first. Reply with [ClientMessage.Cards], all of them. */
 	@Serializable
 	@SerialName("order")
@@ -237,6 +255,10 @@ sealed interface Ask {
 /** A card offered in a choice: which, what it costs now, and where it is. */
 @Serializable
 data class OfferedCard(val id: Int, val name: String, val cost: String, val zone: ZoneRef)
+
+/** An Event offered to buy: its name and cost. */
+@Serializable
+data class OfferedEvent(val name: String, val cost: String)
 
 /** One event as the player saw it: its data, and its line of the log, if it has one. */
 @Serializable
@@ -288,6 +310,11 @@ sealed interface EventData {
 	@Serializable
 	@SerialName("bought")
 	data class Bought(val player: Int, val card: String, val overpaid: String? = null) : EventData
+
+	/** [event] is the Event's name. */
+	@Serializable
+	@SerialName("eventBought")
+	data class EventBought(val player: Int, val event: String) : EventData
 
 	@Serializable
 	@SerialName("embargoTokenAdded")

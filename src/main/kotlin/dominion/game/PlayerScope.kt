@@ -540,12 +540,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		game.record(GameEvent.MinusTokenChanged(player.id, MinusToken.COIN, on = true))
 	}
 
-	/** "Puts their −1 Card token on their deck" (Relic's victims): see [MinusCardToken]. Nothing if it's there already. */
-	fun putMinusCardTokenOnDeck() {
+	/**
+	 * "Puts their −1 Card token on their deck" (Relic's victims): see [MinusCardToken]. Nothing if
+	 * it's there already. Returns whether it was put there now (Borrow: "if it isn't, put it there and +$1").
+	 */
+	fun putMinusCardTokenOnDeck(): Boolean {
 		val token = player.extensions.getOrPut(::MinusCardToken)
-		if (token.onDeck) return
+		if (token.onDeck) return false
 		token.onDeck = true
 		game.record(GameEvent.MinusTokenChanged(player.id, MinusToken.CARD, on = true))
+		return true
 	}
 
 	/**
@@ -741,6 +745,33 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 				"$player chose cards that weren't options for \"$text\": $chosen"
 			}
 			return chosen
+		}
+	}
+
+	/**
+	 * The Buy phase's question in a game with Events: a card from [cards] or an Event from
+	 * [events], or nothing, which ends the buying. Both are made afresh each time it's asked, as
+	 * it is again after the player spends Coffers. Null if there's nothing to buy, or they stop.
+	 */
+	internal suspend fun chooseBuy(prompt: () -> String, cards: () -> List<Card>, events: () -> List<Event>): Purchase? {
+		while (true) {
+			val choice = BuyChoice(prompt(), cards(), events())
+			if (choice.cards.isEmpty() && choice.events.isEmpty()) return null
+			val purchase = when (val answer = game.deciderFor(player).chooseBuy(game, player, choice)) {
+				is Answer.Chosen -> answer.value
+				is Answer.SpendCoffers -> {
+					spendCoffers(answer.count)
+					continue
+				}
+			}
+			require(
+				when (purchase) {
+					null -> true
+					is Purchase.OfCard -> purchase.card in choice.cards
+					is Purchase.OfEvent -> purchase.event in choice.events
+				},
+			) { "$player chose $purchase, which wasn't an option for \"${choice.prompt}\"" }
+			return purchase
 		}
 	}
 

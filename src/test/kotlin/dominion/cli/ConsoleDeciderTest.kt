@@ -1,6 +1,9 @@
 package dominion.cli
 
+import dominion.cards.Alms
 import dominion.cards.Copper
+import dominion.cards.Expedition
+import dominion.cards.TravellingFair
 import dominion.cards.Embargo
 import dominion.cards.Estate
 import dominion.cards.Ferryman
@@ -21,6 +24,8 @@ import dominion.cards.Village
 import dominion.cards.YoungWitch
 import dominion.game.AmountChoice
 import dominion.game.Answer
+import dominion.game.BuyChoice
+import dominion.game.Purchase
 import dominion.game.Card
 import dominion.game.CardChoice
 import dominion.game.Game
@@ -67,6 +72,30 @@ class ConsoleDeciderTest {
 		runBlocking { console.chooseCards(game, alice, choice).chosen() }
 
 	private fun List<Card>.names() = map { it.def.name }
+
+	@Test
+	fun `with Events, the buy question lists the cards, then the Events, and takes one of either`() {
+		val events = scriptedGame(kingdom = listOf(Smithy, Village), events = listOf(Alms, Expedition))
+		val bob = events.players[1]
+		val cards = events.supply.topCards.filter { it.def == Smithy || it.def == Copper }
+		val choice = BuyChoice("Buy a card (you have \$4)", cards, listOf(Alms, Expedition))
+		val console = console("expedition", "smithy", "", "smithy alms")
+		assertEquals(Purchase.OfEvent(Expedition), runBlocking { console.chooseBuy(events, bob, choice).chosen() })
+		assertContains(output, "(pick a card or an Event, or Enter for none)")
+		assertContains(output, Regex("""\d\) Expedition +\$3 {2}\(Event\)"""))
+		assertEquals(Purchase.OfCard(cards.first { it.def == Smithy }), runBlocking { console.chooseBuy(events, bob, choice).chosen() })
+		assertEquals(null, runBlocking { console.chooseBuy(events, bob, choice).chosen() })
+		assertFailsWith<AssertionError> { runBlocking { console.chooseBuy(events, bob, choice) } } // one at a time: asked again, with no input left
+		assertContains(output, "Buy one at a time")
+	}
+
+	@Test
+	fun `the Supply and the cards listings end with the Events`() {
+		val events = scriptedGame(kingdom = listOf(Smithy), events = listOf(TravellingFair))
+		runBlocking { console("supply", "cards", "1").chooseOption(events, events.players[0], OptionChoice("Go on?", listOf(Option("Yes", true)))) }
+		assertContains(output, Regex("""Travelling Fair +\$2 {2}\(Event\)"""))
+		assertContains(output, "Travelling Fair (\$2, Event): +2 Buys.")
+	}
 
 	@Test
 	fun `cards from two zones are listed by zone, and a name in both needs the number`() {

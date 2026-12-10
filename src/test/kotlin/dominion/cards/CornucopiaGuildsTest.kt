@@ -242,7 +242,7 @@ class CornucopiaGuildsTest : CardTest(players = 3, kingdom = listOf(Farmhands, A
 		alice.script.pick(Silver)
 		runBlocking { alice.gains(Farmhands) }
 		val log = EventFormatter(game, viewer = bob.id)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice sets aside Silver" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice sets aside Silver" })
 	}
 
 	// ---- Remake ----

@@ -25,7 +25,7 @@ class ReplayTest {
 		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), extraPiles = extraPiles)
 		game.playToEnd(turnLimit = 300)
 		val formatter = EventFormatter(game, viewer = game.players[0].id)
-		game.events.mapNotNull(formatter::describe)
+		game.log.mapNotNull(formatter::describe)
 	}
 
 	@Test

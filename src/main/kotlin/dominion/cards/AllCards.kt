@@ -2,6 +2,7 @@ package dominion.cards
 
 import dominion.game.CardDef
 import dominion.game.CardType
+import dominion.game.Event
 import dominion.game.GameRule
 import dominion.game.KingdomPile
 
@@ -62,6 +63,15 @@ val EXPANSIONS: Map<String, List<KingdomPile>> = mapOf(
 	"Adventures" to ADVENTURES,
 	"Preview" to PREVIEW,
 )
+
+/** Every Event we have. They aren't Kingdom piles: setup deals them along with the kingdom. */
+val ALL_EVENTS: List<Event> = ADVENTURES_EVENTS
+
+/** The Events in print today: random games deal from these. */
+val CURRENT_EVENTS: List<Event> = ADVENTURES_EVENTS
+
+/** The Events of each expansion in [EXPANSIONS] that has any, which `--expansions` deals from too. */
+val EXPANSION_EVENTS: Map<String, List<Event>> = mapOf("Adventures" to ADVENTURES_EVENTS)
 
 /**
  * What a card type brings to a game where any Kingdom card has it, as [KingdomPile.inGamesUsingThis]

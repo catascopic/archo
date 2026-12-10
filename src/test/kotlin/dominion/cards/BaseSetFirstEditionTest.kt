@@ -26,7 +26,7 @@ import kotlinx.coroutines.runBlocking
  * on top.
  */
 class BaseSetFirstEditionTest : CardTest(players = 3, kingdom = listOf(Moat, Tunnel)) {
-	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
 
 	// ---- Adventurer ----
 
@@ -156,7 +156,7 @@ class BaseSetFirstEditionTest : CardTest(players = 3, kingdom = listOf(Moat, Tun
 
 		play(Thief)
 
-		val moves = game.events.filterIsInstance<GameEvent.Moved>()
+		val moves = game.log.filterIsInstance<GameEvent.Moved>()
 		val gained = moves.indexOfFirst { it.reason == MoveReason.GAIN && it.card.def == Gold }
 		val discarded = moves.indexOfFirst { it.reason == MoveReason.DISCARD && it.card.def == Estate }
 		assertTrue(gained in 0..<discarded, "gain at $gained, discard at $discarded")

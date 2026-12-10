@@ -2,6 +2,8 @@ package dominion.bots
 
 import dominion.cards.Altar
 import dominion.game.AttackReaction
+import dominion.game.BuyChoice
+import dominion.game.Purchase
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.GainReaction
@@ -113,6 +115,16 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> =
 		Answer.Chosen(pickOption(game, player, choice))
+
+	/** In a game with Events: a card as it buys any, and with no card worth buying, an Event if [buyRules] wants one. */
+	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> {
+		if (choice.cards.isNotEmpty()) {
+			val asCards = CardChoice(choice.prompt, Purpose.BUY, choice.cards, 0, 1)
+			coffersForBuy(game, player, asCards)?.let { return Answer.SpendCoffers(it) }
+			pickCards(game, player, asCards).singleOrNull()?.let { return Answer.Chosen(Purchase.OfCard(it)) }
+		}
+		return Answer.Chosen(buyRules.eventToBuy(game, player, choice.events)?.let(Purchase::OfEvent))
+	}
 
 	/**
 	 * A yes/no question about a card, judged by what yes does to it: a card goes onto the deck if
@@ -387,7 +399,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * bot reveals each Reaction once per Attack.
 	 */
 	private fun revealedSinceLastPlay(game: Game, player: Player): Set<Card> =
-		game.events.asReversed()
+		game.log.asReversed()
 			.takeWhile { it !is GameEvent.Played }
 			.filterIsInstance<GameEvent.Revealed>()
 			.filter { it.player == player.id }

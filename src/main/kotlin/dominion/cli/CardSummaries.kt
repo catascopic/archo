@@ -1,6 +1,7 @@
 package dominion.cli
 
 import dominion.game.CardDef
+import dominion.game.Event
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.cards.*
@@ -363,6 +364,25 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 )
 
 fun summaryOf(card: CardDef): String = SUMMARIES[card] ?: "(no summary yet)"
+
+/** What each Event does, as [SUMMARIES] says what each card does. */
+private val EVENT_SUMMARIES: Map<Event, String> = mapOf(
+	Alms to "Once per turn: if you have no Treasures in play, gain a card costing up to \$4.",
+	Ball to "Take your -\$1 token. Gain 2 cards each costing up to \$4.",
+	Bonfire to "Trash up to 2 Coppers you have in play.",
+	Borrow to "Once per turn: +1 Buy. If your -1 Card token isn't on your deck, put it there and +\$1.",
+	Expedition to "Draw 2 extra cards in this turn's Clean-up.",
+	Mission to "Take an extra turn after this one (not a 3rd in a row), in which you can't buy cards (Events you can).",
+	Pilgrimage to "Once per turn: turn your Journey token over; if it's face up, gain a copy each of up to 3 differently named cards you have in play.",
+	Quest to "You can discard an Attack, 2 Curses or 6 cards; if you discard all of it, gain a Gold.",
+	Raid to "Gain a Silver per Silver you have in play. Others put their -1 Card token on their deck.",
+	Save to "Once per turn: +1 Buy. Set aside a card from your hand; put it into your hand at the end of the turn, after drawing.",
+	ScoutingParty to "+1 Buy. Look at your top 5 cards; discard 3, put the rest back in any order.",
+	Trade to "Trash up to 2 cards from your hand. Gain a Silver per card trashed.",
+	TravellingFair to "+2 Buys. When you gain a card this turn, you can put it onto your deck.",
+)
+
+fun summaryOf(event: Event): String = EVENT_SUMMARIES[event] ?: "(no summary yet)"
 
 /**
  * What a Kingdom pile is, for showing the kingdom: a card's summary, or for a pile of different

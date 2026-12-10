@@ -55,13 +55,13 @@ class PossessionTest {
 	private fun playTurn() = runBlocking { game.playTurn() }
 
 	/** Each turn so far: "Alice", "Bob+" for an extra turn, "Bob+ (Alice)" for one Alice controlled. */
-	private fun turns(): List<String> = game.events.filterIsInstance<GameEvent.TurnStarted>().map {
+	private fun turns(): List<String> = game.log.filterIsInstance<GameEvent.TurnStarted>().map {
 		game.player(it.player).name + (if (it.extra) "+" else "") + (it.controlledBy?.let { c -> " (${game.player(c).name})" } ?: "")
 	}
 
 	private fun eventsOf(n: Int): List<GameEvent> {
-		val starts = game.events.indices.filter { game.events[it] is GameEvent.TurnStarted }
-		return game.events.subList(starts[n - 1], starts.getOrElse(n) { game.events.size })
+		val starts = game.log.indices.filter { game.log[it] is GameEvent.TurnStarted }
+		return game.log.subList(starts[n - 1], starts.getOrElse(n) { game.log.size })
 	}
 
 	/**
@@ -270,7 +270,7 @@ class PossessionTest {
 			for (player in game.players) game.put(player.hand, Possession)
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "seed $seed")
-			controlled += game.events.count { it is GameEvent.TurnStarted && it.controlledBy != null }
+			controlled += game.log.count { it is GameEvent.TurnStarted && it.controlledBy != null }
 		}
 		assertTrue(controlled >= 5, "every game had possessed turns: $controlled")
 	}
@@ -281,7 +281,7 @@ class PossessionTest {
 		alice.script.pickNothing()
 		playTurn()
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "=== Turn 2: Bob (extra turn, controlled by Alice) ===" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "=== Turn 2: Bob (extra turn, controlled by Alice) ===" })
 	}
 }
 

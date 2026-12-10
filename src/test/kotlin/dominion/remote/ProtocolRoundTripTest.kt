@@ -1,10 +1,12 @@
 package dominion.remote
 
 import dominion.bots.HeuristicBot
+import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cli.chooseExtraPiles
 import dominion.game.AmountChoice
 import dominion.game.Answer
+import dominion.game.BuyChoice
 import dominion.game.Card
 import dominion.game.CardChoice
 import dominion.game.CardDef
@@ -14,6 +16,7 @@ import dominion.game.NameChoice
 import dominion.game.OptionChoice
 import dominion.game.Player
 import dominion.game.PlayerId
+import dominion.game.Purchase
 import dominion.game.Seat
 import dominion.game.Sight
 import dominion.game.YesNoChoice
@@ -52,6 +55,11 @@ class ProtocolRoundTripTest {
 		is Ask.Options -> ClientMessage.Options(1, value as List<Int>)
 		is Ask.YesNo -> ClientMessage.YesNo(1, value as Boolean)
 		is Ask.Name -> ClientMessage.Name(1, (value as CardDef).name)
+		is Ask.Buy -> when (value) {
+			is Purchase.OfCard -> ClientMessage.Buy(1, card = value.card.id)
+			is Purchase.OfEvent -> ClientMessage.Buy(1, event = value.event.name)
+			else -> ClientMessage.Buy(1)
+		}
 	}
 
 	/** A seat whose [bot] is asked each question after it has gone through the protocol. */
@@ -81,9 +89,12 @@ class ProtocolRoundTripTest {
 		override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice) =
 			roundTrip(game, player, choice.prompt, asked(choice)) { bot.chooseAmount(game, player, choice) }
 
+		override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice) =
+			roundTrip(game, player, choice.prompt, asked(game, choice)) { bot.chooseBuy(game, player, choice) }
+
 		private suspend fun <T> roundTrip(game: Game, player: Player, prompt: String, asked: Asked<T>, answer: suspend () -> Answer<T>): Answer<T> {
-			while (seen < game.events.size) {
-				val event = eventData(game, sight.see(game.events[seen++]))
+			while (seen < game.log.size) {
+				val event = eventData(game, sight.see(game.log[seen++]))
 				kindsSeen += event::class.simpleName!!
 				roundTripped<ServerMessage>(ServerMessage.Events(listOf(SeenEvent(event))))
 			}
@@ -115,7 +126,9 @@ class ProtocolRoundTripTest {
 			for ((i, kingdom) in ALL_KINGDOM_CARDS.chunked(10).filter { it.size == 10 }.withIndex()) {
 				val seats = listOf("A", "B", "C").mapIndexed { seat, name -> Seat(name, ThroughProtocol(HeuristicBot(), seat)) }
 				val random = Random(i)
-				Game(seats, kingdom, random, extraPiles = chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random)).playToEnd(turnLimit = 300)
+				// Two Events in each game, a different two each time, so the buy question with Events comes up too.
+				val events = ALL_EVENTS.chunked(2)[i % ALL_EVENTS.chunked(2).size]
+				Game(seats, kingdom, random, extraPiles = chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random), events = events).playToEnd(turnLimit = 300)
 			}
 		}
 		// Every kind of question came up, so none went untried. The serializer describes a sealed

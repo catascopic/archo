@@ -90,7 +90,7 @@ class BotChoiceTest {
 
 		game.playTurn()
 
-		val played = game.events.filterIsInstance<GameEvent.Played>().map { it.card.def }
+		val played = game.log.filterIsInstance<GameEvent.Played>().map { it.card.def }
 		assertEquals(listOf(Pawn, Smithy), played.take(2))
 	}
 
@@ -112,7 +112,7 @@ class BotChoiceTest {
 		)
 		game.playToEnd(turnLimit = 300)
 		assertTrue(game.isOver)
-		val reveals = game.events.filterIsInstance<GameEvent.Revealed>().flatMap { it.cards }.defs()
+		val reveals = game.log.filterIsInstance<GameEvent.Revealed>().flatMap { it.cards }.defs()
 		assertTrue(SecretChamber in reveals, "the bots should have reacted with Secret Chamber at least once")
 	}
 }

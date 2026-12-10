@@ -881,6 +881,44 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   Jack of All Trades: `drawUntil`) loses one draw to it and still draws up to its number; with the
   hand full already, it leaves the token. *Rules § "−1 Card token".*
 
+#### Adventures Events
+*Rules § "Events and Projects"; each Event's Card Reference entry.* (`EventsTest`, `MissionTest`)
+
+- **Buying an Event isn't buying a card**: it uses a Buy and its cost, gains nothing, and nothing
+  that responds to buying or gaining a card sees it (no `CardBought`). Its cost is never
+  changed: Bridge lowers the cards' costs and not an Event's. *Rules § "Events and Projects".*
+- **An Event can be bought as often as there are Buys**, and a "once per turn" one only once in a
+  turn: after Borrow it isn't offered again, while Quest is. Borrow's and Save's +1 Buy, and
+  Scouting Party's, make up for the Buy they took; Travelling Fair leaves one more. *Borrow;
+  Save; Travelling Fair.*
+- **"Once per game" is for each player**: after buying one, a player isn't offered it again,
+  this turn or later, while the others still are (`OncePerGameTest`, with an Event made up for
+  it, since none we have says it). *Rules § "Events and Projects".*
+- **Alms checks the cards in play**: with a Treasure there it does nothing. *Alms.*
+- **Ball gains 2 cards even with the −$1 token already taken.** *Ball.*
+- **Bonfire trashes only Coppers from play** (2022 wording). *Bonfire.*
+- **Borrow gives +$1 only when it puts the −1 Card token on the deck**; with it already there,
+  only +1 Buy. *Borrow.*
+- **Expedition adds 2 to whatever Clean-up draws**: twice, 4; with Outpost, 3 + 2. *Expedition.*
+- **Mission's extra turn bans buying cards, not Events**, and only in that turn; bought in the
+  extra turn, it gives no third turn in a row (2023 wording, Outpost's condition). *Mission;
+  Outpost 4–5.*
+- **Pilgrimage turns the Journey token over whatever turned it last**, and does something only
+  when that leaves it face up: a copy each of up to 3 differently named cards in play, from the
+  Supply only (Spoils from play gains nothing). *Pilgrimage.*
+- **Quest discards what it can of the choice, and gains a Gold only for all of it**: one Curse is
+  discarded for nothing, and 6 cards asked of a smaller hand are all discarded for nothing.
+  *Quest.*
+- **Raid isn't an Attack**: Moat isn't revealed, and Champion and Lighthouse don't stop it. It
+  gains a Silver per Silver in play. *Raid.*
+- **Save's card is set aside face down and comes back after Clean-up draws**, so the next hand
+  has 6 cards. *Save.*
+- **Scouting Party discards 3 of the 5 it looks at**, or all of them with 3 or fewer, and puts the
+  rest back in any order. *Scouting Party; Rules § "Get from deck, then discard".*
+- **Trade trashes first, all at once, then gains a Silver per card trashed.** *Trade.*
+- **Travelling Fair's when-gain lasts the turn**, for each card gained, bought or not, which may
+  go onto the deck. *Travelling Fair.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

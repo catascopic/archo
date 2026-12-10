@@ -271,6 +271,20 @@ interface Decider {
 	 */
 	suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int> =
 		chooseOption(game, player, OptionChoice(choice.prompt, choice.amounts, choice.subject))
+
+	/**
+	 * What to buy, in a game with Events: a card, an Event, or null to stop buying. (In a game
+	 * without them, buying is a [chooseCards] with [Purpose.BUY].) By default it's asked as that
+	 * choice of the cards only, so a decider that doesn't know Events never buys one (Big Money).
+	 */
+	suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> {
+		if (choice.cards.isEmpty()) return Answer.Chosen(null)
+		return when (val answer = chooseCards(game, player, CardChoice(choice.prompt, Purpose.BUY, choice.cards, 0, 1))) {
+			// `?.let(Purchase::OfCard)` wraps the card, if there is one: `::` makes a constructor a function.
+			is Answer.Chosen -> Answer.Chosen(answer.value.singleOrNull()?.let(Purchase::OfCard))
+			is Answer.SpendCoffers -> answer
+		}
+	}
 }
 
 /** Why a card is being named, so a bot can name a good one. */

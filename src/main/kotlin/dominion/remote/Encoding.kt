@@ -68,6 +68,7 @@ internal fun welcome(game: Game, you: PlayerId) = ServerMessage.Welcome(
 	piles = game.kingdom.filter { it !is KingdomCard }.map { pile ->
 		CardInfo(pile.name, costText(pile.printedCost, if (pile.potion) 1 else 0), pile.types.map { "$it" }, pileSummaryOf(pile))
 	},
+	events = game.events.map { CardInfo(it.name, costText(it.cost, 0), listOf("Event"), summaryOf(it)) },
 )
 
 /** The last message to the player in seat [you]: the result, as they'd read it in the console. */
@@ -100,6 +101,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.MinusTokenChanged -> EventData.MinusTokenChanged(event.player.index, event.token.name, event.on)
 	is GameEvent.Bought ->
 		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it.isNone }?.toString())
+	is GameEvent.EventBought -> EventData.EventBought(event.player.index, event.event.name)
 	is GameEvent.EmbargoTokenAdded -> EventData.EmbargoTokenAdded(event.player.index, event.pile, event.total)
 	is GameEvent.TradeRouteTokenMoved -> EventData.TradeRouteTokenMoved(event.pile, event.total)
 	is GameEvent.PirateShipTokenAdded -> EventData.PirateShipTokenAdded(event.player.index, event.total)

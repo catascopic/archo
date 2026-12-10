@@ -69,6 +69,14 @@ class TurnRecord internal constructor(
 	/** Who played what, in order: other players can play cards on this turn too (Pirate). */
 	private val playLog = mutableListOf<Pair<Player, Card>>()
 
+	/** The Events bought this turn, in order, once each time (for "once per turn": Alms). */
+	val eventsBought: List<Event>
+		field = mutableListOf<Event>()
+
+	internal fun recordEventBought(event: Event) {
+		eventsBought += event
+	}
+
 	internal fun recordPlay(player: Player, card: Card) {
 		playLog += player to card
 	}
@@ -311,12 +319,24 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			}
 		}
 		while (buys > 0) {
-			val available = game.supply.topCards
 			// The prompt is a lambda, worded again if the player spends Coffers and is asked again.
 			val prompt = { "Buy a card (you have ${costText(coins, potions)})" }
-			val choice = you.chooseCards(CardPick(AnyCard, available, Purpose.BUY, max = 1, prompt = prompt) {
-				game.costOf(it.def) <= coins && game.potionsIn(it.def) <= potions && game.canBuy(player, it.def)
-			}).singleOrNull() ?: break
+			val canAfford = { card: Card ->
+				game.costOf(card.def) <= coins && game.potionsIn(card.def) <= potions && game.canBuy(player, card.def)
+			}
+			// A game without Events asks as it always has, a choice of cards; one with them, a choice of either.
+			val choice = if (game.events.isEmpty()) {
+				you.chooseCards(CardPick(AnyCard, game.supply.topCards, Purpose.BUY, max = 1, prompt = prompt, filter = canAfford)).singleOrNull()
+			} else {
+				val purchase = you.chooseBuy(prompt, cards = { game.supply.topCards.filter(canAfford) }, events = {
+					game.events.filter { it.cost <= coins && game.canBuy(player, it) }
+				})
+				if (purchase is Purchase.OfEvent) {
+					buyEvent(purchase.event)
+					continue
+				}
+				(purchase as Purchase.OfCard?)?.card
+			} ?: break
 			val overpaid = if (choice.def is Overpay) you.chooseOverpayment(choice) else Overpayment.NONE
 			val cost = game.costOf(choice.def)
 			record.buys -= 1
@@ -327,6 +347,18 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			you.gainBought(choice.def, overpaid)
 		}
 		game.respondTo(Occurrence.BuyPhaseEnded(player))
+	}
+
+	/**
+	 * Buys [event]: a Buy and its cost, then its ability. It isn't a card, so nothing that
+	 * responds to buying or gaining a card sees it.
+	 */
+	private suspend fun buyEvent(event: Event) {
+		record.buys -= 1
+		record.coins -= event.cost
+		record.recordEventBought(event)
+		game.record(GameEvent.EventBought(player.id, event))
+		with(event) { EventScope(this@Turn, event).effect() }
 	}
 
 	/**
@@ -355,7 +387,8 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			for (card in leaving) discarder.discard(card)
 		}
 		you.discardAll(you.hand)
-		you.draw(game.modifiers<CleanUpDraw>(owner = player).lastOrNull()?.count ?: 5)
+		val draw = game.modifiers<CleanUpDraw>(owner = player).lastOrNull()?.count ?: 5
+		you.draw(draw + game.modifiers<CleanUpExtraDraw>(owner = player).sumOf { it.count })
 		game.respondTo(Occurrence.TurnEnding(player))
 		game.abilities.endOfTurn(game)
 	}

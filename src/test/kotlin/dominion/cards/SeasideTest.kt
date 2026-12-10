@@ -257,7 +257,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		play(Monkey)
 		turnOf(carol)
 		carol.gains(Silver)
-		val log = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+		val log = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
 		assertTrue("  You resolve Monkey" in log, log.toString())
 	}
 
@@ -370,7 +370,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		runBlocking { next.cleanUp() }
 		assertTrue(alice.inPlay.isEmpty())
 
-		val log = EventFormatter(game).let { f -> game.events.mapNotNull(f::describe).map { it.trim() } }
+		val log = EventFormatter(game).let { f -> game.log.mapNotNull(f::describe).map { it.trim() } }
 		assertTrue("Alice gains Silver, setting it aside" in log, log.toString())
 		assertTrue("Alice puts the set-aside Silver into their hand" in log, log.toString())
 	}
@@ -488,7 +488,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		bobs.cleanUp()
 		assertTrue(bob.inPlay.isEmpty())
 
-		val log = EventFormatter(game).let { f -> game.events.mapNotNull(f::describe).map { it.trim() } }
+		val log = EventFormatter(game).let { f -> game.log.mapNotNull(f::describe).map { it.trim() } }
 		assertTrue("Bob plays Pirate" in log, log.toString())
 	}
 
@@ -628,7 +628,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		turn.buyPhase()
 		assertEquals(Treasury, alice.deck.top?.def)
 		assertTrue(alice.inPlay.isEmpty())
-		val log = EventFormatter(game, viewer = bob.id).let { f -> game.events.mapNotNull(f::describe) }
+		val log = EventFormatter(game, viewer = bob.id).let { f -> game.log.mapNotNull(f::describe) }
 		assertTrue("  Alice puts Treasury onto their deck" in log, log.toString())
 	}
 
@@ -772,8 +772,8 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		assertEquals(2, turn.coins)
 		assertEquals(listOf<CardDef>(Copper), bob.discard.defs())
 		assertEquals(listOf<CardDef>(Estate), carol.hand.defs())
-		assertTrue(game.events.any { it is GameEvent.Revealed && it.player == carol.id && it.wholeHand })
-		val log = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+		assertTrue(game.log.any { it is GameEvent.Revealed && it.player == carol.id && it.wholeHand })
+		val log = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
 		assertTrue("  Carol reveals their hand: Estate" in log, log.toString())
 	}
 
@@ -782,7 +782,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		game.put(carol.hand, Copper)
 		play(Cutpurse) // Bob's hand is empty
 
-		val log = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+		val log = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
 		assertTrue("  Bob reveals an empty hand" in log, log.toString())
 	}
 
@@ -845,7 +845,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		game.put(alice.deck, Gold)
 		alice.script.option("Put your top card face down on your Native Village mat")
 		play(NativeVillage)
-		fun lines(viewer: Player?) = EventFormatter(game, viewer?.id).let { log -> game.events.mapNotNull(log::describe).map { it.trim() } }
+		fun lines(viewer: Player?) = EventFormatter(game, viewer?.id).let { log -> game.log.mapNotNull(log::describe).map { it.trim() } }
 		assertTrue("You put Gold on your Native Village mat" in lines(alice))
 		assertTrue("Alice puts a card on their Native Village mat" in lines(bob))
 	}

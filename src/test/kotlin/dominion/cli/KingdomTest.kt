@@ -1,6 +1,14 @@
 package dominion.cli
 
+import dominion.cards.ADVENTURES_EVENTS
+import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
+import dominion.cards.Alms
+import dominion.cards.Ball
+import dominion.cards.EXPANSION_EVENTS
+import dominion.cards.Trade
+import dominion.cards.TradeRoute
+import dominion.cards.TravellingFair
 import dominion.cards.BASE_SET
 import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.EXPANSIONS
@@ -111,6 +119,49 @@ class KingdomTest {
 		assertEquals(
 			buildKingdom(listOf(Moat), CURRENT_KINGDOM_CARDS, Random(7)),
 			buildKingdom(listOf(Moat), CURRENT_KINGDOM_CARDS, Random(7)),
+		)
+	}
+
+	// ---- Events ----
+
+	@Test
+	fun `Events are named with the cards, and a full name wins over a longer one it starts`() {
+		val named = parseKingdomNames("witch, travelling fair trade, trade route", ALL_KINGDOM_CARDS, ALL_EVENTS)
+		assertEquals(listOf(Witch, TradeRoute), named.piles)
+		assertEquals(listOf(TravellingFair, Trade), named.events)
+	}
+
+	@Test
+	fun `an expansion's Events come with it`() {
+		assertEquals(ADVENTURES_EVENTS, parseExpansionEvents("adventures, base", EXPANSIONS, EXPANSION_EVENTS))
+		assertEquals(emptyList(), parseExpansionEvents("base", EXPANSIONS, EXPANSION_EVENTS))
+	}
+
+	@Test
+	fun `Events are dealt with the cards, no more than 2, and some games get none`() {
+		val counts = (1..200).map { seed ->
+			val dealt = buildKingdom(emptyList(), emptyList(), CURRENT_KINGDOM_CARDS, ALL_EVENTS, Random(seed))
+			assertEquals(10, dealt.piles.toSet().size)
+			assertEquals(dealt.events.toSet().size, dealt.events.size)
+			dealt.events.size
+		}
+		assertEquals(setOf(0, 1, 2), counts.toSet())
+	}
+
+	@Test
+	fun `named Events count towards the 2`() {
+		for (seed in 1..50) {
+			val dealt = buildKingdom(emptyList(), listOf(Alms), CURRENT_KINGDOM_CARDS, ALL_EVENTS, Random(seed))
+			assertTrue(dealt.events.size <= 2 && dealt.events.first() == Alms)
+			assertEquals(listOf(Alms, Ball), buildKingdom(emptyList(), listOf(Alms, Ball), CURRENT_KINGDOM_CARDS, ALL_EVENTS, Random(seed)).events)
+		}
+	}
+
+	@Test
+	fun `with no Events to deal, a seed gives the kingdom it always did`() {
+		assertEquals(
+			buildKingdom(listOf(Moat), CURRENT_KINGDOM_CARDS, Random(7)),
+			buildKingdom(listOf(Moat), emptyList(), CURRENT_KINGDOM_CARDS, emptyList(), Random(7)).piles,
 		)
 	}
 }

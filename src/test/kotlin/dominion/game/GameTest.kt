@@ -79,7 +79,7 @@ class DrawTest {
 		assertEquals(setOf(Gold, Silver), drawn.map { it.def }.toSet())
 		assertEquals(listOf(Silver), alice.deck.defs())
 		assertTrue(alice.discard.isEmpty())
-		assertEquals(1, game.events.count { it is GameEvent.Shuffled })
+		assertEquals(1, game.log.count { it is GameEvent.Shuffled })
 	}
 
 	@Test
@@ -92,7 +92,7 @@ class DrawTest {
 		game.draw(alice, 2)
 
 		assertEquals(listOf(Silver), alice.discard.defs())
-		assertTrue(game.events.none { it is GameEvent.Shuffled })
+		assertTrue(game.log.none { it is GameEvent.Shuffled })
 	}
 
 	@Test
@@ -116,7 +116,7 @@ class GainTest {
 
 		assertEquals(39, pile.size)
 		assertSame(alice.discard, game.zoneOf(gained))
-		assertEquals(GameEvent.Moved(gained, pile, alice.discard, MoveReason.GAIN), game.events.last())
+		assertEquals(GameEvent.Moved(gained, pile, alice.discard, MoveReason.GAIN), game.log.last())
 	}
 
 	@Test

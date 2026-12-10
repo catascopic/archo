@@ -2,6 +2,8 @@ package dominion.remote
 
 import dominion.cli.EventFormatter
 import dominion.game.AmountChoice
+import dominion.game.BuyChoice
+import dominion.game.Purchase
 import dominion.game.Answer
 import dominion.game.Card
 import dominion.game.CardChoice
@@ -112,6 +114,9 @@ class RemoteDecider(
 	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int> =
 		ask(game, player, choice.prompt, asked(choice))
 
+	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> =
+		ask(game, player, choice.prompt, asked(game, choice))
+
 	/** Sends the events since the last question, then [asked], and waits for a reply that fits. */
 	private suspend fun <T> ask(game: Game, player: Player, prompt: String, asked: Asked<T>): Answer<T> {
 		beforeAsking(game)
@@ -151,15 +156,15 @@ class RemoteDecider(
 	/** Sends every event since the last time, each as this player saw it, with its line of the log. */
 	private suspend fun catchUp(game: Game) {
 		val formatter = formatter ?: EventFormatter(game, viewer).also { formatter = it }
-		val events = seenEvents(game, sent until game.events.size, sight, formatter)
-		sent = game.events.size
+		val events = seenEvents(game, sent until game.log.size, sight, formatter)
+		sent = game.log.size
 		if (events.isNotEmpty()) outgoing.send(ServerMessage.Events(events))
 	}
 
 	/** The game's events at [indexes], as [sight] sees them, each with its line of the log. */
 	private fun seenEvents(game: Game, indexes: IntRange, sight: Sight, formatter: EventFormatter): List<SeenEvent> =
 		indexes.map { index ->
-			val seen = sight.see(game.events[index])
+			val seen = sight.see(game.log[index])
 			SeenEvent(eventData(game, seen), formatter.describeSeen(seen))
 		}
 }

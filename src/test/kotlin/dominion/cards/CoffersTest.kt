@@ -103,7 +103,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		alice.script.pickNothing()
 		alice.script.pickNothing()
 		play(Hamlet)
-		val lines = game.events.mapNotNull(EventFormatter(game, viewer = bob.id)::describe).map { it.trim() }
+		val lines = game.log.mapNotNull(EventFormatter(game, viewer = bob.id)::describe).map { it.trim() }
 		assertContains(lines, "Alice takes 2 Coffers (2 now)")
 		assertContains(lines, "Alice spends 2 Coffers for +\$2 (0 left)")
 	}

@@ -58,7 +58,7 @@ class ProsperityTest : CardTest(
 		assertEquals(Silver, alice.deck.top?.def)
 		assertTrue(alice.discard.isEmpty())
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice puts Silver onto their deck" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice puts Silver onto their deck" })
 	}
 
 	@Test
@@ -323,7 +323,7 @@ class ProsperityBotGameTest {
 			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), usesColonies = seed % 2 == 0, extraPiles = extraPiles)
 			game.playToEnd(turnLimit = 300)
 			assertTrue(game.isOver, "Game with $kingdom didn't finish in 300 turns")
-			cursesPlayed += game.events.count { it is GameEvent.Played && it.card.def == Curse }
+			cursesPlayed += game.log.count { it is GameEvent.Played && it.card.def == Curse }
 		}
 		assertTrue(cursesPlayed > 0, "with Charlatan in some games, the bots should play some Curses for \$1")
 	}

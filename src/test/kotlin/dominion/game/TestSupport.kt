@@ -18,6 +18,7 @@ class ScriptedDecider : Decider {
 	private class PickOptions(val labels: List<String>) : Step
 	private class Name(val def: CardDef) : Step
 	private class Spend(val count: Int) : Step
+	private class BuyEvent(val event: Event) : Step
 
 	private val steps = ArrayDeque<Step>()
 
@@ -64,6 +65,11 @@ class ScriptedDecider : Decider {
 		steps += Spend(count)
 	}
 
+	/** The next buy, in a game with Events: [event]. (A card is bought with [pick], and stopping with [pickNothing].) */
+	fun buy(event: Event) {
+		steps += BuyEvent(event)
+	}
+
 	val isFinished: Boolean get() = steps.isEmpty()
 
 	/** The prompt of every question answered so far, in order (not those a Coffers spend put off). */
@@ -95,6 +101,21 @@ class ScriptedDecider : Decider {
 
 	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>): Answer<List<Card>> =
 		spending() ?: Answer.Chosen(pickMatching(next<Order>(player, prompt).defs, cards, prompt))
+
+	/** Every buy question with Events asked so far, so a test can check what was offered. */
+	val buyChoices = mutableListOf<BuyChoice>()
+
+	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> {
+		spending()?.let { return it }
+		buyChoices += choice
+		if (steps.firstOrNull() is BuyEvent) {
+			val event = next<BuyEvent>(player, choice.prompt).event
+			if (event !in choice.events) throw AssertionError("$event isn't among the Events for \"${choice.prompt}\": ${choice.events}")
+			return Answer.Chosen(Purchase.OfEvent(event))
+		}
+		val step = next<PickCards>(player, choice.prompt)
+		return Answer.Chosen(pickMatching(step.defs, choice.cards, choice.prompt).singleOrNull()?.let(Purchase::OfCard))
+	}
 
 	/** A Coffers spend, if that's what the script has next. */
 	private fun spending(): Answer.SpendCoffers? {
@@ -129,8 +150,12 @@ fun <T> Answer<T>.chosen(): T = when (this) {
 private val NAMES = listOf("Alice", "Bob", "Carol", "Dave")
 
 /** A game with empty decks and hands and scripted players, so a test can arrange exactly what it needs. */
-fun scriptedGame(players: Int = 2, kingdom: List<KingdomPile> = emptyList(), extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap()) =
-	Game(List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList(), extraPiles = extraPiles)
+fun scriptedGame(
+	players: Int = 2,
+	kingdom: List<KingdomPile> = emptyList(),
+	extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
+	events: List<Event> = emptyList(),
+) = Game(List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList(), extraPiles = extraPiles, events = events)
 
 val Player.script: ScriptedDecider get() = decider as ScriptedDecider
 
@@ -151,8 +176,9 @@ abstract class CardTest(
 	players: Int = 3,
 	kingdom: List<KingdomPile> = emptyList(),
 	extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
+	events: List<Event> = emptyList(),
 ) {
-	protected val game = scriptedGame(players, kingdom, extraPiles)
+	protected val game = scriptedGame(players, kingdom, extraPiles, events)
 	protected val alice: Player get() = game.players[0]
 	protected val bob: Player get() = game.players[1]
 

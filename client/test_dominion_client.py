@@ -10,7 +10,7 @@ import unittest
 from dataclasses import FrozenInstanceError
 
 from dominion_client import (
-	NAME_WIDTH, PROTOCOL_VERSION, AmountAsk, BadInput, BadMessage, CardBook, CardsAsk, Client, Connection, NameAsk, OfferedCard,
+	NAME_WIDTH, PROTOCOL_VERSION, AmountAsk, BadInput, BadMessage, BuyAsk, CardBook, CardsAsk, Client, Connection, NameAsk, OfferedCard,
 	OptionAsk, OptionsAsk, OrderAsk, PileInfo, PlayerView, Screen, YesNoAsk, ask_from_json, collapse_repeats, forced_answer, join_bonuses,
 	parse_address, parse_amount, parse_cards, parse_name, parse_options, parse_order, pick_index, range_hint, run,
 )
@@ -151,6 +151,9 @@ class ReadingQuestions(unittest.TestCase):
 		order = ask_from_json({"type": "order", "cards": [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Estate"}]})
 		self.assertEqual([1, 2], [c.id for c in order.cards])
 		self.assertIsInstance(order, OrderAsk)
+		buy = ask_from_json({"type": "buy", "cards": [offered(5, "Silver", "SUPPLY")], "events": [{"name": "Alms", "cost": "$0"}]})
+		self.assertIsInstance(buy, BuyAsk)
+		self.assertEqual((("Silver",), ("Alms",)), (tuple(c.name for c in buy.cards), tuple(e.name for e in buy.events)))
 
 	def test_a_subject_is_read_when_there_is_one(self):
 		ask = ask_from_json({"type": "option", "options": ["Trash", "Discard"], "subject": {"id": 9, "name": "Smithy"}})
@@ -597,6 +600,48 @@ class Sessions(unittest.TestCase):
 		self.assertIn("  1) Smithy      ($4, Action): +3 Cards.\n  2) Copper x2   ($0, Treasure): $1.\n", shown)
 		after_off = shown.split("Details off.")[1]
 		self.assertNotIn("+3 Cards", after_off)
+
+	def test_with_events_the_buy_question_lists_cards_then_events_and_takes_one(self):
+		events = [{"name": "Alms", "cost": "$0"}, {"name": "Expedition", "cost": "$3"}]
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Buy a card (you have $3)", "coffers": 0,
+					"ask": {"type": "buy", "cards": [offered(50, "Silver", "SUPPLY")], "events": events}, "view": view()}
+		welcome = dict(WELCOME, events=[
+			{"name": "Alms", "cost": "$0", "types": ["Event"], "summary": "Gain a card costing up to $4."},
+			{"name": "Expedition", "cost": "$3", "types": ["Event"], "summary": "Draw 2 more in Clean-up."},
+		])
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, welcome, question)
+			c.receive()
+			c.send(dict(question, id=2))
+			c.receive()
+			c.send(dict(question, id=3))
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		_, shown, received = session(script, ["silver alms", "exp", "silver", ""])
+		self.assertIn("Events: Alms $0, Expedition $3\n", shown)
+		self.assertIn("(pick a card or an Event, or Enter for none)", shown)
+		self.assertIn(f"  3) {"Expedition".ljust(NAME_WIDTH)} $3  (Event)\n", shown)
+		self.assertIn("Buy one at a time", shown)
+		replies = received[-3:]
+		self.assertEqual({"type": "buy", "question": 1, "event": "Expedition"}, replies[0])
+		self.assertEqual({"type": "buy", "question": 2, "card": 50}, replies[1])
+		self.assertEqual({"type": "buy", "question": 3}, replies[2])
+
+	def test_the_supply_and_cards_listings_end_with_the_events(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		fair = {"name": "Travelling Fair", "cost": "$2", "types": ["Event"], "summary": "+2 Buys."}
+		client.screen.book = CardBook(CARDS, [], [fair])
+		client.show_supply(PlayerView.from_json(view()))
+		client.show_cards()
+		text = "".join(shown)
+		self.assertIn(f"  {"Travelling Fair".ljust(NAME_WIDTH)} $2  (Event)\n", text)
+		self.assertIn("  Travelling Fair ($2, Event): +2 Buys.\n", text)
 
 	def test_the_supply_names_the_card_on_top_of_a_pile_named_otherwise(self):
 		shown = []

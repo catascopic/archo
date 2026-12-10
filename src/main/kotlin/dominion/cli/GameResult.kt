@@ -39,7 +39,7 @@ internal fun resultLines(game: Game, colors: NameColors = NameColors.OFF, viewer
  * don't count: "Winning the Game" in the rules). Players still tied share the win.
  */
 internal fun winnersOf(game: Game): List<Player> {
-	val turnsTaken = game.events.filterIsInstance<GameEvent.TurnStarted>()
+	val turnsTaken = game.log.filterIsInstance<GameEvent.TurnStarted>()
 		.filter { !it.extra }
 		.groupingBy { it.player }
 		.eachCount()

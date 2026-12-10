@@ -1435,7 +1435,36 @@ needs, the biggest engine changes last:
    - Small tokens a player takes: the −$1 token (Bridge Troll; Ball later), which takes $1 off
      the next +$ they get, and the −1 Card token (Relic; Raid, Borrow later), which takes a card
      off the next draw. Both are player extensions.
-5. **Events:** the first things bought that aren't cards. Alms, Ball, Bonfire, Borrow, Expedition,
+5. **Events** (done). As built:
+   - `Event` (game/Event.kt): a name, a cost, a `Limit` (none, once per turn, or once per game
+     by each player, for Seize the Day later), and `onBuy`, run in an `EventScope`, a
+     `PlayerScope` with the turn's Buys and $, and `thisTurn`, `during(extraTurn)` and
+     `takeExtraTurn` for what lasts. Those abilities have no card (`source = null`) and are named
+     after the Event. The log's entries stay `GameEvent`, in `Game.log`.
+   - `Game.events` is the game's Events. Without any, `Turn.buyPhase` asks the card question as
+     before. With them it asks `Decider.chooseBuy`: a `BuyChoice` of cards and Events, answered
+     with a `Purchase` (`OfCard` or `OfEvent`) or none. Its default asks the card question, so a
+     decider that doesn't know Events (Big Money) never buys one.
+   - Buying one takes a Buy and its printed cost, is kept in `TurnRecord.eventsBought` (which
+     `Game.canBuy(player, event)` reads for the limit), and is logged as
+     `GameEvent.EventBought` ("Alice buys the Event Expedition"), with no `CardBought`.
+   - Two new modifiers: `CleanUpExtraDraw` (Expedition, on top of whatever Clean-up draws, Outpost's 3
+     too) and `CardBuyingBan` (Mission's extra turn, which `Game.canBuy` reads). Mission's extra
+     turn has Outpost's condition, and the ban lasts `during` it.
+   - Setup: `buildKingdom` with Events to deal shuffles them in with the piles and deals until
+     the kingdom is full, keeping at most `MAX_EVENTS` (2), named ones included. With none to
+     deal it's the old shuffle, so seeds replay as before. `--cards` takes Event names
+     (`parseKingdomNames`), and `--expansions` deals the expansions' Events (`EXPANSION_EVENTS`).
+   - The console's buy question lists the Supply's cards, then the Events ("Expedition $3
+     (Event)"), and takes one by number or name; `supply` and `cards` end with the Events.
+   - The protocol is version 2: `Ask.Buy` (cards, and `OfferedEvent`s), answered with
+     `ClientMessage.Buy` (a card's id or an Event's name, or neither), and the welcome describes
+     the Events (`events`, as `CardInfo`s of the type "Event"). The Python client mirrors the
+     console.
+   - Bots: `BuyRules.eventToBuy` is asked only when no card is worth buying. The balanced bot
+     buys Alms when it would gain a card, or else Expedition; Big Money buys none.
+
+   Planned: Alms, Ball, Bonfire, Borrow, Expedition,
    Mission, Pilgrimage, Quest, Raid, Save, Scouting Party, Trade, Travelling Fair. New:
    - An Event is a definition like a card's, with a cost (never changed: not by Bridge) and a
      buy ability, but no copies and no pile. The game has a list of the ones in it.
@@ -1465,7 +1494,5 @@ needs, the biggest engine changes last:
    It changes the types and abilities of every Estate its owner has, wherever it is, only on
    their turns: the first ability that changes a card's types for one player and not another.
 
-To decide before round 5: what an Event is called in the code. `Game.events` is the event log
-already, and `GameEvent` the log's entries, so the Event cards need another name in the code
-(`Landscape`, which Landmarks and Projects would later share, or `EventCard`), even if the text
-the players see says "Event".
+Decided for round 5: an Event is an `Event` in the code, as the players see it. `Game.log` is the
+event log, and `GameEvent` its entries.

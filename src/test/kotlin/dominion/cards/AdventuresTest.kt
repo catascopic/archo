@@ -397,7 +397,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		assertEquals(listOf<CardDef>(Hireling), alice.inPlay.defs())
 		assertEquals(5 + 1, alice.hand.size)
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice resolves Hireling (each turn)" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice resolves Hireling (each turn)" })
 	}
 
 	@Test
@@ -564,7 +564,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		assertTrue(next.played.isEmpty(), "calling isn't playing")
 		assertEquals(1, next.actions, "and uses no Action")
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice calls Guide" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice calls Guide" })
 	}
 
 	@Test
@@ -914,7 +914,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		play(bobs, Peasant, player = bob)
 		assertEquals(1, bobs.coins)
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Bob returns their -\$1 token, getting \$1 less" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Bob returns their -\$1 token, getting \$1 less" })
 	}
 
 	@Test
@@ -934,7 +934,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		assertEquals(2, turn.coins)
 		assertTrue(minusCardTokenOnDeck(bob) && minusCardTokenOnDeck(carol))
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Bob puts their -1 Card token on their deck" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Bob puts their -1 Card token on their deck" })
 	}
 
 	@Test

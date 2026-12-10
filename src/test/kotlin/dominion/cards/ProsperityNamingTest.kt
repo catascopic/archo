@@ -29,7 +29,7 @@ class ProsperityNamingTest : CardTest(
 	players = 3,
 	kingdom = listOf(WarChest, Contraband, Laboratory, Market, Smithy, Village, Moat, Cellar, Chapel, Workshop),
 ) {
-	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.events.mapNotNull(f::describe) }
+	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
 
 	// ---- War Chest ----
 

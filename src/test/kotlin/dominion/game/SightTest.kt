@@ -21,14 +21,14 @@ class SightTest : CardTest(players = 3) {
 	/** For each card moved since event [start], the card [viewer] saw, or null if they didn't see which. */
 	private fun seenBy(viewer: Player?, start: Int): List<CardDef?> {
 		val sight = Sight(viewer?.id)
-		return game.events.map(sight::see).drop(start)
+		return game.log.map(sight::see).drop(start)
 			.filterIsInstance<GameEvent.CardMove>()
 			.map { (it as? GameEvent.Moved)?.card?.def }
 	}
 
 	/** Runs [action], then checks which of its moves each viewer saw. */
 	private fun moves(action: suspend () -> Unit, alice: List<CardDef?>, others: List<CardDef?>) {
-		val start = game.events.size
+		val start = game.log.size
 		runBlocking { action() }
 		assertEquals(alice, seenBy(this.alice, start), "Alice")
 		for (viewer in listOf(bob, carol, null)) assertEquals(others, seenBy(viewer, start), "${viewer ?: "someone watching"}")
@@ -107,7 +107,7 @@ class SightTest : CardTest(players = 3) {
 	@Test
 	fun `a passed card is seen only by the two players`() {
 		val gold = game.put(alice.hand, Gold).single()
-		val start = game.events.size
+		val start = game.log.size
 		game.move(gold, bob.hand, reason = MoveReason.PASS)
 		assertEquals(listOf<CardDef?>(Gold), seenBy(alice, start))
 		assertEquals(listOf<CardDef?>(Gold), seenBy(bob, start))

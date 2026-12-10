@@ -12,7 +12,9 @@ import dominion.game.AttackProtection
 import dominion.game.Bonus
 import dominion.game.BonusChange
 import dominion.game.BuyBan
+import dominion.game.CardBuyingBan
 import dominion.game.CleanUpDraw
+import dominion.game.CleanUpExtraDraw
 import dominion.game.CoinValueChange
 import dominion.game.CostChange
 import dominion.game.Game
@@ -114,6 +116,8 @@ private fun whatItDoes(ability: Ability, viewer: Player): String? {
 		is CostChange -> "${does.which.noun(plural = true)} cost \$${does.amount} less"
 		is BuyBan -> "${who(owner, viewer)} can't buy ${does.card}"
 		is CleanUpDraw -> "${whose(owner, viewer)} Clean-up draws ${does.count} cards"
+		is CleanUpExtraDraw -> "${whose(owner, viewer)} Clean-up draws ${does.count} more cards"
+		CardBuyingBan -> "${who(owner, viewer)} can't buy cards"
 		is PlayBonus -> "${says(owner, viewer, "get")} ${bonusText(does.bonus, does.amount)} before each ${does.which.noun(plural = false)} ${says(owner, viewer, "play")}"
 		is PlayerControl -> "${says(does.controller, viewer, "make")} ${whose(does.controlled, viewer)} decisions"
 		is AfterTurn -> "${says(does.taker, viewer, "take")} an extra turn"

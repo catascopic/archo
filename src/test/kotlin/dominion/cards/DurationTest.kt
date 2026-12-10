@@ -158,7 +158,7 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
 		play(Caravan)
 		nextTurn()
 		val log = EventFormatter(game)
-		assertTrue(game.events.mapNotNull(log::describe).any { it.trim() == "Alice resolves Caravan from last turn" })
+		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice resolves Caravan from last turn" })
 	}
 
 	// ---- Haven: a Duration that sets a card aside ----
@@ -259,7 +259,7 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
 		game.put(alice.hand, Gold)
 		alice.script.pick(Gold)
 		play(Haven)
-		fun lines(viewer: Player?) = EventFormatter(game, viewer?.id).let { log -> game.events.mapNotNull(log::describe).map { it.trim() } }
+		fun lines(viewer: Player?) = EventFormatter(game, viewer?.id).let { log -> game.log.mapNotNull(log::describe).map { it.trim() } }
 		assertTrue("You set aside Gold" in lines(alice))
 		assertTrue("Alice sets aside a card" in lines(bob))
 		assertTrue("Alice sets aside a card" in lines(null))

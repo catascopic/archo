@@ -5,6 +5,9 @@ import dominion.cards.EVERY_CARD
 import dominion.cards.Province
 import dominion.cards.Spoils
 import dominion.game.AmountChoice
+import dominion.game.BuyChoice
+import dominion.game.Event
+import dominion.game.Purchase
 import dominion.game.Answer
 import dominion.game.Bonus
 import dominion.game.Card
@@ -82,7 +85,7 @@ class ConsoleDecider(
 	fun catchUp(game: Game, player: Player) {
 		val log = formatter ?: EventFormatter(game, viewer = player.id).also { formatter = it }
 		val newLines = buildList {
-			while (eventsShown < game.events.size) log.describe(game.events[eventsShown++])?.let(::add)
+			while (eventsShown < game.log.size) log.describe(game.log[eventsShown++])?.let(::add)
 		}
 		collapseRepeats(joinBonuses(newLines)).forEach(::line)
 	}
@@ -116,8 +119,36 @@ class ConsoleDecider(
 			line()
 			showStatus(game, player)
 			line("${choice.prompt} ${rangeHint(choice, playAllByDefault)}")
-			showCardList(game, groups.map { describeOption(game, player, it, fromSupply, byZone) }, groups.map { it.first().def })
+			showCardList(game, groups.map { describeOption(game, player, it, fromSupply, byZone) }, groups.map { aboutCard(game, it.first().def) })
 		}) { text -> parseCards(text, groups, names, labels, choice, playAllByDefault) }
+	}
+
+	/**
+	 * The Buy phase in a game with Events: one list, the Supply's cards and then the Events, and
+	 * one of them is chosen by number or name, as cards are, or Enter to stop buying.
+	 */
+	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> {
+		catchUp(game, player)
+		val names = choice.cards.map { it.def.name } + choice.events.map { it.name }
+		val labels = choice.cards.map { describeOption(game, player, listOf(it), fromSupply = true, byZone = false) } +
+			choice.events.map { "${it.name.padEnd(NAME_WIDTH)} ${costText(it.cost, 0)}  (Event)" }
+		val abouts = choice.cards.map { aboutCard(game, it.def) } + choice.events.map(::aboutEvent)
+		return ask(game, player, render = {
+			line()
+			showStatus(game, player)
+			line("${choice.prompt} (pick a card or an Event, or Enter for none)")
+			showCardList(game, labels, abouts)
+		}) { text ->
+			val words = tokens(text)
+			when {
+				words.isEmpty() -> null
+				words.size > 1 -> bad("Buy one at a time: you'll be asked again while you have Buys.")
+				else -> {
+					val index = pickIndex(words.single(), names)
+					if (index < choice.cards.size) Purchase.OfCard(choice.cards[index]) else Purchase.OfEvent(choice.events[index - choice.cards.size])
+				}
+			}
+		}
 	}
 
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> {
@@ -255,7 +286,7 @@ class ConsoleDecider(
 		return ask(game, player, render = {
 			line()
 			line("$prompt: list the numbers from the top card down (Enter keeps this order)")
-			showCardList(game, cards.map { it.def.name }, cards.map { it.def })
+			showCardList(game, cards.map { it.def.name }, cards.map { aboutCard(game, it.def) })
 		}) { text ->
 			val picked = tokens(text).map { token ->
 				val n = token.toIntOrNull() ?: bad("Use the numbers, e.g. \"2 1\".")
@@ -535,6 +566,7 @@ class ConsoleDecider(
 			val name = pile.name.padEnd(NAME_WIDTH).let { text -> pile.types?.let { colors.paint(it, text) } ?: text }
 			line("  $name $contents  (${notes.joinToString()})")
 		}
+		for (event in game.events) line("  ${event.name.padEnd(NAME_WIDTH)} ${costText(event.cost, 0)}  (Event)")
 	}
 
 	private fun showCards(game: Game) {
@@ -542,22 +574,26 @@ class ConsoleDecider(
 		for (def in game.cardsInGame) { // not what's left: an empty pile's card is still in the game
 			line("  ${colors.paint(def)} ${aboutCard(game, def)}")
 		}
+		for (event in game.events) line("  ${event.name} ${aboutEvent(event)}")
 	}
+
+	/** "($2, Event): +2 Buys. …", what `cards` says of an Event after its name. */
+	private fun aboutEvent(event: Event) = "(${costText(event.cost, 0)}, Event): ${summaryOf(event)}"
 
 	/** "($4, Action): +3 Cards.", what `cards` says of a card after its name. */
 	private fun aboutCard(game: Game, def: CardDef) = "(${costOf(game, def)}, ${game.typesOf(def).joinToString("-")}): ${summaryOf(def)}"
 
 	/**
-	 * A numbered list of cards: each of [labels], for the card in [defs] at the same place. With
-	 * `details` on, what each card does follows on its line, all lined up in a column after the
-	 * longest label (in a Supply list, after the counts).
+	 * A numbered list of cards (or Events): each of [labels], and with `details` on, what each one
+	 * does from [abouts] at the same place, all lined up in a column after the longest label (in a
+	 * Supply list, after the counts).
 	 */
-	private fun showCardList(game: Game, labels: List<String>, defs: List<CardDef>) {
+	private fun showCardList(game: Game, labels: List<String>, abouts: List<String>) {
 		val width = labels.size.toString().length
 		val numbered = labels.mapIndexed { i, label -> "  ${"${i + 1})".padStart(width + 1)} $label" }
 		val column = numbered.maxOfOrNull(::shownWidth) ?: 0
 		numbered.forEachIndexed { i, text ->
-			line(if (details) text + " ".repeat(column - shownWidth(text) + 3) + aboutCard(game, defs[i]) else text)
+			line(if (details) text + " ".repeat(column - shownWidth(text) + 3) + abouts[i] else text)
 		}
 	}
 

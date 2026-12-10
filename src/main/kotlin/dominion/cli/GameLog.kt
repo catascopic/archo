@@ -2,6 +2,8 @@ package dominion.cli
 
 import dominion.game.AmountChoice
 import dominion.game.Answer
+import dominion.game.BuyChoice
+import dominion.game.Purchase
 import dominion.game.Card
 import dominion.game.CardChoice
 import dominion.game.CardDef
@@ -43,7 +45,7 @@ class GameLog private constructor(private val file: Path, private val viewerSeat
 		// `?.let { … }` runs the block only if the value isn't null: no viewer means everyone is named.
 		val log = formatter ?: EventFormatter(game, viewerSeat?.let { game.players[it].id }).also { formatter = it }
 		val lines = buildList {
-			while (written < game.events.size) log.describe(game.events[written++])?.let(::add)
+			while (written < game.log.size) log.describe(game.log[written++])?.let(::add)
 		}
 		if (lines.isNotEmpty()) append(joinBonuses(lines).joinToString("\n", postfix = "\n"))
 	}
@@ -116,7 +118,7 @@ class LoggingDecider(private val inner: Decider, private val log: GameLog) : Dec
 		return inner.orderCards(game, player, prompt, cards)
 	}
 
-	// These two have default bodies in Decider that ask chooseOption; the inner decider may override them (bots do).
+	// These have default bodies in Decider that ask another question; the inner decider may override them (bots do).
 	override suspend fun confirm(game: Game, player: Player, choice: YesNoChoice): Answer<Boolean> {
 		log.catchUp(game)
 		return inner.confirm(game, player, choice)
@@ -125,5 +127,10 @@ class LoggingDecider(private val inner: Decider, private val log: GameLog) : Dec
 	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int> {
 		log.catchUp(game)
 		return inner.chooseAmount(game, player, choice)
+	}
+
+	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> {
+		log.catchUp(game)
+		return inner.chooseBuy(game, player, choice)
 	}
 }

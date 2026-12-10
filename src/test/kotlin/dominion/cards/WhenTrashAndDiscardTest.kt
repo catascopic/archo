@@ -43,7 +43,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fortress,
 
 		assertEquals(listOf<CardDef>(Fortress, Fortress), alice.hand.defs())
 		assertEquals(listOf<CardDef>(Copper), game.trash.defs())
-		val trashMoves = game.events.filterIsInstance<GameEvent.Moved>()
+		val trashMoves = game.log.filterIsInstance<GameEvent.Moved>()
 			.filter { it.to === game.trash || it.from === game.trash }
 			.map { if (it.to === game.trash) "into the trash" else "out of the trash" }
 		assertEquals(List(3) { "into the trash" } + List(2) { "out of the trash" }, trashMoves, "all trashed before either Fortress came back")
@@ -124,7 +124,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fortress,
 		alice.script.pick(Pigeon) // put it onto the deck as it's discarded from play
 		runBlocking { turn.cleanUp() }
 
-		val moves = game.events.filterIsInstance<GameEvent.Moved>()
+		val moves = game.log.filterIsInstance<GameEvent.Moved>()
 			.filter { it.reason == MoveReason.DISCARD || it.to === alice.deck }
 			.map { "${it.card.def} to ${it.to.name}" }
 		assertEquals(
