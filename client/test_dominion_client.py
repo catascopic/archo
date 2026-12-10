@@ -119,6 +119,11 @@ class ReadingTheView(unittest.TestCase):
 		self.assertEqual(("MAT", 2, False, ["Island"]), (first.zone.kind, first.count, first.face_down, [c.name for c in first.cards]))
 		self.assertEqual((3, True, None), (second.count, second.face_down, second.cards))
 
+	def test_types_now_are_read_by_name_and_none_when_left_out(self):
+		self.assertEqual({}, PlayerView.from_json(view()).types_now)
+		inherited = PlayerView.from_json(dict(view(), typesNow={"Estate": ["Action", "Victory", "Command"]}))
+		self.assertEqual({"Estate": ("Action", "Victory", "Command")}, inherited.types_now)
+
 	def test_a_missing_field_is_an_error_and_it_is_frozen(self):
 		table = view()
 		del table["gameEnd"]
@@ -332,6 +337,24 @@ class Showing(unittest.TestCase):
 		client.screen.book = CardBook(CARDS, events=[{"name": "Alms", "cost": "$0", "types": [], "summary": ""}])
 		client.show_cards()
 		self.assertIn("  \x1b[38;2;160;160;160mAlms\x1b[0m (", "".join(shown))
+
+	def test_each_question_says_which_cards_have_other_types_for_now(self):
+		client = Client(Screen(write=lambda _: None), lambda: "yes")
+		client.screen.book = CardBook(CARDS)
+
+		def ask(table):
+			question = {
+				"type": "question", "id": 1, "player": 0, "prompt": "Play Estate?", "coffers": 0,
+				"ask": {"type": "yesNo", "purpose": "PLAY", "card": {"id": 3, "name": "Estate"}}, "view": table,
+			}
+			self.assertTrue(client.handle(question)["yes"])
+
+		ask(dict(view(), typesNow={"Estate": ["Action", "Victory", "Command"]}))  # a turn with Inheritance's Estate token out
+		self.assertTrue(client.book.is_type("Estate", "Action"))
+		self.assertEqual("Estate, Copper", client.screen.grouped(["Copper", "Estate"]), "listed with the Actions")
+		ask(view())
+		self.assertEqual(["Victory"], list(client.book.types("Estate")), "back to the welcome's")
+		self.assertEqual("Copper, Estate", client.screen.grouped(["Copper", "Estate"]))
 
 	def test_shelters_are_red_and_ruins_brown(self):
 		screen = Screen(colors=True)

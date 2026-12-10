@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from types import UnionType
 from typing import ClassVar, Self
 
-PROTOCOL_VERSION = 2
+PROTOCOL_VERSION = 3
 DEFAULT_PORT = 7777
 NAME_WIDTH = 18
 
@@ -110,7 +110,7 @@ class FromJson:
 			key, field_type = camel_case(field.name), field_types(cls)[field.name]
 			if key in data:
 				values[field.name] = from_json_value(field_type, data[key])
-			elif field.default is dataclasses.MISSING:
+			elif field.default is dataclasses.MISSING and field.default_factory is dataclasses.MISSING:
 				if not may_be_none(field_type):
 					raise BadMessage(f"A {cls.DESCRIPTION} from the server has no {key!r} field (is this client older than the server?).")
 				values[field.name] = None
@@ -134,7 +134,7 @@ def may_be_none(field_type) -> bool:
 
 
 def from_json_value(field_type, value):
-	"""value, from JSON, as field_type: a message class, a tuple (from a list), or as it is."""
+	"""value, from JSON, as field_type: a message class, a tuple (from a list), a dict (from an object), or as it is."""
 	if value is None:
 		return None
 	if isinstance(field_type, UnionType):  # X | None: the X
@@ -142,6 +142,9 @@ def from_json_value(field_type, value):
 	if typing.get_origin(field_type) is tuple:  # tuple[X, ...]
 		(item_type, _) = typing.get_args(field_type)
 		return tuple(from_json_value(item_type, item) for item in value)
+	if typing.get_origin(field_type) is dict:  # dict[str, X]
+		(_, item_type) = typing.get_args(field_type)
+		return {key: from_json_value(item_type, item) for key, item in value.items()}
 	if isinstance(field_type, type) and issubclass(field_type, FromJson):
 		return field_type.from_json(value)
 	return value
@@ -270,7 +273,11 @@ class GameEndInfo(FromJson):
 
 @dataclass(frozen=True)
 class PlayerView(FromJson):
-	"""The table as one player sees it: the turn, every player, the piles, the trash, and what's in effect."""
+	"""
+	The table as one player sees it: the turn, every player, the piles, the trash, and what's in
+	effect. types_now has the cards whose types are different right now from the welcome's, by
+	name (Estates, on the turns of a player with Inheritance's Estate token out).
+	"""
 
 	DESCRIPTION = "view"
 
@@ -283,6 +290,7 @@ class PlayerView(FromJson):
 	shared: tuple[str, ...]
 	in_effect: tuple[str, ...]
 	game_end: GameEndInfo
+	types_now: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
 
 
 # What a question asks, one class for each way the server asks. A purpose or why is the engine's
@@ -656,18 +664,21 @@ def cost_text(coins: int, potions: int = 0) -> str:
 
 class CardBook:
 	"""
-	The game's cards, from the welcome: each one's cost, types and what it does. Also the kingdom's
+	The game's cards, from the welcome: each one's printed cost, types and what it does. Also the kingdom's
 	piles that aren't cards (Knights), by name, for showing the kingdom, though they aren't listed with the cards,
-	and the game's Events, described as cards are.
+	and the game's Events, described as cards are. types_now is the latest view's: the cards whose
+	types are different for now.
 	"""
 
 	def __init__(self, cards: list[dict], piles: list[dict] | None = None, events: list[dict] | None = None):
 		self.cards = cards
 		self.events = events or []
 		self.by_name = {card["name"]: card for card in (piles or []) + cards + self.events}
+		self.types_now: dict[str, tuple[str, ...]] = {}
 
-	def types(self, name: str) -> list[str]:
-		return self.by_name.get(name, {}).get("types", [])
+	def types(self, name: str) -> Sequence[str]:
+		"""A card's types now: the welcome's, unless the latest view says they're different for now."""
+		return self.types_now.get(name) or self.by_name.get(name, {}).get("types", [])
 
 	def is_type(self, name: str, card_type: str) -> bool:
 		return card_type in self.types(name)
@@ -855,6 +866,8 @@ class Client:
 		elif kind == "question":
 			self.question = message
 			self.waiting_for = None
+			# The cards' types as they are now, for this question and what's shown until the next one.
+			self.book.types_now = PlayerView.from_json(message["view"]).types_now
 			return self.answer(message)
 		elif kind == "rejected":
 			self.line(f"The server says: {message["reason"]}")

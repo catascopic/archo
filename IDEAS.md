@@ -326,7 +326,13 @@ the viewer can see them: a card that moves where they can't see it is "a card", 
 client can't follow it by id through a hand or a deck. (A client could still notice that the
 Gold it saw gained is the same Gold played later. If that ever matters, give each card a new
 alias whenever it goes out of sight.) Card definitions by name: the `welcome` lists every card
-in the game, with its cost, types and summary, so a client can look cards up without asking.
+in the game, with its printed cost, types and summary, so a client can look cards up without asking.
+The types are the ones it has all game (`Game.lastingTypesOf`: printed, plus what a rule of the
+game adds, Charlatan's Curses). What changes for a while comes with each `view`: costs on the
+piles and with each card offered, and `typesNow`, the cards whose types are different right now
+(Inheritance's Estates), usually none. The `welcome` is the same whenever it's sent, so a resume
+partway through a turn with Bridge or Inheritance doesn't leave the client with that turn's
+costs and types for good.
 
 ### Messages
 
@@ -381,7 +387,11 @@ How each `Decider` call is asked and answered:
 | `orderCards` | `order` | the cards | `cards`: all their ids, top first |
 
 An `Option.value` (an enum constant, a pile) stays on the server: the client answers by index.
-Types aren't sent with each card offered: the `welcome` has them.
+Types aren't sent with each card offered: the `welcome` has them, and the `view`'s `typesNow`
+what's different for now. Types go by name, since every copy of a card has the same ones.
+
+Protocol 3 added `typesNow` and made the `welcome`'s costs and types the lasting ones (before,
+the costs and types right then).
 
 An example, a Chapel:
 
@@ -1517,7 +1527,8 @@ needs, the biggest engine changes last:
      (Your Estate token). So an Estate's types depend only on whose turn it is, and every copy
      has the same ones: `Game.typesOf(CardDef)` adds Action and Command for Estate while the
      current player has an `EstateToken` (game/Tokens.kt: a player extension with the set-aside
-     card). The Supply pile's types stay the printed ones.
+     card). The Supply pile's types stay the printed ones. `Game.lastingTypesOf` leaves this out,
+     and the remote view's `typesNow` tells clients when Estates are Actions.
    - `isPlayable` also lets an Action by types alone be played, and `Turn.instructionsFor`, the
      place kept for instructions that aren't the card's own, gives such an Estate its: play the
      card with its player's Estate token, leaving it there (`playLeavingIt`, Band of Misfits'

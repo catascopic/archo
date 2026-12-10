@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 2
+const val PROTOCOL_VERSION = 3
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -47,7 +47,12 @@ enum class ZoneKind { HAND, DECK, DISCARD, PLAY, TRASH, SUPPLY, PILE, MAT, SET_A
 @Serializable
 data class ZoneRef(val kind: ZoneKind, val name: String, val owner: Int? = null)
 
-/** One card in the game, for a client to look up by name: its cost when the game started, types and summary. */
+/**
+ * One card in the game, for a client to look up by name: its printed cost, its types for the
+ * whole game, and its summary. The same whenever it's sent, even partway through a turn that
+ * changes them: what's different for now comes with each view ([PlayerView.typesNow], a pile's
+ * [PileInfo.cost]).
+ */
 @Serializable
 data class CardInfo(val name: String, val cost: String, val types: List<String>, val summary: String)
 
@@ -410,6 +415,12 @@ data class PlayerView(
 	/** What's in effect, in words, as the console's status says it. */
 	val inEffect: List<String>,
 	val gameEnd: GameEndInfo,
+	/**
+	 * The cards whose types are different right now from the welcome's ([CardInfo.types]), by
+	 * name, with their types now: Estates, on the turns of a player with Inheritance's Estate
+	 * token out. Usually empty.
+	 */
+	val typesNow: Map<String, List<String>> = emptyMap(),
 )
 
 /**

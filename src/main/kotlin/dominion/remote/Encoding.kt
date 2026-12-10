@@ -56,7 +56,11 @@ internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
 	return ZoneRef(kind, zone.name, zone.owner?.index)
 }
 
-/** The first message to the player in seat [you]: who's playing, and every card in the game. */
+/**
+ * The first message to the player in seat [you]: who's playing, and every card in the game. It's
+ * sent again on a resume, which can be partway through a turn, so the cards are described as they
+ * are all game ([CardInfo]), not as this turn has them (Bridge, Inheritance).
+ */
 internal fun welcome(game: Game, you: PlayerId) = ServerMessage.Welcome(
 	protocol = PROTOCOL_VERSION,
 	you = you.index,
@@ -65,7 +69,9 @@ internal fun welcome(game: Game, you: PlayerId) = ServerMessage.Welcome(
 	extraPiles = game.extraPiles.entries.associate { (rule, card) -> rule.name to card.name },
 	colonies = game.usesColonies,
 	shelters = game.usesShelters,
-	cards = game.cardsInGame.map { CardInfo(it.name, costNow(game, it), game.typesOf(it).map { type -> "$type" }, summaryOf(it)) },
+	cards = game.cardsInGame.map {
+		CardInfo(it.name, costText(it.printedCost, game.potionsIn(it)), game.lastingTypesOf(it).map { type -> "$type" }, summaryOf(it))
+	},
 	piles = game.kingdom.filter { it !is KingdomCard }.map { pile ->
 		CardInfo(pile.name, costText(pile.printedCost, if (pile.potion) 1 else 0), pile.types.map { "$it" }, pileSummaryOf(pile))
 	},
@@ -185,8 +191,15 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 			emptyPiles = game.supply.emptyPileCount,
 			emptyPilesToEnd = game.emptyPilesToEnd,
 		),
+		typesNow = typesNow(game),
 	)
 }
+
+/** The cards whose types right now aren't what the welcome said ([PlayerView.typesNow]), with their types now. */
+private fun typesNow(game: Game): Map<String, List<String>> =
+	game.cardsInGame
+		.filter { game.typesOf(it) != game.lastingTypesOf(it) }
+		.associate { def -> def.name to game.typesOf(def).map { "$it" } }
 
 private fun pileInfo(game: Game, pile: Zone, notes: List<String>): PileInfo {
 	val top = pile.top

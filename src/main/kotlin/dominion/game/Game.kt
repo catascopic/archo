@@ -498,21 +498,30 @@ class Game(
 	// change with whose turn it is (Inheritance); when an effect changes some copies only, the
 	// [Card] versions are where that goes.
 
-	/** [card]'s types in this game, in printed order ("Treasure–Curse"). */
+	/** [card]'s types in this game right now, in printed order ("Treasure–Curse"). */
 	fun typesOf(card: CardDef): Set<CardType> {
+		val lasting = lastingTypesOf(card)
+		// Inheritance: on the turns of a player whose Estate token is out, every Estate is also a
+		// Command Action. Its pile's types stay the printed ones (Rules § IV, "Split piles").
+		if (card == Estate && estatesAreActions()) return CardType.inPrintedOrder(lasting + CardType.ACTION + CardType.COMMAND)
+		return lasting
+	}
+
+	/**
+	 * [card]'s types for the whole game, in printed order: as printed, with those a rule of this
+	 * game adds (a Curse with Charlatan), but not those that come and go during it (Inheritance's
+	 * Estates). What a remote player is told once, with [typesOf] telling them what's different now.
+	 */
+	fun lastingTypesOf(card: CardDef): Set<CardType> {
 		val added = rules.mapNotNull { rule ->
 			when (rule) {
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
 				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile,
 				is GameRule.ShuffledSupplyPile -> null
 			}
-		}.toMutableList()
-		// Inheritance: on the turns of a player whose Estate token is out, every Estate is also a
-		// Command Action. Its pile's types stay the printed ones (Rules § IV, "Split piles").
-		if (card == Estate && estatesAreActions()) added += listOf(CardType.ACTION, CardType.COMMAND)
+		}
 		if (added.isEmpty()) return card.types
-		val all = card.types + added
-		return CardType.inPrintedOrder(all)
+		return CardType.inPrintedOrder(card.types + added)
 	}
 
 	fun typesOf(card: Card): Set<CardType> = typesOf(card.def)
