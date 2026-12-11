@@ -137,6 +137,15 @@ sealed interface ServerMessage {
 	@SerialName("rejected")
 	data class Rejected(val question: Int, val reason: String) : ServerMessage
 
+	/**
+	 * The game went back, as this player asked ([ClientMessage.Undo]), to question [question], which
+	 * comes next, asked again. Only the first [events] of the game's events still stand: the ones
+	 * after them were undone, and what's sent from now on comes after the first [events].
+	 */
+	@Serializable
+	@SerialName("undone")
+	data class Undone(val question: Int, val events: Int) : ServerMessage
+
 	/** The game is over: the result as the console shows it, and each seat's score. */
 	@Serializable
 	@SerialName("gameOver")
@@ -151,6 +160,16 @@ sealed interface ClientMessage {
 	sealed interface Reply : ClientMessage {
 		val question: Int
 	}
+
+	/**
+	 * Take back this player's replies from question [question] on, which they answered: the game
+	 * goes back to that question and asks it again ([ServerMessage.Undone]). Only in a game with
+	 * no other people in it, against bots; otherwise, and for a question not answered yet, it's
+	 * [ServerMessage.Rejected].
+	 */
+	@Serializable
+	@SerialName("undo")
+	data class Undo(val question: Int) : ClientMessage
 
 	/**
 	 * The first thing a client sends: the [protocol] version it speaks, and either a [name] to join

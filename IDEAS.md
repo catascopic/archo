@@ -370,6 +370,9 @@ From the server (`ServerMessage`):
 - `rejected`: a reply couldn't be used (an id that isn't an option, too many cards, the wrong
   kind, an old question's number), with why. The question still stands: it isn't sent again, so
   the client just answers it again.
+- `undone`: the game went back to a question, as this player asked (`undo`, below): its number,
+  which is asked next, and how many of the game's events still stand. The events after those
+  come again as they happen, so a client counting events to show none twice counts from there.
 - `gameOver`: the result lines, as the console prints them, and the scores.
 
 From the client (`ClientMessage`): first a `hello`, with the protocol version it speaks and a
@@ -377,7 +380,9 @@ name to join with, or the token from `seated` to come back. Then replies, each n
 shape and with the question's number, so a reply that crossed with a newer question is
 rejected, not applied to the wrong one: `cards` (ids), `option` (an index), `options` (indexes),
 `yesNo`, `name` (a card's name), and `spendCoffers` (how many, which is `Answer.SpendCoffers`:
-the engine then asks again, so a new question with a new number follows).
+the engine then asks again, so a new question with a new number follows). And `undo`, with the
+number of a question the player answered: go back to it (below). Added without a new protocol
+version: a client that doesn't know it never sends it, so is never sent `undone`.
 
 How each `Decider` call is asked and answered:
 
@@ -610,11 +615,49 @@ players and bots aren't in it, since the title already says them. A seed the com
 any 32-bit number (`newSeed`), negative ones included (typed back as `--seed -5`): it was below a
 million, to be short to type, but that left most of `Random`'s starting points out.
 
+**Undo, by replaying.** In a game against bots, the player can type `undo` at any question to go
+back to the last one they answered (not autoplay), and again for the one before; `undo 3` goes
+back three of their answers at once, a single replay. Since undo is by question, it's for the
+client to count: it keeps the questions the person answered, and asks for the third last. The server
+plays the game again from the start, answering from the player's replies before that question,
+and stops there. Saving the game's state and going back to it can't be done at any point: while
+a question waits, part of the state is where the card code that asked it has got to (Throne
+Room's second play still to come), which is a suspended coroutine's call stack, not data on
+`Game`. Replaying rebuilds that by running the same code with the same answers. It's cheap: a
+game is a few thousand decisions, and the engine plays bot games in milliseconds. Copies of the
+game at the start of each turn, which are only data then, would shorten the replay, but would
+need a `copy()` on everything that changes, kept up with every new card; not worth it unless
+replaying turns out slow.
+
+- What replays: the seed and setup, and the remote player's replies, as they were sent: replies
+  name cards by id, and ids come out the same. `RemoteDecider` keeps every reply it takes
+  (`replies`); given some to replay, it answers from them through the same reading as a live
+  reply (`Asked.read`), sending nothing, and checks each is for the question it's at. Bots aren't
+  recorded: they decide the same again. So the game plays out the same only if nothing in the
+  engine depends on an order that isn't fixed; `ReplayRepliesTest` plays every Kingdom card and
+  Event, with players answering at random, and checks the replay matches event for event.
+- `GameServer.run` takes `newRandom`, which makes the game's random numbers from the seed and
+  setup afresh, since one `Random` seats the players and then shuffles. The play loop runs the
+  game in a coroutine of its own and `select`s between its end and an undo, which cancels it
+  where it waits for the reply and starts the replay.
+- When the replies run out, the decider is at the question undone, with the same number: it
+  sends `undone` (the question, and the events still standing) and asks it again. The client
+  forgets its answers from there on, counts events from there, and asks the person, not
+  autoplay, since they answered it themselves the first time.
+- The game log keeps to the game it started with, so the replay isn't written twice, until the
+  server says the undo is done (`GameLog.undone`): then it writes "(Max undid, back to: …)" and
+  goes on with the new game. The lines undone stay above it.
+- Only with one player who isn't a bot: with other people, an undo would take back their moves
+  too, which they'd have to agree to (dominion.games asks them). Refused, an undo is `rejected`
+  for the question being asked, which still stands.
+- Undoing after drawing shows what's coming, and since the shuffle is the seed's, it comes
+  again: fine for practising against a bot.
+
+The same replies with the seed are a whole game's record, so they could also give saving and
+resuming without writing out any game state, and watching a game again.
+
 Later, perhaps: a WebSocket endpoint for a web page, several games on one server, spectators,
-time limits, and replays. The game is
-seeded, so the seed and every answer in order should replay a game exactly, which would also
-give saving and resuming without writing out any game state, once a test shows replays are
-exact.
+and time limits.
 
 ## Card versions
 

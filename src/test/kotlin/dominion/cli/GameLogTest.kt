@@ -35,4 +35,27 @@ class GameLogTest {
 		assertTrue(text.endsWith("Game over.\n"), text.takeLast(80))
 		assertContains(log.path.fileName.toString(), "seed42")
 	}
+
+	@Test
+	fun `after an undo, the log notes it and goes on from there, without the replay written again`() = runBlocking {
+		val log = GameLog.start(createTempDirectory("dominion-log-test"), seed = 7, header = listOf("Test game"))
+		fun newGame() = Game(listOf(Seat("Alice", LoggingDecider(BigMoneyBot(), log)), Seat("Bob", LoggingDecider(BigMoneyBot(), log))), BASE_SET.take(10), Random(7))
+		newGame().playToEnd(turnLimit = 8)
+		val before = log.path.readText()
+
+		// The undo plays the game again, up to the point gone back to: none of that is written.
+		val again = newGame()
+		again.playToEnd(turnLimit = 4)
+		assertEquals(before, log.path.readText())
+
+		log.undone(again, "(Alice undid, back to: Buy a card)")
+		assertEquals(before + "(Alice undid, back to: Buy a card)\n", log.path.readText())
+
+		// From there on, the game is written as it goes. Played the same, it's what was written after that point the first time.
+		again.playToEnd(turnLimit = 8)
+		val after = log.path.readText().substringAfter("(Alice undid, back to: Buy a card)\n")
+		assertTrue(after.isNotEmpty())
+		assertTrue("=== Turn 1:" !in after, after.take(200))
+		assertTrue(before.endsWith(after), after.take(200))
+	}
 }

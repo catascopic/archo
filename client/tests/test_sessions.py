@@ -398,6 +398,83 @@ class Sessions(unittest.TestCase):
 		self.assertNotIn("Trying to get back in", shown)
 
 
+class Undoing(unittest.TestCase):
+	TRASH = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
+			"ask": card_ask([offered(1, "Copper"), offered(3, "Estate")]), "view": view()}
+	DISCARD_DECK = {"type": "question", "id": 2, "player": 0, "prompt": "Put your deck into your discard pile?", "coffers": 0,
+			"ask": {"type": "option", "options": ["Yes", "No"]}, "view": view()}
+
+	def test_undo_goes_back_to_the_last_answer_and_what_happens_after_is_shown_as_it_happens_again(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, {"type": "events", "events": [event("Turn 1 - Max")]}, self.TRASH)
+			c.receive()
+			c.send({"type": "events", "events": [event("  You trash an Estate")]}, self.DISCARD_DECK)
+			c.receive()  # the undo
+			# Only the first event still stands; the second comes again, as it happens now.
+			c.send({"type": "undone", "question": 1, "events": 1}, self.TRASH)
+			c.receive()
+			c.send({"type": "events", "events": [event("  You trash a Copper")]}, self.DISCARD_DECK)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["undo", "estate", "undo", "copper", "n"])
+		self.assertEqual(0, status)
+		self.assertEqual([
+			{"type": "cards", "question": 1, "cards": [3]},
+			{"type": "undo", "question": 1},
+			{"type": "cards", "question": 1, "cards": [1]},
+			{"type": "option", "question": 2, "index": 1},
+		], received[1:])
+		self.assertIn("Nothing to undo: you haven't answered anything yet.", shown)
+		self.assertIn("Undone: back to turn 1.", shown)
+		self.assertIn("  You trash a Copper", shown)
+		self.assertEqual(1, shown.count("Turn 1 - Max"))
+		self.assertLess(shown.index("Undone: back to"), shown.rindex("Trash up to 2 cards"), "the question undone is asked again")
+
+	def test_undo_n_goes_back_n_of_your_answers_and_says_how_many_there_are(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.TRASH)
+			c.receive()
+			c.send(self.DISCARD_DECK | {"id": 2})
+			c.receive()
+			c.send(self.DISCARD_DECK | {"id": 3})
+			self.assertEqual({"type": "undo", "question": 1}, c.receive(), "two back from question 3: question 1")
+			c.send({"type": "undone", "question": 1, "events": 0}, self.TRASH)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["estate", "y", "undo 3", "undo 0", "undo x", "undo 2", "copper"])
+		self.assertEqual(0, status)
+		self.assertEqual({"type": "cards", "question": 1, "cards": [1]}, received[-1])
+		self.assertIn("You've answered only 2 questions: 'undo 2' goes back to the first.", shown)
+		self.assertIn("Take back at least 1.", shown)
+		self.assertIn("Type 'undo' and how many of your answers to take back, like 'undo 3'.", shown)
+
+	def test_an_undo_the_server_refuses_leaves_the_question_to_answer(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.TRASH)
+			c.receive()
+			c.send(self.DISCARD_DECK)
+			self.assertEqual({"type": "undo", "question": 1}, c.receive())
+			c.send({"type": "rejected", "question": 2, "reason": "Undo is only for a game against bots"})
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["estate", "undo", "y"])
+		self.assertEqual(0, status)
+		self.assertEqual({"type": "option", "question": 2, "index": 0}, received[-1])
+		self.assertIn("The server says: Undo is only for a game against bots", shown)
+
+
 class Addresses(unittest.TestCase):
 	def test_addresses(self):
 		self.assertEqual(("localhost", 7777), parse_address("localhost"))

@@ -36,8 +36,7 @@ class GameServerTest {
 	private fun server(remoteSeats: Int, bots: List<Seat> = listOf(Seat("Bot", HeuristicBot()))) =
 		GameServer(listener, remoteSeats, bots, say = { said += it })
 
-	private fun newGame(seats: List<Seat>): Game {
-		val random = Random(7)
+	private fun newGame(seats: List<Seat>, random: Random): Game {
 		val kingdom = ALL_KINGDOM_CARDS.chunked(10)[3]
 		return Game(seats, kingdom, random, extraPiles = chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random))
 	}
@@ -47,7 +46,7 @@ class GameServerTest {
 	@Test
 	fun `two players join, play a game over the network, and get the result`() {
 		runBlocking {
-			val game = async { server(remoteSeats = 2).run(Random(1), ::newGame, turnLimit = 300) }
+			val game = async { server(remoteSeats = 2).run({ Random(1) }, ::newGame, turnLimit = 300) }
 			val players = listOf("Ann", "Ben").mapIndexed { i, name ->
 				async(Dispatchers.IO) {
 					client().use { client ->
@@ -78,7 +77,7 @@ class GameServerTest {
 	@Test
 	fun `a player who reconnects is sent the game again, and carries on`() {
 		runBlocking {
-			val game = async { server(remoteSeats = 2).run(Random(2), ::newGame, turnLimit = 300) }
+			val game = async { server(remoteSeats = 2).run({ Random(2) }, ::newGame, turnLimit = 300) }
 			val ben = async(Dispatchers.IO) {
 				client().use { client ->
 					client.hello("Ben")
@@ -122,7 +121,7 @@ class GameServerTest {
 	@Test
 	fun `what the server refuses, and the lobby`() {
 		runBlocking {
-			val game = async { server(remoteSeats = 2).run(Random(3), ::newGame, turnLimit = 300) }
+			val game = async { server(remoteSeats = 2).run({ Random(3) }, ::newGame, turnLimit = 300) }
 			val ann = async(Dispatchers.IO) {
 				val ann = client()
 				// A line that isn't a message is answered with an error, and the server still waits for a hello.
@@ -159,9 +158,81 @@ class GameServerTest {
 	}
 
 	@Test
+	fun `a player against a bot can undo, back to a question they answered, and play on from there`() {
+		runBlocking {
+			val game = async { server(remoteSeats = 1).run({ Random(5) }, ::newGame, turnLimit = 300) }
+			val ann = async(Dispatchers.IO) {
+				client().use { client ->
+					client.hello("Ann")
+					val random = Random(13)
+					val asked = mutableMapOf<Int, ServerMessage.Question>()
+					// How many events had come when each question was asked.
+					val eventsBefore = mutableMapOf<Int, Int>()
+					var events = 0
+					var welcome: ServerMessage.Welcome? = null
+					// Answers 30 questions, and stops at the 31st.
+					while (asked.size < 31) {
+						when (val message = client.receive()) {
+							is ServerMessage.Welcome -> welcome = message
+							is ServerMessage.Events -> events += message.events.size
+							is ServerMessage.Question -> {
+								asked[message.id] = message
+								eventsBefore[message.id] = events
+								if (asked.size < 31) client.send(randomReply(message, random))
+							}
+							null -> fail("The connection closed")
+							else -> {}
+						}
+					}
+					val waiting = asked.getValue(31)
+
+					// Refused: a question not answered yet. The question being asked stands.
+					client.send(ClientMessage.Undo(99))
+					assertEquals(ServerMessage.Rejected(31, "You haven't answered question 99, so there's nothing to go back to"), client.next<ServerMessage.Rejected>())
+
+					client.send(ClientMessage.Undo(10))
+					assertEquals(ServerMessage.Undone(10, eventsBefore.getValue(10)), client.next<ServerMessage.Undone>(), "nothing comes before it: the replay isn't sent")
+					assertEquals(asked[10], client.next<ServerMessage.Question>(), "question 10 again, as it was")
+					assertTrue(waiting.id != 10)
+
+					// Answered again, and on to the end of the game.
+					client.playRandomly(Random(14), welcome, waiting = asked.getValue(10))
+				}
+			}
+			assertTrue(ann.await().result.scores.isNotEmpty())
+			assertTrue(game.await().isOver)
+			assertTrue(said.any { it.startsWith("Ann undid, back to: ") }, "$said")
+		}
+	}
+
+	@Test
+	fun `undo is refused in a game with other people in it`() {
+		runBlocking {
+			val game = async { server(remoteSeats = 2).run({ Random(6) }, ::newGame, turnLimit = 300) }
+			val players = listOf("Ann", "Ben").mapIndexed { i, name ->
+				async(Dispatchers.IO) {
+					client().use { client ->
+						client.hello(name)
+						val welcome = client.skipTo<ServerMessage.Welcome>()
+						val first = client.skipTo<ServerMessage.Question>()
+						client.send(randomReply(first, Random(i)))
+						val second = client.skipTo<ServerMessage.Question>()
+						client.send(ClientMessage.Undo(first.id))
+						val refused = client.skipTo<ServerMessage.Rejected>()
+						assertEquals(ServerMessage.Rejected(second.id, "Undo is only for a game against bots, with no one else to take moves back from"), refused)
+						client.playRandomly(Random(20 + i), welcome, waiting = second)
+					}
+				}
+			}
+			players.awaitAll()
+			assertTrue(game.await().isOver)
+		}
+	}
+
+	@Test
 	fun `a player who leaves before the game starts gives up their place`() {
 		runBlocking {
-			val game = async { server(remoteSeats = 3, bots = emptyList()).run(Random(4), ::newGame, turnLimit = 300) }
+			val game = async { server(remoteSeats = 3, bots = emptyList()).run({ Random(4) }, ::newGame, turnLimit = 300) }
 			val players = async(Dispatchers.IO) {
 				val cal = client()
 				cal.hello("Cal")
@@ -241,7 +312,7 @@ private class TestClient(port: Int) : AutoCloseable {
 		var questions = 0
 		val waitedFor = mutableSetOf<Int>()
 		if (waiting != null) {
-			send(answer(waiting, random))
+			send(randomReply(waiting, random))
 			questions++
 		}
 		while (true) {
@@ -249,7 +320,7 @@ private class TestClient(port: Int) : AutoCloseable {
 				is ServerMessage.Welcome -> welcome = message
 				is ServerMessage.Waiting -> waitedFor += message.player
 				is ServerMessage.Question -> {
-					send(answer(message, random))
+					send(randomReply(message, random))
 					questions++
 				}
 				is ServerMessage.Rejected -> fail("An answer that fits was rejected: ${message.reason}")
@@ -260,26 +331,6 @@ private class TestClient(port: Int) : AutoCloseable {
 				null -> fail("The connection closed before the game was over")
 				else -> {}
 			}
-		}
-	}
-
-	/** A random answer to [question] that fits it. */
-	private fun answer(question: ServerMessage.Question, random: Random): ClientMessage = when (val ask = question.ask) {
-		is Ask.Cards -> {
-			val most = minOf(ask.max, ask.options.size)
-			val count = if (ask.min > most || ask.optional && random.nextInt(4) == 0) 0 else random.nextInt(ask.min, most + 1)
-			ClientMessage.Cards(question.id, ask.options.shuffled(random).take(count).map { it.id })
-		}
-		is Ask.Option -> ClientMessage.Option(question.id, random.nextInt(ask.options.size))
-		is Ask.Options -> ClientMessage.Options(question.id, ask.options.indices.shuffled(random).take(ask.count))
-		is Ask.YesNo -> ClientMessage.YesNo(question.id, random.nextBoolean())
-		is Ask.Amount -> ClientMessage.Option(question.id, random.nextInt(ask.amounts.size))
-		is Ask.Name -> ClientMessage.Name(question.id, ask.suggestions.randomOrNull(random) ?: "Copper")
-		is Ask.Order -> ClientMessage.Cards(question.id, ask.cards.shuffled(random).map { it.id })
-		is Ask.Buy -> when (random.nextInt(3)) {
-			0 -> ClientMessage.Buy(question.id, card = ask.cards.randomOrNull(random)?.id)
-			1 -> ClientMessage.Buy(question.id, event = ask.events.randomOrNull(random)?.name)
-			else -> ClientMessage.Buy(question.id)
 		}
 	}
 

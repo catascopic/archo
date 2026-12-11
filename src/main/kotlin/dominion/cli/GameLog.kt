@@ -31,23 +31,46 @@ import java.time.format.DateTimeFormatter
  *
  * Nothing in the engine knows about this. [LoggingDecider] calls [catchUp] before each question,
  * and the console calls [finish] at the end, so the log is as current as the console is.
+ *
+ * An undo plays the game again from the start, as a new [Game]: the log keeps to the game it
+ * started with until [undone] says the new one has caught up, so the replay isn't written twice.
  */
 class GameLog private constructor(private val file: Path, private val viewerSeat: Int?) {
 	private var formatter: EventFormatter? = null
 	private var written = 0
 	private var failed = false
 
+	/** The game being logged: the first one [catchUp] is given, and after an undo, the one [undone] is. */
+	private var game: Game? = null
+
 	/** Where the log is being written. */
 	val path: Path get() = file
 
-	/** Writes the events that have happened since the last call. */
+	/** Writes the events that have happened since the last call. Not for a game being replayed for an undo: see [undone]. */
 	fun catchUp(game: Game) {
+		if (this.game == null) this.game = game
+		if (game !== this.game) return
 		// `?.let { … }` runs the block only if the value isn't null: no viewer means everyone is named.
 		val log = formatter ?: EventFormatter(game, viewerSeat?.let { game.players[it].id }).also { formatter = it }
 		val lines = buildList {
 			while (written < game.log.size) log.describe(game.log[written++])?.let(::add)
 		}
 		if (lines.isNotEmpty()) append(joinBonuses(lines).joinToString("\n", postfix = "\n"))
+	}
+
+	/**
+	 * An undo has gone back to an earlier point, and [game], played again up to there, goes on from
+	 * it: writes [note] (who undid, and back to what), and logs [game] from now on. What it has
+	 * replayed is already written.
+	 */
+	fun undone(game: Game, note: String) {
+		append("$note\n")
+		this.game = game
+		val log = EventFormatter(game, viewerSeat?.let { game.players[it].id })
+		// Seen again from the start, since the formatter keeps track as it goes, without writing it.
+		for (event in game.log) log.describe(event)
+		formatter = log
+		written = game.log.size
 	}
 
 	/** The last events, then [lines] (the result), and the log is complete. */

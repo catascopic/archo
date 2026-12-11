@@ -39,12 +39,23 @@ import kotlinx.coroutines.channels.SendChannel
  *
  * [beforeAsking] runs before each question, so the other players can be told the game is waiting
  * for this one ([waitingFor]).
+ *
+ * Every reply it takes is kept ([replies]), so the game can be played again up to any question:
+ * a new game, with the same seed and setup, whose decider for this seat answers from [replaying]
+ * instead of asking. Since the same game with the same answers plays out the same, it reaches the
+ * same questions, with the same ids. Nothing is sent while it does: the player has seen it all.
+ * [undoing] says the replay is for the player's undo ([ClientMessage.Undo]): once the replies run
+ * out, the question it's at is the one they went back to, and they're told so
+ * ([ServerMessage.Undone]) before it's asked again; then [undone] runs, with its prompt.
  */
 class RemoteDecider(
 	private val seat: Int,
 	private val outgoing: SendChannel<ServerMessage>,
 	private val incoming: ReceiveChannel<ClientMessage>,
 	private val beforeAsking: suspend (Game) -> Unit = {},
+	replaying: List<ClientMessage.Reply> = emptyList(),
+	private val undoing: Boolean = false,
+	private val undone: (Game, String) -> Unit = { _, _ -> },
 ) : Decider {
 	private val viewer = PlayerId(seat)
 	private val sight = Sight(viewer)
@@ -59,6 +70,18 @@ class RemoteDecider(
 
 	/** The question waiting for a reply, if any. */
 	private var waiting: ServerMessage.Question? = null
+
+	/** The id of the question waiting for a reply, if any. */
+	val asking: Int? get() = waiting?.id
+
+	/** The replies still to be given again, in order, without asking. An `ArrayDeque` is a list that's quick to take from the front. */
+	private val toReplay = ArrayDeque(replaying)
+
+	/** Every reply taken, in order, those given again in a replay included: what a replay of the game answers from. */
+	val replies = mutableListOf<ClientMessage.Reply>()
+
+	/** Whether nothing is sent to the player: while the game is replayed up to where they're asked something again. */
+	private var muted = replaying.isNotEmpty() || undoing
 
 	/** Sends the [ServerMessage.Welcome], then what has happened so far. Call it as the game starts. */
 	suspend fun start(game: Game) {
@@ -84,7 +107,7 @@ class RemoteDecider(
 	/** Tells this player what has happened so far, and that the game is waiting for the player in [seat] to decide. */
 	suspend fun waitingFor(game: Game, seat: Int) {
 		catchUp(game)
-		outgoing.send(ServerMessage.Waiting(seat))
+		if (!muted) outgoing.send(ServerMessage.Waiting(seat))
 	}
 
 	/** Sends the last events and the result. Call it when the game is over. */
@@ -117,11 +140,25 @@ class RemoteDecider(
 	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> =
 		ask(game, player, choice.prompt, asked(game, choice))
 
-	/** Sends the events since the last question, then [asked], and waits for a reply that fits. */
+	/**
+	 * Sends the events since the last question, then [asked], and waits for a reply that fits. In a
+	 * replay, gives the next reply to replay instead, sending nothing.
+	 */
 	private suspend fun <T> ask(game: Game, player: Player, prompt: String, asked: Asked<T>): Answer<T> {
+		val id = ++lastQuestion
+		catchUp(game)
+		// `removeFirstOrNull` takes the first reply, if there is one: then that's the answer.
+		toReplay.removeFirstOrNull()?.let { return replayed(it, id, asked) }
+		if (muted) {
+			// The replay has caught up: from here on, the player is asked.
+			muted = false
+			if (undoing) {
+				outgoing.send(ServerMessage.Undone(id, sent))
+				undone(game, prompt)
+			}
+		}
 		beforeAsking(game)
 		catchUp(game)
-		val id = ++lastQuestion
 		val coffers = game.coffersSpendableBy(player)
 		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight))
 		waiting = question
@@ -140,11 +177,11 @@ class RemoteDecider(
 			val reason = when {
 				reply.question != id -> "Question ${reply.question} isn't being asked: question $id is"
 				reply is ClientMessage.SpendCoffers ->
-					if (reply.count in 1..coffers) return Answer.SpendCoffers(reply.count)
+					if (reply.count in 1..coffers) return Answer.SpendCoffers(reply.count).also { replies += reply }
 					else "You can spend 1 to $coffers Coffers now"
 				// `try` is an expression: its value is the block's, or the `catch` block's.
 				else -> try {
-					return Answer.Chosen(asked.read(reply))
+					return Answer.Chosen(asked.read(reply)).also { replies += reply }
 				} catch (e: BadReply) {
 					e.message ?: "That doesn't answer the question"
 				}
@@ -153,12 +190,31 @@ class RemoteDecider(
 		}
 	}
 
-	/** Sends every event since the last time, each as this player saw it, with its line of the log. */
+	/**
+	 * The answer [reply] gave the first time to question [id], given again. A replay that doesn't
+	 * reach the same question, or whose reply doesn't fit it, has gone differently: a bug, since
+	 * the game should play out the same.
+	 */
+	private fun <T> replayed(reply: ClientMessage.Reply, id: Int, asked: Asked<T>): Answer<T> {
+		check(reply.question == id) { "The replay went differently: question $id came where question ${reply.question} was" }
+		replies += reply
+		if (reply is ClientMessage.SpendCoffers) return Answer.SpendCoffers(reply.count)
+		return try {
+			Answer.Chosen(asked.read(reply))
+		} catch (e: BadReply) {
+			throw IllegalStateException("The replay went differently: question $id's reply no longer fits (${e.message})")
+		}
+	}
+
+	/**
+	 * Sends every event since the last time, each as this player saw it, with its line of the log.
+	 * Muted, they're only counted as sent (and seen, since [sight] keeps track): the player has.
+	 */
 	private suspend fun catchUp(game: Game) {
 		val formatter = formatter ?: EventFormatter(game, viewer).also { formatter = it }
 		val events = seenEvents(game, sent until game.log.size, sight, formatter)
 		sent = game.log.size
-		if (events.isNotEmpty()) outgoing.send(ServerMessage.Events(events))
+		if (events.isNotEmpty() && !muted) outgoing.send(ServerMessage.Events(events))
 	}
 
 	/** The game's events at [indexes], as [sight] sees them, each with its line of the log. */

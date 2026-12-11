@@ -5,10 +5,13 @@ import dominion.game.Seat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.ServerSocket
@@ -23,6 +26,12 @@ import kotlin.random.Random
  * a random order and the game is played. A player whose connection drops can come back with the
  * token they were given, and the game, which was simply waiting, carries on.
  *
+ * In a game with one player and bots, the player can undo ([ClientMessage.Undo]): go back to a
+ * question they answered, and answer it again. The game is played again from the start, with the
+ * same seed and setup, answering from their replies up to that question, without sending them
+ * anything; the bots decide as they did. Then [undone] is told, with the game as it is now, the
+ * player's name and the question's prompt (for the log).
+ *
  * Everything here runs in the coroutine that calls [run], one thing at a time, so the players and
  * connections need no locks: only reading and writing sockets, which hold up their thread while
  * they wait, are moved onto threads for that (`Dispatchers.IO`). So call [run] from a coroutine on
@@ -34,6 +43,8 @@ class GameServer(
 	private val bots: List<Seat>,
 	/** Where to say who comes and goes: the host's console. */
 	private val say: (String) -> Unit = ::println,
+	/** Runs when an undo has gone back to a question ([ClientMessage.Undo]): with the game now, who undid, and the question's prompt. */
+	private val undone: (game: Game, player: String, prompt: String) -> Unit = { _, _, _ -> },
 ) {
 	init {
 		require(remoteSeats >= 1) { "A server needs a player to connect" }
@@ -60,16 +71,25 @@ class GameServer(
 
 	private var over = false
 
+	/** Who sits where, once the game has started: the remote players' seats have their deciders. */
+	private var seats: List<Seat> = emptyList()
+
+	/** The questions players have asked to go back to, in the order asked, for the game to do: see [play]. */
+	private val undos = Channel<Pair<Remote, Int>>(Channel.UNLIMITED)
+
 	/**
 	 * Waits for the players, plays the game, and returns it once it's over and everyone has been
-	 * sent the result. [newGame] makes the game from the seats in order; [random] seats them.
+	 * sent the result. [newRandom] makes the random numbers the game is played with, which first
+	 * seat the players; [newGame] makes the game from the seats in order, with what's left of them.
+	 * An undo plays the game again from the start, so [newRandom] must give the same numbers each
+	 * time: a `Random` made from the game's seed, say.
 	 */
-	suspend fun run(random: Random, newGame: (List<Seat>) -> Game, turnLimit: Int = 1000): Game = coroutineScope {
+	suspend fun run(newRandom: () -> Random, newGame: (List<Seat>, Random) -> Game, turnLimit: Int = 1000): Game = coroutineScope {
 		// `coroutineScope` returns only once every coroutine launched inside it has finished, so
 		// every connection is done with when this returns.
 		launch { acceptConnections() }
 		try {
-			play(random, newGame, turnLimit)
+			play(newRandom, newGame, turnLimit)
 		} finally {
 			// Whether the game ended or failed, stop taking connections and end the ones open. Their
 			// coroutines can't finish while they're waiting on a socket, so this lets them.
@@ -78,15 +98,33 @@ class GameServer(
 		}
 	}
 
-	private suspend fun CoroutineScope.play(random: Random, newGame: (List<Seat>) -> Game, turnLimit: Int): Game {
+	/**
+	 * Plays the game to its end, in a coroutine of its own, so that an undo can stop it, wherever it
+	 * is, and start it again from the beginning: see [replayTo].
+	 */
+	private suspend fun CoroutineScope.play(newRandom: () -> Random, newGame: (List<Seat>, Random) -> Game, turnLimit: Int): Game {
 		everyoneHere.await()
-		val seats = seat(random)
+		val random = newRandom()
+		seats = seat(random)
 		say("The game starts: " + seats.joinToString { it.name } + ".")
-		val game = newGame(seats)
+		var game = newGame(seats, random)
 		this@GameServer.game = game
 		val pumps = remotes.map { remote -> launch { pump(remote) } }
 		for (remote in remotes) remote.decider.start(game)
-		game.playToEnd(turnLimit)
+		while (true) {
+			val now = game
+			// `async` starts a coroutine that gives a value (a `Deferred`), here once the game is over.
+			val playing = async { now.playToEnd(turnLimit) }
+			// `select` waits for whichever comes first: the game's end, or an undo.
+			val undo = select<Pair<Remote, Int>?> {
+				playing.onAwait { null }
+				undos.onReceive { it }
+			} ?: break
+			// Stopping the game's coroutine ends it where it waits, for the player's reply.
+			playing.cancelAndJoin()
+			game = replayTo(undo.first, undo.second, newRandom, newGame)
+			this@GameServer.game = game
+		}
 		over = true
 		for (remote in remotes) remote.decider.finish(game)
 		// Closing a channel ends the `for` loop reading it once what's in it has been read.
@@ -130,6 +168,7 @@ class GameServer(
 				when {
 					// A connection that's been replaced by a newer one is no longer listened to.
 					remote.connection !== connection -> break
+					message is ClientMessage.Undo -> undo(remote, message.question)
 					message !is ClientMessage.Reply -> connection.send(ServerMessage.Error("You already have a place"))
 					game == null -> connection.send(ServerMessage.Error("The game hasn't started"))
 					else -> remote.incoming.send(message)
@@ -211,7 +250,7 @@ class GameServer(
 	/** Puts everyone in a random order, and makes each remote player's decider, for their seat. */
 	private fun seat(random: Random): List<Seat> {
 		// `order[seat]` is who sits there: an index into the remote players, then the bots.
-		val order = (0 until remotes.size + bots.size).shuffled(random)
+		val order = seatOrder(random)
 		return order.mapIndexed { seat, who ->
 			if (who < remotes.size) {
 				val remote = remotes[who]
@@ -222,6 +261,49 @@ class GameServer(
 				bots[who - remotes.size]
 			}
 		}
+	}
+
+	private fun seatOrder(random: Random) = (0 until remotes.size + bots.size).shuffled(random)
+
+	/**
+	 * [remote] asked to go back to [question]: refused, with the reason, unless they're the only
+	 * player who isn't a bot and they've answered it. Otherwise [play] does it, between whatever it's
+	 * doing, since it stops the game's coroutine.
+	 */
+	private fun undo(remote: Remote, question: Int) {
+		val reason = when {
+			game == null -> "The game hasn't started"
+			over -> "The game is over"
+			remoteSeats > 1 -> "Undo is only for a game against bots, with no one else to take moves back from"
+			remote.decider.replies.none { it.question == question } -> "You haven't answered question $question, so there's nothing to go back to"
+			else -> null
+		}
+		// Refused, the question being asked still stands: a client that asked from it asks it again.
+		val asking = if (game != null) remote.decider.asking else null
+		if (reason != null) remote.connection?.send(ServerMessage.Rejected(asking ?: question, reason))
+		else undos.trySend(remote to question)
+	}
+
+	/**
+	 * Plays the game again from the start, up to [question], which [remote] answers again: their
+	 * decider replays their replies before it, sending them nothing, and the bots decide as they
+	 * did. The seating is done again with the same numbers, so they come out where they were.
+	 * Gives the new game, waiting on [question] in its own time, once [play] starts it.
+	 */
+	private fun replayTo(remote: Remote, question: Int, newRandom: () -> Random, newGame: (List<Seat>, Random) -> Game): Game {
+		val random = newRandom()
+		seatOrder(random)
+		val replies = remote.decider.replies.takeWhile { it.question < question }
+		remote.decider = RemoteDecider(
+			remote.seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) },
+			replaying = replies, undoing = true,
+			undone = { game, prompt ->
+				say("${remote.name} undid, back to: $prompt")
+				undone(game, remote.name, prompt)
+			},
+		)
+		seats = seats.mapIndexed { seat, it -> if (seat == remote.seat) Seat(remote.name, remote.decider) else it }
+		return newGame(seats, random)
 	}
 
 	/** [remote] is about to be asked something: everyone else is brought up to date, and told the game is waiting for them. */

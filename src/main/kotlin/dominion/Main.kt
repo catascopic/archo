@@ -330,13 +330,16 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 			throw CliktError("Can't take connections on port $port: ${e.message}")
 		}
 		val seed = setup.seed ?: newSeed()
-		val random = Random(seed) // picks the random kingdom cards, then seats the players and shuffles
-		val gameSetup = setUp(cards, pool, colonies, shelters, random)
-		runBlocking { serve(listener, seed, gameSetup, random, bots) }
+		// The random numbers the game is played with, made from the seed: they pick the random kingdom
+		// cards, then seat the players and shuffle. Made again for each undo, which plays the game
+		// again from the start, so they're the same: the setup is done again, which uses the same numbers.
+		val newRandom = { Random(seed).also { setUp(cards, pool, colonies, shelters, it) } }
+		val gameSetup = setUp(cards, pool, colonies, shelters, Random(seed))
+		runBlocking { serve(listener, seed, gameSetup, newRandom, bots) }
 	}
 
 	/** Waits for the players and plays the game, logging it as someone watching would see it. */
-	private suspend fun serve(listener: ServerSocket, seed: Int, gameSetup: Setup, random: Random, bots: List<BotKind>) {
+	private suspend fun serve(listener: ServerSocket, seed: Int, gameSetup: Setup, newRandom: () -> Random, bots: List<BotKind>) {
 		val title = "Dominion: a game for ${counted(players, "player")} from elsewhere" + (if (bots.isEmpty()) "" else " and ${counted(bots.size, "bot")}") + " (${seedText(seed, setup.setupWords())})"
 		val log = GameLog.start(setup.logDir(), seed, listOf(title, gameSetup.describe(NameColors.OFF)))
 		println(title)
@@ -345,7 +348,8 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		println("Waiting for ${counted(players, "player")} on port ${listener.localPort}.")
 		// `use` closes the listener when the block ends, however it ends.
 		val game = listener.use {
-			GameServer(it, players, botSeats).run(random, { seats ->
+			val server = GameServer(it, players, botSeats, undone = { game, player, prompt -> log.undone(game, "($player undid, back to: $prompt)") })
+			server.run(newRandom, { seats, random ->
 				gameSetup.game(seats.map { seat -> Seat(seat.name, LoggingDecider(seat.decider, log)) }, random)
 			})
 		}

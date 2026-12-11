@@ -48,6 +48,9 @@ class Client:
 		self.waiting_for: int | None = None  # the seat last said to be keeping the game waiting, until something moves on
 		self.details = False  # whether a question that lists cards says what each one does (the 'details' command)
 		self.autoplay_paused = False  # whether the person has turned autoplay off for now, to be asked everything (the 'autoplay' command)
+		# The ids of the questions the person answered (not autoplay), in order: 'undo' goes back to the last.
+		self.answered: list[int] = []
+		self.undone_to: int | None = None  # the question an undo went back to, which the person answers, not autoplay
 
 	def line(self, text: str = "") -> None:
 		self.screen.line(text)
@@ -96,9 +99,16 @@ class Client:
 		elif kind == "question":
 			self.question = message
 			self.waiting_for = None
+			view = PlayerView.from_json(message["view"])
 			# The cards' types as they are now, for this question and what's shown until the next one.
-			self.book.types_now = PlayerView.from_json(message["view"]).types_now
-			return self.answer(message)
+			self.book.types_now = view.types_now
+			# Gone back to by an undo, it's the person's to answer again, whatever autoplay would say.
+			again, self.undone_to = message["id"] == self.undone_to, None
+			if again:
+				self.line(f"Undone: back to turn {view.turn.number}." if view.turn else "Undone.")
+			return self.answer(message, autoplay=not again)
+		elif kind == "undone":
+			self.undo_done(message)
 		elif kind == "rejected":
 			self.line(f"The server says: {message["reason"]}")
 			if self.question is not None and message["question"] == self.question["id"]:
@@ -111,6 +121,18 @@ class Client:
 			self.over = True
 		return None
 
+	def undo_done(self, message: dict) -> None:
+		"""
+		The game went back to question message["question"], which comes next. Only its first
+		message["events"] events still stand: those after them come again, as they happen now.
+		"""
+		back_to = message["question"]
+		self.answered = [question for question in self.answered if question < back_to]
+		self.events_received = self.events_shown = message["events"]
+		self.undone_to = back_to  # the question, coming next, says what turn it's back to
+		self.waiting_for = None
+		self.line()
+
 	def welcome(self, message: dict) -> None:
 		self.screen.book = CardBook(message["cards"], message.get("piles", []), message.get("events", []))
 		self.players = message["players"]
@@ -121,7 +143,7 @@ class Client:
 			players = [f"{name} (you)" if seat == you else name for seat, name in enumerate(self.players)]
 			self.line(f"Players, in turn order: {", ".join(players)}")
 			self.show_setup(message)
-			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, trash, quit.")
+			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, trash, undo, quit.")
 
 	def show_setup(self, welcome: dict) -> None:
 		"""The kingdom, with costs, then the extra piles ("Bane: Pawn") and whether it's with Colonies or Shelters, as the console game starts."""
@@ -165,7 +187,8 @@ class Client:
 		"""
 		Shows the question with render, then reads lines until parse accepts one and gives the reply.
 		Commands like help can be typed at any question; after one, the question is shown again.
-		'coffers' is answered instead of the question, which the server then asks again.
+		'coffers' is answered instead of the question, which the server then asks again. So is
+		'undo', which asks to go back to the last question the person answered ('undo 3': three back).
 		"""
 		view = PlayerView.from_json(question["view"])
 		render()
@@ -196,12 +219,19 @@ class Client:
 			else:
 				try:
 					words = tokens(command)
+					if words and words[0] == "undo":
+						return {"type": "undo", "question": self.undo_target(words[1:])}
 					if words and words[0] == "coffers":
-						return self.reply(question, "spendCoffers", count=self.coffers_to_spend(question, view, words[1:]))
-					return parse(text)
+						reply = self.reply(question, "spendCoffers", count=self.coffers_to_spend(question, view, words[1:]))
+					else:
+						reply = parse(text)
 				except BadInput as e:
 					self.line(str(e))
 					continue
+				# Once for each question: one asked again after a rejected answer is the same question.
+				if question["id"] not in self.answered[-1:]:
+					self.answered.append(question["id"])
+				return reply
 			render()
 
 	def answer(self, question: dict, autoplay: bool = True) -> dict:
@@ -408,6 +438,24 @@ class Client:
 			raise BadInput(f"You have only {spendable} Coffers.")
 		return count
 
+	def undo_target(self, args: list[str]) -> int:
+		"""
+		The question 'undo N' goes back to: the Nth last the person answered, so that it and the N - 1
+		after it are taken back. 'undo' alone is the last. Autoplay's answers aren't counted: going
+		back to a question takes back every answer after it, autoplay's too.
+		"""
+		count = 1 if not args else to_int(args[0]) if len(args) == 1 else None
+		if count is None:
+			raise BadInput("Type 'undo' and how many of your answers to take back, like 'undo 3'.")
+		if count < 1:
+			raise BadInput("Take back at least 1.")
+		if not self.answered:
+			raise BadInput("Nothing to undo: you haven't answered anything yet.")
+		if count > len(self.answered):
+			made = len(self.answered)
+			raise BadInput(f"You've answered only {made} {"question" if made == 1 else "questions"}: 'undo {made}' goes back to the first.")
+		return self.answered[-count]
+
 	# ---- What the commands show ----
 
 	def show_status(self, view: PlayerView, seat: int) -> None:
@@ -586,4 +634,5 @@ class Client:
 		self.line("  trash    what's in the trash")
 		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
+		self.line("  undo     in a game against bots: go back to your last answer, to answer again (\"undo 3\": your last 3)")
 		self.line("  quit     leave the game: it waits for you, and --token brings you back")
