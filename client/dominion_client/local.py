@@ -1,15 +1,16 @@
 """
-A game against a bot on this machine, in one command: builds the Kotlin project if anything has
-changed, starts its server for one player and a bot, shows the kingdom (Enter plays it, r deals
-another), connects you, and stops the server when you're done, however that is (the game ends,
-quit, Ctrl+C).
+A game against a bot on this machine, in one command: builds the Kotlin project if anything it's
+built from has changed, starts its server for one player and a bot, shows the kingdom (Enter
+plays it, r deals another), connects you, and stops the server when you're done, however that is
+(the game ends, quit, Ctrl+C).
 
 	python -m dominion_client.local                          a random kingdom, against the balanced bot
 	python -m dominion_client.local --cards smithy village    those cards in it, and the rest random
 	python -m dominion_client.local --bot big --no-build
 
-play.cmd, in the folder above the Kotlin project, runs this. Options it doesn't know (--cards,
---seed, --expansions, --colonies, ...) go to the server: `dominion serve --help` lists them.
+console.bat, in the folder above the Kotlin project, opens a console where `play` runs this.
+Options it doesn't know (--cards, --seed, --expansions, --colonies, ...) go to the server:
+`dominion serve --help` lists them.
 
 It works only from the source tree, beside the Kotlin project it builds and runs, so make_pyz.py
 leaves it out of dominion.pyz.
@@ -19,6 +20,13 @@ input open, and closing it stops the server. If this program dies instead, the o
 closes it, and the server stops all the same. The server is also kept out of this console's
 Ctrl+C, which would otherwise reach it too (and on Windows, make its start script ask
 "Terminate batch job (Y/N)?" over the game).
+
+Whether to build is decided by the files' times, not by Gradle: Gradle would decide the same, but
+starting it to find out takes seconds (more when its daemon isn't running). After each build,
+this writes a file whose time is when that build started; the server is built again when
+anything it's built from (BUILD_INPUTS) changed after that, or a file there was added or removed,
+which changes its folder's time. --build builds anyway, for a change this can't see (a file
+copied in with an older time).
 """
 
 import argparse
@@ -28,7 +36,8 @@ import re
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Iterator
+import time
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 from . import autoplay
@@ -43,6 +52,9 @@ PROJECT = Path(__file__).resolve().parents[2]
 
 WINDOWS = os.name == "nt"
 
+# What the server is built from, in the Kotlin project: its sources (not its tests) and the build's settings.
+BUILD_INPUTS = ["src/main", "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradle"]
+
 # The server's line saying it's ready, with the port it took: "Waiting for 1 player on port 51234."
 WAITING = re.compile(r"^Waiting for .* on port (\d+)\.$")
 
@@ -51,16 +63,56 @@ class ServerFailed(Exception):
 	"""The server stopped before it was ready: a bad card name, or a build that isn't there."""
 
 
+def start_script(project: Path = PROJECT) -> Path:
+	"""The built server's start script, which installDist writes."""
+	return project / "build" / "install" / "dominion" / "bin" / ("dominion.bat" if WINDOWS else "dominion")
+
+
+def built_mark(project: Path = PROJECT) -> Path:
+	"""The file whose time is when the last build this ran started. In build/, so a clean removes it too."""
+	return project / "build" / "local-game-built"
+
+
+def last_change(paths: Iterable[Path]) -> float:
+	"""The latest time anything at paths changed: the files and folders there, and everything in the folders (0 if none is there)."""
+	latest = 0.0
+	for path in paths:
+		if not path.exists():
+			continue
+		latest = max(latest, path.stat().st_mtime)
+		if path.is_dir():
+			for folder, folders, files in path.walk():
+				for name in folders + files:
+					latest = max(latest, (folder / name).stat().st_mtime)
+	return latest
+
+
+def needs_building(project: Path = PROJECT) -> bool:
+	"""Whether the server isn't built, or anything it's built from has changed since this last built it."""
+	mark = built_mark(project)
+	if not mark.exists() or not start_script(project).exists():
+		return True
+	return last_change(project / name for name in BUILD_INPUTS) >= mark.stat().st_mtime
+
+
 def build(project: Path = PROJECT) -> bool:
-	"""Builds the server with Gradle, which does nothing if nothing has changed. Gives whether it worked."""
+	"""
+	Builds the server with Gradle, and when that works, marks it built as of the build's start (a
+	change made while it ran may not be in it). Gives whether it worked.
+	"""
+	started = time.time()
 	gradlew = project / ("gradlew.bat" if WINDOWS else "gradlew")
-	return subprocess.run([str(gradlew), "-q", "-p", str(project), "installDist"]).returncode == 0
+	if subprocess.run([str(gradlew), "-q", "-p", str(project), "installDist"]).returncode != 0:
+		return False
+	mark = built_mark(project)
+	mark.touch()
+	os.utime(mark, (started, started))
+	return True
 
 
 def server_command(bot: str, server_args: list[str], project: Path = PROJECT) -> list[str]:
 	"""The command that starts the built server, for one player and [bot], on any free port."""
-	script = project / "build" / "install" / "dominion" / "bin" / ("dominion.bat" if WINDOWS else "dominion")
-	return [str(script), "serve", "--players", "1", "--bot", bot, "--port", "0", "--stop-when-input-closes", *server_args]
+	return [str(start_script(project)), "serve", "--players", "1", "--bot", bot, "--port", "0", "--stop-when-input-closes", *server_args]
 
 
 def read_until_ready(lines: Iterator[str]) -> tuple[list[str], int]:
@@ -169,17 +221,21 @@ def main(argv: list[str] | None = None) -> int:
 	parser = argparse.ArgumentParser(
 		description="Play Dominion against a bot on this machine: builds and starts the server, connects you, and stops it after.",
 		epilog="Other options (--cards, --seed, --expansions, --colonies, ...) go to the server: `dominion serve --help` lists them.",
+		# Otherwise the start of a server option would be taken for one of these: --col for --colors, not --colonies.
+		allow_abbrev=False,
 	)
 	parser.add_argument("-n", "--name", default="You", help="your name (default: You)")
 	parser.add_argument("-b", "--bot", choices=["big", "balanced"], default="balanced", help="the bot you play against (default: balanced)")
-	parser.add_argument("--no-build", action="store_true", help="don't build the server first: use the one last built")
+	building = parser.add_mutually_exclusive_group()
+	building.add_argument("--build", action="store_true", help="build the server even if nothing it's built from seems to have changed")
+	building.add_argument("--no-build", action="store_true", help="don't build the server, even if something has changed: use the one last built")
 	parser.add_argument("-y", "--symbols", choices=["plain", "emoji"], default="plain", help="how to show $ and Potions")
 	parser.add_argument("-k", "--colors", action="store_true", help="color card names by type")
 	args, server_args = parser.parse_known_args(argv)
 	sys.stdout.reconfigure(encoding="utf-8" if args.symbols == "emoji" else sys.stdout.encoding, errors="replace")
 
-	if not args.no_build:
-		print("Building the server, if anything has changed...")
+	if args.build or (not args.no_build and needs_building()):
+		print("Building the server...")
 		if not build():
 			print("The build failed, so the game wasn't started.")
 			return 1

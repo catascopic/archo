@@ -545,9 +545,10 @@ The Python client is meant to become the only console client, and the Kotlin con
 starting with autoplay. Since the local game below, the two aren't kept in step at all: the
 Python client is the standard way to play.
 
-**The local game** (`dominion_client/local.py`, run by `play.cmd` in the root folder): one
+**The local game** (`dominion_client/local.py`, `play` in the console `console.bat` opens): one
 command plays against a bot on this machine, as the Kotlin console's `main` did. It builds the
-project with Gradle (which does nothing if nothing changed; `--no-build` skips it), then starts
+project with Gradle if anything it's built from changed (below; `--build` builds anyway, and
+`--no-build` never), then starts
 `dominion serve --players 1 --bot balanced --port 0 --stop-when-input-closes`, passing on the
 options it doesn't know itself (`--cards`, `--seed`, ...). It reads the server's output up to
 "Waiting for 1 player on port N", shows what came before (the title, with the seed, and the
@@ -567,6 +568,19 @@ player leaves, so there's no "come back with --token", and no waiting to reconne
   pipe nobody reads fills, and then the server would wait on it forever.
 - Java's output is UTF-8 there (`DOMINION_OPTS=-Dstdout.encoding=UTF-8`), whatever the console's
   code page.
+- Whether to build is judged by the files' times rather than by running Gradle, which would
+  judge the same but takes a second or two to find out, and several when its daemon isn't
+  running. After each build, the launcher writes `build/local-game-built`, with the time the
+  build started (a change made while it ran may not be in it). It builds again when the start
+  script or that file is missing, or anything in `src/main`, the Gradle files or `gradle/`
+  changed after that time. A file added or removed changes its folder's time, so that counts too.
+  What this misses: a file put back with an older time (copied with its times kept), and
+  building from elsewhere (`update.cmd`, the IDE), after which the launcher still runs Gradle
+  once, which then does nothing. `--build` covers the first.
+- `console.bat`, in the root folder, opens a console where `play` runs it: a `doskey` alias for
+  `python -m dominion_client.local`, with `dominion/client` on `PYTHONPATH` so that works from
+  any folder. An alias rather than a script: a `.cmd` gets "Terminate batch job (Y/N)?" from cmd
+  after a Ctrl+C, and a `.py` file can't be run by its name alone.
 
 **Autoplay** (`dominion_client/autoplay.py`), as dominion.games has it: the client answers some
 questions itself, each kind only if the player turns it on, so the engine keeps offering every

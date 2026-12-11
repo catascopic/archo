@@ -1,11 +1,17 @@
 """The local game: starting the server, reading when it's ready, dealing another kingdom, and stopping it."""
 
+import os
 import socket
 import sys
+import tempfile
+import time
 import unittest
 from pathlib import Path
 
-from dominion_client.local import Server, ServerFailed, read_until_ready, server_command, start_a_server, wants_this_kingdom
+from dominion_client.local import (
+	WINDOWS, Server, ServerFailed, build, built_mark, needs_building, read_until_ready, server_command, start_a_server,
+	start_script, wants_this_kingdom,
+)
 
 # A stand-in for the server: says what the real one says first, then waits for its input to close.
 FAKE_SERVER = [sys.executable, "-c", (
@@ -37,6 +43,77 @@ class ReadingTheServer(unittest.TestCase):
 	def test_the_command_is_for_one_player_and_the_bot_on_any_port_with_the_other_options(self):
 		command = server_command("big", ["--cards", "smithy", "--colonies"])
 		self.assertEqual(["serve", "--players", "1", "--bot", "big", "--port", "0", "--stop-when-input-closes", "--cards", "smithy", "--colonies"], command[1:])
+
+
+class DecidingWhetherToBuild(unittest.TestCase):
+	"""A made-up project, its files all an hour old, built (by its mark) half an hour ago."""
+
+	def setUp(self):
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		self.project = Path(folder.name)
+		self.hour_ago = time.time() - 3600
+		for name in ["src/main/kotlin/dominion/Game.kt", "src/main/kotlin/dominion/cards/Base.kt", "src/test/kotlin/GameTest.kt", "build.gradle.kts", "gradle/wrapper/gradle-wrapper.properties"]:
+			self.write(name)
+		start_script(self.project).parent.mkdir(parents=True)
+		start_script(self.project).touch()
+		built_mark(self.project).touch()
+		for path in [*self.project.rglob("*"), self.project]:
+			os.utime(path, (self.hour_ago, self.hour_ago))
+		os.utime(built_mark(self.project), (self.hour_ago + 1800, self.hour_ago + 1800))
+
+	def write(self, name: str) -> None:
+		path = self.project / name
+		path.parent.mkdir(parents=True, exist_ok=True)
+		path.write_text("// code")
+
+	def test_nothing_changed_since_the_build_needs_none(self):
+		self.assertFalse(needs_building(self.project))
+
+	def test_a_source_or_build_setting_changed_since_needs_one(self):
+		for name in ["src/main/kotlin/dominion/cards/Base.kt", "build.gradle.kts", "gradle/wrapper/gradle-wrapper.properties"]:
+			with self.subTest(name):
+				self.setUp()
+				self.write(name)
+				self.assertTrue(needs_building(self.project))
+
+	def test_a_source_added_or_removed_needs_one(self):
+		self.write("src/main/kotlin/dominion/cards/Seaside.kt")
+		self.assertTrue(needs_building(self.project))
+		self.setUp()
+		(self.project / "src/main/kotlin/dominion/cards/Base.kt").unlink()
+		self.assertTrue(needs_building(self.project))
+
+	def test_a_test_changed_needs_none(self):
+		self.write("src/test/kotlin/GameTest.kt")
+		self.assertFalse(needs_building(self.project))
+
+	def test_never_built_by_this_or_not_built_at_all_needs_one(self):
+		built_mark(self.project).unlink()
+		self.assertTrue(needs_building(self.project))
+		self.setUp()
+		start_script(self.project).unlink()
+		self.assertTrue(needs_building(self.project))
+
+	def test_a_build_that_works_marks_it_built_as_of_when_it_started_and_one_that_fails_does_not(self):
+		for works in [True, False]:
+			with self.subTest(works=works):
+				self.setUp()
+				built_mark(self.project).unlink()
+				# A stand-in for Gradle's wrapper, which changes a source as it runs.
+				change = self.project / "src/main/kotlin/dominion/Game.kt"
+				if WINDOWS:
+					(self.project / "gradlew.bat").write_text(f'@echo // changed>> "{change}"\r\n@exit /b {0 if works else 1}\r\n')
+				else:
+					(self.project / "gradlew").write_text(f"echo // changed >> '{change}'\nexit {0 if works else 1}\n")
+					(self.project / "gradlew").chmod(0o755)
+				before = time.time()
+				self.assertEqual(works, build(self.project))
+				self.assertEqual(works, built_mark(self.project).exists())
+				if works:
+					self.assertLessEqual(abs(built_mark(self.project).stat().st_mtime - before), 2)
+					# The change made while it ran may not be in the build, so the next game builds again.
+					self.assertTrue(needs_building(self.project))
 
 
 class ChoosingTheKingdom(unittest.TestCase):
