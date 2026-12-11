@@ -28,8 +28,13 @@ class Client:
 	answer its questions. read_line gives the next line typed, or None once input has ended.
 	"""
 
-	def __init__(self, screen: Screen, read_line: Callable[[], str | None], autoplay: Autoplay = Autoplay()):
+	def __init__(
+		self, screen: Screen, read_line: Callable[[], str | None], autoplay: Autoplay = Autoplay(), can_come_back: bool = True,
+	):
 		self.screen = screen
+		# Whether the game goes on without the player, to come back to with their token: not in a
+		# local game, whose server stops when the player leaves.
+		self.can_come_back = can_come_back
 		self.read_line = read_line
 		self.autoplay = autoplay
 		self.token: str | None = None
@@ -66,7 +71,10 @@ class Client:
 		if kind == "seated":
 			self.seated = True
 			if self.token is None:
-				self.line(f"You're in as {message["name"]}. If you leave or lose the connection, come back with --token {message["token"]}")
+				if self.can_come_back:
+					self.line(f"You're in as {message["name"]}. If you leave or lose the connection, come back with --token {message["token"]}")
+				else:
+					self.line(f"You're in as {message["name"]}.")
 			self.token = message["token"]
 		elif kind == "lobby":
 			waiting = message["waitingFor"]

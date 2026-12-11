@@ -22,6 +22,7 @@ def run(
 	"""
 	Plays the game to the end, coming back in after a dropped connection, for up to retry_seconds.
 	Gives the exit status: 0 when the game is over or the player left, 1 when it couldn't go on.
+	Not when the client can't come back (a local game), which ends when the connection does.
 	"""
 	if "token" in hello:
 		client.token = hello["token"]
@@ -38,13 +39,13 @@ def run(
 		except Quit:
 			connection.close()
 			client.line()
-			client.line(f"You left the game. It waits for you: come back with --token {client.token}" if client.token else "You left.")
+			client.line(left_message(client))
 			return 0
 		except ConnectionLost as e:
 			connection.close()
 			if client.over:
 				return 0
-			if not client.seated or client.token is None:
+			if not client.seated or client.token is None or not client.can_come_back:
 				client.line(f"The connection ended: {e}")  # the server said why, if it refused the hello
 				return 1
 			client.line("The connection dropped. Trying to get back in...")
@@ -53,6 +54,13 @@ def run(
 			if connection is None:
 				client.line(f"Couldn't get back in. Try again later with --token {client.token}")
 				return 1
+
+
+def left_message(client: Client) -> str:
+	"""What's said when the player leaves: with their token, if the game waits for them."""
+	if client.token and client.can_come_back:
+		return f"You left the game. It waits for you: come back with --token {client.token}"
+	return "You left."
 
 
 def reconnect(connect: Callable[[], Connection], retry_seconds: float, wait: Callable[[float], None]) -> Connection | None:
@@ -112,5 +120,5 @@ def main(argv: list[str] | None = None) -> int:
 		return run(client, lambda: Connection(host, port), hello)
 	except KeyboardInterrupt:
 		client.line()
-		client.line(f"You left the game. It waits for you: come back with --token {client.token}" if client.token else "You left.")
+		client.line(left_message(client))
 		return 0

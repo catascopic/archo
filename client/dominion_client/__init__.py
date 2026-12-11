@@ -24,4 +24,6 @@ The modules, each using only ones listed before it:
 	connection   the connection to the server: a line of JSON each way
 	client       one player's side of a game: what comes, shown, and the questions answered
 	main         the command line, and coming back after a dropped connection
+	local        a game against a bot on this machine, run by play.cmd: builds and starts the
+	             server, and stops it after (not in dominion.pyz: it needs the Kotlin project)
 """

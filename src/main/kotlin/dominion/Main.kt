@@ -62,7 +62,9 @@ import java.io.IOException
 import java.io.PrintStream
 import java.net.ServerSocket
 import java.nio.file.Path
+import kotlin.concurrent.thread
 import kotlin.random.Random
+import kotlin.system.exitProcess
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -286,10 +288,16 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 	private val botWords by option("-b", "--bot", help = "Bots to play too, one word each: big or balanced.")
 		.varargValues().default(emptyList())
 
-	private val port by option("-o", "--port", help = "The port players connect to (default 7777).")
-		.int().restrictTo(1..65535).default(7777)
+	private val port by option("-o", "--port", help = "The port players connect to (default 7777; 0 for any free one, which is printed).")
+		.int().restrictTo(0..65535).default(7777)
+
+	private val stopWhenInputCloses by option(
+		"--stop-when-input-closes",
+		help = "Stop the server when its standard input closes: for a program that starts it and should take it down when it ends (the Python client's local game).",
+	).flag()
 
 	override fun run() {
+		if (stopWhenInputCloses) stopWhenInputCloses()
 		val cards = readingWords { setup.cards() }
 		val pool = readingWords { setup.pool() }
 		val bots = readingWords { botWords.map(BotKind::named) }
@@ -325,6 +333,22 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		log.finish(game, resultLines(game))
 		println()
 		resultLines(game).forEach(::println)
+	}
+}
+
+/**
+ * Ends the program when standard input closes, whatever the game is doing. A program that started
+ * this one holds its input open and closes it when it ends (or when it dies, since the operating
+ * system closes it then), so the server goes with it. `thread` (kotlin.concurrent) starts a thread
+ * running the lambda, as `new Thread(() -> …).start()` would in Java; a daemon thread doesn't keep
+ * the program running on its own.
+ */
+private fun stopWhenInputCloses() {
+	thread(isDaemon = true, name = "stop when input closes") {
+		while (System.`in`.read() != -1) {
+			// Anything written to the input is ignored: only its end matters.
+		}
+		exitProcess(0)
 	}
 }
 

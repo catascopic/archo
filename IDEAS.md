@@ -542,7 +542,31 @@ one, as someone watching sees the game).
 
 The Python client is meant to become the only console client, and the Kotlin console
 (`ConsoleDecider`) to be retired. So what's new for players goes in the Python client only,
-starting with autoplay.
+starting with autoplay. Since the local game below, the two aren't kept in step at all: the
+Python client is the standard way to play.
+
+**The local game** (`dominion_client/local.py`, run by `play.cmd` in the root folder): one
+command plays against a bot on this machine, as the Kotlin console's `main` did. It builds the
+project with Gradle (which does nothing if nothing changed; `--no-build` skips it), then starts
+`dominion serve --players 1 --bot balanced --port 0 --stop-when-input-closes`, passing on the
+options it doesn't know itself (`--cards`, `--seed`, ...). It reads the server's output up to
+"Waiting for 1 player on port N", shows what came before (the title, with the seed, and the
+kingdom), and asks whether to play that kingdom: r starts another server for another kingdom,
+which is quicker than quitting and starting again. Not with `--seed`, which would deal the same
+one. Then it connects as `main` does, but with nothing to come back to: the server stops when the
+player leaves, so there's no "come back with --token", and no waiting to reconnect.
+
+- The server is a process of its own, not a thread: it's a JVM. Stopping it is the server's job:
+  with `--stop-when-input-closes`, a daemon thread reads its standard input and ends the program
+  when it closes. The launcher holds that input open and closes it to stop the server; if the
+  launcher dies, the operating system closes it. That works on Windows, where ending the start
+  script (`dominion.bat`) would leave Java running; `taskkill /T` is only the fallback.
+- The server is started in a process group of its own, so the console's Ctrl+C reaches only the
+  launcher, and the start script doesn't ask "Terminate batch job (Y/N)?" over the game.
+- Its output is read to the end in a thread, keeping the last lines to show if the game fails: a
+  pipe nobody reads fills, and then the server would wait on it forever.
+- Java's output is UTF-8 there (`DOMINION_OPTS=-Dstdout.encoding=UTF-8`), whatever the console's
+  code page.
 
 **Autoplay** (`dominion_client/autoplay.py`), as dominion.games has it: the client answers some
 questions itself, each kind only if the player turns it on, so the engine keeps offering every

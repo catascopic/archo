@@ -80,12 +80,12 @@ class FakeConnection:
 				pass
 
 
-def session(script, typed, hello=None):
+def session(script, typed, hello=None, can_come_back=True):
 	"""Runs the client against script, with typed as what's typed. Gives the exit status, what was shown, and what the server received."""
 	server = FakeServer(script)
 	shown = []
 	lines = iter(typed)
-	client = Client(Screen(write=shown.append), lambda: next(lines, None))
+	client = Client(Screen(write=shown.append), lambda: next(lines, None), can_come_back=can_come_back)
 	status = run(client, server.connect, hello or {"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, retry_seconds=5, wait=lambda _: None)
 	server.finish()
 	return status, "".join(shown), server.received
@@ -383,6 +383,19 @@ class Sessions(unittest.TestCase):
 		status, shown, _ = session(script, ["quit"])
 		self.assertEqual(0, status)
 		self.assertIn("You left the game. It waits for you: come back with --token T9", shown)
+
+	def test_in_a_local_game_there_is_no_token_to_come_back_with_nor_coming_back(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T9"}, WELCOME)
+			c.close()  # the server stops
+
+		status, shown, _ = session(script, [], can_come_back=False)
+		self.assertEqual(1, status)
+		self.assertIn("You're in as Max.\n", shown)
+		self.assertNotIn("--token", shown)
+		self.assertNotIn("Trying to get back in", shown)
 
 
 class Addresses(unittest.TestCase):
