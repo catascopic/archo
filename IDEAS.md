@@ -601,6 +601,15 @@ that the server rejects is asked of the person, so it can't loop.
   the question doesn't say it's inside a Throne Room, and asking a few times more there was
   judged fine. Not when Royal Carriage is offered too: that's a real choice.
 
+**What a seed replays.** A seed deals the same kingdom only with the same setup options: naming a
+card or an Event takes it out of the shuffle, and `--expansions` and `--preview` change what's
+shuffled, so the same seed alone deals another kingdom. So each game's title and log give the
+seed with the setup options it was given (`seedText`, from `SetupOptions.setupWords`): "seed
+372704, with --cards save". Names are shown as they were typed, which read back the same. The
+players and bots aren't in it, since the title already says them. A seed the command line didn't give is
+any 32-bit number (`newSeed`), negative ones included (typed back as `--seed -5`): it was below a
+million, to be short to type, but that left most of `Random`'s starting points out.
+
 Later, perhaps: a WebSocket endpoint for a web page, several games on one server, spectators,
 time limits, and replays. The game is
 seeded, so the seed and every answer in order should replay a game exactly, which would also

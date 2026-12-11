@@ -147,14 +147,14 @@ private fun setUp(cards: KingdomNames, pool: Pool, colonies: Boolean?, shelters:
 }
 
 /** Where random kingdom cards ([piles]) and Events come from. */
-private class Pool(val piles: List<KingdomPile>, val events: List<Event>)
+internal class Pool(val piles: List<KingdomPile>, val events: List<Event>)
 
 /**
  * The options that say how to set the game up, which `dominion` and `dominion serve` share. An
  * `OptionGroup` declares options as a command does, and a command takes them all in with
- * `by SetupOptions()`.
+ * `by SetupOptions()`. Internal, not private, for its tests.
  */
-private class SetupOptions : OptionGroup() {
+internal class SetupOptions : OptionGroup() {
 	val seed by option("-s", "--seed", help = "Replay a kingdom and shuffle.").int()
 
 	// `varargValues` takes every word up to the next option: PowerShell splits `witch,moat` into two words.
@@ -188,6 +188,23 @@ private class SetupOptions : OptionGroup() {
 		val events = if (expansionWords.isEmpty()) CURRENT_EVENTS else parseExpansionEvents(text, EXPANSIONS, EXPANSION_EVENTS)
 		return Pool(if (preview) (base + PREVIEW).distinct() else base, events)
 	}
+
+	/**
+	 * The options given that decide the setup, besides the seed, as they'd be typed again: "--cards
+	 * save --expansions adv base". A seed deals the same kingdom only with these the same too,
+	 * since naming a card or choosing expansions changes what the seed shuffles. Names are as
+	 * they were typed, which read back the same. Empty if none was given.
+	 */
+	fun setupWords(): String = listOfNotNull(
+		// `takeIf` gives its receiver if the condition holds, and null if not; `listOfNotNull` leaves the nulls out.
+		cardWords.takeIf { it.isNotEmpty() }?.let { "--cards " + it.joinToString(" ") },
+		expansionWords.takeIf { it.isNotEmpty() }?.let { "--expansions " + it.joinToString(" ") },
+		"--preview".takeIf { preview },
+		"--colonies".takeIf { withColonies },
+		"--no-colonies".takeIf { withoutColonies },
+		"--shelters".takeIf { withShelters },
+		"--no-shelters".takeIf { withoutShelters },
+	).joinToString(" ")
 
 	/** Whether to play with Colonies, if the command line said; null leaves it to chance. */
 	fun colonies(): Boolean? {
@@ -224,6 +241,8 @@ private class Options(
 	val logDir: Path,
 	/** What the human player is called in the scores. */
 	val name: String,
+	/** The setup options given besides the seed ([SetupOptions.setupWords]), for the title. */
+	val setupWords: String,
 )
 
 /**
@@ -270,7 +289,7 @@ private class DominionCommand : CliktCommand() {
 		return Options(
 			demo = demoFlag || demoWord != null, seed = setup.seed, cards = setup.cards(), bots = botWords.map(BotKind::named),
 			pool = setup.pool(), colonies = colonies, shelters = setup.shelters(), symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
-			logDir = setup.logDir(), name = name.trim(),
+			logDir = setup.logDir(), name = name.trim(), setupWords = setup.setupWords(),
 		)
 	}
 }
@@ -310,7 +329,7 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 			// `CliktError` makes Clikt print the message and exit, as it does for its own errors.
 			throw CliktError("Can't take connections on port $port: ${e.message}")
 		}
-		val seed = setup.seed ?: Random.nextInt(1_000_000)
+		val seed = setup.seed ?: newSeed()
 		val random = Random(seed) // picks the random kingdom cards, then seats the players and shuffles
 		val gameSetup = setUp(cards, pool, colonies, shelters, random)
 		runBlocking { serve(listener, seed, gameSetup, random, bots) }
@@ -318,7 +337,7 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 
 	/** Waits for the players and plays the game, logging it as someone watching would see it. */
 	private suspend fun serve(listener: ServerSocket, seed: Int, gameSetup: Setup, random: Random, bots: List<BotKind>) {
-		val title = "Dominion: a game for ${counted(players, "player")} from elsewhere" + (if (bots.isEmpty()) "" else " and ${counted(bots.size, "bot")}") + " (seed $seed)"
+		val title = "Dominion: a game for ${counted(players, "player")} from elsewhere" + (if (bots.isEmpty()) "" else " and ${counted(bots.size, "bot")}") + " (${seedText(seed, setup.setupWords())})"
 		val log = GameLog.start(setup.logDir(), seed, listOf(title, gameSetup.describe(NameColors.OFF)))
 		println(title)
 		println(gameSetup.describe(NameColors.OFF))
@@ -352,6 +371,19 @@ private fun stopWhenInputCloses() {
 	}
 }
 
+/**
+ * "seed 372704", or with the other options that decided the setup ([SetupOptions.setupWords]):
+ * "seed 372704, with --cards save". It's in each game's title and log, so the game can be set up
+ * again from them.
+ */
+internal fun seedText(seed: Int, setupWords: String) = if (setupWords.isEmpty()) "seed $seed" else "seed $seed, with $setupWords"
+
+/**
+ * A seed for a game the command line gave none for: any 32-bit number, negative ones included, so
+ * that any of `Random`'s starting points can come up. A negative one is typed back as `--seed -5`.
+ */
+private fun newSeed() = Random.nextInt()
+
 /** "1 player", "2 players". */
 private fun counted(count: Int, noun: String) = if (count == 1) "1 $noun" else "$count ${noun}s"
 
@@ -372,21 +404,22 @@ private suspend fun play(options: Options) {
 	// Emoji need UTF-8, which Java uses for output only if the console's code page already is (the
 	// start script sees to that): when the output goes elsewhere (a pipe, `gradlew run`), it doesn't.
 	if (options.symbols == Symbols.EMOJI) System.setOut(PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8))
-	val seed = options.seed ?: Random.nextInt(1_000_000)
+	val seed = options.seed ?: newSeed()
 	val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
 	val setup = setUp(options.cards, options.pool, options.colonies, options.shelters, random)
+	val seedText = seedText(seed, options.setupWords)
 	if (options.demo) {
 		// No --bot: Big Money against balanced. One name: that bot in both seats.
 		val alice = options.bots.getOrElse(0) { BotKind.BIG }
 		val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.BALANCED else alice }
-		watchBots(seed, setup, random, alice, bob, options.symbols, options.colors, options.logDir)
+		watchBots(seed, seedText, setup, random, alice, bob, options.symbols, options.colors, options.logDir)
 	} else {
-		playAgainstBot(seed, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols, options.colors, options.logDir, options.name)
+		playAgainstBot(seed, seedText, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols, options.colors, options.logDir, options.name)
 	}
 }
 
-private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot: BotKind, symbols: Symbols, colors: NameColors, logDir: Path, name: String) {
-	val title = "Dominion: you against the ${bot.title} (seed $seed)"
+private suspend fun playAgainstBot(seed: Int, seedText: String, setup: Setup, random: Random, bot: BotKind, symbols: Symbols, colors: NameColors, logDir: Path, name: String) {
+	val title = "Dominion: you against the ${bot.title} ($seedText)"
 	// Every game is logged, as the person playing it saw it (seat 0: "You play Smithy").
 	val log = GameLog.start(logDir, seed, listOf(title, setup.describe(NameColors.OFF)), viewerSeat = 0)
 	val console = ConsoleDecider(symbols = symbols, colors = colors)
@@ -410,8 +443,8 @@ private suspend fun playAgainstBot(seed: Int, setup: Setup, random: Random, bot:
 }
 
 /** Plays one game between two bots and prints what happened. */
-private suspend fun watchBots(seed: Int, setup: Setup, random: Random, alice: BotKind, bob: BotKind, symbols: Symbols, colors: NameColors, logDir: Path) {
-	val title = "Alice (${alice.title}) against Bob (${bob.title}), seed $seed"
+private suspend fun watchBots(seed: Int, seedText: String, setup: Setup, random: Random, alice: BotKind, bob: BotKind, symbols: Symbols, colors: NameColors, logDir: Path) {
+	val title = "Alice (${alice.title}) against Bob (${bob.title}), $seedText"
 	val log = GameLog.start(logDir, seed, listOf(title, setup.describe(NameColors.OFF)))
 	println(title)
 	println(symbols.render(setup.describe(colors)))
