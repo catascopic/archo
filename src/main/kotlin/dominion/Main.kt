@@ -118,8 +118,8 @@ private class Setup(
 ) {
 	/** What's printed before the game, the Kingdom's names in [colors]. */
 	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
-		(if (events.isEmpty()) "" else "\nEvents: " + events.joinToString { "${it.name} ${costText(it.cost, 0)}" }) +
-		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: $card" } +
+		(if (events.isEmpty()) "" else "\nEvents: " + events.joinToString { "${colors.paint(it)} ${costText(it.cost, 0)}" }) +
+		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: ${colors.paint(card.types, card.name)}" } +
 		(if (colonies) "\nWith Platinum and Colony." else "") +
 		if (shelters) "\nWith Shelters." else ""
 
@@ -310,6 +310,11 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 	private val port by option("-o", "--port", help = "The port players connect to (default 7777; 0 for any free one, which is printed).")
 		.int().restrictTo(0..65535).default(7777)
 
+	private val colors by option(
+		"-k", "--colors",
+		help = "Color card names by type in the kingdom printed here, as the console does (for the Python client's local game, which shows it). The log stays plain.",
+	).flag()
+
 	private val stopWhenInputCloses by option(
 		"--stop-when-input-closes",
 		help = "Stop the server when its standard input closes: for a program that starts it and should take it down when it ends (the Python client's local game).",
@@ -343,7 +348,7 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		val title = "Dominion: a game for ${counted(players, "player")} from elsewhere" + (if (bots.isEmpty()) "" else " and ${counted(bots.size, "bot")}") + " (${seedText(seed, setup.setupWords())})"
 		val log = GameLog.start(setup.logDir(), seed, listOf(title, gameSetup.describe(NameColors.OFF)))
 		println(title)
-		println(gameSetup.describe(NameColors.OFF))
+		println(gameSetup.describe(if (colors) NameColors.ON else NameColors.OFF))
 		val botSeats = bots.mapIndexed { i, bot -> Seat(if (bots.size == 1) "Bot" else "Bot ${i + 1}", bot.make()) }
 		println("Waiting for ${counted(players, "player")} on port ${listener.localPort}.")
 		// `use` closes the listener when the block ends, however it ends.

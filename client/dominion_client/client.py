@@ -152,7 +152,7 @@ class Client:
 			self.line("Kingdom: " + ", ".join(f"{self.screen.paint(name)} {self.book.by_name.get(name, {}).get("cost", "")}" for name in kingdom))
 		events = welcome.get("events", [])
 		if events:
-			self.line("Events: " + ", ".join(f"{event["name"]} {event["cost"]}" for event in events))
+			self.line("Events: " + ", ".join(f"{self.screen.paint_event(event["name"])} {event["cost"]}" for event in events))
 		for pile, card in welcome.get("extraPiles", {}).items():
 			self.line(f"{pile}: {self.screen.paint(card)}")
 		if welcome.get("colonies"):

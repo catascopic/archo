@@ -424,6 +424,8 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Every gain is redirected** (`PlayerScope.controllerGains`): the possessing player gains the
   card, to their discard pile. The possessed player gains nothing, so their when-gain abilities
   don't happen and effects about "the gained card" find none: Ironworks gives no bonus.
+  The log says so: a card bought on that turn reads "Bob buys Estate" and then "Alice gains it
+  instead", where an ordinary buy's gain gets no line of its own.
 - **Their trashed cards are set aside by an ordinary when-trash ability**, which the possessed
   player (so the possessing one) orders with their own. *Fortress 2*: set aside first, Fortress
   can't go back to the hand; Fortress first, there's nothing to set aside. (A stand-in, Keep.)

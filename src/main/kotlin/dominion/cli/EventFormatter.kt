@@ -129,10 +129,11 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 		val fromBottom = move.fromBottom && move.together == 1
 		if (fromBottom) lookingAtFromBottom = move.to
 		return when (move.reason) {
-			// A bought card is gained right after the Bought event: one line is enough. (Not a
-			// Curse an Embargo token gives first.)
+			// A bought card is gained right after the Bought event: one line is enough, unless
+			// someone else gains it (Possession's controller). (Not a Curse an Embargo token gives first.)
 			MoveReason.GAIN -> when {
-				seen != null && (previous as? GameEvent.Bought)?.card == seen -> null
+				seen != null && (previous as? GameEvent.Bought)?.card == seen ->
+					if ((previous as GameEvent.Bought).player == who) null else "  ${subject(who, "gain", "gains")} it instead"
 				move.from === game.trash -> "  ${subject(who, "gain", "gains")} $card from ${zone(move.from)}"
 				move.to is FaceUpZone -> "  ${subject(who, "gain", "gains")} $card, setting it aside"
 				else -> "  ${subject(who, "gain", "gains")} $card"

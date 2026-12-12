@@ -57,6 +57,10 @@ class Showing(unittest.TestCase):
 		client.screen.book = CardBook(CARDS, events=[{"name": "Alms", "cost": "$0", "types": [], "summary": ""}])
 		client.show_cards()
 		self.assertIn("  \x1b[38;2;160;160;160mAlms\x1b[0m (", "".join(shown))
+		# And in the kingdom the welcome shows.
+		shown.clear()
+		client.show_setup({"events": [{"name": "Alms", "cost": "$0"}]})
+		self.assertIn("Events: \x1b[38;2;160;160;160mAlms\x1b[0m $0\n", "".join(shown))
 
 	def test_each_question_says_which_cards_have_other_types_for_now(self):
 		client = Client(Screen(write=lambda _: None), lambda: "yes")

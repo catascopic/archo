@@ -721,8 +721,7 @@ object Alms : Event("Alms", 0, Limit.ONCE_PER_TURN) {
 object Ball : Event("Ball", 5) {
 	override suspend fun EventScope.effect() {
 		takeMinusCoinToken()
-		gainCardCostingUpTo(4)
-		gainCardCostingUpTo(4)
+		repeat(2) { gainCardCostingUpTo(4) }
 	}
 }
 
