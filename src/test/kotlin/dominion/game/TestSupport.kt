@@ -87,9 +87,13 @@ class ScriptedDecider : Decider {
 	/** Every card question asked so far, so a test can check what was offered. */
 	val cardChoices = mutableListOf<CardChoice>()
 
+	/** Runs as each card question is asked, so a test can look at the game as it is then. */
+	var whenAsked: () -> Unit = {}
+
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		spending()?.let { return it }
 		cardChoices += choice
+		whenAsked()
 		val step = next<PickCards>(player, choice.prompt)
 		return Answer.Chosen(pickMatching(step.defs, choice.options, choice.prompt))
 	}

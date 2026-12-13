@@ -1,5 +1,9 @@
 package dominion.game
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
 /** The instructions a play follows, as a function that runs with the [Play] as `this`. */
 typealias Instructions = suspend Play.() -> Unit
 
@@ -218,12 +222,57 @@ class Play internal constructor(
  * Inside [effect], `this` is the victim and [AttackScope.attacker] is the scope this was called
  * on. Returns what [effect] gave for each player it affected.
  *
+ * A question the effect asks with [PlayerScope.chooseAhead] (Militia's discard) is asked of every
+ * victim before any of their answers is carried out, as people at a table answer at once, not
+ * waiting for their turn to come round. The answers are then carried out in turn order. So each
+ * victim's effect runs up to that question in turn, and waits there; then each finishes in turn,
+ * the next starting once the one before is done. An effect with no such question runs to its end
+ * in its turn, as if asked one at a time. For now the questions are still asked one after the
+ * other; the order they're asked in is what's changed.
+ *
+ * Each victim's effect runs in a coroutine of its own (`async`, which gives back a `Deferred`, a
+ * result to `await`, like Java's `Future`), so it can wait partway through. Only one runs at a
+ * time: each waits for the one before it to reach its question or finish. `coroutineScope` waits
+ * for all of them, and if one fails, the attack fails with it.
+ *
  * It's an extension, with the caller's type as [A], so that `attacker` has that type: called in a
  * play it's the [Play], for what the attacker sets up (Cauldron's `attacker.thisTurn`). A member
  * of [PlayerScope] couldn't say "whatever type I'm called on".
  */
-suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T): List<T> =
-	others.filterNot { isUnaffected(it.player) }.map { victim -> AttackScope(game, victim.player, this).effect() }
+suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T): List<T> {
+	val victims = others.filterNot { isUnaffected(it.player) }
+	return coroutineScope {
+		val started = victims.map { victim ->
+			val go = AttackGo()
+			val result = async {
+				try {
+					AttackScope(game, victim.player, this@attack, go).effect()
+				} finally {
+					go.asked.complete(Unit) // finished without asking ahead (or failed)
+				}
+			}
+			go.asked.await()
+			go to result
+		}
+		started.map { (go, result) ->
+			go.yourGo.complete(Unit)
+			result.await()
+		}
+	}
+}
+
+/**
+ * One victim's part in an [attack]: where their effect waits, between asking its question ahead
+ * and carrying out the answer. `CompletableDeferred` is a result that's set by hand, once:
+ * waiting on it (`await`) suspends until `complete` is called.
+ */
+internal class AttackGo {
+	/** Set once the victim's effect has asked its question ahead, or has finished without one. */
+	val asked = CompletableDeferred<Unit>()
+
+	/** Set when it's the victim's go: everyone before them in turn order is done. */
+	val yourGo = CompletableDeferred<Unit>()
+}
 
 /**
  * Where an Attack's effect on one victim runs ([attack]): the victim's own scope, so `hand` and
@@ -233,7 +282,33 @@ suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T
  * It lasts only while the attack happens. Abilities set up inside it (Corsair's) shouldn't use
  * [attacker] in code that runs later, for the same reason as `this@effect` (see [Ability]).
  */
-class AttackScope<out A : PlayerScope> internal constructor(game: Game, victim: Player, val attacker: A) : PlayerScope(game, victim)
+class AttackScope<out A : PlayerScope> internal constructor(
+	game: Game,
+	victim: Player,
+	val attacker: A,
+	private val go: AttackGo,
+) : PlayerScope(game, victim) {
+	/**
+	 * The first question asked this way is asked before the victim's go, and the effect waits
+	 * there until it's their go. Then the question is made again from the game as it is: if it's
+	 * the same question, from the same cards, none of which has moved since, the answer stands;
+	 * otherwise it's asked again, since things have happened that may change it (another victim's
+	 * discarded Tunnel can't, but a card that changed this player's hand could). Later questions,
+	 * after the victim's go has come, are asked as usual.
+	 */
+	override suspend fun chooseAhead(pick: () -> CardPick?): List<Card> {
+		if (go.asked.isCompleted) return super.chooseAhead(pick)
+		val before = pick()
+		val from = before?.from?.map(game::track).orEmpty()
+		val answer = before?.let { chooseCards(it) }.orEmpty()
+		go.asked.complete(Unit)
+		go.yourGo.await()
+		val now = pick()
+		val same = before != null && now != null && now.min == before.min && now.max == before.max &&
+			from.all(game::isTrackable) && now.from.count() == from.size
+		return if (same) answer else now?.let { chooseCards(it) }.orEmpty()
+	}
+}
 
 /**
  * What can be said inside [Play.untilNextTurn], [Play.thisTurn] and [Play.whileRemains]: the

@@ -1195,10 +1195,24 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	// ---- Common effects ----
 
 	suspend fun discardDownTo(handSize: Int) {
-		val excess = hand.size - handSize
-		if (excess <= 0) return
-		discardFromHand(excess, prompt = "Discard down to $handSize cards in hand")
+		val chosen = chooseAhead {
+			val excess = hand.size - handSize
+			if (excess > 0) CardPick(AnyCard, hand, Purpose.DISCARD, excess, excess, prompt = { "Discard down to $handSize cards in hand" }) else null
+		}
+		discardAll(chosen)
 	}
+
+	/**
+	 * Asks the question [pick] makes, a choice that can be asked ahead: inside an [attack], of
+	 * every victim before any answer is carried out (see [AttackScope.chooseAhead]). Elsewhere
+	 * it's asked as usual. [pick] makes the question from the game as it is, or gives null if
+	 * there's nothing to choose; it may be called again when the answer is carried out, to see
+	 * if the question is still the same.
+	 *
+	 * Only for questions that depend on nothing but the cards they're chosen from, which an
+	 * earlier victim's go can't change unless something moves them.
+	 */
+	internal open suspend fun chooseAhead(pick: () -> CardPick?): List<Card> = pick()?.let { chooseCards(it) }.orEmpty()
 
 	override fun toString() = player.name
 }

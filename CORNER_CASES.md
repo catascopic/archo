@@ -171,6 +171,16 @@ Each has a test; the test name is given where it isn't obvious.
   two Coppers count as one name. *Investment; Do X to.* (`ProsperityVpTest`)
 - **Mountebank**: a victim who doesn't discard a Curse gains a Curse, then a Copper, each even
   if the other pile is empty. *Mountebank.* (`ProsperityVpTest`)
+- **Asking an attack's victims ahead** (Militia, Goons, Footpad, Urchin, Sir Michael, Followers,
+  Margrave, Berserker): every victim chooses what to discard before anyone's discard is carried
+  out, as at a table, and the discards then happen in turn order. The rules say to resolve each
+  player in turn, choices included, so asking ahead must change nothing: an answer stands only if
+  the question, made again at the victim's go, is the same, from the same cards, none of them
+  moved. Another victim's Tunnel gaining a Gold changes nothing; a card added to the hand, or a
+  chosen card taken away, means asking again, and so does a hand that had nothing to discard
+  and has grown. Whatever an effect does before its question (Margrave's draw, Followers'
+  Curse) happens in turn order, before anyone discards. *Resolving effects: Each other
+  player.* (`AskingAheadTest`)
 
 - **Naming a card**: any card may be named, even one not in the game. *Name a card.*
   **War Chest**: the player to your left names; you gain a card costing up to $5 that wasn't

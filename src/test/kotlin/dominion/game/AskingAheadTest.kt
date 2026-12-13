@@ -1,0 +1,146 @@
+package dominion.game
+
+import dominion.cards.Copper
+import dominion.cards.Estate
+import dominion.cards.Gold
+import dominion.cards.Margrave
+import dominion.cards.Militia
+import dominion.cards.Silver
+import dominion.cards.ThroneRoom
+import dominion.cards.Tunnel
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** When you discard this, each other player draws a card: a stand-in for a card that changes another player's hand. */
+private object TestGift : CardDef("Test Gift", 2), WhenDiscardThis {
+	override val optional = false
+
+	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
+		for (other in others) other.draw(1)
+	}
+}
+
+/** When you discard this, each other player discards the Silvers in their hand: a stand-in for one that takes a chosen card away. */
+private object TestRaid : CardDef("Test Raid", 2), WhenDiscardThis {
+	override val optional = false
+
+	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
+		for (other in others) other.discardAll(other.hand.filter { it.def == Silver })
+	}
+}
+
+/**
+ * An attack's victims are asked its question ahead ([PlayerScope.chooseAhead]): all of them
+ * before any answer is carried out, the answers then carried out in turn order, and asked again
+ * only if the question has changed by then.
+ */
+class AskingAheadTest : CardTest(kingdom = listOf(Militia, Tunnel, Margrave, ThroneRoom)) {
+	@Test
+	fun `Militia asks every victim before anyone discards`() {
+		game.put(bob.hand, Copper, Copper, Copper, Estate, Estate)
+		game.put(carol.hand, Copper, Copper, Copper, Estate, Estate)
+		bob.script.pick(Estate, Estate)
+		carol.script.pick(Estate, Estate)
+		var bobsHandWhenCarolWasAsked = 0
+		carol.script.whenAsked = { bobsHandWhenCarolWasAsked = bob.hand.size }
+
+		play(Militia)
+
+		assertEquals(5, bobsHandWhenCarolWasAsked, "Bob hadn't discarded yet")
+		assertEquals(3, bob.hand.size)
+		assertEquals(3, carol.hand.size)
+		val discardedTo = game.log.filterIsInstance<GameEvent.Moved>().map { it.to }.filter { it != alice.inPlay }
+		assertEquals(listOf(bob.discard, bob.discard, carol.discard, carol.discard), discardedTo, "discards in turn order")
+	}
+
+	@Test
+	fun `another victim's Tunnel doesn't change a later answer`() {
+		game.put(bob.hand, Copper, Copper, Copper, Tunnel, Estate)
+		game.put(carol.hand, Copper, Copper, Copper, Estate, Estate)
+		bob.script.pick(Tunnel, Estate)
+		carol.script.pick(Estate, Estate)
+		bob.script.pick(Tunnel) // reveal it: gain a Gold
+
+		play(Militia)
+
+		assertEquals(listOf<CardDef>(Tunnel, Estate, Gold), bob.discard.defs())
+		assertEquals(listOf<CardDef>(Estate, Estate), carol.discard.defs())
+		assertEquals(1, carol.script.cardChoices.size, "Carol wasn't asked again")
+	}
+
+	@Test
+	fun `a victim whose hand grows before their go is asked again`() {
+		game.put(bob.hand, Copper, Copper, Copper, TestGift, Estate)
+		game.put(carol.deck, Silver)
+		game.put(carol.hand, Copper, Copper, Copper, Estate, Estate)
+		bob.script.pick(TestGift, Estate)
+		carol.script.pick(Estate, Estate)
+		carol.script.pick(Estate, Estate, Silver) // asked again: now 6 cards, so 3 to discard
+
+		play(Militia)
+
+		assertEquals(listOf<CardDef>(Copper, Copper, Copper), carol.hand.defs())
+		assertEquals(2, carol.script.cardChoices.size)
+	}
+
+	@Test
+	fun `a victim whose chosen card is taken before their go is asked again`() {
+		game.put(bob.hand, Copper, Copper, Copper, TestRaid, Estate)
+		game.put(carol.hand, Copper, Copper, Copper, Silver, Estate)
+		bob.script.pick(TestRaid, Estate)
+		carol.script.pick(Silver, Estate)
+		carol.script.pick(Estate) // the Silver's gone: 4 cards, so 1 to discard
+
+		play(Militia)
+
+		assertEquals(listOf<CardDef>(Copper, Copper, Copper), carol.hand.defs())
+		assertEquals(listOf<CardDef>(Silver, Estate), carol.discard.defs())
+	}
+
+	@Test
+	fun `a victim with nothing to discard at first still discards if their hand grows before their go`() {
+		game.put(bob.hand, Copper, Copper, Copper, TestGift, Estate)
+		game.put(carol.deck, Silver)
+		game.put(carol.hand, Copper, Copper, Copper)
+		bob.script.pick(TestGift, Estate)
+		carol.script.pick(Silver) // asked only at her go
+
+		play(Militia)
+
+		assertEquals(listOf<CardDef>(Copper, Copper, Copper), carol.hand.defs())
+	}
+
+	@Test
+	fun `Margrave's victims each draw, in turn order, before anyone is asked to discard`() {
+		game.put(bob.deck, Silver)
+		game.put(carol.deck, Silver)
+		game.put(alice.deck, Copper, Copper, Copper)
+		game.put(bob.hand, Copper, Copper, Copper)
+		game.put(carol.hand, Copper, Copper, Copper)
+		bob.script.pick(Silver)
+		carol.script.pick(Silver)
+		var bobsHandWhenCarolWasAsked = 0
+		carol.script.whenAsked = { bobsHandWhenCarolWasAsked = bob.hand.size }
+
+		play(Margrave)
+
+		assertEquals(4, bobsHandWhenCarolWasAsked)
+		assertEquals(3, bob.hand.size)
+		assertEquals(3, carol.hand.size)
+	}
+
+	@Test
+	fun `with Throne Room, each play of Militia asks its victims afresh`() {
+		game.put(alice.hand, Militia)
+		game.put(bob.hand, Copper, Copper, Copper, Estate, Estate)
+		game.put(carol.hand, Copper, Copper, Copper, Copper)
+		alice.script.pick(Militia)
+		bob.script.pick(Estate, Estate)
+		carol.script.pick(Copper)
+
+		play(ThroneRoom)
+
+		assertEquals(3, bob.hand.size)
+		assertEquals(3, carol.hand.size)
+	}
+}

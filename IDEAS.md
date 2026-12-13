@@ -710,6 +710,44 @@ section. The rules reference gives current texts in its Card Reference, and olde
 
 Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_CASES.md).
 
+## Asking an attack's victims at once
+
+The rules resolve "each other player" one player at a time, choices included, but at a table
+people answer a Militia at once, and online it's slow to wait for each player to notice it's
+their go. So an attack's victims should be asked together, with the answers carried out in turn
+order, which gives the same result as long as an answer that may no longer hold is asked again.
+
+**When to ask again, or to confirm.** Judged by what the question was asked from, not by what
+happened since: an answer is carried out without asking if what it was chosen from is the same.
+1. *Ask again* if it can't be carried out (a chosen card has moved; card tracking tells).
+2. *Confirm* ("since you chose, ...") if what it was chosen from changed some other way (a card
+   added to the hand), or an option the player didn't pick got better. If only the option they
+   picked got better, there's nothing to rethink.
+3. Otherwise carry it out. Another victim's Tunnel gaining a Gold changes no one's choice.
+
+Per card: Moat and the other attack Reactions never need it (they only touch the reacting
+player's own cards; Beggar's Silvers could run out, which is case 2). Torturer is always asked
+at once, and confirms with a victim who chose to discard 2 if the Curses ran out before their go
+(the Curse got free); Mountebank, one who chose to discard a Curse. Choices made after a reveal
+(Knights, Bandit) and the attacker's own choices (Swindler) stay one at a time.
+
+**In order:**
+1. *Done:* the engine asks ahead. A question asked with `PlayerScope.chooseAhead` inside
+   `attack` (only `discardDownTo` so far) is asked of every victim before any answer is carried
+   out. Each victim's effect runs in a coroutine of its own up to that question and waits there
+   (`AttackGo`); then each finishes in turn order. At its go the question is made again, and if
+   it isn't the same, from the same untouched cards, it's asked again (case 1, and case 2 by
+   asking again rather than confirming, for now). The questions are still asked one after the
+   other.
+2. Ask at once: start the next victim's effect as soon as the one before has *sent* its question,
+   not once it's answered. The protocol has several questions out at once (`Waiting` lists
+   everyone still choosing), case 2 becomes a confirm, and the Python client shows its question
+   while others are still answering.
+3. Moat and the attack Reactions at once, through the response loop (`respondTo`), not `attack`;
+   your Reaction and your attack question can go out together.
+4. Torturer and Mountebank: each step says what its answer depends on (the Curse pile), and
+   which change makes an option not picked better.
+
 ## Tracking cards: the "lose track" rule
 
 **How it's modelled (done).** A `Tracked` (game/Card.kt) holds a card and its `Location`: one
