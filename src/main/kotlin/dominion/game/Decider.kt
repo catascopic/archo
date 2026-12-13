@@ -357,10 +357,12 @@ interface Decider {
 	/**
 	 * The question asked ahead ([CardChoice.ahead]) that [player] hasn't answered yet has gone
 	 * live: their go has come, everyone before them in turn order is done, and nothing else will
-	 * happen before their answer is carried out. A remote player who put off deciding is asked
-	 * again now, having seen what happened. Most deciders answer at once and never hear of it.
+	 * happen before their answer is carried out. True if the player put off deciding till now
+	 * (a remote player's `defer`): then the question is called off and asked again as it would
+	 * have been without asking ahead, from the game as it is now, with a new question. Most
+	 * deciders answer at once and never hear of it.
 	 */
-	suspend fun questionLive(game: Game, player: Player) {}
+	suspend fun questionLive(game: Game, player: Player): Boolean = false
 }
 
 /** Why a card is being named, so a bot can name a good one. */

@@ -389,10 +389,12 @@ number of a question the player answered: go back to it (below). Added without a
 version: a client that doesn't know it never sends it, so is never sent `undone`. And `give`, a
 cheat (below), with a seat and a card's name; the `welcome` says whether cheats are on
 (`cheats`), and a cheat is the event `given`. And `defer` (protocol 6), with the number of a
-question asked `ahead`: put off deciding until the player's go, when the same question is sent
-again, not ahead, after the events up to then. It isn't an answer, so it isn't kept for undo;
+question asked `ahead`: put off deciding until the player's go, when that question is called off
+and a new one asked, not ahead, after the events up to then, as if it had never been asked ahead.
+A question put off takes no other reply (an answer after all would make it go differently from
+its replay). It's kept with the replies, so a replay for an undo puts it off at the same point;
 for a question not asked ahead, or once the go has come, it's rejected. The Python client's
-command for it is `later`.
+command for it is `defer` too.
 
 How each `Decider` call is asked and answered:
 
@@ -776,11 +778,14 @@ at once, and confirms with a victim who chose to discard 2 if the Curses ran out
    `chooseOneAhead` for one card (Mountebank's Curse). Torturer's discard, after choosing to,
    is asked at the victim's go: it can't be asked ahead with the option, since choosing the Curse
    instead gains a card, which can't happen before their go.
-   Also here: a question asked ahead can be put off (`defer`, the Python client's `later`) until
-   the player's go. `Decider.questionLive` tells the decider when a question asked ahead and not
-   answered yet goes live; `RemoteDecider` then sends a question put off again, after the events.
-   The first victim's question isn't asked ahead of anyone (`TurnOrderSlot.first`), so it can't
-   be put off.
+   Also here: a question asked ahead can be put off (`defer`) until the player's go, and then
+   it's as if asking ahead didn't exist. `Decider.questionLive` tells the decider when a question
+   asked ahead and not answered yet goes live, and says whether the player put it off; if so,
+   the question is called off and asked as it would have been without asking ahead, from the game
+   as it is: a new question, with no keep prompt and no rethink (Torturer's Curses having run out
+   is something they saw). `askAhead` gives null for that, and `chooseAhead` falls back to the
+   plain version (`super`); a Reaction put off is asked again in the window. The first victim's
+   question isn't asked ahead of anyone (`TurnOrderSlot.first`), so it can't be put off.
 5. *For the graphical client:* live decisions. A question goes live at the player's go
    (`questionLive`): from then on nothing else happens before the answer is carried out, so it's
    decided with full information, as the rules have it.
@@ -792,7 +797,8 @@ at once, and confirms with a victim who chose to discard 2 if the Curses ran out
    - At the go, if the question has changed, call off the old one and send the new one at once,
      rather than waiting for an answer to the old one. (Careful with undo: a replay answers at
      once, so it must ask the same questions in the same order whether or not the original was
-     called off.)
+     called off. A `defer` does this already, by keeping the `defer` with the replies: calling
+     off a changed question would need its own record the same way.)
    - An answer given knowing what happened is final: replies say how many events the client had
      been shown (`seen`). If that reaches the log as it was at the go, the answer was given with
      full information, so there's no confirm, only the check that it can still be carried out.

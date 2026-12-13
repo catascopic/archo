@@ -127,7 +127,7 @@ sealed interface ServerMessage {
 	 *
 	 * [ahead] says it's asked ahead of the player's go: players before them in turn order are still
 	 * deciding (an Attack's victims, asked at once). They may answer now, or put it off
-	 * ([ClientMessage.Defer]) to be asked it again when their go comes, having seen what happened.
+	 * ([ClientMessage.Defer]) to be asked again when their go comes, having seen what happened.
 	 */
 	@Serializable
 	@SerialName("question")
@@ -238,8 +238,10 @@ sealed interface ClientMessage {
 
 	/**
 	 * Put off deciding question [question], asked ahead ([ServerMessage.Question.ahead]), until the
-	 * player's go: then it's sent again, not ahead, after what has happened in the meantime. Not an
-	 * answer, so it isn't kept with the replies an undo plays the game again from.
+	 * player's go: then it's called off, and they're asked again, with a new question, after what
+	 * has happened in the meantime, as if it had never been asked ahead. Once put off, it takes no
+	 * other reply. It's kept with the replies an undo plays the game again from, so the replay puts
+	 * it off too.
 	 */
 	@Serializable
 	@SerialName("defer")

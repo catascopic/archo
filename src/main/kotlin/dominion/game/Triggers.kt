@@ -3,6 +3,7 @@ package dominion.game
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 
 /**
@@ -292,13 +293,22 @@ private suspend fun Game.resolveWindow(occurrences: List<Occurrence>, askAheadIn
 		val ahead = askedAhead?.remove(scope.player)
 		val chosen = when {
 			!needsAsking(offers) -> {
-				ahead?.cancel() // nothing to ask any more, so whatever they answer doesn't matter
+				// Nothing to ask any more, so whatever they answer doesn't matter. `cancelAndJoin`
+				// waits till it has stopped, so it's done with their decider before anything else asks.
+				ahead?.cancelAndJoin()
 				if (offers.isEmpty()) null else offers[0]
 			}
-			// `?:` asks again when the answer given ahead doesn't fit what they can choose from now.
+			// `?:` asks again when the answer given ahead doesn't fit what they can choose from now,
+			// or they put off deciding till now.
 			ahead != null -> {
-				if (ahead.isActive) deciderFor(scope.player).questionLive(this, scope.player)
-				(kept(ahead.await(), offers) ?: Kept(scope.chooseResponse(occurrences, offers))).offer
+				val putOff = ahead.isActive && deciderFor(scope.player).questionLive(this, scope.player)
+				val kept = if (putOff) {
+					ahead.cancelAndJoin()
+					null
+				} else {
+					kept(ahead.await(), offers)
+				}
+				(kept ?: Kept(scope.chooseResponse(occurrences, offers))).offer
 			}
 			else -> scope.chooseResponse(occurrences, offers)
 		}

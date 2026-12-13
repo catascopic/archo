@@ -525,29 +525,30 @@ class Addresses(unittest.TestCase):
 		self.assertEqual(("10.0.0.2", 7000), parse_address("10.0.0.2:7000"))
 
 
-class DecidingLater(unittest.TestCase):
+class DeferringDecisions(unittest.TestCase):
 	TRASH = Undoing.TRASH
 
-	def test_later_puts_off_a_question_asked_ahead_and_it_comes_again_after_what_happened(self):
+	def test_defer_puts_off_a_question_asked_ahead_and_it_comes_again_after_what_happened(self):
 		def script(server):
 			c = server.accept()
 			c.receive()
 			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.TRASH | {"ahead": True})
 			self.assertEqual({"type": "defer", "question": 1}, c.receive())
-			c.send({"type": "events", "events": [event("  Bot discards Copper")]}, self.TRASH)
+			# At their go, asked anew: a new question.
+			c.send({"type": "events", "events": [event("  Bot discards Copper")]}, self.TRASH | {"id": 2})
 			c.receive()
 			c.send(GAME_OVER)
 			c.close()
 
-		status, shown, received = session(script, ["later", "estate"])
+		status, shown, received = session(script, ["defer", "estate"])
 		self.assertEqual(0, status)
-		self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, received[-1])
+		self.assertEqual({"type": "cards", "question": 2, "cards": [3]}, received[-1])
 		text = "".join(shown)
-		self.assertIn("'later' to decide at your go", text)
+		self.assertIn("'defer' to decide at your go", text)
 		self.assertIn("You'll be asked again at your go.", text)
 		self.assertLess(text.index("Bot discards Copper"), text.rindex("Trash up to 2 cards"), "what happened is shown before the question comes again")
 
-	def test_later_at_your_own_go_is_refused_and_the_question_stays(self):
+	def test_defer_at_your_own_go_is_refused_and_the_question_stays(self):
 		def script(server):
 			c = server.accept()
 			c.receive()
@@ -556,7 +557,7 @@ class DecidingLater(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		status, shown, received = session(script, ["later", "estate"])
+		status, shown, received = session(script, ["defer", "estate"])
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, received[-1])
 		self.assertIn("It's your go: there's no one to wait for.", "".join(shown))

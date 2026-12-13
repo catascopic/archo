@@ -1,9 +1,11 @@
 package dominion.remote
 
 import dominion.cards.Copper
+import dominion.cards.Curse
 import dominion.cards.Estate
 import dominion.cards.Militia
 import dominion.cards.Moat
+import dominion.cards.Torturer
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.ScriptedDecider
@@ -49,8 +51,15 @@ class AskingAtOnceTest {
 	private fun choosing(question: ServerMessage.Question, name: String) =
 		ClientMessage.Cards(question.id, assertIs<Ask.Cards>(question.ask).options.filter { it.name == name }.map { it.id })
 
+	/** The next message on [channel] that's a [M], skipping the rest; failing, rather than waiting forever, if none comes. */
+	private suspend inline fun <reified M : ServerMessage> next(channel: ReceiveChannel<ServerMessage>): M = withTimeout(5_000) {
+		var message = channel.receive()
+		while (message !is M) message = channel.receive()
+		message
+	}
+
 	@Test
-	fun `a victim asked ahead can put off deciding until their go, and is asked again then`() = runBlocking {
+	fun `a victim asked ahead can put off deciding until their go, and is asked anew then`() = runBlocking {
 		game.put(bob.hand, Copper, Copper, Copper, Estate, Estate)
 		game.put(carol.hand, Copper, Copper, Copper, Estate, Estate)
 		val turn = game.beginTurn(alice)
@@ -63,7 +72,7 @@ class AskingAtOnceTest {
 		fromCarol.send(ClientMessage.Defer(carolsQuestion.id))
 		fromBob.send(choosing(bobsQuestion, "Estate"))
 
-		// Carol is told what Bob did, then asked again, not ahead now.
+		// Carol is told what Bob did, then asked again, with a new question, not ahead.
 		var seenBobDiscard = false
 		var again: ServerMessage.Question? = null
 		while (again == null) {
@@ -74,12 +83,106 @@ class AskingAtOnceTest {
 			}
 		}
 		assertTrue(seenBobDiscard, "Carol saw Bob's discards before being asked again")
-		assertEquals(carolsQuestion.id, again.id)
+		assertEquals(carolsQuestion.id + 1, again.id)
 		assertEquals(false, again.ahead)
 		fromCarol.send(choosing(again, "Estate"))
 		playing.await()
 
 		assertEquals(listOf(Copper, Copper, Copper), carol.hand.defs())
+	}
+
+	@Test
+	fun `a question put off is put off again when the game is played again from the replies, as for an undo`() = runBlocking {
+		game.put(bob.hand, Copper, Copper, Copper, Estate, Estate)
+		game.put(carol.hand, Copper, Copper, Copper, Estate, Estate)
+		val turn = game.beginTurn(alice)
+		val playing = async { turn.play(game.put(alice.hand, Militia).single()) }
+		val bobsQuestion = questionOn(toBob)
+		val carolsQuestion = questionOn(toCarol)
+		fromCarol.send(ClientMessage.Defer(carolsQuestion.id))
+		fromBob.send(choosing(bobsQuestion, "Estate"))
+		fromCarol.send(choosing(questionOn(toCarol), "Estate"))
+		playing.await()
+		val bobsReplies = (game.deciderFor(bob) as RemoteDecider).replies.toList()
+		val carolsReplies = (game.deciderFor(carol) as RemoteDecider).replies.toList()
+		assertEquals(listOf(ClientMessage.Defer(1)), carolsReplies.take(1), "the defer kept with the replies")
+
+		// Closed channels: asked anything past its replies, a decider fails rather than waiting.
+		val closed = Channel<ClientMessage>().apply { close() }
+		val sent = Channel<ServerMessage>(Channel.UNLIMITED)
+		val again = Game(
+			listOf(Seat("Alice", ScriptedDecider()), Seat("Bob", RemoteDecider(1, sent, closed, replaying = bobsReplies)), Seat("Carol", RemoteDecider(2, sent, closed, replaying = carolsReplies))),
+			emptyList(), Random(0), startingDeck = emptyList(),
+		)
+		again.put(again.players[1].hand, Copper, Copper, Copper, Estate, Estate)
+		again.put(again.players[2].hand, Copper, Copper, Copper, Estate, Estate)
+		again.beginTurn(again.players[0]).play(again.put(again.players[0].hand, Militia).single())
+
+		assertEquals(carolsReplies, (again.deciderFor(again.players[2]) as RemoteDecider).replies)
+		assertEquals(listOf(Copper, Copper, Copper), again.players[2].hand.defs())
+		assertEquals(game.log.size, again.log.size)
+	}
+
+	@Test
+	fun `once put off, a question takes no answer until it's asked again`() = runBlocking {
+		game.put(bob.hand, Copper, Copper, Copper, Estate, Estate)
+		game.put(carol.hand, Copper, Copper, Copper, Estate, Estate)
+		val turn = game.beginTurn(alice)
+		val playing = async { turn.play(game.put(alice.hand, Militia).single()) }
+
+		val bobsQuestion = questionOn(toBob)
+		val carolsQuestion = questionOn(toCarol)
+		fromCarol.send(ClientMessage.Defer(carolsQuestion.id))
+		fromCarol.send(choosing(carolsQuestion, "Estate"))
+		assertEquals(carolsQuestion.id, next<ServerMessage.Rejected>(toCarol).question)
+		fromBob.send(choosing(bobsQuestion, "Estate"))
+		fromCarol.send(choosing(questionOn(toCarol), "Estate"))
+		playing.await()
+
+		assertEquals(listOf(Copper, Copper, Copper), carol.hand.defs())
+	}
+
+	@Test
+	fun `a Torturer victim who put off deciding isn't asked to keep their choice when the Curses ran out before it`() = runBlocking {
+		val curses = game.supply.pileNamed(Curse.name)!!
+		for (curse in curses.toList().drop(1)) game.trash(curse)
+		game.put(bob.hand, Copper, Copper, Estate, Estate)
+		game.put(carol.hand, Copper, Copper, Estate, Estate)
+		val turn = game.beginTurn(alice)
+		val playing = async { turn.play(game.put(alice.hand, Torturer).single()) }
+
+		val bobsQuestion = questionOn(toBob)
+		val carolsQuestion = questionOn(toCarol)
+		fromCarol.send(ClientMessage.Defer(carolsQuestion.id))
+		fromBob.send(ClientMessage.Option(bobsQuestion.id, Torturer.Choice.CURSE.ordinal)) // the last Curse
+
+		val again = questionOn(toCarol)
+		assertIs<Ask.Option>(again.ask, "asked the choice again, not whether to keep one")
+		fromCarol.send(ClientMessage.Option(again.id, Torturer.Choice.DISCARD.ordinal))
+		val discarding = questionOn(toCarol)
+		fromCarol.send(choosing(discarding, "Estate"))
+		playing.await()
+
+		assertEquals(listOf(Copper, Copper), carol.hand.defs())
+	}
+
+	@Test
+	fun `Moat put off is asked anew at the player's go`() = runBlocking {
+		game.put(bob.hand, Moat, Copper, Copper, Copper, Estate)
+		game.put(carol.hand, Moat, Copper, Copper, Copper, Estate)
+		val turn = game.beginTurn(alice)
+		val playing = async { turn.play(game.put(alice.hand, Militia).single()) }
+
+		val bobsQuestion = questionOn(toBob)
+		val carolsQuestion = questionOn(toCarol)
+		fromCarol.send(ClientMessage.Defer(carolsQuestion.id))
+		fromBob.send(choosing(bobsQuestion, "Moat"))
+		val again = questionOn(toCarol)
+		assertEquals(false, again.ahead)
+		fromCarol.send(choosing(again, "Moat"))
+		playing.await()
+
+		assertEquals(5, carol.hand.size)
 	}
 
 	@Test

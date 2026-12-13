@@ -2,6 +2,7 @@ package dominion.game
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -310,7 +311,9 @@ class AttackScope<out A : PlayerScope> internal constructor(
 		val before = pick()
 		val from = before?.from?.map(game::track).orEmpty()
 		val alreadyHappened = rethink?.hasHappened?.invoke() == true
-		val answer = askAhead { before?.let { chooseCards(it.copy(ahead = !go.first)) }.orEmpty() }
+		val asked = askAhead { before?.let { chooseCards(it.copy(ahead = !go.first)) }.orEmpty() }
+			?: return super.chooseAhead(rethink, pick) // put off: asked now, as if never asked ahead
+		val answer = asked.await()
 		val now = pick() ?: return emptyList()
 		if (before == null) return chooseCards(now)
 		val untouched = from.all(game::isTrackable) && now.from.count() == from.size
@@ -329,7 +332,9 @@ class AttackScope<out A : PlayerScope> internal constructor(
 		if (go.asked.isCompleted) return super.chooseAhead(options, prompt, label, rethink)
 		val alreadyHappened = rethink?.hasHappened?.invoke() == true
 		// Not logged when asked: what they chose is told at their go, in turn order.
-		val answer = askAhead { choose(options, prompt, subject = null, inLog = false, label, ahead = !go.first) }
+		val asked = askAhead { choose(options, prompt, subject = null, inLog = false, label, ahead = !go.first) }
+			?: return super.chooseAhead(options, prompt, label, rethink)
+		val answer = asked.await()
 		val rethinking = rethink != null && !alreadyHappened && rethink.hasHappened() && rethink.worthIt(answer)
 		val chosen = if (rethinking && !yesNo("Since you chose, ${rethink!!.reason}. Keep your choice (${label(answer)})?")) {
 			choose(options, "Since you chose, ${rethink.reason}. $prompt", subject = null, inLog = false, label, ahead = false)
@@ -341,20 +346,27 @@ class AttackScope<out A : PlayerScope> internal constructor(
 	}
 
 	/**
-	 * Asks [ask] ahead of the victim's go, and gives its answer once their go has come. Once the
-	 * question is sent, the next victim goes on, to be asked theirs while this one thinks. If it
-	 * hasn't been answered by their go, the decider is told it's live now ([Decider.questionLive]).
+	 * Asks [ask] ahead of the victim's go, and once their go has come, gives back the question,
+	 * answered, to `await` its answer from. Once the question is sent, the next victim goes on, to
+	 * be asked theirs while this one thinks. If it hasn't been answered by their go, the decider is
+	 * told it's live now ([Decider.questionLive]); if the player put it off till then, it's called
+	 * off, and this gives null: the caller asks as it would have without asking ahead.
 	 *
 	 * `CoroutineStart.UNDISPATCHED` runs the new coroutine at once, up to where it first waits
 	 * (for the reply), rather than queueing it: so the question is sent before the next victim
-	 * is let go, and the questions go out in turn order.
+	 * is let go, and the questions go out in turn order. Cancelling it (`cancel`) stops it where
+	 * it waits; `coroutineScope` doesn't end until it has.
 	 */
-	private suspend fun <T> askAhead(ask: suspend () -> T): T = coroutineScope {
+	private suspend fun <T> askAhead(ask: suspend () -> T): Deferred<T>? = coroutineScope {
 		val asking = async(start = CoroutineStart.UNDISPATCHED) { ask() }
 		go.asked.complete(Unit)
 		go.yourGo.await()
-		if (asking.isActive) game.deciderFor(player).questionLive(game, player)
-		asking.await()
+		if (asking.isActive && game.deciderFor(player).questionLive(game, player)) {
+			asking.cancel()
+			null
+		} else {
+			asking
+		}
 	}
 }
 

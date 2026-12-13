@@ -196,8 +196,11 @@ Each has a test; the test name is given where it isn't obvious.
   none). Choosing to discard, they're asked which 2 at their go. **Mountebank** likewise: one who
   chose to discard a Curse is asked whether to keep that if the Curses run out first (not
   discarding now costs only a Copper). *Torturer; Mountebank.* (`AskingAheadTest`)
-- **Putting off a question asked ahead** (`later`): it's asked again at the player's go, after
-  what happened before it, as the rules have it. The first victim has no one to wait for, so
+- **Putting off a question asked ahead** (`defer`): at the player's go it's called off and asked
+  anew, after what happened before it, as if never asked ahead, as the rules have it: so there's
+  no keep prompt (Torturer's Curses having run out is something they saw), and a Moat put off is
+  asked again in the window. Once put off, it takes no answer till then, so that a replay for an
+  undo, which puts it off again, goes the same way. The first victim has no one to wait for, so
   can't. (`AskingAtOnceTest`)
 
 - **Naming a card**: any card may be named, even one not in the game. *Name a card.*
