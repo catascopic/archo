@@ -315,6 +315,11 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		help = "Color card names by type in the kingdom printed here, as the console does (for the Python client's local game, which shows it). The log stays plain.",
 	).flag()
 
+	private val cheat by option(
+		"--cheat",
+		help = "Let players cheat, for testing: 'give me Gold' puts a card from its pile into a hand. Everyone is told cheats are on, and every cheat is in the log.",
+	).flag()
+
 	private val stopWhenInputCloses by option(
 		"--stop-when-input-closes",
 		help = "Stop the server when its standard input closes: for a program that starts it and should take it down when it ends (the Python client's local game).",
@@ -345,7 +350,8 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 
 	/** Waits for the players and plays the game, logging it as someone watching would see it. */
 	private suspend fun serve(listener: ServerSocket, seed: Int, gameSetup: Setup, newRandom: () -> Random, bots: List<BotKind>) {
-		val title = "Dominion: a game for ${counted(players, "player")} from elsewhere" + (if (bots.isEmpty()) "" else " and ${counted(bots.size, "bot")}") + " (${seedText(seed, setup.setupWords())})"
+		val title = "Dominion: a game for ${counted(players, "player")} from elsewhere" + (if (bots.isEmpty()) "" else " and ${counted(bots.size, "bot")}") +
+			" (${seedText(seed, setup.setupWords())})" + if (cheat) ", with cheats on" else ""
 		val log = GameLog.start(setup.logDir(), seed, listOf(title, gameSetup.describe(NameColors.OFF)))
 		println(title)
 		println(gameSetup.describe(if (colors) NameColors.ON else NameColors.OFF))
@@ -353,7 +359,7 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		println("Waiting for ${counted(players, "player")} on port ${listener.localPort}.")
 		// `use` closes the listener when the block ends, however it ends.
 		val game = listener.use {
-			val server = GameServer(it, players, botSeats, undone = { game, player, prompt -> log.undone(game, "($player undid, back to: $prompt)") })
+			val server = GameServer(it, players, botSeats, undone = { game, player, prompt -> log.undone(game, "($player undid, back to: $prompt)") }, cheats = cheat)
 			server.run(newRandom, { seats, random ->
 				gameSetup.game(seats.map { seat -> Seat(seat.name, LoggingDecider(seat.decider, log)) }, random)
 			})

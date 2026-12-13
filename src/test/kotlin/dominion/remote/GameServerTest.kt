@@ -14,6 +14,7 @@ import java.net.Socket
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -33,8 +34,8 @@ class GameServerTest {
 	/** A server on a free port (0 asks for any), with [remoteSeats] players to connect and a bot. */
 	private val listener = ServerSocket(0)
 
-	private fun server(remoteSeats: Int, bots: List<Seat> = listOf(Seat("Bot", HeuristicBot()))) =
-		GameServer(listener, remoteSeats, bots, say = { said += it })
+	private fun server(remoteSeats: Int, bots: List<Seat> = listOf(Seat("Bot", HeuristicBot())), cheats: Boolean = false) =
+		GameServer(listener, remoteSeats, bots, say = { said += it }, cheats = cheats)
 
 	private fun newGame(seats: List<Seat>, random: Random): Game {
 		val kingdom = ALL_KINGDOM_CARDS.chunked(10)[3]
@@ -202,6 +203,79 @@ class GameServerTest {
 			assertTrue(ann.await().result.scores.isNotEmpty())
 			assertTrue(game.await().isOver)
 			assertTrue(said.any { it.startsWith("Ann undid, back to: ") }, "$said")
+		}
+	}
+
+	@Test
+	fun `with cheats on, a player is asked before the first turn, can give anyone a card from its pile, and can undo past it`() {
+		runBlocking {
+			val game = async { server(remoteSeats = 1, cheats = true).run({ Random(5) }, ::newGame, turnLimit = 300) }
+			val ann = async(Dispatchers.IO) {
+				client().use { client ->
+					client.hello("Ann")
+					val welcome = client.skipTo<ServerMessage.Welcome>()
+					assertTrue(welcome.cheats)
+					val first = client.skipTo<ServerMessage.Question>()
+					assertTrue(first.prompt.startsWith("Cheats are on: set up anything first"), first.prompt)
+					assertNull(first.view.turn, "before the first turn")
+					val me = welcome.you
+					val bot = 1 - me
+					assertEquals(5, first.view.players[me].handSize, "once the hands are dealt")
+
+					client.send(ClientMessage.Give(first.id, me, "gold"))
+					val given = client.next<ServerMessage.Events>().events
+					assertEquals(listOf("  You cheat: Gold into your hand"), given.mapNotNull { it.text }, "the cheat, and the move it makes, which has no line")
+					val again = client.next<ServerMessage.Question>()
+					assertEquals(first.id + 1, again.id, "asked again, with a new number")
+					assertEquals(first.prompt, again.prompt)
+					val hand = { question: ServerMessage.Question -> question.view.players[me].hand.orEmpty().map { it.name } }
+					assertEquals(hand(first) + "Gold", hand(again))
+					client.send(ClientMessage.Give(again.id, bot, "Silver", deck = true))
+					assertEquals(listOf("  You cheat: Silver onto Bot's deck"), client.next<ServerMessage.Events>().events.mapNotNull { it.text })
+					val third = client.next<ServerMessage.Question>()
+
+					// Refused, and the question stands.
+					client.send(ClientMessage.Give(third.id, bot, "Platinum"))
+					assertTrue(client.next<ServerMessage.Rejected>().reason.startsWith("No pile in this game has Platinum on top"))
+					client.send(ClientMessage.Give(third.id, 7, "Gold"))
+					assertEquals(ServerMessage.Rejected(third.id, "There's no player in seat 7"), client.next<ServerMessage.Rejected>())
+
+					// Answered, then undone back to it: the replay gives both cards again.
+					val random = Random(15)
+					client.send(randomReply(third, random))
+					client.skipTo<ServerMessage.Question>()
+					client.send(ClientMessage.Undo(third.id))
+					client.next<ServerMessage.Undone>()
+					assertEquals(third, client.next<ServerMessage.Question>(), "the same question, Gold and all")
+					// And undone back to the give itself: the Gold is gone.
+					client.send(ClientMessage.Undo(first.id))
+					client.next<ServerMessage.Undone>()
+					assertEquals(first, client.next<ServerMessage.Question>())
+					client.playRandomly(random, welcome, waiting = first)
+				}
+			}
+			assertTrue(ann.await().result.scores.isNotEmpty())
+			assertTrue(game.await().isOver)
+		}
+	}
+
+	@Test
+	fun `with cheats off, a give is refused`() {
+		runBlocking {
+			val game = async { server(remoteSeats = 1).run({ Random(5) }, ::newGame, turnLimit = 300) }
+			val ann = async(Dispatchers.IO) {
+				client().use { client ->
+					client.hello("Ann")
+					val welcome = client.skipTo<ServerMessage.Welcome>()
+					assertFalse(welcome.cheats)
+					val first = client.skipTo<ServerMessage.Question>()
+					client.send(ClientMessage.Give(first.id, welcome.you, "Gold"))
+					assertEquals(ServerMessage.Rejected(first.id, "Cheats are off: the server was started without --cheat"), client.next<ServerMessage.Rejected>())
+					client.playRandomly(Random(16), welcome, waiting = first)
+				}
+			}
+			ann.await()
+			assertTrue(game.await().isOver)
 		}
 	}
 

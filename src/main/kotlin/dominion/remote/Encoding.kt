@@ -61,7 +61,7 @@ internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
  * sent again on a resume, which can be partway through a turn, so the cards are described as they
  * are all game ([CardInfo]), not as this turn has them (Bridge, Inheritance).
  */
-internal fun welcome(game: Game, you: PlayerId) = ServerMessage.Welcome(
+internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false) = ServerMessage.Welcome(
 	protocol = PROTOCOL_VERSION,
 	you = you.index,
 	players = game.players.map { it.name },
@@ -76,6 +76,7 @@ internal fun welcome(game: Game, you: PlayerId) = ServerMessage.Welcome(
 		CardInfo(pile.name, costText(pile.printedCost, if (pile.potion) 1 else 0), pile.types.map { "$it" }, pileSummaryOf(pile))
 	},
 	events = game.events.map { CardInfo(it.name, costText(it.cost, 0), listOf("Event"), summaryOf(it)) },
+	cheats = cheats,
 )
 
 /** The last message to the player in seat [you]: the result, as they'd read it in the console. */
@@ -109,6 +110,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.Bought ->
 		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it.isNone }?.toString())
 	is GameEvent.EventBought -> EventData.EventBought(event.player.index, event.event.name)
+	is GameEvent.Given -> EventData.Given(event.by.index, event.to.index, event.card.name, event.onDeck)
 	is GameEvent.PileTokenMoved -> EventData.PileTokenMoved(event.player.index, event.token.name, event.pile)
 	is GameEvent.EstateTokenMoved -> EventData.EstateTokenMoved(event.player.index, event.card.name)
 	is GameEvent.EmbargoTokenAdded -> EventData.EmbargoTokenAdded(event.player.index, event.pile, event.total)

@@ -383,6 +383,26 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		game.record(GameEvent.CoffersTaken(player.id, amount, player.coffers))
 	}
 
+	/** Does what this player's decider did instead of answering a question, which is then asked again. */
+	private fun doInstead(answer: Answer.Instead) = when (answer) {
+		is Answer.SpendCoffers -> spendCoffers(answer.count)
+		is Answer.Give -> give(answer)
+	}
+
+	/**
+	 * A cheat, for testing: [gift]'s card, the top card of a pile, goes into a player's hand. It's
+	 * logged as given, so no one takes it for a gain, which it isn't.
+	 */
+	private fun give(gift: Answer.Give) {
+		val pile = game.zoneOf(gift.card)
+		require((pile is SupplyPile || pile is NonSupplyPile) && pile.top === gift.card) {
+			"Only the top card of a pile can be given, which ${gift.card} isn't"
+		}
+		game.record(GameEvent.Given(gift.by, gift.to, gift.card.def, gift.onDeck))
+		val to = game.player(gift.to)
+		game.move(gift.card, if (gift.onDeck) to.deck else to.hand)
+	}
+
 	/**
 	 * Spends [count] Coffers tokens for +$[count]: a decider's [Answer.SpendCoffers], or a card's
 	 * own question ([spendAnyCoffers]). Only on this player's own turn and no more than they have
@@ -414,7 +434,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val prompt = "Spend how many Coffers?"
 			val choice = AmountChoice(prompt, options, subject)
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
-				is Answer.SpendCoffers -> spendCoffers(answer.count)
+				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {
 					val count = answer.value
 					require(count in 0..most) { "$player chose option $count of ${most + 1} for \"$prompt\"" }
@@ -665,7 +685,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val prompt = "Overpay for ${card.def}? (it costs ${costText(costOf(card.def), potionsIn(card.def))}; you have ${costText(turn.coins, turn.potions)})"
 			val choice = AmountChoice(prompt, options.map { Option(it.toString(), it) }, subject = card)
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
-				is Answer.SpendCoffers -> spendCoffers(answer.count)
+				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {
 					require(answer.value in options.indices) { "$player chose option ${answer.value} of ${options.size} for \"$prompt\"" }
 					return options[answer.value]
@@ -771,8 +791,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone, pick.rule)
 			val chosen = when (val answer = game.deciderFor(player).chooseCards(game, player, choice)) {
 				is Answer.Chosen -> answer.value
-				is Answer.SpendCoffers -> {
-					spendCoffers(answer.count)
+				is Answer.Instead -> {
+					doInstead(answer)
 					continue
 				}
 			}
@@ -798,8 +818,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			if (choice.cards.isEmpty() && choice.events.isEmpty()) return null
 			val purchase = when (val answer = game.deciderFor(player).chooseBuy(game, player, choice)) {
 				is Answer.Chosen -> answer.value
-				is Answer.SpendCoffers -> {
-					spendCoffers(answer.count)
+				is Answer.Instead -> {
+					doInstead(answer)
 					continue
 				}
 			}
@@ -833,7 +853,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		while (true) {
 			when (val answer = question(game.deciderFor(player))) {
 				is Answer.Chosen -> return answer.value
-				is Answer.SpendCoffers -> spendCoffers(answer.count)
+				is Answer.Instead -> doInstead(answer)
 			}
 		}
 	}

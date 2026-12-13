@@ -79,6 +79,14 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			is GameEvent.Bought ->
 				"  ${subject(event.player, "buy", "buys")} ${event.card}" + if (event.overpaid.isNone) "" else ", overpaying ${event.overpaid}"
 			is GameEvent.EventBought -> "  ${subject(event.player, "buy", "buys")} the Event ${event.event}"
+			// "Max cheats: Gold into their hand", "You cheat: Chapel onto Bot's deck".
+			is GameEvent.Given -> {
+				val whose = when (event.to) {
+					viewer, event.by -> possessive(event.to)
+					else -> "${game.player(event.to).name}'s"
+				}
+				"  ${subject(event.by, "cheat", "cheats")}: ${event.card} ${if (event.onDeck) "onto $whose deck" else "into $whose hand"}"
+			}
 			is GameEvent.PileTokenMoved ->
 				"  ${subject(event.player, "put", "puts")} ${their(event.player)} ${event.token.label} on the ${event.pile} pile"
 			is GameEvent.EstateTokenMoved -> "  ${subject(event.player, "put", "puts")} ${their(event.player)} Estate token on ${event.card}"

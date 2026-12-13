@@ -1,6 +1,7 @@
 package dominion.remote
 
 import dominion.game.Game
+import dominion.game.PlayerScope
 import dominion.game.Seat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,8 @@ class GameServer(
 	private val say: (String) -> Unit = ::println,
 	/** Runs when an undo has gone back to a question ([ClientMessage.Undo]): with the game now, who undid, and the question's prompt. */
 	private val undone: (game: Game, player: String, prompt: String) -> Unit = { _, _, _ -> },
+	/** Whether players may cheat, for testing ([ClientMessage.Give]): everyone is told so in the welcome. */
+	private val cheats: Boolean = false,
 ) {
 	init {
 		require(remoteSeats >= 1) { "A server needs a player to connect" }
@@ -114,7 +117,11 @@ class GameServer(
 		while (true) {
 			val now = game
 			// `async` starts a coroutine that gives a value (a `Deferred`), here once the game is over.
-			val playing = async { now.playToEnd(turnLimit) }
+			val playing = async {
+				// Every game played here starts from the beginning, a replay too, so it's asked again then.
+				if (cheats) setUpWithCheats(now)
+				now.playToEnd(turnLimit)
+			}
 			// `select` waits for whichever comes first: the game's end, or an undo.
 			val undo = select<Pair<Remote, Int>?> {
 				playing.onAwait { null }
@@ -131,6 +138,22 @@ class GameServer(
 		for (remote in remotes) remote.outgoing.close()
 		pumps.joinAll()
 		return game
+	}
+
+	/**
+	 * With cheats on, each person is asked, once the hands are dealt and before the first turn,
+	 * whether to set anything up: a question with one option, at which they can `give` cards (into
+	 * their opening hand, before any Action phase has gone by) until they go on. Bots aren't asked:
+	 * they don't cheat. It's a question like any other, so an undo can go back to it.
+	 */
+	private suspend fun setUpWithCheats(game: Game) {
+		for (remote in remotes.sortedBy { it.seat }) {
+			PlayerScope(game, game.players[remote.seat]).choose(
+				listOf("Start the game"),
+				prompt = "Cheats are on: set up anything first, like 'give me Village' (or with -d, onto a deck), then Enter to start",
+				inLog = false,
+			)
+		}
 	}
 
 	/**
@@ -255,7 +278,7 @@ class GameServer(
 			if (who < remotes.size) {
 				val remote = remotes[who]
 				remote.seat = seat
-				remote.decider = RemoteDecider(seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) })
+				remote.decider = RemoteDecider(seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) }, cheats = cheats)
 				Seat(remote.name, remote.decider)
 			} else {
 				bots[who - remotes.size]
@@ -301,6 +324,7 @@ class GameServer(
 				say("${remote.name} undid, back to: $prompt")
 				undone(game, remote.name, prompt)
 			},
+			cheats = cheats,
 		)
 		seats = seats.mapIndexed { seat, it -> if (seat == remote.seat) Seat(remote.name, remote.decider) else it }
 		return newGame(seats, random)

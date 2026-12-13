@@ -170,6 +170,10 @@ class Screen:
 		"""text, an Event's name, in the Actions' gray (an Event has no types), if colors are on."""
 		return self.paint_types((), text)
 
+	def warn(self, text: str) -> str:
+		"""text that should stand out (cheats are on), in bold red if colors are on."""
+		return f"\x1b[1;38;2;230;60;60m{text}\x1b[0m" if self.colors else text
+
 	def grouped(self, names: list[str]) -> str:
 		"""'Smithy, Copper x3, Estate': the cards in listing order, with a count for copies."""
 		counts: dict[str, int] = {}

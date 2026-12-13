@@ -16,6 +16,7 @@ import dominion.game.Player
 import dominion.game.PlayerId
 import dominion.game.Sight
 import dominion.game.YesNoChoice
+import dominion.game.Zone
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
 
@@ -47,6 +48,9 @@ import kotlinx.coroutines.channels.SendChannel
  * [undoing] says the replay is for the player's undo ([ClientMessage.Undo]): once the replies run
  * out, the question it's at is the one they went back to, and they're told so
  * ([ServerMessage.Undone]) before it's asked again; then [undone] runs, with its prompt.
+ *
+ * With [cheats] on (`--cheat`), the player can give anyone a card instead of answering
+ * ([ClientMessage.Give]). It's a reply like any other, so it's kept and replayed with the rest.
  */
 class RemoteDecider(
 	private val seat: Int,
@@ -56,6 +60,7 @@ class RemoteDecider(
 	replaying: List<ClientMessage.Reply> = emptyList(),
 	private val undoing: Boolean = false,
 	private val undone: (Game, String) -> Unit = { _, _ -> },
+	private val cheats: Boolean = false,
 ) : Decider {
 	private val viewer = PlayerId(seat)
 	private val sight = Sight(viewer)
@@ -85,7 +90,7 @@ class RemoteDecider(
 
 	/** Sends the [ServerMessage.Welcome], then what has happened so far. Call it as the game starts. */
 	suspend fun start(game: Game) {
-		outgoing.send(welcome(game, viewer))
+		outgoing.send(welcome(game, viewer, cheats))
 		catchUp(game)
 	}
 
@@ -97,7 +102,7 @@ class RemoteDecider(
 	 * question, as usual.
 	 */
 	suspend fun replay(game: Game) {
-		outgoing.send(welcome(game, viewer))
+		outgoing.send(welcome(game, viewer, cheats))
 		// Seen again from the start, with a new Sight and formatter, since both keep track as they go.
 		val events = seenEvents(game, 0 until sent, Sight(viewer), EventFormatter(game, viewer))
 		if (events.isNotEmpty()) outgoing.send(ServerMessage.Events(events))
@@ -148,7 +153,7 @@ class RemoteDecider(
 		val id = ++lastQuestion
 		catchUp(game)
 		// `removeFirstOrNull` takes the first reply, if there is one: then that's the answer.
-		toReplay.removeFirstOrNull()?.let { return replayed(it, id, asked) }
+		toReplay.removeFirstOrNull()?.let { return replayed(game, it, id, asked) }
 		if (muted) {
 			// The replay has caught up: from here on, the player is asked.
 			muted = false
@@ -163,13 +168,13 @@ class RemoteDecider(
 		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight))
 		waiting = question
 		outgoing.send(question)
-		val answer = receiveReply(question, asked)
+		val answer = receiveReply(game, question, asked)
 		waiting = null
 		return answer
 	}
 
 	/** Waits for a reply to [question] that fits, rejecting the ones that don't. */
-	private suspend fun <T> receiveReply(question: ServerMessage.Question, asked: Asked<T>): Answer<T> {
+	private suspend fun <T> receiveReply(game: Game, question: ServerMessage.Question, asked: Asked<T>): Answer<T> {
 		val id = question.id
 		val coffers = question.coffers
 		while (true) {
@@ -181,7 +186,8 @@ class RemoteDecider(
 					else "You can spend 1 to $coffers Coffers now"
 				// `try` is an expression: its value is the block's, or the `catch` block's.
 				else -> try {
-					return Answer.Chosen(asked.read(reply)).also { replies += reply }
+					val answer = if (reply is ClientMessage.Give) gift(game, reply) else Answer.Chosen(asked.read(reply))
+					return answer.also { replies += reply }
 				} catch (e: BadReply) {
 					e.message ?: "That doesn't answer the question"
 				}
@@ -195,15 +201,32 @@ class RemoteDecider(
 	 * reach the same question, or whose reply doesn't fit it, has gone differently: a bug, since
 	 * the game should play out the same.
 	 */
-	private fun <T> replayed(reply: ClientMessage.Reply, id: Int, asked: Asked<T>): Answer<T> {
+	private fun <T> replayed(game: Game, reply: ClientMessage.Reply, id: Int, asked: Asked<T>): Answer<T> {
 		check(reply.question == id) { "The replay went differently: question $id came where question ${reply.question} was" }
 		replies += reply
 		if (reply is ClientMessage.SpendCoffers) return Answer.SpendCoffers(reply.count)
 		return try {
-			Answer.Chosen(asked.read(reply))
+			if (reply is ClientMessage.Give) gift(game, reply) else Answer.Chosen(asked.read(reply))
 		} catch (e: BadReply) {
 			throw IllegalStateException("The replay went differently: question $id's reply no longer fits (${e.message})")
 		}
+	}
+
+	/**
+	 * The cheat [reply] asks for: the top card of the pile it names, into a player's hand. The name
+	 * is a card's, any case, as it's on top of a pile (a Knight), or else a pile's (Knights). Only
+	 * cards in the game's piles can be given: a card that isn't in the game would be one the game,
+	 * and the client, know nothing of.
+	 */
+	private fun gift(game: Game, reply: ClientMessage.Give): Answer.Give {
+		if (!cheats) throw BadReply("Cheats are off: the server was started without --cheat")
+		val to = game.players.getOrNull(reply.player) ?: throw BadReply("There's no player in seat ${reply.player}")
+		val piles: List<Zone> = game.supply.piles + game.pilesOutsideSupply
+		val pile = piles.firstOrNull { it.top?.def?.name.equals(reply.card, ignoreCase = true) }
+			?: piles.firstOrNull { it.name.equals(reply.card, ignoreCase = true) }
+			?: throw BadReply("No pile in this game has ${reply.card} on top: only cards from the game's piles can be given (add one with --cards)")
+		val card = pile.top ?: throw BadReply("The ${pile.name} pile is empty")
+		return Answer.Give(viewer, to.id, card, onDeck = reply.deck)
 	}
 
 	/**

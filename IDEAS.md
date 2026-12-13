@@ -382,7 +382,9 @@ rejected, not applied to the wrong one: `cards` (ids), `option` (an index), `opt
 `yesNo`, `name` (a card's name), and `spendCoffers` (how many, which is `Answer.SpendCoffers`:
 the engine then asks again, so a new question with a new number follows). And `undo`, with the
 number of a question the player answered: go back to it (below). Added without a new protocol
-version: a client that doesn't know it never sends it, so is never sent `undone`.
+version: a client that doesn't know it never sends it, so is never sent `undone`. And `give`, a
+cheat (below), with a seat and a card's name; the `welcome` says whether cheats are on
+(`cheats`), and a cheat is the event `given`.
 
 How each `Decider` call is asked and answered:
 
@@ -652,6 +654,42 @@ replaying turns out slow.
   for the question being asked, which still stands.
 - Undoing after drawing shows what's coming, and since the shuffle is the seed's, it comes
   again: fine for practising against a bot.
+
+**Cheats, for testing.** `dominion serve --cheat` (and so `play --cheat`) lets any player type
+`give me Gold` or `give Bot Chapel` at any question: the top card of that card's pile goes into
+the player's hand, or with `-d` (`--deck`), onto their deck. Made to stay out of the engine's way,
+as something only for testing:
+
+- It's done instead of answering, as spending Coffers is: `Answer.Give`, beside
+  `Answer.SpendCoffers` under `Answer.Instead`, "something done instead of answering, after which
+  the question is asked again". The engine's questions handle every `Instead` in one place
+  (`PlayerScope.doInstead`), so the question comes again made afresh: a Gold given at "Play
+  Treasures" is among the Treasures to play. Villagers, later, would be another `Instead`.
+- Only from a pile, Supply or not: the card is one of the game's, moved as any card is
+  (`Game.move`), so tracking and what each player sees stay right, the pile gets smaller
+  (testing a pile running out works), and the client already knows the card from the `welcome`.
+  A card not in the game isn't made up: one in no pile is refused, and `--cards` puts it in. It's
+  put into the hand, not gained, so nothing happens on gaining it; the log says "Max cheats: Gold
+  into their hand" (`GameEvent.Given`).
+- It's a reply like any other, so `RemoteDecider` keeps it with the rest, and an undo replays
+  it: taking the top card of a pile uses no random numbers, so the replay goes the same.
+- When to give: the engine asks "Play an Action card" only with an Action in hand, so a card
+  given at "Play Treasures" comes after the Action phase, and one given in the Buy phase is
+  discarded in Clean-up. So `-d` puts it on the deck, where Clean-up draws it into the next hand.
+  And with cheats on, each person is asked once before the first turn, with their hand dealt,
+  "set up anything first, then Enter to start" (`GameServer.setUpWithCheats`): a question with
+  one option, at which they can give cards into their opening hand. It's asked in the game's own
+  run, so a replay asks it again and an undo can go back to it. Bots aren't asked. (Always asking
+  for an Action, with cheats on, would give a moment every turn, but the engine skips a card
+  question with nothing to choose before asking it, and it would be an Enter every turn.)
+- What's typed is split into words by hand, not with argparse, which exits on a mistake and
+  needs `nargs` for names of several words: `-d` is taken out wherever it is. If more commands
+  get flags, an `ArgumentParser` whose `error()` raises the client's `BadInput` would do. Answers
+  (`village`, `1 3`) have their own parser, which flags on answers (Ways' `-w`, later) would go in.
+- Allowed in any game, with people or bots, but never hidden: the server's title and the log
+  say "with cheats on", the client says so when the game starts and on every status line, and
+  every cheat is in everyone's log. The server refuses a `give` without `--cheat`.
+- The Kotlin console has none of it, as with other new player features.
 
 The same replies with the seed are a whole game's record, so they could also give saving and
 resuming without writing out any game state, and watching a game again.

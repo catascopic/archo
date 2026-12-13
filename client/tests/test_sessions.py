@@ -475,6 +475,50 @@ class Undoing(unittest.TestCase):
 		self.assertIn("The server says: Undo is only for a game against bots", shown)
 
 
+class Cheating(unittest.TestCase):
+	DISCARD_DECK = Undoing.DISCARD_DECK
+
+	def test_with_cheats_on_give_sends_who_to_and_the_card_and_says_cheats_are_on(self):
+		gold = {"name": "Gold", "cost": "$6", "types": ["Treasure"], "summary": "$3"}
+		welcome = WELCOME | {"players": ["Max", "Bot 2"], "cards": CARDS + [gold], "cheats": True}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, welcome, Undoing.TRASH | {"id": 2})
+			self.assertEqual({"type": "give", "question": 2, "player": 0, "card": "Gold"}, c.receive())
+			c.send({"type": "events", "events": [event("  You cheat: Gold into your hand")]}, self.DISCARD_DECK | {"id": 3})
+			self.assertEqual({"type": "give", "question": 3, "player": 1, "card": "Throne Room", "deck": True}, c.receive(), "as the game spells it")
+			c.send({"type": "rejected", "question": 3, "reason": "The Throne Room pile is empty"})
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		typed = ["give me Gold", "give", "give Ann Gold", "give bot 2 -d throne room", "n"]
+		status, shown, received = session(script, typed)
+		self.assertEqual(0, status)
+		self.assertEqual({"type": "option", "question": 3, "index": 1}, received[-1])
+		self.assertIn("Cheats are on, for testing", shown)
+		self.assertIn("Cheats on\nHand:", shown, "on the status line")
+		self.assertIn("  You cheat: Gold into your hand", shown)
+		self.assertEqual(2, shown.count("Type 'give', who to ('me', or Max, Bot 2) and a card, like 'give me Gold'."))
+		self.assertIn("The server says: The Throne Room pile is empty", shown)
+
+	def test_with_cheats_off_give_is_refused_here(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.DISCARD_DECK)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["give me Gold", "y"])
+		self.assertEqual({"type": "option", "question": 2, "index": 0}, received[-1])
+		self.assertIn("Cheats are off: start the server with --cheat to use 'give'.", shown)
+		self.assertNotIn("Cheats on", shown)
+
+
 class Addresses(unittest.TestCase):
 	def test_addresses(self):
 		self.assertEqual(("localhost", 7777), parse_address("localhost"))

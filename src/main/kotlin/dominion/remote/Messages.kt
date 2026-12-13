@@ -101,6 +101,8 @@ sealed interface ServerMessage {
 		val piles: List<CardInfo> = emptyList(),
 		/** The game's Events (Adventures), described as cards are, with the type "Event". */
 		val events: List<CardInfo> = emptyList(),
+		/** Whether cheats are on (`--cheat`): any player can [ClientMessage.Give] a card. */
+		val cheats: Boolean = false,
 	) : ServerMessage
 
 	/**
@@ -216,6 +218,16 @@ sealed interface ClientMessage {
 	@Serializable
 	@SerialName("spendCoffers")
 	data class SpendCoffers(override val question: Int, val count: Int) : Reply
+
+	/**
+	 * A cheat, for testing, in a game whose server was started with `--cheat` ([ServerMessage.Welcome.cheats]):
+	 * put the top card of the pile of [card] (a card's name, any case, or a pile's) into the hand
+	 * of the player in seat [player], or on top of their [deck], instead of answering. The question
+	 * is then asked again, with a new number, as after spending Coffers.
+	 */
+	@Serializable
+	@SerialName("give")
+	data class Give(override val question: Int, val player: Int, val card: String, val deck: Boolean = false) : Reply
 }
 
 /**
@@ -345,6 +357,11 @@ sealed interface EventData {
 	@Serializable
 	@SerialName("eventBought")
 	data class EventBought(val player: Int, val event: String) : EventData
+
+	/** A cheat (`--cheat`): [by] put a [card] from its pile into [to]'s hand, or on top of their [deck]. */
+	@Serializable
+	@SerialName("given")
+	data class Given(val by: Int, val to: Int, val card: String, val deck: Boolean = false) : EventData
 
 	/** [token]: "PLUS_CARD", "PLUS_ACTION", "PLUS_BUY", "PLUS_COIN", "MINUS_COST" or "TRASHING"; [pile]: the Supply pile it's on now. */
 	@Serializable
