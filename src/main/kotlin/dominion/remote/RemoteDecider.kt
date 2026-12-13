@@ -151,9 +151,12 @@ class RemoteDecider(
 	 */
 	private suspend fun <T> ask(game: Game, player: Player, prompt: String, asked: Asked<T>): Answer<T> {
 		val id = ++lastQuestion
+		val read: (ClientMessage.Reply) -> Answer<T> = { reply ->
+			if (reply is ClientMessage.Give) gift(game, reply) else Answer.Chosen(asked.read(reply))
+		}
 		catchUp(game)
 		// `removeFirstOrNull` takes the first reply, if there is one: then that's the answer.
-		toReplay.removeFirstOrNull()?.let { return replayed(game, it, id, asked) }
+		toReplay.removeFirstOrNull()?.let { return replayed(it, id, read) }
 		if (muted) {
 			// The replay has caught up: from here on, the player is asked.
 			muted = false
@@ -168,13 +171,13 @@ class RemoteDecider(
 		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight))
 		waiting = question
 		outgoing.send(question)
-		val answer = receiveReply(game, question, asked)
+		val answer = receiveReply(question, read)
 		waiting = null
 		return answer
 	}
 
-	/** Waits for a reply to [question] that fits, rejecting the ones that don't. */
-	private suspend fun <T> receiveReply(game: Game, question: ServerMessage.Question, asked: Asked<T>): Answer<T> {
+	/** Waits for a reply to [question] that fits, rejecting the ones that don't. [read] turns a reply into its answer. */
+	private suspend fun <T> receiveReply(question: ServerMessage.Question, read: (ClientMessage.Reply) -> Answer<T>): Answer<T> {
 		val id = question.id
 		val coffers = question.coffers
 		while (true) {
@@ -186,8 +189,7 @@ class RemoteDecider(
 					else "You can spend 1 to $coffers Coffers now"
 				// `try` is an expression: its value is the block's, or the `catch` block's.
 				else -> try {
-					val answer = if (reply is ClientMessage.Give) gift(game, reply) else Answer.Chosen(asked.read(reply))
-					return answer.also { replies += reply }
+					return read(reply).also { replies += reply }
 				} catch (e: BadReply) {
 					e.message ?: "That doesn't answer the question"
 				}
@@ -199,14 +201,14 @@ class RemoteDecider(
 	/**
 	 * The answer [reply] gave the first time to question [id], given again. A replay that doesn't
 	 * reach the same question, or whose reply doesn't fit it, has gone differently: a bug, since
-	 * the game should play out the same.
+	 * the game should play out the same. [read] turns a reply into its answer.
 	 */
-	private fun <T> replayed(game: Game, reply: ClientMessage.Reply, id: Int, asked: Asked<T>): Answer<T> {
+	private fun <T> replayed(reply: ClientMessage.Reply, id: Int, read: (ClientMessage.Reply) -> Answer<T>): Answer<T> {
 		check(reply.question == id) { "The replay went differently: question $id came where question ${reply.question} was" }
 		replies += reply
 		if (reply is ClientMessage.SpendCoffers) return Answer.SpendCoffers(reply.count)
 		return try {
-			if (reply is ClientMessage.Give) gift(game, reply) else Answer.Chosen(asked.read(reply))
+			read(reply)
 		} catch (e: BadReply) {
 			throw IllegalStateException("The replay went differently: question $id's reply no longer fits (${e.message})")
 		}
