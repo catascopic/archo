@@ -227,12 +227,12 @@ class Play internal constructor(
  * waiting for their turn to come round. The answers are then carried out in turn order. So each
  * victim's effect runs up to that question in turn, and waits there; then each finishes in turn,
  * the next starting once the one before is done. An effect with no such question runs to its end
- * in its turn, as if asked one at a time. For now the questions are still asked one after the
- * other; the order they're asked in is what's changed.
+ * in its turn, as if asked one at a time. The next victim starts as soon as the one before has
+ * been sent their question, so while one player thinks, the next is asked.
  *
  * Each victim's effect runs in a coroutine of its own (`async`, which gives back a `Deferred`, a
  * result to `await`, like Java's `Future`), so it can wait partway through. Only one runs at a
- * time: each waits for the one before it to reach its question or finish. `coroutineScope` waits
+ * time: each waits for the one before it to send its question or finish. `coroutineScope` waits
  * for all of them, and if one fails, the attack fails with it.
  *
  * It's an extension, with the caller's type as [A], so that `attacker` has that type: called in a
@@ -243,7 +243,7 @@ suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T
 	val victims = others.filterNot { isUnaffected(it.player) }
 	return coroutineScope {
 		val started = victims.map { victim ->
-			val go = AttackGo()
+			val go = TurnOrderSlot()
 			val result = async {
 				try {
 					AttackScope(game, victim.player, this@attack, go).effect()
@@ -266,8 +266,8 @@ suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T
  * and carrying out the answer. `CompletableDeferred` is a result that's set by hand, once:
  * waiting on it (`await`) suspends until `complete` is called.
  */
-internal class AttackGo {
-	/** Set once the victim's effect has asked its question ahead, or has finished without one. */
+internal class TurnOrderSlot {
+	/** Set once the victim's effect is asking its question ahead, or has finished without one. */
 	val asked = CompletableDeferred<Unit>()
 
 	/** Set when it's the victim's go: everyone before them in turn order is done. */
@@ -286,27 +286,37 @@ class AttackScope<out A : PlayerScope> internal constructor(
 	game: Game,
 	victim: Player,
 	val attacker: A,
-	private val go: AttackGo,
+	private val go: TurnOrderSlot,
 ) : PlayerScope(game, victim) {
 	/**
-	 * The first question asked this way is asked before the victim's go, and the effect waits
-	 * there until it's their go. Then the question is made again from the game as it is: if it's
-	 * the same question, from the same cards, none of which has moved since, the answer stands;
-	 * otherwise it's asked again, since things have happened that may change it (another victim's
-	 * discarded Tunnel can't, but a card that changed this player's hand could). Later questions,
-	 * after the victim's go has come, are asked as usual.
+	 * The first question asked this way is asked before the victim's go, and once it's sent, the
+	 * next victim goes on, to be asked theirs while this one thinks. The effect waits with the
+	 * answer until it's their go. Then the question is made again from the game as it is:
+	 * - the same question, from the same cards, none of which has moved since: the answer stands
+	 *   (another victim's discarded Tunnel gaining them a Gold changes nothing);
+	 * - the cards to choose from changed, but the answer can still be carried out (a card added
+	 *   to the hand, and another taken, the chosen ones still there): the player is asked whether
+	 *   to keep it, since they might choose differently now;
+	 * - the answer can't be carried out (a chosen card has moved, or the number to choose has
+	 *   changed): it's asked again.
+	 * Later questions, after the victim's go has come, are asked as usual.
 	 */
 	override suspend fun chooseAhead(pick: () -> CardPick?): List<Card> {
 		if (go.asked.isCompleted) return super.chooseAhead(pick)
 		val before = pick()
 		val from = before?.from?.map(game::track).orEmpty()
+		go.asked.complete(Unit) // the question is as good as sent: nothing changes the game until it's answered
 		val answer = before?.let { chooseCards(it) }.orEmpty()
-		go.asked.complete(Unit)
 		go.yourGo.await()
-		val now = pick()
-		val same = before != null && now != null && now.min == before.min && now.max == before.max &&
-			from.all(game::isTrackable) && now.from.count() == from.size
-		return if (same) answer else now?.let { chooseCards(it) }.orEmpty()
+		val now = pick() ?: return emptyList()
+		if (before == null) return chooseCards(now)
+		val untouched = from.all(game::isTrackable) && now.from.count() == from.size
+		if (untouched && now.min == before.min && now.max == before.max) return answer
+		val chosen = from.filter { it.card in answer }
+		val stillFits = answer.isNotEmpty() && chosen.all(game::isTrackable) && answer.size in now.min..now.max && answer.all { it in now.from }
+		val names = answer.joinToString { it.def.name }
+		if (stillFits && yesNo("Since you chose, the cards you chose from have changed. Keep your choice ($names)?")) return answer
+		return chooseCards(now.copy(prompt = { "Since you chose, the cards you chose from have changed. ${now.promptText()}" }))
 	}
 }
 

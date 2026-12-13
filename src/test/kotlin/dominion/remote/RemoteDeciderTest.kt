@@ -48,9 +48,9 @@ class RemoteDeciderTest : CardTest(players = 3) {
 		remote.start(game)
 		next<ServerMessage.Welcome>()
 		PlayerScope(game, bob).gain(Silver)
-		remote.waitingFor(game, seat = 1)
+		remote.waitingFor(game, seats = listOf(1))
 		assertEquals("  Bob gains Silver", next<ServerMessage.Events>().events.single().text)
-		assertEquals(ServerMessage.Waiting(1), next<ServerMessage.Waiting>())
+		assertEquals(ServerMessage.Waiting(listOf(1)), next<ServerMessage.Waiting>())
 	}
 
 	@Test

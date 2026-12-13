@@ -22,6 +22,11 @@ def names_of(cards: Sequence[SeenCard] | None) -> list[str]:
 	return [card.name for card in cards or ()]
 
 
+def and_list(names: list[str]) -> str:
+	"""'Bob', 'Bob and Carol', 'Bob, Carol and Dee'."""
+	return names[0] if len(names) == 1 else f"{", ".join(names[:-1])} and {names[-1]}"
+
+
 class Client:
 	"""
 	One player's side of a game: shows what the server sends, and has the person at the keyboard
@@ -47,7 +52,7 @@ class Client:
 		self.players: list[str] = []
 		self.you = 0  # this player's seat
 		self.cheats = False  # whether the server lets players cheat ('give'), for testing
-		self.waiting_for: int | None = None  # the seat last said to be keeping the game waiting, until something moves on
+		self.waiting_for: list[int] | None = None  # the seats last said to be keeping the game waiting, until something moves on
 		self.details = False  # whether a question that lists cards says what each one does (the 'details' command)
 		self.autoplay_paused = False  # whether the person has turned autoplay off for now, to be asked everything (the 'autoplay' command)
 		# The ids of the questions the person answered (not autoplay), in order: 'undo' goes back to the last.
@@ -92,12 +97,12 @@ class Client:
 		elif kind == "events":
 			self.show_events(message["events"])
 		elif kind == "waiting":
-			# Said once while the same player keeps deciding, and again on a new turn or after your own question.
-			seat = message["player"]
-			if seat != self.waiting_for:
-				self.waiting_for = seat
-				name = self.players[seat] if seat < len(self.players) else f"seat {seat}"
-				self.line(f"Waiting for {name}...")
+			# Said once while the same players keep deciding, and again when that changes, on a new
+			# turn, or after your own question. Several decide at once when an Attack asks its victims.
+			seats = message["players"]
+			if seats != self.waiting_for:
+				self.waiting_for = seats
+				self.line(f"Waiting for {and_list([self.players[seat] if seat < len(self.players) else f"seat {seat}" for seat in seats])}...")
 		elif kind == "question":
 			self.question = message
 			self.waiting_for = None

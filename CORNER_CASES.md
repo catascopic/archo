@@ -176,8 +176,10 @@ Each has a test; the test name is given where it isn't obvious.
   out, as at a table, and the discards then happen in turn order. The rules say to resolve each
   player in turn, choices included, so asking ahead must change nothing: an answer stands only if
   the question, made again at the victim's go, is the same, from the same cards, none of them
-  moved. Another victim's Tunnel gaining a Gold changes nothing; a card added to the hand, or a
-  chosen card taken away, means asking again, and so does a hand that had nothing to discard
+  moved. Another victim's Tunnel gaining a Gold changes nothing. If the cards changed but the
+  answer can still be carried out (the same number to discard, the chosen cards still there),
+  the victim is asked whether to keep it; if it can't (a chosen card taken away, or a card added
+  so there's one more to discard), it's asked again, and so is a hand that had nothing to discard
   and has grown. Whatever an effect does before its question (Margrave's draw, Followers'
   Curse) happens in turn order, before anyone discards. *Resolving effects: Each other
   player.* (`AskingAheadTest`)

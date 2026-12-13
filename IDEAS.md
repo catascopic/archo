@@ -357,9 +357,11 @@ From the server (`ServerMessage`):
 - `welcome`: protocol version, your seat, the players, the game's cards (as above), and its
   setup: the kingdom, the cards chosen for extra piles (Bane) and whether it's with Colonies.
   Sent as the game starts, and again on a resume.
-- `waiting`: the game is waiting for another player, by seat, to decide something. Sent to every
-  other remote player each time one is asked something, after the events up to then, so while
-  one player thinks, everyone else sees what has happened and who they're waiting for. Not for
+- `waiting`: the game is waiting for other players, by seat, to decide something: more than one
+  when they're asked at once (an Attack's victims; protocol 5, before which it was one seat).
+  Sent, after the events up to then, to every remote player not deciding anything, each time
+  someone is asked and each time someone answers while others are still deciding, so while
+  players think, everyone else sees what has happened and who they're waiting for. Not for
   bots, which answer at once. A player who comes back is told too.
 - `events`: what just happened, as this player saw it: each event's data (`EventData`), with
   hidden cards left out (see "What the engine needs first"), and its line of text.
@@ -541,8 +543,9 @@ interrupt a read from a socket, so it did nothing until the next message came. S
 `socket.makefile` can't be read again after a timeout, `Connection` splits the lines itself.
 
 It prints the kingdom at the start, as the console does, and "Waiting for Bob..." when the
-game waits for someone else: once while the same player keeps deciding, and again on a new
-turn or after a question of its own.
+game waits for someone else ("Waiting for Bob and Carol..." when they're asked at once): once
+while the same players keep deciding, and again when that changes, on a new turn, or after a
+question of its own.
 
 What the Kotlin console has and this doesn't, yet: saving its own log file (the server saves
 one, as someone watching sees the game).
@@ -735,14 +738,18 @@ at once, and confirms with a victim who chose to discard 2 if the Curses ran out
 1. *Done:* the engine asks ahead. A question asked with `PlayerScope.chooseAhead` inside
    `attack` (only `discardDownTo` so far) is asked of every victim before any answer is carried
    out. Each victim's effect runs in a coroutine of its own up to that question and waits there
-   (`AttackGo`); then each finishes in turn order. At its go the question is made again, and if
-   it isn't the same, from the same untouched cards, it's asked again (case 1, and case 2 by
-   asking again rather than confirming, for now). The questions are still asked one after the
-   other.
-2. Ask at once: start the next victim's effect as soon as the one before has *sent* its question,
-   not once it's answered. The protocol has several questions out at once (`Waiting` lists
-   everyone still choosing), case 2 becomes a confirm, and the Python client shows its question
-   while others are still answering.
+   (`TurnOrderSlot`); then each finishes in turn order. At its go the question is made again, and if
+   it isn't the same, from the same untouched cards, it's asked again (case 1).
+2. *Done:* asked at once. The next victim's effect starts as soon as the one before has sent its
+   question, not once it's answered, so with several players over the network, each victim's
+   `RemoteDecider` has its question out at the same time (each seat still has at most one). Case
+   2 is a confirm: an answer that can still be carried out from changed cards is offered back
+   ("Since you chose, the cards you chose from have changed. Keep your choice (Estate, Estate)?"),
+   and asked again if not kept. In protocol 5, `waiting` lists everyone still deciding, and the
+   server (`GameServer.waitingOn`) tells those not deciding whenever it changes: when someone is
+   asked, and when someone answers while others are still deciding. The Python client needed
+   nothing more: it reads messages in order, so a question that comes while others are deciding
+   is simply shown, and it says "Waiting for Bob and Carol...".
 3. Moat and the attack Reactions at once, through the response loop (`respondTo`), not `attack`;
    your Reaction and your attack question can go out together.
 4. Torturer and Mountebank: each step says what its answer depends on (the Curse pile), and

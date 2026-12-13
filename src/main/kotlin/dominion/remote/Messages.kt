@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 4
+const val PROTOCOL_VERSION = 5
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -106,12 +106,14 @@ sealed interface ServerMessage {
 	) : ServerMessage
 
 	/**
-	 * The game is waiting for the player in seat [player] to decide something. Sent to everyone
-	 * else, after what has happened up to then.
+	 * The game is waiting for the players in these seats to decide something, in the order they
+	 * were asked: more than one when they're asked at once (an Attack's victims). Sent, after what
+	 * has happened up to then, to each player who isn't deciding anything, whenever it changes:
+	 * when someone is asked, and when someone answers and others are still deciding.
 	 */
 	@Serializable
 	@SerialName("waiting")
-	data class Waiting(val player: Int) : ServerMessage
+	data class Waiting(val players: List<Int>) : ServerMessage
 
 	/** What has happened since the last of these, as this player saw it. */
 	@Serializable

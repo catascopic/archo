@@ -8,8 +8,11 @@ import dominion.cards.Militia
 import dominion.cards.Silver
 import dominion.cards.ThroneRoom
 import dominion.cards.Tunnel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** When you discard this, each other player draws a card: a stand-in for a card that changes another player's hand. */
 private object TestGift : CardDef("Test Gift", 2), WhenDiscardThis {
@@ -26,6 +29,15 @@ private object TestRaid : CardDef("Test Raid", 2), WhenDiscardThis {
 
 	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
 		for (other in others) other.discardAll(other.hand.filter { it.def == Silver })
+	}
+}
+
+/** When you discard this, each other player discards their Coppers and draws as many: a stand-in for one that changes a hand but not its size. */
+private object TestSwap : CardDef("Test Swap", 2), WhenDiscardThis {
+	override val optional = false
+
+	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
+		for (other in others) other.draw(other.discardAll(other.hand.filter { it.def == Copper }).size)
 	}
 }
 
@@ -51,6 +63,23 @@ class AskingAheadTest : CardTest(kingdom = listOf(Militia, Tunnel, Margrave, Thr
 		assertEquals(3, carol.hand.size)
 		val discardedTo = game.log.filterIsInstance<GameEvent.Moved>().map { it.to }.filter { it != alice.inPlay }
 		assertEquals(listOf(bob.discard, bob.discard, carol.discard, carol.discard), discardedTo, "discards in turn order")
+	}
+
+	@Test
+	fun `a victim is asked while the one before is still choosing`() {
+		game.put(bob.hand, Copper, Copper, Copper, Estate, Estate)
+		game.put(carol.hand, Copper, Copper, Copper, Estate, Estate)
+		bob.script.pick(Estate, Estate)
+		carol.script.pick(Estate, Estate)
+		val carolAsked = CompletableDeferred<Unit>()
+		carol.script.whenAsked = { carolAsked.complete(Unit) }
+		// Bob answers only once Carol has been asked. Asked one at a time, he'd wait forever, so the timeout ends the test.
+		bob.script.beforeAnswering = { withTimeout(5_000) { carolAsked.await() } }
+
+		play(Militia)
+
+		assertEquals(3, bob.hand.size)
+		assertEquals(3, carol.hand.size)
 	}
 
 	@Test
@@ -81,6 +110,37 @@ class AskingAheadTest : CardTest(kingdom = listOf(Militia, Tunnel, Margrave, Thr
 
 		assertEquals(listOf<CardDef>(Copper, Copper, Copper), carol.hand.defs())
 		assertEquals(2, carol.script.cardChoices.size)
+	}
+
+	@Test
+	fun `a victim whose hand changed but whose answer still fits is asked whether to keep it`() {
+		game.put(bob.hand, Copper, Copper, Copper, TestSwap, Estate)
+		game.put(carol.deck, Silver, Silver, Silver)
+		game.put(carol.hand, Copper, Copper, Copper, Estate, Estate)
+		bob.script.pick(TestSwap, Estate)
+		carol.script.pick(Estate, Estate)
+		carol.script.yes() // keep it
+
+		play(Militia)
+
+		assertEquals(listOf<CardDef>(Silver, Silver, Silver), carol.hand.defs())
+		assertTrue(carol.script.optionChoices.single().prompt.contains("Keep your choice (Estate, Estate)?"))
+	}
+
+	@Test
+	fun `a victim who doesn't keep their answer is asked again`() {
+		game.put(bob.hand, Copper, Copper, Copper, TestSwap, Estate)
+		game.put(carol.deck, Silver, Silver, Silver)
+		game.put(carol.hand, Copper, Copper, Copper, Estate, Estate)
+		bob.script.pick(TestSwap, Estate)
+		carol.script.pick(Estate, Estate)
+		carol.script.no()
+		carol.script.pick(Silver, Estate)
+
+		play(Militia)
+
+		assertEquals(listOf<CardDef>(Estate, Silver, Silver), carol.hand.defs().sortedBy { it.name })
+		assertTrue(carol.script.cardChoices.last().prompt.startsWith("Since you chose, the cards you chose from have changed."))
 	}
 
 	@Test

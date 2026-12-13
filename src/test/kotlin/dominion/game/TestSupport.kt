@@ -90,10 +90,14 @@ class ScriptedDecider : Decider {
 	/** Runs as each card question is asked, so a test can look at the game as it is then. */
 	var whenAsked: () -> Unit = {}
 
+	/** Runs before each card question is answered: a test can make the player take their time, by waiting for something. */
+	var beforeAnswering: suspend () -> Unit = {}
+
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		spending()?.let { return it }
 		cardChoices += choice
 		whenAsked()
+		beforeAnswering()
 		val step = next<PickCards>(player, choice.prompt)
 		return Answer.Chosen(pickMatching(step.defs, choice.options, choice.prompt))
 	}

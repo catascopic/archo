@@ -24,6 +24,14 @@ class Showing(unittest.TestCase):
 		screen.book = CardBook(CARDS)
 		self.assertEqual("\x1b[38;2;240;200;40mCopper\x1b[0m", screen.paint("Copper"))
 
+	def test_waiting_for_players_who_decide_at_once(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.players = ["Max", "Bob", "Carol", "Dee"]
+		for seats in ([1, 2, 3], [1, 2, 3], [2, 3], [3]):
+			client.handle({"type": "waiting", "players": seats})
+		self.assertEqual(["Waiting for Bob, Carol and Dee...\n", "Waiting for Carol and Dee...\n", "Waiting for Dee...\n"], shown)
+
 	def test_used_up_piles_keep_their_color(self):
 		shown = []
 		client = Client(Screen(colors=True, write=shown.append), lambda: None)

@@ -133,7 +133,7 @@ class Sessions(unittest.TestCase):
 			self.assertEqual({"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, c.receive())
 			c.send({"type": "seated", "name": "Max", "token": "T1"}, {"type": "lobby", "players": ["Max", "Bot"], "waitingFor": 0}, WELCOME)
 			# Told twice that the game waits for Ann, while she decides two things: said once.
-			c.send({"type": "waiting", "player": 1}, {"type": "events", "events": [event("  Ann chooses: +2 Cards")]}, {"type": "waiting", "player": 1})
+			c.send({"type": "waiting", "players": [1]}, {"type": "events", "events": [event("  Ann chooses: +2 Cards")]}, {"type": "waiting", "players": [1]})
 			c.send({"type": "events", "events": [event("Turn 1 - Max"), event("  You play Copper"), event("  You play Copper"), event(None)]})
 			c.send(trash)
 			c.receive()  # coffers 1

@@ -69,8 +69,16 @@ class GameServer(
 	/** The game, once it has started. */
 	private var game: Game? = null
 
-	/** Who the game last waited for, so a player who comes back can be told. */
-	private var waitingOn: Remote? = null
+	/**
+	 * Who the game is waiting for, in the order they were asked: more than one when they're asked
+	 * at once (an Attack's victims). Kept so the others can be told, a player who comes back too.
+	 * Once everyone's answered, the last one asked stays, until someone else is: as the game
+	 * goes on without asking anyone (bots playing), it was them it last waited for.
+	 */
+	private val waitingOn = mutableListOf<Remote>()
+
+	/** Whether everyone in [waitingOn] has answered. */
+	private var allAnswered = true
 
 	private var over = false
 
@@ -129,6 +137,8 @@ class GameServer(
 			} ?: break
 			// Stopping the game's coroutine ends it where it waits, for the player's reply.
 			playing.cancelAndJoin()
+			waitingOn.clear()
+			allAnswered = true
 			game = replayTo(undo.first, undo.second, newRandom, newGame)
 			this@GameServer.game = game
 		}
@@ -246,7 +256,8 @@ class GameServer(
 			// What the decider sent that hasn't been passed on yet is dropped: the replay covers it.
 			while (remote.outgoing.tryReceive().isSuccess) continue
 			remote.decider.replay(game)
-			waitingOn?.takeIf { it !== remote }?.let { other -> remote.outgoing.send(ServerMessage.Waiting(other.seat)) }
+			val others = waitingOn.filter { it !== remote }.map { it.seat }
+			if (others.isNotEmpty() && remote !in waitingOn) remote.outgoing.send(ServerMessage.Waiting(others))
 		}
 	}
 
@@ -278,7 +289,10 @@ class GameServer(
 			if (who < remotes.size) {
 				val remote = remotes[who]
 				remote.seat = seat
-				remote.decider = RemoteDecider(seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) }, cheats = cheats)
+				remote.decider = RemoteDecider(
+					seat, remote.outgoing, remote.incoming,
+					beforeAsking = { game -> waitingFor(remote, game) }, answered = { game -> answeredBy(remote, game) }, cheats = cheats,
+				)
 				Seat(remote.name, remote.decider)
 			} else {
 				bots[who - remotes.size]
@@ -318,7 +332,8 @@ class GameServer(
 		seatOrder(random)
 		val replies = remote.decider.replies.takeWhile { it.question < question }
 		remote.decider = RemoteDecider(
-			remote.seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) },
+			remote.seat, remote.outgoing, remote.incoming,
+			beforeAsking = { game -> waitingFor(remote, game) }, answered = { game -> answeredBy(remote, game) },
 			replaying = replies, undoing = true,
 			undone = { game, prompt ->
 				say("${remote.name} undid, back to: $prompt")
@@ -330,10 +345,36 @@ class GameServer(
 		return newGame(seats, random)
 	}
 
-	/** [remote] is about to be asked something: everyone else is brought up to date, and told the game is waiting for them. */
+	/**
+	 * [remote] is about to be asked something: everyone not deciding anything is brought up to
+	 * date, and told who the game is waiting for. Asked once everyone else has answered, they're
+	 * the only one it waits for now.
+	 */
 	private suspend fun waitingFor(remote: Remote, game: Game) {
-		waitingOn = remote
-		for (other in remotes) if (other !== remote) other.decider.waitingFor(game, remote.seat)
+		if (allAnswered) waitingOn.clear()
+		allAnswered = false
+		waitingOn += remote
+		tellWhoIsDeciding(game)
+	}
+
+	/** [remote] has answered: if others are still deciding, everyone not deciding is told who, [remote] included. */
+	private suspend fun answeredBy(remote: Remote, game: Game) {
+		val stillDeciding = waitingOn.filter { it !== remote }
+		if (stillDeciding.isEmpty()) {
+			allAnswered = true
+			return
+		}
+		waitingOn.remove(remote)
+		tellWhoIsDeciding(game)
+	}
+
+	/**
+	 * Tells everyone who isn't deciding anything who the game is waiting for. Those who are
+	 * deciding aren't told: what they see is their question, and they're told once they've answered.
+	 */
+	private suspend fun tellWhoIsDeciding(game: Game) {
+		val seats = waitingOn.map { it.seat }
+		for (other in remotes) if (other !in waitingOn) other.decider.waitingFor(game, seats)
 	}
 
 	/**

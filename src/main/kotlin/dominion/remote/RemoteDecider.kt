@@ -39,7 +39,9 @@ import kotlinx.coroutines.channels.SendChannel
  * control (Possession), they answer for the other player, and see what that player sees.
  *
  * [beforeAsking] runs before each question, so the other players can be told the game is waiting
- * for this one ([waitingFor]).
+ * for this one ([waitingFor]), and [answered] once it's answered, so they can be told it isn't.
+ * Other players can be asked while this one is (an Attack's victims are asked at once), each by
+ * their own decider; this one never has more than one question out.
  *
  * Every reply it takes is kept ([replies]), so the game can be played again up to any question:
  * a new game, with the same seed and setup, whose decider for this seat answers from [replaying]
@@ -57,6 +59,7 @@ class RemoteDecider(
 	private val outgoing: SendChannel<ServerMessage>,
 	private val incoming: ReceiveChannel<ClientMessage>,
 	private val beforeAsking: suspend (Game) -> Unit = {},
+	private val answered: suspend (Game) -> Unit = {},
 	replaying: List<ClientMessage.Reply> = emptyList(),
 	private val undoing: Boolean = false,
 	private val undone: (Game, String) -> Unit = { _, _ -> },
@@ -109,10 +112,10 @@ class RemoteDecider(
 		waiting?.let { outgoing.send(it) }
 	}
 
-	/** Tells this player what has happened so far, and that the game is waiting for the player in [seat] to decide. */
-	suspend fun waitingFor(game: Game, seat: Int) {
+	/** Tells this player what has happened so far, and that the game is waiting for the players in [seats] to decide. */
+	suspend fun waitingFor(game: Game, seats: List<Int>) {
 		catchUp(game)
-		if (!muted) outgoing.send(ServerMessage.Waiting(seat))
+		if (!muted) outgoing.send(ServerMessage.Waiting(seats))
 	}
 
 	/** Sends the last events and the result. Call it when the game is over. */
@@ -173,6 +176,7 @@ class RemoteDecider(
 		outgoing.send(question)
 		val answer = receiveReply(question, read)
 		waiting = null
+		answered(game)
 		return answer
 	}
 

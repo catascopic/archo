@@ -392,7 +392,7 @@ private class TestClient(port: Int) : AutoCloseable {
 		while (true) {
 			when (val message = receive()) {
 				is ServerMessage.Welcome -> welcome = message
-				is ServerMessage.Waiting -> waitedFor += message.player
+				is ServerMessage.Waiting -> waitedFor += message.players
 				is ServerMessage.Question -> {
 					send(randomReply(message, random))
 					questions++
