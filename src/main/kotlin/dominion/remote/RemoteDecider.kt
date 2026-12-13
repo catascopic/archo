@@ -17,8 +17,10 @@ import dominion.game.PlayerId
 import dominion.game.Sight
 import dominion.game.YesNoChoice
 import dominion.game.Zone
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
+import kotlinx.coroutines.withContext
 
 /**
  * The decider for a player who plays from elsewhere: each question becomes a [ServerMessage.Question]
@@ -177,10 +179,12 @@ class RemoteDecider(
 			outgoing.send(question)
 			receiveReply(question, read)
 		} finally {
-			// Also if the question is called off (a Reaction asked ahead that no longer matters): then it isn't waiting.
+			// Also if the question is called off (a Reaction asked ahead that no longer matters):
+			// then it isn't waiting either. A coroutine being cancelled can't suspend, as telling
+			// the others might, unless it's told to carry on regardless (`NonCancellable`).
 			waiting = null
+			withContext(NonCancellable) { answered(game) }
 		}
-		answered(game)
 		return answer
 	}
 

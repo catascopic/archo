@@ -70,15 +70,11 @@ class GameServer(
 	private var game: Game? = null
 
 	/**
-	 * Who the game is waiting for, in the order they were asked: more than one when they're asked
-	 * at once (an Attack's victims). Kept so the others can be told, a player who comes back too.
-	 * Once everyone's answered, the last one asked stays, until someone else is: as the game
-	 * goes on without asking anyone (bots playing), it was them it last waited for.
+	 * Who the game is waiting for: the players with a question out, in the order they were asked.
+	 * Usually one, more when they're asked at once (an Attack's victims), and none while the game
+	 * goes on without asking anyone. Kept so the others can be told, a player who comes back too.
 	 */
 	private val waitingOn = mutableListOf<Remote>()
-
-	/** Whether everyone in [waitingOn] has answered. */
-	private var allAnswered = true
 
 	private var over = false
 
@@ -137,8 +133,7 @@ class GameServer(
 			} ?: break
 			// Stopping the game's coroutine ends it where it waits, for the player's reply.
 			playing.cancelAndJoin()
-			waitingOn.clear()
-			allAnswered = true
+			waitingOn.clear() // the stopped game's question isn't out any more
 			game = replayTo(undo.first, undo.second, newRandom, newGame)
 			this@GameServer.game = game
 		}
@@ -345,27 +340,16 @@ class GameServer(
 		return newGame(seats, random)
 	}
 
-	/**
-	 * [remote] is about to be asked something: everyone not deciding anything is brought up to
-	 * date, and told who the game is waiting for. Asked once everyone else has answered, they're
-	 * the only one it waits for now.
-	 */
+	/** [remote] is about to be asked something: everyone not deciding anything is brought up to date, and told who the game is waiting for. */
 	private suspend fun waitingFor(remote: Remote, game: Game) {
-		if (allAnswered) waitingOn.clear()
-		allAnswered = false
 		waitingOn += remote
 		tellWhoIsDeciding(game)
 	}
 
 	/** [remote] has answered: if others are still deciding, everyone not deciding is told who, [remote] included. */
 	private suspend fun answeredBy(remote: Remote, game: Game) {
-		val stillDeciding = waitingOn.filter { it !== remote }
-		if (stillDeciding.isEmpty()) {
-			allAnswered = true
-			return
-		}
-		waitingOn.remove(remote)
-		tellWhoIsDeciding(game)
+		waitingOn -= remote
+		if (waitingOn.isNotEmpty()) tellWhoIsDeciding(game)
 	}
 
 	/**
