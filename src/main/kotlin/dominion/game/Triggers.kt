@@ -279,9 +279,12 @@ private suspend fun Game.resolveWindow(occurrences: List<Occurrence>, askAheadIn
 		}
 		if (askAheadIn != null && askedAhead == null) {
 			// `associateWith` makes a map from each player to the value worked out for them.
-			askedAhead = order.filter { needsAsking(offersFor(it)) }.associateWith { player ->
+			val asking = order.filter { needsAsking(offersFor(it)) }
+			askedAhead = asking.associateWith { player ->
 				val offers = offersFor(player)
-				askAheadIn.async { AskedAhead(offers, PlayerScope(this@resolveWindow, player).chooseResponse(occurrences, offers)) }
+				// Asked ahead of anyone asked before them, so they may put off deciding till the window reaches them.
+				val ahead = player != asking.first()
+				askAheadIn.async { AskedAhead(offers, PlayerScope(this@resolveWindow, player).chooseResponse(occurrences, offers, ahead)) }
 			}.toMutableMap()
 		}
 		val scope = PlayerScope(this, order[i])
@@ -293,7 +296,10 @@ private suspend fun Game.resolveWindow(occurrences: List<Occurrence>, askAheadIn
 				if (offers.isEmpty()) null else offers[0]
 			}
 			// `?:` asks again when the answer given ahead doesn't fit what they can choose from now.
-			ahead != null -> (kept(ahead.await(), offers) ?: Kept(scope.chooseResponse(occurrences, offers))).offer
+			ahead != null -> {
+				if (ahead.isActive) deciderFor(scope.player).questionLive(this, scope.player)
+				(kept(ahead.await(), offers) ?: Kept(scope.chooseResponse(occurrences, offers))).offer
+			}
 			else -> scope.chooseResponse(occurrences, offers)
 		}
 		if (chosen == null) {
@@ -417,7 +423,7 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence, inEffect: List<Abili
  * Asks this player which of [offers] resolves next, or (if none must) whether to use one at all.
  * [occurrences] are the window's: one, or a batch of the same kind (the cards Chapel trashed).
  */
-private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, offers: List<Offer>): Offer? {
+private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, offers: List<Offer>, ahead: Boolean = false): Offer? {
 	val mustChoose = offers.any { it.response.mandatory }
 	val next = if (mustChoose) "Choose which ability resolves next" else "Use an ability?"
 	val occurrence = occurrences.first()
@@ -456,9 +462,9 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		val options: List<Offer?> = offers.distinctBy { it.response.source ?: it.response.label } +
 			if (mustChoose) emptyList() else listOf(null)
 		// Not logged: choosing none of the responses could give away a Reaction in hand.
-		return choose(options, prompt, subject, inLog = false) { it?.response?.label ?: "None" }
+		return choose(options, prompt, subject, inLog = false, label = { it?.response?.label ?: "None" }, ahead = ahead)
 	}
-	val card = chooseCard(prompt, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject)
+	val card = chooseOne(CardPick(AnyCard, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject, prompt = { prompt }, ahead = ahead))
 		?: return null
 	return offers.first { it.response.source == card }
 }

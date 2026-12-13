@@ -190,6 +190,15 @@ Each has a test; the test name is given where it isn't obvious.
   changes nothing, except that a player can't wait to see what the players before them reveal,
   which the rules allow but nobody does at a table. A second Reaction, after the first, is asked
   as usual (Horse Traders then Moat). *Reactions; Resolving effects.* (`AskingAheadTest`)
+- **Torturer asked ahead**: each victim chooses at once, and the choices are told in the log in
+  turn order. If the Curses run out before a victim's go, one who chose to discard 2 is asked
+  whether to keep that (a Curse now costs nothing); one who chose the Curse isn't (they just gain
+  none). Choosing to discard, they're asked which 2 at their go. **Mountebank** likewise: one who
+  chose to discard a Curse is asked whether to keep that if the Curses run out first (not
+  discarding now costs only a Copper). *Torturer; Mountebank.* (`AskingAheadTest`)
+- **Putting off a question asked ahead** (`later`): it's asked again at the player's go, after
+  what happened before it, as the rules have it. The first victim has no one to wait for, so
+  can't. (`AskingAtOnceTest`)
 
 - **Naming a card**: any card may be named, even one not in the game. *Name a card.*
   **War Chest**: the player to your left names; you gain a card costing up to $5 that wasn't

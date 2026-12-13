@@ -200,9 +200,13 @@ class Client:
 		Commands like help can be typed at any question; after one, the question is shown again.
 		'coffers' is answered instead of the question, which the server then asks again. So is
 		'undo', which asks to go back to the last question the person answered ('undo 3': three back).
+		A question asked ahead, while players before this one are still deciding, can be put off
+		with 'later': the server asks it again at this player's go, after showing what happened.
 		"""
 		view = PlayerView.from_json(question["view"])
 		render()
+		if question.get("ahead"):
+			self.line("Players before you are still deciding: answer now, or 'later' to decide at your go, after seeing what they do.")
 		while True:
 			self.screen.write("> ")
 			text = self.read_line()
@@ -227,6 +231,11 @@ class Client:
 				self.show_trash(view)
 			elif command == "autoplay":
 				self.switch_autoplay()
+			elif command == "later":
+				if question.get("ahead"):
+					self.line("You'll be asked again at your go.")
+					return {"type": "defer", "question": question["id"]}
+				self.line("It's your go: there's no one to wait for.")
 			else:
 				try:
 					words = tokens(command)
@@ -674,6 +683,7 @@ class Client:
 		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
 		self.line("  undo     in a game against bots: go back to your last answer, to answer again (\"undo 3\": your last 3)")
+		self.line("  later    when others before you are still deciding (an Attack): be asked again at your go, after seeing what they do")
 		self.line("  quit     leave the game: it waits for you, and --token brings you back")
 		if self.cheats:
 			self.line("  give     cheats are on: put a card from its pile into a hand (\"give me Gold\", \"give Bot Chapel\"); with -d, onto the deck")

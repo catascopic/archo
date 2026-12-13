@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 5
+const val PROTOCOL_VERSION = 6
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -124,6 +124,10 @@ sealed interface ServerMessage {
 	 * A question for this player, numbered [id]: what to decide ([ask]), for whom ([player], a seat:
 	 * someone else's, during a turn this player controls), how many Coffers they could spend
 	 * instead of answering, and the table as they see it now.
+	 *
+	 * [ahead] says it's asked ahead of the player's go: players before them in turn order are still
+	 * deciding (an Attack's victims, asked at once). They may answer now, or put it off
+	 * ([ClientMessage.Defer]) to be asked it again when their go comes, having seen what happened.
 	 */
 	@Serializable
 	@SerialName("question")
@@ -134,6 +138,7 @@ sealed interface ServerMessage {
 		val coffers: Int,
 		val ask: Ask,
 		val view: PlayerView,
+		val ahead: Boolean = false,
 	) : ServerMessage
 
 	/** A reply to question [question] couldn't be used, and why. The question still stands, unless it's an old one. */
@@ -230,6 +235,15 @@ sealed interface ClientMessage {
 	@Serializable
 	@SerialName("give")
 	data class Give(override val question: Int, val player: Int, val card: String, val deck: Boolean = false) : Reply
+
+	/**
+	 * Put off deciding question [question], asked ahead ([ServerMessage.Question.ahead]), until the
+	 * player's go: then it's sent again, not ahead, after what has happened in the meantime. Not an
+	 * answer, so it isn't kept with the replies an undo plays the game again from.
+	 */
+	@Serializable
+	@SerialName("defer")
+	data class Defer(override val question: Int) : Reply
 }
 
 /**

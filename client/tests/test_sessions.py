@@ -523,3 +523,40 @@ class Addresses(unittest.TestCase):
 	def test_addresses(self):
 		self.assertEqual(("localhost", 7777), parse_address("localhost"))
 		self.assertEqual(("10.0.0.2", 7000), parse_address("10.0.0.2:7000"))
+
+
+class DecidingLater(unittest.TestCase):
+	TRASH = Undoing.TRASH
+
+	def test_later_puts_off_a_question_asked_ahead_and_it_comes_again_after_what_happened(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.TRASH | {"ahead": True})
+			self.assertEqual({"type": "defer", "question": 1}, c.receive())
+			c.send({"type": "events", "events": [event("  Bot discards Copper")]}, self.TRASH)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["later", "estate"])
+		self.assertEqual(0, status)
+		self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, received[-1])
+		text = "".join(shown)
+		self.assertIn("'later' to decide at your go", text)
+		self.assertIn("You'll be asked again at your go.", text)
+		self.assertLess(text.index("Bot discards Copper"), text.rindex("Trash up to 2 cards"), "what happened is shown before the question comes again")
+
+	def test_later_at_your_own_go_is_refused_and_the_question_stays(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.TRASH)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["later", "estate"])
+		self.assertEqual(0, status)
+		self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, received[-1])
+		self.assertIn("It's your go: there's no one to wait for.", "".join(shown))

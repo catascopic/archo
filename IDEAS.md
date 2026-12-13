@@ -368,7 +368,9 @@ From the server (`ServerMessage`):
 - `question`: a numbered question: for whom (a seat: someone else's during a turn you control),
   its prompt, how many Coffers could be spent instead, what's asked (`ask`, below), and a fresh
   `view`, since the console shows the status with every question anyway, so a client never has
-  to ask for it.
+  to ask for it. `ahead` (protocol 6) says it's asked ahead of the player's go, while players
+  before them are still deciding (an Attack's victims, asked at once): it can be put off with
+  `defer` (below).
 - `rejected`: a reply couldn't be used (an id that isn't an option, too many cards, the wrong
   kind, an old question's number), with why. The question still stands: it isn't sent again, so
   the client just answers it again.
@@ -386,7 +388,11 @@ the engine then asks again, so a new question with a new number follows). And `u
 number of a question the player answered: go back to it (below). Added without a new protocol
 version: a client that doesn't know it never sends it, so is never sent `undone`. And `give`, a
 cheat (below), with a seat and a card's name; the `welcome` says whether cheats are on
-(`cheats`), and a cheat is the event `given`.
+(`cheats`), and a cheat is the event `given`. And `defer` (protocol 6), with the number of a
+question asked `ahead`: put off deciding until the player's go, when the same question is sent
+again, not ahead, after the events up to then. It isn't an answer, so it isn't kept for undo;
+for a question not asked ahead, or once the go has come, it's rejected. The Python client's
+command for it is `later`.
 
 How each `Decider` call is asked and answered:
 
@@ -761,8 +767,39 @@ at once, and confirms with a victim who chose to discard 2 if the Curses ran out
    Not done: a victim's Reaction question and their attack question going out together. Whether
    they're affected depends on the Reaction, so the attack's questions wait for the window, and a
    Militia waits on whoever has a Moat to decide about.
-4. Torturer and Mountebank: each step says what its answer depends on (the Curse pile), and
-   which change makes an option not picked better.
+4. *Done:* Torturer and Mountebank. A question asked ahead can say what else its answer depends
+   on: a `Rethink`, with what has happened (`ifPileRunsOut(Curse)`), and which answers it could
+   change. If it happens between the question and the player's go, they're asked whether to keep
+   their answer, told why ("Since you chose, the Curse pile has run out. Keep your choice
+   (Discard 2 cards)?"); an answer it could only make better isn't. `chooseAhead` has a version
+   for options (Torturer's: the choice is told in the log at the victim's go, in turn order) and
+   `chooseOneAhead` for one card (Mountebank's Curse). Torturer's discard, after choosing to,
+   is asked at the victim's go: it can't be asked ahead with the option, since choosing the Curse
+   instead gains a card, which can't happen before their go.
+   Also here: a question asked ahead can be put off (`defer`, the Python client's `later`) until
+   the player's go. `Decider.questionLive` tells the decider when a question asked ahead and not
+   answered yet goes live; `RemoteDecider` then sends a question put off again, after the events.
+   The first victim's question isn't asked ahead of anyone (`TurnOrderSlot.first`), so it can't
+   be put off.
+5. *For the graphical client:* live decisions. A question goes live at the player's go
+   (`questionLive`): from then on nothing else happens before the answer is carried out, so it's
+   decided with full information, as the rules have it.
+   - Send events to a player while their question is out, so the table can show what happens
+     (Bob's discard, his Tunnel's Gold) while they decide. Today a player who's deciding is
+     sent nothing till they answer (the Python client would just read them after, as now).
+   - Tell the client when its question goes live (`live`, with the question's number), so it
+     can show "choosing ahead: Bob is still deciding" until then, and "your turn" after.
+   - At the go, if the question has changed, call off the old one and send the new one at once,
+     rather than waiting for an answer to the old one. (Careful with undo: a replay answers at
+     once, so it must ask the same questions in the same order whether or not the original was
+     called off.)
+   - An answer given knowing what happened is final: replies say how many events the client had
+     been shown (`seen`). If that reaches the log as it was at the go, the answer was given with
+     full information, so there's no confirm, only the check that it can still be carried out.
+     Otherwise the rules above apply. Counting events, not timing, handles an event still on its
+     way as the player clicks.
+   Protocol 7. Nothing needs it with the cards so far but Torturer's Curses, so it's for when
+   there's a graphical client to design it against.
 
 ## Tracking cards: the "lose track" rule
 

@@ -87,10 +87,10 @@ class ScriptedDecider : Decider {
 	/** Every card question asked so far, so a test can check what was offered. */
 	val cardChoices = mutableListOf<CardChoice>()
 
-	/** Runs as each card question is asked, so a test can look at the game as it is then. */
+	/** Runs as each card or option question is asked, so a test can look at the game as it is then. */
 	var whenAsked: () -> Unit = {}
 
-	/** Runs before each card question is answered: a test can make the player take their time, by waiting for something. */
+	/** Runs before each card or option question is answered: a test can make the player take their time, by waiting for something. */
 	var beforeAnswering: suspend () -> Unit = {}
 
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
@@ -108,6 +108,8 @@ class ScriptedDecider : Decider {
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> {
 		spending()?.let { return it }
 		optionChoices += choice
+		whenAsked()
+		beforeAnswering()
 		val step = next<PickOption>(player, choice.prompt)
 		return Answer.Chosen(step.index ?: choice.labels.indexOf(step.label).takeIf { it >= 0 }
 			?: throw AssertionError("No option \"${step.label}\" for \"${choice.prompt}\": ${choice.labels}"))

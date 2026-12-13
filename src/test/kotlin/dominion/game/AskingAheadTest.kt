@@ -1,6 +1,9 @@
 package dominion.game
 
 import dominion.cards.Copper
+import dominion.cards.Curse
+import dominion.cards.Mountebank
+import dominion.cards.Torturer
 import dominion.cards.HorseTraders
 import dominion.cards.Moat
 import dominion.cards.Estate
@@ -48,7 +51,84 @@ private object TestSwap : CardDef("Test Swap", 2), WhenDiscardThis {
  * before any answer is carried out, the answers then carried out in turn order, and asked again
  * only if the question has changed by then.
  */
-class AskingAheadTest : CardTest(kingdom = listOf(Militia, Tunnel, Margrave, ThroneRoom)) {
+class AskingAheadTest : CardTest(kingdom = listOf(Militia, Tunnel, Margrave, ThroneRoom, Torturer, Mountebank)) {
+	/** Leaves [left] Curses in the Supply. */
+	private fun cursesLeft(left: Int) {
+		val pile = game.supply.pileNamed(Curse.name)!!
+		for (curse in pile.toList().drop(left)) game.trash(curse)
+	}
+
+	private val discard2 = Torturer.Choice.DISCARD.label
+	private val takeCurse = Torturer.Choice.CURSE.label
+
+	@Test
+	fun `Torturer asks every victim to choose at once, and tells their choices in turn order`() {
+		game.put(alice.deck, Copper, Copper, Copper)
+		game.put(bob.hand, Copper, Copper, Estate, Estate)
+		game.put(carol.hand, Copper, Copper, Estate, Estate)
+		bob.script.option(discard2)
+		bob.script.pick(Estate, Estate)
+		carol.script.option(takeCurse)
+		val carolAsked = CompletableDeferred<Unit>()
+		carol.script.whenAsked = { carolAsked.complete(Unit) }
+		bob.script.beforeAnswering = { withTimeout(5_000) { carolAsked.await() } }
+
+		play(Torturer)
+
+		assertEquals(listOf<CardDef>(Copper, Copper), bob.hand.defs())
+		assertEquals(listOf<CardDef>(Copper, Copper, Estate, Estate, Curse), carol.hand.defs())
+		val told = game.log.filterIsInstance<GameEvent.OptionsChosen>().map { it.player }
+		assertEquals(listOf(bob.id, carol.id), told)
+	}
+
+	@Test
+	fun `if the Curses run out before their go, a Torturer victim who chose to discard may change their mind`() {
+		game.put(alice.deck, Copper, Copper, Copper)
+		cursesLeft(1)
+		game.put(bob.hand, Copper, Copper, Estate, Estate)
+		game.put(carol.hand, Copper, Copper, Estate, Estate)
+		bob.script.option(takeCurse) // takes the last Curse
+		carol.script.option(discard2)
+		carol.script.no() // doesn't keep it, now that a Curse costs nothing
+		carol.script.option(takeCurse)
+
+		play(Torturer)
+
+		assertEquals(listOf<CardDef>(Copper, Copper, Estate, Estate, Curse), bob.hand.defs())
+		assertEquals(listOf<CardDef>(Copper, Copper, Estate, Estate), carol.hand.defs(), "no Curse left to gain")
+		assertTrue(carol.script.optionChoices[1].prompt.startsWith("Since you chose, the Curse pile has run out. Keep your choice (Discard 2 cards)?"))
+	}
+
+	@Test
+	fun `a Torturer victim who chose the Curse isn't asked again when the Curses run out`() {
+		game.put(alice.deck, Copper, Copper, Copper)
+		cursesLeft(1)
+		game.put(bob.hand, Copper, Copper, Estate, Estate)
+		game.put(carol.hand, Copper, Copper, Estate, Estate)
+		bob.script.option(takeCurse)
+		carol.script.option(takeCurse) // only got better: nothing to rethink
+
+		play(Torturer)
+
+		assertEquals(4, carol.hand.size)
+		assertEquals(1, carol.script.optionChoices.size)
+	}
+
+	@Test
+	fun `if the Curses run out before their go, a Mountebank victim who chose to discard a Curse is asked whether to keep that`() {
+		cursesLeft(1)
+		game.put(bob.hand, Copper)
+		game.put(carol.hand, Curse, Copper)
+		carol.script.pick(Curse)
+		carol.script.yes() // keeps it: discards the Curse anyway
+
+		play(Mountebank)
+
+		assertEquals(listOf<CardDef>(Curse, Copper), bob.discard.defs(), "Bob had no Curse to discard: he gained the last one, and a Copper")
+		assertEquals(listOf<CardDef>(Curse), carol.discard.defs())
+		assertTrue(carol.script.optionChoices.single().prompt.contains("the Curse pile has run out. Keep your choice (Curse)?"))
+	}
+
 	@Test
 	fun `Militia asks every victim before anyone discards`() {
 		game.put(bob.hand, Copper, Copper, Copper, Estate, Estate)

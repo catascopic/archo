@@ -527,7 +527,13 @@ object Mountebank : KingdomCard("Mountebank", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
-			if (discard(named(Curse), from = hand, optional = true, suffix = "(or gain a Curse and a Copper)") == null) {
+			// Asked of every victim at once; if the Curses run out before one's go, not discarding
+			// costs only a Copper, so whoever chose to discard one may think again.
+			val curse = chooseOneAhead(
+				named(Curse), hand, Purpose.DISCARD, optional = true, suffix = "(or gain a Curse and a Copper)",
+				rethink = ifPileRunsOut(Curse) { it != null },
+			)
+			if (curse == null || !discard(curse)) {
 				gain(Curse)
 				gain(Copper)
 			}

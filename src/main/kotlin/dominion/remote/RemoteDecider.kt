@@ -17,9 +17,11 @@ import dominion.game.PlayerId
 import dominion.game.Sight
 import dominion.game.YesNoChoice
 import dominion.game.Zone
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
 /**
@@ -53,6 +55,9 @@ import kotlinx.coroutines.withContext
  * out, the question it's at is the one they went back to, and they're told so
  * ([ServerMessage.Undone]) before it's asked again; then [undone] runs, with its prompt.
  *
+ * A question asked ahead ([ServerMessage.Question.ahead]) can be put off ([ClientMessage.Defer]):
+ * then it's sent again once it goes live ([questionLive]), with what has happened since.
+ *
  * With [cheats] on (`--cheat`), the player can give anyone a card instead of answering
  * ([ClientMessage.Give]). It's a reply like any other, so it's kept and replayed with the rest.
  */
@@ -80,6 +85,9 @@ class RemoteDecider(
 
 	/** The question waiting for a reply, if any. */
 	private var waiting: ServerMessage.Question? = null
+
+	/** Completed when the question waiting goes live: their go has come ([questionLive]). Made afresh for each question. */
+	private var live = CompletableDeferred<Unit>()
 
 	/** The id of the question waiting for a reply, if any. */
 	val asking: Int? get() = waiting?.id
@@ -127,10 +135,10 @@ class RemoteDecider(
 	}
 
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> =
-		ask(game, player, choice.prompt, asked(game, choice))
+		ask(game, player, choice.prompt, asked(game, choice), choice.ahead)
 
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> =
-		ask(game, player, choice.prompt, asked(choice))
+		ask(game, player, choice.prompt, asked(choice), choice.ahead)
 
 	override suspend fun chooseOptions(game: Game, player: Player, choice: OptionChoice, count: Int): Answer<List<Int>> =
 		ask(game, player, choice.prompt, asked(choice, count))
@@ -150,11 +158,15 @@ class RemoteDecider(
 	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> =
 		ask(game, player, choice.prompt, asked(game, choice))
 
+	override suspend fun questionLive(game: Game, player: Player) {
+		live.complete(Unit)
+	}
+
 	/**
 	 * Sends the events since the last question, then [asked], and waits for a reply that fits. In a
 	 * replay, gives the next reply to replay instead, sending nothing.
 	 */
-	private suspend fun <T> ask(game: Game, player: Player, prompt: String, asked: Asked<T>): Answer<T> {
+	private suspend fun <T> ask(game: Game, player: Player, prompt: String, asked: Asked<T>, ahead: Boolean = false): Answer<T> {
 		val id = ++lastQuestion
 		val read: (ClientMessage.Reply) -> Answer<T> = { reply ->
 			if (reply is ClientMessage.Give) gift(game, reply) else Answer.Chosen(asked.read(reply))
@@ -173,11 +185,12 @@ class RemoteDecider(
 		beforeAsking(game)
 		catchUp(game)
 		val coffers = game.coffersSpendableBy(player)
-		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight))
+		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight), ahead)
 		waiting = question
+		live = CompletableDeferred()
 		val answer = try {
 			outgoing.send(question)
-			receiveReply(question, read)
+			receiveReply(game, question, read)
 		} finally {
 			// Also if the question is called off (a Reaction asked ahead that no longer matters):
 			// then it isn't waiting either. A coroutine being cancelled can't suspend, as telling
@@ -188,14 +201,39 @@ class RemoteDecider(
 		return answer
 	}
 
-	/** Waits for a reply to [question] that fits, rejecting the ones that don't. [read] turns a reply into its answer. */
-	private suspend fun <T> receiveReply(question: ServerMessage.Question, read: (ClientMessage.Reply) -> Answer<T>): Answer<T> {
+	/**
+	 * Waits for a reply to [question] that fits, rejecting the ones that don't. [read] turns a reply
+	 * into its answer. A question put off is sent again once it goes live, and waited for as before.
+	 */
+	private suspend fun <T> receiveReply(game: Game, question: ServerMessage.Question, read: (ClientMessage.Reply) -> Answer<T>): Answer<T> {
 		val id = question.id
 		val coffers = question.coffers
+		var deferred = false
 		while (true) {
-			val reply = incoming.receive() as? ClientMessage.Reply ?: continue
+			// `select` waits for whichever comes first: a reply, or (once put off) the question going live.
+			val message = if (deferred) select<ClientMessage?> {
+				incoming.onReceive { it }
+				live.onAwait { null }
+			} else incoming.receive()
+			if (message == null) {
+				deferred = false
+				catchUp(game)
+				val again = question.copy(ahead = false, view = playerView(game, sight))
+				waiting = again
+				outgoing.send(again)
+				continue
+			}
+			val reply = message as? ClientMessage.Reply ?: continue
 			val reason = when {
 				reply.question != id -> "Question ${reply.question} isn't being asked: question $id is"
+				reply is ClientMessage.Defer -> when {
+					!question.ahead -> "It's your go: there's no one to wait for"
+					live.isCompleted -> "Your go has come: decide now"
+					else -> {
+						deferred = true
+						continue
+					}
+				}
 				reply is ClientMessage.SpendCoffers ->
 					if (reply.count in 1..coffers) return Answer.SpendCoffers(reply.count).also { replies += reply }
 					else "You can spend 1 to $coffers Coffers now"

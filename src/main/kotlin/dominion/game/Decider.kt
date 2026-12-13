@@ -77,6 +77,12 @@ data class CardChoice(
 	 * an answer: the engine refuses it, and a decider that knows the rule never gives one.
 	 */
 	val rule: CardRule? = null,
+	/**
+	 * Asked ahead of the player's go: others before them in turn order are still deciding (an
+	 * Attack's victims, asked at once). The player may put off deciding until their go comes
+	 * ([Decider.questionLive]), if their decider lets them.
+	 */
+	val ahead: Boolean = false,
 ) {
 	/** Whether [chosen] keeps [rule], however many there are. */
 	fun keepsRule(chosen: List<Card>): Boolean = rule?.problemWith(chosen) == null
@@ -141,6 +147,8 @@ data class OptionChoice(
 	val prompt: String,
 	val options: List<Option>,
 	val subject: Card? = null,
+	/** Asked ahead of the player's go, as for [CardChoice.ahead]. */
+	val ahead: Boolean = false,
 ) {
 	val labels: List<String> get() = options.map { it.label }
 }
@@ -345,6 +353,14 @@ interface Decider {
 			is Answer.Instead -> answer
 		}
 	}
+
+	/**
+	 * The question asked ahead ([CardChoice.ahead]) that [player] hasn't answered yet has gone
+	 * live: their go has come, everyone before them in turn order is done, and nothing else will
+	 * happen before their answer is carried out. A remote player who put off deciding is asked
+	 * again now, having seen what happened. Most deciders answer at once and never hear of it.
+	 */
+	suspend fun questionLive(game: Game, player: Player) {}
 }
 
 /** Why a card is being named, so a bot can name a good one. */
