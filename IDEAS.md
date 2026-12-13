@@ -757,7 +757,8 @@ at once, and confirms with a victim who chose to discard 2 if the Curses ran out
    server (`GameServer.waitingOn`) tells those not deciding whenever it changes: when someone is
    asked, and when someone answers while others are still deciding. The Python client needed
    nothing more: it reads messages in order, so a question that comes while others are deciding
-   is simply shown, and it says "Waiting for Bob and Carol...".
+   is simply shown, and it says "Waiting for Bob and Carol...". `GameServerTest` checks what
+   each player is told, over real sockets, while a Militia's two victims decide at once.
 3. *Done:* Moat and the other attack Reactions asked at once. An Attack's trigger window asks
    everyone who'd be asked whether to reveal a Reaction as it opens, each in a coroutine of its
    own (`respondTo` gives the window a `coroutineScope` for them). The window's loop is unchanged,
@@ -775,7 +776,15 @@ at once, and confirms with a victim who chose to discard 2 if the Curses ran out
    their answer, told why ("Since you chose, the Curse pile has run out. Keep your choice
    (Discard 2 cards)?"); an answer it could only make better isn't. `chooseAhead` has a version
    for options (Torturer's: the choice is told in the log at the victim's go, in turn order) and
-   `chooseOneAhead` for one card (Mountebank's Curse). Torturer's discard, after choosing to,
+   `chooseOneAhead` for one card (Mountebank's Curse). Also asking ahead, the same way: Young
+   Witch (its Bane, with the same `Rethink` as Mountebank), Bureaucrat (which Victory card), and
+   the common effects on a hand, beside `discardDownTo`: `putOnDeckDownTo` (Ghost Ship),
+   `discardIfHandHas` (Soldier) and `putOnDeckIfHandHas` (Clerk), which count the hand afresh
+   each time the question is made, so a hand that has changed by the player's go is counted
+   again. The order of cards put onto the deck is asked at the go. Not asked ahead: Rabble (it
+   reveals cards before its question, which would then happen out of turn order), and attacks
+   where the attacker chooses (Swindler, Pillage), which have no victims deciding.
+   Torturer's discard, after choosing to,
    is asked at the victim's go: it can't be asked ahead with the option, since choosing the Curse
    instead gains a card, which can't happen before their go.
    Also here: a question asked ahead can be put off (`defer`) until the player's go, and then

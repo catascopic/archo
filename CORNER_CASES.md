@@ -196,6 +196,13 @@ Each has a test; the test name is given where it isn't obvious.
   none). Choosing to discard, they're asked which 2 at their go. **Mountebank** likewise: one who
   chose to discard a Curse is asked whether to keep that if the Curses run out first (not
   discarding now costs only a Copper). *Torturer; Mountebank.* (`AskingAheadTest`)
+- **Young Witch, Bureaucrat, Clerk, Ghost Ship and Soldier asked ahead**: each victim chooses at
+  once, and the answers are carried out in turn order. **Young Witch** is like Mountebank: one who
+  chose to reveal the Bane is asked whether to keep that if the Curses run out first (they'd gain
+  none anyway). For Clerk, Ghost Ship and Soldier, whether a victim has enough cards is counted
+  again at their go, so a hand that has changed by then is asked about as it is; the order of
+  cards put onto the deck is asked at the go. *Young Witch; Bureaucrat; Clerk; Ghost Ship;
+  Soldier.* (`AskingAheadTest`, `AskingAheadBaneTest`)
 - **Putting off a question asked ahead** (`defer`): at the player's go it's called off and asked
   anew, after what happened before it, as if never asked ahead, as the rules have it: so there's
   no keep prompt (Torturer's Curses having run out is something they saw), and a Moat put off is

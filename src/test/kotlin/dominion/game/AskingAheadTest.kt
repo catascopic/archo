@@ -1,7 +1,14 @@
 package dominion.game
 
+import dominion.cards.Bureaucrat
+import dominion.cards.Clerk
 import dominion.cards.Copper
 import dominion.cards.Curse
+import dominion.cards.Duchy
+import dominion.cards.GhostShip
+import dominion.cards.Soldier
+import dominion.cards.Village
+import dominion.cards.YoungWitch
 import dominion.cards.Mountebank
 import dominion.cards.Torturer
 import dominion.cards.HorseTraders
@@ -51,7 +58,7 @@ private object TestSwap : CardDef("Test Swap", 2), WhenDiscardThis {
  * before any answer is carried out, the answers then carried out in turn order, and asked again
  * only if the question has changed by then.
  */
-class AskingAheadTest : CardTest(kingdom = listOf(Militia, Tunnel, Margrave, ThroneRoom, Torturer, Mountebank)) {
+class AskingAheadTest : CardTest(kingdom = listOf(Militia, Tunnel, Margrave, ThroneRoom, Torturer, Mountebank, Bureaucrat, Clerk, GhostShip)) {
 	/** Leaves [left] Curses in the Supply. */
 	private fun cursesLeft(left: Int) {
 		val pile = game.supply.pileNamed(Curse.name)!!
@@ -315,5 +322,111 @@ class AskingAheadTest : CardTest(kingdom = listOf(Militia, Tunnel, Margrave, Thr
 
 		assertEquals(3, bob.hand.size)
 		assertEquals(3, carol.hand.size)
+	}
+
+	@Test
+	fun `Bureaucrat asks every victim for a Victory card before anyone puts one on their deck`() {
+		game.put(bob.hand, Copper, Estate, Duchy)
+		game.put(carol.hand, Copper, Estate, Duchy)
+		bob.script.pick(Duchy)
+		carol.script.pick(Estate)
+		var bobsDeckWhenCarolWasAsked = -1
+		carol.script.whenAsked = { bobsDeckWhenCarolWasAsked = bob.deck.size }
+
+		play(Bureaucrat)
+
+		assertEquals(0, bobsDeckWhenCarolWasAsked, "Bob hadn't put his Duchy back yet")
+		assertEquals(listOf<CardDef>(Duchy), bob.deck.defs())
+		assertEquals(listOf<CardDef>(Estate), carol.deck.defs())
+	}
+
+	@Test
+	fun `Clerk asks every victim with 5 cards before anyone puts one on their deck`() {
+		game.put(bob.hand, Copper, Copper, Copper, Copper, Estate)
+		game.put(carol.hand, Copper, Copper, Copper, Copper, Estate)
+		bob.script.pick(Estate)
+		carol.script.pick(Estate)
+		var bobsDeckWhenCarolWasAsked = -1
+		carol.script.whenAsked = { bobsDeckWhenCarolWasAsked = bob.deck.size }
+
+		play(Clerk)
+
+		assertEquals(0, bobsDeckWhenCarolWasAsked)
+		assertEquals(listOf<CardDef>(Estate), bob.deck.defs())
+		assertEquals(listOf<CardDef>(Estate), carol.deck.defs())
+	}
+
+	@Test
+	fun `Ghost Ship asks every victim which cards to put back before anyone does, and the order at their go`() {
+		game.put(alice.deck, Copper, Copper)
+		game.put(bob.hand, Copper, Copper, Copper, Estate, Duchy)
+		game.put(carol.hand, Copper, Copper, Copper, Copper)
+		bob.script.pick(Estate, Duchy)
+		bob.script.order(Duchy, Estate)
+		carol.script.pick(Copper)
+		var bobsDeckWhenCarolWasAsked = -1
+		carol.script.whenAsked = { bobsDeckWhenCarolWasAsked = bob.deck.size }
+
+		play(GhostShip)
+
+		assertEquals(0, bobsDeckWhenCarolWasAsked)
+		assertEquals(Duchy, bob.deck.top?.def, "Duchy on top, as Bob chose")
+		assertEquals(2, bob.deck.size)
+		assertEquals(3, carol.hand.size)
+	}
+
+	@Test
+	fun `Soldier asks every victim with 4 cards before anyone discards, and no one with fewer`() {
+		game.put(bob.hand, Copper, Copper, Copper, Estate)
+		game.put(carol.hand, Copper, Copper, Estate)
+		bob.script.pick(Estate) // Carol, with 3, isn't asked
+
+		play(Soldier)
+
+		assertEquals(listOf<CardDef>(Estate), bob.discard.defs())
+		assertEquals(3, carol.hand.size)
+	}
+}
+
+/** Young Witch's victims, asked at once about the Bane (Village here: not a Reaction, so nothing else is asked). */
+class AskingAheadBaneTest : CardTest(kingdom = listOf(YoungWitch), extraPiles = mapOf(YoungWitch.Bane to Village)) {
+	@Test
+	fun `Young Witch asks every victim whether to reveal the Bane before anyone gains a Curse`() {
+		game.put(alice.deck, Copper, Copper)
+		game.put(alice.hand, Estate, Estate)
+		game.put(bob.hand, Village)
+		game.put(carol.hand, Village)
+		alice.script.pick(Estate, Estate)
+		bob.script.pickNothing() // takes the Curse
+		carol.script.pick(Village)
+		var bobsDiscardWhenCarolWasAsked = -1
+		carol.script.whenAsked = { bobsDiscardWhenCarolWasAsked = bob.discard.size }
+
+		play(YoungWitch)
+
+		assertEquals(0, bobsDiscardWhenCarolWasAsked, "Bob hadn't gained his Curse yet")
+		assertEquals(listOf<CardDef>(Curse), bob.discard.defs())
+		assertTrue(carol.discard.isEmpty())
+	}
+
+	@Test
+	fun `if the Curses run out before their go, a Young Witch victim who chose to reveal the Bane may think again`() {
+		game.put(alice.deck, Copper, Copper)
+		game.put(alice.hand, Estate, Estate)
+		val curses = game.supply.pileNamed(Curse.name)!!
+		for (curse in curses.toList().drop(1)) game.trash(curse)
+		game.put(carol.hand, Village)
+		alice.script.pick(Estate, Estate)
+		// Bob has no Bane, so isn't asked: he gains the last Curse.
+		carol.script.pick(Village)
+		carol.script.no() // doesn't keep it: there's no Curse to keep out now
+		carol.script.pickNothing()
+
+		play(YoungWitch)
+
+		assertEquals(listOf<CardDef>(Curse), bob.discard.defs())
+		assertTrue(carol.discard.isEmpty(), "no Curse left to gain")
+		assertTrue(carol.script.optionChoices.single().prompt.contains("the Curse pile has run out. Keep your choice (Village)?"))
+		assertTrue(game.log.none { it is GameEvent.Revealed && it.player == carol.id }, "Carol didn't reveal her Village")
 	}
 }

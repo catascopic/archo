@@ -1197,13 +1197,45 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	// ---- Common effects ----
 
+	/** "Discard down to [handSize] cards in hand" (Militia). Asked ahead, inside an [attack]. */
 	suspend fun discardDownTo(handSize: Int) {
-		val chosen = chooseAhead(rethink = null) {
-			val excess = hand.size - handSize
-			if (excess > 0) CardPick(AnyCard, hand, Purpose.DISCARD, excess, excess, prompt = { "Discard down to $handSize cards in hand" }) else null
-		}
-		discardAll(chosen)
+		discardAll(chooseFromHandAhead(Purpose.DISCARD, "Discard down to $handSize cards in hand") { hand.size - handSize })
 	}
+
+	/**
+	 * "Put cards from your hand onto your deck until you have [handSize]" (Ghost Ship), in the order
+	 * the player chooses. Asked ahead, inside an [attack]; the order is asked at their go.
+	 */
+	suspend fun putOnDeckDownTo(handSize: Int) {
+		putOnDeckInOrder(chooseFromHandAhead(Purpose.TOP_DECK, "Put cards onto your deck down to $handSize cards in hand") { hand.size - handSize })
+	}
+
+	/** "With [atLeast] or more cards in hand, discard [count]" (Soldier). Asked ahead, inside an [attack]. */
+	suspend fun discardIfHandHas(atLeast: Int, count: Int = 1) {
+		discardAll(chooseFromHandAhead(Purpose.DISCARD) { if (hand.size >= atLeast) count else 0 })
+	}
+
+	/**
+	 * "With [atLeast] or more cards in hand, put [count] of them onto your deck" (Clerk), in the
+	 * order the player chooses. Asked ahead, inside an [attack]; the order is asked at their go.
+	 */
+	suspend fun putOnDeckIfHandHas(atLeast: Int, count: Int = 1) {
+		putOnDeckInOrder(chooseFromHandAhead(Purpose.TOP_DECK) { if (hand.size >= atLeast) count else 0 })
+	}
+
+	/**
+	 * Chooses [count] cards from the hand to do [purpose] to, a choice that can be asked ahead
+	 * ([chooseAhead]): none, without asking, if [count] is 0 or less. [count] is worked out from the
+	 * game as it is each time the question is made, so a hand that has changed by the player's go
+	 * is counted again. The prompt is [prompt], or else worded from the choice.
+	 */
+	private suspend fun chooseFromHandAhead(purpose: Purpose, prompt: String? = null, count: () -> Int): List<Card> =
+		chooseAhead {
+			// `takeIf` gives the value if it passes the test, or else null: no question.
+			count().takeIf { it > 0 }?.let { n ->
+				CardPick(AnyCard, hand, purpose, n, n, source = sourceOf(hand), prompt = prompt?.let { text -> { text } })
+			}
+		}
 
 	/**
 	 * Asks the question [pick] makes, a choice that can be asked ahead: inside an [attack], of

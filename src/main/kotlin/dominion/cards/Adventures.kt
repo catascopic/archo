@@ -644,7 +644,7 @@ object Soldier : CardDef("Soldier", 3, CardType.ATTACK, CardType.TRAVELLER), Act
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		plusCoins(inPlay.count { it != card && game.isType(it, CardType.ATTACK) })
-		attack { if (hand.size >= 4) discardFromHand(1) }
+		attack { discardIfHandHas(atLeast = 4) }
 	}
 }
 

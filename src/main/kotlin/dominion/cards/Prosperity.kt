@@ -234,9 +234,7 @@ object WorkersVillage : KingdomCard("Worker's Village", 4), Action {
 object Clerk : KingdomCard("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCoins(2)
-		attack {
-			if (hand.size >= 5) putOnDeckFromHand(1)
-		}
+		attack { putOnDeckIfHandHas(atLeast = 5) }
 	}
 
 	/** Each Clerk in hand is its own offer, so several can be played, before or after Durations. */

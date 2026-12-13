@@ -2,13 +2,16 @@ package dominion.remote
 
 import dominion.bots.HeuristicBot
 import dominion.cards.ALL_KINGDOM_CARDS
+import dominion.cards.Militia
 import dominion.cli.chooseExtraPiles
 import dominion.game.Game
 import dominion.game.Seat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.net.ServerSocket
 import java.net.Socket
 import kotlin.random.Random
@@ -300,6 +303,59 @@ class GameServerTest {
 			}
 			players.awaitAll()
 			assertTrue(game.await().isOver)
+		}
+	}
+
+	@Test
+	fun `while an Attack's victims decide at once, the others are told everyone still deciding`() {
+		// Three people with nothing but Militia, for one turn: the first player plays it, and both others are asked to discard.
+		val militiaGame = { seats: List<Seat>, random: Random -> Game(seats, listOf(Militia), random, startingDeck = List(5) { Militia }) }
+		val secondVictimAsked = CompletableDeferred<Unit>()
+		runBlocking {
+			val game = async { server(remoteSeats = 3, bots = emptyList()).run({ Random(7) }, militiaGame, turnLimit = 1) }
+			val players = listOf("Ann", "Ben", "Cal").mapIndexed { i, name ->
+				async(Dispatchers.IO) {
+					client().use { client ->
+						client.hello(name)
+						val random = Random(30 + i)
+						val welcome = client.skipTo<ServerMessage.Welcome>()
+						val told = mutableListOf<List<Int>>()
+						while (true) {
+							when (val message = client.receive()) {
+								is ServerMessage.Waiting -> told += message.players
+								is ServerMessage.Question -> {
+									val ask = message.ask
+									val reply = when {
+										ask is Ask.Cards && ask.purpose == "PLAY" -> ClientMessage.Cards(message.id, listOf(ask.options.first { it.name == "Militia" }.id))
+										message.ahead -> randomReply(message, random).also { secondVictimAsked.complete(Unit) }
+										message.prompt.startsWith("Discard down to") -> {
+											// The first victim decides only once the second has been asked too.
+											withTimeout(10_000) { secondVictimAsked.await() }
+											randomReply(message, random)
+										}
+										else -> randomReply(message, random)
+									}
+									client.send(reply)
+								}
+								is ServerMessage.GameOver -> break
+								null -> fail("The connection closed before the game was over")
+								else -> {}
+							}
+						}
+						welcome.you to told
+					}
+				}
+			}
+			val told = players.awaitAll().toMap()
+			val played = game.await()
+			val (attacker, first, second) = played.players.map { it.id.index }
+
+			assertTrue(secondVictimAsked.isCompleted, "the second victim was asked ahead")
+			for ((seat, waits) in told) assertTrue(waits.none { seat in it }, "seat $seat was never told it was keeping itself waiting: $waits")
+			val whileDiscarding = told.getValue(attacker).dropWhile { it != listOf(first) }
+			// The second answers at once, ahead; the first, holding back, is then the one still deciding.
+			assertEquals(listOf(listOf(first), listOf(first, second), listOf(first)), whileDiscarding.take(3), "the attacker saw the first victim deciding, then both, then the first alone")
+			assertTrue(listOf(first) in told.getValue(second), "the second victim, done ahead, was told the first is still deciding")
 		}
 	}
 
