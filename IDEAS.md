@@ -750,8 +750,17 @@ at once, and confirms with a victim who chose to discard 2 if the Curses ran out
    asked, and when someone answers while others are still deciding. The Python client needed
    nothing more: it reads messages in order, so a question that comes while others are deciding
    is simply shown, and it says "Waiting for Bob and Carol...".
-3. Moat and the attack Reactions at once, through the response loop (`respondTo`), not `attack`;
-   your Reaction and your attack question can go out together.
+3. *Done:* Moat and the other attack Reactions asked at once. An Attack's trigger window asks
+   everyone who'd be asked whether to reveal a Reaction as it opens, each in a coroutine of its
+   own (`respondTo` gives the window a `coroutineScope` for them). The window's loop is unchanged,
+   turn order and starting again after each response included: when it comes to a player asked
+   ahead, it uses their answer if it still fits (`kept`: the Reaction chosen is still offered, or
+   for none, nothing new is). Anything more they're asked (a second Reaction) is asked as usual.
+   `TurnOrderSlot` isn't needed here: the window's loop already goes in turn order and waits for
+   each answer as it gets there.
+   Not done: a victim's Reaction question and their attack question going out together. Whether
+   they're affected depends on the Reaction, so the attack's questions wait for the window, and a
+   Militia waits on whoever has a Moat to decide about.
 4. Torturer and Mountebank: each step says what its answer depends on (the Curse pile), and
    which change makes an option not picked better.
 

@@ -173,9 +173,13 @@ class RemoteDecider(
 		val coffers = game.coffersSpendableBy(player)
 		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight))
 		waiting = question
-		outgoing.send(question)
-		val answer = receiveReply(question, read)
-		waiting = null
+		val answer = try {
+			outgoing.send(question)
+			receiveReply(question, read)
+		} finally {
+			// Also if the question is called off (a Reaction asked ahead that no longer matters): then it isn't waiting.
+			waiting = null
+		}
 		answered(game)
 		return answer
 	}

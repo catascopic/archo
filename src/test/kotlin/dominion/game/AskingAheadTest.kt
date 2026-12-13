@@ -1,6 +1,8 @@
 package dominion.game
 
 import dominion.cards.Copper
+import dominion.cards.HorseTraders
+import dominion.cards.Moat
 import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Margrave
@@ -80,6 +82,37 @@ class AskingAheadTest : CardTest(kingdom = listOf(Militia, Tunnel, Margrave, Thr
 
 		assertEquals(3, bob.hand.size)
 		assertEquals(3, carol.hand.size)
+	}
+
+	@Test
+	fun `everyone with a Reaction is asked whether to reveal it at once`() {
+		game.put(bob.hand, Moat, Copper, Copper, Copper, Estate)
+		game.put(carol.hand, Moat, Copper, Copper, Copper, Estate)
+		bob.script.pick(Moat)
+		carol.script.pickNothing() // keeps Moat in hand
+		carol.script.pick(Moat, Estate)
+		val carolAsked = CompletableDeferred<Unit>()
+		carol.script.whenAsked = { carolAsked.complete(Unit) }
+		bob.script.beforeAnswering = { withTimeout(5_000) { carolAsked.await() } }
+
+		play(Militia)
+
+		assertEquals(5, bob.hand.size, "Moat kept Militia away")
+		assertEquals(listOf<CardDef>(Copper, Copper, Copper), carol.hand.defs())
+	}
+
+	@Test
+	fun `a player who reveals a Reaction asked ahead is asked again about the rest`() {
+		game.put(bob.hand, HorseTraders, Moat, Copper, Copper, Copper)
+		game.put(carol.hand, Moat, Copper, Copper)
+		bob.script.pick(HorseTraders) // asked ahead
+		bob.script.pick(Moat) // asked once the window comes back round to him
+		carol.script.pick(Moat)
+
+		play(Militia)
+
+		assertEquals(listOf<CardDef>(Moat, Copper, Copper, Copper), bob.hand.defs())
+		assertEquals(2, bob.script.cardChoices.size)
 	}
 
 	@Test

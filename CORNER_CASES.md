@@ -183,6 +183,13 @@ Each has a test; the test name is given where it isn't obvious.
   and has grown. Whatever an effect does before its question (Margrave's draw, Followers'
   Curse) happens in turn order, before anyone discards. *Resolving effects: Each other
   player.* (`AskingAheadTest`)
+- **Asking Reactions to an Attack ahead** (Moat, Diplomat, Horse Traders): everyone with one is
+  asked as the Attack is played, at once, and each answer is used when the window comes round to
+  them in turn order, if they can still choose it (for revealing none, if nothing new is on
+  offer); otherwise they're asked again. A Reaction touches only its own player's cards, so this
+  changes nothing, except that a player can't wait to see what the players before them reveal,
+  which the rules allow but nobody does at a table. A second Reaction, after the first, is asked
+  as usual (Horse Traders then Moat). *Reactions; Resolving effects.* (`AskingAheadTest`)
 
 - **Naming a card**: any card may be named, even one not in the game. *Name a card.*
   **War Chest**: the player to your left names; you gain a card costing up to $5 that wasn't

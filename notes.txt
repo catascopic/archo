@@ -1,9 +1,8 @@
+
+
 Quest: Can the effect just let you pick 0 to 6 cards in your hand, test if it's a valid choice, and re-prompt if not?
 
-Design overhaul
 
-
-I have a general question. So when I was writing this project in Java, I think the way that I handled card tracking was that cards did not know where they were. And I think this is a product of my singleton card design. But the idea was to test if a card has been lost track of. It didn't compare its true location to where the tracked object thought it was, because the game didn't have a concept of its true location. Instead, I think the tracker object kept a counter of how many times the card had been moved.
 
 
 what is name suggestions for?
@@ -12,8 +11,7 @@ what is name suggestions for?
 game state serialization
 
 
-Militia: does it ask people to discard in turn order?
-I think ideally it would work like this: the game asks all players simultaneously, but the discards happen in turn order. However, it's possible that a discard could trigger some effect that changes a player's decision, or even changes what cards they have in hand. In that case, the game asks the player something like "are you sure? things have happened that might change your mind" or something. How hard would this be to do?
+
 
 
 Web console client

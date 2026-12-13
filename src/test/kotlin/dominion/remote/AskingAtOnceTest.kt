@@ -3,6 +3,7 @@ package dominion.remote
 import dominion.cards.Copper
 import dominion.cards.Estate
 import dominion.cards.Militia
+import dominion.cards.Moat
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.ScriptedDecider
@@ -46,6 +47,23 @@ class AskingAtOnceTest {
 	/** A reply to [question] choosing the options named [name]. */
 	private fun choosing(question: ServerMessage.Question, name: String) =
 		ClientMessage.Cards(question.id, assertIs<Ask.Cards>(question.ask).options.filter { it.name == name }.map { it.id })
+
+	@Test
+	fun `everyone with Moat is asked whether to reveal it at once`() = runBlocking {
+		game.put(bob.hand, Moat, Copper, Copper, Copper, Estate)
+		game.put(carol.hand, Moat, Copper, Copper, Copper, Estate)
+		val turn = game.beginTurn(alice)
+		val playing = async { turn.play(game.put(alice.hand, Militia).single()) }
+
+		val bobsQuestion = questionOn(toBob)
+		val carolsQuestion = questionOn(toCarol) // asked while Bob is still deciding
+		fromCarol.send(choosing(carolsQuestion, "Moat"))
+		fromBob.send(choosing(bobsQuestion, "Moat"))
+		playing.await()
+
+		assertEquals(5, bob.hand.size)
+		assertEquals(5, carol.hand.size)
+	}
 
 	@Test
 	fun `Militia's victims are both asked before either answers, and discard in turn order`() = runBlocking {
