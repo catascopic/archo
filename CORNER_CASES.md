@@ -209,6 +209,10 @@ Each has a test; the test name is given where it isn't obvious.
   asked again in the window. Once put off, it takes no answer till then, so that a replay for an
   undo, which puts it off again, goes the same way. The first victim has no one to wait for, so
   can't. (`AskingAtOnceTest`)
+- **Only a person keeps anyone waiting**: a bot answers at once, so a player whose only players
+  before them, still to have their go, are bots is asked at their own go, after seeing what the
+  bots did, not ahead (no `defer`, no keep prompt). For a Reaction, they're asked when the window
+  reaches them. (`AskingAtOnceTest`)
 
 - **Naming a card**: any card may be named, even one not in the game. *Name a card.*
   **War Chest**: the player to your left names; you gain a card costing up to $5 that wasn't

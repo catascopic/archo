@@ -114,8 +114,12 @@ class GameLog private constructor(private val file: Path, private val viewerSeat
  * A [Decider] that has [log] catch up on the game before each question and then lets [inner]
  * answer it. Put around every player's decider, since all of them see the same game: whoever
  * is asked first brings the log up to date.
+ *
+ * `Decider by inner` hands [inner] everything not overridden here ([Decider.questionLive],
+ * [Decider.answersAtOnce]), so nothing new in [Decider] can be missed: the Java way would be to
+ * write each forwarding method by hand.
  */
-class LoggingDecider(private val inner: Decider, private val log: GameLog) : Decider {
+class LoggingDecider(private val inner: Decider, private val log: GameLog) : Decider by inner {
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		log.catchUp(game)
 		return inner.chooseCards(game, player, choice)

@@ -115,6 +115,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	// The Decider's methods. Each answers its question, except that before buying, the bot may
 	// spend Coffers first ([coffersForBuy]); the rules of thumb are in the functions they call.
 
+	override val answersAtOnce = true
+
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		if (choice.purpose == Purpose.BUY) coffersForBuy(game, player, choice)?.let { return Answer.SpendCoffers(it) }
 		return Answer.Chosen(pickCards(game, player, choice))

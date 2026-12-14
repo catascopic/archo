@@ -230,7 +230,10 @@ class Play internal constructor(
  * victim's effect runs up to that question in turn, and waits there; then each finishes in turn,
  * the next starting once the one before is done. An effect with no such question runs to its end
  * in its turn, as if asked one at a time. The next victim starts as soon as the one before has
- * been sent their question, so while one player thinks, the next is asked.
+ * been sent their question, so while one player thinks, the next is asked. Only a person can
+ * keep anyone waiting, though: if everyone before the next victim whose go hasn't come yet
+ * answers at once ([Decider.answersAtOnce], a bot), they have their goes first, and the next
+ * victim is asked at their own go, not ahead.
  *
  * Each victim's effect runs in a coroutine of its own (`async`, which gives back a `Deferred`, a
  * result to `await`, like Java's `Future`), so it can wait partway through. Only one runs at a
@@ -244,8 +247,19 @@ class Play internal constructor(
 suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T): List<T> {
 	val victims = others.filterNot { isUnaffected(it.player) }
 	return coroutineScope {
-		val started = victims.mapIndexed { index, victim ->
-			val go = TurnOrderSlot(first = index == 0)
+		val results = mutableListOf<T>()
+		// The victims started whose go hasn't come yet, in turn order. `ArrayDeque` takes from the front quickly.
+		val waiting = ArrayDeque<Victim<T>>()
+		// A local function: it can use `waiting` and `results`, like a lambda, and can suspend.
+		suspend fun nextGo() {
+			val next = waiting.removeFirst()
+			next.go.yourGo.complete(Unit)
+			results += next.result.await()
+		}
+		for (victim in victims) {
+			// No one before them can keep them waiting: those still to go go first.
+			if (waiting.all { game.deciderFor(it.player).answersAtOnce }) while (waiting.isNotEmpty()) nextGo()
+			val go = TurnOrderSlot(first = waiting.isEmpty())
 			val result = async {
 				try {
 					AttackScope(game, victim.player, this@attack, go).effect()
@@ -254,14 +268,15 @@ suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T
 				}
 			}
 			go.asked.await()
-			go to result
+			waiting += Victim(victim.player, go, result)
 		}
-		started.map { (go, result) ->
-			go.yourGo.complete(Unit)
-			result.await()
-		}
+		while (waiting.isNotEmpty()) nextGo()
+		results
 	}
 }
+
+/** A victim of an [attack] whose effect has started: their [go], and the [result] it will give. */
+private class Victim<T>(val player: Player, val go: TurnOrderSlot, val result: Deferred<T>)
 
 /**
  * One victim's part in an [attack]: where their effect waits, between asking its question ahead
@@ -269,7 +284,10 @@ suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T
  * waiting on it (`await`) suspends until `complete` is called.
  */
 internal class TurnOrderSlot(
-	/** Whether this victim is first in turn order: no one before them, so their question isn't asked ahead of anyone. */
+	/**
+	 * Whether no one before this victim is still to have their go (they're first, or those before
+	 * them answered at once and have gone): so their question isn't asked ahead of anyone.
+	 */
 	val first: Boolean,
 ) {
 	/** Set once the victim's effect is asking its question ahead, or has finished without one. */

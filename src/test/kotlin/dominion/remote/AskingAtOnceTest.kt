@@ -1,5 +1,6 @@
 package dominion.remote
 
+import dominion.bots.HeuristicBot
 import dominion.cards.Copper
 import dominion.cards.Curse
 import dominion.cards.Estate
@@ -237,5 +238,55 @@ class AskingAtOnceTest {
 		assertEquals(listOf(Copper, Copper, Copper), carol.hand.defs())
 		val discardedTo = game.log.filterIsInstance<GameEvent.Moved>().map { it.to }.filter { it != alice.inPlay }
 		assertEquals(listOf(bob.discard, bob.discard, carol.discard, carol.discard), discardedTo, "Bob's discards first, as he's first in turn order")
+	}
+
+	@Test
+	fun `a victim with only a bot before them isn't asked ahead, and sees what the bot did first`() = runBlocking {
+		val game = Game(
+			listOf(Seat("Alice", ScriptedDecider()), Seat("Bot", HeuristicBot()), Seat("Carol", RemoteDecider(2, toCarol, fromCarol))),
+			emptyList(), Random(0), startingDeck = emptyList(),
+		)
+		val (alice, bot, carol) = game.players
+		game.put(bot.hand, Copper, Copper, Copper, Estate, Estate)
+		game.put(carol.hand, Copper, Copper, Copper, Estate, Estate)
+		val turn = game.beginTurn(alice)
+		val playing = async { turn.play(game.put(alice.hand, Militia).single()) }
+
+		var seenBotDiscard = false
+		var question: ServerMessage.Question? = null
+		while (question == null) {
+			when (val message = withTimeout(5_000) { toCarol.receive() }) {
+				is ServerMessage.Events -> if (message.events.any { it.text?.contains("Bot discards") == true }) seenBotDiscard = true
+				is ServerMessage.Question -> question = message
+				else -> {}
+			}
+		}
+		assertTrue(seenBotDiscard, "the bot had discarded before Carol was asked")
+		assertEquals(false, question.ahead, "no one to wait for")
+		fromCarol.send(choosing(question, "Estate"))
+		playing.await()
+
+		assertEquals(3, bot.hand.size)
+		assertEquals(listOf(Copper, Copper, Copper), carol.hand.defs())
+	}
+
+	@Test
+	fun `with only a bot before them, a victim with Moat is asked about it when the window reaches them, not ahead`() = runBlocking {
+		val game = Game(
+			listOf(Seat("Alice", ScriptedDecider()), Seat("Bot", HeuristicBot()), Seat("Carol", RemoteDecider(2, toCarol, fromCarol))),
+			emptyList(), Random(0), startingDeck = emptyList(),
+		)
+		val (alice, bot, carol) = game.players
+		game.put(bot.hand, Moat, Copper, Copper, Copper, Estate)
+		game.put(carol.hand, Moat, Copper, Copper, Copper, Estate)
+		val turn = game.beginTurn(alice)
+		val playing = async { turn.play(game.put(alice.hand, Militia).single()) }
+
+		val moat = questionOn(toCarol)
+		assertEquals(false, moat.ahead)
+		fromCarol.send(choosing(moat, "Moat"))
+		playing.await()
+
+		assertEquals(5, carol.hand.size)
 	}
 }

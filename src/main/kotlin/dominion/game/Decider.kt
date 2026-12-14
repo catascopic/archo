@@ -299,6 +299,15 @@ sealed interface Answer<out T> {
  * the question is asked again.
  */
 interface Decider {
+	/**
+	 * Whether this decider answers every question at once, never keeping anyone waiting (a bot).
+	 * Questions are asked ahead ([CardChoice.ahead]) only of players with someone before them who
+	 * could keep them waiting: a person. With only such deciders before them, those go first, and
+	 * the player is asked at their go. It's said by the decider, not timed, so a game played again
+	 * asks the same questions in the same way. False unless a decider says otherwise.
+	 */
+	val answersAtOnce: Boolean get() = false
+
 	suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>>
 
 	/** Chooses an option by its index. */

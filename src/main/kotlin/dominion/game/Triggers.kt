@@ -234,7 +234,10 @@ internal suspend fun Game.respondTo(occurrence: Occurrence) = respondTo(listOf(o
  * its own player's cards, so one player's can't change another's choice: asking at once comes to
  * the same as asking in turn. (The rules do let a player wait to see what the others reveal; at a
  * table, nobody does.) Once a player's answer has been used, anything more they're asked in the
- * window (a second Reaction, after the first) is asked as usual.
+ * window (a second Reaction, after the first) is asked as usual. Only those with a person before
+ * them, who could keep them waiting, are asked ahead; bots answer at once
+ * ([Decider.answersAtOnce]), so a person with only bots before them is asked when the window
+ * reaches them.
  */
 internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 	if (occurrences.isEmpty()) return
@@ -281,11 +284,13 @@ private suspend fun Game.resolveWindow(occurrences: List<Occurrence>, askAheadIn
 		if (askAheadIn != null && askedAhead == null) {
 			// `associateWith` makes a map from each player to the value worked out for them.
 			val asking = order.filter { needsAsking(offersFor(it)) }
-			askedAhead = asking.associateWith { player ->
+			// Asked ahead: those after the first person to be asked, who could keep them waiting. That
+			// person, and any bots before them ([Decider.answersAtOnce]), are asked when the loop gets to them.
+			val firstPerson = asking.indexOfFirst { !deciderFor(it).answersAtOnce }
+			val ahead = if (firstPerson < 0) emptyList() else asking.drop(firstPerson + 1)
+			askedAhead = ahead.associateWith { player ->
 				val offers = offersFor(player)
-				// Asked ahead of anyone asked before them, so they may put off deciding till the window reaches them.
-				val ahead = player != asking.first()
-				askAheadIn.async { AskedAhead(offers, PlayerScope(this@resolveWindow, player).chooseResponse(occurrences, offers, ahead)) }
+				askAheadIn.async { AskedAhead(offers, PlayerScope(this@resolveWindow, player).chooseResponse(occurrences, offers, ahead = true)) }
 			}.toMutableMap()
 		}
 		val scope = PlayerScope(this, order[i])

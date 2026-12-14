@@ -795,6 +795,15 @@ at once, and confirms with a victim who chose to discard 2 if the Curses ran out
    is something they saw). `askAhead` gives null for that, and `chooseAhead` falls back to the
    plain version (`super`); a Reaction put off is asked again in the window. The first victim's
    question isn't asked ahead of anyone (`TurnOrderSlot.first`), so it can't be put off.
+   Only a person can keep anyone waiting: a bot answers at once. So a player is asked ahead only
+   if someone before them, still to have their go, is a person (`Decider.answersAtOnce`, true for
+   `HeuristicBot`): in `attack`, victims before the next one who all answer at once have their goes
+   first, and the next is asked at their own go; in a Reaction window, only those after the first
+   person to be asked are asked ahead. So in a game with one person and bots, which is where undo
+   is allowed, the person is never asked ahead. It's said by the decider, not timed, so a game
+   played again asks the same questions in the same way. (`LoggingDecider`, which `dominion serve`
+   puts around every player's decider, hands on all it doesn't do itself (`Decider by inner`):
+   it used to drop `questionLive`, so a `defer` in a served game waited forever.)
 5. *For the graphical client:* live decisions. A question goes live at the player's go
    (`questionLive`): from then on nothing else happens before the answer is carried out, so it's
    decided with full information, as the rules have it.
@@ -813,7 +822,7 @@ at once, and confirms with a victim who chose to discard 2 if the Curses ran out
      full information, so there's no confirm, only the check that it can still be carried out.
      Otherwise the rules above apply. Counting events, not timing, handles an event still on its
      way as the player clicks.
-   Protocol 7. Nothing needs it with the cards so far but Torturer's Curses, so it's for when
+   A new protocol version. Nothing needs it with the cards so far but Torturer's Curses, so it's for when
    there's a graphical client to design it against.
 
 ## Tracking cards: the "lose track" rule
