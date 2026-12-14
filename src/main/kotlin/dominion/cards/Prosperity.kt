@@ -234,9 +234,7 @@ object WorkersVillage : KingdomCard("Worker's Village", 4), Action {
 object Clerk : KingdomCard("Clerk", 4, CardType.ATTACK, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCoins(2)
-		attack {
-			if (hand.size >= 5) putOnDeckFromHand(1)
-		}
+		attack { putOnDeckIfHandHas(atLeast = 5) }
 	}
 
 	/** Each Clerk in hand is its own offer, so several can be played, before or after Durations. */
@@ -527,7 +525,13 @@ object Mountebank : KingdomCard("Mountebank", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
-			if (discard(named(Curse), from = hand, optional = true, suffix = "(or gain a Curse and a Copper)") == null) {
+			// Asked of every victim at once; if the Curses run out before one's go, not discarding
+			// costs only a Copper, so whoever chose to discard one may think again.
+			val curse = chooseOneAhead(
+				named(Curse), hand, Purpose.DISCARD, optional = true, suffix = "(or gain a Curse and a Copper)",
+				rethink = ifPileRunsOut(Curse) { it != null },
+			)
+			if (curse == null || !discard(curse)) {
 				gain(Curse)
 				gain(Copper)
 			}

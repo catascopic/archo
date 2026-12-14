@@ -22,6 +22,11 @@ def names_of(cards: Sequence[SeenCard] | None) -> list[str]:
 	return [card.name for card in cards or ()]
 
 
+def and_list(names: list[str]) -> str:
+	"""'Bob', 'Bob and Carol', 'Bob, Carol and Dee'."""
+	return names[0] if len(names) == 1 else f"{", ".join(names[:-1])} and {names[-1]}"
+
+
 class Client:
 	"""
 	One player's side of a game: shows what the server sends, and has the person at the keyboard
@@ -45,7 +50,9 @@ class Client:
 		self.events_received = 0  # since the last welcome
 		self.question: dict | None = None
 		self.players: list[str] = []
-		self.waiting_for: int | None = None  # the seat last said to be keeping the game waiting, until something moves on
+		self.you = 0  # this player's seat
+		self.cheats = False  # whether the server lets players cheat ('give'), for testing
+		self.waiting_for: list[int] | None = None  # the seats last said to be keeping the game waiting, until something moves on
 		self.details = False  # whether a question that lists cards says what each one does (the 'details' command)
 		self.autoplay_paused = False  # whether the person has turned autoplay off for now, to be asked everything (the 'autoplay' command)
 		# The ids of the questions the person answered (not autoplay), in order: 'undo' goes back to the last.
@@ -90,12 +97,12 @@ class Client:
 		elif kind == "events":
 			self.show_events(message["events"])
 		elif kind == "waiting":
-			# Said once while the same player keeps deciding, and again on a new turn or after your own question.
-			seat = message["player"]
-			if seat != self.waiting_for:
-				self.waiting_for = seat
-				name = self.players[seat] if seat < len(self.players) else f"seat {seat}"
-				self.line(f"Waiting for {name}...")
+			# Said once while the same players keep deciding, and again when that changes, on a new
+			# turn, or after your own question. Several decide at once when an Attack asks its victims.
+			seats = message["players"]
+			if seats != self.waiting_for:
+				self.waiting_for = seats
+				self.line(f"Waiting for {and_list([self.players[seat] if seat < len(self.players) else f"seat {seat}" for seat in seats])}...")
 		elif kind == "question":
 			self.question = message
 			self.waiting_for = None
@@ -136,6 +143,8 @@ class Client:
 	def welcome(self, message: dict) -> None:
 		self.screen.book = CardBook(message["cards"], message.get("piles", []), message.get("events", []))
 		self.players = message["players"]
+		self.you = message["you"]
+		self.cheats = message.get("cheats", False)
 		self.events_received = 0  # the events come again from the start
 		if not self.welcomed:
 			self.welcomed = True
@@ -144,6 +153,8 @@ class Client:
 			self.line(f"Players, in turn order: {", ".join(players)}")
 			self.show_setup(message)
 			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, trash, undo, quit.")
+			if self.cheats:
+				self.line(self.screen.warn("Cheats are on, for testing: 'give me Gold' or 'give Bot Chapel' puts a card from its pile into a hand; -d puts it onto the deck."))
 
 	def show_setup(self, welcome: dict) -> None:
 		"""The kingdom, with costs, then the extra piles ("Bane: Pawn") and whether it's with Colonies or Shelters, as the console game starts."""
@@ -152,7 +163,7 @@ class Client:
 			self.line("Kingdom: " + ", ".join(f"{self.screen.paint(name)} {self.book.by_name.get(name, {}).get("cost", "")}" for name in kingdom))
 		events = welcome.get("events", [])
 		if events:
-			self.line("Events: " + ", ".join(f"{event["name"]} {event["cost"]}" for event in events))
+			self.line("Events: " + ", ".join(f"{self.screen.paint_event(event["name"])} {event["cost"]}" for event in events))
 		for pile, card in welcome.get("extraPiles", {}).items():
 			self.line(f"{pile}: {self.screen.paint(card)}")
 		if welcome.get("colonies"):
@@ -189,9 +200,13 @@ class Client:
 		Commands like help can be typed at any question; after one, the question is shown again.
 		'coffers' is answered instead of the question, which the server then asks again. So is
 		'undo', which asks to go back to the last question the person answered ('undo 3': three back).
+		A question asked ahead, while players before this one are still deciding, can be put off
+		with 'defer': the server asks again at this player's go, after showing what happened.
 		"""
 		view = PlayerView.from_json(question["view"])
 		render()
+		if question.get("ahead"):
+			self.line("Players before you are still deciding: answer now, or 'defer' to decide at your go, after seeing what they do.")
 		while True:
 			self.screen.write("> ")
 			text = self.read_line()
@@ -216,12 +231,22 @@ class Client:
 				self.show_trash(view)
 			elif command == "autoplay":
 				self.switch_autoplay()
+			elif command == "defer":
+				if question.get("ahead"):
+					self.line("You'll be asked again at your go.")
+					return {"type": "defer", "question": question["id"]}
+				self.line("It's your go: there's no one to wait for.")
 			else:
 				try:
 					words = tokens(command)
 					if words and words[0] == "undo":
 						return {"type": "undo", "question": self.undo_target(words[1:])}
-					if words and words[0] == "coffers":
+					if words and words[0] == "give":
+						seat, card, onto_deck = self.gift(words[1:])
+						reply = self.reply(question, "give", player=seat, card=card)
+						if onto_deck:
+							reply["deck"] = True
+					elif words and words[0] == "coffers":
 						reply = self.reply(question, "spendCoffers", count=self.coffers_to_spend(question, view, words[1:]))
 					else:
 						reply = parse(text)
@@ -438,6 +463,28 @@ class Client:
 			raise BadInput(f"You have only {spendable} Coffers.")
 		return count
 
+	def gift(self, args: list[str]) -> tuple[int, str, bool]:
+		"""
+		Who 'give PLAYER CARD' gives to, by seat, the card's name, and whether it goes on top of their
+		deck ('-d' or '--deck', anywhere after 'give') rather than into their hand. PLAYER is 'me' or a
+		player's name, any case, which can be more than one word ("Bot 2"). The card's name is sent as
+		the game spells it, if it's one of the game's; the server finds its pile, and refuses a card no
+		pile has on top.
+		"""
+		if not self.cheats:
+			raise BadInput("Cheats are off: start the server with --cheat to use 'give'.")
+		onto_deck = any(word.lower() in ("-d", "--deck") for word in args)
+		args = [word for word in args if word.lower() not in ("-d", "--deck")]
+		lowered = [word.lower() for word in args]
+		# The longest name that fits, so "Bot 2" isn't taken for a player named "Bot".
+		names = [("me", self.you)] + [(name.lower(), seat) for seat, name in enumerate(self.players)]
+		for name, seat in sorted(names, key=lambda named: -len(named[0].split())):
+			length = len(name.split())
+			if lowered[:length] == name.split() and len(args) > length:
+				typed = " ".join(args[length:])
+				return seat, next((card for card in self.book.by_name if card.lower() == typed.lower()), typed), onto_deck
+		raise BadInput(f"Type 'give', who to ('me', or {", ".join(self.players)}) and a card, like 'give me Gold'.")
+
 	def undo_target(self, args: list[str]) -> int:
 		"""
 		The question 'undo N' goes back to: the Nth last the person answered, so that it and the N - 1
@@ -466,7 +513,8 @@ class Client:
 			ignored = " (more +Actions ignored)" if turn.actions_ignored else ""
 			coffers = f" | Coffers {me.coffers}" if me.coffers > 0 else ""
 			counters = f"Actions {turn.actions}{ignored} | Buys {turn.buys} | {cost_text(turn.coins, turn.potions)}{coffers}"
-			self.line(f"{counters}    {self.end_of_game(view)}")
+			cheats = "    " + self.screen.warn("Cheats on") if self.cheats else ""
+			self.line(f"{counters}    {self.end_of_game(view)}{cheats}")
 			if me.in_play:
 				self.line(f"In play: {self.screen.grouped(names_of(me.in_play))}")
 		self.line(f"Hand: {self.screen.grouped(names_of(me.hand)) or "(empty)"}")
@@ -635,4 +683,7 @@ class Client:
 		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
 		self.line("  undo     in a game against bots: go back to your last answer, to answer again (\"undo 3\": your last 3)")
+		self.line("  defer    when others before you are still deciding (an Attack): be asked again at your go, after seeing what they do")
 		self.line("  quit     leave the game: it waits for you, and --token brings you back")
+		if self.cheats:
+			self.line("  give     cheats are on: put a card from its pile into a hand (\"give me Gold\", \"give Bot Chapel\"); with -d, onto the deck")

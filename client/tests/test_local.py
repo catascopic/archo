@@ -43,6 +43,8 @@ class ReadingTheServer(unittest.TestCase):
 	def test_the_command_is_for_one_player_and_the_bot_on_any_port_with_the_other_options(self):
 		command = server_command("big", ["--cards", "smithy", "--colonies"])
 		self.assertEqual(["serve", "--players", "1", "--bot", "big", "--port", "0", "--stop-when-input-closes", "--cards", "smithy", "--colonies"], command[1:])
+		# With colors, the kingdom it prints, which is shown before the game, is in color too.
+		self.assertEqual(["--stop-when-input-closes", "--colors", "--cards", "smithy"], server_command("big", ["--cards", "smithy"], colors=True)[-4:])
 
 
 class DecidingWhetherToBuild(unittest.TestCase):
@@ -168,6 +170,14 @@ REAL_SERVER = Path(server_command("big", [])[0])
 
 @unittest.skipUnless(REAL_SERVER.exists(), "the Kotlin server isn't built")
 class TheRealServer(unittest.TestCase):
+	def test_with_colors_the_built_server_prints_the_kingdom_in_color(self):
+		server = Server(server_command("big", ["--seed", "1", "--cards", "smithy", "alms", "--no-shelters"], colors=True))
+		server.stop()
+		kingdom = next(line for line in server.setup if line.startswith("Kingdom: "))
+		self.assertIn("\x1b[38;2;160;160;160mSmithy\x1b[0m $4", kingdom)
+		events = next(line for line in server.setup if line.startswith("Events: "))
+		self.assertIn("\x1b[38;2;160;160;160mAlms\x1b[0m $0", events)
+
 	def test_the_built_server_starts_on_a_free_port_and_stops_when_its_input_closes(self):
 		server = Server(server_command("big", ["--seed", "1"]))
 		try:

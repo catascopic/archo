@@ -55,7 +55,8 @@ object Bureaucrat : KingdomCard("Bureaucrat", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		gain(Silver, dest = deck)
 		attack {
-			val victoryCard = chooseCard(VictoryCard, hand, Purpose.TOP_DECK, optional = false)
+			// Asked of every victim at once.
+			val victoryCard = chooseOneAhead(VictoryCard, hand, Purpose.TOP_DECK)
 			if (victoryCard != null) {
 				reveal(victoryCard)
 				putOnDeck(victoryCard)

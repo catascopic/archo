@@ -100,6 +100,9 @@ sealed interface GameEvent {
 	/** [player] bought [card], paying [overpaid] more than it cost ([Overpay]). */
 	data class Bought(val player: PlayerId, val card: CardDef, val overpaid: Overpayment = Overpayment.NONE) : GameEvent
 
+	/** A cheat, for testing ([Answer.Give]): [by] put [card], from its pile, into [to]'s hand, or [onDeck], on top of their deck. */
+	data class Given(val by: PlayerId, val to: PlayerId, val card: CardDef, val onDeck: Boolean = false) : GameEvent
+
 	/** [player] bought the Event [event]. */
 	data class EventBought(val player: PlayerId, val event: Event) : GameEvent
 

@@ -10,6 +10,7 @@ import dominion.game.GameEvent
 import dominion.game.MoveReason
 import dominion.game.Occurrence
 import dominion.game.Play
+import dominion.game.PlayerId
 import dominion.game.PlayerScope
 import dominion.game.Response
 import dominion.game.Seat
@@ -282,6 +283,22 @@ class PossessionTest {
 		playTurn()
 		val log = EventFormatter(game)
 		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "=== Turn 2: Bob (extra turn, controlled by Alice) ===" })
+	}
+
+	@Test
+	fun `the log says the controller gains what the possessed player buys`() {
+		alicePlays(Possession)
+		game.put(bob.hand, Silver)
+		alice.script.pick(Silver)
+		alice.script.pick(Estate)
+		playTurn()
+		fun linesFor(viewer: PlayerId?) = EventFormatter(game, viewer).let { log -> game.log.mapNotNull(log::describe) }
+		// Each line comes after the one before.
+		val everyone = linesFor(null)
+		val buys = everyone.indexOfFirst { it.trim() == "Bob buys Estate" }
+		assertEquals("Alice gains it instead", everyone[buys + 1].trim())
+		val forAlice = linesFor(alice.id)
+		assertEquals("You gain it instead", forAlice[forAlice.indexOfFirst { it.trim() == "Bob buys Estate" } + 1].trim())
 	}
 }
 

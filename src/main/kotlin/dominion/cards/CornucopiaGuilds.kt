@@ -241,10 +241,13 @@ object YoungWitch : KingdomCard("Young Witch", 4, CardType.ATTACK), Action {
 		// Game's setup requires a Bane in every game with Young Witch, so there's always one.
 		val bane = checkNotNull(game.cardChosenFor(Bane)) { "A game with Young Witch has no Bane" }
 		attack {
-			val revealed = reveal(
-				fromPile(bane), from = hand, optional = true,
-				suffix = "(the Bane), or gain a Curse")
-			if (revealed == null) gain(Curse)
+			// Asked of every victim at once; if the Curses run out before one's go, not revealing
+			// costs nothing, so whoever chose to reveal may think again.
+			val revealed = chooseOneAhead(
+				fromPile(bane), hand, Purpose.REVEAL, optional = true, suffix = "(the Bane), or gain a Curse",
+				rethink = ifPileRunsOut(Curse) { it != null },
+			)
+			if (revealed != null) reveal(revealed) else gain(Curse)
 		}
 	}
 }

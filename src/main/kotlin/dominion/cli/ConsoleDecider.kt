@@ -158,7 +158,7 @@ class ConsoleDecider(
 		if (options == listOf("Yes", "No")) {
 			return when (val answer = askYesNo(game, player, choice.prompt, default = null)) {
 				is Answer.Chosen -> Answer.Chosen(if (answer.value) 0 else 1)
-				is Answer.SpendCoffers -> answer
+				is Answer.Instead -> answer
 			}
 		}
 		return ask(game, player, render = {

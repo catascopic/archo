@@ -1,5 +1,11 @@
 package dominion.game
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+
 /**
  * Something that happened that players may (or must) respond to: an Attack being played, a card
  * having been played, bought, gained, trashed or discarded, a turn starting or ending.
@@ -220,9 +226,28 @@ internal suspend fun Game.respondTo(occurrence: Occurrence) = respondTo(listOf(o
  *
  * They're one player's doing, so that player is asked first. See the single-occurrence form
  * for how the window works.
+ *
+ * An Attack's window (Moat) is asked ahead: everyone who'd be asked whether to reveal a Reaction
+ * is asked at once, as the Attack is played, rather than each waiting for the players before them
+ * to finish. Each answer is used when the window comes round to its player, if they still have the
+ * same Reactions to choose from ([kept]); otherwise they're asked again. A Reaction only touches
+ * its own player's cards, so one player's can't change another's choice: asking at once comes to
+ * the same as asking in turn. (The rules do let a player wait to see what the others reveal; at a
+ * table, nobody does.) Once a player's answer has been used, anything more they're asked in the
+ * window (a second Reaction, after the first) is asked as usual. Only those with a person before
+ * them, who could keep them waiting, are asked ahead; bots answer at once
+ * ([Decider.answersAtOnce]), so a person with only bots before them is asked when the window
+ * reaches them.
  */
 internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 	if (occurrences.isEmpty()) return
+	// `coroutineScope` gives the window a scope to start the questions asked ahead in, and waits for them all.
+	if (occurrences.any { it is Occurrence.AttackPlayed }) coroutineScope { resolveWindow(occurrences, askAheadIn = this) }
+	else resolveWindow(occurrences, askAheadIn = null)
+}
+
+/** The trigger window [respondTo] opens, asking ahead in [askAheadIn] if it's given. */
+private suspend fun Game.resolveWindow(occurrences: List<Occurrence>, askAheadIn: CoroutineScope?) {
 	val first = occurrences.first().firstPlayer
 	require(occurrences.all { it.firstPlayer == first }) { "Occurrences in one window must all start with one player" }
 	val order = listOf(first) + playersAfter(first)
@@ -237,6 +262,8 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 	// and after each response resolves. A player passing changes nothing, so the next player is
 	// asked from the same look. Null means look again.
 	var now: Map<Player, List<Offer>>? = null
+	// The questions asked ahead, each player's answer to come, until the window reaches them.
+	var askedAhead: MutableMap<Player, Deferred<AskedAhead>>? = null
 	var i = 0
 	while (i < order.size) {
 		// Everyone's abilities trigger as things happen, not only when it's their go to resolve.
@@ -248,21 +275,46 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 				for (offer in offers.filter { it.response.oncePerOccurrence }) triggered.getValue(player)[offer.key] = offer
 			}
 		}
+		// What [player] can choose from now: what they could respond with, and what triggered earlier and hasn't resolved.
+		fun offersFor(player: Player): List<Offer> {
+			val current = offersByPlayer.getValue(player)
+			val earlier = triggered.getValue(player).values.filter { offer -> current.none { it.key == offer.key } }
+			return (current + earlier).filter { it.response.canResolve(this) }
+		}
+		if (askAheadIn != null && askedAhead == null) {
+			// `associateWith` makes a map from each player to the value worked out for them.
+			val asking = order.filter { needsAsking(offersFor(it)) }
+			// Asked ahead: those after the first person to be asked, who could keep them waiting. That
+			// person, and any bots before them ([Decider.answersAtOnce]), are asked when the loop gets to them.
+			val firstPerson = asking.indexOfFirst { !deciderFor(it).answersAtOnce }
+			val ahead = if (firstPerson < 0) emptyList() else asking.drop(firstPerson + 1)
+			askedAhead = ahead.associateWith { player ->
+				val offers = offersFor(player)
+				askAheadIn.async { AskedAhead(offers, PlayerScope(this@resolveWindow, player).chooseResponse(occurrences, offers, ahead = true)) }
+			}.toMutableMap()
+		}
 		val scope = PlayerScope(this, order[i])
-		val current = offersByPlayer.getValue(scope.player)
-		val earlier = triggered.getValue(scope.player).values.filter { offer -> current.none { it.key == offer.key } }
-		val offers = (current + earlier).filter { it.response.canResolve(this) }
-		val responses = offers.map { it.response }
+		val offers = offersFor(scope.player)
+		val ahead = askedAhead?.remove(scope.player)
 		val chosen = when {
-			offers.isEmpty() -> null
-			// Nothing to choose: only responses that must happen, all from one card (Throne Room +
-			// Caravan), or from copies of one card whose order can't matter (two Merchants on
-			// the first Silver, two Treasuries). Two Outposts are different: which goes first
-			// decides which card stays in play, so the player picks.
-			responses.all { it.mandatory } && (
-				responses.distinctBy { it.source ?: it.label }.size == 1 ||
-					responses.all { it.orderCantMatter } && responses.distinctBy { it.source?.def ?: it.label }.size == 1
-				) -> offers[0]
+			!needsAsking(offers) -> {
+				// Nothing to ask any more, so whatever they answer doesn't matter. `cancelAndJoin`
+				// waits till it has stopped, so it's done with their decider before anything else asks.
+				ahead?.cancelAndJoin()
+				if (offers.isEmpty()) null else offers[0]
+			}
+			// `?:` asks again when the answer given ahead doesn't fit what they can choose from now,
+			// or they put off deciding till now.
+			ahead != null -> {
+				val putOff = ahead.isActive && deciderFor(scope.player).questionLive(this, scope.player)
+				val kept = if (putOff) {
+					ahead.cancelAndJoin()
+					null
+				} else {
+					kept(ahead.await(), offers)
+				}
+				(kept ?: Kept(scope.chooseResponse(occurrences, offers))).offer
+			}
 			else -> scope.chooseResponse(occurrences, offers)
 		}
 		if (chosen == null) {
@@ -277,6 +329,40 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 			i = 0
 		}
 	}
+}
+
+/**
+ * Whether a player with [offers] has anything to choose. Not if there are none, nor if they're
+ * only responses that must happen, all from one card (Throne Room + Caravan), or from copies of
+ * one card whose order can't matter (two Merchants on the first Silver, two Treasuries): then the
+ * first just resolves. Two Outposts are different: which goes first decides which card stays in
+ * play, so the player picks.
+ */
+private fun needsAsking(offers: List<Offer>): Boolean {
+	if (offers.isEmpty()) return false
+	val responses = offers.map { it.response }
+	val automatic = responses.all { it.mandatory } && (
+		responses.distinctBy { it.source ?: it.label }.size == 1 ||
+			responses.all { it.orderCantMatter } && responses.distinctBy { it.source?.def ?: it.label }.size == 1
+		)
+	return !automatic
+}
+
+/** A question of a window asked ahead: what the player could choose from then ([offers]), and what they chose, if anything. */
+private class AskedAhead(val offers: List<Offer>, val chosen: Offer?)
+
+/** An answer given ahead that still stands: the response it chose now, or null for none. */
+private class Kept(val offer: Offer?)
+
+/**
+ * Whether [asked]'s answer still stands, with [offers] to choose from now. A response chosen
+ * stands if it's still offered. Choosing none stands if nothing new is offered: something that
+ * wasn't there when they chose might have changed their mind. Null if it doesn't stand.
+ */
+private fun kept(asked: AskedAhead, offers: List<Offer>): Kept? {
+	val chosen = asked.chosen
+	if (chosen == null) return if (offers.all { offer -> asked.offers.any { it.key == offer.key } }) Kept(null) else null
+	return offers.firstOrNull { it.key == chosen.key }?.let(::Kept)
 }
 
 /**
@@ -352,7 +438,7 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence, inEffect: List<Abili
  * Asks this player which of [offers] resolves next, or (if none must) whether to use one at all.
  * [occurrences] are the window's: one, or a batch of the same kind (the cards Chapel trashed).
  */
-private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, offers: List<Offer>): Offer? {
+private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, offers: List<Offer>, ahead: Boolean = false): Offer? {
 	val mustChoose = offers.any { it.response.mandatory }
 	val next = if (mustChoose) "Choose which ability resolves next" else "Use an ability?"
 	val occurrence = occurrences.first()
@@ -391,9 +477,9 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		val options: List<Offer?> = offers.distinctBy { it.response.source ?: it.response.label } +
 			if (mustChoose) emptyList() else listOf(null)
 		// Not logged: choosing none of the responses could give away a Reaction in hand.
-		return choose(options, prompt, subject, inLog = false) { it?.response?.label ?: "None" }
+		return choose(options, prompt, subject, inLog = false, label = { it?.response?.label ?: "None" }, ahead = ahead)
 	}
-	val card = chooseCard(prompt, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject)
+	val card = chooseOne(CardPick(AnyCard, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject, prompt = { prompt }, ahead = ahead))
 		?: return null
 	return offers.first { it.response.source == card }
 }

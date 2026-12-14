@@ -18,6 +18,7 @@ class ScriptedDecider : Decider {
 	private class PickOptions(val labels: List<String>) : Step
 	private class Name(val def: CardDef) : Step
 	private class Spend(val count: Int) : Step
+	private class Give(val gift: Answer.Give) : Step
 	private class BuyEvent(val event: Event) : Step
 
 	private val steps = ArrayDeque<Step>()
@@ -65,6 +66,14 @@ class ScriptedDecider : Decider {
 		steps += Spend(count)
 	}
 
+	/**
+	 * Instead of answering the next question, whatever it is, cheat: [by] gives [card], the top
+	 * card of a pile, to [to], into their hand or [onDeck]. The engine then asks that question again.
+	 */
+	fun give(by: Player, to: Player, card: Card, onDeck: Boolean = false) {
+		steps += Give(Answer.Give(by.id, to.id, card, onDeck))
+	}
+
 	/** The next buy, in a game with Events: [event]. (A card is bought with [pick], and stopping with [pickNothing].) */
 	fun buy(event: Event) {
 		steps += BuyEvent(event)
@@ -78,9 +87,17 @@ class ScriptedDecider : Decider {
 	/** Every card question asked so far, so a test can check what was offered. */
 	val cardChoices = mutableListOf<CardChoice>()
 
+	/** Runs as each card or option question is asked, so a test can look at the game as it is then. */
+	var whenAsked: () -> Unit = {}
+
+	/** Runs before each card or option question is answered: a test can make the player take their time, by waiting for something. */
+	var beforeAnswering: suspend () -> Unit = {}
+
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		spending()?.let { return it }
 		cardChoices += choice
+		whenAsked()
+		beforeAnswering()
 		val step = next<PickCards>(player, choice.prompt)
 		return Answer.Chosen(pickMatching(step.defs, choice.options, choice.prompt))
 	}
@@ -91,6 +108,8 @@ class ScriptedDecider : Decider {
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> {
 		spending()?.let { return it }
 		optionChoices += choice
+		whenAsked()
+		beforeAnswering()
 		val step = next<PickOption>(player, choice.prompt)
 		return Answer.Chosen(step.index ?: choice.labels.indexOf(step.label).takeIf { it >= 0 }
 			?: throw AssertionError("No option \"${step.label}\" for \"${choice.prompt}\": ${choice.labels}"))
@@ -125,11 +144,15 @@ class ScriptedDecider : Decider {
 		return Answer.Chosen(pickMatching(step.defs, choice.cards, choice.prompt).singleOrNull()?.let(Purchase::OfCard))
 	}
 
-	/** A Coffers spend, if that's what the script has next. */
-	private fun spending(): Answer.SpendCoffers? {
-		val step = steps.firstOrNull() as? Spend ?: return null
+	/** A Coffers spend or a cheat, if that's what the script has next: something done instead of answering. */
+	private fun spending(): Answer.Instead? {
+		val instead = when (val step = steps.firstOrNull()) {
+			is Spend -> Answer.SpendCoffers(step.count)
+			is Give -> step.gift
+			else -> return null
+		}
 		steps.removeFirst()
-		return Answer.SpendCoffers(step.count)
+		return instead
 	}
 
 	private inline fun <reified T : Step> next(player: Player, prompt: String): T {
@@ -149,10 +172,10 @@ class ScriptedDecider : Decider {
 	}
 }
 
-/** The answer to the question, for a test that asks a decider directly; failing if it spent Coffers instead. */
+/** The answer to the question, for a test that asks a decider directly; failing if it did something else instead (spent Coffers). */
 fun <T> Answer<T>.chosen(): T = when (this) {
 	is Answer.Chosen -> value
-	is Answer.SpendCoffers -> throw AssertionError("Expected an answer, but it spent $count Coffers")
+	is Answer.Instead -> throw AssertionError("Expected an answer, but it did this instead: $this")
 }
 
 private val NAMES = listOf("Alice", "Bob", "Carol", "Dave")

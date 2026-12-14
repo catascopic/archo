@@ -110,9 +110,13 @@ def build(project: Path = PROJECT) -> bool:
 	return True
 
 
-def server_command(bot: str, server_args: list[str], project: Path = PROJECT) -> list[str]:
-	"""The command that starts the built server, for one player and [bot], on any free port."""
-	return [str(start_script(project)), "serve", "--players", "1", "--bot", bot, "--port", "0", "--stop-when-input-closes", *server_args]
+def server_command(bot: str, server_args: list[str], project: Path = PROJECT, colors: bool = False) -> list[str]:
+	"""
+	The command that starts the built server, for one player and [bot], on any free port; with
+	colors, it colors the card names in the kingdom it prints, which is shown before the game.
+	"""
+	command = [str(start_script(project)), "serve", "--players", "1", "--bot", bot, "--port", "0", "--stop-when-input-closes"]
+	return command + (["--colors"] if colors else []) + server_args
 
 
 def read_until_ready(lines: Iterator[str]) -> tuple[list[str], int]:
@@ -246,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
 	ask = not any(arg in ("-s", "--seed") or arg.startswith("--seed=") for arg in server_args)
 	server = None
 	try:
-		server = start_a_server(server_command(args.bot, server_args), ask, read_console_line, client.line)
+		server = start_a_server(server_command(args.bot, server_args, colors=args.colors), ask, read_console_line, client.line)
 		if server is None:
 			return 0
 		for problem in problems:

@@ -383,6 +383,26 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		game.record(GameEvent.CoffersTaken(player.id, amount, player.coffers))
 	}
 
+	/** Does what this player's decider did instead of answering a question, which is then asked again. */
+	private fun doInstead(answer: Answer.Instead) = when (answer) {
+		is Answer.SpendCoffers -> spendCoffers(answer.count)
+		is Answer.Give -> give(answer)
+	}
+
+	/**
+	 * A cheat, for testing: [gift]'s card, the top card of a pile, goes into a player's hand. It's
+	 * logged as given, so no one takes it for a gain, which it isn't.
+	 */
+	private fun give(gift: Answer.Give) {
+		val pile = game.zoneOf(gift.card)
+		require((pile is SupplyPile || pile is NonSupplyPile) && pile.top === gift.card) {
+			"Only the top card of a pile can be given, which ${gift.card} isn't"
+		}
+		game.record(GameEvent.Given(gift.by, gift.to, gift.card.def, gift.onDeck))
+		val to = game.player(gift.to)
+		game.move(gift.card, if (gift.onDeck) to.deck else to.hand)
+	}
+
 	/**
 	 * Spends [count] Coffers tokens for +$[count]: a decider's [Answer.SpendCoffers], or a card's
 	 * own question ([spendAnyCoffers]). Only on this player's own turn and no more than they have
@@ -414,7 +434,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val prompt = "Spend how many Coffers?"
 			val choice = AmountChoice(prompt, options, subject)
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
-				is Answer.SpendCoffers -> spendCoffers(answer.count)
+				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {
 					val count = answer.value
 					require(count in 0..most) { "$player chose option $count of ${most + 1} for \"$prompt\"" }
@@ -665,7 +685,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val prompt = "Overpay for ${card.def}? (it costs ${costText(costOf(card.def), potionsIn(card.def))}; you have ${costText(turn.coins, turn.potions)})"
 			val choice = AmountChoice(prompt, options.map { Option(it.toString(), it) }, subject = card)
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
-				is Answer.SpendCoffers -> spendCoffers(answer.count)
+				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {
 					require(answer.value in options.indices) { "$player chose option ${answer.value} of ${options.size} for \"$prompt\"" }
 					return options[answer.value]
@@ -768,11 +788,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			if (most == 0) return emptyList()
 			val mayChooseNone = pick.optional && least > 0
 			val text = pick.promptText()
-			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone, pick.rule)
+			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone, pick.rule, pick.ahead)
 			val chosen = when (val answer = game.deciderFor(player).chooseCards(game, player, choice)) {
 				is Answer.Chosen -> answer.value
-				is Answer.SpendCoffers -> {
-					spendCoffers(answer.count)
+				is Answer.Instead -> {
+					doInstead(answer)
 					continue
 				}
 			}
@@ -798,8 +818,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			if (choice.cards.isEmpty() && choice.events.isEmpty()) return null
 			val purchase = when (val answer = game.deciderFor(player).chooseBuy(game, player, choice)) {
 				is Answer.Chosen -> answer.value
-				is Answer.SpendCoffers -> {
-					spendCoffers(answer.count)
+				is Answer.Instead -> {
+					doInstead(answer)
 					continue
 				}
 			}
@@ -818,7 +838,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Asks [pick] as a choice of one card, or of none if it's optional. `copy` is a data class's:
 	 * the same pick with the numbers changed.
 	 */
-	private suspend fun chooseOne(pick: CardPick): Card? =
+	internal suspend fun chooseOne(pick: CardPick): Card? =
 		chooseCards(pick.copy(min = if (pick.optional) 0 else 1, max = 1)).singleOrNull()
 
 	/**
@@ -833,7 +853,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		while (true) {
 			when (val answer = question(game.deciderFor(player))) {
 				is Answer.Chosen -> return answer.value
-				is Answer.SpendCoffers -> spendCoffers(answer.count)
+				is Answer.Instead -> doInstead(answer)
 			}
 		}
 	}
@@ -1083,9 +1103,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		subject: Card? = null,
 		inLog: Boolean = true,
 		label: (T) -> String = ::labelOf,
-	): T {
+	): T = choose(options, prompt, subject, inLog, label, ahead = false)
+
+	/** [choose], with whether it's asked ahead of the player's go ([OptionChoice.ahead]). */
+	internal suspend fun <T> choose(options: List<T>, prompt: String, subject: Card?, inLog: Boolean, label: (T) -> String, ahead: Boolean): T {
 		require(options.isNotEmpty()) { "Nothing to choose from for \"$prompt\"" }
-		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject)
+		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject, ahead)
 		val index = ask { it.chooseOption(game, player, choice) }
 		require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }
 		if (inLog) game.record(GameEvent.OptionsChosen(player.id, listOf(choice.labels[index])))
@@ -1174,14 +1197,112 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	// ---- Common effects ----
 
+	/** "Discard down to [handSize] cards in hand" (Militia). Asked ahead, inside an [attack]. */
 	suspend fun discardDownTo(handSize: Int) {
-		val excess = hand.size - handSize
-		if (excess <= 0) return
-		discardFromHand(excess, prompt = "Discard down to $handSize cards in hand")
+		discardAll(chooseFromHandAhead(Purpose.DISCARD, "Discard down to $handSize cards in hand") { hand.size - handSize })
 	}
+
+	/**
+	 * "Put cards from your hand onto your deck until you have [handSize]" (Ghost Ship), in the order
+	 * the player chooses. Asked ahead, inside an [attack]; the order is asked at their go.
+	 */
+	suspend fun putOnDeckDownTo(handSize: Int) {
+		putOnDeckInOrder(chooseFromHandAhead(Purpose.TOP_DECK, "Put cards onto your deck down to $handSize cards in hand") { hand.size - handSize })
+	}
+
+	/** "With [atLeast] or more cards in hand, discard [count]" (Soldier). Asked ahead, inside an [attack]. */
+	suspend fun discardIfHandHas(atLeast: Int, count: Int = 1) {
+		discardAll(chooseFromHandAhead(Purpose.DISCARD) { if (hand.size >= atLeast) count else 0 })
+	}
+
+	/**
+	 * "With [atLeast] or more cards in hand, put [count] of them onto your deck" (Clerk), in the
+	 * order the player chooses. Asked ahead, inside an [attack]; the order is asked at their go.
+	 */
+	suspend fun putOnDeckIfHandHas(atLeast: Int, count: Int = 1) {
+		putOnDeckInOrder(chooseFromHandAhead(Purpose.TOP_DECK) { if (hand.size >= atLeast) count else 0 })
+	}
+
+	/**
+	 * Chooses [count] cards from the hand to do [purpose] to, a choice that can be asked ahead
+	 * ([chooseAhead]): none, without asking, if [count] is 0 or less. [count] is worked out from the
+	 * game as it is each time the question is made, so a hand that has changed by the player's go
+	 * is counted again. The prompt is [prompt], or else worded from the choice.
+	 */
+	private suspend fun chooseFromHandAhead(purpose: Purpose, prompt: String? = null, count: () -> Int): List<Card> =
+		chooseAhead {
+			// `takeIf` gives the value if it passes the test, or else null: no question.
+			count().takeIf { it > 0 }?.let { n ->
+				CardPick(AnyCard, hand, purpose, n, n, source = sourceOf(hand), prompt = prompt?.let { text -> { text } })
+			}
+		}
+
+	/**
+	 * Asks the question [pick] makes, a choice that can be asked ahead: inside an [attack], of
+	 * every victim before any answer is carried out (see [AttackScope.chooseAhead]). Elsewhere
+	 * it's asked as usual. [pick] makes the question from the game as it is, or gives null if
+	 * there's nothing to choose; it may be called again when the answer is carried out, to see
+	 * if the question is still the same.
+	 *
+	 * Only for questions that depend on nothing but the cards they're chosen from, which an
+	 * earlier victim's go can't change unless something moves them, and on whatever [rethink] says.
+	 */
+	internal open suspend fun chooseAhead(rethink: Rethink<List<Card>>? = null, pick: () -> CardPick?): List<Card> =
+		pick()?.let { chooseCards(it) }.orEmpty()
+
+	/**
+	 * Chooses one of [options], a choice that can be asked ahead, as for the version that chooses
+	 * cards: inside an [attack], of every victim at once (Torturer's). The options are the same
+	 * whatever happens, so the answer stands at the player's go, unless [rethink] says otherwise.
+	 */
+	open suspend fun <T> chooseAhead(
+		options: List<T>,
+		prompt: String = "Choose one",
+		label: (T) -> String = ::labelOf,
+		rethink: Rethink<T>? = null,
+	): T = choose(options, prompt, label = label)
+
+	/**
+	 * Chooses one card that [what] allows from [from] to do [purpose] to, a choice that can be
+	 * asked ahead (Mountebank's Curse to discard). Null if [optional] and the player declines, or if
+	 * there's nothing to choose. As for [chooseAhead]; [rethink] is about the card chosen, or null.
+	 */
+	suspend fun chooseOneAhead(
+		what: CardSpec,
+		from: Iterable<Card>,
+		purpose: Purpose,
+		optional: Boolean = false,
+		suffix: String? = null,
+		rethink: Rethink<Card?>? = null,
+	): Card? {
+		val aboutCards = rethink?.let { Rethink<List<Card>>(it.reason, it.hasHappened) { cards -> it.worthIt(cards.singleOrNull()) } }
+		return chooseAhead(aboutCards) {
+			CardPick(what, from, purpose, min = if (optional) 0 else 1, max = 1, optional = optional, suffix = suffix, source = sourceOf(from))
+		}.singleOrNull()
+	}
+
+	/**
+	 * A [Rethink] for when the pile of [card] runs out, as Curses can while each victim of
+	 * Torturer waits for their go. [worthIt] says which answers it could change.
+	 */
+	fun <A> ifPileRunsOut(card: CardDef, worthIt: (A) -> Boolean): Rethink<A> =
+		Rethink("the ${card.name} pile has run out", { game.homePileOf(card)?.isEmpty() ?: true }, worthIt)
 
 	override fun toString() = player.name
 }
+
+/**
+ * Something besides the cards chosen from that an answer asked ahead depends on
+ * ([PlayerScope.chooseAhead]), as Torturer's victims' choice depends on the Curse pile. If it
+ * [hasHappened] by the player's go, but hadn't when they chose, and it's [worthIt] for their
+ * answer, they're asked whether to keep it, told the [reason] ("the Curse pile has run out").
+ * [worthIt] is for answers it could change: one that only got better (they chose the Curse, and
+ * now there isn't one) has nothing to rethink.
+ *
+ * `in A` says a `Rethink` only takes answers in: one about any answer (`Rethink<Any?>`) will do
+ * where one about cards is wanted, like Java's `? super A`.
+ */
+class Rethink<in A>(val reason: String, val hasHappened: () -> Boolean, val worthIt: (A) -> Boolean)
 
 /**
  * What [PlayerScope.digFor] turned up: [found], the cards that passed its filter, in the order
@@ -1232,6 +1353,8 @@ internal data class CardPick(
 	val filter: (Card) -> Boolean = { true },
 	/** Who'll do [purpose] to the cards chosen, if it's another player: see [choicePrompt]. */
 	val doneBy: String? = null,
+	/** Asked ahead of the player's go: see [CardChoice.ahead]. */
+	val ahead: Boolean = false,
 ) {
 	/** The prompt as it reads now. `?.invoke()` calls a lambda that may be null. */
 	fun promptText(): String = prompt?.invoke() ?: choicePrompt(purpose, what, min, max, optional, source, suffix = suffix, verb = verb, doneBy = doneBy)

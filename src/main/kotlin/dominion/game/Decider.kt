@@ -77,6 +77,12 @@ data class CardChoice(
 	 * an answer: the engine refuses it, and a decider that knows the rule never gives one.
 	 */
 	val rule: CardRule? = null,
+	/**
+	 * Asked ahead of the player's go: others before them in turn order are still deciding (an
+	 * Attack's victims, asked at once). The player may put off deciding until their go comes
+	 * ([Decider.questionLive]), if their decider lets them.
+	 */
+	val ahead: Boolean = false,
 ) {
 	/** Whether [chosen] keeps [rule], however many there are. */
 	fun keepsRule(chosen: List<Card>): Boolean = rule?.problemWith(chosen) == null
@@ -141,6 +147,8 @@ data class OptionChoice(
 	val prompt: String,
 	val options: List<Option>,
 	val subject: Card? = null,
+	/** Asked ahead of the player's go, as for [CardChoice.ahead]. */
+	val ahead: Boolean = false,
 ) {
 	val labels: List<String> get() = options.map { it.label }
 }
@@ -246,8 +254,9 @@ data class GainLimit private constructor(
 
 /**
  * A decider's reply to a question: either an answer to it ([Chosen]), or something the player
- * may do whenever they're asked anything instead ([SpendCoffers]). After that, the engine asks the
- * same question again, made afresh (spending Coffers can make more cards affordable).
+ * may do whenever they're asked anything instead ([Instead]: [SpendCoffers], [Give]). After that,
+ * the engine asks the same question again, made afresh (spending Coffers can make more cards
+ * affordable).
  *
  * A `sealed interface` can only be implemented in this file, so a `when` over an [Answer] knows
  * every kind there is and needs no `else`. The `out` in `Answer<out T>` makes an `Answer<Nothing>`
@@ -259,10 +268,24 @@ sealed interface Answer<out T> {
 	data class Chosen<out T>(val value: T) : Answer<T>
 
 	/**
+	 * Something done instead of answering, after which the question is asked again. A sealed
+	 * interface within the sealed one: `is Answer.Instead` matches every kind, so the engine's
+	 * questions handle them all in one place ([PlayerScope]'s `doInstead`).
+	 */
+	sealed interface Instead : Answer<Nothing>
+
+	/**
 	 * Spend [count] Coffers tokens, for +$1 each, before answering. Only on the player's own
 	 * turn, and only as many as they have: see [Game.coffersSpendableBy].
 	 */
-	data class SpendCoffers(val count: Int) : Answer<Nothing>
+	data class SpendCoffers(val count: Int) : Instead
+
+	/**
+	 * A cheat, for testing (`dominion serve --cheat`): [by] puts [card], the top card of a pile, into
+	 * [to]'s hand, or [onDeck], on top of their deck (for their next hand, once this turn's Action
+	 * phase is over). It isn't gained, so nothing that happens on gaining a card happens.
+	 */
+	data class Give(val by: PlayerId, val to: PlayerId, val card: Card, val onDeck: Boolean = false) : Instead
 }
 
 /**
@@ -276,6 +299,15 @@ sealed interface Answer<out T> {
  * the question is asked again.
  */
 interface Decider {
+	/**
+	 * Whether this decider answers every question at once, never keeping anyone waiting (a bot).
+	 * Questions are asked ahead ([CardChoice.ahead]) only of players with someone before them who
+	 * could keep them waiting: a person. With only such deciders before them, those go first, and
+	 * the player is asked at their go. It's said by the decider, not timed, so a game played again
+	 * asks the same questions in the same way. False unless a decider says otherwise.
+	 */
+	val answersAtOnce: Boolean get() = false
+
 	suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>>
 
 	/** Chooses an option by its index. */
@@ -304,7 +336,7 @@ interface Decider {
 		val asOptions = OptionChoice(choice.prompt, listOf(Option("Yes", true), Option("No", false)), choice.card)
 		return when (val answer = chooseOption(game, player, asOptions)) {
 			is Answer.Chosen -> Answer.Chosen(answer.value == 0)
-			is Answer.SpendCoffers -> answer
+			is Answer.Instead -> answer
 		}
 	}
 
@@ -327,9 +359,19 @@ interface Decider {
 		return when (val answer = chooseCards(game, player, CardChoice(choice.prompt, Purpose.BUY, choice.cards, 0, 1))) {
 			// `?.let(Purchase::OfCard)` wraps the card, if there is one: `::` makes a constructor a function.
 			is Answer.Chosen -> Answer.Chosen(answer.value.singleOrNull()?.let(Purchase::OfCard))
-			is Answer.SpendCoffers -> answer
+			is Answer.Instead -> answer
 		}
 	}
+
+	/**
+	 * The question asked ahead ([CardChoice.ahead]) that [player] hasn't answered yet has gone
+	 * live: their go has come, everyone before them in turn order is done, and nothing else will
+	 * happen before their answer is carried out. True if the player put off deciding till now
+	 * (a remote player's `defer`): then the question is called off and asked again as it would
+	 * have been without asking ahead, from the game as it is now, with a new question. Most
+	 * deciders answer at once and never hear of it.
+	 */
+	suspend fun questionLive(game: Game, player: Player): Boolean = false
 }
 
 /** Why a card is being named, so a bot can name a good one. */

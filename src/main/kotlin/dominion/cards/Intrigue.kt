@@ -316,7 +316,9 @@ object Torturer : KingdomCard("Torturer", 5, CardType.ATTACK), Action {
 		plusCards(3)
 		attack {
 			// Either option can be picked, even one that can't be done (discarding from an empty hand).
-			when (choose(Choice.entries)) {
+			// Asked of every victim at once; if the Curses run out before one's go, a Curse costs
+			// them nothing, so whoever chose to discard may think again.
+			when (chooseAhead(Choice.entries, rethink = ifPileRunsOut(Curse) { it == Choice.DISCARD })) {
 				Choice.DISCARD -> discardFromHand(2)
 				Choice.CURSE -> gain(Curse, dest = hand)
 			}

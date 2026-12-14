@@ -24,6 +24,14 @@ class Showing(unittest.TestCase):
 		screen.book = CardBook(CARDS)
 		self.assertEqual("\x1b[38;2;240;200;40mCopper\x1b[0m", screen.paint("Copper"))
 
+	def test_waiting_for_players_who_decide_at_once(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.players = ["Max", "Bob", "Carol", "Dee"]
+		for seats in ([1, 2, 3], [1, 2, 3], [2, 3], [3]):
+			client.handle({"type": "waiting", "players": seats})
+		self.assertEqual(["Waiting for Bob, Carol and Dee...\n", "Waiting for Carol and Dee...\n", "Waiting for Dee...\n"], shown)
+
 	def test_used_up_piles_keep_their_color(self):
 		shown = []
 		client = Client(Screen(colors=True, write=shown.append), lambda: None)
@@ -57,6 +65,10 @@ class Showing(unittest.TestCase):
 		client.screen.book = CardBook(CARDS, events=[{"name": "Alms", "cost": "$0", "types": [], "summary": ""}])
 		client.show_cards()
 		self.assertIn("  \x1b[38;2;160;160;160mAlms\x1b[0m (", "".join(shown))
+		# And in the kingdom the welcome shows.
+		shown.clear()
+		client.show_setup({"events": [{"name": "Alms", "cost": "$0"}]})
+		self.assertIn("Events: \x1b[38;2;160;160;160mAlms\x1b[0m $0\n", "".join(shown))
 
 	def test_each_question_says_which_cards_have_other_types_for_now(self):
 		client = Client(Screen(write=lambda _: None), lambda: "yes")

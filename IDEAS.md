@@ -357,16 +357,20 @@ From the server (`ServerMessage`):
 - `welcome`: protocol version, your seat, the players, the game's cards (as above), and its
   setup: the kingdom, the cards chosen for extra piles (Bane) and whether it's with Colonies.
   Sent as the game starts, and again on a resume.
-- `waiting`: the game is waiting for another player, by seat, to decide something. Sent to every
-  other remote player each time one is asked something, after the events up to then, so while
-  one player thinks, everyone else sees what has happened and who they're waiting for. Not for
+- `waiting`: the game is waiting for other players, by seat, to decide something: more than one
+  when they're asked at once (an Attack's victims; protocol 5, before which it was one seat).
+  Sent, after the events up to then, to every remote player not deciding anything, each time
+  someone is asked and each time someone answers while others are still deciding, so while
+  players think, everyone else sees what has happened and who they're waiting for. Not for
   bots, which answer at once. A player who comes back is told too.
 - `events`: what just happened, as this player saw it: each event's data (`EventData`), with
   hidden cards left out (see "What the engine needs first"), and its line of text.
 - `question`: a numbered question: for whom (a seat: someone else's during a turn you control),
   its prompt, how many Coffers could be spent instead, what's asked (`ask`, below), and a fresh
   `view`, since the console shows the status with every question anyway, so a client never has
-  to ask for it.
+  to ask for it. `ahead` (protocol 6) says it's asked ahead of the player's go, while players
+  before them are still deciding (an Attack's victims, asked at once): it can be put off with
+  `defer` (below).
 - `rejected`: a reply couldn't be used (an id that isn't an option, too many cards, the wrong
   kind, an old question's number), with why. The question still stands: it isn't sent again, so
   the client just answers it again.
@@ -382,7 +386,15 @@ rejected, not applied to the wrong one: `cards` (ids), `option` (an index), `opt
 `yesNo`, `name` (a card's name), and `spendCoffers` (how many, which is `Answer.SpendCoffers`:
 the engine then asks again, so a new question with a new number follows). And `undo`, with the
 number of a question the player answered: go back to it (below). Added without a new protocol
-version: a client that doesn't know it never sends it, so is never sent `undone`.
+version: a client that doesn't know it never sends it, so is never sent `undone`. And `give`, a
+cheat (below), with a seat and a card's name; the `welcome` says whether cheats are on
+(`cheats`), and a cheat is the event `given`. And `defer` (protocol 6), with the number of a
+question asked `ahead`: put off deciding until the player's go, when that question is called off
+and a new one asked, not ahead, after the events up to then, as if it had never been asked ahead.
+A question put off takes no other reply (an answer after all would make it go differently from
+its replay). It's kept with the replies, so a replay for an undo puts it off at the same point;
+for a question not asked ahead, or once the go has come, it's rejected. The Python client's
+command for it is `defer` too.
 
 How each `Decider` call is asked and answered:
 
@@ -539,8 +551,9 @@ interrupt a read from a socket, so it did nothing until the next message came. S
 `socket.makefile` can't be read again after a timeout, `Connection` splits the lines itself.
 
 It prints the kingdom at the start, as the console does, and "Waiting for Bob..." when the
-game waits for someone else: once while the same player keeps deciding, and again on a new
-turn or after a question of its own.
+game waits for someone else ("Waiting for Bob and Carol..." when they're asked at once): once
+while the same players keep deciding, and again when that changes, on a new turn, or after a
+question of its own.
 
 What the Kotlin console has and this doesn't, yet: saving its own log file (the server saves
 one, as someone watching sees the game).
@@ -653,6 +666,42 @@ replaying turns out slow.
 - Undoing after drawing shows what's coming, and since the shuffle is the seed's, it comes
   again: fine for practising against a bot.
 
+**Cheats, for testing.** `dominion serve --cheat` (and so `play --cheat`) lets any player type
+`give me Gold` or `give Bot Chapel` at any question: the top card of that card's pile goes into
+the player's hand, or with `-d` (`--deck`), onto their deck. Made to stay out of the engine's way,
+as something only for testing:
+
+- It's done instead of answering, as spending Coffers is: `Answer.Give`, beside
+  `Answer.SpendCoffers` under `Answer.Instead`, "something done instead of answering, after which
+  the question is asked again". The engine's questions handle every `Instead` in one place
+  (`PlayerScope.doInstead`), so the question comes again made afresh: a Gold given at "Play
+  Treasures" is among the Treasures to play. Villagers, later, would be another `Instead`.
+- Only from a pile, Supply or not: the card is one of the game's, moved as any card is
+  (`Game.move`), so tracking and what each player sees stay right, the pile gets smaller
+  (testing a pile running out works), and the client already knows the card from the `welcome`.
+  A card not in the game isn't made up: one in no pile is refused, and `--cards` puts it in. It's
+  put into the hand, not gained, so nothing happens on gaining it; the log says "Max cheats: Gold
+  into their hand" (`GameEvent.Given`).
+- It's a reply like any other, so `RemoteDecider` keeps it with the rest, and an undo replays
+  it: taking the top card of a pile uses no random numbers, so the replay goes the same.
+- When to give: the engine asks "Play an Action card" only with an Action in hand, so a card
+  given at "Play Treasures" comes after the Action phase, and one given in the Buy phase is
+  discarded in Clean-up. So `-d` puts it on the deck, where Clean-up draws it into the next hand.
+  And with cheats on, each person is asked once before the first turn, with their hand dealt,
+  "set up anything first, then Enter to start" (`GameServer.setUpWithCheats`): a question with
+  one option, at which they can give cards into their opening hand. It's asked in the game's own
+  run, so a replay asks it again and an undo can go back to it. Bots aren't asked. (Always asking
+  for an Action, with cheats on, would give a moment every turn, but the engine skips a card
+  question with nothing to choose before asking it, and it would be an Enter every turn.)
+- What's typed is split into words by hand, not with argparse, which exits on a mistake and
+  needs `nargs` for names of several words: `-d` is taken out wherever it is. If more commands
+  get flags, an `ArgumentParser` whose `error()` raises the client's `BadInput` would do. Answers
+  (`village`, `1 3`) have their own parser, which flags on answers (Ways' `-w`, later) would go in.
+- Allowed in any game, with people or bots, but never hidden: the server's title and the log
+  say "with cheats on", the client says so when the game starts and on every status line, and
+  every cheat is in everyone's log. The server refuses a `give` without `--cheat`.
+- The Kotlin console has none of it, as with other new player features.
+
 The same replies with the seed are a whole game's record, so they could also give saving and
 resuming without writing out any game state, and watching a game again.
 
@@ -671,6 +720,110 @@ section. The rules reference gives current texts in its Card Reference, and olde
 ## Rules corner cases
 
 Rules interactions we handle or expect to meet are in [CORNER_CASES.md](CORNER_CASES.md).
+
+## Asking an attack's victims at once
+
+The rules resolve "each other player" one player at a time, choices included, but at a table
+people answer a Militia at once, and online it's slow to wait for each player to notice it's
+their go. So an attack's victims should be asked together, with the answers carried out in turn
+order, which gives the same result as long as an answer that may no longer hold is asked again.
+
+**When to ask again, or to confirm.** Judged by what the question was asked from, not by what
+happened since: an answer is carried out without asking if what it was chosen from is the same.
+1. *Ask again* if it can't be carried out (a chosen card has moved; card tracking tells).
+2. *Confirm* ("since you chose, ...") if what it was chosen from changed some other way (a card
+   added to the hand), or an option the player didn't pick got better. If only the option they
+   picked got better, there's nothing to rethink.
+3. Otherwise carry it out. Another victim's Tunnel gaining a Gold changes no one's choice.
+
+Per card: Moat and the other attack Reactions never need it (they only touch the reacting
+player's own cards; Beggar's Silvers could run out, which is case 2). Torturer is always asked
+at once, and confirms with a victim who chose to discard 2 if the Curses ran out before their go
+(the Curse got free); Mountebank, one who chose to discard a Curse. Choices made after a reveal
+(Knights, Bandit) and the attacker's own choices (Swindler) stay one at a time.
+
+**In order:**
+1. *Done:* the engine asks ahead. A question asked with `PlayerScope.chooseAhead` inside
+   `attack` (only `discardDownTo` so far) is asked of every victim before any answer is carried
+   out. Each victim's effect runs in a coroutine of its own up to that question and waits there
+   (`TurnOrderSlot`); then each finishes in turn order. At its go the question is made again, and if
+   it isn't the same, from the same untouched cards, it's asked again (case 1).
+2. *Done:* asked at once. The next victim's effect starts as soon as the one before has sent its
+   question, not once it's answered, so with several players over the network, each victim's
+   `RemoteDecider` has its question out at the same time (each seat still has at most one). Case
+   2 is a confirm: an answer that can still be carried out from changed cards is offered back
+   ("Since you chose, the cards you chose from have changed. Keep your choice (Estate, Estate)?"),
+   and asked again if not kept. In protocol 5, `waiting` lists everyone still deciding, and the
+   server (`GameServer.waitingOn`) tells those not deciding whenever it changes: when someone is
+   asked, and when someone answers while others are still deciding. The Python client needed
+   nothing more: it reads messages in order, so a question that comes while others are deciding
+   is simply shown, and it says "Waiting for Bob and Carol...". `GameServerTest` checks what
+   each player is told, over real sockets, while a Militia's two victims decide at once.
+3. *Done:* Moat and the other attack Reactions asked at once. An Attack's trigger window asks
+   everyone who'd be asked whether to reveal a Reaction as it opens, each in a coroutine of its
+   own (`respondTo` gives the window a `coroutineScope` for them). The window's loop is unchanged,
+   turn order and starting again after each response included: when it comes to a player asked
+   ahead, it uses their answer if it still fits (`kept`: the Reaction chosen is still offered, or
+   for none, nothing new is). Anything more they're asked (a second Reaction) is asked as usual.
+   `TurnOrderSlot` isn't needed here: the window's loop already goes in turn order and waits for
+   each answer as it gets there.
+   Not done: a victim's Reaction question and their attack question going out together. Whether
+   they're affected depends on the Reaction, so the attack's questions wait for the window, and a
+   Militia waits on whoever has a Moat to decide about.
+4. *Done:* Torturer and Mountebank. A question asked ahead can say what else its answer depends
+   on: a `Rethink`, with what has happened (`ifPileRunsOut(Curse)`), and which answers it could
+   change. If it happens between the question and the player's go, they're asked whether to keep
+   their answer, told why ("Since you chose, the Curse pile has run out. Keep your choice
+   (Discard 2 cards)?"); an answer it could only make better isn't. `chooseAhead` has a version
+   for options (Torturer's: the choice is told in the log at the victim's go, in turn order) and
+   `chooseOneAhead` for one card (Mountebank's Curse). Also asking ahead, the same way: Young
+   Witch (its Bane, with the same `Rethink` as Mountebank), Bureaucrat (which Victory card), and
+   the common effects on a hand, beside `discardDownTo`: `putOnDeckDownTo` (Ghost Ship),
+   `discardIfHandHas` (Soldier) and `putOnDeckIfHandHas` (Clerk), which count the hand afresh
+   each time the question is made, so a hand that has changed by the player's go is counted
+   again. The order of cards put onto the deck is asked at the go. Not asked ahead: Rabble (it
+   reveals cards before its question, which would then happen out of turn order), and attacks
+   where the attacker chooses (Swindler, Pillage), which have no victims deciding.
+   Torturer's discard, after choosing to,
+   is asked at the victim's go: it can't be asked ahead with the option, since choosing the Curse
+   instead gains a card, which can't happen before their go.
+   Also here: a question asked ahead can be put off (`defer`) until the player's go, and then
+   it's as if asking ahead didn't exist. `Decider.questionLive` tells the decider when a question
+   asked ahead and not answered yet goes live, and says whether the player put it off; if so,
+   the question is called off and asked as it would have been without asking ahead, from the game
+   as it is: a new question, with no keep prompt and no rethink (Torturer's Curses having run out
+   is something they saw). `askAhead` gives null for that, and `chooseAhead` falls back to the
+   plain version (`super`); a Reaction put off is asked again in the window. The first victim's
+   question isn't asked ahead of anyone (`TurnOrderSlot.first`), so it can't be put off.
+   Only a person can keep anyone waiting: a bot answers at once. So a player is asked ahead only
+   if someone before them, still to have their go, is a person (`Decider.answersAtOnce`, true for
+   `HeuristicBot`): in `attack`, victims before the next one who all answer at once have their goes
+   first, and the next is asked at their own go; in a Reaction window, only those after the first
+   person to be asked are asked ahead. So in a game with one person and bots, which is where undo
+   is allowed, the person is never asked ahead. It's said by the decider, not timed, so a game
+   played again asks the same questions in the same way. (`LoggingDecider`, which `dominion serve`
+   puts around every player's decider, hands on all it doesn't do itself (`Decider by inner`):
+   it used to drop `questionLive`, so a `defer` in a served game waited forever.)
+5. *For the graphical client:* live decisions. A question goes live at the player's go
+   (`questionLive`): from then on nothing else happens before the answer is carried out, so it's
+   decided with full information, as the rules have it.
+   - Send events to a player while their question is out, so the table can show what happens
+     (Bob's discard, his Tunnel's Gold) while they decide. Today a player who's deciding is
+     sent nothing till they answer (the Python client would just read them after, as now).
+   - Tell the client when its question goes live (`live`, with the question's number), so it
+     can show "choosing ahead: Bob is still deciding" until then, and "your turn" after.
+   - At the go, if the question has changed, call off the old one and send the new one at once,
+     rather than waiting for an answer to the old one. (Careful with undo: a replay answers at
+     once, so it must ask the same questions in the same order whether or not the original was
+     called off. A `defer` does this already, by keeping the `defer` with the replies: calling
+     off a changed question would need its own record the same way.)
+   - An answer given knowing what happened is final: replies say how many events the client had
+     been shown (`seen`). If that reaches the log as it was at the go, the answer was given with
+     full information, so there's no confirm, only the check that it can still be carried out.
+     Otherwise the rules above apply. Counting events, not timing, handles an event still on its
+     way as the player clicks.
+   A new protocol version. Nothing needs it with the cards so far but Torturer's Curses, so it's for when
+   there's a graphical client to design it against.
 
 ## Tracking cards: the "lose track" rule
 

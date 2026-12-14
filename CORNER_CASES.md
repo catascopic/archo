@@ -171,6 +171,48 @@ Each has a test; the test name is given where it isn't obvious.
   two Coppers count as one name. *Investment; Do X to.* (`ProsperityVpTest`)
 - **Mountebank**: a victim who doesn't discard a Curse gains a Curse, then a Copper, each even
   if the other pile is empty. *Mountebank.* (`ProsperityVpTest`)
+- **Asking an attack's victims ahead** (Militia, Goons, Footpad, Urchin, Sir Michael, Followers,
+  Margrave, Berserker): every victim chooses what to discard before anyone's discard is carried
+  out, as at a table, and the discards then happen in turn order. The rules say to resolve each
+  player in turn, choices included, so asking ahead must change nothing: an answer stands only if
+  the question, made again at the victim's go, is the same, from the same cards, none of them
+  moved. Another victim's Tunnel gaining a Gold changes nothing. If the cards changed but the
+  answer can still be carried out (the same number to discard, the chosen cards still there),
+  the victim is asked whether to keep it; if it can't (a chosen card taken away, or a card added
+  so there's one more to discard), it's asked again, and so is a hand that had nothing to discard
+  and has grown. Whatever an effect does before its question (Margrave's draw, Followers'
+  Curse) happens in turn order, before anyone discards. *Resolving effects: Each other
+  player.* (`AskingAheadTest`)
+- **Asking Reactions to an Attack ahead** (Moat, Diplomat, Horse Traders): everyone with one is
+  asked as the Attack is played, at once, and each answer is used when the window comes round to
+  them in turn order, if they can still choose it (for revealing none, if nothing new is on
+  offer); otherwise they're asked again. A Reaction touches only its own player's cards, so this
+  changes nothing, except that a player can't wait to see what the players before them reveal,
+  which the rules allow but nobody does at a table. A second Reaction, after the first, is asked
+  as usual (Horse Traders then Moat). *Reactions; Resolving effects.* (`AskingAheadTest`)
+- **Torturer asked ahead**: each victim chooses at once, and the choices are told in the log in
+  turn order. If the Curses run out before a victim's go, one who chose to discard 2 is asked
+  whether to keep that (a Curse now costs nothing); one who chose the Curse isn't (they just gain
+  none). Choosing to discard, they're asked which 2 at their go. **Mountebank** likewise: one who
+  chose to discard a Curse is asked whether to keep that if the Curses run out first (not
+  discarding now costs only a Copper). *Torturer; Mountebank.* (`AskingAheadTest`)
+- **Young Witch, Bureaucrat, Clerk, Ghost Ship and Soldier asked ahead**: each victim chooses at
+  once, and the answers are carried out in turn order. **Young Witch** is like Mountebank: one who
+  chose to reveal the Bane is asked whether to keep that if the Curses run out first (they'd gain
+  none anyway). For Clerk, Ghost Ship and Soldier, whether a victim has enough cards is counted
+  again at their go, so a hand that has changed by then is asked about as it is; the order of
+  cards put onto the deck is asked at the go. *Young Witch; Bureaucrat; Clerk; Ghost Ship;
+  Soldier.* (`AskingAheadTest`, `AskingAheadBaneTest`)
+- **Putting off a question asked ahead** (`defer`): at the player's go it's called off and asked
+  anew, after what happened before it, as if never asked ahead, as the rules have it: so there's
+  no keep prompt (Torturer's Curses having run out is something they saw), and a Moat put off is
+  asked again in the window. Once put off, it takes no answer till then, so that a replay for an
+  undo, which puts it off again, goes the same way. The first victim has no one to wait for, so
+  can't. (`AskingAtOnceTest`)
+- **Only a person keeps anyone waiting**: a bot answers at once, so a player whose only players
+  before them, still to have their go, are bots is asked at their own go, after seeing what the
+  bots did, not ahead (no `defer`, no keep prompt). For a Reaction, they're asked when the window
+  reaches them. (`AskingAtOnceTest`)
 
 - **Naming a card**: any card may be named, even one not in the game. *Name a card.*
   **War Chest**: the player to your left names; you gain a card costing up to $5 that wasn't
@@ -424,6 +466,8 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Every gain is redirected** (`PlayerScope.controllerGains`): the possessing player gains the
   card, to their discard pile. The possessed player gains nothing, so their when-gain abilities
   don't happen and effects about "the gained card" find none: Ironworks gives no bonus.
+  The log says so: a card bought on that turn reads "Bob buys Estate" and then "Alice gains it
+  instead", where an ordinary buy's gain gets no line of its own.
 - **Their trashed cards are set aside by an ordinary when-trash ability**, which the possessed
   player (so the possessing one) orders with their own. *Fortress 2*: set aside first, Fortress
   can't go back to the hand; Fortress first, there's nothing to set aside. (A stand-in, Keep.)

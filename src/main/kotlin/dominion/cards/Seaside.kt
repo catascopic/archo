@@ -550,9 +550,7 @@ object Explorer : KingdomCard("Explorer", 5), Action {
 object GhostShip : KingdomCard("Ghost Ship", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
-		attack {
-			if (hand.size > 3) putOnDeckFromHand(hand.size - 3)
-		}
+		attack { putOnDeckDownTo(3) }
 	}
 }
 

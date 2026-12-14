@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 4
+const val PROTOCOL_VERSION = 6
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -101,15 +101,19 @@ sealed interface ServerMessage {
 		val piles: List<CardInfo> = emptyList(),
 		/** The game's Events (Adventures), described as cards are, with the type "Event". */
 		val events: List<CardInfo> = emptyList(),
+		/** Whether cheats are on (`--cheat`): any player can [ClientMessage.Give] a card. */
+		val cheats: Boolean = false,
 	) : ServerMessage
 
 	/**
-	 * The game is waiting for the player in seat [player] to decide something. Sent to everyone
-	 * else, after what has happened up to then.
+	 * The game is waiting for the players in these seats to decide something, in the order they
+	 * were asked: more than one when they're asked at once (an Attack's victims). Sent, after what
+	 * has happened up to then, to each player who isn't deciding anything, whenever it changes:
+	 * when someone is asked, and when someone answers and others are still deciding.
 	 */
 	@Serializable
 	@SerialName("waiting")
-	data class Waiting(val player: Int) : ServerMessage
+	data class Waiting(val players: List<Int>) : ServerMessage
 
 	/** What has happened since the last of these, as this player saw it. */
 	@Serializable
@@ -120,6 +124,10 @@ sealed interface ServerMessage {
 	 * A question for this player, numbered [id]: what to decide ([ask]), for whom ([player], a seat:
 	 * someone else's, during a turn this player controls), how many Coffers they could spend
 	 * instead of answering, and the table as they see it now.
+	 *
+	 * [ahead] says it's asked ahead of the player's go: players before them in turn order are still
+	 * deciding (an Attack's victims, asked at once). They may answer now, or put it off
+	 * ([ClientMessage.Defer]) to be asked again when their go comes, having seen what happened.
 	 */
 	@Serializable
 	@SerialName("question")
@@ -130,6 +138,7 @@ sealed interface ServerMessage {
 		val coffers: Int,
 		val ask: Ask,
 		val view: PlayerView,
+		val ahead: Boolean = false,
 	) : ServerMessage
 
 	/** A reply to question [question] couldn't be used, and why. The question still stands, unless it's an old one. */
@@ -216,6 +225,27 @@ sealed interface ClientMessage {
 	@Serializable
 	@SerialName("spendCoffers")
 	data class SpendCoffers(override val question: Int, val count: Int) : Reply
+
+	/**
+	 * A cheat, for testing, in a game whose server was started with `--cheat` ([ServerMessage.Welcome.cheats]):
+	 * put the top card of the pile of [card] (a card's name, any case, or a pile's) into the hand
+	 * of the player in seat [player], or on top of their [deck], instead of answering. The question
+	 * is then asked again, with a new number, as after spending Coffers.
+	 */
+	@Serializable
+	@SerialName("give")
+	data class Give(override val question: Int, val player: Int, val card: String, val deck: Boolean = false) : Reply
+
+	/**
+	 * Put off deciding question [question], asked ahead ([ServerMessage.Question.ahead]), until the
+	 * player's go: then it's called off, and they're asked again, with a new question, after what
+	 * has happened in the meantime, as if it had never been asked ahead. Once put off, it takes no
+	 * other reply. It's kept with the replies an undo plays the game again from, so the replay puts
+	 * it off too.
+	 */
+	@Serializable
+	@SerialName("defer")
+	data class Defer(override val question: Int) : Reply
 }
 
 /**
@@ -345,6 +375,11 @@ sealed interface EventData {
 	@Serializable
 	@SerialName("eventBought")
 	data class EventBought(val player: Int, val event: String) : EventData
+
+	/** A cheat (`--cheat`): [by] put a [card] from its pile into [to]'s hand, or on top of their [deck]. */
+	@Serializable
+	@SerialName("given")
+	data class Given(val by: Int, val to: Int, val card: String, val deck: Boolean = false) : EventData
 
 	/** [token]: "PLUS_CARD", "PLUS_ACTION", "PLUS_BUY", "PLUS_COIN", "MINUS_COST" or "TRASHING"; [pile]: the Supply pile it's on now. */
 	@Serializable

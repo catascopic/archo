@@ -1,6 +1,7 @@
 package dominion.remote
 
 import dominion.game.Game
+import dominion.game.PlayerScope
 import dominion.game.Seat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,8 @@ class GameServer(
 	private val say: (String) -> Unit = ::println,
 	/** Runs when an undo has gone back to a question ([ClientMessage.Undo]): with the game now, who undid, and the question's prompt. */
 	private val undone: (game: Game, player: String, prompt: String) -> Unit = { _, _, _ -> },
+	/** Whether players may cheat, for testing ([ClientMessage.Give]): everyone is told so in the welcome. */
+	private val cheats: Boolean = false,
 ) {
 	init {
 		require(remoteSeats >= 1) { "A server needs a player to connect" }
@@ -66,8 +69,12 @@ class GameServer(
 	/** The game, once it has started. */
 	private var game: Game? = null
 
-	/** Who the game last waited for, so a player who comes back can be told. */
-	private var waitingOn: Remote? = null
+	/**
+	 * Who the game is waiting for: the players with a question out, in the order they were asked.
+	 * Usually one, more when they're asked at once (an Attack's victims), and none while the game
+	 * goes on without asking anyone. Kept so the others can be told, a player who comes back too.
+	 */
+	private val waitingOn = mutableListOf<Remote>()
 
 	private var over = false
 
@@ -114,7 +121,11 @@ class GameServer(
 		while (true) {
 			val now = game
 			// `async` starts a coroutine that gives a value (a `Deferred`), here once the game is over.
-			val playing = async { now.playToEnd(turnLimit) }
+			val playing = async {
+				// Every game played here starts from the beginning, a replay too, so it's asked again then.
+				if (cheats) setUpWithCheats(now)
+				now.playToEnd(turnLimit)
+			}
 			// `select` waits for whichever comes first: the game's end, or an undo.
 			val undo = select<Pair<Remote, Int>?> {
 				playing.onAwait { null }
@@ -122,6 +133,7 @@ class GameServer(
 			} ?: break
 			// Stopping the game's coroutine ends it where it waits, for the player's reply.
 			playing.cancelAndJoin()
+			waitingOn.clear() // the stopped game's question isn't out any more
 			game = replayTo(undo.first, undo.second, newRandom, newGame)
 			this@GameServer.game = game
 		}
@@ -131,6 +143,22 @@ class GameServer(
 		for (remote in remotes) remote.outgoing.close()
 		pumps.joinAll()
 		return game
+	}
+
+	/**
+	 * With cheats on, each person is asked, once the hands are dealt and before the first turn,
+	 * whether to set anything up: a question with one option, at which they can `give` cards (into
+	 * their opening hand, before any Action phase has gone by) until they go on. Bots aren't asked:
+	 * they don't cheat. It's a question like any other, so an undo can go back to it.
+	 */
+	private suspend fun setUpWithCheats(game: Game) {
+		for (remote in remotes.sortedBy { it.seat }) {
+			PlayerScope(game, game.players[remote.seat]).choose(
+				listOf("Start the game"),
+				prompt = "Cheats are on: set up anything first, like 'give me Village' (or with -d, onto a deck), then Enter to start",
+				inLog = false,
+			)
+		}
 	}
 
 	/**
@@ -223,7 +251,8 @@ class GameServer(
 			// What the decider sent that hasn't been passed on yet is dropped: the replay covers it.
 			while (remote.outgoing.tryReceive().isSuccess) continue
 			remote.decider.replay(game)
-			waitingOn?.takeIf { it !== remote }?.let { other -> remote.outgoing.send(ServerMessage.Waiting(other.seat)) }
+			val others = waitingOn.filter { it !== remote }.map { it.seat }
+			if (others.isNotEmpty() && remote !in waitingOn) remote.outgoing.send(ServerMessage.Waiting(others))
 		}
 	}
 
@@ -255,7 +284,10 @@ class GameServer(
 			if (who < remotes.size) {
 				val remote = remotes[who]
 				remote.seat = seat
-				remote.decider = RemoteDecider(seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) })
+				remote.decider = RemoteDecider(
+					seat, remote.outgoing, remote.incoming,
+					beforeAsking = { game -> waitingFor(remote, game) }, answered = { game -> answeredBy(remote, game) }, cheats = cheats,
+				)
 				Seat(remote.name, remote.decider)
 			} else {
 				bots[who - remotes.size]
@@ -295,21 +327,38 @@ class GameServer(
 		seatOrder(random)
 		val replies = remote.decider.replies.takeWhile { it.question < question }
 		remote.decider = RemoteDecider(
-			remote.seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) },
+			remote.seat, remote.outgoing, remote.incoming,
+			beforeAsking = { game -> waitingFor(remote, game) }, answered = { game -> answeredBy(remote, game) },
 			replaying = replies, undoing = true,
 			undone = { game, prompt ->
 				say("${remote.name} undid, back to: $prompt")
 				undone(game, remote.name, prompt)
 			},
+			cheats = cheats,
 		)
 		seats = seats.mapIndexed { seat, it -> if (seat == remote.seat) Seat(remote.name, remote.decider) else it }
 		return newGame(seats, random)
 	}
 
-	/** [remote] is about to be asked something: everyone else is brought up to date, and told the game is waiting for them. */
+	/** [remote] is about to be asked something: everyone not deciding anything is brought up to date, and told who the game is waiting for. */
 	private suspend fun waitingFor(remote: Remote, game: Game) {
-		waitingOn = remote
-		for (other in remotes) if (other !== remote) other.decider.waitingFor(game, remote.seat)
+		waitingOn += remote
+		tellWhoIsDeciding(game)
+	}
+
+	/** [remote] has answered: if others are still deciding, everyone not deciding is told who, [remote] included. */
+	private suspend fun answeredBy(remote: Remote, game: Game) {
+		waitingOn -= remote
+		if (waitingOn.isNotEmpty()) tellWhoIsDeciding(game)
+	}
+
+	/**
+	 * Tells everyone who isn't deciding anything who the game is waiting for. Those who are
+	 * deciding aren't told: what they see is their question, and they're told once they've answered.
+	 */
+	private suspend fun tellWhoIsDeciding(game: Game) {
+		val seats = waitingOn.map { it.seat }
+		for (other in remotes) if (other !in waitingOn) other.decider.waitingFor(game, seats)
 	}
 
 	/**

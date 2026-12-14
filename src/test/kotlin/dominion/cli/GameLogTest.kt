@@ -1,8 +1,11 @@
 package dominion.cli
 
 import dominion.bots.BigMoneyBot
+import dominion.bots.HeuristicBot
 import dominion.cards.BASE_SET
+import dominion.game.Decider
 import dominion.game.Game
+import dominion.game.Player
 import dominion.game.Seat
 import kotlinx.coroutines.runBlocking
 import kotlin.io.path.createTempDirectory
@@ -11,6 +14,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Every game's log is appended to a file in a folder, as the game goes. */
@@ -34,6 +38,21 @@ class GameLogTest {
 		assertContains(text, "Alice plays Copper")
 		assertTrue(text.endsWith("Game over.\n"), text.takeLast(80))
 		assertContains(log.path.fileName.toString(), "seed42")
+	}
+
+	@Test
+	fun `the logging decider passes on what it doesn't do itself, like a question going live`() = runBlocking {
+		val log = GameLog.start(createTempDirectory("dominion-log-test"), seed = 1, header = listOf("Test game"))
+		// A person who put off their question: what `dominion serve` wraps a remote player's decider in.
+		val person = object : Decider by HeuristicBot() {
+			override val answersAtOnce = false
+			override suspend fun questionLive(game: Game, player: Player) = true
+		}
+		val logging = LoggingDecider(person, log)
+		val game = Game(listOf(Seat("Alice", logging), Seat("Bob", BigMoneyBot())), BASE_SET.take(10), Random(1))
+
+		assertFalse(logging.answersAtOnce)
+		assertTrue(logging.questionLive(game, game.players[0]), "told the question went live, it says it was put off")
 	}
 
 	@Test

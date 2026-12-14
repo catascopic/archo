@@ -1,5 +1,11 @@
 package dominion.game
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
 /** The instructions a play follows, as a function that runs with the [Play] as `this`. */
 typealias Instructions = suspend Play.() -> Unit
 
@@ -218,12 +224,78 @@ class Play internal constructor(
  * Inside [effect], `this` is the victim and [AttackScope.attacker] is the scope this was called
  * on. Returns what [effect] gave for each player it affected.
  *
+ * A question the effect asks with [PlayerScope.chooseAhead] (Militia's discard) is asked of every
+ * victim before any of their answers is carried out, as people at a table answer at once, not
+ * waiting for their turn to come round. The answers are then carried out in turn order. So each
+ * victim's effect runs up to that question in turn, and waits there; then each finishes in turn,
+ * the next starting once the one before is done. An effect with no such question runs to its end
+ * in its turn, as if asked one at a time. The next victim starts as soon as the one before has
+ * been sent their question, so while one player thinks, the next is asked. Only a person can
+ * keep anyone waiting, though: if everyone before the next victim whose go hasn't come yet
+ * answers at once ([Decider.answersAtOnce], a bot), they have their goes first, and the next
+ * victim is asked at their own go, not ahead.
+ *
+ * Each victim's effect runs in a coroutine of its own (`async`, which gives back a `Deferred`, a
+ * result to `await`, like Java's `Future`), so it can wait partway through. Only one runs at a
+ * time: each waits for the one before it to send its question or finish. `coroutineScope` waits
+ * for all of them, and if one fails, the attack fails with it.
+ *
  * It's an extension, with the caller's type as [A], so that `attacker` has that type: called in a
  * play it's the [Play], for what the attacker sets up (Cauldron's `attacker.thisTurn`). A member
  * of [PlayerScope] couldn't say "whatever type I'm called on".
  */
-suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T): List<T> =
-	others.filterNot { isUnaffected(it.player) }.map { victim -> AttackScope(game, victim.player, this).effect() }
+suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T): List<T> {
+	val victims = others.filterNot { isUnaffected(it.player) }
+	return coroutineScope {
+		val results = mutableListOf<T>()
+		// The victims started whose go hasn't come yet, in turn order. `ArrayDeque` takes from the front quickly.
+		val waiting = ArrayDeque<Victim<T>>()
+		// A local function: it can use `waiting` and `results`, like a lambda, and can suspend.
+		suspend fun nextGo() {
+			val next = waiting.removeFirst()
+			next.go.yourGo.complete(Unit)
+			results += next.result.await()
+		}
+		for (victim in victims) {
+			// No one before them can keep them waiting: those still to go go first.
+			if (waiting.all { game.deciderFor(it.player).answersAtOnce }) while (waiting.isNotEmpty()) nextGo()
+			val go = TurnOrderSlot(first = waiting.isEmpty())
+			val result = async {
+				try {
+					AttackScope(game, victim.player, this@attack, go).effect()
+				} finally {
+					go.asked.complete(Unit) // finished without asking ahead (or failed)
+				}
+			}
+			go.asked.await()
+			waiting += Victim(victim.player, go, result)
+		}
+		while (waiting.isNotEmpty()) nextGo()
+		results
+	}
+}
+
+/** A victim of an [attack] whose effect has started: their [go], and the [result] it will give. */
+private class Victim<T>(val player: Player, val go: TurnOrderSlot, val result: Deferred<T>)
+
+/**
+ * One victim's part in an [attack]: where their effect waits, between asking its question ahead
+ * and carrying out the answer. `CompletableDeferred` is a result that's set by hand, once:
+ * waiting on it (`await`) suspends until `complete` is called.
+ */
+internal class TurnOrderSlot(
+	/**
+	 * Whether no one before this victim is still to have their go (they're first, or those before
+	 * them answered at once and have gone): so their question isn't asked ahead of anyone.
+	 */
+	val first: Boolean,
+) {
+	/** Set once the victim's effect is asking its question ahead, or has finished without one. */
+	val asked = CompletableDeferred<Unit>()
+
+	/** Set when it's the victim's go: everyone before them in turn order is done. */
+	val yourGo = CompletableDeferred<Unit>()
+}
 
 /**
  * Where an Attack's effect on one victim runs ([attack]): the victim's own scope, so `hand` and
@@ -233,7 +305,88 @@ suspend fun <A : PlayerScope, T> A.attack(effect: suspend AttackScope<A>.() -> T
  * It lasts only while the attack happens. Abilities set up inside it (Corsair's) shouldn't use
  * [attacker] in code that runs later, for the same reason as `this@effect` (see [Ability]).
  */
-class AttackScope<out A : PlayerScope> internal constructor(game: Game, victim: Player, val attacker: A) : PlayerScope(game, victim)
+class AttackScope<out A : PlayerScope> internal constructor(
+	game: Game,
+	victim: Player,
+	val attacker: A,
+	private val go: TurnOrderSlot,
+) : PlayerScope(game, victim) {
+	/**
+	 * The first question asked this way is asked before the victim's go, and once it's sent, the
+	 * next victim goes on, to be asked theirs while this one thinks. The effect waits with the
+	 * answer until it's their go. Then the question is made again from the game as it is:
+	 * - the same question, from the same cards, none of which has moved since: the answer stands
+	 *   (another victim's discarded Tunnel gaining them a Gold changes nothing);
+	 * - the cards to choose from changed, but the answer can still be carried out (a card added
+	 *   to the hand, and another taken, the chosen ones still there): the player is asked whether
+	 *   to keep it, since they might choose differently now;
+	 * - the answer can't be carried out (a chosen card has moved, or the number to choose has
+	 *   changed): it's asked again.
+	 * Later questions, after the victim's go has come, are asked as usual.
+	 */
+	override suspend fun chooseAhead(rethink: Rethink<List<Card>>?, pick: () -> CardPick?): List<Card> {
+		if (go.asked.isCompleted) return super.chooseAhead(rethink, pick)
+		val before = pick()
+		val from = before?.from?.map(game::track).orEmpty()
+		val alreadyHappened = rethink?.hasHappened?.invoke() == true
+		val asked = askAhead { before?.let { chooseCards(it.copy(ahead = !go.first)) }.orEmpty() }
+			?: return super.chooseAhead(rethink, pick) // put off: asked now, as if never asked ahead
+		val answer = asked.await()
+		val now = pick() ?: return emptyList()
+		if (before == null) return chooseCards(now)
+		val untouched = from.all(game::isTrackable) && now.from.count() == from.size
+		val same = untouched && now.min == before.min && now.max == before.max
+		val rethinking = rethink != null && !alreadyHappened && rethink.hasHappened() && rethink.worthIt(answer)
+		if (same && !rethinking) return answer
+		val why = if (same) rethink!!.reason else "the cards you chose from have changed"
+		val chosen = from.filter { it.card in answer }
+		val stillFits = chosen.all(game::isTrackable) && answer.size in now.min..now.max && answer.all { it in now.from }
+		val names = answer.joinToString { it.def.name }.ifEmpty { "none" }
+		if (stillFits && yesNo("Since you chose, $why. Keep your choice ($names)?")) return answer
+		return chooseCards(now.copy(prompt = { "Since you chose, $why. ${now.promptText()}" }))
+	}
+
+	override suspend fun <T> chooseAhead(options: List<T>, prompt: String, label: (T) -> String, rethink: Rethink<T>?): T {
+		if (go.asked.isCompleted) return super.chooseAhead(options, prompt, label, rethink)
+		val alreadyHappened = rethink?.hasHappened?.invoke() == true
+		// Not logged when asked: what they chose is told at their go, in turn order.
+		val asked = askAhead { choose(options, prompt, subject = null, inLog = false, label, ahead = !go.first) }
+			?: return super.chooseAhead(options, prompt, label, rethink)
+		val answer = asked.await()
+		val rethinking = rethink != null && !alreadyHappened && rethink.hasHappened() && rethink.worthIt(answer)
+		val chosen = if (rethinking && !yesNo("Since you chose, ${rethink!!.reason}. Keep your choice (${label(answer)})?")) {
+			choose(options, "Since you chose, ${rethink.reason}. $prompt", subject = null, inLog = false, label, ahead = false)
+		} else {
+			answer
+		}
+		game.record(GameEvent.OptionsChosen(player.id, listOf(label(chosen))))
+		return chosen
+	}
+
+	/**
+	 * Asks [ask] ahead of the victim's go, and once their go has come, gives back the question,
+	 * answered, to `await` its answer from. Once the question is sent, the next victim goes on, to
+	 * be asked theirs while this one thinks. If it hasn't been answered by their go, the decider is
+	 * told it's live now ([Decider.questionLive]); if the player put it off till then, it's called
+	 * off, and this gives null: the caller asks as it would have without asking ahead.
+	 *
+	 * `CoroutineStart.UNDISPATCHED` runs the new coroutine at once, up to where it first waits
+	 * (for the reply), rather than queueing it: so the question is sent before the next victim
+	 * is let go, and the questions go out in turn order. Cancelling it (`cancel`) stops it where
+	 * it waits; `coroutineScope` doesn't end until it has.
+	 */
+	private suspend fun <T> askAhead(ask: suspend () -> T): Deferred<T>? = coroutineScope {
+		val asking = async(start = CoroutineStart.UNDISPATCHED) { ask() }
+		go.asked.complete(Unit)
+		go.yourGo.await()
+		if (asking.isActive && game.deciderFor(player).questionLive(game, player)) {
+			asking.cancel()
+			null
+		} else {
+			asking
+		}
+	}
+}
 
 /**
  * What can be said inside [Play.untilNextTurn], [Play.thisTurn] and [Play.whileRemains]: the

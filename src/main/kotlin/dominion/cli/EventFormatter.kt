@@ -79,6 +79,14 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			is GameEvent.Bought ->
 				"  ${subject(event.player, "buy", "buys")} ${event.card}" + if (event.overpaid.isNone) "" else ", overpaying ${event.overpaid}"
 			is GameEvent.EventBought -> "  ${subject(event.player, "buy", "buys")} the Event ${event.event}"
+			// "Max cheats: Gold into their hand", "You cheat: Chapel onto Bot's deck".
+			is GameEvent.Given -> {
+				val whose = when (event.to) {
+					viewer, event.by -> possessive(event.to)
+					else -> "${game.player(event.to).name}'s"
+				}
+				"  ${subject(event.by, "cheat", "cheats")}: ${event.card} ${if (event.onDeck) "onto $whose deck" else "into $whose hand"}"
+			}
 			is GameEvent.PileTokenMoved ->
 				"  ${subject(event.player, "put", "puts")} ${their(event.player)} ${event.token.label} on the ${event.pile} pile"
 			is GameEvent.EstateTokenMoved -> "  ${subject(event.player, "put", "puts")} ${their(event.player)} Estate token on ${event.card}"
@@ -129,10 +137,11 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 		val fromBottom = move.fromBottom && move.together == 1
 		if (fromBottom) lookingAtFromBottom = move.to
 		return when (move.reason) {
-			// A bought card is gained right after the Bought event: one line is enough. (Not a
-			// Curse an Embargo token gives first.)
+			// A bought card is gained right after the Bought event: one line is enough, unless
+			// someone else gains it (Possession's controller). (Not a Curse an Embargo token gives first.)
 			MoveReason.GAIN -> when {
-				seen != null && (previous as? GameEvent.Bought)?.card == seen -> null
+				seen != null && (previous as? GameEvent.Bought)?.card == seen ->
+					if ((previous as GameEvent.Bought).player == who) null else "  ${subject(who, "gain", "gains")} it instead"
 				move.from === game.trash -> "  ${subject(who, "gain", "gains")} $card from ${zone(move.from)}"
 				move.to is FaceUpZone -> "  ${subject(who, "gain", "gains")} $card, setting it aside"
 				else -> "  ${subject(who, "gain", "gains")} $card"
