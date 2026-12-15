@@ -11,7 +11,10 @@ enum class Bonus { CARDS, ACTIONS, BUYS, COINS }
 data class Overpayment(val coins: Int, val potions: Int = 0) {
 	val isNone: Boolean get() = coins == 0 && potions == 0
 
-	override fun toString() = costText(coins, potions)
+	/** How much was overpaid, as a cost: Stonemason gains Actions costing exactly this. */
+	val amount: Cost get() = Cost(coins, potions)
+
+	override fun toString() = "$amount"
 
 	/**
 	 * A `companion object` holds what belongs to the class rather than to one value of it, like
@@ -21,6 +24,9 @@ data class Overpayment(val coins: Int, val potions: Int = 0) {
 		val NONE = Overpayment(0)
 	}
 }
+
+/** An amount of Debt to pay off, as an option a bot can tell from others ([PlayerScope.offerToPayOffDebt]). */
+data class DebtPayment(val count: Int)
 
 /** The parts of a turn. [START] is the start of the turn, before the Action phase. */
 enum class Phase {
@@ -203,6 +209,12 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		return amount - 1
 	}
 
+	/** Takes $[amount] from this turn's pool, to pay for something: paying off Debt. */
+	internal fun spend(amount: Int) {
+		require(amount <= record.coins) { "$player has only ${record.coins}, not $amount" }
+		record.coins -= amount
+	}
+
 	/**
 	 * A Potion played on this turn makes one Potion to spend, for this turn's player. Like +$, it
 	 * does nothing for another player's card played on this turn.
@@ -311,7 +323,9 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 * order given, so "play them all" is still one answer.
 	 *
 	 * Buying a card that can be overpaid for asks how much to overpay as it's paid for, before
-	 * it's bought: so when-buy abilities that give $ or Coffers come too late for it.
+	 * it's bought: so when-buy abilities that give $ or Coffers come too late for it. Buying one
+	 * with Debt in its cost takes that Debt, and then nothing more can be bought until it's paid
+	 * off: so before each buy, a player with Debt is offered to pay it off.
 	 */
 	internal suspend fun buyPhase() {
 		enter(Phase.BUY)
@@ -323,17 +337,21 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			}
 		}
 		while (buys > 0) {
+			// With Debt nothing can be bought, so there'd be no buy question to pay it off at: the
+			// player is asked first how much to pay off.
+			if (player.debt > 0) you.offerToPayOffDebt()
 			// The prompt is a lambda, worded again if the player spends Coffers and is asked again.
-			val prompt = { "Buy a card (you have ${costText(coins, potions)})" }
+			val prompt = { "Buy a card (you have ${Cost(coins, potions)})" }
 			val canAfford = { card: Card ->
-				game.costOf(card.def) <= coins && game.potionsIn(card.def) <= potions && game.canBuy(player, card.def)
+				val cost = game.costOf(card.def)
+				cost.coins <= coins && cost.potions <= potions && game.canBuy(player, card.def)
 			}
 			// A game without Events asks as it always has, a choice of cards; one with them, a choice of either.
 			val choice = if (game.events.isEmpty()) {
 				you.chooseCards(CardPick(AnyCard, game.supply.topCards, Purpose.BUY, max = 1, prompt = prompt, filter = canAfford)).singleOrNull()
 			} else {
 				val purchase = you.chooseBuy(prompt, cards = { game.supply.topCards.filter(canAfford) }, events = {
-					game.events.filter { it.cost <= coins && game.canBuy(player, it) }
+					game.events.filter { it.cost.coins <= coins && game.canBuy(player, it) }
 				})
 				if (purchase is Purchase.OfEvent) {
 					buyEvent(purchase.event)
@@ -344,9 +362,10 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			val overpaid = if (choice.def is Overpay) you.chooseOverpayment(choice) else Overpayment.NONE
 			val cost = game.costOf(choice.def)
 			record.buys -= 1
-			record.coins -= cost + overpaid.coins
-			record.potions -= game.potionsIn(choice.def) + overpaid.potions
+			record.coins -= cost.coins + overpaid.coins
+			record.potions -= cost.potions + overpaid.potions
 			game.record(GameEvent.Bought(player.id, choice.def, overpaid))
+			you.plusDebt(cost.debt)
 			game.respondTo(Occurrence.CardBought(player, choice, game.zoneOf(choice) as SupplyPile, cost))
 			you.gainBought(choice.def, overpaid)
 		}
@@ -359,9 +378,10 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 */
 	private suspend fun buyEvent(event: Event) {
 		record.buys -= 1
-		record.coins -= event.cost
+		record.coins -= event.cost.coins
 		record.recordEventBought(event)
 		game.record(GameEvent.EventBought(player.id, event))
+		you.plusDebt(event.cost.debt)
 		with(event) { EventScope(this@Turn, event).effect() }
 	}
 
@@ -375,6 +395,9 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 * Every player's play area, not just this one's: another player's card can be in play now
 	 * with nothing left to keep it there (an Outpost that didn't give an extra turn stays until
 	 * the next Clean-up, usually the next player's). Whoever has the card discards it.
+	 *
+	 * Last, the player may pay off Debt with $ left over, which they may have had no question to
+	 * do at since getting it (Capital's, in this Clean-up).
 	 *
 	 * Cards in play are discarded one at a time, each with its own trigger window, since the
 	 * order can matter for when-discard abilities (Herbalist); the hand all at once. They're
@@ -394,6 +417,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		val draw = game.modifiers<CleanUpDraw>(owner = player).lastOrNull()?.count ?: 5
 		you.draw(draw + game.modifiers<CleanUpExtraDraw>(owner = player).sumOf { it.count })
 		game.respondTo(Occurrence.TurnEnding(player))
+		you.offerToPayOffDebt()
 		game.abilities.endOfTurn(game)
 	}
 

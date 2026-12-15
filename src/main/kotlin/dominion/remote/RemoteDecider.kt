@@ -212,7 +212,8 @@ class RemoteDecider(
 		beforeAsking(game)
 		catchUp(game)
 		val coffers = game.coffersSpendableBy(player)
-		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight), timeline)
+		val debt = game.debtPayableBy(player)
+		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight), timeline, debt)
 		waiting = question
 		outgoing.send(question)
 		val answer = receiveReply(question, read)
@@ -224,6 +225,7 @@ class RemoteDecider(
 	private suspend fun <T> receiveReply(question: ServerMessage.Question, read: (ClientMessage.Reply) -> Answer<T>): Answer<T> {
 		val id = question.id
 		val coffers = question.coffers
+		val debt = question.debt
 		while (true) {
 			val reply = incoming.receive() as? ClientMessage.Reply ?: continue
 			// To a question an undo took away: the player is told about the undo, so says nothing.
@@ -233,6 +235,9 @@ class RemoteDecider(
 				reply is ClientMessage.SpendCoffers ->
 					if (reply.count in 1..coffers) return Answer.SpendCoffers(reply.count).also { keep(reply) }
 					else "You can spend 1 to $coffers Coffers now"
+				reply is ClientMessage.PayOffDebt ->
+					if (reply.count in 1..debt) return Answer.PayOffDebt(reply.count).also { keep(reply) }
+					else "You can pay off 1 to $debt Debt now"
 				// `try` is an expression: its value is the block's, or the `catch` block's.
 				else -> try {
 					return read(reply).also { keep(reply) }
@@ -253,6 +258,7 @@ class RemoteDecider(
 		check(reply.question == id) { "The replay went differently: question $id came where question ${reply.question} was" }
 		keep(reply)
 		if (reply is ClientMessage.SpendCoffers) return Answer.SpendCoffers(reply.count)
+		if (reply is ClientMessage.PayOffDebt) return Answer.PayOffDebt(reply.count)
 		return try {
 			read(reply)
 		} catch (e: BadReply) {

@@ -977,6 +977,52 @@ it".* (`InheritanceTest`)
   game, when it's no one's turn; the card with the Estate token gives no when-gain, Reaction or
   other ability to the Estates, since they only play it.
 
+### Debt (Empires)
+*Rules: Debt (§ Empires); Card costs; Possession; Capital, Engineer and Annex.* (`DebtTest`,
+`EmpiresTest`, `PossessionTest`, `RemoteDeciderTest`)
+
+- **A cost has three parts, $, Potion and Debt, compared part by part**, as with Potions. "Up to
+  $5" (Workshop, Overlord) allows no Debt, so never Engineer (4D). A lower cost is no part higher
+  and one lower: Copper ($0) costs less than Engineer ($0 4D), but Silver ($3) and Engineer are
+  neither more nor less than each other. `CostRelation.allows`, on `Cost` values.
+- **A remodel keeps the Debt in its limit**: trashing Engineer, Remodel gains a card costing up
+  to $2 4D, so Engineer or Estate, not Silver. A fixed limit has none.
+- **Cost changes touch only $** (Bridge): Engineer still costs 4D.
+- **Buying a card or Event with Debt in its cost takes that Debt**, and pays only the $ part. The
+  Debt is taken as it's bought, before the card is gained.
+- **While you have Debt you can't buy cards or Events**, until it's all paid off. Other ways of
+  gaining are fine.
+- **Debt is paid off with $, 1 for 1, at any time in your own turn** (2024): at any question, as
+  Coffers are spent, and the question is asked again. Since there'd be no buy question to pay at
+  while you have Debt, you're asked how much to pay off before each buy; and once more as the last
+  thing in your turn, after Clean-up's draw, for Debt taken in Clean-up (Capital), with the $ you
+  have left. Neither is asked without both Debt and $.
+- **Never on another player's turn, and never more than you have Debt and $ for**: the engine
+  refuses both.
+- **Possession**: Debt the possessed player would take, the possessing player takes ("any cards
+  or Debt they would get, you get instead"), and can't pay it off then, not having a turn. They can
+  have the possessed player pay off that player's own Debt with that turn's $, never their own.
+
+### Empires
+*Rules: each card's Card Reference entry.* (`EmpiresTest`)
+
+- **Engineer can trash itself only on its first play** under Throne Room, but each play gains.
+  It gains up to $4, so never a Debt card.
+- **City Quarter counts the Actions in the hand it reveals**, after its +2 Actions, and draws
+  that many: none, with none.
+- **Royal Blacksmith discards every Copper in hand**, drawn or not.
+- **Overlord is Band of Misfits up to $5**: no Command, no Duration, no Debt or Potion in the
+  cost, played from the Supply and left there.
+- **Capital gives its 6 Debt when discarded from play**, in Clean-up as usual: once per discard,
+  so played twice it still gives 6; and none if it's left play some other way first (Mint's
+  trashing, when gained). Its Debt can then be paid off with $ left over, at the end of the turn.
+- **Annex leaves up to 5 cards in the discard pile, chosen, and shuffles the rest into the deck**,
+  which is shuffled even when none are (an empty discard pile) and when the discard pile has 5 or
+  fewer (if you choose to leave none). The Duchy is gained after. *Annex 1.*
+- **Triumph counts every card gained this turn, the Estate included**, and gives nothing if no
+  Estate was gained.
+- **Wedding gives its VP even with no Gold left.**
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

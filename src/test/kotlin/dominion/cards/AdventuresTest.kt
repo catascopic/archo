@@ -894,12 +894,12 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		play(BridgeTroll)
 		assertTrue(minusCoinTokenHeld(bob) && minusCoinTokenHeld(carol))
 		assertEquals(buys + 1, turn.buys)
-		assertEquals(2, game.costOf(Village))
+		assertEquals(2, game.costOf(Village).coins)
 		val next = nextTurn()
 		assertEquals(1 + 1, next.buys)
-		assertEquals(2, game.costOf(Village))
+		assertEquals(2, game.costOf(Village).coins)
 		nextTurnAfter(next)
-		assertEquals(3, game.costOf(Village))
+		assertEquals(3, game.costOf(Village).coins)
 	}
 
 	@Test

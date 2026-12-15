@@ -4,7 +4,6 @@ import dominion.cards.EVERY_CARD
 import dominion.game.AmountChoice
 import dominion.game.BuyChoice
 import dominion.game.Purchase
-import dominion.game.costText
 import dominion.game.Card
 import dominion.game.CardChoice
 import dominion.game.CardRule
@@ -72,7 +71,7 @@ private fun ruleName(rule: CardRule): String = when (rule) {
 internal fun asked(game: Game, choice: BuyChoice) = Asked(
 	Ask.Buy(
 		cards = choice.cards.map { OfferedCard(it.id, it.def.name, costNow(game, it.def), zoneRef(game, game.zoneOf(it)!!)) },
-		events = choice.events.map { OfferedEvent(it.name, costText(it.cost, 0)) },
+		events = choice.events.map { OfferedEvent(it.name, "${it.cost}") },
 	),
 ) { reply ->
 	val buy = reply.expect<ClientMessage.Buy>("buy")

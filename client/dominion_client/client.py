@@ -445,7 +445,7 @@ class Client:
 		"""
 		Shows the question with render, then reads lines until parse accepts one and gives the reply.
 		Commands like help can be typed at any question; after one, the question is shown again.
-		'coffers' is answered instead of the question, which the server then asks again. So is
+		'coffers' and 'debt' are answered instead of the question, which the server then asks again. So is
 		'undo', which asks to go back to the last question the person answered ('undo 3': three back).
 		"""
 		view = PlayerView.from_json(question["view"])
@@ -495,6 +495,8 @@ class Client:
 							reply["deck"] = True
 					elif words and words[0] == "coffers":
 						reply = self.reply(question, "spendCoffers", count=self.coffers_to_spend(question, view, words[1:]))
+					elif words and words[0] == "debt":
+						reply = self.reply(question, "payOffDebt", count=self.debt_to_pay_off(question, view, words[1:]))
 					else:
 						reply = parse(text)
 				except BadInput as e:
@@ -723,6 +725,25 @@ class Client:
 			raise BadInput(f"You have only {spendable} Coffers.")
 		return count
 
+	def debt_to_pay_off(self, question: dict, view: PlayerView, args: list[str]) -> int:
+		"""
+		How much Debt 'debt N' pays off with $, checked here so a mistake is shown at once. 'debt'
+		alone pays off all it can: with any Debt left, nothing can be bought.
+		"""
+		payable = question.get("debt", 0)
+		if view.players[question["player"]].debt == 0:
+			raise BadInput("You have no Debt.")
+		if payable == 0:
+			raise BadInput("You can only pay off Debt on your own turn, with $.")
+		count = payable if not args else to_int(args[0]) if len(args) == 1 else None
+		if count is None:
+			raise BadInput(f"Type 'debt' and how much to pay off, like 'debt 2' (you can pay off {payable}).")
+		if count < 1:
+			raise BadInput("Pay off at least 1.")
+		if count > payable:
+			raise BadInput(f"You can pay off only {payable} Debt now.")
+		return count
+
 	def gift(self, args: list[str]) -> tuple[int, str, bool]:
 		"""
 		Who 'give PLAYER CARD' gives to, by seat, the card's name, and whether it goes on top of their
@@ -772,7 +793,8 @@ class Client:
 		if turn is not None and turn.player == seat:
 			ignored = " (more +Actions ignored)" if turn.actions_ignored else ""
 			coffers = f" | Coffers {me.coffers}" if me.coffers > 0 else ""
-			counters = f"Actions {turn.actions}{ignored} | Buys {turn.buys} | {cost_text(turn.coins, turn.potions)}{coffers}"
+			debt = f" | Debt {me.debt}" if me.debt > 0 else ""
+			counters = f"Actions {turn.actions}{ignored} | Buys {turn.buys} | {cost_text(turn.coins, turn.potions)}{coffers}{debt}"
 			cheats = "    " + self.screen.warn("Cheats on") if self.cheats else ""
 			self.line(f"{counters}    {self.end_of_game(view)}{cheats}")
 			if me.in_play:
@@ -838,6 +860,8 @@ class Client:
 				self.line(f"{whose} VP tokens: {each.vp_tokens}")
 			if each.coffers > 0:
 				self.line(f"{whose} Coffers: {each.coffers}")
+			if each.debt > 0:
+				self.line(f"{whose} Debt: {each.debt}")
 		if view.in_effect:
 			self.line("In effect:")
 			for text in view.in_effect:
@@ -941,6 +965,7 @@ class Client:
 		self.line("  status   your hand, deck, discard pile, cards and the score")
 		self.line("  trash    what's in the trash")
 		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
+		self.line("  debt     on your turn, at any question: pay off Debt, $1 each (\"debt 2\"; alone, all you can)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
 		self.line("  undo     undo your last decision, or n decisions (\"undo 3\": your last 3), taking back everyone's moves since")
 		self.line("  Ctrl+C   pause mode: allows you to enter commands or use undo while waiting for another player. Ctrl+C while paused quits the game.")

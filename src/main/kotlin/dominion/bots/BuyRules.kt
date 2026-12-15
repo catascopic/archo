@@ -3,6 +3,7 @@ package dominion.bots
 import dominion.cards.Altar
 import dominion.game.CardDef
 import dominion.game.CardType
+import dominion.game.Cost
 import dominion.game.Event
 import dominion.game.PileToken
 import dominion.game.PileTokens
@@ -143,7 +144,20 @@ internal const val MONEY_WITHOUT_COPPER = 3
  * that buy few of them.
  */
 internal fun wantsFirstPotion(game: Game, player: Player, wants: (CardDef) -> Boolean): Boolean =
-	game.cardsOf(player).none { it.def == Potion } && game.supply.topCards.any { game.potionsIn(it.def) > 0 && wants(it.def) }
+	game.cardsOf(player).none { it.def == Potion } && game.supply.topCards.any { game.costOf(it.def).potions > 0 && wants(it.def) }
+
+/** What a Potion in a card's cost is worth in $, for valuing it against other cards. */
+private const val POTION_WORTH = 2
+
+/**
+ * What [cost] comes to in $, as one number a bot can compare cards by: a Potion counts as $2,
+ * about what it's worth (Familiar, $3P, is valued like a $5), and each Debt as $1, which is what
+ * paying it off takes.
+ */
+internal fun worthOf(cost: Cost): Int = cost.coins + POTION_WORTH * cost.potions + cost.debt
+
+/** What [card] costs now, as one number: see [worthOf]. For ordering cards, dearest or cheapest first. */
+internal fun Game.priceOf(card: CardDef): Int = worthOf(costOf(card))
 
 /**
  * Money and Victory cards, plus up to two copies of any Action costing $3+ that the deck has
@@ -233,8 +247,8 @@ object BalancedBuyRules : BuyRules {
 	 * $3P, is valued like a $5).
 	 */
 	private fun actionPriority(game: Game, player: Player, card: CardDef, copiesOwned: Int): Int {
-		val printed = card.printedCost + POTION_WORTH * game.potionsIn(card)
-		val now = game.costOf(card) + POTION_WORTH * game.potionsIn(card)
+		val printed = worthOf(card.fullPrintedCost)
+		val now = game.priceOf(card)
 		return when {
 			!fitsDeck(game, player, card) -> 0
 			printed >= STRONG_ACTION_COST && copiesOwned == 0 -> 56 + printed - STRONG_ACTION_COST
@@ -242,9 +256,6 @@ object BalancedBuyRules : BuyRules {
 			else -> 0
 		}
 	}
-
-	/** What a Potion in a card's cost is worth in $, for valuing it against other cards. */
-	private const val POTION_WORTH = 2
 
 	/**
 	 * Whether gaining a Mint now would trash money worth keeping. It trashes the Treasures in

@@ -323,7 +323,7 @@ object Expand : KingdomCard("Expand", 7), Action {
 object Forge : KingdomCard("Forge", 7), Action {
 	override suspend fun Play.effect() {
 		val trashed = trashFromHand(0, ANY_NUMBER)
-		val total = trashed.sumOf { costOf(it.def) }
+		val total = trashed.sumOf { costOf(it.def).coins }
 		gainCard(AnyCard costing exactly(total))
 	}
 }
@@ -354,7 +354,7 @@ object Bishop : KingdomCard("Bishop", 4), Action {
 		plusCoins(1)
 		plusVp(1)
 		val trashed = trashFromHand(AnyCard)
-		if (trashed != null) plusVp(costOf(trashed.def) / 2)
+		if (trashed != null) plusVp(costOf(trashed.def).coins / 2)
 		for (other in others) {
 			other.trashFromHand(0, 1)
 		}
@@ -566,8 +566,8 @@ object Talisman : KingdomCard("Talisman", 4), Treasure {
 		whenBuys(
 			player,
 			about = "gains a copy of each non-Victory card bought for \$4 or less",
-			// "$4 or less" has no Potion in it.
-			condition = { it.cost <= 4 && potionsIn(it.bought.def) == 0 && !it.bought.isVictory },
+			// "$4 or less" has no Potion or Debt in it.
+			condition = { upTo(4).allows(it.cost) && !it.bought.isVictory },
 		) { purchase -> gainCopyOf(purchase.bought.def) }
 	}
 }

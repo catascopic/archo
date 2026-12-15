@@ -26,7 +26,6 @@ import dominion.game.PlayerMat
 import dominion.game.Sight
 import dominion.game.SupplyPile
 import dominion.game.Zone
-import dominion.game.costText
 
 /*
  * Turning the game's own objects into messages' plain values: what a player may know of them,
@@ -36,7 +35,7 @@ import dominion.game.costText
 internal fun seenCard(card: Card) = SeenCard(card.id, card.def.name)
 
 /** What [def] costs now, Potion included: "$4", "$4P". */
-internal fun costNow(game: Game, def: CardDef): String = costText(game.costOf(def), game.potionsIn(def))
+internal fun costNow(game: Game, def: CardDef): String = "${game.costOf(def)}"
 
 internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
 	// `?.let` gives the owner's Player, or null for a zone no one owns.
@@ -70,12 +69,12 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	colonies = game.usesColonies,
 	shelters = game.usesShelters,
 	cards = game.cardsInGame.map {
-		CardInfo(it.name, costText(it.printedCost, game.potionsIn(it)), game.lastingTypesOf(it).map { type -> "$type" }, summaryOf(it))
+		CardInfo(it.name, "${it.fullPrintedCost}", game.lastingTypesOf(it).map { type -> "$type" }, summaryOf(it))
 	},
 	piles = game.kingdom.filter { it !is KingdomCard }.map { pile ->
-		CardInfo(pile.name, costText(pile.printedCost, if (pile.potion) 1 else 0), pile.types.map { "$it" }, pileSummaryOf(pile))
+		CardInfo(pile.name, "${pile.fullPrintedCost}", pile.types.map { "$it" }, pileSummaryOf(pile))
 	},
-	events = game.events.map { CardInfo(it.name, costText(it.cost, 0), listOf("Event"), summaryOf(it)) },
+	events = game.events.map { CardInfo(it.name, "${it.cost}", listOf("Event"), summaryOf(it)) },
 	cheats = cheats,
 	bots = bots,
 )
@@ -134,6 +133,8 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.VpTokensTaken -> EventData.VpTokensTaken(event.player.index, event.amount, event.total)
 	is GameEvent.CoffersTaken -> EventData.CoffersTaken(event.player.index, event.amount, event.total)
 	is GameEvent.CoffersSpent -> EventData.CoffersSpent(event.player.index, event.amount, event.left)
+	is GameEvent.DebtTaken -> EventData.DebtTaken(event.player.index, event.amount, event.total)
+	is GameEvent.DebtPaidOff -> EventData.DebtPaidOff(event.player.index, event.amount, event.left)
 	is GameEvent.Revealed -> EventData.Revealed(event.player.index, event.cards.map(::seenCard), event.wholeHand)
 	is GameEvent.DeckPutIntoDiscardPile -> EventData.DeckPutIntoDiscardPile(event.player.index, event.count)
 	is GameEvent.Shuffled -> EventData.Shuffled(event.player.index, event.cardCount)
@@ -176,6 +177,7 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 				vpTokens = player.vpTokens,
 				coffers = player.coffers,
 				score = game.score(player),
+				debt = player.debt,
 				tokens = player.extensions.shown(),
 			)
 		},

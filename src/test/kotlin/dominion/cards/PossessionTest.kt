@@ -39,7 +39,7 @@ import kotlin.test.assertTrue
  * Rules: Possession's Card Reference entry, and its detailed timing.
  */
 class PossessionTest {
-	private val game = scriptedGame(players = 2, kingdom = listOf(Possession, Village, Chapel, Ironworks, Monument, Caravan, Outpost, Masterpiece))
+	private val game = scriptedGame(players = 2, kingdom = listOf(Possession, Village, Chapel, Ironworks, Monument, Caravan, Outpost, Masterpiece, Engineer))
 	private val alice = game.players[0]
 	private val bob = game.players[1]
 
@@ -161,6 +161,34 @@ class PossessionTest {
 		assertTrue(Estate in alice.discard)
 		assertEquals(0, bob.coffers)
 		assertEquals(1, alice.coffers)
+	}
+
+	@Test
+	fun `Debt Bob would take on the possessed turn, Alice takes, and she can't pay it off with his $`() {
+		game.put(bob.hand, Silver)
+		alicePlays(Possession)
+		alice.script.pick(Silver)
+		alice.script.pick(Engineer) // 4 Debt: hers, with Bob's $2 left and no question to pay it off
+
+		playTurn()
+
+		assertTrue(Engineer in alice.discard)
+		assertEquals(4, alice.debt)
+		assertEquals(0, bob.debt)
+	}
+
+	@Test
+	fun `on the possessed turn Alice can have Bob pay off his own Debt`() {
+		PlayerScope(game, bob).plusDebt(2)
+		game.put(bob.hand, Silver)
+		alicePlays(Possession)
+		alice.script.pick(Silver)
+		alice.script.option("2") // asked before Bob's buy, since with Debt he can't buy
+		alice.script.pickNothing()
+
+		playTurn()
+
+		assertEquals(0, bob.debt)
 	}
 
 	@Test

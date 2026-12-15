@@ -23,6 +23,7 @@ val ALL_KINGDOM_CARDS: List<KingdomPile> = buildList {
 	addAll(HINTERLANDS_FIRST_EDITION)
 	addAll(DARK_AGES)
 	addAll(ADVENTURES)
+	addAll(EMPIRES)
 	addAll(PREVIEW)
 }
 
@@ -45,6 +46,7 @@ val CURRENT_KINGDOM_CARDS: List<KingdomPile> = buildList {
 	addAll(HINTERLANDS)
 	addAll(DARK_AGES)
 	addAll(ADVENTURES)
+	addAll(EMPIRES)
 }
 
 /**
@@ -61,17 +63,18 @@ val EXPANSIONS: Map<String, List<KingdomPile>> = mapOf(
 	"Hinterlands" to HINTERLANDS,
 	"DarkAges" to DARK_AGES,
 	"Adventures" to ADVENTURES,
+	"Empires" to EMPIRES,
 	"Preview" to PREVIEW,
 )
 
 /** Every Event we have. They aren't Kingdom piles: setup deals them along with the kingdom. */
-val ALL_EVENTS: List<Event> = ADVENTURES_EVENTS
+val ALL_EVENTS: List<Event> = ADVENTURES_EVENTS + EMPIRES_EVENTS
 
 /** The Events in print today: random games deal from these. */
-val CURRENT_EVENTS: List<Event> = ADVENTURES_EVENTS
+val CURRENT_EVENTS: List<Event> = ADVENTURES_EVENTS + EMPIRES_EVENTS
 
 /** The Events of each expansion in [EXPANSIONS] that has any, which `--expansions` deals from too. */
-val EXPANSION_EVENTS: Map<String, List<Event>> = mapOf("Adventures" to ADVENTURES_EVENTS)
+val EXPANSION_EVENTS: Map<String, List<Event>> = mapOf("Adventures" to ADVENTURES_EVENTS, "Empires" to EMPIRES_EVENTS)
 
 /**
  * What a card type brings to a game where any Kingdom card has it, as [KingdomPile.inGamesUsingThis]

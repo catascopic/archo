@@ -383,10 +383,64 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		game.record(GameEvent.CoffersTaken(player.id, amount, player.coffers))
 	}
 
+	/**
+	 * "+N Debt": takes N Debt tokens (Capital; buying a card or Event with Debt in its cost). While
+	 * they have any, they can't buy anything, until they pay it off. On a turn someone else controls
+	 * (Possession), that player takes them instead: "any Debt they would get, you get instead".
+	 */
+	fun plusDebt(amount: Int) {
+		if (amount <= 0) return
+		val taker = game.controllerOf(player) ?: player
+		taker.debt += amount
+		game.record(GameEvent.DebtTaken(taker.id, amount, taker.debt))
+	}
+
+	/** How much Debt this player could pay off right now (see [Game.debtPayableBy]). */
+	val payableDebt: Int get() = game.debtPayableBy(player)
+
 	/** Does what this player's decider did instead of answering a question, which is then asked again. */
 	private fun doInstead(answer: Answer.Instead) = when (answer) {
 		is Answer.SpendCoffers -> spendCoffers(answer.count)
+		is Answer.PayOffDebt -> payOffDebt(answer.count)
 		is Answer.Give -> give(answer)
+	}
+
+	/**
+	 * Pays $[count] to pay off that much Debt: a decider's [Answer.PayOffDebt], or the end of the
+	 * turn's question ([offerToPayOffDebt]). Only on this player's own turn, and no more than they
+	 * have Debt and $ for ([Game.debtPayableBy]), so asking for more is a bug in the decider. It
+	 * doesn't use a Buy.
+	 */
+	private fun payOffDebt(count: Int) {
+		require(count in 1..payableDebt) { "$player can't pay off $count Debt now (they may pay off $payableDebt)" }
+		player.debt -= count
+		game.currentTurn?.spend(count)
+		game.record(GameEvent.DebtPaidOff(player.id, count, player.debt))
+	}
+
+	/**
+	 * Offers to pay off Debt with the $ this player has, where they may have no other question to
+	 * do it at, though they may at any time in their turn: before each buy, since with Debt
+	 * nothing can be bought, and as the last thing in their turn, since Capital's Debt comes in
+	 * Clean-up and $ lasts all turn. Not asked without Debt and $ for it. Its options are
+	 * [DebtPayment]s, from none up.
+	 */
+	internal suspend fun offerToPayOffDebt() {
+		while (true) {
+			val most = payableDebt
+			if (most == 0) return
+			val options = (0..most).map { Option("$it", DebtPayment(it)) }
+			val prompt = "Pay off how much Debt? (you have ${player.debt} Debt and ${Cost(game.currentTurn?.coins ?: 0)})"
+			when (val answer = game.deciderFor(player).chooseAmount(game, player, AmountChoice(prompt, options))) {
+				is Answer.Instead -> doInstead(answer)
+				is Answer.Chosen -> {
+					val count = answer.value
+					require(count in 0..most) { "$player chose option $count of ${most + 1} for \"$prompt\"" }
+					if (count > 0) payOffDebt(count)
+					return
+				}
+			}
+		}
 	}
 
 	/**
@@ -677,12 +731,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		if (game.controllerOf(player) != null) return Overpayment.NONE
 		while (true) {
 			val turn = game.currentTurn ?: return Overpayment.NONE
-			val spareCoins = turn.coins - costOf(card.def)
-			val sparePotions = turn.potions - potionsIn(card.def)
+			val cost = costOf(card.def)
+			val spareCoins = turn.coins - cost.coins
+			val sparePotions = turn.potions - cost.potions
 			// Coffers not yet spent count too: they can be spent at this question.
 			if (spareCoins == 0 && sparePotions == 0 && spendableCoffers == 0) return Overpayment.NONE
 			val options = (0..sparePotions).flatMap { potions -> (0..spareCoins).map { coins -> Overpayment(coins, potions) } }
-			val prompt = "Overpay for ${card.def}? (it costs ${costText(costOf(card.def), potionsIn(card.def))}; you have ${costText(turn.coins, turn.potions)})"
+			val prompt = "Overpay for ${card.def}? (it costs $cost; you have ${Cost(turn.coins, turn.potions)})"
 			val choice = AmountChoice(prompt, options.map { Option(it.toString(), it) }, subject = card)
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
 				is Answer.Instead -> doInstead(answer)
@@ -726,17 +781,17 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		return game.track(card)
 	}
 
-	/** What [card] costs right now (see [Game.costOf]). */
-	fun costOf(card: CardDef): Int = game.costOf(card)
-
-	/** How many Potions [card] costs (see [Game.potionsIn]). */
-	fun potionsIn(card: CardDef): Int = game.potionsIn(card)
+	/**
+	 * What [card] costs right now (see [Game.costOf]): all of it, $, Potion and Debt. "+$1 per $1
+	 * it costs" (Salvager) reads its `coins`.
+	 */
+	fun costOf(card: CardDef): Cost = game.costOf(card)
 
 	/**
-	 * "Costing less than [card]", or "cheaper": its cost now, Potion included, so card code needn't
-	 * think about Potions (a card cheaper than a $3P card may cost $3 without a Potion).
+	 * "Costing less than [card]", or "cheaper": its cost now, Potion and Debt included, so card
+	 * code needn't think about them (a card cheaper than a $3P card may cost $3 without a Potion).
 	 */
-	fun lessThan(card: CardDef): Cost = lessThan(costOf(card), potionsIn(card))
+	fun lessThan(card: CardDef): CostLimit = lessThan(costOf(card))
 
 	fun reveal(card: Card) = reveal(listOf(card))
 

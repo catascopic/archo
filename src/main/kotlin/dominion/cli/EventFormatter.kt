@@ -111,6 +111,10 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 				"  ${subject(event.player, "take", "takes")} ${event.amount} Coffers (${event.total} now)"
 			is GameEvent.CoffersSpent ->
 				"  ${subject(event.player, "spend", "spends")} ${event.amount} Coffers for +\$${event.amount} (${event.left} left)"
+			is GameEvent.DebtTaken ->
+				"  ${subject(event.player, "take", "takes")} ${event.amount} Debt (${event.total} now)"
+			is GameEvent.DebtPaidOff ->
+				"  ${subject(event.player, "pay", "pays")} off ${event.amount} Debt for \$${event.amount} (${event.left} left)"
 			is GameEvent.Revealed -> when {
 				!event.wholeHand -> "  ${subject(event.player, "reveal", "reveals")} ${event.cards.joinToString { it.def.name }}"
 				event.cards.isEmpty() -> "  ${subject(event.player, "reveal", "reveals")} an empty hand"

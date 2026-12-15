@@ -14,4 +14,4 @@ fun grouped(game: Game, cards: Iterable<Card>, colors: NameColors = NameColors.O
 
 /** The order cards are listed in: by first type, in printed order (Action, Treasure, Victory, …), then by cost. */
 fun displayOrder(game: Game): Comparator<CardDef> =
-	compareBy({ game.typesOf(it).first().precedence }, { -game.costOf(it) }, { -game.potionsIn(it) }, { it.name })
+	compareBy({ game.typesOf(it).first().precedence }, { -game.costOf(it).coins }, { -game.costOf(it).potions }, { -game.costOf(it).debt }, { it.name })

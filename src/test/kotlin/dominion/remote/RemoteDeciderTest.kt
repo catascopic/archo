@@ -171,6 +171,20 @@ class RemoteDeciderTest : CardTest(players = 3) {
 	}
 
 	@Test
+	fun `Debt can be paid off instead of answering, as much as there's Debt and $ for`() = runBlocking {
+		alice.debt = 5
+		turn.record.coins = 3
+		val answer = async { remote.chooseCards(game, alice, trashChoice(Copper)) }
+		val question = next<ServerMessage.Question>()
+		assertEquals(3, question.debt)
+		assertEquals(5, question.view.players.first { it.seat == 0 }.debt)
+		fromClient.send(ClientMessage.PayOffDebt(question.id, 4))
+		next<ServerMessage.Rejected>()
+		fromClient.send(ClientMessage.PayOffDebt(question.id, 3))
+		assertEquals(Answer.PayOffDebt(3), answer.await())
+	}
+
+	@Test
 	fun `a card is named by any card's name, whatever its case`() = runBlocking {
 		val answer = async {
 			remote.nameCard(game, alice, dominion.game.NameChoice("Name a card", dominion.game.NameFor.GUESS, alice, suggestions = listOf(Copper)))

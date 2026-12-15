@@ -93,7 +93,7 @@ object Stonemason : KingdomCard("Stonemason", 2), Action, Overpay {
 	}
 
 	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
-		repeat(2) { gainCard(ActionCard costing exactly(overpaid.coins, overpaid.potions)) }
+		repeat(2) { gainCard(ActionCard costing exactly(overpaid.amount)) }
 	}
 }
 

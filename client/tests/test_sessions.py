@@ -267,6 +267,33 @@ class Sessions(unittest.TestCase):
 		self.assertEqual(1, status)
 		self.assertIn("Max is taken", shown, "why")
 
+	def test_debt_pays_off_debt_instead_of_answering_and_alone_all_it_can(self):
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash a card", "coffers": 0, "debt": 3,
+					"ask": card_ask([offered(1, "Estate")], low=0, high=1), "view": view(debt=5)}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()  # debt 2
+			c.send(question | {"debt": 1, "view": view(debt=3)})
+			c.receive()  # debt: the 1 it can
+			c.send(question | {"debt": 0, "view": view(debt=2)})
+			c.receive()  # the answer
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["debt 4", "debt 2", "debt", "debt", "1"], reads=reads)
+		self.assertEqual([
+			{"type": "payOffDebt", "question": 1, "count": 2},
+			{"type": "payOffDebt", "question": 1, "count": 1},
+			{"type": "cards", "question": 1, "cards": [1]},
+		], received[1:])
+		self.assertTrue(lines_with(shown[:reads[0].shown_before], "Debt 5"), "the Debt on the status line")
+		self.assertTrue(reply_to(reads, shown, 0), "too much: told, not sent")
+		self.assertTrue(reply_to(reads, shown, 3), "none payable now: told, not sent")
+
 	def test_cards_from_two_zones_are_listed_by_zone(self):
 		discarded = dict(offered(1, "Estate"), zone={"kind": "DISCARD", "name": "discard pile", "owner": 0})
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash a card", "coffers": 0,

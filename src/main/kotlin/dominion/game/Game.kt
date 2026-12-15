@@ -51,6 +51,14 @@ class Player internal constructor(
 	var coffers = 0
 		internal set
 
+	/**
+	 * Debt tokens (Empires): taken when buying a card or Event with Debt in its cost, or from a
+	 * card (Capital). While they have any, they can't buy anything; they pay it off at $1 a token
+	 * at any time during their own turn. See [Game.debtPayableBy].
+	 */
+	var debt = 0
+		internal set
+
 	override fun toString() = name
 }
 
@@ -387,6 +395,17 @@ class Game(
 	fun coffersSpendableBy(player: Player): Int = if (current?.player == player) player.coffers else 0
 
 	/**
+	 * How much Debt [player] could pay off right now: on their own turn, at any time in it (the
+	 * 2024 rule; before, only in the Buy phase after playing Treasures), as much as they have
+	 * and have $ for; none on anyone else's. As with Coffers, a player Possessing [player] can
+	 * have them pay off theirs, but can't pay off their own then (Possession 8).
+	 */
+	fun debtPayableBy(player: Player): Int {
+		val turn = current?.takeIf { it.player == player } ?: return 0
+		return minOf(player.debt, turn.coins)
+	}
+
+	/**
 	 * Who controls [player] right now, if someone else does ([PlayerControl]: Possession). Never
 	 * [player] themself: Possession played alone would make it so, and then nothing changes.
 	 */
@@ -436,40 +455,38 @@ class Game(
 	// than from a play (Highway while in play) will need adding here too.
 
 	/**
-	 * How many Potions [card] costs: 1 for Alchemy's Potion cards, else 0. Cost changes (Bridge)
-	 * change only $, so this is always the printed amount. Comparing costs takes both parts: see
-	 * [CostRelation].
+	 * What [card] costs right now. Cost changes (Bridge) change only the $, which is never less
+	 * than 0; the Potion and Debt in it are always as printed. Comparing costs takes every part:
+	 * see [CostRelation].
 	 */
-	fun potionsIn(card: CardDef): Int = if (card.potion) 1 else 0
-
-	/** What [card] costs right now, in $: the Potion in its cost, if any, is [potionsIn]. Never less than 0. */
-	fun costOf(card: CardDef): Int {
+	fun costOf(card: CardDef): Cost {
 		// `fold` threads a value through a list: start with the printed cost, apply each change in turn.
 		// Made fresh each time, not kept: the game holds nothing that points back at it.
 		val queries = GameQueries(this)
 		// `with(card) { … }` makes the card's member extensions (`ownCost`) callable on `queries`.
 		val own = with(card) { queries.ownCost() }
-		val cost = modifiers<CostChange>().fold(own) { soFar, change ->
+		val coins = modifiers<CostChange>().fold(own) { soFar, change ->
 			if (change.which.matches(this, card)) soFar - change.amount else soFar
 		}
-		return maxOf(0, cost)
+		return Cost(maxOf(0, coins), if (card.potion) 1 else 0, card.debt)
 	}
 
 	/**
-	 * Whether [player] may buy [card] right now, cost aside: what the card says (Grand Market).
-	 * and this turn's bans on buying it (Contraband).
+	 * Whether [player] may buy [card] right now, cost aside: not while they have Debt (Rules §
+	 * "Debt"), and not if the card says so (Grand Market) or this turn bans buying it (Contraband).
 	 */
 	fun canBuy(player: Player, card: CardDef): Boolean =
-		with(card) { PlayerScope(this@Game, player).mayBuyThis() } &&
+		player.debt == 0 &&
+			with(card) { PlayerScope(this@Game, player).mayBuyThis() } &&
 			modifiers<BuyBan>(owner = player).none { it.card == card } &&
 			modifiers<CardBuyingBan>(owner = player).isEmpty()
 
 	/**
-	 * Whether [player] may buy [event] now, cost aside: one bought "once per turn" (Alms) only if
-	 * it hasn't been this turn, and one bought "once per game" only if they've never bought it.
-	 * Like a card, only in their own Buy phase, which the caller sees to.
+	 * Whether [player] may buy [event] now, cost aside: not while they have Debt; one bought "once
+	 * per turn" (Alms) only if it hasn't been this turn, and one bought "once per game" only if
+	 * they've never bought it. Like a card, only in their own Buy phase, which the caller sees to.
 	 */
-	fun canBuy(player: Player, event: Event): Boolean = when (event.limit) {
+	fun canBuy(player: Player, event: Event): Boolean = player.debt == 0 && when (event.limit) {
 		Event.Limit.NONE -> true
 		Event.Limit.ONCE_PER_TURN -> current?.eventsBought?.contains(event) != true
 		Event.Limit.ONCE_PER_GAME -> turns.none { it.player == player && event in it.eventsBought }

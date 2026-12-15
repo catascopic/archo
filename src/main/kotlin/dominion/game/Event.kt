@@ -13,14 +13,19 @@ package dominion.game
  */
 abstract class Event(
 	val name: String,
-	/**
-	 * What it costs. Nothing changes an Event's cost (not Bridge: it changes what cards cost), so
-	 * this is what's paid.
-	 */
-	val cost: Int,
+	/** The $ in its cost. */
+	coins: Int,
 	/** How often it may be bought, if the Event says ("Once per turn"). */
 	val limit: Limit = Limit.NONE,
+	/** The Debt in its cost (Empires: Annex costs 8 Debt, Wedding $4 and 3 Debt). */
+	debt: Int = 0,
 ) {
+	/**
+	 * What it costs. Nothing changes an Event's cost (not Bridge: it changes what cards cost), so
+	 * this is what's paid. Never a Potion.
+	 */
+	val cost: Cost = Cost(coins, debt = debt)
+
 	/**
 	 * How often an Event may be bought: as often as there are Buys, or once per turn (Alms), or
 	 * once per game by each player (Menagerie's Seize the Day). An `enum class` is like Java's

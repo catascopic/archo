@@ -300,7 +300,7 @@ object Swindler : KingdomCard("Swindler", 3, CardType.ATTACK), Action {
 		plusCoins(2)
 		attack {
 			val trashed = trashFromDeck() ?: return@attack // `return@attack` leaves just this lambda
-			val sameCost = exactly(costOf(trashed.def), potionsIn(trashed.def)) // the Potion too: Golem for Golem
+			val sameCost = exactly(costOf(trashed.def)) // the Potion too: Golem for Golem
 			val replacement = attacker.chooseFromSupply(
 				"Choose a card ${sameCost.description} for $player to gain",
 				Purpose.GIVE) {
@@ -385,12 +385,12 @@ object GreatHall : KingdomCard("Great Hall", 3), Action, Victory {
 object Saboteur : KingdomCard("Saboteur", 5, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		attack {
-			val dig = digFor { costOf(it.def) >= 3 }
+			val dig = digFor { costOf(it.def).coins >= 3 }
 			val target = dig.found.firstOrNull()
 			if (target != null) {
 				trash(target)
-				// $2 less, keeping any Potion in its cost, like Remodel
-				gainCard(AnyCard costing upTo(costOf(target.def) - 2, potionsIn(target.def)), optional = true)
+				// $2 less, keeping any Potion or Debt in its cost, like Remodel
+				gainCard(AnyCard costing upTo(costOf(target.def) - 2), optional = true)
 			}
 			discardAll(dig)
 		}

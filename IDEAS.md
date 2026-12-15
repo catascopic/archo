@@ -374,7 +374,8 @@ From the server (`ServerMessage`):
 - `events`: what just happened, as this player saw it: each event's data (`EventData`), with
   hidden cards left out (see "What the engine needs first"), and its line of text.
 - `question`: a numbered question: for whom (a seat: someone else's during a turn you control),
-  its prompt, how many Coffers could be spent instead, what's asked (`ask`, below), and a fresh
+  its prompt, how many Coffers could be spent instead, how much Debt could be paid off instead
+  (`debt`, protocol 7), what's asked (`ask`, below), and a fresh
   `view`, since the console shows the status with every question anyway, so a client never has
   to ask for it.
 - `rejected`: a reply couldn't be used (an id that isn't an option, too many cards, the wrong
@@ -394,7 +395,8 @@ the settings (`GameSettings`, the words `serve`'s options take: `{"cards": ["smi
 shape and with the question's number, so a reply that crossed with a newer question is
 rejected, not applied to the wrong one: `cards` (ids), `option` (an index), `options` (indexes),
 `yesNo`, `name` (a card's name), and `spendCoffers` (how many, which is `Answer.SpendCoffers`:
-the engine then asks again, so a new question with a new number follows). And `undo`, with the
+the engine then asks again, so a new question with a new number follows), and `payOffDebt` (how
+much, `Answer.PayOffDebt`, the same way; protocol 7). And `undo`, with the
 number of a question the player answered: go back to it (below), sent at a question or between
 them. Each question has its `timeline` (0, and one more with each undo), and a reply says it back
 (left out, it's 0), so a reply to a question an undo took away is dropped (protocol 5). And `give`, a
@@ -450,7 +452,7 @@ What the console's `status` and `supply` show, for one viewer (and with no viewe
 watching): whose turn it is, its phase, Actions, Buys, $ and Potions, and whether +Actions are
 ignored (Snowy Village); your hand, and every card you have; each player's play area, deck and
 discard pile sizes, the discard pile's top card, hand size, mats and set-aside cards (face-down
-ones as a count, except your own), VP tokens, Coffers and score; the Supply and the piles
+ones as a count, except your own), VP tokens, Coffers, Debt and score; the Supply and the piles
 outside it (with what's in those), with costs as they are now, sizes and tokens; the trash; and
 what's in effect (`inEffect`). Cards out for the moment, while someone decides what to do with
 them, are in it too, as zones of kind `MOMENTARY` named for what's happening ("looking at",
@@ -608,7 +610,8 @@ only ones before it: `messages`, `parsing` (what's typed), `screen` (how things 
 It does what
 `ConsoleDecider` does, from the messages alone: the same prompts, hints, input rules and
 messages ("sil" for Silver, "copper copper", Enter, `all`, `done`, `coffers 2`), the same status
-lines, and the `help`, `cards`, `details`, `supply` and `status` commands, plus `trash`. (`details`
+lines, and the `help`, `cards`, `details`, `supply` and `status` commands, plus `trash` and
+`debt` (pay off Debt: `debt 2`, or alone all it can, which the console doesn't have). (`details`
 adds to each card a question lists what it does, as `cards` says it, in a column after the longest
 option, measured as printed: no color codes, an emoji two columns.) It answers questions
 with no real choice itself, as the console does, and checks what's typed before sending it, so
@@ -1886,3 +1889,59 @@ needs, the biggest engine changes last:
 
 Decided for round 5: an Event is an `Event` in the code, as the players see it. `Game.log` is the
 event log, and `GameEvent` its entries.
+
+## Empires
+
+The set has had no new edition, only errata (Capital, Mountain Pass and Tax among them), so it
+goes in one file, cards/Empires.kt, as the cards read now. It's 24
+Kingdom piles (two of them split piles of two cards each, and Castles, a pile of 8 different
+cards), 13 Events and 21 Landmarks. What's new is mostly engine: Debt, a third part of a cost;
+split piles whose top card changes; VP tokens on piles; and Landmarks, which change scoring or a
+rule for the whole game. Rounds, by what each needs:
+
+1. **Debt, and the cards that need only Debt** (done): City Quarter, Engineer, Royal
+   Blacksmith, Overlord, Capital; the Events Annex, Triumph and Wedding. As built:
+   - A cost is a value now, `Cost` (game/Cost.kt: $, Potions, Debt), and `Game.costOf` returns
+     one. `CostRelation` moved there with it, comparing every part. The `CardSpec` qualifier that
+     was `Cost` is `CostLimit`, so that the value could have the name. Code that means only the $
+     reads `.coins` ("costing $3 or more", "+$ equal to its cost", Forge's sum), as the rules say
+     such text does.
+   - `CardDef`, `KingdomCard` and `Event` take `debt`. A card with Debt in its cost has no
+     `printedCostIn` coins (it can't be Young Witch's Bane, and so on); `fullPrintedCost` is the
+     whole printed cost, for showing and the bots.
+   - `Player.debt`, a field like Coffers. `plusDebt` takes it, for the controlling player under
+     Possession. Buying takes the Debt in the cost after `Bought` is logged; `Game.canBuy` is
+     false for every card and Event while the player has any.
+   - Paying off is `Answer.PayOffDebt`, an `Instead` answer like `SpendCoffers`, at any question
+     on your own turn, up to `Game.debtPayableBy` (your Debt or your $, whichever is less). Since
+     there's no buy question while you have Debt, the Buy phase asks how much to pay off before
+     each buy (`offerToPayOffDebt`, an amount question whose options are `DebtPayment`s); and
+     Clean-up asks once more at the very end, for Capital's Debt. Neither asks without Debt and $.
+   - Capital's Debt is `WhenDiscardThisFromPlay`, beside `WhenDiscardThis` and `Traveller`: a
+     mandatory response to a discard from play, in Clean-up too.
+   - Annex's choice has a `Purpose` of its own, `LEAVE_IN_DISCARD` ("Leave … in your discard
+     pile"): the bot leaves junk and Victory cards.
+   - Protocol 7: the question's `debt` (how much could be paid off instead), the reply
+     `payOffDebt`, the events `debtTaken` and `debtPaidOff`, and each player's `debt` in the view.
+     The Python client has `debt N` (alone, all it can), and shows Debt in the status; the Kotlin
+     console only shows it.
+   - The bots pay off all they can when asked, and buy a card with Debt in its cost only with $
+     enough left to pay it all off at once, so they never sit with Debt. Debt counts as $ in what
+     a card is worth to them (`worthOf`). They don't buy these Events yet.
+2. **Cards and Events that need little**: Archive, Chariot Race, Charm, Crown, Enchantress,
+   Forum, Groundskeeper, Legionary, Sacrifice; the Events Advance, Banquet, Conquest, Delve,
+   Dominate, Ritual, Salt the Earth, Windfall. Crown is a Treasure in the Buy phase and an Action in the
+   Action phase, a throne-room for either.
+3. **Split piles and Castles**: Encampment/Plunder, Patrician/Emporium, Settlers/Bustling
+   Village, Catapult/Rocks, Gladiator/Fortune, and Castles (8 different cards, in cost order,
+   each its own card). `SplitPile` (Knights) already lets a pile hold different cards; these
+   have a top card that changes what the pile costs and is called, and a Randomizer.
+4. **Tokens on piles**: the Gathering cards (Farmers' Market, Temple, Wild Hunt) put VP tokens
+   on their own piles, and Tax puts Debt tokens on piles at setup and when bought. Mountain Pass
+   and Tax are as rules v11.1 describes their current versions.
+5. **Landmarks**: the scoring ones (Bandit Fort, Fountain, Keep, Museum, Obelisk, Orchard,
+   Palace, Tower, Triumphal Arch, Wall, Wolf Den), and those that change a rule or give VP as
+   things happen (Aqueduct, Arena, Basilica, Baths, Battlefield, Colonnade, Defiled Shrine,
+   Labyrinth, Mountain Pass, Tomb). They're dealt like Events, and the view lists them.
+6. **Villa and Donate**: Villa goes back to the Action phase when gained in the Buy phase, and
+   Donate happens after the turn, which both need changes to how a turn runs.

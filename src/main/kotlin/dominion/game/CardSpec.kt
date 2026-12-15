@@ -27,8 +27,8 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	fun matches(game: Game, card: CardDef): Boolean =
 		head.matches(game, card, null) && qualifiers.all { it.matches(game, card) }
 
-	/** Narrowed to cards whose cost passes [cost]: `AnyCard costing upTo(4)`. */
-	infix fun costing(cost: Cost): CardSpec = CardSpec(head, qualifiers + cost)
+	/** Narrowed to cards whose cost passes [limit]: `AnyCard costing upTo(4)`. */
+	infix fun costing(limit: CostLimit): CardSpec = CardSpec(head, qualifiers + limit)
 
 	/** Narrowed to cards whose cost is in [range]: `AnyCard costing between(3, 6)`. */
 	infix fun costing(range: CostRange): CardSpec = CardSpec(head, qualifiers + range)
@@ -153,7 +153,7 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 		override fun noun(plural: Boolean) = cards.joinToString(" or ") { Named(it).noun(plural) }
 	}
 
-	/** What narrows a spec: [Cost], or one of the kinds here. */
+	/** What narrows a spec: [CostLimit], or one of the kinds here. */
 	sealed interface Qualifier {
 		val description: String
 		fun matches(game: Game, card: CardDef): Boolean
@@ -176,28 +176,40 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 }
 
 /**
- * A limit on a card's cost, for [CardSpec.costing]: "costing up to $4", or with [potions] "up to
- * $6P". Both parts are compared (see [CostRelation]), so `upTo(5)` never allows a Potion card.
+ * A limit on a card's cost, for [CardSpec.costing]: "costing up to $4", or "up to $6P" with a
+ * Potion. Every part is compared (see [CostRelation]), so `upTo(5)` never allows a card with a
+ * Potion or Debt in its cost.
  */
-class Cost internal constructor(val relation: CostRelation, val limit: Int, val potions: Int = 0) : CardSpec.Qualifier {
-	override val description get() = relation.describe(limit, potions)
-	override fun matches(game: Game, card: CardDef) = relation.allows(game.costOf(card), game.potionsIn(card), limit, potions)
+class CostLimit internal constructor(val relation: CostRelation, val limit: Cost) : CardSpec.Qualifier {
+	override val description get() = relation.describe(limit)
+	override fun matches(game: Game, card: CardDef) = allows(game.costOf(card))
+
+	/** Whether [cost] is within this limit: for a cost that isn't a card's now (Talisman: what a card was bought for). */
+	fun allows(cost: Cost): Boolean = relation.allows(cost, limit)
 }
 
 /**
  * "Costing from $3 to $6" (Graverobber, Rogue): both ends included. As with [upTo], a cost with a
- * Potion in it is above $6, so it's never in the range.
+ * Potion or Debt in it is above $6, so it's never in the range.
  */
 class CostRange internal constructor(val low: Int, val high: Int) : CardSpec.Qualifier {
-	override val description get() = "costing from ${costText(low)} to ${costText(high)}"
-	override fun matches(game: Game, card: CardDef) = game.potionsIn(card) == 0 && game.costOf(card) in low..high
+	override val description get() = "costing from ${Cost(low)} to ${Cost(high)}"
+	override fun matches(game: Game, card: CardDef) =
+		CostRelation.UP_TO.allows(game.costOf(card), Cost(high)) && game.costOf(card).coins >= low
 }
 
 fun between(low: Int, high: Int) = CostRange(low, high)
 
-fun upTo(limit: Int, potions: Int = 0) = Cost(CostRelation.UP_TO, limit, potions)
-fun exactly(limit: Int, potions: Int = 0) = Cost(CostRelation.EXACTLY, limit, potions)
-fun lessThan(limit: Int, potions: Int = 0) = Cost(CostRelation.LESS, limit, potions)
+/** "Costing up to $[coins]": `upTo(4)`. */
+fun upTo(coins: Int) = upTo(Cost(coins))
+
+/** "Costing up to" a cost with more than $ in it, or one worked out from a card's: `upTo(costOf(target) - 2)`. */
+fun upTo(limit: Cost) = CostLimit(CostRelation.UP_TO, limit)
+
+fun exactly(coins: Int) = exactly(Cost(coins))
+fun exactly(limit: Cost) = CostLimit(CostRelation.EXACTLY, limit)
+fun lessThan(coins: Int) = lessThan(Cost(coins))
+fun lessThan(limit: Cost) = CostLimit(CostRelation.LESS, limit)
 
 /** Any card at all. */
 val AnyCard = CardSpec(CardSpec.Anything)
@@ -300,5 +312,6 @@ private fun phrasing(purpose: Purpose, doneBy: String? = null): Pair<String, Str
 	Purpose.INHERIT -> "Set aside" to "with your Estate token"
 	Purpose.RETURN_TO_SUPPLY -> "Return" to "to the Supply"
 	Purpose.TAKE_INTO_HAND -> "Take" to "into your hand"
+	Purpose.LEAVE_IN_DISCARD -> "Leave" to "in your discard pile"
 	Purpose.REACT -> "Reveal" to null
 }

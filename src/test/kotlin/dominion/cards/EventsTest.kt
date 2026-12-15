@@ -67,7 +67,7 @@ class EventsTest : CardTest(players = 3, kingdom = listOf(Bridge, Village, Smith
 		buyPhase(coins = 2)
 		val choice = alice.script.buyChoices.single()
 		assertEquals(listOf(Alms, Borrow, Quest, Save, ScoutingParty, TravellingFair), choice.events)
-		assertTrue(choice.cards.all { game.costOf(it.def) <= 2 } && Moat in choice.cards.defs())
+		assertTrue(choice.cards.all { game.costOf(it.def).coins <= 2 } && Moat in choice.cards.defs())
 	}
 
 	@Test

@@ -499,7 +499,7 @@ object Rogue : KingdomCard("Rogue", 5, CardType.ATTACK), Action {
 object Sage : KingdomCard("Sage", 3), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
-		val dig = digFor { costOf(it.def) >= 3 }
+		val dig = digFor { costOf(it.def).coins >= 3 }
 		putAllIntoHand(dig.found)
 		discardAll(dig)
 	}

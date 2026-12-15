@@ -10,19 +10,24 @@ package dominion.game
  * not by the card on top: "split piles instead follow the Randomizer card" (Rules § IV, "Pile type
  * and cost").
  *
- * A [KingdomCard] is a [CardDef] too, so it already has [name], [printedCost], [potion], [types],
- * [isType] and [printedCostIn]: what it inherits from [CardDef] is what implements them here.
+ * A [KingdomCard] is a [CardDef] too, so it already has [name], [printedCost], [potion], [debt],
+ * [fullPrintedCost], [types], [isType] and [printedCostIn]: what it inherits from [CardDef] is
+ * what implements them here.
  */
 interface KingdomPile {
 	val name: String
 	val printedCost: Int
 	val potion: Boolean
+	val debt: Int
 	val types: Set<CardType>
+
+	/** The whole printed cost: see [CardDef.fullPrintedCost]. */
+	val fullPrintedCost: Cost
 
 	/** Whether the pile has [type], as its Randomizer says. */
 	fun isType(type: CardType): Boolean
 
-	/** Whether the pile's printed cost is one of [coins] and has no Potion: see [CardDef.printedCostIn]. */
+	/** Whether the pile's printed cost is one of [coins] and has no Potion or Debt: see [CardDef.printedCostIn]. */
 	fun printedCostIn(coins: IntRange): Boolean
 
 	/** The different cards that can be in the pile, each once. */
@@ -61,7 +66,8 @@ abstract class KingdomCard(
 	printedCost: Int,
 	vararg extraTypes: CardType,
 	potion: Boolean = false,
-) : CardDef(name, printedCost, *extraTypes, potion = potion), KingdomPile {
+	debt: Int = 0,
+) : CardDef(name, printedCost, *extraTypes, potion = potion, debt = debt), KingdomPile {
 	override val kinds: List<CardDef> get() = listOf(this)
 
 	override val shuffled: Boolean get() = false
@@ -100,6 +106,10 @@ class SplitPile(
 	override val types: Set<CardType> = CardType.inPrintedOrder(types)
 
 	override val potion: Boolean get() = false
+
+	override val debt: Int get() = 0
+
+	override val fullPrintedCost: Cost get() = Cost(printedCost)
 
 	override val kinds: List<CardDef> = cards.distinct()
 

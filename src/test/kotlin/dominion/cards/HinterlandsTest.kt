@@ -647,21 +647,21 @@ class HinterlandsTest : CardTest(
 	@Test
 	fun `Highway makes cards cost $1 less this turn, and Throne Room makes it $2`() {
 		play(Highway)
-		assertEquals(5, game.costOf(Gold))
+		assertEquals(5, game.costOf(Gold).coins)
 		game.put(alice.hand, Highway)
 		alice.script.pick(Highway)
 		play(ThroneRoom)
-		assertEquals(3, game.costOf(Gold))
-		assertEquals(0, game.costOf(Copper), "never below \$0")
+		assertEquals(3, game.costOf(Gold).coins)
+		assertEquals(0, game.costOf(Copper).coins, "never below \$0")
 	}
 
 	@Test
 	fun `Highway's reduction lasts the turn even once the Highway has left play`() = runBlocking {
 		play(Highway)
 		PlayerScope(game, alice).trash(alice.inPlay.single())
-		assertEquals(5, game.costOf(Gold))
+		assertEquals(5, game.costOf(Gold).coins)
 		turn.cleanUp()
-		assertEquals(6, game.costOf(Gold), "but only this turn")
+		assertEquals(6, game.costOf(Gold).coins, "but only this turn")
 	}
 
 	// ---- Inn ----

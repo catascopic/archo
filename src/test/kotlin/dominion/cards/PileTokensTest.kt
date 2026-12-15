@@ -169,15 +169,15 @@ class PileTokensTest : CardTest(
 		alice.script.option("Smithy")
 		buyPhase(coins = 3)
 		bob.puts(PileToken.MINUS_COST, on = Village)
-		assertEquals(2, game.costOf(Smithy))
-		assertEquals(3, game.costOf(Village), "Bob's token works on Bob's turns")
+		assertEquals(2, game.costOf(Smithy).coins)
+		assertEquals(3, game.costOf(Village).coins, "Bob's token works on Bob's turns")
 		play(Bridge)
-		assertEquals(1, game.costOf(Smithy), "after Bridge's \$1 too")
+		assertEquals(1, game.costOf(Smithy).coins, "after Bridge's \$1 too")
 
 		runBlocking { turn.cleanUp() }
 		game.beginTurn(bob)
-		assertEquals(4, game.costOf(Smithy))
-		assertEquals(1, game.costOf(Village))
+		assertEquals(4, game.costOf(Smithy).coins)
+		assertEquals(1, game.costOf(Village).coins)
 	}
 
 	// ---- The Trashing token (Plan) ----

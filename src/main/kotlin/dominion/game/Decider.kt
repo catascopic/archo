@@ -45,6 +45,12 @@ enum class Purpose {
 
 	/** Putting cards into your hand from somewhere else, such as Coppers from your discard pile (Counting House). */
 	TAKE_INTO_HAND,
+
+	/**
+	 * Leaving cards in your discard pile when the rest go into your deck (Annex: all but up to 5
+	 * are shuffled in). Best is junk, kept out of the deck for a while.
+	 */
+	LEAVE_IN_DISCARD,
 }
 
 /** A request to pick between [min] and [max] of [options]. */
@@ -162,33 +168,6 @@ data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: Card)
 data class AmountChoice(val prompt: String, val amounts: List<Option>, val subject: Card? = null)
 
 /**
- * How a cost compares with a limit: "up to", "exactly", and "less" (cheaper), as the rules name
- * them. A cost has two parts, $ and Potions, and the rules compare them part by part ("Card
- * costs"): "up to $6P" is at most $6 and at most one Potion; "exactly $4P" is both equal; and
- * "less" (a lower cost) is no part higher and at least one lower. So a limit without a Potion
- * ("up to $5", University) never allows a card with one, and two costs can be neither: Golem
- * ($4P) is neither cheaper nor dearer than Gold ($6).
- */
-enum class CostRelation {
-	UP_TO, EXACTLY, LESS;
-
-	fun allows(cost: Int, potions: Int, limit: Int, limitPotions: Int): Boolean = when (this) {
-		UP_TO -> cost <= limit && potions <= limitPotions
-		EXACTLY -> cost == limit && potions == limitPotions
-		LESS -> cost <= limit && potions <= limitPotions && (cost < limit || potions < limitPotions)
-	}
-
-	fun describe(limit: Int, potions: Int = 0): String = when (this) {
-		UP_TO -> "costing up to ${costText(limit, potions)}"
-		EXACTLY -> "costing exactly ${costText(limit, potions)}"
-		LESS -> "costing less than ${costText(limit, potions)}"
-	}
-}
-
-/** A cost in words: "$4", or "$4P" with a Potion. */
-fun costText(coins: Int, potions: Int = 0): String = "\$$coins" + "P".repeat(potions)
-
-/**
  * The limit on the gain of a "remodel" card: trash a card, then gain one costing up to the
  * trashed card's cost plus [costChange] (which can be negative), or with `exact = true` exactly
  * that. Remodel is `GainLimit(+2)`, Upgrade `GainLimit(+1, exact = true)`. "A cheaper card"
@@ -198,8 +177,9 @@ fun costText(coins: Int, potions: Int = 0): String = "\$$coins" + "P".repeat(pot
  * `GainLimit(fixedLimit = 4)`.
  *
  * The cost part is data, because the rules work it out the same way for every remodeler: the
- * change is to $, and a Potion in the given-up card's cost stays in the limit (trashing Golem,
- * $4P, Remodel gains a card costing up to $6P). A [fixedLimit] has no Potion. What else the gained card
+ * change is to $, and a Potion or Debt in the given-up card's cost stays in the limit (trashing
+ * Golem, $4P, Remodel gains a card costing up to $6P; trashing Engineer, 4D, one costing up to
+ * $2 4D). A [fixedLimit] is $ alone. What else the gained card
  * must be is [gains], a [CardSpec], which also words the gain's prompt: Mine gains a
  * `TreasureCard`. When that depends on the card given up (Locusts: a card sharing a type with
  * it), [gainsFor] makes the spec from it instead.
@@ -231,14 +211,12 @@ data class GainLimit private constructor(
 			GainLimit(0, CostRelation.LESS, gains, null, gainsFor)
 	}
 
-	/** The cost the gain is compared to, for giving up [given]. */
-	fun limitFor(given: CardDef, costOf: (CardDef) -> Int): Int = fixedLimit ?: (costOf(given) + costChange)
+	/** The cost the gain is compared to, for giving up [given], with costs as [game] gives them now. */
+	fun limitFor(game: Game, given: CardDef): Cost = fixedLimit?.let { Cost(it) } ?: (game.costOf(given) + costChange)
 
 	/** What giving up [given] allows gaining, cost included, with costs as [game] gives them now. */
-	fun specFor(game: Game, given: CardDef): CardSpec {
-		val potions = if (fixedLimit != null) 0 else game.potionsIn(given)
-		return (gainsFor?.invoke(given) ?: gains) costing Cost(relation, limitFor(given, game::costOf), potions)
-	}
+	fun specFor(game: Game, given: CardDef): CardSpec =
+		(gainsFor?.invoke(given) ?: gains) costing CostLimit(relation, limitFor(game, given))
 
 	/** Whether giving up [given] would allow gaining [candidate]. */
 	fun allows(game: Game, given: CardDef, candidate: CardDef): Boolean = specFor(game, given).matches(game, candidate)
@@ -246,7 +224,8 @@ data class GainLimit private constructor(
 
 /**
  * A decider's reply to a question: either an answer to it ([Chosen]), or something the player
- * may do whenever they're asked anything instead ([Instead]: [SpendCoffers], [Give]). After that,
+ * may do whenever they're asked anything instead ([Instead]: [SpendCoffers], [PayOffDebt],
+ * [Give]). After that,
  * the engine asks the same question again, made afresh (spending Coffers can make more cards
  * affordable).
  *
@@ -271,6 +250,12 @@ sealed interface Answer<out T> {
 	 * turn, and only as many as they have: see [Game.coffersSpendableBy].
 	 */
 	data class SpendCoffers(val count: Int) : Instead
+
+	/**
+	 * Pay $[count] to pay off that much Debt, before answering. Only on the player's own turn, and
+	 * only as much as they have Debt and $ for: see [Game.debtPayableBy].
+	 */
+	data class PayOffDebt(val count: Int) : Instead
 
 	/**
 	 * A cheat, for testing (`dominion serve --cheat`): [by] puts [card], the top card of a pile, into

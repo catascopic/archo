@@ -22,12 +22,12 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	@Test
 	fun `Bridge makes everything cost $1 less this turn, but not below 0`() {
 		play(Bridge)
-		assertEquals(2, game.costOf(Silver))
-		assertEquals(0, game.costOf(Copper))
+		assertEquals(2, game.costOf(Silver).coins)
+		assertEquals(0, game.costOf(Copper).coins)
 		assertEquals(2, turn.buys)
 
 		game.beginTurn(bob)
-		assertEquals(3, game.costOf(Silver), "the change ends with Alice's turn")
+		assertEquals(3, game.costOf(Silver).coins, "the change ends with Alice's turn")
 	}
 
 	@Test
@@ -35,7 +35,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 		game.put(alice.hand, Bridge)
 		alice.script.pick(Bridge)
 		play(ThroneRoom)
-		assertEquals(6, game.costOf(Province))
+		assertEquals(6, game.costOf(Province).coins)
 	}
 
 	@Test

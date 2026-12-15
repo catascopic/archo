@@ -29,7 +29,7 @@ import dominion.game.Sight
 import dominion.game.SupplyPile
 import dominion.game.YesNoChoice
 import dominion.game.Zone
-import dominion.game.costText
+import dominion.game.Cost
 import dominion.game.describe
 import dominion.game.oneOfEachName
 
@@ -131,7 +131,7 @@ class ConsoleDecider(
 		catchUp(game, player)
 		val names = choice.cards.map { it.def.name } + choice.events.map { it.name }
 		val labels = choice.cards.map { describeOption(game, player, listOf(it), fromSupply = true, byZone = false) } +
-			choice.events.map { "${colors.paint(it, it.name.padEnd(NAME_WIDTH))} ${costText(it.cost, 0)}  (Event)" }
+			choice.events.map { "${colors.paint(it, it.name.padEnd(NAME_WIDTH))} ${it.cost}  (Event)" }
 		val abouts = choice.cards.map { aboutCard(game, it.def) } + choice.events.map(::aboutEvent)
 		return ask(game, player, render = {
 			line()
@@ -459,7 +459,7 @@ class ConsoleDecider(
 		game.zoneOf(card)?.let { " (${it.describe(game, player.id)})" } ?: ""
 
 	/** What [def] costs now, Potion included: "$4", "$4P". */
-	private fun costOf(game: Game, def: CardDef): String = costText(game.costOf(def), game.potionsIn(def))
+	private fun costOf(game: Game, def: CardDef): String = "${game.costOf(def)}"
 
 	/** Your counters on your own turn, how close the game is to ending, then your hand. */
 	private fun showStatus(game: Game, player: Player) {
@@ -467,7 +467,8 @@ class ConsoleDecider(
 		if (turn != null && turn.player == player) {
 			val ignored = if (turn.adjustBonus(Bonus.ACTIONS, 1) == 0) " (more +Actions ignored)" else ""
 			val coffers = if (player.coffers > 0) " | Coffers ${player.coffers}" else ""
-			line("Actions ${turn.actions}$ignored | Buys ${turn.buys} | ${costText(turn.coins, turn.potions)}$coffers    ${endOfGameStatus(game)}")
+			val debt = if (player.debt > 0) " | Debt ${player.debt}" else ""
+			line("Actions ${turn.actions}$ignored | Buys ${turn.buys} | ${Cost(turn.coins, turn.potions)}$coffers$debt    ${endOfGameStatus(game)}")
 			if (!player.inPlay.isEmpty()) line("In play: ${listed(game, player.inPlay)}")
 		}
 		line("Hand: ${listed(game, player.hand).ifEmpty { "(empty)" }}")
@@ -539,6 +540,7 @@ class ConsoleDecider(
 			for (text in each.extensions.shown()) line("$whose $text")
 			if (each.vpTokens > 0) line("$whose VP tokens: ${each.vpTokens}")
 			if (each.coffers > 0) line("$whose Coffers: ${each.coffers}")
+			if (each.debt > 0) line("$whose Debt: ${each.debt}")
 		}
 		val inEffect = inEffect(game, player)
 		if (inEffect.isNotEmpty()) {
@@ -567,7 +569,7 @@ class ConsoleDecider(
 			val name = pile.name.padEnd(NAME_WIDTH).let { text -> pile.types?.let { colors.paint(it, text) } ?: text }
 			line("  $name $contents  (${notes.joinToString()})")
 		}
-		for (event in game.events) line("  ${colors.paint(event, event.name.padEnd(NAME_WIDTH))} ${costText(event.cost, 0)}  (Event)")
+		for (event in game.events) line("  ${colors.paint(event, event.name.padEnd(NAME_WIDTH))} ${event.cost}  (Event)")
 	}
 
 	private fun showCards(game: Game) {
@@ -579,7 +581,7 @@ class ConsoleDecider(
 	}
 
 	/** "($2, Event): +2 Buys. …", what `cards` says of an Event after its name. */
-	private fun aboutEvent(event: Event) = "(${costText(event.cost, 0)}, Event): ${summaryOf(event)}"
+	private fun aboutEvent(event: Event) = "(${event.cost}, Event): ${summaryOf(event)}"
 
 	/** "($4, Action): +3 Cards.", what `cards` says of a card after its name. */
 	private fun aboutCard(game: Game, def: CardDef) = "(${costOf(game, def)}, ${game.typesOf(def).joinToString("-")}): ${summaryOf(def)}"

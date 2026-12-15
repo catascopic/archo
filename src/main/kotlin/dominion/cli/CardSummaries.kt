@@ -361,6 +361,13 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Disciple to "You can play an Action from your hand twice; gain a copy of it. Discarded from play: can exchange for a Teacher.",
 	Teacher to "Put it on your Tavern mat. At the start of your turn, call it to move your +1 Card, +1 Action, +1 Buy or +\$1 token to an Action Supply pile with none of your tokens.",
 
+	// Empires
+	Capital to "\$6, +1 Buy. When you discard this from play, take 6 Debt.",
+	CityQuarter to "+2 Actions. Reveal your hand: +1 Card per Action card in it.",
+	Engineer to "Gain a card costing up to \$4. You can trash this to gain another.",
+	Overlord to "Play a non-Command, non-Duration Action card costing up to \$5 from the Supply, leaving it there.",
+	RoyalBlacksmith to "+5 Cards. Reveal your hand and discard the Coppers in it.",
+
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )
 
@@ -389,6 +396,11 @@ private val EVENT_SUMMARIES: Map<Event, String> = mapOf(
 	Seaway to "Gain an Action card costing up to \$4, and move your +1 Buy token to its pile: playing a card from it gives +1 Buy first.",
 	Training to "Move your +\$1 token to an Action Supply pile: playing a card from it gives +\$1 first.",
 	TravellingFair to "+2 Buys. When you gain a card this turn, you can put it onto your deck.",
+
+	// Empires
+	Annex to "Look through your discard pile; shuffle all but up to 5 of its cards into your deck. Gain a Duchy.",
+	Triumph to "Gain an Estate. If you did, +1 VP per card you've gained this turn.",
+	Wedding to "+1 VP. Gain a Gold.",
 )
 
 fun summaryOf(event: Event): String = EVENT_SUMMARIES[event] ?: "(no summary yet)"

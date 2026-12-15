@@ -18,6 +18,7 @@ class ScriptedDecider : Decider {
 	private class PickOptions(val labels: List<String>) : Step
 	private class Name(val def: CardDef) : Step
 	private class Spend(val count: Int) : Step
+	private class PayOff(val count: Int) : Step
 	private class Give(val gift: Answer.Give) : Step
 	private class BuyEvent(val event: Event) : Step
 
@@ -64,6 +65,11 @@ class ScriptedDecider : Decider {
 	 */
 	fun spendCoffers(count: Int) {
 		steps += Spend(count)
+	}
+
+	/** Instead of answering the next question, whatever it is, pay off [count] Debt with $. As for [spendCoffers]. */
+	fun payOffDebt(count: Int) {
+		steps += PayOff(count)
 	}
 
 	/**
@@ -134,10 +140,11 @@ class ScriptedDecider : Decider {
 		return Answer.Chosen(pickMatching(step.defs, choice.cards, choice.prompt).singleOrNull()?.let(Purchase::OfCard))
 	}
 
-	/** A Coffers spend or a cheat, if that's what the script has next: something done instead of answering. */
+	/** A Coffers spend, a Debt payment or a cheat, if that's what the script has next: something done instead of answering. */
 	private fun spending(): Answer.Instead? {
 		val instead = when (val step = steps.firstOrNull()) {
 			is Spend -> Answer.SpendCoffers(step.count)
+			is PayOff -> Answer.PayOffDebt(step.count)
 			is Give -> step.gift
 			else -> return null
 		}

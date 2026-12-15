@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 6
+const val PROTOCOL_VERSION = 7
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -150,8 +150,9 @@ sealed interface ServerMessage {
 
 	/**
 	 * A question for this player, numbered [id]: what to decide ([ask]), for whom ([player], a seat:
-	 * someone else's, during a turn this player controls), how many Coffers they could spend
-	 * instead of answering, and the table as they see it now. [timeline] is the timeline it's asked
+	 * someone else's, during a turn this player controls), how many Coffers they could spend and
+	 * how much Debt they could pay off instead of answering, and the table as they see it now.
+	 * [timeline] is the timeline it's asked
 	 * in: 0 at first, and one more with each undo, which plays the game again. The reply says it
 	 * back ([ClientMessage.Reply.timeline]).
 	 */
@@ -165,6 +166,7 @@ sealed interface ServerMessage {
 		val ask: Ask,
 		val view: PlayerView,
 		val timeline: Int = 0,
+		val debt: Int = 0,
 	) : ServerMessage
 
 	/** A reply to question [question] couldn't be used, and why. The question still stands, unless it's an old one. */
@@ -278,6 +280,11 @@ sealed interface ClientMessage {
 	@Serializable
 	@SerialName("spendCoffers")
 	data class SpendCoffers(override val question: Int, val count: Int, override val timeline: Int = 0) : Reply
+
+	/** Pay $[count] to pay off that much Debt instead of answering: the question is then asked again, with a new number. */
+	@Serializable
+	@SerialName("payOffDebt")
+	data class PayOffDebt(override val question: Int, val count: Int, override val timeline: Int = 0) : Reply
 
 	/**
 	 * A cheat, for testing, in a game whose server was started with `--cheat` ([ServerMessage.Welcome.cheats]):
@@ -484,6 +491,14 @@ sealed interface EventData {
 	data class CoffersSpent(val player: Int, val amount: Int, val left: Int) : EventData
 
 	@Serializable
+	@SerialName("debtTaken")
+	data class DebtTaken(val player: Int, val amount: Int, val total: Int) : EventData
+
+	@Serializable
+	@SerialName("debtPaidOff")
+	data class DebtPaidOff(val player: Int, val amount: Int, val left: Int) : EventData
+
+	@Serializable
 	@SerialName("revealed")
 	data class Revealed(val player: Int, val cards: List<SeenCard>, val wholeHand: Boolean) : EventData
 
@@ -566,6 +581,8 @@ data class PlayerInfo(
 	val vpTokens: Int,
 	val coffers: Int,
 	val score: Int,
+	/** Their Debt tokens (Empires), which everyone sees. */
+	val debt: Int = 0,
 	/** What cards keep for them, in words ("Pirate Ship mat: 1 token"). */
 	val tokens: List<String>,
 )

@@ -227,7 +227,7 @@ class JoustTest : CardTest(players = 3, kingdom = listOf(Joust, ThroneRoom, Vill
 		play(Renown)
 		play(Renown)
 		assertEquals(3, turn.buys)
-		assertEquals(2, game.costOf(Gold))
+		assertEquals(2, game.costOf(Gold).coins)
 	}
 }
 
@@ -385,7 +385,7 @@ class TournamentTest : CardTest(players = 3, kingdom = listOf(Tournament)) {
 	fun `Princess gives +1 Buy and lowers costs by $2 this turn`() {
 		play(Princess)
 		assertEquals(2, turn.buys)
-		assertEquals(4, game.costOf(Gold))
+		assertEquals(4, game.costOf(Gold).coins)
 	}
 
 	@Test

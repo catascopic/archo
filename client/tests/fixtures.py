@@ -39,14 +39,14 @@ def grouped_by_name(options):
 	return list(groups.values())
 
 
-def view(hand=(), coffers=0, turn=True):
+def view(hand=(), coffers=0, turn=True, debt=0):
 	return {
 		"you": 0,
 		"turn": {"player": 0, "number": 1, "phase": "ACTION", "actions": 1, "buys": 1, "coins": 0, "potions": 0} if turn else None,
 		"players": [
 			{
 				"seat": 0, "name": "Max", "handSize": len(hand), "hand": list(hand), "deckSize": 5, "discardSize": 0,
-				"inPlay": [], "zones": [], "vpTokens": 0, "coffers": coffers, "score": 3, "tokens": [],
+				"inPlay": [], "zones": [], "vpTokens": 0, "coffers": coffers, "score": 3, "tokens": [], "debt": debt,
 				"cards": ["Copper"] * 7 + ["Estate"] * 3,
 			},
 			{"seat": 1, "name": "Bot", "handSize": 5, "inPlay": [], "zones": [], "vpTokens": 0, "coffers": 0, "score": 3, "tokens": []},

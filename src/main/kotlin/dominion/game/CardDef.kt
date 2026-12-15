@@ -100,11 +100,19 @@ abstract class CardDef(
 	vararg extraTypes: CardType,
 	/**
 	 * Whether a Potion is part of the cost (Alchemy: Golem costs $4 and a Potion). Nothing
-	 * changes this part, so it's read as it's printed; rules code asks `game.potionsIn(card)`
-	 * all the same. A parameter after a `vararg` can only be given by name: `potion = true`.
+	 * changes this part, so it's read as it's printed; rules code asks `game.costOf(card)` all
+	 * the same. A parameter after a `vararg` can only be given by name: `potion = true`.
 	 */
 	val potion: Boolean = false,
+	/**
+	 * The Debt in the cost (Empires: City Quarter costs 8 Debt and no $; Fortune $8 and 8 Debt).
+	 * Like the Potion, nothing changes it. Given by name too: `debt = 8`.
+	 */
+	val debt: Int = 0,
 ) {
+	/** The whole printed cost, $, Potion and Debt: for setup and card lists. In a game, ask `game.costOf(card)`. */
+	val fullPrintedCost: Cost get() = Cost(printedCost, if (potion) 1 else 0, debt)
+
 	val types: Set<CardType> by lazy {
 		val found = buildSet {
 			if (this@CardDef is Action) add(CardType.ACTION)
@@ -124,11 +132,11 @@ abstract class CardDef(
 	fun isType(type: CardType) = type in types
 
 	/**
-	 * Whether the printed cost is one of [coins] and has no Potion in it: "costing $2 or $3" is
-	 * `printedCostIn(2..3)`, which a card costing $2P isn't. For setup, which looks at the cards
-	 * themselves (Young Witch's Bane); in a game, costs change (Bridge), so ask the game instead.
+	 * Whether the printed cost is one of [coins] and has no Potion or Debt in it: "costing $2 or
+	 * $3" is `printedCostIn(2..3)`, which a card costing $2P isn't. For setup, which looks at the
+	 * cards themselves (Young Witch's Bane); in a game, costs change (Bridge), so ask the game instead.
 	 */
-	fun printedCostIn(coins: IntRange): Boolean = printedCost in coins && !potion
+	fun printedCostIn(coins: IntRange): Boolean = printedCost in coins && !potion && debt == 0
 
 	/**
 	 * What this card costs before anything else changes it: the printed cost, unless the card's
@@ -521,6 +529,25 @@ interface WhenDiscardThis : Trigger {
 		return Response(card, mandatory = !optional, needs = if (movesThis) listOf(discarded) else emptyList()) {
 			whenDiscardThis(discarded)
 		}
+	}
+}
+
+/**
+ * A card with a "when you discard this from play" ability that has to happen (Capital: +6 Debt).
+ * Unlike [WhenDiscardThis], it works in Clean-up, which is when such cards are usually discarded,
+ * and only for a discard from play, by the player who discards it. It's the discard that does
+ * it, not the play: a Capital played twice (Crown) still gives Debt once, and one taken out of play
+ * before Clean-up (Mint, Counterfeit) gives none. As for [WhenGainThis], it needs nothing of the
+ * card afterwards, so another ability moving it first (Herbalist) doesn't stop it.
+ */
+interface WhenDiscardThisFromPlay : Trigger {
+	/** The ability. Inside, `this` is the discarding player's scope, and [card] is this card. */
+	suspend fun PlayerScope.whenDiscardThisFromPlay(card: Tracked)
+
+	override fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: Card): Response? {
+		val discarded = occurrence.discarded
+		if (discarded.card != card || player != occurrence.discarder || occurrence.from !== inPlay) return null
+		return Response(card, mandatory = true) { whenDiscardThisFromPlay(discarded) }
 	}
 }
 

@@ -156,11 +156,11 @@ class ProsperityTreasuresTest : CardTest(
 	fun `Quarry makes $1, and Actions cost $2 less this turn, but never below $0`() = runBlocking {
 		play(Quarry)
 		assertEquals(1, turn.coins)
-		assertEquals(2, game.costOf(Smithy))
-		assertEquals(0, game.costOf(Moat))
-		assertEquals(3, game.costOf(Silver), "not an Action")
+		assertEquals(2, game.costOf(Smithy).coins)
+		assertEquals(0, game.costOf(Moat).coins)
+		assertEquals(3, game.costOf(Silver).coins, "not an Action")
 		turn.cleanUp()
-		assertEquals(4, game.costOf(Smithy), "only this turn")
+		assertEquals(4, game.costOf(Smithy).coins, "only this turn")
 	}
 
 	@Test
@@ -168,7 +168,7 @@ class ProsperityTreasuresTest : CardTest(
 		game.put(alice.hand, Quarry)
 		alice.script.pick(Quarry)
 		play(Tiara)
-		assertEquals(1, game.costOf(Laboratory))
+		assertEquals(1, game.costOf(Laboratory).coins)
 	}
 
 	// ---- Bank ----
@@ -256,7 +256,7 @@ class ProsperityTreasuresBotTest {
 
 	/** The $ the bot made this turn: what's left, plus what it spent on buying. */
 	private fun Game.coinsMade(turn: Turn) =
-		turn.coins + log.filterIsInstance<GameEvent.Bought>().sumOf { costOf(it.card) }
+		turn.coins + log.filterIsInstance<GameEvent.Bought>().sumOf { costOf(it.card).coins }
 
 	/** Starts [bot]'s turn with exactly [hand] in hand and [deck] as the deck (last is the top). */
 	private fun Game.setUp(hand: List<CardDef>, deck: List<CardDef> = emptyList()) = players[0].let { bot ->

@@ -141,6 +141,12 @@ sealed interface GameEvent {
 	/** [player] spent [amount] Coffers tokens for +$[amount], and has [left]. */
 	data class CoffersSpent(val player: PlayerId, val amount: Int, val left: Int) : GameEvent
 
+	/** [player] took [amount] Debt tokens, and now has [total] (Empires: bought a card with Debt in its cost, Capital). */
+	data class DebtTaken(val player: PlayerId, val amount: Int, val total: Int) : GameEvent
+
+	/** [player] paid $[amount] to pay off that much Debt, and has [left]. */
+	data class DebtPaidOff(val player: PlayerId, val amount: Int, val left: Int) : GameEvent
+
 	/**
 	 * [player] revealed [cards]. [wholeHand]: they revealed their hand, so [cards] is all of it,
 	 * and may be empty (Bureaucrat's victim with no Victory card, Shanty Town).

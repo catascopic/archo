@@ -226,21 +226,21 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
 	@Test
 	fun `a cost change can come back next turn, on Alice's turns but not on Bob's in between`() {
 		play(Troll)
-		assertEquals(3, game.costOf(Smithy))
+		assertEquals(3, game.costOf(Smithy).coins)
 		assertEquals(2, turn.buys)
 
 		runBlocking { turn.cleanUp() }
 		game.beginTurn(bob)
-		assertEquals(4, game.costOf(Smithy), "not on Bob's turn")
+		assertEquals(4, game.costOf(Smithy).coins, "not on Bob's turn")
 
 		val next = runBlocking { game.beginTurn(alice).also { it.startOfTurn() } }
-		assertEquals(3, game.costOf(Smithy), "again on Alice's next turn")
+		assertEquals(3, game.costOf(Smithy).coins, "again on Alice's next turn")
 		assertEquals(2, next.buys)
 		assertEquals(listOf<CardDef>(Troll), alice.inPlay.defs(), "it stayed in play until then")
 
 		next.end()
 		game.beginTurn(bob)
-		assertEquals(4, game.costOf(Smithy), "and then it's over")
+		assertEquals(4, game.costOf(Smithy).coins, "and then it's over")
 	}
 
 	@Test
@@ -248,10 +248,10 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
 		val troll = game.put(alice.hand, Troll).single()
 		runBlocking { turn.play(troll) }
 		game.move(troll, alice.hand)
-		assertEquals(3, game.costOf(Smithy), "this turn's change came from playing it")
+		assertEquals(3, game.costOf(Smithy).coins, "this turn's change came from playing it")
 
 		nextTurn()
-		assertEquals(4, game.costOf(Smithy))
+		assertEquals(4, game.costOf(Smithy).coins)
 	}
 
 	@Test

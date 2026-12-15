@@ -430,7 +430,7 @@ object Raze : KingdomCard("Raze", 2), Action {
 		val trashed = chooseCard(AnyCard, options, Purpose.TRASH, optional = !canMoveSelf, source = source)
 			?: return
 		if (!trash(trashed)) return
-		val looking = lookAtFromDeck(costOf(trashed.def))
+		val looking = lookAtFromDeck(costOf(trashed.def).coins)
 		val kept = chooseCard(AnyCard, looking, Purpose.TAKE_INTO_HAND, optional = false) ?: return
 		putIntoHand(kept)
 		discardAll(looking)

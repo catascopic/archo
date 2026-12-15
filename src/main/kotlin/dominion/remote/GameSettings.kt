@@ -26,7 +26,6 @@ import dominion.game.Game
 import dominion.game.GameRule
 import dominion.game.KingdomPile
 import dominion.game.Seat
-import dominion.game.costText
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
@@ -159,8 +158,8 @@ class Setup(
 	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile>,
 ) {
 	/** What's printed before the game, the Kingdom's names in [colors]. */
-	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
-		(if (events.isEmpty()) "" else "\nEvents: " + events.joinToString { "${colors.paint(it)} ${costText(it.cost, 0)}" }) +
+	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${it.fullPrintedCost}" } +
+		(if (events.isEmpty()) "" else "\nEvents: " + events.joinToString { "${colors.paint(it)} ${it.cost}" }) +
 		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: ${colors.paint(card.types, card.name)}" } +
 		(if (colonies) "\nWith Platinum and Colony." else "") +
 		if (shelters) "\nWith Shelters." else ""

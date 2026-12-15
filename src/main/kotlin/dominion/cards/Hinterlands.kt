@@ -240,7 +240,7 @@ object SpiceMerchant : KingdomCard("Spice Merchant", 4), Action {
 object Trader : KingdomCard("Trader", 4, CardType.REACTION), Action, Trigger {
 	override suspend fun Play.effect() {
 		val trashed = trashFromHand(AnyCard) ?: return
-		repeat(costOf(trashed.def)) { gain(Silver) }
+		repeat(costOf(trashed.def).coins) { gain(Silver) }
 	}
 
 	/** A Reaction from hand, like Watchtower: offered only while it's in the hand and the exchange could happen. */

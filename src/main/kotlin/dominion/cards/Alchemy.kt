@@ -140,7 +140,8 @@ object Apprentice : KingdomCard("Apprentice", 5), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val trashed = trashFromHand(AnyCard) ?: return
-		plusCards(costOf(trashed.def) + 2 * potionsIn(trashed.def))
+		val cost = costOf(trashed.def)
+		plusCards(cost.coins + 2 * cost.potions)
 	}
 }
 

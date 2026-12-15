@@ -346,7 +346,7 @@ object Salvager : KingdomCard("Salvager", 4), Action {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		val trashed = trashFromHand(AnyCard) ?: return
-		plusCoins(costOf(trashed.def))
+		plusCoins(costOf(trashed.def).coins)
 	}
 }
 

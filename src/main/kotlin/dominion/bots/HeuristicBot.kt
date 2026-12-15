@@ -82,6 +82,7 @@ import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.Card
 import dominion.game.Decider
+import dominion.game.DebtPayment
 import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.NameFor
@@ -154,7 +155,13 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		Answer.Chosen(pickName(game, choice))
 
 	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>): Answer<List<Card>> =
-		Answer.Chosen(cards.sortedByDescending { game.costOf(it.def) })
+		Answer.Chosen(cards.sortedByDescending { game.priceOf(it.def) })
+
+	/** Whether buying [card] would leave $ enough to pay off the Debt in its cost straight away (none needs nothing). */
+	private fun paysOffAtOnce(game: Game, card: CardDef): Boolean {
+		val cost = game.costOf(card)
+		return cost.debt == 0 || cost.debt <= (game.currentTurn?.coins ?: 0) - cost.coins
+	}
 
 	/**
 	 * Before buying: how many Coffers to spend to afford a card it wants more than any it can
@@ -169,11 +176,11 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		if (game.isOver) return spendable
 		val bestNow = choice.options.maxOfOrNull { gainPriority(game, player, it.def) } ?: 0
 		val target = game.supply.topCards.map { it.def }
-			.filter { game.costOf(it) in turn.coins + 1..turn.coins + spendable }
-			.filter { game.potionsIn(it) <= turn.potions && game.canBuy(player, it) }
+			.filter { game.costOf(it).coins in turn.coins + 1..turn.coins + spendable }
+			.filter { game.costOf(it).potions <= turn.potions && game.canBuy(player, it) }
 			.maxByOrNull { gainPriority(game, player, it) } ?: return null
 		if (gainPriority(game, player, target) <= maxOf(bestNow, 0)) return null
-		return game.costOf(target) - turn.coins
+		return game.costOf(target).coins - turn.coins
 	}
 
 	private fun pickCards(game: Game, player: Player, choice: CardChoice): List<Card> {
@@ -200,7 +207,11 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			// Gaining several at once (Thief): every one it wants, the best first.
 			Purpose.GAIN if choice.max > 1 ->
 				options.filter { gainPriority(game, player, it.def) > 0 }.sortedByDescending { gainPriority(game, player, it.def) }
-			Purpose.BUY, Purpose.GAIN ->
+			// A card with Debt in its cost only if it can pay the Debt off at once, so it never has
+			// Debt stopping it from buying: Debt is $ it has to have, one way or the other.
+			Purpose.BUY ->
+				listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 && paysOffAtOnce(game, it.def) }.maxByOrNull { gainPriority(game, player, it.def) })
+			Purpose.GAIN ->
 				listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 }.maxByOrNull { gainPriority(game, player, it.def) })
 			// Death Cart: trash junk (a Ruins) for the $5 if there is some, else the Death Cart itself.
 			Purpose.TRASH if options.any { it.def == DeathCart && it in player.inPlay } ->
@@ -217,17 +228,17 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				}
 			}
 			// From its discard pile, when it must (Herald's overpay): the best ones, to draw next.
-			Purpose.TOP_DECK if choice.min > 0 && options.all { it in player.discard } -> options.sortedByDescending { game.costOf(it.def) }
+			Purpose.TOP_DECK if choice.min > 0 && options.all { it in player.discard } -> options.sortedByDescending { game.priceOf(it.def) }
 			// When it may put none back (Harbinger, Tiara's gains), only a card worth drawing next turn.
 			Purpose.TOP_DECK -> {
 				val worthIt = if (choice.min == 0) options.filter { worthTopDecking(game, player, it) } else options
-				listOfNotNull(worthIt.maxByOrNull { game.costOf(it.def) })
+				listOfNotNull(worthIt.maxByOrNull { game.priceOf(it.def) })
 			}
 			// Any number from the discard pile (Inn): every Action, to shuffle them back into the deck.
 			Purpose.REVEAL if choice.max > 1 -> options
 			Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { game.typesOf(it).size }) // Courtier: more types, more choices
-			Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.costOf(it.def) })
-			Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.costOf(it.def) })))
+			Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.priceOf(it.def) })
+			Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.priceOf(it.def) })))
 			Purpose.SET_ASIDE -> listOfNotNull(options.maxByOrNull { setAsidePriority(game, player, it.def) })
 			// Inheritance: a card worth playing whenever an Estate turns up, a non-terminal above all.
 			Purpose.INHERIT -> listOfNotNull(options.maxByOrNull { (if (it.def in NON_TERMINALS) 100 else 0) + it.def.printedCost })
@@ -235,11 +246,15 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			// Ambassador: junk only, the worst first. With nothing to spare it must still reveal
 			// one, and [fitToLimits] picks the cheapest.
 			Purpose.RETURN_TO_SUPPLY -> options.filter { isJunk(game, player, it.def) }.sortedByDescending { returnPriority(it.def) }
-			Purpose.TRASH_FOR_OPPONENT -> listOfNotNull(options.maxByOrNull { game.costOf(it.def) })
+			Purpose.TRASH_FOR_OPPONENT -> listOfNotNull(options.maxByOrNull { game.priceOf(it.def) })
 			// Spy: they lose a card worth drawing; junk stays on top for them to draw. Advisor: the best one.
 			Purpose.DISCARD_FOR_OPPONENT -> options.filterNot { game.isType(it, CardType.VICTORY) || it.def == Curse || it.def == Copper }
-				.sortedByDescending { game.costOf(it.def) }
+				.sortedByDescending { game.priceOf(it.def) }
 			Purpose.TAKE_INTO_HAND -> options // Counting House: every Copper
+			// Annex: what it doesn't want to draw soon stays out of the deck.
+			Purpose.LEAVE_IN_DISCARD -> options.filter {
+				isJunk(game, player, it.def) || game.isType(it, CardType.VICTORY) && !game.isType(it, CardType.ACTION)
+			}
 			Purpose.REACT -> listOfNotNull(
 				options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
 			)
@@ -357,6 +372,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			val next = TEACHER_TOKENS.firstOrNull { it in values && tokens?.pileOf(it) == null } ?: PileToken.PLUS_CARD
 			return values.indexOf(next).coerceAtLeast(0)
 		}
+		// Paying off Debt: all it can, since $ left at the end of the turn is lost, and with Debt it can't buy.
+		if (values.all { it is DebtPayment }) return values.lastIndex
 		// Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
 		// know what the others want.
 		if (values.all { it is SupplyPile }) return values.indexOfFirst { (it as SupplyPile).name == Curse.name }.coerceAtLeast(0)
@@ -372,7 +389,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	private fun overpayment(game: Game, player: Player, card: Card, amounts: List<Overpayment>): Int {
 		if (card.def == Stonemason) {
 			fun bestAction(amount: Overpayment): Int = game.supply.topCards
-				.filter { (ActionCard costing exactly(amount.coins, amount.potions)).matches(game, it.def) }
+				.filter { (ActionCard costing exactly(amount.amount)).matches(game, it.def) }
 				.maxOfOrNull { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
 			return amounts.indices.maxBy { bestAction(amounts[it]) } // the first of any ties: none, if nothing's wanted
 		}
@@ -463,10 +480,10 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			}
 			// Rebuild: the best Victory card it has, so the others are rebuilt into it.
 			NameFor.SPARE -> game.cardsOf(about).filter { game.isType(it, CardType.VICTORY) }
-				.maxByOrNull { game.costOf(it.def) }?.def ?: Province
+				.maxByOrNull { game.priceOf(it.def) }?.def ?: Province
 			NameFor.BLOCK_BUY -> {
 				val budget = (game.currentTurn?.coins ?: 0) + about.hand.size + about.coffers
-				choice.suggestions.filter { game.costOf(it) <= budget }.maxByOrNull { gainPriority(game, about, it) }
+				choice.suggestions.filter { game.costOf(it).coins <= budget }.maxByOrNull { gainPriority(game, about, it) }
 			}
 		}
 		return named ?: choice.suggestions.firstOrNull() ?: Copper
@@ -488,9 +505,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			if (choice.optional) return emptyList()
 			val rest = choice.options.filterNot { it in chosen }
 			val fill = if (choice.purpose in TAKES_THE_BEST) {
-				rest.sortedByDescending { game.costOf(it.def) } // must gain something (or take it from another player): the best
+				rest.sortedByDescending { game.priceOf(it.def) } // must gain something (or take it from another player): the best
 			} else {
-				rest.sortedBy { game.costOf(it.def) } // must give something up: give up the least
+				rest.sortedBy { game.priceOf(it.def) } // must give something up: give up the least
 			}
 			takeFrom(fill, choice.min)
 		}
@@ -511,7 +528,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			card in NON_TERMINALS -> 100
 			else -> 0
 		}
-		return group + game.costOf(card)
+		return group + game.priceOf(card)
 	}
 
 	/**
@@ -527,7 +544,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			card in THRONE_ROOMS && !actionsInHand -> -50
 			card in NON_TERMINALS && actionsInHand -> 100
 			else -> 0
-		} + card.printedCost
+		} + worthOf(card.fullPrintedCost)
 	}
 
 	/**
@@ -579,9 +596,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		val grandMarket = game.supply.topCards.firstOrNull { it.def == GrandMarket }?.def ?: return false
 		val withoutCoppers = turn.coins + treasures.filter { it.def != Copper }.sumOf { game.baseCoinValueOf(it.def) ?: 0 }
 		val withCoppers = withoutCoppers + treasures.count { it.def == Copper }
-		if (game.costOf(grandMarket) > withoutCoppers) return false
+		if (game.costOf(grandMarket).coins > withoutCoppers) return false
 		val bestOtherwise = game.supply.topCards
-			.filter { it.def != grandMarket && game.costOf(it.def) <= withCoppers && game.canBuy(player, it.def) }
+			.filter { it.def != grandMarket && game.costOf(it.def).coins <= withCoppers && game.canBuy(player, it.def) }
 			.maxOfOrNull { gainPriority(game, player, it.def) } ?: 0
 		return gainPriority(game, player, grandMarket) > bestOtherwise
 	}
@@ -634,7 +651,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		game.isType(card, CardType.VICTORY) && !game.isType(card, CardType.ACTION) -> 300
 		card == Curse -> 200
 		isJunk(game, player, card) -> 100
-		else -> -game.costOf(card)
+		else -> -game.priceOf(card)
 	}
 
 	/**
@@ -676,7 +693,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 */
 	private fun bestTrade(game: Game, player: Player, choice: CardChoice, thenGain: GainLimit): List<Card> {
 		val best = choice.options.maxWithOrNull(
-			compareBy<Card> { tradeValue(game, player, it.def, thenGain) }.thenByDescending { game.costOf(it.def) },
+			compareBy<Card> { tradeValue(game, player, it.def, thenGain) }.thenByDescending { game.priceOf(it.def) },
 		) ?: return emptyList()
 		val helps = tradeValue(game, player, best.def, thenGain) > 0
 		return if (helps || choice.min > 0) listOf(best) else emptyList()
@@ -735,7 +752,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		// +2 Actions, only with no Action left and one in hand worth playing.
 		CoinOfTheRealm -> (game.currentTurn?.actions ?: 1) == 0 && player.hand.any { game.isType(it, CardType.ACTION) && worthPlaying(game, player, it.def) }
 		// Replaying is worth it for a card costing $4 or more; cheaper ones are kept for a better one.
-		RoyalCarriage -> subject != null && game.costOf(subject.def) >= 4
+		RoyalCarriage -> subject != null && game.priceOf(subject.def) >= 4
 		Duplicate -> subject != null && subject.def != Copper && !isJunk(game, player, subject.def)
 		// A new hand when this one has no Action and little money.
 		Guide -> player.hand.none { game.isType(it, CardType.ACTION) } && player.hand.sumOf { game.baseCoinValueOf(it.def) ?: 0 } < 4

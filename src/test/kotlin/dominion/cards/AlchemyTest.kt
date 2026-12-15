@@ -2,6 +2,7 @@ package dominion.cards
 
 import dominion.game.CardDef
 import dominion.game.CardTest
+import dominion.game.Cost
 import dominion.game.CostRelation
 import dominion.game.CostRelation.EXACTLY
 import dominion.game.CostRelation.LESS
@@ -44,7 +45,7 @@ class AlchemyTest : CardTest(
 	@Test
 	fun `costs compare part by part, so a Potion card is neither cheaper nor dearer than a $ card it can't match`() {
 		fun allows(relation: CostRelation, cost: Int, potions: Int, limit: Int, limitPotions: Int) =
-			relation.allows(cost, potions, limit, limitPotions)
+			relation.allows(Cost(cost, potions), Cost(limit, limitPotions))
 		assertTrue(allows(UP_TO, 4, 1, 6, 1), "Golem is up to \$6P")
 		assertFalse(allows(UP_TO, 4, 1, 6, 0), "but not up to \$6")
 		assertTrue(allows(EXACTLY, 4, 1, 4, 1))
@@ -54,7 +55,7 @@ class AlchemyTest : CardTest(
 		assertTrue(allows(LESS, 4, 0, 4, 1), "the same \$ without the Potion is less")
 		assertTrue(allows(LESS, 3, 1, 4, 1))
 		assertFalse(allows(LESS, 4, 1, 4, 1))
-		assertEquals("costing up to \$6P", upTo(6, potions = 1).description)
+		assertEquals("costing up to \$6P", upTo(Cost(6, potions = 1)).description)
 	}
 
 	@Test

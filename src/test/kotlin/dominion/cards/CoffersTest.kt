@@ -245,7 +245,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	fun `the bot spends just the Coffers it needs to buy a card it wants more`() = runBlocking {
 		alice.takesCoffers(3)
 		turn.record.coins = 6
-		val affordable = game.supply.topCards.filter { game.costOf(it.def) <= 6 }
+		val affordable = game.supply.topCards.filter { game.costOf(it.def).coins <= 6 }
 		val answer = HeuristicBot().chooseCards(game, alice, CardChoice("Buy a card", Purpose.BUY, affordable, 0, 1))
 		assertEquals(Answer.SpendCoffers(2), answer, "for a Province")
 	}
@@ -254,7 +254,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	fun `the bot keeps its Coffers when it can already buy what it wants most`() = runBlocking {
 		alice.takesCoffers(3)
 		turn.record.coins = 8
-		val affordable = game.supply.topCards.filter { game.costOf(it.def) <= 8 }
+		val affordable = game.supply.topCards.filter { game.costOf(it.def).coins <= 8 }
 		val answer = HeuristicBot().chooseCards(game, alice, CardChoice("Buy a card", Purpose.BUY, affordable, 0, 1))
 		assertEquals(Province, answer.chosen().single().def)
 	}
@@ -265,7 +265,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		turn.record.coins = 2
 		val provinces = game.supply.pileNamed(Province.name)!!
 		while (!provinces.isEmpty()) game.trash(provinces.top!!)
-		val affordable = game.supply.topCards.filter { game.costOf(it.def) <= 2 }
+		val affordable = game.supply.topCards.filter { game.costOf(it.def).coins <= 2 }
 		val answer = HeuristicBot().chooseCards(game, alice, CardChoice("Buy a card", Purpose.BUY, affordable, 0, 1))
 		assertEquals(Answer.SpendCoffers(3), answer, "Coffers are worth nothing once the game is over")
 	}

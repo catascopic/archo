@@ -39,7 +39,7 @@ sealed interface Occurrence {
 	 * [cost] is what it cost when bought, which is what "when you buy a card costing up to $4"
 	 * asks, even if its cost changes before the ability resolves.
 	 */
-	class CardBought(val buyer: Player, val bought: Card, val pile: SupplyPile, val cost: Int) : Occurrence {
+	class CardBought(val buyer: Player, val bought: Card, val pile: SupplyPile, val cost: Cost) : Occurrence {
 		override val firstPlayer: Player get() = buyer
 		override val subjects: List<Card> get() = listOf(bought)
 	}
