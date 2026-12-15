@@ -182,8 +182,8 @@ object Peddler : KingdomCard("Peddler", 8), Action {
 	}
 
 	override fun CardQueries.ownCost(): Int {
-		val turn = game.currentTurn?.takeIf { it.phase == Phase.BUY } ?: return printedCost
-		return printedCost - 2 * turn.player.inPlay.count { it.isAction }
+		val turn = game.currentTurn?.takeIf { it.phase == Phase.BUY } ?: return printedCost.coins
+		return printedCost.coins - 2 * turn.player.inPlay.count { it.isAction }
 	}
 }
 

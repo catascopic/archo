@@ -71,10 +71,10 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	colonies = game.usesColonies,
 	shelters = game.usesShelters,
 	cards = game.cardsInGame.map {
-		CardInfo(it.name, "${it.fullPrintedCost}", game.lastingTypesOf(it).map { type -> "$type" }, summaryOf(it))
+		CardInfo(it.name, "${it.printedCost}", game.lastingTypesOf(it).map { type -> "$type" }, summaryOf(it))
 	},
 	piles = game.kingdom.filter { it !is KingdomCard }.map { pile ->
-		CardInfo(pile.name, "${pile.fullPrintedCost}", pile.types.map { "$it" }, pileSummaryOf(pile))
+		CardInfo(pile.name, "${pile.printedCost}", pile.types.map { "$it" }, pileSummaryOf(pile))
 	},
 	events = game.events.map { CardInfo(it.name, "${it.cost}", listOf("Event"), summaryOf(it)) },
 	cheats = cheats,

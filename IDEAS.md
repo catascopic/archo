@@ -1908,8 +1908,8 @@ rule for the whole game. Rounds, by what each needs:
      reads `.coins` ("costing $3 or more", "+$ equal to its cost", Forge's sum), as the rules say
      such text does.
    - `CardDef`, `KingdomCard` and `Event` take `debt`. A card with Debt in its cost has no
-     `printedCostIn` coins (it can't be Young Witch's Bane, and so on); `fullPrintedCost` is the
-     whole printed cost, for showing and the bots.
+     `printedCostIn` coins (it can't be Young Witch's Bane, and so on). The whole printed cost was
+     `fullPrintedCost` at first; since round 3, `printedCost` itself is a `Cost` (see there).
    - `Player.debt`, a field like Coffers. `plusDebt` takes it, for the controlling player under
      Possession. Buying takes the Debt in the cost after `Bought` is logged; `Game.canBuy` is
      false for every card and Event while the player has any.
@@ -1974,6 +1974,11 @@ rule for the whole game. Rounds, by what each needs:
      as it did for piles outside the Supply (now top first there too); the Python client lists
      them under the pile. Choosing a kingdom, the card a split pile is named after first chooses
      it ("encampment"); the other card still says to choose the pile.
+   - `CardDef.printedCost` and `KingdomPile.printedCost` are a `Cost` now, all of it, rather than
+     the $ as an `Int` beside `potion` and `debt` (and `fullPrintedCost`, which put them together):
+     the parts were passed on separately, and a split pile kept only the $. A card is still declared
+     with the three apart (`CardDef("Familiar", 3, potion = true)`), as it reads; the constructor
+     makes the one `Cost`. Code that means the $ reads `printedCost.coins`.
    - The bots: the new Actions have roles (Encampment and Bustling Village are villages), Plunder
      and Rocks are valued like Silvers with something extra, and the balanced bot leaves the
      Castles and Fortune alone, which want planning it doesn't do. They don't buy the $2 Actions,

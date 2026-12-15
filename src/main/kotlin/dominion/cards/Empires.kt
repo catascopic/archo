@@ -6,6 +6,7 @@ import dominion.game.AnyCard
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardType
+import dominion.game.Cost
 import dominion.game.Event
 import dominion.game.EventScope
 import dominion.game.Extension
@@ -520,7 +521,7 @@ object KingsCastle : CardDef("King's Castle", 10, CardType.CASTLE), Victory {
  * or one of each with 2 players. A Victory pile costing $3, as its Randomizer says.
  */
 val Castles = SplitPile(
-	"Castles", 3, setOf(CardType.VICTORY, CardType.CASTLE),
+	"Castles", Cost(3), setOf(CardType.VICTORY, CardType.CASTLE),
 	listOf(
 		HumbleCastle, HumbleCastle, CrumblingCastle, SmallCastle, SmallCastle, HauntedCastle,
 		OpulentCastle, OpulentCastle, SprawlingCastle, GrandCastle, KingsCastle, KingsCastle,

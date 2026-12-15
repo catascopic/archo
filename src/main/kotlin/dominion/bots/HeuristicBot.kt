@@ -245,7 +245,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.priceOf(it.def) })))
 			Purpose.SET_ASIDE -> listOfNotNull(options.maxByOrNull { setAsidePriority(game, player, it.def) })
 			// Inheritance: a card worth playing whenever an Estate turns up, a non-terminal above all.
-			Purpose.INHERIT -> listOfNotNull(options.maxByOrNull { (if (it.def in NON_TERMINALS) 100 else 0) + it.def.printedCost })
+			Purpose.INHERIT -> listOfNotNull(options.maxByOrNull { (if (it.def in NON_TERMINALS) 100 else 0) + it.def.printedCost.coins })
 			Purpose.REMOVE_FROM_DECK -> listOfNotNull(options.maxByOrNull { removePriority(game, player, it.def) })
 			// Ambassador: junk only, the worst first. With nothing to spare it must still reveal
 			// one, and [fitToLimits] picks the cheapest.
@@ -552,7 +552,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			card in THRONE_ROOMS && !actionsInHand -> -50
 			card in NON_TERMINALS && actionsInHand -> 100
 			else -> 0
-		} + worthOf(card.fullPrintedCost)
+		} + worthOf(card.printedCost)
 	}
 
 	/**

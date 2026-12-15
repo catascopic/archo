@@ -14,6 +14,12 @@ package dominion.game
  */
 data class Cost(val coins: Int, val potions: Int = 0, val debt: Int = 0) {
 	/**
+	 * Whether this is only $, an amount in [range]: "a Kingdom card costing $2 or $3" (Young
+	 * Witch's Bane) is `onlyCoinsIn(2..3)`, which $2P and 2D aren't.
+	 */
+	fun onlyCoinsIn(range: IntRange): Boolean = coins in range && potions == 0 && debt == 0
+
+	/**
 	 * This cost with [amount] more $, the Potions and Debt kept: "up to $2 more than the trashed
 	 * card" (Remodel) is `costOf(trashed) + 2`. An `operator fun` named `plus` is what `+` calls,
 	 * as Python's `__add__` is; it can be negative, and it isn't stopped at $0, so a limit of $-1

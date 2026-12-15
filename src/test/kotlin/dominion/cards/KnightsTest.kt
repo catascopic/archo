@@ -51,7 +51,7 @@ class KnightsTest : CardTest(
 	fun `each Knight is an Action-Attack-Knight, and Sir Martin costs $4`() {
 		for (knight in KNIGHTS) {
 			assertTrue(knight.isType(CardType.ACTION) && knight.isType(CardType.ATTACK) && knight.isType(CardType.KNIGHT), knight.name)
-			assertEquals(if (knight == SirMartin) 4 else 5, knight.printedCost, knight.name)
+			assertEquals(if (knight == SirMartin) 4 else 5, knight.printedCost.coins, knight.name)
 		}
 		assertTrue(DameJosephine.isType(CardType.VICTORY))
 	}

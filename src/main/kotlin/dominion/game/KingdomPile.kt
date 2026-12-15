@@ -10,19 +10,15 @@ package dominion.game
  * not by the card on top: "split piles instead follow the Randomizer card" (Rules § IV, "Pile type
  * and cost").
  *
- * A [KingdomCard] is a [CardDef] too, so it already has [name], [printedCost], [potion], [debt],
- * [fullPrintedCost], [types], [isType] and [printedCostIn]: what it inherits from [CardDef] is
- * what implements them here.
+ * A [KingdomCard] is a [CardDef] too, so it already has [name], [printedCost], [types], [isType]
+ * and [printedCostIn]: what it inherits from [CardDef] is what implements them here.
  */
 interface KingdomPile {
 	val name: String
-	val printedCost: Int
-	val potion: Boolean
-	val debt: Int
-	val types: Set<CardType>
 
-	/** The whole printed cost: see [CardDef.fullPrintedCost]. */
-	val fullPrintedCost: Cost
+	/** The Randomizer's cost, all of it: see [CardDef.printedCost]. */
+	val printedCost: Cost
+	val types: Set<CardType>
 
 	/** Whether the pile has [type], as its Randomizer says. */
 	fun isType(type: CardType): Boolean
@@ -63,11 +59,11 @@ interface KingdomPile {
  */
 abstract class KingdomCard(
 	name: String,
-	printedCost: Int,
+	coins: Int,
 	vararg extraTypes: CardType,
 	potion: Boolean = false,
 	debt: Int = 0,
-) : CardDef(name, printedCost, *extraTypes, potion = potion, debt = debt), KingdomPile {
+) : CardDef(name, coins, *extraTypes, potion = potion, debt = debt), KingdomPile {
 	override val kinds: List<CardDef> get() = listOf(this)
 
 	override val shuffled: Boolean get() = false
@@ -99,7 +95,7 @@ abstract class KingdomCard(
  */
 class SplitPile(
 	override val name: String,
-	override val printedCost: Int,
+	override val printedCost: Cost,
 	types: Set<CardType>,
 	private val cards: List<CardDef>,
 	override val shuffled: Boolean,
@@ -107,17 +103,11 @@ class SplitPile(
 ) : KingdomPile {
 	override val types: Set<CardType> = CardType.inPrintedOrder(types)
 
-	override val potion: Boolean get() = false
-
-	override val debt: Int get() = 0
-
-	override val fullPrintedCost: Cost get() = Cost(printedCost)
-
 	override val kinds: List<CardDef> = cards.distinct()
 
 	override fun isType(type: CardType) = type in types
 
-	override fun printedCostIn(coins: IntRange) = printedCost in coins && !potion
+	override fun printedCostIn(coins: IntRange) = printedCost.onlyCoinsIn(coins)
 
 	override fun deal(players: Int): List<CardDef> = if (players == 2) forTwoPlayers else cards
 

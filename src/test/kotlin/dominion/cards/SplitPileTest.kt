@@ -5,6 +5,7 @@ import dominion.game.Action
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.CardType
+import dominion.game.Cost
 import dominion.game.Play
 import dominion.game.Sight
 import dominion.game.SplitPile
@@ -111,10 +112,10 @@ private object TestLooter : CardDef("Test Looter", 2, CardType.LOOTER), Action {
 }
 
 /** An Action pile with a Victory card on top. */
-private val Testers = SplitPile("Testers", 2, setOf(CardType.ACTION), listOf(TestVictory, TestAction, TestAction), shuffled = false)
+private val Testers = SplitPile("Testers", Cost(2), setOf(CardType.ACTION), listOf(TestVictory, TestAction, TestAction), shuffled = false)
 
 /** A Victory pile with an Action card on top. */
-private val VictoryTesters = SplitPile("Victory Testers", 4, setOf(CardType.VICTORY), listOf(TestAction, TestVictory), shuffled = false)
+private val VictoryTesters = SplitPile("Victory Testers", Cost(4), setOf(CardType.VICTORY), listOf(TestAction, TestVictory), shuffled = false)
 
 private val ShuffledTesters =
-	SplitPile("Shuffled Testers", 3, setOf(CardType.ACTION), listOf(TestAction, TestVictory, TestLooter), shuffled = true)
+	SplitPile("Shuffled Testers", Cost(3), setOf(CardType.ACTION), listOf(TestAction, TestVictory, TestLooter), shuffled = true)

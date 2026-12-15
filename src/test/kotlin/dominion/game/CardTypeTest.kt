@@ -54,6 +54,6 @@ class CardTypeTest {
 	@Test
 	fun `a split pile's types are in printed order too`() {
 		assertEquals("Action–Attack–Knight", printed(Knights.types))
-		assertEquals("Action–Attack–Knight", printed(SplitPile("Test", 5, setOf(CardType.KNIGHT, CardType.ATTACK, CardType.ACTION), emptyList(), false).types))
+		assertEquals("Action–Attack–Knight", printed(SplitPile("Test", Cost(5), setOf(CardType.KNIGHT, CardType.ATTACK, CardType.ACTION), emptyList(), false).types))
 	}
 }

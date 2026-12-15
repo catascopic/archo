@@ -122,7 +122,7 @@ fun buildKingdom(
 const val MAX_EVENTS = 2
 
 /** The order a kingdom is listed in: by cost, then name. */
-private fun inKingdomOrder(piles: List<KingdomPile>) = piles.sortedWith(compareBy({ it.printedCost }, { it.potion }, { it.name }))
+private fun inKingdomOrder(piles: List<KingdomPile>) = piles.sortedWith(compareBy({ it.printedCost.coins }, { it.printedCost.potions }, { it.name }))
 
 /**
  * A kingdom of [size] cards: everything in [chosen], filled up with random cards from [pool].

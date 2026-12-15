@@ -95,26 +95,25 @@ enum class CardType(private val label: String) {
  */
 abstract class CardDef(
 	val name: String,
-	/**
-	 * The cost printed on the card. Rules code should ask `game.costOf(card)` instead, which
-	 * applies cost changes (Bridge, Highway, …); this is only its starting point.
-	 */
-	val printedCost: Int,
+	/** The $ in the printed cost. */
+	coins: Int,
 	vararg extraTypes: CardType,
 	/**
-	 * Whether a Potion is part of the cost (Alchemy: Golem costs $4 and a Potion). Nothing
-	 * changes this part, so it's read as it's printed; rules code asks `game.costOf(card)` all
-	 * the same. A parameter after a `vararg` can only be given by name: `potion = true`.
+	 * Whether a Potion is part of the cost (Alchemy: Golem costs $4 and a Potion). A parameter
+	 * after a `vararg` can only be given by name: `potion = true`.
 	 */
-	val potion: Boolean = false,
-	/**
-	 * The Debt in the cost (Empires: City Quarter costs 8 Debt and no $; Fortune $8 and 8 Debt).
-	 * Like the Potion, nothing changes it. Given by name too: `debt = 8`.
-	 */
-	val debt: Int = 0,
+	potion: Boolean = false,
+	/** The Debt in the cost (Empires: City Quarter costs 8 Debt and no $; Fortune $8 and 8 Debt). Given by name too: `debt = 8`. */
+	debt: Int = 0,
 ) {
-	/** The whole printed cost, $, Potion and Debt: for setup and card lists. In a game, ask `game.costOf(card)`. */
-	val fullPrintedCost: Cost get() = Cost(printedCost, if (potion) 1 else 0, debt)
+	/**
+	 * The cost printed on the card, $, Potion and Debt. The three come to the constructor
+	 * separately, so that a card is declared as it reads (`CardDef("Familiar", 3, potion =
+	 * true)`), and are kept as one [Cost]: the parameters have no `val`, so they're only for
+	 * making this. Rules code should ask `game.costOf(card)` instead, which applies cost changes
+	 * (Bridge, Highway, …) to the $; this is only its starting point.
+	 */
+	val printedCost: Cost = Cost(coins, if (potion) 1 else 0, debt)
 
 	val types: Set<CardType> by lazy {
 		val found = buildSet {
@@ -139,7 +138,7 @@ abstract class CardDef(
 	 * $3" is `printedCostIn(2..3)`, which a card costing $2P isn't. For setup, which looks at the
 	 * cards themselves (Young Witch's Bane); in a game, costs change (Bridge), so ask the game instead.
 	 */
-	fun printedCostIn(coins: IntRange): Boolean = printedCost in coins && !potion && debt == 0
+	fun printedCostIn(coins: IntRange): Boolean = printedCost.onlyCoinsIn(coins)
 
 	/**
 	 * What this card costs before anything else changes it: the printed cost, unless the card's
@@ -147,7 +146,7 @@ abstract class CardDef(
 	 * the game. Rules code asks `game.costOf(card)`, which starts here, then applies the changes
 	 * in effect (Bridge), then rounds up to 0.
 	 */
-	open fun CardQueries.ownCost(): Int = printedCost
+	open fun CardQueries.ownCost(): Int = printedCost.coins
 
 	/**
 	 * Whether the scope's player may buy this right now, cost aside (Grand Market: not with a

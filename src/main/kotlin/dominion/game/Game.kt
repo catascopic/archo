@@ -468,7 +468,7 @@ class Game(
 		val coins = modifiers<CostChange>().fold(own) { soFar, change ->
 			if (change.which.matches(this, card)) soFar - change.amount else soFar
 		}
-		return Cost(maxOf(0, coins), if (card.potion) 1 else 0, card.debt)
+		return card.printedCost.copy(coins = maxOf(0, coins))
 	}
 
 	/**
@@ -844,7 +844,7 @@ class Game(
 			Gold to 30,
 		)
 		if (usesColonies) sizes[Platinum] = 12
-		if (kingdom.any { it.potion }) sizes[Potion] = 16
+		if (kingdom.any { it.printedCost.potions > 0 }) sizes[Potion] = 16
 		sizes[Estate] = victoryPileSize
 		sizes[Duchy] = victoryPileSize
 		sizes[Province] = provincePileSize
@@ -859,7 +859,7 @@ class Game(
 			// The Ruins all have the same types, which are the pile's (Rules § IV, "Pile type and cost").
 			SupplyPile(rule.name, rule.kinds.first().types, Visibility.TOP_CARD).also { pile -> dealt.forEach { createCard(it, pile) } }
 		}
-		val kingdomPiles = kingdom.sortedWith(compareBy({ it.printedCost }, { it.name })).map { kingdomPile ->
+		val kingdomPiles = kingdom.sortedWith(compareBy({ it.printedCost.coins }, { it.name })).map { kingdomPile ->
 			val visibility = if (kingdomPile.shuffled) Visibility.TOP_CARD else Visibility.EVERYONE
 			cardKinds += kingdomPile.kinds // in the pile's order, not the order they're dealt in
 			SupplyPile(kingdomPile.name, kingdomPile.types, visibility).also { pile -> dealt(kingdomPile).forEach { createCard(it, pile) } }

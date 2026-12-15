@@ -59,7 +59,7 @@ class EmpiresSplitPilesTest : CardTest(
 		assertEquals(12, castles.size)
 		assertEquals(Castles.kinds, castles.defs().reversed().distinct())
 		assertEquals(setOf(CardType.VICTORY, CardType.CASTLE), castles.types)
-		assertEquals(Castles.kinds.sortedBy { it.printedCost }, Castles.kinds)
+		assertEquals(Castles.kinds.sortedBy { it.printedCost.coins }, Castles.kinds)
 	}
 
 	@Test

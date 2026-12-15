@@ -158,7 +158,7 @@ class Setup(
 	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile>,
 ) {
 	/** What's printed before the game, the Kingdom's names in [colors]. */
-	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${it.fullPrintedCost}" } +
+	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${it.printedCost}" } +
 		(if (events.isEmpty()) "" else "\nEvents: " + events.joinToString { "${colors.paint(it)} ${it.cost}" }) +
 		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: ${colors.paint(card.types, card.name)}" } +
 		(if (colonies) "\nWith Platinum and Colony." else "") +

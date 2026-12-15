@@ -257,7 +257,7 @@ object BalancedBuyRules : BuyRules {
 	 * $3P, is valued like a $5).
 	 */
 	private fun actionPriority(game: Game, player: Player, card: CardDef, copiesOwned: Int): Int {
-		val printed = worthOf(card.fullPrintedCost)
+		val printed = worthOf(card.printedCost)
 		val now = game.priceOf(card)
 		return when {
 			!fitsDeck(game, player, card) -> 0
