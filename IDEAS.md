@@ -530,7 +530,14 @@ against bots), join one that's waiting, or come back to theirs. In steps:
    failing doesn't stop the server, and a failed room refuses players coming back.
 3. Game settings as data (`GameSettings`: cards, expansions, colonies, shelters, seed, people,
    bots, cheats, undo), which `serve` builds from its options too, and which a client sends to
-   create a game. A bad card name is a refusal, not a usage error.
+   create a game. A bad card name is a refusal, not a usage error. Done, but for undo:
+   `remote/GameSettings.kt`, serializable, with names as words typed on the command line
+   (`SetupOptions.settings()` makes them from `serve`'s options). `prepare()` checks them and
+   gives a `PreparedGame`: the seed, the kingdom dealt (`Setup`), the bots' seats, and
+   `newRandom`, which deals the setup again so an undo's replay gets the same numbers. Settings
+   that can't make a game throw `BadSettings`, with the reason; `serve` makes that a usage error.
+   The setup code `dominion` and `serve` share (`Setup`, `setUp`, `Pool`, `BotKind`) moved there
+   from `Main.kt`. The undo setting waits for undo by permission, which it would choose.
 4. The front door's menu, in the protocol: list the games (kept up to date), create one, join
    one; a token names a game as well as a seat, so a dropped player comes straight back to it.
    A game against bots starts the moment its one person is seated. The protocol version goes up.

@@ -18,14 +18,7 @@ import com.github.ajalt.clikt.parameters.types.enum
 import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.path
 import com.github.ajalt.clikt.parameters.types.restrictTo
-import dominion.bots.BigMoneyBot
-import dominion.bots.HeuristicBot
-import dominion.cards.ALL_KINGDOM_CARDS
-import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.EXPANSIONS
-import dominion.cards.PREVIEW
-import dominion.cards.PROSPERITY
-import dominion.cards.PROSPERITY_FIRST_EDITION
 import dominion.cli.ConsoleDecider
 import dominion.cli.EventFormatter
 import dominion.cli.GameLog
@@ -33,29 +26,20 @@ import dominion.cli.LoggingDecider
 import dominion.cli.NameColors
 import dominion.cli.QuitGame
 import dominion.cli.Symbols
-import dominion.cli.buildKingdom
-import dominion.game.Event
-import dominion.cli.parseExpansionEvents
-import dominion.cli.parseKingdomNames
 import dominion.cli.KingdomNames
-import dominion.cards.EXPANSION_EVENTS
-import dominion.cards.CURRENT_EVENTS
-import dominion.cards.ALL_EVENTS
-import dominion.cli.chooseExtraPiles
 import dominion.cli.collapseRepeats
-import dominion.cli.decideColonies
-import dominion.cli.decideShelters
 import dominion.cli.joinBonuses
-import dominion.cli.parseExpansions
 import dominion.cli.resultLines
-import dominion.game.Decider
 import dominion.game.Game
-import dominion.game.GameRule
-import dominion.game.KingdomPile
 import dominion.game.Player
 import dominion.game.Seat
-import dominion.game.costText
+import dominion.remote.BotKind
 import dominion.remote.GameServer
+import dominion.remote.GameSettings
+import dominion.remote.Pool
+import dominion.remote.PreparedGame
+import dominion.remote.Setup
+import dominion.remote.setUp
 import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.IOException
@@ -97,58 +81,6 @@ dominion --cards witch moat --seed 1234
 
 dominion demo --bot big balanced"""
 
-/** The bots that can be named with --bot. */
-private enum class BotKind(val title: String, val make: () -> Decider) {
-	BIG("Big Money bot", ::BigMoneyBot),
-	BALANCED("Balanced bot", { HeuristicBot() });
-
-	companion object {
-		fun named(word: String): BotKind = entries.firstOrNull { it.name.equals(word, ignoreCase = true) }
-			?: throw IllegalArgumentException("No bot called \"$word\". Try big or balanced.")
-	}
-}
-
-/** The kingdom, its Events, whether the game is with Colonies and with Shelters, and the extra piles its cards asked for (Young Witch's Bane). */
-private class Setup(
-	val kingdom: List<KingdomPile>,
-	val events: List<Event>,
-	val colonies: Boolean,
-	val shelters: Boolean,
-	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile>,
-) {
-	/** What's printed before the game, the Kingdom's names in [colors]. */
-	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
-		(if (events.isEmpty()) "" else "\nEvents: " + events.joinToString { "${colors.paint(it)} ${costText(it.cost, 0)}" }) +
-		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: ${colors.paint(card.types, card.name)}" } +
-		(if (colonies) "\nWith Platinum and Colony." else "") +
-		if (shelters) "\nWith Shelters." else ""
-
-	fun game(seats: List<Seat>, random: Random) =
-		Game(seats, kingdom, random, usesColonies = colonies, usesShelters = shelters, extraPiles = extraPiles, events = events)
-}
-
-/**
- * The kingdom and Events for [cards] and the rest at random from [pool], whether it's with
- * Colonies and with Shelters (if [colonies] or [shelters] doesn't say, by chance), and the extra
- * piles its cards ask for, chosen with [random].
- */
-private fun setUp(cards: KingdomNames, pool: Pool, colonies: Boolean?, shelters: Boolean?, random: Random): Setup {
-	val dealt = buildKingdom(cards.piles, cards.events, pool.piles, pool.events, random)
-	val kingdom = dealt.piles
-	val withColonies = colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
-	val withShelters = shelters ?: decideShelters(kingdom, random)
-	// From the same pool as the random kingdom cards; if none there will do, from every card.
-	val extraPiles = try {
-		chooseExtraPiles(kingdom, pool.piles, random)
-	} catch (_: IllegalArgumentException) {
-		chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random)
-	}
-	return Setup(kingdom, dealt.events, withColonies, withShelters, extraPiles)
-}
-
-/** Where random kingdom cards ([piles]) and Events come from. */
-internal class Pool(val piles: List<KingdomPile>, val events: List<Event>)
-
 /**
  * The options that say how to set the game up, which `dominion` and `dominion serve` share. An
  * `OptionGroup` declares options as a command does, and a command takes them all in with
@@ -177,34 +109,23 @@ internal class SetupOptions : OptionGroup() {
 	val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
 		.path(canBeFile = false)
 
+	/**
+	 * These options as [GameSettings], with the rest of a game's settings, which only `dominion serve`
+	 * has options for: [players] who connect, [bots] and [cheats].
+	 */
+	fun settings(players: Int = 1, bots: List<String> = emptyList(), cheats: Boolean = false) = GameSettings(
+		cards = cardWords, expansions = expansionWords, preview = preview, colonies = colonies(), shelters = shelters(),
+		seed = seed, players = players, bots = bots, cheats = cheats,
+	)
+
 	/** The cards and Events named with --cards. */
-	fun cards(): KingdomNames = parseKingdomNames(cardWords.joinToString(" "), ALL_KINGDOM_CARDS, ALL_EVENTS)
+	fun cards(): KingdomNames = settings().kingdomNames()
 
 	/** Where random kingdom cards and Events come from. */
-	fun pool(): Pool {
-		// Without --expansions, random cards come from the expansions in print (the default: all of them).
-		val text = expansionWords.joinToString(" ")
-		val base = if (expansionWords.isEmpty()) CURRENT_KINGDOM_CARDS else parseExpansions(text, EXPANSIONS)
-		val events = if (expansionWords.isEmpty()) CURRENT_EVENTS else parseExpansionEvents(text, EXPANSIONS, EXPANSION_EVENTS)
-		return Pool(if (preview) (base + PREVIEW).distinct() else base, events)
-	}
+	fun pool(): Pool = settings().pool()
 
-	/**
-	 * The options given that decide the setup, besides the seed, as they'd be typed again: "--cards
-	 * save --expansions adv base". A seed deals the same kingdom only with these the same too,
-	 * since naming a card or choosing expansions changes what the seed shuffles. Names are as
-	 * they were typed, which read back the same. Empty if none was given.
-	 */
-	fun setupWords(): String = listOfNotNull(
-		// `takeIf` gives its receiver if the condition holds, and null if not; `listOfNotNull` leaves the nulls out.
-		cardWords.takeIf { it.isNotEmpty() }?.let { "--cards " + it.joinToString(" ") },
-		expansionWords.takeIf { it.isNotEmpty() }?.let { "--expansions " + it.joinToString(" ") },
-		"--preview".takeIf { preview },
-		"--colonies".takeIf { withColonies },
-		"--no-colonies".takeIf { withoutColonies },
-		"--shelters".takeIf { withShelters },
-		"--no-shelters".takeIf { withoutShelters },
-	).joinToString(" ")
+	/** The options given that decide the setup, besides the seed, as they'd be typed again: see [GameSettings.setupWords]. */
+	fun setupWords(): String = settings().setupWords()
 
 	/** Whether to play with Colonies, if the command line said; null leaves it to chance. */
 	fun colonies(): Boolean? {
@@ -327,41 +248,37 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 
 	override fun run() {
 		if (stopWhenInputCloses) stopWhenInputCloses()
-		val cards = readingWords { setup.cards() }
-		val pool = readingWords { setup.pool() }
-		val bots = readingWords { botWords.map(BotKind::named) }
-		val colonies = setup.colonies()
-		val shelters = setup.shelters()
-		if (players + bots.size !in 2..6) throw UsageError("Dominion is for 2 to 6 players, not ${players + bots.size}.")
+		// Settings that can't make a game (a bad card name) are a usage error here; a server holding
+		// several games will send the reason back instead.
+		val game = readingWords { setup.settings(players, botWords, cheat).prepare(::newSeed) }
 		val listener = try {
 			ServerSocket(port)
 		} catch (e: IOException) {
 			// `CliktError` makes Clikt print the message and exit, as it does for its own errors.
 			throw CliktError("Can't take connections on port $port: ${e.message}")
 		}
-		val seed = setup.seed ?: newSeed()
-		// The random numbers the game is played with, made from the seed: they pick the random kingdom
-		// cards, then seat the players and shuffle. Made again for each undo, which plays the game
-		// again from the start, so they're the same: the setup is done again, which uses the same numbers.
-		val newRandom = { Random(seed).also { setUp(cards, pool, colonies, shelters, it) } }
-		val gameSetup = setUp(cards, pool, colonies, shelters, Random(seed))
-		runBlocking { serve(listener, seed, gameSetup, newRandom, bots) }
+		runBlocking { serve(listener, game) }
 	}
 
 	/** Waits for the players and plays the game, logging it as someone watching would see it. */
-	private suspend fun serve(listener: ServerSocket, seed: Int, gameSetup: Setup, newRandom: () -> Random, bots: List<BotKind>) {
-		val title = "Dominion: a game for ${counted(players, "player")} from elsewhere" + (if (bots.isEmpty()) "" else " and ${counted(bots.size, "bot")}") +
-			" (${seedText(seed, setup.setupWords())})" + if (cheat) ", with cheats on" else ""
-		val log = GameLog.start(setup.logDir(), seed, listOf(title, gameSetup.describe(NameColors.OFF)))
+	private suspend fun serve(listener: ServerSocket, prepared: PreparedGame) {
+		val settings = prepared.settings
+		val bots = settings.bots.size
+		val title = "Dominion: a game for ${counted(settings.players, "player")} from elsewhere" + (if (bots == 0) "" else " and ${counted(bots, "bot")}") +
+			" (${seedText(prepared.seed, settings.setupWords())})" + if (settings.cheats) ", with cheats on" else ""
+		val log = GameLog.start(setup.logDir(), prepared.seed, listOf(title, prepared.setup.describe(NameColors.OFF)))
 		println(title)
-		println(gameSetup.describe(if (colors) NameColors.ON else NameColors.OFF))
-		val botSeats = bots.mapIndexed { i, bot -> Seat(if (bots.size == 1) "Bot" else "Bot ${i + 1}", bot.make()) }
-		println("Waiting for ${counted(players, "player")} on port ${listener.localPort}.")
+		println(prepared.setup.describe(if (colors) NameColors.ON else NameColors.OFF))
+		println("Waiting for ${counted(settings.players, "player")} on port ${listener.localPort}.")
 		// `use` closes the listener when the block ends, however it ends.
 		val game = listener.use {
-			val server = GameServer(it, players, botSeats, undone = { game, player, prompt -> log.undone(game, "($player undid, back to: $prompt)") }, cheats = cheat)
-			server.run(newRandom, { seats, random ->
-				gameSetup.game(seats.map { seat -> Seat(seat.name, LoggingDecider(seat.decider, log)) }, random)
+			val server = GameServer(
+				it, settings.players, prepared.botSeats(), undone = { game, player, prompt -> log.undone(game, "($player undid, back to: $prompt)") }, cheats = settings.cheats,
+			)
+			// `prepared::newRandom` refers to that object's function, to be called later: a bound
+			// method reference, as in Java.
+			server.run(prepared::newRandom, { seats, random ->
+				prepared.game(seats.map { seat -> Seat(seat.name, LoggingDecider(seat.decider, log)) }, random)
 			})
 		}
 		log.finish(game, resultLines(game))

@@ -1,0 +1,192 @@
+package dominion.remote
+
+import dominion.bots.BigMoneyBot
+import dominion.bots.HeuristicBot
+import dominion.cards.ALL_EVENTS
+import dominion.cards.ALL_KINGDOM_CARDS
+import dominion.cards.CURRENT_EVENTS
+import dominion.cards.CURRENT_KINGDOM_CARDS
+import dominion.cards.EXPANSIONS
+import dominion.cards.EXPANSION_EVENTS
+import dominion.cards.PREVIEW
+import dominion.cards.PROSPERITY
+import dominion.cards.PROSPERITY_FIRST_EDITION
+import dominion.cli.KingdomNames
+import dominion.cli.NameColors
+import dominion.cli.buildKingdom
+import dominion.cli.chooseExtraPiles
+import dominion.cli.decideColonies
+import dominion.cli.decideShelters
+import dominion.cli.parseExpansionEvents
+import dominion.cli.parseExpansions
+import dominion.cli.parseKingdomNames
+import dominion.game.Decider
+import dominion.game.Event
+import dominion.game.Game
+import dominion.game.GameRule
+import dominion.game.KingdomPile
+import dominion.game.Seat
+import dominion.game.costText
+import kotlinx.serialization.Serializable
+import kotlin.random.Random
+
+/**
+ * How to set up a game, as data: what `dominion serve`'s options say, and what a client is to send
+ * to create a game on a server that holds several (IDEAS.md, "Many games on one server"). The
+ * names are words as they'd be typed on the command line, read the same way: [cards] are
+ * card and Event names ("throne", "lost city"), [expansions] limit where random cards come from,
+ * [colonies] and [shelters] say yes or no, or leave it to chance (null), as [seed] leaves the seed
+ * to chance. [players] is how many people connect, and [bots] the bots who play too, a word each
+ * ("big", "balanced").
+ *
+ * [prepare] checks them and sets the game up; settings that can't make a game are refused with a
+ * reason ([BadSettings]), which a server can send back, rather than ending the program.
+ */
+@Serializable
+data class GameSettings(
+	val cards: List<String> = emptyList(),
+	val expansions: List<String> = emptyList(),
+	val preview: Boolean = false,
+	val colonies: Boolean? = null,
+	val shelters: Boolean? = null,
+	val seed: Int? = null,
+	val players: Int = 1,
+	val bots: List<String> = emptyList(),
+	val cheats: Boolean = false,
+) {
+	/** The cards and Events named in [cards]. */
+	fun kingdomNames(): KingdomNames = reading { parseKingdomNames(cards.joinToString(" "), ALL_KINGDOM_CARDS, ALL_EVENTS) }
+
+	/** Where random kingdom cards and Events come from: without [expansions], the expansions in print. */
+	fun pool(): Pool = reading {
+		val text = expansions.joinToString(" ")
+		val base = if (expansions.isEmpty()) CURRENT_KINGDOM_CARDS else parseExpansions(text, EXPANSIONS)
+		val events = if (expansions.isEmpty()) CURRENT_EVENTS else parseExpansionEvents(text, EXPANSIONS, EXPANSION_EVENTS)
+		Pool(if (preview) (base + PREVIEW).distinct() else base, events)
+	}
+
+	/**
+	 * The settings that decide the setup, besides the seed, as they'd be typed on the command line:
+	 * "--cards save --expansions adv base". A seed deals the same kingdom only with these the same
+	 * too, since naming a card or choosing expansions changes what the seed shuffles. So they go
+	 * with the seed in each game's title and log. Empty if none was given.
+	 */
+	fun setupWords(): String = listOfNotNull(
+		// `takeIf` gives its receiver if the condition holds, and null if not; `listOfNotNull` leaves the nulls out.
+		cards.takeIf { it.isNotEmpty() }?.let { "--cards " + it.joinToString(" ") },
+		expansions.takeIf { it.isNotEmpty() }?.let { "--expansions " + it.joinToString(" ") },
+		"--preview".takeIf { preview },
+		"--colonies".takeIf { colonies == true },
+		"--no-colonies".takeIf { colonies == false },
+		"--shelters".takeIf { shelters == true },
+		"--no-shelters".takeIf { shelters == false },
+	).joinToString(" ")
+
+	/**
+	 * Checks these settings and sets the game up: the seed (from [newSeed] if [seed] doesn't say),
+	 * the kingdom it deals, and the bots. Throws [BadSettings], saying why, for a name that isn't a
+	 * card, an expansion or a bot, or a number of players Dominion isn't for.
+	 */
+	fun prepare(newSeed: () -> Int = Random::nextInt): PreparedGame {
+		if (players !in 1..6) throw BadSettings("A game is for 1 to 6 people connecting, not $players.")
+		if (players + bots.size !in 2..6) throw BadSettings("Dominion is for 2 to 6 players, not ${players + bots.size}.")
+		val botKinds = reading { bots.map(BotKind::named) }
+		return PreparedGame(this, seed ?: newSeed(), kingdomNames(), pool(), botKinds)
+	}
+}
+
+/** Settings that can't make a game ([GameSettings.prepare]), with why, to tell whoever gave them. */
+class BadSettings(reason: String) : IllegalArgumentException(reason)
+
+/** Runs [read], which reads names, giving a bad one (an IllegalArgumentException, from the parsers) as [BadSettings]. */
+private inline fun <T> reading(read: () -> T): T = try {
+	read()
+} catch (e: BadSettings) {
+	throw e
+} catch (e: IllegalArgumentException) {
+	throw BadSettings(e.message ?: "Those settings can't make a game.")
+}
+
+/**
+ * A game [settings] set up, with the seed it's played with, ready to play: the kingdom ([setup])
+ * and the bots' seats. Undo plays a game again from the start, so [newRandom] gives the same
+ * numbers each time it's called.
+ */
+class PreparedGame internal constructor(
+	val settings: GameSettings,
+	val seed: Int,
+	private val cards: KingdomNames,
+	private val pool: Pool,
+	private val bots: List<BotKind>,
+) {
+	/** The kingdom, its Events, Colonies and Shelters, and the extra piles, as the seed deals them. */
+	val setup: Setup = setUp(Random(seed))
+
+	/**
+	 * The random numbers the game is played with, made from the seed: they pick the random kingdom
+	 * cards, then seat the players and shuffle. Made again for each undo, which plays the game again
+	 * from the start: so the setup is dealt again with them, to use the same numbers it did, and
+	 * what's left of them seats and shuffles as it did.
+	 */
+	fun newRandom(): Random = Random(seed).also { setUp(it) }
+
+	private fun setUp(random: Random) = setUp(cards, pool, settings.colonies, settings.shelters, random)
+
+	/** The bots' seats, each with a new bot: "Bot", or with several, "Bot 1", "Bot 2". */
+	fun botSeats(): List<Seat> = bots.mapIndexed { i, bot -> Seat(if (bots.size == 1) "Bot" else "Bot ${i + 1}", bot.make()) }
+
+	/** The game, with [seats] in their order, played with [random] (from [newRandom]). */
+	fun game(seats: List<Seat>, random: Random): Game = setup.game(seats, random)
+}
+
+/** The bots that can be named, with --bot or in [GameSettings.bots]. */
+internal enum class BotKind(val title: String, val make: () -> Decider) {
+	BIG("Big Money bot", ::BigMoneyBot),
+	BALANCED("Balanced bot", { HeuristicBot() });
+
+	companion object {
+		fun named(word: String): BotKind = entries.firstOrNull { it.name.equals(word, ignoreCase = true) }
+			?: throw IllegalArgumentException("No bot called \"$word\". Try big or balanced.")
+	}
+}
+
+/** The kingdom, its Events, whether the game is with Colonies and with Shelters, and the extra piles its cards asked for (Young Witch's Bane). */
+class Setup(
+	val kingdom: List<KingdomPile>,
+	val events: List<Event>,
+	val colonies: Boolean,
+	val shelters: Boolean,
+	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile>,
+) {
+	/** What's printed before the game, the Kingdom's names in [colors]. */
+	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${costText(it.printedCost, if (it.potion) 1 else 0)}" } +
+		(if (events.isEmpty()) "" else "\nEvents: " + events.joinToString { "${colors.paint(it)} ${costText(it.cost, 0)}" }) +
+		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: ${colors.paint(card.types, card.name)}" } +
+		(if (colonies) "\nWith Platinum and Colony." else "") +
+		if (shelters) "\nWith Shelters." else ""
+
+	fun game(seats: List<Seat>, random: Random) =
+		Game(seats, kingdom, random, usesColonies = colonies, usesShelters = shelters, extraPiles = extraPiles, events = events)
+}
+
+/**
+ * The kingdom and Events for [cards] and the rest at random from [pool], whether it's with
+ * Colonies and with Shelters (if [colonies] or [shelters] doesn't say, by chance), and the extra
+ * piles its cards ask for, chosen with [random].
+ */
+internal fun setUp(cards: KingdomNames, pool: Pool, colonies: Boolean?, shelters: Boolean?, random: Random): Setup {
+	val dealt = buildKingdom(cards.piles, cards.events, pool.piles, pool.events, random)
+	val kingdom = dealt.piles
+	val withColonies = colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
+	val withShelters = shelters ?: decideShelters(kingdom, random)
+	// From the same pool as the random kingdom cards; if none there will do, from every card.
+	val extraPiles = try {
+		chooseExtraPiles(kingdom, pool.piles, random)
+	} catch (_: IllegalArgumentException) {
+		chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random)
+	}
+	return Setup(kingdom, dealt.events, withColonies, withShelters, extraPiles)
+}
+
+/** Where random kingdom cards ([piles]) and Events come from. */
+class Pool(val piles: List<KingdomPile>, val events: List<Event>)
