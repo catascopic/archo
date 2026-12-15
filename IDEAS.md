@@ -127,7 +127,8 @@ and where a card goes when that's the point (Island's mat).
 way, "+$3" and "$4P": card code, prompts, card summaries, the log, tests. The console rewrites
 them as it prints (`cli/Symbols.kt`): `--symbols emoji` turns "+$3" into "+3🪙" and "$4P" into
 "4🪙🧪", with one regular expression, `\$(\d*)(P*)`; a bare "$" ("+$ equal to its cost") is just
-the coin. So no code that makes text needs a formatting helper, and another client (a web page)
+the coin. Debt in a cost ("8D", the "3D" of "$4 3D") is its number and a stop sign, "8🛑", the
+emoji most like the Debt token, with a second one, `\b(\d+)D\b`, which leaves "4 Debt" alone. So no code that makes text needs a formatting helper, and another client (a web page)
 would make the same substitution with its own icons. A test checks that every card summary renders
 with no `$` left. For the emoji to show on Windows, output must be UTF-8 and the console must read
 it as such: `Main` sets UTF-8 output in emoji mode, and the generated `dominion.bat` runs

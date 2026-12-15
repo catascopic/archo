@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
-/** The console's `--symbols`: amounts written "+$3" and "$4P" everywhere are rewritten as they're printed. */
+/** The console's `--symbols`: amounts written "+$3", "$4P" and "8D" everywhere are rewritten as they're printed. */
 class SymbolsTest {
 	@Test
 	fun `plain leaves the text as it is`() {
@@ -20,6 +20,13 @@ class SymbolsTest {
 		assertEquals("Gain a card costing up to 4🪙🧪", Symbols.EMOJI.render("Gain a card costing up to \$4P"))
 		assertEquals("Transmute 0🪙🧪 | Gold 6🪙 (12 left)", Symbols.EMOJI.render("Transmute \$0P | Gold \$6 (12 left)"))
 		assertEquals("Spend 2 Coffers for +2🪙", Symbols.EMOJI.render("Spend 2 Coffers for +\$2"))
+	}
+
+	@Test
+	fun `emoji writes Debt as its number and a stop sign, but leaves the word Debt alone`() {
+		assertEquals("City Quarter 8🛑 | Wedding 4🪙 3🛑", Symbols.EMOJI.render("City Quarter 8D | Wedding \$4 3D"))
+		assertEquals("Alice takes 4 Debt (4 now)", Symbols.EMOJI.render("Alice takes 4 Debt (4 now)"))
+		assertEquals("8D", Symbols.PLAIN.render("8D"))
 	}
 
 	@Test

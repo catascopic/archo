@@ -100,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
 	parser.add_argument("-t", "--token", help="the token you were given, to come back to your place in a game")
 	parser.add_argument(
 		"-y", "--symbols", choices=["plain", "emoji"], default="plain",
-		help="how to show $ and Potions: plain (+$3, the default) or emoji",
+		help="how to show $, Potions and Debt: plain (+$3, the default) or emoji",
 	)
 	parser.add_argument("-k", "--colors", action="store_true", help="color card names by type")
 	args = parser.parse_args(argv)

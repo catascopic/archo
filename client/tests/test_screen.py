@@ -19,6 +19,20 @@ class Showing(unittest.TestCase):
 		self.assertEqual("+3🪙 and 4🪙🧪", Screen("emoji").render("+$3 and $4P"))
 		self.assertEqual("+$3", Screen().render("+$3"))
 
+	def test_debt_in_emoji_is_a_stop_sign_and_the_word_debt_is_left_alone(self):
+		self.assertEqual("City Quarter 8🛑 | Wedding 4🪙 3🛑", Screen("emoji").render("City Quarter 8D | Wedding $4 3D"))
+		self.assertEqual("You take 4 Debt (4 now)", Screen("emoji").render("You take 4 Debt (4 now)"))
+		self.assertEqual("8D", Screen().render("8D"))
+		self.assertEqual(7, Screen("emoji").shown_width("8D 3D"), "each stop sign two columns wide")
+
+	def test_cards_with_the_same_dollar_cost_are_listed_most_debt_first(self):
+		book = CardBook([
+			{"name": "Engineer", "cost": "4D", "types": ["Action"]},
+			{"name": "City Quarter", "cost": "8D", "types": ["Action"]},
+			{"name": "Wedding", "cost": "$4 3D", "types": ["Event"]},
+		])
+		self.assertEqual(["City Quarter", "Engineer"], sorted(["Engineer", "City Quarter"], key=book.sort_key))
+
 	def test_names_in_color(self):
 		screen = Screen(colors=True)
 		screen.book = CardBook(CARDS)

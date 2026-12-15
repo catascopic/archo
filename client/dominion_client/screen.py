@@ -1,5 +1,5 @@
 """
-How things are shown: amounts of $ and Potions in the chosen symbols, card names in color, the
+How things are shown: amounts of $, Potions and Debt in the chosen symbols, card names in color, the
 cards' costs and types as the welcome and the latest view say (CardBook), and the log's lines
 tidied up.
 """
@@ -43,6 +43,8 @@ def color_of_types(types: Sequence[str]) -> tuple[int, int, int]:
 
 # An amount as the server writes it: "$3", "$4P", "$" alone. The groups are the digits and the Potions.
 MONEY = re.compile(r"\$(\d*)(P*)")
+# An amount of Debt in a cost: "8D", or the "3D" of "$4 3D". A word of its own, so "4 Debt" in the log isn't one.
+DEBT = re.compile(r"\b(\d+)D\b")
 COLOR_CODE = re.compile(r"\x1b\[[0-9;]*m")  # what colors text in a terminal, which takes up no room on the screen
 
 
@@ -80,12 +82,12 @@ def about_card(card: dict) -> str:
 	return f"({card["cost"]}, {"-".join(card["types"])}): {card["summary"]}"
 
 
-def cost_value(cost: str | None) -> tuple[int, int]:
-	"""'$4P' as (4, 1)."""
-	match = MONEY.search(cost or "")
-	if not match:
-		return 0, 0
-	return int(match.group(1) or 0), len(match.group(2))
+def cost_value(cost: str | None) -> tuple[int, int, int]:
+	"""A cost's $, Potions and Debt: '$4P' as (4, 1, 0), '$4 3D' as (4, 0, 3), '8D' as (0, 0, 8)."""
+	money = MONEY.search(cost or "")
+	debt = DEBT.search(cost or "")
+	coins, potions = (int(money.group(1) or 0), len(money.group(2))) if money else (0, 0)
+	return coins, potions, int(debt.group(1)) if debt else 0
 
 
 def cost_text(coins: int, potions: int = 0) -> str:
@@ -116,8 +118,8 @@ class CardBook:
 	def sort_key(self, name: str):
 		"""The order cards are listed in: by type (Actions, then Treasures, ...), then most expensive first."""
 		orders = [TYPE_ORDER.index(t) for t in self.types(name) if t in TYPE_ORDER]
-		coins, potions = cost_value(self.by_name.get(name, {}).get("cost"))
-		return min(orders, default=len(TYPE_ORDER)), -coins, -potions, name
+		coins, potions, debt = cost_value(self.by_name.get(name, {}).get("cost"))
+		return min(orders, default=len(TYPE_ORDER)), -coins, -potions, -debt, name
 
 	def color(self, name: str) -> tuple[int, int, int]:
 		return color_of_types(self.types(name))
@@ -138,10 +140,14 @@ class Screen:
 		sys.stdout.flush()
 
 	def render(self, text: str) -> str:
-		"""text with its amounts in this screen's symbols: "+$3" or "+3🪙", "$4P" or "4🪙🧪"."""
+		"""
+		text with its amounts in this screen's symbols: "+$3" or "+3🪙", "$4P" or "4🪙🧪", "$4 3D" or
+		"4🪙 3🛑" (a stop sign, which looks most like the Debt token).
+		"""
 		if self.symbols != "emoji":
 			return text
-		return MONEY.sub(lambda m: m.group(1) + "🪙" + "🧪" * len(m.group(2)), text)
+		coins = MONEY.sub(lambda m: m.group(1) + "🪙" + "🧪" * len(m.group(2)), text)
+		return DEBT.sub(lambda m: m.group(1) + "🛑", coins)
 
 	def line(self, text: str = "") -> None:
 		self.write(self.render(text) + "\n")

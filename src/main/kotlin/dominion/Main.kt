@@ -188,7 +188,7 @@ private class DominionCommand : CliktCommand() {
 	private val botWords by option("-b", "--bot", help = "The bot you play against: big (the default) or balanced. With demo, two bots: Alice's and Bob's.")
 		.varargValues().default(emptyList())
 
-	private val symbols by option("-y", "--symbols", help = "How to show \$ and Potions: plain (+\$3, the default) or emoji (+3🪙, 🧪).")
+	private val symbols by option("-y", "--symbols", help = "How to show \$, Potions and Debt: plain (+\$3, the default) or emoji (+3🪙, 🧪, 🛑).")
 		.enum<Symbols>(ignoreCase = true) { it.name.lowercase() }.default(Symbols.PLAIN)
 
 	private val colors by option("-k", "--colors", help = "Color card names by type (Treasure gold, Victory green, Curse purple, Reaction blue, Reserve tan, Duration orange, Action gray).").flag()
