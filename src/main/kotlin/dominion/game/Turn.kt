@@ -74,9 +74,24 @@ class TurnRecord internal constructor(
 	var potions = 0
 		internal set
 
-	/** The phase the turn is in. */
+	/**
+	 * The phase the turn is in. A phase can come round again in one turn (a Villa gained in the Buy
+	 * phase goes back to the Action phase, and another Buy phase follows), so each time it's set
+	 * counts as a new phase, numbered: what a gain was in.
+	 */
 	var phase = Phase.START
-		internal set
+		// A setter of its own: `field` is the property's stored value, like a Java field behind a setter.
+		internal set(value) {
+			field = value
+			phaseNumber += 1
+			latestOf[value] = phaseNumber
+		}
+
+	/** The number of the phase the turn is in: 1 for the start of the turn, then 1 more each phase. */
+	private var phaseNumber = 1
+
+	/** The number of the latest time each phase came this turn. */
+	private val latestOf = mutableMapOf(Phase.START to 1)
 
 	/** Who played what, in order: other players can play cards on this turn too (Pirate). */
 	private val playLog = mutableListOf<Pair<Player, Card>>()
@@ -93,22 +108,25 @@ class TurnRecord internal constructor(
 		playLog += player to card
 	}
 
-	/** One card gained on this turn: by whom, and in which phase. */
-	private class Gain(val player: Player, val card: Card, val phase: Phase)
+	/** One card gained on this turn: by whom, and in which phase ([phaseNumber]). */
+	private class Gain(val player: Player, val card: Card, val phaseNumber: Int)
 
 	/** Every card gained on this turn, by anyone, in order. */
 	private val gainLog = mutableListOf<Gain>()
 
 	internal fun recordGain(player: Player, card: Card) {
-		gainLog += Gain(player, card, phase)
+		gainLog += Gain(player, card, phaseNumber)
 	}
 
 	/**
 	 * The cards [by] gained on this turn, in order, or only those gained in [inPhase] (Treasury:
-	 * this Buy phase). Each is the card itself, wherever it is now.
+	 * "in it", the Buy phase): the latest time it came, if it came more than once (Villa). Each is
+	 * the card itself, wherever it is now.
 	 */
-	fun gainedBy(by: Player, inPhase: Phase? = null): List<Card> =
-		gainLog.filter { it.player == by && (inPhase == null || it.phase == inPhase) }.map { it.card }
+	fun gainedBy(by: Player, inPhase: Phase? = null): List<Card> {
+		val number = inPhase?.let { latestOf[it] ?: return emptyList() }
+		return gainLog.filter { it.player == by && (number == null || it.phaseNumber == number) }.map { it.card }
+	}
 
 	/** Every card this turn's player played this turn, once per play (Throne Room counts twice). */
 	val played: List<Card> get() = playedBy(player)
@@ -316,25 +334,36 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			?.instead
 	}
 
+	/**
+	 * The turn's phases in order. Gaining a Villa in the Buy phase goes back to the Action phase,
+	 * and after that comes another Buy phase: so Action and Buy phases repeat for as long as the
+	 * Buy phase ends with the turn back in the Action phase.
+	 */
 	internal suspend fun take() {
 		startOfTurn()
-		actionPhase()
-		buyPhase()
+		// `do { … } while (…)` runs the body once before checking, as in Java.
+		do {
+			actionPhase()
+			buyPhase()
+		} while (record.phase == Phase.ACTION)
 		cleanUp()
 	}
 
 	/**
 	 * Ends this player's ongoing abilities (Lighthouse's protection), then resolves what was set
-	 * up for the start of this turn (Durations), in the order the player chooses.
+	 * up to happen first at the start of this turn (Donate), then what was set up for the start of
+	 * this turn (Durations), in the order the player chooses.
 	 */
 	internal suspend fun startOfTurn() {
 		record.phase = Phase.START
 		game.abilities.endAtStartOfTurn(player)
+		game.respondTo(Occurrence.TurnStartingFirst(player))
 		game.respondTo(Occurrence.TurnStarting(player))
 	}
 
+	/** Plays Action cards while there are Actions. Back from the Buy phase (Villa), it's already the Action phase. */
 	internal suspend fun actionPhase() {
-		enter(Phase.ACTION)
+		if (record.phase != Phase.ACTION) enter(Phase.ACTION)
 		while (actions > 0) {
 			val action = you.chooseCard("Play an Action card", you.hand, Purpose.PLAY, optional = true) { game.isType(it, CardType.ACTION) }
 				?: break
@@ -357,18 +386,22 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 * it's bought: so when-buy abilities that give $ or Coffers come too late for it. Buying one
 	 * with Debt in its cost takes that Debt, and then nothing more can be bought until it's paid
 	 * off: so before each buy, a player with Debt is offered to pay it off.
+	 *
+	 * Gaining a Villa goes back to the Action phase at once ([PlayerScope.returnToActionPhase]):
+	 * what's resolving then still finishes, but then nothing more is played or bought, and the Buy
+	 * phase ends (what's set up for its end happens), to be followed by the Action phase.
 	 */
 	internal suspend fun buyPhase() {
 		enter(Phase.BUY)
 		game.respondTo(Occurrence.BuyPhaseStarting(player))
-		while (true) {
+		while (inBuyPhase) {
 			val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY) { game.isType(it, CardType.TREASURE) }
 			if (treasures.isEmpty()) break
 			for (treasure in treasures) {
-				if (treasure in you.hand) play(treasure)
+				if (treasure in you.hand && inBuyPhase) play(treasure)
 			}
 		}
-		while (buys > 0) {
+		while (buys > 0 && inBuyPhase) {
 			// With Debt nothing can be bought, so there'd be no buy question to pay it off at: the
 			// player is asked first how much to pay off.
 			if (player.debt > 0) you.offerToPayOffDebt()
@@ -453,10 +486,16 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		game.abilities.endOfTurn(game)
 	}
 
-	private fun enter(phase: Phase) {
+	/** Whether the turn is still in its Buy phase: not once a Villa has taken it back to the Action phase. */
+	private val inBuyPhase: Boolean get() = record.phase == Phase.BUY
+
+	private fun enter(phase: Phase, returning: Boolean = false) {
 		record.phase = phase
-		game.record(GameEvent.PhaseStarted(player.id, phase))
+		game.record(GameEvent.PhaseStarted(player.id, phase, returning))
 	}
+
+	/** From the Buy phase back to the Action phase, at once: see [PlayerScope.returnToActionPhase]. */
+	internal fun returnToActionPhase() = enter(Phase.ACTION, returning = true)
 
 	override fun toString() = record.toString()
 }

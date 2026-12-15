@@ -377,6 +377,7 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	FarmersMarket to "+1 Buy. With 4+ VP on its pile, take them and trash this; otherwise add 1 VP there, then +\$1 per VP on it.",
 	Temple to "+1 VP. Trash 1 to 3 differently named cards from your hand. Add 1 VP to its pile. When you gain this, take them.",
 	WildHunt to "Either +3 Cards and add 1 VP to its pile, or gain an Estate and take the VP from its pile.",
+	Villa to "+2 Actions, +1 Buy, +\$1. When you gain this: put it into your hand, +1 Action, and in your Buy phase go back to your Action phase.",
 	Legionary to "+\$3. You may reveal a Gold from your hand: if you do, others discard down to 2 cards, then draw a card.",
 	Overlord to "Play a non-Command, non-Duration Action card costing up to \$5 from the Supply, leaving it there.",
 	RoyalBlacksmith to "+5 Cards. Reveal your hand and discard the Coppers in it.",
@@ -433,6 +434,7 @@ private val EVENT_SUMMARIES: Map<Event, String> = mapOf(
 
 	// Empires
 	Advance to "You may trash an Action from your hand to gain an Action costing up to \$6.",
+	Donate to "At the start of your next turn, first: put your deck and discard pile into your hand, trash any number, shuffle the hand into your deck and draw 5.",
 	Annex to "Look through your discard pile; shuffle all but up to 5 of its cards into your deck. Gain a Duchy.",
 	Banquet to "Gain 2 Coppers and a non-Victory card costing up to \$5.",
 	Conquest to "Gain 2 Silvers. +1 VP per Silver you've gained this turn.",

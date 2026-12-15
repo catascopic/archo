@@ -127,6 +127,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 			Phase.BUY -> "buy"
 			Phase.CLEAN_UP -> "cleanUp"
 		},
+		event.returning,
 	)
 	is GameEvent.Drew -> EventData.Drew(event.player.index, event.count)
 	is GameEvent.LookedAt -> EventData.LookedAt(event.player.index, event.count)

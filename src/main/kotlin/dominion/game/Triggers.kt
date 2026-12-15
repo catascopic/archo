@@ -117,6 +117,15 @@ sealed interface Occurrence {
 		override val firstPlayer: Player get() = player
 	}
 
+	/**
+	 * [player]'s turn is starting, and before anything else that happens then (Durations, at
+	 * [TurnStarting]), what was set up to happen first does (Donate: "at the start of your next
+	 * turn, first"). Its own occurrence, so that nothing else answers it.
+	 */
+	class TurnStartingFirst(val player: Player) : Occurrence {
+		override val firstPlayer: Player get() = player
+	}
+
 	/** [player]'s turn is starting: what Durations set up for it happens now. */
 	class TurnStarting(val player: Player) : Occurrence {
 		override val firstPlayer: Player get() = player
@@ -351,7 +360,7 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence, inEffect: List<Abili
 				is Occurrence.CardDiscarded -> onCardDiscarded(occurrence, card)
 				is Occurrence.TurnStarting -> onTurnStarting(occurrence, card)
 				is Occurrence.BuyPhaseEnded -> onBuyPhaseEnded(occurrence, card)
-				is Occurrence.BuyPhaseStarting, is Occurrence.CleanUpStarting, is Occurrence.TurnEnding -> null
+				is Occurrence.TurnStartingFirst, is Occurrence.BuyPhaseStarting, is Occurrence.CleanUpStarting, is Occurrence.TurnEnding -> null
 				// No card responds between turns: only abilities set up for then (Outpost's).
 				is Occurrence.TurnEnded -> null
 			}
@@ -381,7 +390,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		is Occurrence.CardGained -> "${who(occurrence.gainer)} gained ${occurrence.gained.card.def}. $next"
 		is Occurrence.CardTrashed -> "${who(occurrence.trasher)} trashed ${names(occurrences)}. $next"
 		is Occurrence.CardDiscarded -> "${who(occurrence.discarder)} discarded ${names(occurrences)}. $next"
-		is Occurrence.TurnStarting -> "Start of your turn. $next"
+		is Occurrence.TurnStartingFirst, is Occurrence.TurnStarting -> "Start of your turn. $next"
 		is Occurrence.BuyPhaseStarting -> "Start of your Buy phase. $next"
 		is Occurrence.BuyPhaseEnded -> "End of your Buy phase. $next"
 		is Occurrence.CleanUpStarting -> "Start of your Clean-up. Choose which ability resolves next"
@@ -397,7 +406,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 			is Occurrence.CardGained -> it.gained.card
 			is Occurrence.CardTrashed -> it.trashed.card
 			is Occurrence.CardDiscarded -> it.discarded.card
-			is Occurrence.TurnStarting, is Occurrence.TurnEnding, is Occurrence.TurnEnded,
+			is Occurrence.TurnStartingFirst, is Occurrence.TurnStarting, is Occurrence.TurnEnding, is Occurrence.TurnEnded,
 			is Occurrence.BuyPhaseStarting, is Occurrence.BuyPhaseEnded, is Occurrence.CleanUpStarting -> null
 		}
 	}

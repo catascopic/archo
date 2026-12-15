@@ -39,7 +39,7 @@ import kotlin.test.assertTrue
  * Rules: Possession's Card Reference entry, and its detailed timing.
  */
 class PossessionTest {
-	private val game = scriptedGame(players = 2, kingdom = listOf(Possession, Village, Chapel, Ironworks, Monument, Caravan, Outpost, Masterpiece, Engineer))
+	private val game = scriptedGame(players = 2, kingdom = listOf(Possession, Village, Chapel, Ironworks, Monument, Caravan, Outpost, Masterpiece, Engineer, Villa))
 	private val alice = game.players[0]
 	private val bob = game.players[1]
 
@@ -146,6 +146,19 @@ class PossessionTest {
 
 		assertEquals(0, bob.vpTokens)
 		assertEquals(1, alice.vpTokens)
+	}
+
+	@Test
+	fun `a Villa bought on the possessed turn goes into Alice's hand, and no one goes back to an Action phase`() {
+		game.put(bob.hand, Silver, Silver)
+		alicePlays(Possession)
+		alice.script.pick(Silver, Silver)
+		alice.script.pick(Villa)
+
+		playTurn()
+
+		assertTrue(Villa in alice.hand)
+		assertTrue(game.log.filterIsInstance<GameEvent.PhaseStarted>().none { it.returning })
 	}
 
 	@Test

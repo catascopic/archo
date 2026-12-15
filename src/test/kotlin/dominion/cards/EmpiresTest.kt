@@ -228,7 +228,7 @@ class EmpiresTest : CardTest(
 		alice.script.pickNothing()
 		buyPhase(coins = 3)
 		// Advance costs $0, Delve $2 and Banquet $3.
-		assertEquals(listOf<Event>(Advance, Annex, Banquet, Delve, Triumph), lastOffered())
+		assertEquals(listOf<Event>(Advance, Annex, Banquet, Delve, Donate, Triumph), lastOffered())
 	}
 
 	@Test

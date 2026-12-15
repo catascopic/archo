@@ -64,6 +64,15 @@ class EventScope internal constructor(
 	 */
 	fun during(extraTurn: ExtraTurn, setUp: OngoingScope.() -> Unit) = abilitiesLasting(Lifetime.DuringTurn(extraTurn)).setUp()
 
+	/**
+	 * At the start of your next turn, you do [effect]; with [first], before anything else that
+	 * happens then, Durations included (Donate). Inside [effect], use only its receiver, so the
+	 * kept lambda doesn't keep this scope (see [Ability]).
+	 */
+	fun atStartOfNextTurn(first: Boolean = false, effect: suspend TriggerScope.() -> Unit) {
+		setUp(Lifetime.Unlimited, AtStartOfNextTurn(first, effect))
+	}
+
 	/** [taker] takes an extra turn after this one, if [condition] still holds then (Mission). See [Play.takeExtraTurn]. */
 	fun takeExtraTurn(taker: Player, condition: Game.(taker: Player) -> Boolean = { true }): ExtraTurn =
 		ExtraTurn(setUp(Lifetime.Unlimited, AfterTurn(taker, condition)), taker)

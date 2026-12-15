@@ -99,7 +99,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 				"  ${subject(event.player, "add", "adds")} a Coin token to ${possessive(event.player)} Pirate Ship mat (${event.total} now)"
 			is GameEvent.PhaseStarted -> {
 				inCleanUp = event.phase == Phase.CLEAN_UP
-				null
+				if (event.returning) "  ${subject(event.player, "return", "returns")} to ${possessive(event.player)} Action phase" else null
 			}
 			is GameEvent.Drew -> describeDraw(event.player)
 			is GameEvent.LookedAt -> describeLook(event.player)

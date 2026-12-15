@@ -80,6 +80,20 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		game.currentTurn?.let { it.player == player && (inPhase == null || it.phase == inPhase) } == true
 
 	/**
+	 * Your Buy phase ends, and you return to your Action phase (Villa), keeping the Actions, Buys
+	 * and $ you have: it's the Action phase from now on, though what's resolving still finishes.
+	 * Then the Buy phase ends, so what's set up for its end happens (Treasury), and after the
+	 * Action phase comes another Buy phase. Start-of-turn abilities don't happen again, but
+	 * start-of-Buy-phase ones do (Arena). Only in your own Buy phase: check [isYourTurn] first.
+	 * Rules: Cavalry 3–4.
+	 */
+	fun returnToActionPhase() {
+		val turn = game.currentTurn
+		check(turn != null && turn.player == player && turn.phase == Phase.BUY) { "$player can only return to their Action phase from their own Buy phase" }
+		turn.returnToActionPhase()
+	}
+
+	/**
 	 * Every card this player gained this turn, whoever's turn it is, or only in [inPhase]. See
 	 * [Turn.gainedBy]. None between turns.
 	 */

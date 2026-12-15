@@ -127,7 +127,7 @@ class Play internal constructor(
 
 	/**
 	 * At the end of your Buy phase this turn, [effect] happens, as a play of this card again
-	 * (Treasury). If there are several Buy phases (Villa, later), at the end of the first.
+	 * (Treasury). If there are several Buy phases (Villa), at the end of each.
 	 */
 	fun atEndOfBuyPhase(effect: suspend Play.() -> Unit): Ability = setUpAbility(Lifetime.ThisTurn, AtEndOfBuyPhase(effect))
 

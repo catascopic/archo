@@ -45,7 +45,8 @@ import dominion.game.upTo
 // Empires (2016, with the errata since), added in rounds: see IDEAS.md, "Empires". Round 1 is
 // Debt: the cards and Events with Debt in their costs, and Capital, which gives Debt. Round 2 is
 // the cards and Events that need little new; round 3 the split piles and Castles; round 4 the
-// cards that put tokens on piles.
+// cards that put tokens on piles; round 5 the Landmarks; round 6 Villa and Donate, which change
+// how a turn runs. That's all of it.
 
 /**
  * +1 Action. Sets aside your top 3 cards face down, where you can see them, and puts one into
@@ -582,11 +583,33 @@ val Castles = SplitPile("Castles", Cost(3), setOf(CardType.VICTORY, CardType.CAS
 		List(copies) { OpulentCastle } + SprawlingCastle + GrandCastle + List(copies) { KingsCastle }
 }
 
-/** The Empires Kingdom piles implemented so far: rounds 1 to 4 of the plan in IDEAS.md. */
+// ---- Round 6: back to the Action phase ----
+
+/**
+ * +2 Actions, +1 Buy, +$1. When you gain it, it goes into your hand and you get +1 Action, and in
+ * your Buy phase you go back to your Action phase, to play it. Something else may move it first
+ * (Watchtower): then it stays there, but the rest still happens. Gained on another player's turn,
+ * the +1 Action does nothing. Rules: Villa; Cavalry 3–6, 9–11, which it works like.
+ */
+object Villa : KingdomCard("Villa", 4), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusActions(2)
+		plusBuys(1)
+		plusCoins(1)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		putIntoHand(card)
+		plusActions(1)
+		if (isYourTurn(Phase.BUY)) returnToActionPhase()
+	}
+}
+
+/** The Empires Kingdom piles: all 24. */
 val EMPIRES: List<KingdomPile> = listOf(
 	Archive, Capital, Castles, CatapultRocks, ChariotRace, Charm, CityQuarter, Crown, EncampmentPlunder, Enchantress,
 	Engineer, FarmersMarket, Forum, GladiatorFortune, Groundskeeper, Legionary, Overlord, PatricianEmporium,
-	RoyalBlacksmith, Sacrifice, SettlersBustlingVillage, Temple, WildHunt,
+	RoyalBlacksmith, Sacrifice, SettlersBustlingVillage, Temple, Villa, WildHunt,
 )
 
 // ---- Events ----
@@ -710,9 +733,26 @@ object Wedding : Event("Wedding", 4, debt = 3) {
 	}
 }
 
-/** The Empires Events implemented so far. */
+/**
+ * At the start of your next turn, before anything else then (Durations included): your deck and
+ * discard pile go into your hand, you trash any number of cards from it, then shuffle your whole
+ * hand into your deck and draw 5. The current version (2022), which happens then rather than after
+ * the turn. Rules: Donate.
+ */
+object Donate : Event("Donate", 0, debt = 8) {
+	override suspend fun EventScope.effect() {
+		atStartOfNextTurn(first = true) {
+			putAllIntoHand(deck + discardPile)
+			trashFromHand(0, hand.size)
+			shuffleIntoDeck(hand)
+			draw(5)
+		}
+	}
+}
+
+/** The Empires Events: all 13. */
 val EMPIRES_EVENTS: List<Event> = listOf(
-	Advance, Annex, Banquet, Conquest, Delve, Dominate, Ritual, SaltTheEarth, Tax, Triumph, Wedding, Windfall,
+	Advance, Annex, Banquet, Conquest, Delve, Dominate, Donate, Ritual, SaltTheEarth, Tax, Triumph, Wedding, Windfall,
 )
 
 // ---- Landmarks (round 5) ----

@@ -174,6 +174,20 @@ class AtStartOfTurn(private val effect: suspend Play.() -> Unit) : Triggered {
 }
 
 /**
+ * At the start of the owner's next turn, they do [effect]: for an ability with no card to play it
+ * as, an Event's. With [first], before anything else that happens at the start of that turn
+ * (Donate), at [Occurrence.TurnStartingFirst]. Once.
+ */
+class AtStartOfNextTurn(private val first: Boolean, private val effect: suspend TriggerScope.() -> Unit) : Triggered {
+	override val once = true
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
+		if (!ability.isOwnersNextTurnStarting(occurrence, resolver, game, first)) return null
+		return ability.resolvedBy(ability.owner, game) { effect() }
+	}
+}
+
+/**
  * At the start of each of the owner's turns, [effect] happens, as a play of its card in that turn
  * (Hireling's +1 Card). Not once: it lasts as long as the ability does, for the rest of the game
  * unless its card is lost track of. Set up during the start of a turn (a Hireling played then), it
@@ -215,10 +229,13 @@ data object PlayAtStartOfTurn : Triggered {
 
 /**
  * At the end of the owner's Buy phase (Treasury), [effect] happens as a play of its card again,
- * with the same handle to it: so if the card has left play since, "this" can't be moved. Once.
+ * with the same handle to it: so if the card has left play since, "this" can't be moved. At the
+ * end of each Buy phase while it lasts, since a Villa can make a turn have several (Cavalry 3:
+ * "end-of-Buy phase abilities … can trigger several times in a turn"); Treasury put onto the
+ * deck the first time can't be moved the second.
  */
 class AtEndOfBuyPhase(private val effect: suspend Play.() -> Unit) : Triggered {
-	override val once = true
+	override val once = false
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
 		if (occurrence !is Occurrence.BuyPhaseEnded || occurrence.player != ability.owner || resolver != ability.owner) return null
@@ -507,9 +524,11 @@ class Ability internal constructor(
 	 * what it sets up for the start of the next turn mustn't happen in this one (Rules § "Play a
 	 * card at the start of your turn").
 	 */
-	internal fun isOwnersNextTurnStarting(occurrence: Occurrence, resolver: Player, game: Game): Boolean =
-		occurrence is Occurrence.TurnStarting && occurrence.player == owner && resolver == owner &&
-			game.currentTurnNumber != setUpIn
+	internal fun isOwnersNextTurnStarting(occurrence: Occurrence, resolver: Player, game: Game, first: Boolean = false): Boolean {
+		// `as?` is a cast that gives null instead of failing, like Python's `x if isinstance(x, T) else None`.
+		val starting = if (first) (occurrence as? Occurrence.TurnStartingFirst)?.player else (occurrence as? Occurrence.TurnStarting)?.player
+		return starting == owner && resolver == owner && game.currentTurnNumber != setUpIn
+	}
 
 	/** Ties this to [handle]'s card as well: once that's lost track of, this ends with the turn. */
 	fun alsoRequire(handle: Tracked) {

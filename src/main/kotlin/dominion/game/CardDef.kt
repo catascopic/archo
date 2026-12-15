@@ -483,8 +483,9 @@ interface Overpay : Trigger {
  */
 interface WhenGainThis : Trigger {
 	/**
-	 * Whether the ability moves this card ("put it into your hand": Villa). Then once something
-	 * else has moved it, the ability can't do anything, so it isn't offered. An interface can't
+	 * Whether the ability moves this card and does nothing else (Berserker plays it). Then once
+	 * something else has moved it, the ability can't do anything, so it isn't offered. Not Villa:
+	 * moved first, it stays, but its +1 Action and going back to the Action phase still happen. An interface can't
 	 * hold a value, so this is a getter with a default; a card changes it with
 	 * `override val movesThis = true`.
 	 */

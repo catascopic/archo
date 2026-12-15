@@ -870,6 +870,23 @@ names parameters and properties for what they hold, booleans aside (`Doubled.yet
 A possible rule: name a parameter or property for what it holds (`pile`, `spec`, `upgrade`), and
 judge the name in the function's body and as `x.name`, not only at the call. Nothing renamed yet.
 
+## Game-wide abilities, one per player: to revisit
+
+Undecided, noted to come back to. A `GameRule.GlobalAbilities` (Footpad's draw, Embargo's and
+Trade Route's tokens, Mountain Pass) is said once for each player, with `player` as that player:
+Alice's copy watches Alice's gains and she resolves it, Bob's watches his. It fits the rule that
+whoever carries out an ability resolves it, for timing (*Basic timing rules*: "the player
+actually doing it"), with each `Ability` having one fixed `owner`. And since these are worked out
+afresh each time (`Game.abilitiesInEffect`), nothing keeps the copies, so there are none to keep
+in step. But a rule reads as one thing, and the split shows once one should end: Mountain Pass,
+used once, can't remove itself (`endThisAbility` only works on kept abilities, and would end only
+one player's copy), so it keeps a marker extension and a condition that's false from then on.
+The alternative: one ability per rule, "whenever anyone gains", whose resolver is the player the
+occurrence is about, worked out per occurrence. `Ability.owner` and the window's `SameAbility`
+key would change; the window would still give each player their own response. Kept in the
+registry (a game-level `forRestOfGame` run from a `GameRule.Setup`), such an ability could end
+itself as a whole. Nothing changed yet.
+
 ## Card versions
 
 **Only the current version of a card.** When errata or a new edition changed a card, we implement
@@ -2052,5 +2069,21 @@ rule for the whole game. Rounds, by what each needs:
      `cards`, in the Victory cards' green; the menu names them.
    - The bots: they discard a dead Action to Arena (one in hand in the Buy phase, so no use any
      more), and bid on Mountain Pass up to 6 Debt. They don't plan for the scoring Landmarks.
-6. **Villa and Donate**: Villa goes back to the Action phase when gained in the Buy phase, and
-   Donate happens after the turn, which both need changes to how a turn runs.
+6. **Villa and Donate** (done): Villa goes back to the Action phase when gained in the Buy phase,
+   and Donate happens at the start of the next turn, before anything else then (its current
+   version; the old one happened after the turn). As built:
+   - A turn's Action and Buy phases repeat while the Buy phase ends back in the Action phase
+     (`Turn.take`). `PlayerScope.returnToActionPhase` changes the phase at once, and the Buy
+     phase's loops stop at their next step, so what's resolving still finishes; then the Buy
+     phase ends as usual (`BuyPhaseEnded`). The log says "returns to their Action phase"
+     (`PhaseStarted.returning`; protocol 10).
+   - Each time the phase is set counts as a new phase (`TurnRecord.phase`'s setter numbers them),
+     and a gain keeps which one it was in: `gainedBy(player, inPhase)` means the latest time that
+     phase came, so Treasury's, Hermit's and Merchant Guild's "in it" is that Buy phase. Their
+     end-of-Buy-phase abilities (`AtEndOfBuyPhase`) aren't once any more: at the end of each.
+   - "At the start of your next turn, first" is its own occurrence, `TurnStartingFirst`, before
+     `TurnStarting`, so nothing else answers it. Events set it up with
+     `atStartOfNextTurn(first = true)` (`AtStartOfNextTurn`, for an ability with no card).
+   - Villa's when-gain ability doesn't set `movesThis`: moved first by Watchtower, the rest of
+     it still happens.
+   - The bots count Villa as a village. They don't buy Donate.

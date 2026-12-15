@@ -277,7 +277,7 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
 - **Several start-of-turn abilities: the player picks the order**, except when they're all from one
   card (Throne Room + Caravan), where it can't matter.
 - **Treasury checks the Buy phase only** (2022 wording): a Victory card gained in the Action
-  phase doesn't stop it. Its ability happens at the end of the Buy phase whether or not it's still
+  phase doesn't stop it. With two Buy phases (Villa), it checks each at its end: see Villa. Its ability happens at the end of the Buy phase whether or not it's still
   in play; then it can't move, and isn't offered. Throne Room + Treasury asks once: the second
   ability finds it already moved. Two Treasuries resolve without asking their order, since
   neither is a Duration and order can't change anything. *Treasury.*
@@ -1170,6 +1170,33 @@ Landmark that gives VP as things happen)
 - *Expected*: **under Possession, Basilica, Colonnade, Defiled Shrine and Labyrinth do nothing for
   a card the possessed player would gain** (*Possession 4*): it's the possessing player's gain, on
   another player's turn.
+
+#### Villa and Donate
+*Rules: Villa; Cavalry 3–6, 9–11 (which Villa works like); Donate (current version); Treasury;
+Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
+
+- **A Villa gained in your Buy phase takes you back to your Action phase at once**, keeping your
+  Actions, Buys and $, plus its +1 Action: it's in your hand to play. What was resolving finishes
+  (in the Action phase: a later gain there counts as one), then nothing more is played or bought,
+  the Buy phase ends, and the Action phase and another Buy phase follow. A turn can do this any
+  number of times.
+- **Start-of-Buy-phase abilities happen again in the next Buy phase** (Arena asks twice);
+  start-of-turn abilities don't.
+- **End-of-Buy-phase abilities happen at the end of each Buy phase this turn** (*Cavalry 4*, the
+  2022 ruling): Treasury, Merchant Guild and Hermit. "In it" is that Buy phase alone: a Victory card
+  gained in the first doesn't stop Treasury at the end of the second. Treasury put onto the deck
+  the first time can't move the second.
+- **Gained in the Action phase, or at the start of the turn, a Villa goes into the hand with +1
+  Action**, and the phase stays.
+- **Moved first by Watchtower, a Villa stays where it went**, but the +1 Action and the return
+  still happen.
+- **Gained on another player's turn, it goes into its gainer's hand, and that's all**: the +1 Action
+  does nothing then. Under Possession, a Villa the possessed player buys is the possessing
+  player's, so it goes into their hand, and no one goes back to an Action phase.
+- **Donate happens at the start of your next turn, before every other start-of-turn ability**
+  (Durations): your deck and discard pile go into your hand, you trash any number of cards from
+  it (none is fine), and the whole hand is shuffled into your deck and 5 drawn. So a Caravan's +1
+  Card comes after, for 6 cards.
 
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
