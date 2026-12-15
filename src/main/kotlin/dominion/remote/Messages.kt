@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 5
+const val PROTOCOL_VERSION = 6
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -29,6 +29,23 @@ val protocolJson = Json {
 	encodeDefaults = true
 	ignoreUnknownKeys = true
 }
+
+/**
+ * One game on a server with several ([ServerMessage.Games]): its number, its kingdom (and Events),
+ * the people in it so far of the [seats] for people, its bots, whether it has started (then no one
+ * else can join), and whether cheats are on.
+ */
+@Serializable
+data class GameSummary(
+	val id: Int,
+	val kingdom: List<String>,
+	val events: List<String> = emptyList(),
+	val people: List<String>,
+	val seats: Int,
+	val bots: List<String> = emptyList(),
+	val started: Boolean = false,
+	val cheats: Boolean = false,
+)
 
 /** A card the player can see: its id in this game, and its name. */
 @Serializable
@@ -66,6 +83,17 @@ sealed interface ServerMessage {
 	@Serializable
 	@SerialName("seated")
 	data class Seated(val name: String, val token: String) : ServerMessage
+
+	/**
+	 * From a server that hosts several games (`dominion hub`), to a client that said hello with a
+	 * name: the games there are, to create one ([ClientMessage.CreateGame]) or join one
+	 * ([ClientMessage.JoinGame]). Sent again whenever they change, until the client is in one: so
+	 * one sent before the server read the client's choice can still come after it, before the
+	 * answer ([Seated], or [Error] if the choice is refused).
+	 */
+	@Serializable
+	@SerialName("games")
+	data class Games(val games: List<GameSummary>) : ServerMessage
 
 	/** Before the game: who has joined so far, and how many more players it's waiting for. Sent to each of them whenever it changes. */
 	@Serializable
@@ -190,11 +218,28 @@ sealed interface ClientMessage {
 
 	/**
 	 * The first thing a client sends: the [protocol] version it speaks, and either a [name] to join
-	 * the game under or the [token] it was given ([ServerMessage.Seated]), to take its place back.
+	 * under or the [token] it was given ([ServerMessage.Seated]), to take its place back. A server
+	 * with one game (`dominion serve`) seats a name at once; one with several (`dominion hub`) sends
+	 * the games ([ServerMessage.Games]) to choose from. A token takes the player straight back to
+	 * their game either way.
 	 */
 	@Serializable
 	@SerialName("hello")
 	data class Hello(val protocol: Int, val name: String? = null, val token: String? = null) : ClientMessage
+
+	/**
+	 * To a server with several games, after the hello: create a game with [settings], and join it.
+	 * Settings that can't make a game are refused with [ServerMessage.Error], and the client can
+	 * choose again. A game for one person and bots starts at once.
+	 */
+	@Serializable
+	@SerialName("createGame")
+	data class CreateGame(val settings: GameSettings) : ClientMessage
+
+	/** To a server with several games, after the hello: join game [game] ([GameSummary.id]). Refused with [ServerMessage.Error] if it can't be. */
+	@Serializable
+	@SerialName("joinGame")
+	data class JoinGame(val game: Int) : ClientMessage
 
 	/** Cards, by id: the ones chosen ([Ask.Cards]), or all of them in order, top first ([Ask.Order]). */
 	@Serializable

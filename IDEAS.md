@@ -347,13 +347,21 @@ written and read by kotlinx.serialization (`protocolJson`): a sealed type's subc
 ignored, so a newer server can add some without breaking an older client.
 
 From the server (`ServerMessage`):
-- `seated`: the answer to a `hello`: your name, and a token that takes your place back if the
-  connection drops.
+- `games`: from a server with several games (`dominion hub`, protocol 6), the answer to a
+  `hello` with a name: the games there are (`GameSummary`: a number, the kingdom and Events, the
+  people in it of how many seats for people, the bots, whether it has started, whether cheats are
+  on). Sent again whenever the list changes, until the client is in a game, so one can still
+  come after the client has chosen, before the answer.
+- `seated`: the answer to a `hello` (or on a hub, to `createGame` or `joinGame`): your name, and
+  a token that takes your place back if the connection drops. On a hub the token starts with
+  the game's number and a dot, so a `hello` with it goes straight to that game.
 - `lobby`: before the game, who has joined (bots included) and how many players it's still
   waiting for. Sent to everyone joined whenever it changes.
 - `error`: something that couldn't be used at all: a line that isn't a message, or a refused
   `hello` (wrong protocol version, no name, a name taken, an unknown token, a game already
-  started), after which the connection is closed.
+  started), after which the connection is closed. On a hub, a refused `createGame` or
+  `joinGame` (settings that can't make a game, a name taken there, a game started or gone)
+  leaves the connection open, at the list, to choose again.
 - `welcome`: protocol version, your seat, the players, the game's cards (as above), and its
   setup: the kingdom, the cards chosen for extra piles (Bane) and whether it's with Colonies.
   Also the bots' seats (`bots`, added without a new protocol version: a client that doesn't know
@@ -379,7 +387,9 @@ From the server (`ServerMessage`):
 - `gameOver`: the result lines, as the console prints them, and the scores.
 
 From the client (`ClientMessage`): first a `hello`, with the protocol version it speaks and a
-name to join with, or the token from `seated` to come back. Then replies, each named for its
+name to join with, or the token from `seated` to come back. On a hub, then `createGame`, with
+the settings (`GameSettings`, the words `serve`'s options take: `{"cards": ["smithy"], "bots":
+["big"]}`), which creates a game and joins it, or `joinGame`, with a game's number. Then replies, each named for its
 shape and with the question's number, so a reply that crossed with a newer question is
 rejected, not applied to the wrong one: `cards` (ids), `option` (an index), `options` (indexes),
 `yesNo`, `name` (a card's name), and `spendCoffers` (how many, which is `Answer.SpendCoffers`:
@@ -526,8 +536,8 @@ against bots), join one that's waiting, or come back to theirs. In steps:
    onto the server's. A game that fails tells its players (an `error`) and the host, and the
    server throws what it failed with once that has been written. `GameServerTest` plays two
    games at once, one held up by a bot that waits on the other's end, and a game that fails.
-   Still to do with step 4, once there are several rooms: run each under a supervisor, so one
-   failing doesn't stop the server, and a failed room refuses players coming back.
+   Step 4 took it on, for several rooms: each runs under a supervisor, so one failing doesn't
+   stop the server, and a failed room is dropped, so its tokens are refused.
 3. Game settings as data (`GameSettings`: cards, expansions, colonies, shelters, seed, people,
    bots, cheats, undo), which `serve` builds from its options too, and which a client sends to
    create a game. A bad card name is a refusal, not a usage error. Done, but for undo:
@@ -541,6 +551,20 @@ against bots), join one that's waiting, or come back to theirs. In steps:
 4. The front door's menu, in the protocol: list the games (kept up to date), create one, join
    one; a token names a game as well as a seat, so a dropped player comes straight back to it.
    A game against bots starts the moment its one person is seated. The protocol version goes up.
+   Done, as a second front door, `GameHub` (`dominion hub`), so `serve`, which `play` and `host`
+   run, is as it was; `main` could make the hub the default once the Kotlin console is retired.
+   Protocol 6: `games`, `createGame`, `joinGame` (see the protocol, above). The hub has its own
+   lane, with its list of games and the connections choosing one, and starts each game's room
+   in a `supervisorScope`; a room tells it when its people come and go, the game starts or it
+   ends (`RoomState`, sent through a channel onto the hub's lane), and the list goes to everyone
+   choosing. A room that refuses a connection (`talkTo` gives false) leaves it open, so the hub
+   keeps the person at the list. Taking connections and reading the hello are shared by the two
+   front doors (`Door`, `Connection.receiveHello`). Dropped: a game once it's over or has failed,
+   and one that hasn't started when everyone in it has left (also its creator turned away, as a
+   bot has their name). Each game is logged as `serve` logs its one, headed with its number and
+   creator. `GameHubTest` covers a game against a bot, joining and the list as it changes,
+   refused settings, tokens among several games, a failing game beside another, and dropping.
+   Not yet: a game whose people have all lost the connection waits forever (step 6).
 5. The Python client's menu before the game, in `main.py`, with `play`'s words for creating one.
 6. Rooms' lifetimes (forming, playing, over; dropped a while after they end, or once everyone
    has been gone long enough), limits on games, and a limit on a line's length.
@@ -554,7 +578,7 @@ Decided along the way:
   server can save each game as that, as it goes, and bring games back after a restart by
   replaying them.
 - **The Kotlin console can be retired**, now that the Python client is the standard. The tests
-  still need a client written in Kotlin (`GameServerTest`'s `TestClient` is the start of one),
+  still need a client written in Kotlin (the tests' `TestClient` is the start of one),
   and the demo, bots playing bots, stays.
 
 ### The Python client

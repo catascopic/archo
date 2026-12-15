@@ -1,9 +1,12 @@
 package dominion.remote
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.net.ServerSocket
 import java.net.Socket
 
 /**
@@ -62,8 +65,68 @@ internal class Connection(private val socket: Socket) {
 		}
 	}
 
+	/**
+	 * The hello the client starts with, if it's one this server understands; or null, once the
+	 * client has been told why not (a message that isn't a hello, another protocol version), or
+	 * the connection has ended.
+	 */
+	suspend fun receiveHello(): ClientMessage.Hello? = when (val hello = receive()) {
+		null -> null
+		is ClientMessage.Hello -> if (hello.protocol == PROTOCOL_VERSION) hello else {
+			send(ServerMessage.Error("This server speaks protocol $PROTOCOL_VERSION, not ${hello.protocol}"))
+			null
+		}
+		else -> {
+			send(ServerMessage.Error("Say hello first"))
+			null
+		}
+	}
+
 	/** Ends the connection, once what's queued has been written. */
 	fun close() {
 		queue.close()
+	}
+}
+
+/**
+ * Takes connections on [listener], each to be greeted in a coroutine of its own, and keeps the
+ * ones open, to [close] them all at the end. Use it from one lane (its owner's): it has no locks.
+ */
+internal class Door(private val listener: ServerSocket) {
+	private val connections = mutableSetOf<Connection>()
+
+	/**
+	 * Takes each connection as it comes, until [close], launching in [scope] its writer and
+	 * [greet], which reads what it sends; once [greet] is done with it, it's closed.
+	 */
+	suspend fun open(scope: CoroutineScope, greet: suspend (Connection) -> Unit) {
+		while (true) {
+			// `accept` waits for the next connection; closing the listener ends the wait with an exception.
+			val socket = try {
+				withContext(Dispatchers.IO) { listener.accept() }
+			} catch (_: IOException) {
+				return
+			}
+			val connection = Connection(socket)
+			connections += connection
+			scope.launch { connection.writeAll() }
+			scope.launch {
+				try {
+					greet(connection)
+				} finally {
+					connection.close()
+					connections -= connection
+				}
+			}
+		}
+	}
+
+	/**
+	 * Stops taking connections, and ends the ones open, once what's queued for them is written.
+	 * Their coroutines can't finish while they're waiting on a socket, so this lets them.
+	 */
+	fun close() {
+		listener.close()
+		connections.toList().forEach(Connection::close)
 	}
 }

@@ -1,0 +1,217 @@
+package dominion.remote
+
+import dominion.game.Game
+import dominion.game.Seat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.net.ServerSocket
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Games hosted by a [GameHub] over real sockets on this machine: created, listed, joined, come back
+ * to, failing alone, and dropped. The players answer at random, as in [GameServerTest].
+ */
+class GameHubTest {
+	private val listener = ServerSocket(0)
+
+	/**
+	 * Runs a hub on [listener] while [test] runs, given the hub's coroutine, then stops it. The hub
+	 * runs on `Dispatchers.Default`, off the test's thread, which the clients hold up as they wait.
+	 */
+	private fun withHub(
+		newGame: (PreparedGame, List<Seat>, Random) -> Game = { prepared, seats, random -> prepared.game(seats, random) },
+		test: suspend CoroutineScope.(hub: Job) -> Unit,
+	) = runBlocking {
+		val hub = launch(Dispatchers.Default) { GameHub(listener, say = {}, turnLimit = 300, newGame = newGame).run() }
+		try {
+			test(hub)
+		} finally {
+			hub.cancelAndJoin()
+		}
+	}
+
+	private fun client() = TestClient(listener.localPort)
+
+	/** Settings for a game for one person against a bot, dealt from [seed]. */
+	private fun againstABot(seed: Int) = GameSettings(seed = seed, bots = listOf("big"))
+
+	@Test
+	fun `a player creates a game against a bot, and plays it`() = withHub {
+		client().use { ann ->
+			assertEquals(emptyList(), ann.menu("Ann"), "no games yet")
+			ann.send(ClientMessage.CreateGame(againstABot(5)))
+			assertEquals("Ann", ann.skipTo<ServerMessage.Seated>().name)
+			val played = ann.playRandomly(Random(1))
+			assertEquals(listOf("Ann", "Bot"), played.welcome.players.sorted())
+			assertEquals(againstABot(5).prepare().setup.kingdom.map { it.name }.sorted(), played.welcome.kingdom.sorted(), "the game is the settings' game")
+		}
+	}
+
+	@Test
+	fun `people see the games as they change, join one, and can't join one that has started`() = withHub {
+		val cy = client()
+		cy.menu("Cy")
+		val ann = client()
+		ann.menu("Ann")
+		ann.send(ClientMessage.CreateGame(GameSettings(seed = 6, players = 2)))
+		ann.skipTo<ServerMessage.Seated>()
+		val waiting = cy.gamesUntil { games -> games.singleOrNull()?.people == listOf("Ann") }.single()
+		assertEquals(2, waiting.seats)
+		assertTrue(!waiting.started)
+		assertEquals(GameSettings(seed = 6, players = 2).prepare().setup.kingdom.map { it.name }, waiting.kingdom)
+
+		val ben = client()
+		assertEquals(listOf(waiting), ben.menu("Ben"))
+		ben.send(ClientMessage.JoinGame(waiting.id))
+		assertEquals("Ben", ben.skipTo<ServerMessage.Seated>().name)
+
+		// Seated, the game has started: no one else can join it, and Cy is still choosing.
+		assertEquals(listOf("Ann", "Ben"), cy.gamesUntil { games -> games.single().started }.single().people)
+		cy.send(ClientMessage.JoinGame(waiting.id))
+		cy.skipTo<ServerMessage.Error>()
+		assertEquals(waiting.id, cy.skipTo<ServerMessage.Games>().games.single().id)
+
+		val players = listOf(ann, ben).mapIndexed { i, client -> async(Dispatchers.IO) { client.use { it.playRandomly(Random(i)) } } }
+		val (annPlayed, benPlayed) = players.map { it.await() }
+		assertEquals(listOf("Ann", "Ben"), annPlayed.welcome.players.sorted())
+		assertEquals(annPlayed.result.scores, benPlayed.result.scores)
+		// Once it's over, it's gone from the list.
+		cy.gamesUntil { it.isEmpty() }
+		cy.close()
+	}
+
+	@Test
+	fun `settings that can't make a game are refused, and the player chooses again`() = withHub {
+		client().use { ann ->
+			ann.menu("Ann")
+			val bad = listOf(
+				GameSettings(cards = listOf("Smithee"), bots = listOf("big")),
+				GameSettings(bots = listOf("nobody")),
+				GameSettings(players = 0, bots = listOf("big")),
+				GameSettings(players = 1), // no one to play against
+			)
+			for (settings in bad) {
+				ann.send(ClientMessage.CreateGame(settings))
+				ann.skipTo<ServerMessage.Error>()
+			}
+			ann.send(ClientMessage.JoinGame(99))
+			ann.skipTo<ServerMessage.Error>()
+			ann.send(ClientMessage.Undo(1))
+			ann.skipTo<ServerMessage.Error>()
+			client().use { ben -> assertEquals(emptyList(), ben.menu("Ben"), "none of them made a game") }
+
+			ann.send(ClientMessage.CreateGame(againstABot(7)))
+			ann.skipTo<ServerMessage.Seated>()
+			ann.playRandomly(Random(3))
+		}
+	}
+
+	@Test
+	fun `a token takes a player back to their own game, of several`() = withHub {
+		val ben = async(Dispatchers.IO) {
+			client().use { ben ->
+				ben.menu("Ben")
+				ben.send(ClientMessage.CreateGame(againstABot(9)))
+				ben.skipTo<ServerMessage.Seated>()
+				ben.playRandomly(Random(4))
+			}
+		}
+		val first = client()
+		first.menu("Ann")
+		first.send(ClientMessage.CreateGame(againstABot(8)))
+		val token = first.skipTo<ServerMessage.Seated>().token
+		val welcome = first.skipTo<ServerMessage.Welcome>()
+		first.skipTo<ServerMessage.Question>()
+
+		client().use { second ->
+			second.send(ClientMessage.Hello(PROTOCOL_VERSION, token = token))
+			assertEquals(ServerMessage.Seated("Ann", token), second.skipTo<ServerMessage.Seated>())
+			assertEquals(welcome, second.next<ServerMessage.Welcome>(), "her own game, not Ben's")
+			assertNull(first.receiveOrNullAfterClose(), "the old connection is closed")
+			assertEquals(listOf("Ann", "Bot"), second.playRandomly(Random(5), welcome).welcome.players.sorted())
+		}
+		assertEquals(listOf("Ben", "Bot"), ben.await().welcome.players.sorted())
+		first.close()
+
+		// A token for no game here is refused, and the connection closed.
+		for (token in listOf("$token-not", "99.x", "nonsense")) client().use { stranger ->
+			stranger.send(ClientMessage.Hello(PROTOCOL_VERSION, token = token))
+			stranger.skipTo<ServerMessage.Error>()
+			assertNull(stranger.receiveOrNullAfterClose())
+		}
+	}
+
+	@Test
+	fun `a game that fails ends alone, and the others go on`() = withHub(
+		newGame = { prepared, seats, random -> if (prepared.seed == 13) error("No game today") else prepared.game(seats, random) },
+	) { hub ->
+		// Ben's game has started, and waits for him, when Ann's fails.
+		val ben = client()
+		ben.menu("Ben")
+		ben.send(ClientMessage.CreateGame(againstABot(14)))
+		ben.skipTo<ServerMessage.Seated>()
+		val welcome = ben.skipTo<ServerMessage.Welcome>()
+		val question = ben.skipTo<ServerMessage.Question>()
+
+		client().use { ann ->
+			ann.menu("Ann")
+			ann.send(ClientMessage.CreateGame(againstABot(13)))
+			ann.skipTo<ServerMessage.Seated>()
+			ann.skipTo<ServerMessage.Error>()
+			assertNull(ann.receiveOrNullAfterClose(), "the connection is closed")
+		}
+		client().use { cy ->
+			val games = cy.menu("Cy")
+			assertTrue(games.none { "Ann" in it.people }, "the failed game is gone")
+			assertTrue(games.any { "Ben" in it.people })
+		}
+		ben.use { assertTrue(it.playRandomly(Random(6), welcome, question).result.scores.isNotEmpty()) }
+		assertTrue(hub.isActive, "the hub goes on")
+	}
+
+	@Test
+	fun `a game is dropped when everyone leaves before it starts`() = withHub {
+		val cy = client()
+		cy.menu("Cy")
+		client().use { ann ->
+			ann.menu("Ann")
+			ann.send(ClientMessage.CreateGame(GameSettings(seed = 10, players = 2)))
+			ann.skipTo<ServerMessage.Seated>()
+			cy.gamesUntil { games -> games.singleOrNull()?.people == listOf("Ann") }
+		}
+		cy.gamesUntil { it.isEmpty() }
+
+		// A creator turned away by their own game (the bot has their name) leaves no one in it.
+		client().use { bot ->
+			bot.menu("Bot")
+			bot.send(ClientMessage.CreateGame(againstABot(11)))
+			bot.skipTo<ServerMessage.Error>()
+			bot.gamesUntil { it.isEmpty() }
+		}
+		cy.gamesUntil { it.isEmpty() }
+		cy.close()
+	}
+}
+
+/** Says hello as [name], to a hub, which sends the games there are. */
+private fun TestClient.menu(name: String): List<GameSummary> {
+	send(ClientMessage.Hello(PROTOCOL_VERSION, name = name))
+	return next<ServerMessage.Games>().games
+}
+
+/** Reads lists of games until one that [fits], which it gives. */
+private fun TestClient.gamesUntil(fits: (List<GameSummary>) -> Boolean): List<GameSummary> {
+	while (true) {
+		val games = skipTo<ServerMessage.Games>().games
+		if (fits(games)) return games
+	}
+}

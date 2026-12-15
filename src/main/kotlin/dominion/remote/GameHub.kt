@@ -1,0 +1,223 @@
+package dominion.remote
+
+import dominion.cli.GameLog
+import dominion.cli.LoggingDecider
+import dominion.cli.NameColors
+import dominion.cli.resultLines
+import dominion.game.Game
+import dominion.game.Seat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
+import java.net.ServerSocket
+import java.nio.file.Path
+import kotlin.random.Random
+
+/**
+ * Hosts any number of games at once, over plain TCP, as [GameServer] hosts one (IDEAS.md, "Many
+ * games on one server"). A client says hello with a name, and is sent the games there are
+ * ([ServerMessage.Games], kept up to date while it chooses); then it creates one with its settings
+ * ([ClientMessage.CreateGame]) or joins one ([ClientMessage.JoinGame]), and from there it's in
+ * that game's [GameRoom], as with `dominion serve`. Each player's token starts with their game's
+ * number, so a hello with a token goes straight back to it.
+ *
+ * The hub runs in a lane of its own, and each game in its room's: so the hub's list of games
+ * needs no locks, and the games run side by side. Each game runs under a supervisor: one that
+ * fails ends alone, its players told, and the rest go on. A game that hasn't started and has no
+ * one left in it (its creator left) is dropped. Each game is logged to a file in [logDir], if
+ * there is one, as `serve` logs its game.
+ *
+ * [newGame] makes each game, from its setup, seats and random numbers: tests give one that fails.
+ */
+class GameHub(
+	private val listener: ServerSocket,
+	private val logDir: Path? = null,
+	/** Where to say what's going on: the host's console. */
+	private val say: (String) -> Unit = ::println,
+	private val newSeed: () -> Int = Random::nextInt,
+	private val turnLimit: Int = 1000,
+	private val newGame: (PreparedGame, List<Seat>, Random) -> Game = { prepared, seats, random -> prepared.game(seats, random) },
+) {
+	private val lane = Dispatchers.Default.limitedParallelism(1, "game hub")
+
+	private val door = Door(listener)
+
+	/** The games, by number, in the order they were created. */
+	private val games = linkedMapOf<Int, Hosted>()
+
+	private var lastId = 0
+
+	/** The connections choosing a game, which are sent the list whenever it changes. */
+	private val choosing = mutableSetOf<Connection>()
+
+	/** What the rooms say about themselves ([GameRoom]'s `changed`), from their lanes, for the hub's. */
+	private val changes = Channel<Pair<Int, RoomState>>(Channel.UNLIMITED)
+
+	/**
+	 * Where the games run: [run]'s supervisor scope. `lateinit` lets it be set after the hub is made,
+	 * as it can only be once [run] has started.
+	 */
+	private lateinit var scope: CoroutineScope
+
+	/**
+	 * Takes connections and hosts games until it's cancelled, which ends every game and connection.
+	 * It never returns otherwise: its type, `Nothing`, says so, as for a function that always throws.
+	 */
+	suspend fun run(): Nothing = withContext(lane) {
+		// In a `supervisorScope`, a coroutine that fails doesn't take the others with it, as it would
+		// in a `coroutineScope`: so one game's failure stays its own.
+		supervisorScope {
+			scope = this
+			launch { door.open(scope) { connection -> greet(connection) } }
+			launch { for ((id, state) in changes) changed(id, state) }
+			try {
+				awaitCancellation()
+			} finally {
+				// The connections' coroutines can't end while they wait on a socket: closing them lets them.
+				door.close()
+			}
+		}
+	}
+
+	/** Reads [connection]'s hello: a token goes to its game; a name chooses a game. */
+	private suspend fun greet(connection: Connection) {
+		val hello = connection.receiveHello() ?: return
+		val token = hello.token
+		if (token != null) {
+			val hosted = games[token.substringBefore('.').toIntOrNull()]
+			if (hosted == null) connection.send(ServerMessage.Error("No game here has that token: it may be over"))
+			else hosted.room.talkTo(connection, hello)
+		} else if (hello.name.isNullOrBlank()) {
+			connection.send(ServerMessage.Error("Say a name, to create or join a game, or a token to come back to one"))
+		} else {
+			choose(connection, hello)
+		}
+	}
+
+	/**
+	 * [connection] chooses a game, as [hello]'s name: it's sent the games, and can create one or
+	 * join one, until it's in one. Refused by the game (the name is taken there, it has started),
+	 * it's told why and chooses again.
+	 */
+	private suspend fun choose(connection: Connection, hello: ClientMessage.Hello) {
+		choosing += connection
+		try {
+			connection.send(list())
+			while (true) {
+				val message = connection.receive() ?: return
+				// Out of the list while it goes into a game, so it isn't sent the list just before it's seated.
+				choosing -= connection
+				val hosted = when (message) {
+					is ClientMessage.CreateGame -> create(connection, message.settings, hello.name.orEmpty())
+					is ClientMessage.JoinGame -> games[message.game].also { game ->
+						if (game == null) connection.send(ServerMessage.Error("There's no game ${message.game} here"))
+					}
+					else -> {
+						connection.send(ServerMessage.Error("Create a game or join one first"))
+						null
+					}
+				}
+				if (hosted != null && hosted.room.talkTo(connection, hello)) return
+				// Refused, and told why. A game it just created that turned it away (its name is a bot's)
+				// may have no one in it, so it would never be dropped as everyone left: it's dropped now.
+				if (hosted != null && message is ClientMessage.CreateGame && hosted.room.abandoned()) hosted.job.cancel()
+				choosing += connection
+				if (hosted != null) connection.send(list())
+			}
+		} finally {
+			choosing -= connection
+		}
+	}
+
+	/** A new game with [settings], created by [by]; or null, if they can't make one, once [connection] has been told why. */
+	private fun create(connection: Connection, settings: GameSettings, by: String): Hosted? {
+		val prepared = try {
+			settings.prepare(newSeed)
+		} catch (e: BadSettings) {
+			connection.send(ServerMessage.Error(e.message ?: "Those settings can't make a game"))
+			return null
+		}
+		val id = ++lastId
+		val title = "Dominion: game $id, created by $by (seed ${prepared.seed}" +
+			settings.setupWords().let { if (it.isEmpty()) ")" else ", with $it)" } + if (settings.cheats) ", with cheats on" else ""
+		val log = logDir?.let { GameLog.start(it, prepared.seed, listOf(title, prepared.setup.describe(NameColors.OFF))) }
+		val bots = prepared.botSeats()
+		val room = GameRoom(
+			settings.players, bots,
+			say = { say("Game $id: $it") },
+			undone = { game, player, prompt -> log?.undone(game, "($player undid, back to: $prompt)") },
+			cheats = settings.cheats,
+			tokenPrefix = "$id.",
+			changed = { state -> changes.trySend(id to state) },
+		)
+		val hosted = Hosted(id, prepared, room, bots.map { it.name })
+		games[id] = hosted
+		hosted.job = scope.launch { play(hosted, log) }
+		say("Game $id created by $by. " + prepared.setup.describe(NameColors.OFF).lines().first())
+		sendList()
+		return hosted
+	}
+
+	/** Plays [hosted]'s game to its end, logging it to [log], and drops it from the list after. */
+	private suspend fun play(hosted: Hosted, log: GameLog?) {
+		try {
+			val game = hosted.room.run(hosted.prepared::newRandom, { seats, random ->
+				val logged = if (log == null) seats else seats.map { Seat(it.name, LoggingDecider(it.decider, log)) }
+				newGame(hosted.prepared, logged, random)
+			}, turnLimit)
+			log?.finish(game, resultLines(game))
+			say("Game ${hosted.id} is over.")
+		} catch (e: CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			// The room has told its players, and the host. Caught here, so the hub goes on.
+			log?.note("\nThe game stopped: $e")
+		} finally {
+			games.remove(hosted.id)
+			sendList()
+		}
+	}
+
+	/** [id]'s room has changed: the list is sent again, and a game no one is waiting in any more is dropped. */
+	private fun changed(id: Int, state: RoomState) {
+		val hosted = games[id] ?: return
+		hosted.state = state
+		if (!state.started && state.people.isEmpty()) {
+			say("Game $id is dropped: everyone left before it started.")
+			hosted.job.cancel()
+		} else {
+			sendList()
+		}
+	}
+
+	private fun list() = ServerMessage.Games(games.values.map { it.summary() })
+
+	/** Sends the games to every connection choosing one. */
+	private fun sendList() {
+		val list = list()
+		for (connection in choosing) connection.send(list)
+	}
+}
+
+/** A game on the hub: its number, its setup, its room, its bots' names, how the room was last, and the coroutine it's played in. */
+private class Hosted(val id: Int, val prepared: PreparedGame, val room: GameRoom, val bots: List<String>) {
+	var state = RoomState(emptyList(), started = false, over = false)
+	lateinit var job: Job
+
+	fun summary() = GameSummary(
+		id = id,
+		kingdom = prepared.setup.kingdom.map { it.name },
+		events = prepared.setup.events.map { it.name },
+		people = state.people,
+		seats = prepared.settings.players,
+		bots = bots,
+		started = state.started,
+		cheats = prepared.settings.cheats,
+	)
+}

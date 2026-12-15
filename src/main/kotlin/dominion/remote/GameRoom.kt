@@ -50,6 +50,10 @@ internal class GameRoom(
 	private val undone: (game: Game, player: String, prompt: String) -> Unit = { _, _, _ -> },
 	/** Whether players may cheat, for testing ([ClientMessage.Give]): everyone is told so in the welcome. */
 	private val cheats: Boolean = false,
+	/** What each player's token starts with: on a server with several games, which game it's for. */
+	private val tokenPrefix: String = "",
+	/** Runs, in the room's lane, whenever who's here changes, the game starts, or it ends: for a server's list of games. */
+	private val changed: (RoomState) -> Unit = {},
 ) {
 	init {
 		require(remoteSeats >= 1) { "A server needs a player to connect" }
@@ -122,12 +126,24 @@ internal class GameRoom(
 		}
 	}
 
-	/** The game has stopped with [e], which is a bug: the host is told, and the players, whose connections will be closed. */
+	/** The game has stopped with [e], which is a bug: the host is told, and the players, whose connections are closed once they've been told. */
 	private fun failed(e: Exception) {
+		over = true
 		say("The game stopped: $e")
 		val error = ServerMessage.Error("The game has stopped: something went wrong on the server ($e)")
-		for (remote in remotes) remote.connection?.send(error)
+		for (remote in remotes) remote.connection?.run {
+			// `run` calls the block with the connection as `this`, if there is one (`?.`).
+			send(error)
+			close()
+		}
+		report()
 	}
+
+	/** Whether no one is in the room, and the game hasn't started: so no one will start it. */
+	suspend fun abandoned(): Boolean = withContext(lane) { !everyoneHere.isCompleted && remotes.isEmpty() }
+
+	/** Tells [changed] how the room is now. */
+	private fun report() = changed(RoomState(remotes.map { it.name }, started = everyoneHere.isCompleted, over = over))
 
 	/**
 	 * Plays the game to its end, in a coroutine of its own, so that an undo can stop it, wherever it
@@ -135,6 +151,7 @@ internal class GameRoom(
 	 */
 	private suspend fun CoroutineScope.play(newRandom: () -> Random, newGame: (List<Seat>, Random) -> Game, turnLimit: Int): Game {
 		everyoneHere.await()
+		report()
 		val random = newRandom()
 		seats = seat(random)
 		say("The game starts: " + seats.joinToString { it.name } + ".")
@@ -160,6 +177,7 @@ internal class GameRoom(
 			this@GameRoom.game = game
 		}
 		over = true
+		report()
 		for (remote in remotes) remote.decider.finish(game)
 		// Closing a channel ends the `for` loop reading it once what's in it has been read.
 		for (remote in remotes) remote.outgoing.close()
@@ -203,26 +221,29 @@ internal class GameRoom(
 	}
 
 	/**
-	 * Takes [connection], which said [hello], into the room: as a new player, or one coming back, or
-	 * else it's refused. Then reads what it sends, passing replies on to its player's decider, until
-	 * it ends. The server that took the connection has checked the hello's protocol.
+	 * Takes [connection], which said [hello], into the room: as a new player, or one coming back.
+	 * Then reads what it sends, passing replies on to its player's decider, until it ends, and gives
+	 * true. If it's refused (with the reason, [ServerMessage.Error]), gives false at once, leaving
+	 * the connection open, for the server to say what's next. The server that took the connection
+	 * has checked the hello's protocol.
 	 */
-	suspend fun talkTo(connection: Connection, hello: ClientMessage.Hello) = withContext(lane) {
-		val remote = admit(connection, hello)
-		if (remote != null) {
-			while (true) {
-				val message = connection.receive() ?: break
-				when {
-					// A connection that's been replaced by a newer one is no longer listened to.
-					remote.connection !== connection -> break
-					message is ClientMessage.Undo -> undo(remote, message.question)
-					message !is ClientMessage.Reply -> connection.send(ServerMessage.Error("You already have a place"))
-					game == null -> connection.send(ServerMessage.Error("The game hasn't started"))
-					else -> remote.incoming.send(message)
-				}
+	suspend fun talkTo(connection: Connection, hello: ClientMessage.Hello): Boolean = withContext(lane) {
+		// `return@withContext` returns from the lambda given to `withContext`, which is its value:
+		// a plain `return` would mean the whole function, which a lambda can't do here.
+		val remote = admit(connection, hello) ?: return@withContext false
+		while (true) {
+			val message = connection.receive() ?: break
+			when {
+				// A connection that's been replaced by a newer one is no longer listened to.
+				remote.connection !== connection -> break
+				message is ClientMessage.Undo -> undo(remote, message.question)
+				message !is ClientMessage.Reply -> connection.send(ServerMessage.Error("You already have a place"))
+				game == null -> connection.send(ServerMessage.Error("The game hasn't started"))
+				else -> remote.incoming.send(message)
 			}
 		}
 		closed(connection, remote)
+		true
 	}
 
 	/** Gives [connection] a place in the game, or a place it had back, or refuses it, with a reason, and gives null. */
@@ -242,7 +263,7 @@ internal class GameRoom(
 			everyoneHere.isCompleted -> refuse(if (over) "The game is over" else "The game has started")
 			name.isEmpty() -> refuse("Say a name to join, or a token to come back")
 			(remotes.map { it.name } + bots.map { it.name }).any { it.equals(name, ignoreCase = true) } -> refuse("$name is taken")
-			else -> Remote(name, token = UUID.randomUUID().toString()).also { remote ->
+			else -> Remote(name, token = tokenPrefix + UUID.randomUUID()).also { remote ->
 				remotes += remote
 				say("$name joined (${remotes.size} of $remoteSeats).")
 				attach(remote, connection)
@@ -273,10 +294,10 @@ internal class GameRoom(
 		}
 	}
 
-	/** [connection] has ended. If it was [remote]'s, they've left the game, or before it starts, the lobby. */
-	private fun closed(connection: Connection, remote: Remote?) {
+	/** [connection] has ended. If it was still [remote]'s, they've left the game, or before it starts, the lobby. */
+	private fun closed(connection: Connection, remote: Remote) {
 		connection.close()
-		if (remote == null || remote.connection !== connection) return
+		if (remote.connection !== connection) return
 		remote.connection = null
 		if (!everyoneHere.isCompleted) {
 			remotes -= remote
@@ -290,6 +311,7 @@ internal class GameRoom(
 	private fun sendLobby() {
 		val lobby = ServerMessage.Lobby(remotes.map { it.name } + bots.map { it.name }, waitingFor = remoteSeats - remotes.size)
 		for (remote in remotes) remote.connection?.send(lobby)
+		report()
 	}
 
 	/** Puts everyone in a random order, and makes each remote player's decider, for their seat. */
@@ -414,3 +436,6 @@ private class Remote(val name: String, val token: String) {
 	 */
 	lateinit var decider: RemoteDecider
 }
+
+/** How a room is, for a server's list of games: the people in it, whether the game has started, and whether it's over. */
+internal data class RoomState(val people: List<String>, val started: Boolean, val over: Boolean)

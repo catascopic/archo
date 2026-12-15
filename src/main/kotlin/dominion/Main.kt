@@ -34,6 +34,7 @@ import dominion.game.Game
 import dominion.game.Player
 import dominion.game.Seat
 import dominion.remote.BotKind
+import dominion.remote.GameHub
 import dominion.remote.GameServer
 import dominion.remote.GameSettings
 import dominion.remote.Pool
@@ -73,7 +74,8 @@ all but Preview.
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
 balanced buys money and a mix of Actions, with villages to play them.
 
-To host a game for players who connect from elsewhere, see dominion serve --help.
+To host a game for players who connect from elsewhere, see dominion serve --help; to host any
+number of games, which they create and join, dominion hub --help.
 
 Examples:
 
@@ -287,6 +289,29 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 	}
 }
 
+/** `dominion hub`: hosts any number of games, which players create and join when they connect. */
+private class HubCommand : CliktCommand(name = "dominion hub") {
+	override fun help(context: Context) =
+		"Host games for players who connect from elsewhere: each player connects to the port, says hello with a name, and creates a game (against bots, or for others to join) or joins one. Runs until stopped (Ctrl+C)."
+
+	private val port by option("-o", "--port", help = "The port players connect to (default 7777; 0 for any free one, which is printed).")
+		.int().restrictTo(0..65535).default(7777)
+
+	private val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
+		.path(canBeFile = false)
+
+	override fun run() {
+		val listener = try {
+			ServerSocket(port)
+		} catch (e: IOException) {
+			throw CliktError("Can't take connections on port $port: ${e.message}")
+		}
+		println("Hosting games on port ${listener.localPort}.")
+		val logs = logDir ?: Path.of(System.getProperty("user.home"), "dominion-logs")
+		runBlocking { GameHub(listener, logs).run() }
+	}
+}
+
 /**
  * Ends the program when standard input closes, whatever the game is doing. A program that started
  * this one holds its input open and closes it when it ends (or when it dies, since the operating
@@ -326,10 +351,13 @@ private inline fun <T> readingWords(read: () -> T): T = try {
 	throw UsageError(e.message ?: "Bad arguments.")
 }
 
-/** `dominion serve …` is the server; anything else is a game at this console. */
+/** `dominion serve …` hosts one game, `dominion hub …` any number; anything else is a game at this console. */
 fun main(args: Array<String>) {
-	if (args.firstOrNull() == "serve") ServeCommand().main(args.drop(1))
-	else DominionCommand().main(args)
+	when (args.firstOrNull()) {
+		"serve" -> ServeCommand().main(args.drop(1))
+		"hub" -> HubCommand().main(args.drop(1))
+		else -> DominionCommand().main(args)
+	}
 }
 
 private suspend fun play(options: Options) {

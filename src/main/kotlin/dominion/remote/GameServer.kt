@@ -3,12 +3,10 @@ package dominion.remote
 import dominion.game.Game
 import dominion.game.Seat
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import java.net.ServerSocket
 import kotlin.random.Random
 
@@ -44,8 +42,8 @@ class GameServer(
 	/** Where the server's own work runs: taking connections and reading hellos. */
 	private val lane = Dispatchers.Default.limitedParallelism(1, "game server")
 
-	/** Every connection open, in the room or not, so they can all be closed at the end. */
-	private val connections = mutableSetOf<Connection>()
+	/** Takes the connections, and closes them all at the end. */
+	private val door = Door(listener)
 
 	/**
 	 * Takes connections, and plays the game once its players are here: see [GameRoom.run], which
@@ -57,7 +55,8 @@ class GameServer(
 		// `coroutineScope` returns only once every coroutine launched inside it has finished, so
 		// every connection is done with when this returns.
 		val played = coroutineScope {
-			launch { acceptConnections() }
+			val scope = this
+			launch { door.open(scope) { connection -> greet(connection) } }
 			// A failure is kept, as a `Result`, rather than thrown here: thrown out of `coroutineScope`,
 			// it would stop the coroutines writing to the connections, before they'd sent the room's
 			// word that the game has stopped. A `Result` holds a value or the exception that came
@@ -69,48 +68,16 @@ class GameServer(
 			} catch (e: Exception) {
 				Result.failure(e)
 			} finally {
-				// Whether the game ended or failed, stop taking connections and end the ones open, once
-				// what's queued for them is written. Their coroutines can't finish while they're waiting
-				// on a socket, so this lets them.
-				listener.close()
-				connections.toList().forEach(Connection::close)
+				// Whether the game ended or failed.
+				door.close()
 			}
 		}
 		played.getOrThrow()
 	}
 
-	/**
-	 * Takes each connection as it comes, until [listener] is closed. An extension of
-	 * `CoroutineScope`, so the coroutines it launches belong to the scope it's called in: [run]'s.
-	 */
-	private suspend fun CoroutineScope.acceptConnections() {
-		while (true) {
-			// `accept` waits for the next connection; closing the listener ends the wait with an exception.
-			val socket = try {
-				withContext(Dispatchers.IO) { listener.accept() }
-			} catch (_: IOException) {
-				return
-			}
-			val connection = Connection(socket)
-			connections += connection
-			launch { connection.writeAll() }
-			launch { greet(connection) }
-		}
-	}
-
-	/** Waits for [connection]'s hello, and hands it to the room if the hello is one this server understands; then it's done with. */
+	/** Waits for [connection]'s hello, and hands it to the room if it's one this server understands. */
 	private suspend fun greet(connection: Connection) {
-		try {
-			when (val hello = connection.receive()) {
-				null -> {}
-				is ClientMessage.Hello ->
-					if (hello.protocol != PROTOCOL_VERSION) connection.send(ServerMessage.Error("This server speaks protocol $PROTOCOL_VERSION, not ${hello.protocol}"))
-					else room.talkTo(connection, hello)
-				else -> connection.send(ServerMessage.Error("Say hello first"))
-			}
-		} finally {
-			connection.close()
-			connections -= connection
-		}
+		val hello = connection.receiveHello() ?: return
+		room.talkTo(connection, hello)
 	}
 }

@@ -73,6 +73,9 @@ class GameLog private constructor(private val file: Path, private val viewerSeat
 		written = game.log.size
 	}
 
+	/** Writes [note] as it is: for a game that stopped without a result. */
+	fun note(note: String) = append("$note\n")
+
 	/** The last events, then [lines] (the result), and the log is complete. */
 	fun finish(game: Game, lines: List<String>) {
 		catchUp(game)
