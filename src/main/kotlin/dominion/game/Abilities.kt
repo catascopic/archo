@@ -42,6 +42,12 @@ sealed interface Lifetime {
 	class WhileRemains(val card: Tracked) : Lifetime
 
 	/**
+	 * While any cards remain in [zone], across turns (Archive: the cards it set aside). It ends
+	 * once the zone is empty, and a Duration it keeps in play then leaves in that turn's Clean-up.
+	 */
+	class WhileAnyIn(val zone: Zone) : Lifetime
+
+	/**
 	 * No time limit. For an ability that happens once, at a moment still to come (Caravan's start
 	 * of next turn, Outpost's extra turn), it lasts until it has happened. A game rule's abilities
 	 * have it too ([GameRule.GlobalAbilities]: Footpad's draw), and so do abilities for the rest of
@@ -117,6 +123,15 @@ class PlayerControl(val controlled: Player, val controller: Player) : Modifier
 
 /** Attacks other players play don't affect the owner (Lighthouse). See [Game.isProtectedFromAttacks]. */
 data object AttackProtection : Modifier
+
+/**
+ * The first card [which] allows that [player] plays on their own turn follows [instead], not its
+ * own instructions (Enchantress: an Action gives +1 Card and +1 Action). Only what playing it
+ * does: the play still counts, Reactions to an Attack still happen first, and what other
+ * abilities do after it is played still happens. Several replace the same play once. See
+ * [Turn.instructionsFor].
+ */
+class FirstPlayReplaced(val player: Player, val which: CardSpec, val instead: Instructions) : Modifier
 
 /**
  * Each time the owner plays a card [which] allows, they first get +[amount] [bonus], before the
@@ -274,9 +289,10 @@ class WhenGains(
 	private val movesGainedCard: Boolean,
 	private val onlyIfBought: Boolean,
 	private val from: Zone?,
+	/** Only the next time (Charm): see [OngoingScope.whenGains]. */
+	override val once: Boolean,
 	private val effect: suspend TriggerScope.(gained: Tracked) -> Unit,
 ) : Triggered {
-	override val once = false
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
 		if (occurrence !is Occurrence.CardGained || occurrence.gainer != gainer || resolver != doneBy) return null
@@ -486,17 +502,19 @@ class Ability internal constructor(
 		Lifetime.ThisTurn -> game.currentTurnNumber == setUpIn
 		is Lifetime.WhileRemains -> tiedTo.all(game::isTrackable)
 		is Lifetime.DuringTurn -> game.isPlaying(lifetime.turn)
+		is Lifetime.WhileAnyIn -> !lifetime.zone.isEmpty()
 		Lifetime.UntilNextTurn, Lifetime.Unlimited -> true
 	}
 
 	/**
 	 * Whether it goes on after this turn: it isn't for this turn only, nothing it's tied to has
-	 * been lost track of, and if it's for an extra turn, that turn is still to come (the ability
-	 * that gives it hasn't happened yet).
+	 * been lost track of, if it's for an extra turn, that turn is still to come (the ability
+	 * that gives it hasn't happened yet), and if it's while cards remain somewhere, some do.
 	 */
 	internal fun outlastsThisTurn(game: Game): Boolean =
 		lifetime != Lifetime.ThisTurn && tiedTo.all(game::isTrackable) &&
-			(lifetime !is Lifetime.DuringTurn || lifetime.turn.ability in game.abilities)
+			(lifetime !is Lifetime.DuringTurn || lifetime.turn.ability in game.abilities) &&
+			(lifetime !is Lifetime.WhileAnyIn || !lifetime.zone.isEmpty())
 
 	/**
 	 * Whether resolving it before or after a copy's makes no difference: it goes on after
@@ -504,6 +522,9 @@ class Ability internal constructor(
 	 * so which of two resolves first decides which card stays (two Outposts).
 	 */
 	internal val orderCantMatter: Boolean get() = (does as? Triggered)?.once != true || keeps.isEmpty()
+
+	/** Whether it ends as it resolves ([Triggered.once]). */
+	internal val happensOnce: Boolean get() = (does as? Triggered)?.once == true
 
 	/** What [resolver] must do because [occurrence] set this off, or null if it didn't (or this isn't [Triggered]). */
 	internal fun responseTo(occurrence: Occurrence, resolver: Player, game: Game): Response? =
@@ -567,7 +588,24 @@ class Abilities internal constructor() {
 	/** Ends [ability] now: it happened once, or ended itself ("once this turn": Sailor). */
 	internal fun remove(ability: Ability) {
 		all.remove(ability)
+		spent.remove(ability)
 	}
+
+	/**
+	 * Once-only abilities that have triggered and not resolved yet: "the next time" has come, so
+	 * nothing else can set them off (two Charms on one gain). See [Game.respondTo].
+	 */
+	private val spent = mutableSetOf<Ability>()
+
+	/** Marks [ability] as triggered ([spent]). False if it already was, in a window still open. */
+	internal fun spend(ability: Ability): Boolean = spent.add(ability)
+
+	/** Its window has closed: whatever of [abilities] didn't resolve (it couldn't) can trigger again. */
+	internal fun unspend(abilities: List<Ability>) {
+		spent.removeAll(abilities.toSet())
+	}
+
+	internal fun isSpent(ability: Ability): Boolean = ability in spent
 
 	/** Every ability working right now, oldest first. */
 	internal fun inEffect(game: Game): List<Ability> = all.filter { it.isInEffect(game) }

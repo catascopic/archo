@@ -15,6 +15,10 @@ from .messages import CardsAsk, OfferedCard
 # console (ConsoleDecider's KEPT_BY_ENTER) has the same list.
 KEPT_BY_ENTER = {"Spoils"}
 
+# Treasures that Enter plays before the rest, because they play another Treasure from the hand
+# (Crown, which asks which one): played after the others, they'd find none left.
+PLAYED_FIRST_BY_ENTER = {"Crown"}
+
 
 class BadInput(Exception):
 	"""What was typed doesn't answer the question: the message is shown and the question asked again."""
@@ -123,7 +127,8 @@ def parse_cards(
 	words = tokens(text)
 	if not words:
 		if play_all_by_default:
-			return [option for option in ask.options if option.name not in KEPT_BY_ENTER]  # may be none: that stops
+			played = [option for option in ask.options if option.name not in KEPT_BY_ENTER]  # may be none: that stops
+			return sorted(played, key=lambda option: option.name not in PLAYED_FIRST_BY_ENTER)  # stable: the rest keep their order
 		if ask.min == 0 or ask.optional:
 			return []
 		raise BadInput(count_hint(ask))

@@ -1,6 +1,12 @@
 package dominion.bots
 
 import dominion.cards.Alchemist
+import dominion.cards.Archive
+import dominion.cards.ChariotRace
+import dominion.cards.CityQuarter
+import dominion.cards.Crown
+import dominion.cards.Forum
+import dominion.cards.Groundskeeper
 import dominion.cards.Artificer
 import dominion.cards.CaravanGuard
 import dominion.cards.Dungeon
@@ -110,16 +116,17 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Procession, BanditCamp, Urchin, Madman, Necropolis, RuinedVillage, DameMolly, SirBailey,
 	Artificer, CaravanGuard, Dungeon, LostCity, Magpie, Port, Raze, Storyteller, Guide, Ratcatcher, RoyalCarriage, Transmogrify,
 	Page, TreasureHunter, Fugitive, Champion,
+	Archive, ChariotRace, CityQuarter, Crown, Forum, Groundskeeper,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
-internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt, Procession, Disciple)
+internal val THRONE_ROOMS: Set<CardDef> = setOf(ThroneRoom, KingsCourt, Procession, Disciple, Crown)
 
 /** Actions that give +2 Actions or more, so they make room to play a terminal Action as well. */
 internal val VILLAGES: Set<CardDef> = setOf(
 	Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
 	WorkersVillage, City, University, Crossroads, Inn, WanderingMinstrel, Fortress, BanditCamp, Madman, Necropolis,
-	DameMolly, LostCity, Port,
+	DameMolly, LostCity, Port, CityQuarter,
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */

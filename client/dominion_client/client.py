@@ -579,7 +579,11 @@ class Client:
 		if forced is not None:
 			self.line(f"{question["prompt"]}: {", ".join(option.name for option in forced)}")
 			return reply(forced)
-		play_all = ask.purpose == "PLAY" and ask.min == 0 and all(self.book.is_type(o.name, "Treasure") for o in options)
+		# Playing Treasures, where Enter plays them all. Not a lone Action-Treasure (Crown) in the
+		# Action phase: that's playing an Action, and Enter plays none.
+		play_all = ask.purpose == "PLAY" and ask.min == 0 and all(self.book.is_type(o.name, "Treasure") for o in options) and (
+			view.turn is not None and view.turn.phase == "BUY" or any(not self.book.is_type(o.name, "Action") for o in options)
+		)
 
 		def render() -> None:
 			self.line()

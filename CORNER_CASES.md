@@ -1022,6 +1022,43 @@ it".* (`InheritanceTest`)
 - **Triumph counts every card gained this turn, the Estate included**, and gives nothing if no
   Estate was gained.
 - **Wedding gives its VP even with no Gold left.**
+- **Archive sets aside what it can**, up to 3, and puts one into the hand now and one at the start
+  of each later turn while any are left: it stays in play exactly that long, and leaves in the
+  Clean-up of the turn it gives the last one (this turn, with none). The last card needs no
+  choosing. Under Throne Room each play keeps its own 3, and the Throne Room stays as long as
+  either.
+- **Chariot Race compares current costs, part by part**: its card must cost at least as much in
+  every part and more in one (0 and 4D is more than $0; 8D isn't more than $3, nor less). No card
+  on either side gives nothing, and so does the −1 Card token taking its draw. The other
+  player's card goes back on top.
+- **Charm's gain is the next gain only, of a differently named card with the gained card's cost
+  then.** Several Charms all answer that same gain, so each may take a copy of what another took
+  but never the gained card's name: a Charm that has triggered is used up, and the card another
+  Charm gains doesn't set it off (see Triggers).
+- **Crown plays a Treasure twice in the Buy phase and an Action twice otherwise** (the Action
+  phase, or played by Throne Room there). Throne Room + Crown plays two Actions twice each.
+  Played in the Buy phase it still counts as an Action played, so it can be the Action Enchantress
+  replaces.
+- **Enchantress replaces what the first Action each other player plays on their own turn does**:
+  +1 Card and +1 Action instead. Only that: the play counts, Reactions to it still happen, and
+  abilities after it is played do too. Two Enchantresses replace it once. A replaced Duration
+  sets nothing up and is discarded that turn. The Enchantress player's own Actions aren't
+  affected, and from the start of their next turn nobody's is.
+- **Forum's +1 Buy is when you gain it**, so buying it gives the Buy back; on another player's
+  turn it gives nothing.
+- **Groundskeeper's +1 VP is per Victory card gained this turn**, from each play (Throne Room:
+  +2 each), and none on later turns.
+- **Legionary's Attack needs a Gold revealed from the hand**, which stays there; without one
+  (or if you choose not to) it's just +$3. Each other player discards down to 2, then draws.
+- **Sacrifice gives what each type of the trashed card says**, so Great Hall gives +2 Cards,
+  +2 Actions and +2 VP; a Curse gives nothing.
+- **Advance gains only if it trashed an Action**, and **Ritual trashes only if it gained the
+  Curse**; Ritual's VP are the trashed card's $ cost. **Dominate's VP need the Province.**
+- **Banquet gains its non-Victory card even with no Coppers left**, and **Conquest counts the
+  Silvers gained before it this turn**, so with one already it gives 3 VP.
+- **Delve's +1 Buy gives back the one buying it used**, so with $4 it can be bought twice.
+- **Salt the Earth trashes a Victory card from the top of a Supply pile**, and **Windfall gains
+  only with both the deck and the discard pile empty**.
 
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
@@ -1076,6 +1113,10 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   It should now (the window asks again after each response), but no card can set that up yet.
 - **If resolving one ability triggers another, the new one resolves first**, before the first
   continues (Graverobber trashing a Cultist: draw from Cultist, then Graverobber gains).
+- **A once-only ability is used up as soon as it triggers**, not when it resolves: "the next time
+  you gain a card" (Charm) answers the gain that set it off, and a gain made while it waits, by
+  another ability resolving first (another Charm), doesn't set it off again. (`EmpiresTest`, two
+  Charms.)
 
 ### Gaining, trashing, discarding
 - **In Clean-up the player chooses the order cards leave play**, since it can matter for

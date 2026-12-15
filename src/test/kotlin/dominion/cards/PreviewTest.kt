@@ -121,7 +121,7 @@ class PreviewBotGameTest {
 	@Test
 	fun `bots can play games with Distant Lands, and only played ones score`() = runBlocking<Unit> {
 		for (seed in 1..10) {
-			val kingdom = listOf(DistantLands) + CURRENT_KINGDOM_CARDS.shuffled(Random(seed)).take(9)
+			val kingdom = listOf(DistantLands) + (CURRENT_KINGDOM_CARDS - DistantLands).shuffled(Random(seed)).take(9)
 			val extraPiles = chooseExtraPiles(kingdom, CURRENT_KINGDOM_CARDS, Random(seed))
 			val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), extraPiles = extraPiles)
 			game.playToEnd(turnLimit = 300)

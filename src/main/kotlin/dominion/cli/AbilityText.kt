@@ -17,6 +17,7 @@ import dominion.game.CleanUpDraw
 import dominion.game.CleanUpExtraDraw
 import dominion.game.CoinValueChange
 import dominion.game.CostChange
+import dominion.game.FirstPlayReplaced
 import dominion.game.Game
 import dominion.game.GameRule
 import dominion.game.KingdomPile
@@ -93,7 +94,9 @@ private fun whenItWorks(ability: Ability, viewer: Player): String {
 	val lifetime = ability.lifetime
 	return when (ability.does) {
 		is AtStartOfTurn, PlayAtStartOfTurn -> "At the start of $whose next turn"
-		is AtStartOfEachTurn -> "At the start of each of $whose turns"
+		is AtStartOfEachTurn ->
+			if (lifetime is Lifetime.WhileAnyIn) "At the start of each of $whose turns, while cards remain ${lifetime.zone.name}"
+			else "At the start of each of $whose turns"
 		is AtEndOfBuyPhase -> "At the end of $whose Buy phase"
 		is AtStartOfCleanUp -> "At the start of $whose Clean-up"
 		is AtEndOfTurn ->
@@ -105,6 +108,7 @@ private fun whenItWorks(ability: Ability, viewer: Player): String {
 			Lifetime.UntilNextTurn -> "Until $whose next turn"
 			is Lifetime.WhileRemains -> "While the ${lifetime.card.card.def} stays where it is"
 			is Lifetime.DuringTurn -> "During ${whose(lifetime.turn.taker, viewer)} extra turn"
+			is Lifetime.WhileAnyIn -> "While cards remain ${lifetime.zone.name}"
 			Lifetime.Unlimited -> "From now on"
 		}
 	}
@@ -124,7 +128,7 @@ private fun whatItDoes(ability: Ability, viewer: Player): String? {
 		is PlayerControl -> "${says(does.controller, viewer, "make")} ${whose(does.controlled, viewer)} decisions"
 		is AfterTurn -> "${says(does.taker, viewer, "take")} an extra turn"
 		PlayAtStartOfTurn -> "play ${ability.name}"
-		is CoinValueChange, is BonusChange, is AtStartOfTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
+		is CoinValueChange, is BonusChange, is FirstPlayReplaced, is AtStartOfTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
 		is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
 	}
 }

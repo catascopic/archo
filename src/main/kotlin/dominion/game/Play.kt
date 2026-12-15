@@ -37,7 +37,9 @@ class Play internal constructor(
 	 * it makes (Coppersmith). Not the same as [plusCoins], which those changes don't touch.
 	 * It isn't logged as a bonus: playing Copper says it already.
 	 */
-	fun produceCoins() = turn.giveBonus(Bonus.COINS, game.coinValueOf(card), this, inLog = false)
+	fun produceCoins() {
+		turn.giveBonus(Bonus.COINS, game.coinValueOf(card), this, inLog = false)
+	}
 
 	/** This Treasure produces a Potion (Alchemy's Potion), to spend on a card with a Potion in its cost. */
 	fun producePotion() = turn.producePotion(this)
@@ -88,6 +90,14 @@ class Play internal constructor(
 	 * track of the card, if it ever does (2025 rule).
 	 */
 	fun atStartOfEachTurn(effect: suspend Play.() -> Unit): Ability = setUpAbility(Lifetime.Unlimited, AtStartOfEachTurn(effect))
+
+	/**
+	 * While any cards remain in [zone], at the start of each of this player's turns [effect]
+	 * happens (Archive: put one of the cards it set aside into your hand). A Duration stays in
+	 * play as long as that, and leaves in the Clean-up of the turn the zone runs out.
+	 */
+	fun atStartOfEachTurnWhileAnyIn(zone: Zone, effect: suspend Play.() -> Unit): Ability =
+		setUpAbility(Lifetime.WhileAnyIn(zone), AtStartOfEachTurn(effect))
 
 	/**
 	 * [taker] takes an extra turn after this one: extra turns always come between turns. Each
@@ -290,6 +300,14 @@ class OngoingScope internal constructor(
 	fun protectFromAttacks() = setUp(AttackProtection)
 
 	/**
+	 * The first card [which] allows that [victim] plays on their own turn follows [instead] rather
+	 * than its own instructions (Enchantress). See [FirstPlayReplaced]. Inside [instead], use only
+	 * its receiver, the play: the ability keeps the lambda.
+	 */
+	fun replaceFirstPlay(victim: Player, which: CardSpec, about: String, instead: Instructions) =
+		setUp(FirstPlayReplaced(victim, which, instead), about)
+
+	/**
 	 * When you play a card [which] allows, you first get +[amount] [bonus] (Champion:
 	 * `firstGetWhenPlaying(ActionCard, Bonus.ACTIONS)`). See [PlayBonus].
 	 */
@@ -352,7 +370,9 @@ class OngoingScope internal constructor(
 	 * (Sailor plays it): then once something else has moved it first, there's nothing left to
 	 * do, and the player isn't asked. Set [onlyIfBought] for "if you bought it" (Hoard): only the
 	 * gain that buying a card leads to sets it off. Give [from] for only cards gained from there
-	 * (Trade Route's token: from its pile).
+	 * (Trade Route's token: from its pile). Set [nextTimeOnly] for "the next time you gain a card"
+	 * (Charm): it ends as it resolves, and once a gain has set it off, no other can, even one that
+	 * happens before it resolves.
 	 */
 	fun whenGains(
 		gainer: Player,
@@ -362,8 +382,9 @@ class OngoingScope internal constructor(
 		movesGainedCard: Boolean = false,
 		onlyIfBought: Boolean = false,
 		from: Zone? = null,
+		nextTimeOnly: Boolean = false,
 		effect: suspend TriggerScope.(gained: Tracked) -> Unit,
-	) = setUp(WhenGains(gainer, condition, doneBy, movesGainedCard, onlyIfBought, from, effect), about)
+	) = setUp(WhenGains(gainer, condition, doneBy, movesGainedCard, onlyIfBought, from, nextTimeOnly, effect), about)
 
 	/**
 	 * Whenever [buyer] buys a card that [condition] picks out, they do [effect] (Talisman: gain a

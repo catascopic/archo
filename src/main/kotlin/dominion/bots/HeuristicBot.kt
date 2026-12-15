@@ -6,6 +6,7 @@ import dominion.game.BuyChoice
 import dominion.game.Purchase
 import dominion.game.CardDef
 import dominion.game.CardType
+import dominion.game.Phase
 import dominion.game.GainReaction
 import dominion.cards.Apprentice
 import dominion.cards.BagOfGold
@@ -28,6 +29,7 @@ import dominion.cards.Clerk
 import dominion.cards.Copper
 import dominion.cards.Coronet
 import dominion.cards.Courser
+import dominion.cards.Crown
 import dominion.cards.CrystalBall
 import dominion.cards.Curse
 import dominion.cards.DeathCart
@@ -187,7 +189,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		val options = choice.options
 		val preferred: List<Card> = when (choice.purpose) {
 			Purpose.PLAY -> when {
-				options.all { game.isType(it, CardType.TREASURE) } -> {
+				// Treasures to play, but not a lone Action-Treasure in the Action phase (Crown), which is an Action there.
+				options.all { game.isType(it, CardType.TREASURE) } &&
+					(game.currentTurn?.phase == Phase.BUY || options.any { !game.isType(it, CardType.ACTION) }) -> {
 					val playable = treasuresToPlay(game, player, options)
 					// Only one may be played (Tiara, or the last Treasure in hand): the one that makes the most.
 					// At most as many as it may play (Storyteller: 3).
@@ -250,7 +254,11 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			// Spy: they lose a card worth drawing; junk stays on top for them to draw. Advisor: the best one.
 			Purpose.DISCARD_FOR_OPPONENT -> options.filterNot { game.isType(it, CardType.VICTORY) || it.def == Curse || it.def == Copper }
 				.sortedByDescending { game.priceOf(it.def) }
-			Purpose.TAKE_INTO_HAND -> options // Counting House: every Copper
+			// Counting House: every Copper. Archive: one, the best, and junk and Victory cards last.
+			Purpose.TAKE_INTO_HAND -> options.sortedByDescending {
+				if (isJunk(game, player, it.def) || game.isType(it, CardType.VICTORY) && !game.isType(it, CardType.ACTION)) -1
+				else game.priceOf(it.def)
+			}
 			// Annex: what it doesn't want to draw soon stays out of the deck.
 			Purpose.LEAVE_IN_DISCARD -> options.filter {
 				isJunk(game, player, it.def) || game.isType(it, CardType.VICTORY) && !game.isType(it, CardType.ACTION)
@@ -633,6 +641,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	private fun worthPlaying(game: Game, player: Player, card: CardDef): Boolean = when (card) {
 		TreasureMap -> player.hand.count { it.def == TreasureMap } >= 2
+		// With no Action to play twice, it's better kept for the Buy phase, to play a Treasure twice.
+		Crown -> player.hand.count { game.isType(it, CardType.ACTION) } >= 2
 		in MUST_TRASH -> hasJunkToTrash(game, player, card)
 		else -> true
 	}

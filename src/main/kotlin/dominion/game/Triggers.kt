@@ -233,6 +233,10 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 	// they triggered. Each keeps the latest response offered for it, so when its card stops
 	// offering one (a Royal Seal that left play), the last one stands.
 	val triggered = order.associateWith { LinkedHashMap<Pair<Occurrence, Any>, Offer>() }
+	// Once-only abilities that triggered in this window: spent until they resolve, so another
+	// occurrence, in a window this one opens, can't set them off too (two Charms: the second
+	// answers the same gain as the first, not the card the first one gains).
+	val spentHere = mutableListOf<Ability>()
 	// What everyone could respond with, worked out only when it could have changed: at the start,
 	// and after each response resolves. A player passing changes nothing, so the next player is
 	// asked from the same look. Null means look again.
@@ -245,7 +249,11 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 		val offersByPlayer = now ?: lookForOffers(order, occurrences, used).also { fresh ->
 			now = fresh
 			for ((player, offers) in fresh) {
-				for (offer in offers.filter { it.response.oncePerOccurrence }) triggered.getValue(player)[offer.key] = offer
+				for (offer in offers.filter { it.response.oncePerOccurrence }) {
+					triggered.getValue(player)[offer.key] = offer
+					val once = (offer.response.ability as? Ability)?.takeIf { it.happensOnce }
+					if (once != null && abilities.spend(once)) spentHere += once
+				}
 			}
 		}
 		val scope = PlayerScope(this, order[i])
@@ -277,6 +285,7 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 			i = 0
 		}
 	}
+	abilities.unspend(spentHere)
 }
 
 /**
@@ -304,6 +313,8 @@ private fun Game.lookForOffers(
 		occurrences
 			.flatMap { occurrence -> scope.responsesTo(occurrence, inEffect).map { Offer(occurrence, it) } }
 			.filterNot { it.response.oncePerOccurrence && it.key in used }
+			// One spent in a window still open resolves there, as triggered then (see respondTo).
+			.filterNot { (it.response.ability as? Ability)?.let(abilities::isSpent) == true }
 	}
 }
 

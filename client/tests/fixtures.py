@@ -6,6 +6,8 @@ from dominion_client.messages import PROTOCOL_VERSION, CardsAsk, OfferedCard
 CARDS = [
 	{"name": "Copper", "cost": "$0", "types": ["Treasure"], "summary": "$1."},
 	{"name": "Silver", "cost": "$3", "types": ["Treasure"], "summary": "$2."},
+	{"name": "Gold", "cost": "$6", "types": ["Treasure"], "summary": "$3."},
+	{"name": "Crown", "cost": "$5", "types": ["Action", "Treasure"], "summary": "Play an Action twice, or in the Buy phase a Treasure."},
 	{"name": "Spoils", "cost": "$0", "types": ["Treasure"], "summary": "$3. Returns to the Spoils pile when played."},
 	{"name": "Estate", "cost": "$2", "types": ["Victory"], "summary": "1 VP."},
 	{"name": "Smithy", "cost": "$4", "types": ["Action"], "summary": "+3 Cards."},

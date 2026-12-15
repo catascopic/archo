@@ -47,9 +47,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/**
 	 * "+N Cards", from a play or from an ability outside one. Not the same as [draw]: only bonuses
-	 * can be changed by other cards.
+	 * can be changed by other cards. Returns the cards drawn, for "+1 Card, revealing it" (Chariot
+	 * Race): none if the −1 Card token took the draw's place, or there was nothing to draw.
 	 */
-	fun plusCards(amount: Int) = giveBonus(Bonus.CARDS, amount)
+	fun plusCards(amount: Int): List<Card> = game.currentTurn?.giveBonus(Bonus.CARDS, amount, this).orEmpty()
 
 	/** "+N Actions". */
 	fun plusActions(amount: Int) = giveBonus(Bonus.ACTIONS, amount)
@@ -757,6 +758,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** A fresh zone for cards this player is looking at, which only they see (Pearl Diver, Sentry). */
 	private fun newLookingAtZone(): Zone = LookingAtZone(player.id)
+
+	/**
+	 * A fresh zone for cards set aside face down across turns, several together (Archive): only
+	 * this player sees which. For one card, [setAsideFaceDown] makes its own.
+	 */
+	fun newFaceDownZone(name: String): Zone = FaceDownZone(name, player.id)
 
 	/** A fresh zone for cards set aside face up across turns (Blockade), shown to everyone. */
 	fun newFaceUpZone(name: String): FaceUpZone = FaceUpZone(name, player.id)

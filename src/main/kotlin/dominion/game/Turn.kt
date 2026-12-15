@@ -161,26 +161,25 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 * Every +Cards, +Actions, +Buys and +$ comes through here, with the scope of the player it's for
 	 * (a play, an ability outside one, or spending Coffers, which is +$ too), so effects that change
 	 * bonuses step in at this one place: Snowy Village through a [BonusChange], and the −$1 token. (Way of the Chameleon, which turns +Cards into +$, will need
-	 * changes that can swap the kind of bonus, not just the amount.)
+	 * changes that can swap the kind of bonus, not just the amount.) Returns the cards a +Cards
+	 * drew, and none for the others.
 	 */
-	internal fun giveBonus(bonus: Bonus, given: Int, from: PlayerScope, inLog: Boolean = true) {
+	internal fun giveBonus(bonus: Bonus, given: Int, from: PlayerScope, inLog: Boolean = true): List<Card> {
 		val amount = if (bonus == Bonus.COINS) afterMinusCoinToken(from.player, given) else given
 		// Another player's card played on this turn (Pirate as a Reaction): their own pools are
 		// empty on someone else's turn and nothing uses them, so only +Cards does anything. And
 		// this turn's changes (Snowy Village) are for this turn's player.
-		if (from.player != player) {
-			if (bonus == Bonus.CARDS) from.draw(amount)
-			return
-		}
+		if (from.player != player) return if (bonus == Bonus.CARDS) from.draw(amount) else emptyList()
 		val adjusted = adjustBonus(bonus, amount)
 		// +Cards is in the log as the draw; a bonus changed to nothing (Actions ignored) isn't one.
 		if (inLog && bonus != Bonus.CARDS && adjusted != 0) game.record(GameEvent.BonusGiven(player.id, bonus, adjusted))
 		when (bonus) {
-			Bonus.CARDS -> you.draw(adjusted)
+			Bonus.CARDS -> return you.draw(adjusted)
 			Bonus.ACTIONS -> record.actions += adjusted
 			Bonus.BUYS -> record.buys += adjusted
 			Bonus.COINS -> record.coins += adjusted
 		}
+		return emptyList()
 	}
 
 	/**
@@ -271,11 +270,12 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		}
 
 	/**
-	 * Decides which instructions [play] follows. For now that's always the card's own. This is
-	 * where Enchantress, Highwayman ("does nothing"), Enlightenment and the Ways will substitute
-	 * different instructions.
+	 * Decides which instructions [play] follows: usually the card's own. Enchantress replaces those
+	 * of a player's first Action on their turn ([FirstPlayReplaced]); Highwayman ("does nothing"),
+	 * Enlightenment and the Ways will substitute different instructions here too.
 	 */
 	private fun instructionsFor(play: Play): Instructions {
+		replacementFor(play)?.let { return it }
 		val playable = play.card.def as? Playable
 		if (playable != null) return { with(playable) { effect() } }
 		// A card that's an Action only for now has the instructions that make it one: an Estate,
@@ -284,6 +284,18 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		// A card that's a Treasure only by a rule (a Curse with Charlatan) has no instructions of
 		// its own: it makes its $, as a plain Treasure does.
 		return { produceCoins() }
+	}
+
+	/**
+	 * What replaces [play]'s instructions, if it's the first card some [FirstPlayReplaced] allows
+	 * that its player has played on their own turn (this play is already counted). The oldest
+	 * such modifier's: several don't replace it more than once.
+	 */
+	private fun replacementFor(play: Play): Instructions? {
+		if (play.player != player) return null
+		return game.modifiers<FirstPlayReplaced>()
+			.firstOrNull { it.player == player && it.which.matches(game, play.card) && playedBy(player).count { card -> it.which.matches(game, card) } == 1 }
+			?.instead
 	}
 
 	internal suspend fun take() {

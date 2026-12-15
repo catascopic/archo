@@ -294,6 +294,30 @@ class Sessions(unittest.TestCase):
 		self.assertTrue(reply_to(reads, shown, 0), "too much: told, not sent")
 		self.assertTrue(reply_to(reads, shown, 3), "none payable now: told, not sent")
 
+	def test_enter_plays_all_treasures_in_the_buy_phase_but_no_lone_crown_in_the_action_phase(self):
+		action_phase = {"type": "question", "id": 1, "player": 0, "prompt": "Play an Action", "coffers": 0,
+						"ask": card_ask([offered(1, "Crown")], low=0, high=1, purpose="PLAY"), "view": view()}
+		buy_view = view()
+		buy_view["turn"]["phase"] = "BUY"
+		buy_phase = {"type": "question", "id": 2, "player": 0, "prompt": "Play Treasures", "coffers": 0,
+					 "ask": card_ask([offered(2, "Gold"), offered(1, "Crown")], low=0, high=2, purpose="PLAY"), "view": buy_view}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, action_phase)
+			c.receive()
+			c.send(buy_phase)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		_, _, received = session(script, ["", ""])
+		self.assertEqual([
+			{"type": "cards", "question": 1, "cards": []},
+			{"type": "cards", "question": 2, "cards": [1, 2]},
+		], received[1:])
+
 	def test_cards_from_two_zones_are_listed_by_zone(self):
 		discarded = dict(offered(1, "Estate"), zone={"kind": "DISCARD", "name": "discard pile", "owner": 0})
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash a card", "coffers": 0,

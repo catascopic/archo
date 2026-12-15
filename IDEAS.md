@@ -1929,10 +1929,32 @@ rule for the whole game. Rounds, by what each needs:
    - The bots pay off all they can when asked, and buy a card with Debt in its cost only with $
      enough left to pay it all off at once, so they never sit with Debt. Debt counts as $ in what
      a card is worth to them (`worthOf`). They don't buy these Events yet.
-2. **Cards and Events that need little**: Archive, Chariot Race, Charm, Crown, Enchantress,
-   Forum, Groundskeeper, Legionary, Sacrifice; the Events Advance, Banquet, Conquest, Delve,
-   Dominate, Ritual, Salt the Earth, Windfall. Crown is a Treasure in the Buy phase and an Action in the
-   Action phase, a throne-room for either.
+2. **Cards and Events that need little** (done): Archive, Chariot Race, Charm, Crown,
+   Enchantress, Forum, Groundskeeper, Legionary, Sacrifice; the Events Advance, Banquet,
+   Conquest, Delve, Dominate, Ritual, Salt the Earth, Windfall. As built:
+   - Archive: a new `Lifetime.WhileAnyIn(zone)`, for an ability that lasts while cards are left
+     in a zone, across turns; `Play.atStartOfEachTurnWhileAnyIn` uses it with the start-of-each-
+     turn behavior, and keeps the card (and a throne-room that played it) in play that long. Its
+     cards are in a zone of their own, face down (`newFaceDownZone`), one per play.
+   - Enchantress: a modifier, `FirstPlayReplaced`, set up for each victim until the attacker's
+     next turn (`replaceFirstPlay`), as Haunted Woods' ability is. `Turn.instructionsFor` reads
+     it: the first card it allows that the victim plays on their own turn follows its
+     instructions instead of the card's. Ways and Highwayman will substitute there too.
+   - Charm: "the next time you gain a card" is `whenGains(nextTimeOnly = true)`, a once-only
+     ability. The trigger window now treats every once-only ability as used up as soon as it
+     triggers (`Abilities.spend`): it still resolves for what set it off, but nothing else can set
+     it off meanwhile, in a window that one opens. So two Charms both answer the first gain, not
+     one the gain the other made.
+   - Chariot Race: `plusCards` returns what it drew, for "+1 Card, revealing it".
+   - Crown is an `Action` and a `Treasure`, and looks at the phase: a Treasure in the Buy phase,
+     an Action otherwise. The bots treat it as a throne-room, keep it for the Buy phase when they
+     have no other Action, and play it first among Treasures; the Python client's Enter plays it
+     before the other Treasures, and in the Action phase a lone Crown isn't "play all Treasures".
+   - The bots' card roles have the new Actions (City Quarter is a village); Archive's choice of
+     card takes the best one first. They still don't buy Events.
+   - `BotHealthTest` now counts an Action left in hand only when the bot had no Actions left: one
+     kept on purpose (Forager with nothing to trash, Crown for the Buy phase) isn't stranded. With
+     more cards, its sample of kingdoms changed, and the held-back ones had tipped it over 10%.
 3. **Split piles and Castles**: Encampment/Plunder, Patrician/Emporium, Settlers/Bustling
    Village, Catapult/Rocks, Gladiator/Fortune, and Castles (8 different cards, in cost order,
    each its own card). `SplitPile` (Knights) already lets a pile hold different cards; these

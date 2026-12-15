@@ -362,11 +362,20 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Teacher to "Put it on your Tavern mat. At the start of your turn, call it to move your +1 Card, +1 Action, +1 Buy or +\$1 token to an Action Supply pile with none of your tokens.",
 
 	// Empires
+	Archive to "+1 Action. Set aside your top 3 cards face down (you see them). Put one into your hand now, and one at the start of each of your turns until they're gone.",
 	Capital to "\$6, +1 Buy. When you discard this from play, take 6 Debt.",
+	ChariotRace to "+1 Action. Draw a card and reveal it; the next player reveals their top card. If yours costs more: +\$1, +1 VP.",
+	Charm to "Choose: +1 Buy and +\$2; or the next time you gain a card this turn, you can gain another with the same cost and a different name.",
 	CityQuarter to "+2 Actions. Reveal your hand: +1 Card per Action card in it.",
+	Crown to "Action and Treasure. Play an Action from your hand twice; in your Buy phase, a Treasure instead.",
+	Enchantress to "Until your next turn, others' first Action on each of their turns just gives +1 Card, +1 Action. Next turn: +2 Cards.",
 	Engineer to "Gain a card costing up to \$4. You can trash this to gain another.",
+	Forum to "+3 Cards, +1 Action, discard 2 cards. When you gain this: +1 Buy.",
+	Groundskeeper to "+1 Card, +1 Action. This turn, +1 VP whenever you gain a Victory card.",
+	Legionary to "+\$3. You may reveal a Gold from your hand: if you do, others discard down to 2 cards, then draw a card.",
 	Overlord to "Play a non-Command, non-Duration Action card costing up to \$5 from the Supply, leaving it there.",
 	RoyalBlacksmith to "+5 Cards. Reveal your hand and discard the Coppers in it.",
+	Sacrifice to "Trash a card from your hand. Action: +2 Cards, +2 Actions. Treasure: +\$2. Victory card: +2 VP.",
 
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )
@@ -398,9 +407,17 @@ private val EVENT_SUMMARIES: Map<Event, String> = mapOf(
 	TravellingFair to "+2 Buys. When you gain a card this turn, you can put it onto your deck.",
 
 	// Empires
+	Advance to "You may trash an Action from your hand to gain an Action costing up to \$6.",
 	Annex to "Look through your discard pile; shuffle all but up to 5 of its cards into your deck. Gain a Duchy.",
+	Banquet to "Gain 2 Coppers and a non-Victory card costing up to \$5.",
+	Conquest to "Gain 2 Silvers. +1 VP per Silver you've gained this turn.",
+	Delve to "+1 Buy. Gain a Silver.",
+	Dominate to "Gain a Province. If you did, +9 VP.",
+	Ritual to "Gain a Curse. If you did, trash a card from your hand: +1 VP per \$1 it costs.",
+	SaltTheEarth to "+1 VP. Trash a Victory card from the Supply.",
 	Triumph to "Gain an Estate. If you did, +1 VP per card you've gained this turn.",
 	Wedding to "+1 VP. Gain a Gold.",
+	Windfall to "If your deck and discard pile are empty, gain 3 Golds.",
 )
 
 fun summaryOf(event: Event): String = EVENT_SUMMARIES[event] ?: "(no summary yet)"

@@ -80,6 +80,11 @@ class ReadingWhatsTyped(unittest.TestCase):
 		self.assertEqual([], parse_cards("", grouped_by_name(only.options), only, True))
 		self.assertTrue(all(word in range_hint(only, True) for word in ("Enter", "Spoils")))
 
+	def test_enter_plays_crown_before_the_treasures_it_could_play_twice(self):
+		options = [card(1, "Gold"), card(2, "Crown"), card(3, "Copper")]
+		play = cards_ask(options, low=0, high=3, purpose="PLAY")
+		self.assertEqual([2, 1, 3], [o.id for o in parse_cards("", grouped_by_name(options), play, True)])
+
 	def test_no_real_choice_is_answered_without_asking(self):
 		options = [card(1, "Copper"), card(2, "Copper")]
 		groups = grouped_by_name(options)
