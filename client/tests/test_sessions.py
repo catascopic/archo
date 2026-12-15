@@ -85,7 +85,8 @@ def session(script, typed, hello=None, can_come_back=True):
 	"""
 	Runs the client against script, with typed as what's typed. Gives the exit status, what was
 	shown, and what the server received. KeyboardInterrupt() in typed is Ctrl+C at that prompt:
-	it's raised, as input() raises it.
+	it's raised, as input() raises it. A function in typed is called for the line, for one typed
+	slowly.
 	"""
 	server = FakeServer(script)
 	shown = []
@@ -95,7 +96,7 @@ def session(script, typed, hello=None, can_come_back=True):
 		line = next(lines, None)
 		if isinstance(line, BaseException):
 			raise line
-		return line
+		return line() if callable(line) else line
 
 	client = Client(Screen(write=shown.append), read_line, can_come_back=can_come_back)
 	status = run(client, server.connect, hello or {"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, retry_seconds=5, wait=lambda _: None)
@@ -574,6 +575,38 @@ class Undoing(unittest.TestCase):
 		self.assertIn("Paused.", shown)
 		self.assertIn("Back to the game.", shown)
 
+	def test_an_undo_by_someone_else_while_you_answer_says_so_at_once_and_enter_leaves_the_question(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.TRASH)
+			time.sleep(0.3)  # Max thinking about it
+			c.send({"type": "undone", "question": 1, "events": 0, "by": 1}, {"type": "waiting", "player": 1}, self.TRASH | {"timeline": 1})
+			self.assertEqual({"type": "cards", "question": 1, "cards": [1], "timeline": 1}, c.receive(), "nothing for the question taken back")
+			c.send(GAME_OVER)
+			c.close()
+
+		def enter_after_a_while():
+			time.sleep(1)
+			return ""  # which at this question would trash nothing, if it were sent
+
+		status, shown, received = session(script, [enter_after_a_while, "copper"])
+		self.assertEqual(0, status)
+		self.assertEqual(2, len(received), "the hello and one answer")
+		notice = "[WARNING] Ann used undo, so the decision you're making no longer stands. Press Enter to leave it.\n"
+		self.assertIn(notice + "\a", shown, "said at once, with the bell")
+		self.assertIn("Ann used undo: the game went back to a decision of theirs.", shown[shown.index(notice):], "then the rest")
+		self.assertNotIn("taken back too", shown, "he hadn't answered anything")
+
+	def test_how_many_of_your_answers_someone_elses_undo_took_back_counts_only_those_you_typed(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.players = ["Max", "Ann"]
+		client.answered = [1, 2, 4]  # question 3 was autoplay's
+		client.undo_done({"type": "undone", "question": 3, "events": 0, "by": 1})
+		self.assertIn("Ann used undo: the game went back to a decision of theirs.\nYour last decision is taken back too.", "".join(shown))
+		self.assertEqual([1, 2], client.answered)
+
 	def test_when_someone_else_undoes_your_answers_since_are_taken_back(self):
 		def script(server):
 			c = server.accept()
@@ -592,7 +625,7 @@ class Undoing(unittest.TestCase):
 		status, shown, received = session(script, ["estate", "y", "undo", "copper"])
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "cards", "question": 1, "cards": [1], "timeline": 1}, received[-1])
-		self.assertIn("Ann undid, so the game went back to a decision of theirs: what happens from there is shown again. What you've answered since then is taken back too.", shown)
+		self.assertIn("Ann used undo: the game went back to a decision of theirs.\nYour last 2 decisions are taken back too.", shown)
 		self.assertIn("Waiting for Ann...", shown)
 		self.assertIn("Nothing to undo: you haven't answered anything yet.", shown, "his answers were taken back")
 		self.assertNotIn("Undone: back to", shown, "said only to the player who undid")

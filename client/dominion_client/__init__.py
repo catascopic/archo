@@ -27,4 +27,6 @@ The modules, each using only ones listed before it:
 	local        a game against a bot on this machine (play, in console.bat's console): builds
 	             and starts the server, and stops it after (not in dominion.pyz: it needs the
 	             Kotlin project)
+	host         a game for several people, hosted on this machine (host, in that console), with
+	             local's code; the others join with this client (join) (not in dominion.pyz either)
 """

@@ -8,6 +8,7 @@ import time
 import unittest
 from pathlib import Path
 
+from dominion_client.host import host_command, how_to_join, parse_command_line
 from dominion_client.local import (
 	WINDOWS, Server, ServerFailed, build, built_mark, needs_building, read_until_ready, server_command, start_a_server,
 	start_script, wants_this_kingdom,
@@ -162,6 +163,30 @@ class RunningTheServer(unittest.TestCase):
 	def test_with_a_seed_it_is_not_asked(self):
 		server = start_a_server(FAKE_SERVER, ask=False, read_line=answers(), say=lambda line: None)
 		server.stop()
+
+
+class Hosting(unittest.TestCase):
+	def test_the_command_is_for_that_many_players_on_the_port_with_the_other_options(self):
+		command = host_command(3, 7777, ["--cards", "smithy", "-b", "big"])
+		self.assertEqual(["serve", "--players", "3", "--port", "7777", "--stop-when-input-closes", "--cards", "smithy", "-b", "big"], command[1:])
+		self.assertEqual(["--stop-when-input-closes", "--colors"], host_command(2, 7777, [], colors=True)[-2:])
+
+	def test_the_players_and_name_come_first_and_the_rest_goes_to_the_server(self):
+		args, server_args = parse_command_line(["2", "Alice", "--cards", "smithy", "village", "-kyemoji", "-b", "big"])
+		self.assertEqual((2, "Alice", 7777, True, "emoji"), (args.players, args.name, args.port, args.colors, args.symbols))
+		self.assertEqual(["--cards", "smithy", "village", "-b", "big"], server_args)
+		args, _ = parse_command_line(["2", "Alice", "--port", "7000"])
+		self.assertEqual(7000, args.port)
+
+	def test_the_host_is_told_how_the_others_join(self):
+		told = how_to_join(7777, "desk")
+		self.assertIn("`join NAME`", told[0])
+		self.assertIn("`python dominion.pyz desk --name NAME`", told[1])
+		self.assertIn("when you leave, the server stops", told[2])
+		# On another port, it's said.
+		told = how_to_join(7000, "desk")
+		self.assertIn("`join NAME localhost:7000`", told[0])
+		self.assertIn("`python dominion.pyz desk:7000 --name NAME`", told[1])
 
 
 # The start script installDist builds, which the local game runs.

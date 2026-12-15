@@ -9,6 +9,7 @@ plays it, r deals another), connects you, and stops the server when you're done,
 	python -m dominion_client.local --bot big --no-build
 
 console.bat, in the folder above the Kotlin project, opens a console where `play` runs this.
+host.py hosts a game for several people the same way (`host 2 Alice`), with the code here.
 Options it doesn't know (--cards, --seed, --expansions, --colonies, ...) go to the server:
 `dominion serve --help` lists them.
 
@@ -221,23 +222,35 @@ def start_a_server(command: list[str], ask: bool, read_line: Callable[[], str | 
 			return None
 
 
-def main(argv: list[str] | None = None) -> int:
+def new_parser(description: str) -> argparse.ArgumentParser:
+	"""
+	The command line of a game whose server this starts (here, and in host): the options for
+	building it and for showing the game. Any option it doesn't know goes to the server.
+	"""
 	parser = argparse.ArgumentParser(
-		description="Play Dominion against a bot on this machine: builds and starts the server, connects you, and stops it after.",
+		description=description,
 		epilog="Other options (--cards, --seed, --expansions, --colonies, ...) go to the server: `dominion serve --help` lists them.",
 		# Otherwise the start of a server option would be taken for one of these: --col for --colors, not --colonies.
 		allow_abbrev=False,
 	)
-	parser.add_argument("-n", "--name", default="You", help="your name (default: You)")
-	parser.add_argument("-b", "--bot", choices=["big", "balanced"], default="balanced", help="the bot you play against (default: balanced)")
 	building = parser.add_mutually_exclusive_group()
 	building.add_argument("--build", action="store_true", help="build the server even if nothing it's built from seems to have changed")
 	building.add_argument("--no-build", action="store_true", help="don't build the server, even if something has changed: use the one last built")
 	parser.add_argument("-y", "--symbols", choices=["plain", "emoji"], default="plain", help="how to show $ and Potions")
 	parser.add_argument("-k", "--colors", action="store_true", help="color card names by type")
-	args, server_args = parser.parse_known_args(argv)
-	sys.stdout.reconfigure(encoding="utf-8" if args.symbols == "emoji" else sys.stdout.encoding, errors="replace")
+	return parser
 
+
+def serve_and_play(
+	command: list[str], name: str, args: argparse.Namespace, server_args: list[str],
+	before_joining: Callable[[Server, Client], None] = lambda server, client: None,
+) -> int:
+	"""
+	Builds the server if it needs it (or args say so), starts it with command, shows the kingdom
+	to play or deal again, runs before_joining, and plays the game as name. The server is stopped
+	after, however the game ends. Gives the exit status.
+	"""
+	sys.stdout.reconfigure(encoding="utf-8" if args.symbols == "emoji" else sys.stdout.encoding, errors="replace")
 	if args.build or (not args.no_build and needs_building()):
 		print("Building the server...")
 		if not build():
@@ -250,12 +263,13 @@ def main(argv: list[str] | None = None) -> int:
 	ask = not any(arg in ("-s", "--seed") or arg.startswith("--seed=") for arg in server_args)
 	server = None
 	try:
-		server = start_a_server(server_command(args.bot, server_args, colors=args.colors), ask, read_console_line, client.line)
+		server = start_a_server(command, ask, read_console_line, client.line)
 		if server is None:
 			return 0
+		before_joining(server, client)
 		for problem in problems:
 			client.line(problem)
-		hello = {"type": "hello", "protocol": PROTOCOL_VERSION, "name": args.name}
+		hello = {"type": "hello", "protocol": PROTOCOL_VERSION, "name": name}
 		status = run(client, lambda: Connection("localhost", server.port), hello)
 		if status != 0:
 			for line in server.last_lines:
@@ -271,6 +285,14 @@ def main(argv: list[str] | None = None) -> int:
 	finally:
 		if server is not None:
 			server.stop()
+
+
+def main(argv: list[str] | None = None) -> int:
+	parser = new_parser("Play Dominion against a bot on this machine: builds and starts the server, connects you, and stops it after.")
+	parser.add_argument("-n", "--name", default="You", help="your name (default: You)")
+	parser.add_argument("-b", "--bot", choices=["big", "balanced"], default="balanced", help="the bot you play against (default: balanced)")
+	args, server_args = parser.parse_known_args(argv)
+	return serve_and_play(server_command(args.bot, server_args, colors=args.colors), args.name, args, server_args)
 
 
 if __name__ == "__main__":

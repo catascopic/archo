@@ -705,14 +705,22 @@ once takes back only a little of what the others did since.
   when the player leaves, and on Windows, where Ctrl+C is also copy. (It also lets the pause be
   tried in a game against bots, where the game hardly ever waits.) Python raises
   `KeyboardInterrupt` wherever it is when it gets to a Ctrl+C, which can be just after a message
-  was read, losing it; so while a game is played, the client's own Ctrl+C handler raises only
-  while the person types, and otherwise notes it: `Connection.receive` stops for it between
-  slices of waiting (`Interrupted`), keeping what has come, and if a question comes first, the
-  next prompt pauses at once (`Client.read`). So a Ctrl+C just as a question comes pauses at it,
-  where it used to leave. The active
-  player's prompt isn't interrupted: after another player's undo, what they type is sent and
-  dropped, and then they're told. A thread reading the keyboard would tell them at once, but
-  needs care so a line typed for the old question isn't taken for the new one; not done yet.
+  was taken, losing it; so while a game is played, the client's own Ctrl+C handler raises only
+  while the person types, and otherwise notes it: the game's loop pauses for it between waits
+  for the server, and if a question comes first, the next prompt pauses at once (`Client.read`).
+  So a Ctrl+C just as a question comes pauses at it, where it used to leave.
+- The player being asked is told at once when someone else undoes, though their prompt is still
+  waiting in `input()`, which can't be stopped (on Windows, not from another thread at all). The
+  client reads the server on a thread of its own (`Client.keep_reading`), handing each message
+  to the game's loop through a queue, in order. That thread does nothing with them, but one: an
+  `undone` from someone else while a question is put to the person, when it says so with the
+  bell, and asks them to press Enter to leave the question. It counts the undos it reads, and
+  `undo_done` the undos handled; while more are read than handled, the question being answered
+  is from before one, and `Client.read` raises `TakenBack` instead of giving what was typed, so
+  nothing is sent for it (the server would drop it anyway, by its timeline). The game's loop then
+  goes on to the `undone`. A thread reading the keyboard instead would let the prompt itself be
+  ended, but a line typed for the old question could then be taken for the next one, and it
+  would need a line editor of our own, reading a key at a time; the Enter is the price of `input()`.
 - Not handled: a player whose connection is down when someone undoes isn't sent `undone`, so on
   coming back, their client may skip some events as already shown.
 

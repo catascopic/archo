@@ -1,3 +1,5 @@
+I want to try the alternate undo idea where only the active player can undo, but we add in the transfer command. I've saved the current work in a branch. Does this deviate enough from the current undo architecture that we should branch off main, or should we branch off the current branch?
+
 Quest: Can the effect just let you pick 0 to 6 cards in your hand, test if it's a valid choice, and re-prompt if not?
 
 Design overhaul

@@ -2,15 +2,10 @@
 
 import json
 import socket
-from collections.abc import Callable
 
 
 class ConnectionLost(Exception):
 	"""The connection to the server ended."""
-
-
-class Interrupted(Exception):
-	"""Waiting for the server was stopped, as asked (by Ctrl+C): see Connection.receive."""
 
 
 class Connection:
@@ -36,14 +31,8 @@ class Connection:
 		except OSError as e:
 			raise ConnectionLost(str(e)) from e
 
-	def receive(self, interrupted: Callable[[], bool] = lambda: False) -> dict:
-		"""
-		The next message. Between slices of waiting, it asks interrupted whether to stop, and if so
-		raises Interrupted, keeping what has come for the next call.
-		"""
+	def receive(self) -> dict:
 		while b"\n" not in self.received:
-			if interrupted():
-				raise Interrupted()
 			try:
 				chunk = self.socket.recv(65536)
 			except TimeoutError:
