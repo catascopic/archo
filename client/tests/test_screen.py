@@ -58,6 +58,20 @@ class Showing(unittest.TestCase):
 		self.assertIn("\x1b[38;2;240;200;40mSpoils", line_of("Spoils"))
 		self.assertNotIn("\x1b[", line_of("Prizes"), "no one color for a pile of several cards")
 
+	def test_an_open_pile_of_different_cards_lists_them_top_first_under_it(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		castles = ["Humble Castle", "Crumbling Castle", "Small Castle", "Small Castle"]
+		table = dict(
+			view(),
+			supply=[{"name": "Castles", "top": {"id": 7, "name": "Humble Castle"}, "cost": "$3", "size": 4, "notes": [], "cards": castles}],
+		)
+		client.show_supply(PlayerView.from_json(table))
+		lines = "".join(shown).splitlines()
+		pile_line = next(i for i, line in enumerate(lines) if "Castles" in line)
+		self.assertIn("Humble Castle on top", lines[pile_line])
+		self.assertEqual("Humble Castle, Crumbling Castle, Small Castle x2", lines[pile_line + 1].strip())
+
 	def test_the_cards_command_colors_names(self):
 		shown = []
 		client = Client(Screen(colors=True, write=shown.append), lambda: None)

@@ -883,6 +883,9 @@ class Client:
 				self.line(f"  {self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))} (empty){notes}")
 			else:
 				self.line(f"  {self.screen.paint(top.name, pile.name.ljust(NAME_WIDTH))} {pile.cost}  {pile.size} left{notes}")
+			# A pile of different cards that may be looked through (Castles) has them listed below it, top first.
+			if pile.cards:
+				self.line(f"  {"".ljust(NAME_WIDTH)} {self.screen.in_order(list(pile.cards))}")
 		for text in view.shared:  # shared mats (Trade Route)
 			self.line(f"  {text}")
 		# A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.

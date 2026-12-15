@@ -49,11 +49,20 @@ fun parseKingdomNames(text: String, cards: List<KingdomPile>, events: List<Event
 			i = exact.second
 			continue
 		}
-		// ...or a card that can't be chosen on its own...
-		val ofPile = (words.size downTo i + 1).firstNotNullOfOrNull { end -> inOtherPiles[squash(words.subList(i, end).joinToString(""))] }
+		// ...or a card in a pile named after something else: the card a pile is named after first
+		// chooses it ("encampment" for Encampment/Plunder), but any other can't be chosen on its own...
+		val ofPile = (words.size downTo i + 1).firstNotNullOfOrNull { end ->
+			inOtherPiles[squash(words.subList(i, end).joinToString(""))]?.let { it to end }
+		}
 		if (ofPile != null) {
-			val (card, pile) = ofPile
-			throw IllegalArgumentException("$card can't be chosen on its own: it's in the ${pile.name} pile, so choose \"${pile.name}\".")
+			val (named, end) = ofPile
+			val (card, pile) = named
+			require(squash(pile.name).startsWith(squash(card.name))) {
+				"$card can't be chosen on its own: it's in the ${pile.name} pile, so choose \"${pile.name}\"."
+			}
+			found += pile
+			i = end
+			continue
 		}
 		// ...otherwise the one card whose name starts with this word.
 		val word = words[i]

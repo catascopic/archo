@@ -3,9 +3,12 @@ package dominion.cards
 import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
+import dominion.game.Card
+import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.Event
 import dominion.game.EventScope
+import dominion.game.Extension
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.Labeled
@@ -13,21 +16,26 @@ import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
+import dominion.game.ScoringScope
+import dominion.game.SplitPile
 import dominion.game.Tracked
 import dominion.game.Treasure
 import dominion.game.TreasureCard
+import dominion.game.Victory
 import dominion.game.VictoryCard
 import dominion.game.WhenDiscardThisFromPlay
 import dominion.game.WhenGainThis
+import dominion.game.WhenTrashThis
 import dominion.game.Zone
 import dominion.game.attack
 import dominion.game.exactly
 import dominion.game.named
+import dominion.game.ofType
 import dominion.game.upTo
 
 // Empires (2016, with the errata since), added in rounds: see IDEAS.md, "Empires". Round 1 is
 // Debt: the cards and Events with Debt in their costs, and Capital, which gives Debt. Round 2 is
-// the cards and Events that need little new.
+// the cards and Events that need little new; round 3 the split piles and Castles.
 
 /**
  * +1 Action. Sets aside your top 3 cards face down, where you can see them, and puts one into
@@ -242,10 +250,290 @@ object Capital : KingdomCard("Capital", 5), Treasure, WhenDiscardThisFromPlay {
 	}
 }
 
-/** The Empires Kingdom piles implemented so far: rounds 1 and 2 of the plan in IDEAS.md. */
+// ---- Split piles (round 3) ----
+//
+// Five of a cheaper card on five of a dearer one, the pile known by both names. Its cost and
+// types are the Randomizer's, which are the cheaper card's (Rules § IV, "Split piles").
+
+/** A pile of 5 [top] on 5 [bottom], with [top]'s cost and types. */
+private fun splitPile(top: CardDef, bottom: CardDef) =
+	SplitPile("${top.name}/${bottom.name}", top.printedCost, top.types, List(5) { top } + List(5) { bottom }, shuffled = false)
+
+/**
+ * +2 Cards, +2 Actions. Unless you reveal a Gold or Plunder from your hand, it's set aside, and
+ * goes back on top of its pile at the start of Clean-up. The +2 Actions come either way.
+ */
+object Encampment : CardDef("Encampment", 2), Action {
+	override suspend fun Play.effect() {
+		plusCards(2)
+		plusActions(2)
+		if (reveal(named(Gold) or named(Plunder), hand, optional = true) != null) return
+		val aside = setAsideSelf("set aside with Encampment") ?: return
+		atStartOfCleanUp { returnToPile(aside) }
+	}
+}
+
+/** $2 and +1 VP. */
+object Plunder : CardDef("Plunder", 5), Treasure {
+	override val coinValue = 2
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		plusVp(1)
+	}
+}
+
+val EncampmentPlunder = splitPile(Encampment, Plunder)
+
+/** +1 Card, +1 Action. Reveals your top card: one costing $5 or more goes into your hand, otherwise back. */
+object Patrician : CardDef("Patrician", 2), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		val top = revealFromDeck(1).top ?: return
+		if (costOf(top.def).coins >= 5) putIntoHand(top) else putOnDeck(top)
+	}
+}
+
+/** +1 Card, +1 Action, +$1. When you gain it with 5 or more Action cards in play, +2 VP. */
+object Emporium : CardDef("Emporium", 5), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		plusCoins(1)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		if (inPlay.count { it.isAction } >= 5) plusVp(2)
+	}
+}
+
+val PatricianEmporium = splitPile(Patrician, Emporium)
+
+/** +1 Card, +1 Action. You may reveal a Copper from your discard pile and put it into your hand. */
+object Settlers : CardDef("Settlers", 2), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		val copper = reveal(named(Copper), discardPile, optional = true) ?: return
+		putIntoHand(copper)
+	}
+}
+
+/** +1 Card, +3 Actions. You may reveal a Settlers from your discard pile and put it into your hand. */
+object BustlingVillage : CardDef("Bustling Village", 5), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(3)
+		val settlers = reveal(named(Settlers), discardPile, optional = true) ?: return
+		putIntoHand(settlers)
+	}
+}
+
+val SettlersBustlingVillage = splitPile(Settlers, BustlingVillage)
+
+/**
+ * +$1. Trash a card from your hand. If it cost $3 or more, each other player gains a Curse; if
+ * it's a Treasure, each other player discards down to 3. Both: all the Curses first.
+ */
+object Catapult : CardDef("Catapult", 3, CardType.ATTACK), Action {
+	override suspend fun Play.effect() {
+		plusCoins(1)
+		val trashed = trash(AnyCard, hand) ?: return
+		if (costOf(trashed.def).coins >= 3) attack { gain(Curse) }
+		if (trashed.isTreasure) attack { discardDownTo(3) }
+	}
+}
+
+/**
+ * $1. When you gain or trash it, gain a Silver: onto your deck in your own Buy phase, otherwise
+ * into your hand (on another player's turn too).
+ */
+object Rocks : CardDef("Rocks", 4), Treasure, WhenGainThis, WhenTrashThis {
+	override val coinValue = 1
+
+	// As for Nomads: both interfaces declare these, so Kotlin asks for them here.
+	override val movesThis = false
+	override val optional = false
+
+	override suspend fun Play.effect() = produceCoins()
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) = gainSilver()
+
+	override suspend fun PlayerScope.whenTrashThis(card: Tracked) = gainSilver()
+
+	private suspend fun PlayerScope.gainSilver() {
+		gain(Silver, dest = if (isYourTurn(Phase.BUY)) deck else hand)
+	}
+}
+
+val CatapultRocks = splitPile(Catapult, Rocks)
+
+/**
+ * +$2. You reveal a card from your hand, and the player to your left may reveal a copy from
+ * theirs. If they don't (or either of you had none), +$1 and trash a Gladiator from the top of
+ * its pile, if one's there.
+ */
+object Gladiator : CardDef("Gladiator", 3), Action {
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		val mine = reveal(AnyCard, hand)
+		val left = playerToLeft
+		if (mine != null && left.reveal(named(mine.def), left.hand, optional = true) != null) return
+		plusCoins(1)
+		onTopOfItsPile(Gladiator)?.let { trash(it) }
+	}
+}
+
+/**
+ * +1 Buy, and doubles your $ the first time one is played in a turn. When you gain it, gain a
+ * Gold for each Gladiator you have in play.
+ */
+object Fortune : CardDef("Fortune", 8, debt = 8), Treasure, WhenGainThis {
+	override val coinValue = 0
+
+	/** Whether a Fortune has doubled the $ this turn: "if you haven't yet this turn". */
+	class Doubled : Extension {
+		var yet = false
+	}
+
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		val doubled = turn.extensions.getOrPut(::Doubled)
+		if (doubled.yet) return
+		doubled.yet = true
+		doubleCoins()
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		repeat(inPlay.count { it.def == Gladiator }) { gain(Gold) }
+	}
+}
+
+val GladiatorFortune = splitPile(Gladiator, Fortune)
+
+// ---- Castles (round 3) ----
+
+/** $1. Worth 1 VP per Castle you have, itself included. */
+object HumbleCastle : CardDef("Humble Castle", 3, CardType.CASTLE), Treasure, Victory {
+	override val coinValue = 1
+
+	override suspend fun Play.effect() = produceCoins()
+
+	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.isCastle }
+}
+
+/** 1 VP. When you gain or trash it, +1 VP and gain a Silver. */
+object CrumblingCastle : CardDef("Crumbling Castle", 4, CardType.CASTLE), Victory, WhenGainThis, WhenTrashThis {
+	override val victoryPointValue = 1
+	override val movesThis = false
+	override val optional = false
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) = crumble()
+
+	override suspend fun PlayerScope.whenTrashThis(card: Tracked) = crumble()
+
+	private suspend fun PlayerScope.crumble() {
+		plusVp(1)
+		gain(Silver)
+	}
+}
+
+/**
+ * Trash it, or a Castle from your hand; if you do, gain a Castle. 2 VP. Once it has left play
+ * (Throne Room's second play), you may still choose it, which trashes nothing and gains nothing.
+ */
+object SmallCastle : CardDef("Small Castle", 5, CardType.CASTLE), Action, Victory {
+	override val victoryPointValue = 2
+
+	override suspend fun Play.effect() {
+		val castles = hand.filter { it.isCastle } + listOfNotNull(thisCard.card.takeIf { canMoveSelf })
+		trash(ofType(CardType.CASTLE), castles, optional = !canMoveSelf, source = null) ?: return
+		gainCard(ofType(CardType.CASTLE))
+	}
+}
+
+/**
+ * 2 VP. When you gain it on your own turn, gain a Gold, and each other player with 5 or more
+ * cards in hand puts 2 of them onto their deck. Not an Attack, so Moat doesn't help.
+ */
+object HauntedCastle : CardDef("Haunted Castle", 6, CardType.CASTLE), Victory, WhenGainThis {
+	override val victoryPointValue = 2
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		if (!isYourTurn()) return
+		gain(Gold)
+		for (other in others) {
+			if (other.hand.size >= 5) other.putOnDeckFromHand(2)
+		}
+	}
+}
+
+/** Discard any number of Victory cards, revealing them: +$2 each. 3 VP. */
+object OpulentCastle : CardDef("Opulent Castle", 7, CardType.CASTLE), Action, Victory {
+	override val victoryPointValue = 3
+
+	override suspend fun Play.effect() {
+		val chosen = chooseCards(VictoryCard, hand, Purpose.DISCARD)
+		reveal(chosen)
+		plusCoins(2 * discardAll(chosen).size)
+	}
+}
+
+/** 4 VP. When you gain it, gain a Duchy or 3 Estates. */
+object SprawlingCastle : CardDef("Sprawling Castle", 8, CardType.CASTLE), Victory, WhenGainThis {
+	override val victoryPointValue = 4
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		when (choose(Choice.entries)) {
+			Choice.DUCHY -> gain(Duchy)
+			Choice.ESTATES -> repeat(3) { gain(Estate) }
+		}
+	}
+
+	enum class Choice(override val label: String) : Labeled {
+		DUCHY("Gain a Duchy"),
+		ESTATES("Gain 3 Estates"),
+	}
+}
+
+/**
+ * 5 VP. When you gain it, reveal your hand: +1 VP per Victory card in it and in play, anyone's
+ * play area included.
+ */
+object GrandCastle : CardDef("Grand Castle", 9, CardType.CASTLE), Victory, WhenGainThis {
+	override val victoryPointValue = 5
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		revealHand()
+		plusVp(hand.count { it.isVictory } + game.players.sumOf { everyone -> everyone.inPlay.count { it.isVictory } })
+	}
+}
+
+/** Worth 2 VP per Castle you have, itself included. */
+object KingsCastle : CardDef("King's Castle", 10, CardType.CASTLE), Victory {
+	override fun ScoringScope.victoryPoints(card: Card) = 2 * cards.count { it.isCastle }
+}
+
+/**
+ * The Castles, cheapest on top: 12 in all, two each of Humble, Small, Opulent and King's Castle,
+ * or one of each with 2 players. A Victory pile costing $3, as its Randomizer says.
+ */
+val Castles = SplitPile(
+	"Castles", 3, setOf(CardType.VICTORY, CardType.CASTLE),
+	listOf(
+		HumbleCastle, HumbleCastle, CrumblingCastle, SmallCastle, SmallCastle, HauntedCastle,
+		OpulentCastle, OpulentCastle, SprawlingCastle, GrandCastle, KingsCastle, KingsCastle,
+	),
+	shuffled = false,
+	forTwoPlayers = listOf(HumbleCastle, CrumblingCastle, SmallCastle, HauntedCastle, OpulentCastle, SprawlingCastle, GrandCastle, KingsCastle),
+)
+
+/** The Empires Kingdom piles implemented so far: rounds 1 to 3 of the plan in IDEAS.md. */
 val EMPIRES: List<KingdomPile> = listOf(
-	Archive, Capital, ChariotRace, Charm, CityQuarter, Crown, Enchantress, Engineer, Forum, Groundskeeper, Legionary,
-	Overlord, RoyalBlacksmith, Sacrifice,
+	Archive, Capital, Castles, CatapultRocks, ChariotRace, Charm, CityQuarter, Crown, EncampmentPlunder, Enchantress,
+	Engineer, Forum, GladiatorFortune, Groundskeeper, Legionary, Overlord, PatricianEmporium, RoyalBlacksmith, Sacrifice,
+	SettlersBustlingVillage,
 )
 
 // ---- Events ----

@@ -75,9 +75,9 @@ class TurnRecord internal constructor(
 	/** Who played what, in order: other players can play cards on this turn too (Pirate). */
 	private val playLog = mutableListOf<Pair<Player, Card>>()
 
-	/** The Events bought this turn, in order, once each time (for "once per turn": Alms). */
-	val eventsBought: List<Event>
-		field = mutableListOf<Event>()
+	/** The Events bought this turn, each once, in the order first bought (for "once per turn": Alms). */
+	val eventsBought: Set<Event>
+		field = mutableSetOf<Event>()
 
 	internal fun recordEventBought(event: Event) {
 		eventsBought += event
@@ -180,6 +180,18 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			Bonus.COINS -> record.coins += adjusted
 		}
 		return emptyList()
+	}
+
+	/**
+	 * "Double your $" (Fortune): as much again as the turn's player has. Not a bonus, so no
+	 * [BonusChange] or −$1 token applies; logged as +$. Like [minusCoins], another player's card
+	 * does nothing.
+	 */
+	internal fun doubleCoins(from: Play) {
+		if (from.player != player || record.coins == 0) return
+		val added = record.coins
+		record.coins += added
+		game.record(GameEvent.BonusGiven(player.id, Bonus.COINS, added))
 	}
 
 	/**

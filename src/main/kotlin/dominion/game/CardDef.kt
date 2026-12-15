@@ -49,7 +49,10 @@ enum class CardType(private val label: String) {
 	COMMAND("Command"),
 
 	/** Cornucopia and Guilds' 2nd edition: Joust's cards, in the Reward pile outside the Supply. */
-	REWARD("Reward");
+	REWARD("Reward"),
+
+	/** Empires: the cards in the Castles pile, which some Castles count. Printed after Victory: "Treasure–Victory–Castle". */
+	CASTLE("Castle");
 
 	override fun toString() = label
 
@@ -59,11 +62,11 @@ enum class CardType(private val label: String) {
 	companion object {
 		/**
 		 * Every type, in the order they're printed on a card. A type still to come goes in its place
-		 * here too (Night before Duration; Castle after Victory). In the companion object, rather
-		 * than given to each entry, because an entry can't refer to the ones declared after it.
+		 * here too (Night before Duration). In the companion object, rather than given to each
+		 * entry, because an entry can't refer to the ones declared after it.
 		 */
 		private val PRINTED_ORDER = listOf(
-			ACTION, TREASURE, DURATION, ATTACK, TRAVELLER, RESERVE, KNIGHT, VICTORY, CURSE,
+			ACTION, TREASURE, DURATION, ATTACK, TRAVELLER, RESERVE, KNIGHT, VICTORY, CASTLE, CURSE,
 			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER,
 		)
 

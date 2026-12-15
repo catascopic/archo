@@ -56,6 +56,15 @@ class Play internal constructor(
 	/** Moves this card to [to] (a Reserve to the Tavern mat), unless it has already moved since it was played. */
 	fun moveSelf(to: Destination): Boolean = game.move(tracked, to)
 
+	/**
+	 * Sets this card aside face up in a zone of its own called [name] (Encampment), unless it has
+	 * already moved since it was played. Returns a handle to it there, or null if it didn't move.
+	 */
+	fun setAsideSelf(name: String): Tracked? = if (moveSelf(newFaceUpZone(name))) game.track(card) else null
+
+	/** "Double your $" (Fortune): adds as much $ as you have. It isn't +$, so nothing changes it (the −$1 token). See [Turn.doubleCoins]. */
+	fun doubleCoins() = turn.doubleCoins(this)
+
 	suspend fun play(card: Card, times: Int = 1): List<PlayOutcome> = turn.play(card, times, by = player)
 
 	/**

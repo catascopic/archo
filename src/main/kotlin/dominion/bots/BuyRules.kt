@@ -10,10 +10,13 @@ import dominion.game.PileTokens
 import dominion.cards.Alms
 import dominion.cards.Expedition
 import dominion.cards.Ferry
+import dominion.cards.Fortune
 import dominion.cards.Inheritance
 import dominion.cards.LostArts
 import dominion.cards.Pathfinding
 import dominion.cards.Plan
+import dominion.cards.Plunder
+import dominion.cards.Rocks
 import dominion.cards.Seaway
 import dominion.cards.Training
 import dominion.game.KingdomPile
@@ -202,7 +205,11 @@ object BalancedBuyRules : BuyRules {
 		Lookout,     // it must trash a card each time, and once the junk is gone it trashes Golds and Provinces
 		Possession,  // it would play the other player's turn as if for them, not for itself
 		Rats,        // as for Lookout, and each one gains another: the deck ends up all Rats
+		Fortune,     // it only pays to save it for a big hand, and the Debt holds up buying
 	)
+
+	/** The Castles are worth having only together, which this bot doesn't plan for. */
+	private fun isCastle(game: Game, card: CardDef) = game.isType(card, CardType.CASTLE)
 
 	/** From this printed cost up (a Potion counting as $2), an Action is strong enough that the first one beats Gold. */
 	private const val STRONG_ACTION_COST = 6
@@ -213,6 +220,7 @@ object BalancedBuyRules : BuyRules {
 		val copiesOwned = game.cardsOf(player).count { it.def == card || (pile != null && game.supply.homePileOf(it.def) == pile) }
 		return when (card) {
 			in avoids -> 0
+			else if isCastle(game, card) -> 0
 			Colony -> 110
 			Province if provinceWaits(game) -> 45
 			Province -> 100
@@ -229,6 +237,8 @@ object BalancedBuyRules : BuyRules {
 			Collection if copiesOwned < 2 -> 13 // a Silver with +1 Buy, and VP for the Actions it buys
 			Anvil if copiesOwned < 2 -> 11 // $1, and a Copper discarded for a Silver or a $4 Action
 			Venture -> 12 // a Silver that finds another Treasure
+			Plunder -> 12 // a Silver that scores
+			Rocks -> 11 // a Silver that brings another
 			RoyalSeal -> 11 // a Silver that can put good gains on the deck
 			Tiara, CrystalBall -> 11
 			Contraband -> 12 // $3 and +1 Buy, though the others choose what it can't buy

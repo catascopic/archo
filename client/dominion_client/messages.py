@@ -116,7 +116,8 @@ class PileInfo(FromJson):
 	"""
 	A pile: its top card and what that costs now, if there is one; how many are left; and what's on
 	it or what it is ("1 Embargo token", "Bane"). A pile outside the Supply also has its cards by
-	name, since it can hold several different ones. types are the pile's own, so that a used-up pile
+	name, top first, since it can hold several different ones; so does a Supply pile of different
+	cards that may be looked through (Castles). types are the pile's own, so that a used-up pile
 	can still be colored; None for a pile of several different cards outside the Supply.
 	"""
 

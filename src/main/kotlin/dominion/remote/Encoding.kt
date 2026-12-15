@@ -25,7 +25,9 @@ import dominion.game.PlayerId
 import dominion.game.PlayerMat
 import dominion.game.Sight
 import dominion.game.SupplyPile
+import dominion.game.Visibility
 import dominion.game.Zone
+import dominion.game.differentlyNamedCount
 
 /*
  * Turning the game's own objects into messages' plain values: what a player may know of them,
@@ -182,10 +184,13 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 			)
 		},
 		supply = game.supply.piles.map { pile ->
-			pileInfo(game, pile, pile.extensions.shown() + pileTokenNotes(game, pile) + game.extraPileRulesOf(pile).map { it.name })
+			val info = pileInfo(game, pile, pile.extensions.shown() + pileTokenNotes(game, pile) + game.extraPileRulesOf(pile).map { it.name })
+			// A pile of different cards that may be looked through (Castles) says what's in it.
+			val open = pile.visibility == Visibility.EVERYONE && pile.differentlyNamedCount() > 1
+			if (open) info.copy(cards = namesTopFirst(pile)) else info
 		},
 		otherPiles = game.pilesOutsideSupply.map { pile ->
-			pileInfo(game, pile, game.extraPileRulesOf(pile).map { it.name } + "not in the Supply").copy(cards = pile.map { it.def.name })
+			pileInfo(game, pile, game.extraPileRulesOf(pile).map { it.name } + "not in the Supply").copy(cards = namesTopFirst(pile))
 		},
 		trash = game.trash.map(::seenCard),
 		shared = game.extensions.shown(),
@@ -205,6 +210,9 @@ private fun typesNow(game: Game): Map<String, List<String>> =
 	game.cardsInGame
 		.filter { game.typesOf(it) != game.lastingTypesOf(it) }
 		.associate { def -> def.name to game.typesOf(def).map { "$it" } }
+
+/** The names of [pile]'s cards, the top one first: a zone lists its cards from the bottom. */
+private fun namesTopFirst(pile: Zone): List<String> = pile.reversed().map { it.def.name }
 
 private fun pileInfo(game: Game, pile: Zone, notes: List<String>): PileInfo {
 	val top = pile.top

@@ -15,7 +15,7 @@ NAME_WIDTH = 18
 # The card types in the order they're printed on a card, which is how the server lists cards: by
 # the first type each has.
 TYPE_ORDER = [
-	"Action", "Treasure", "Duration", "Attack", "Reserve", "Knight", "Victory", "Curse", "Reaction", "Command", "Prize",
+	"Action", "Treasure", "Duration", "Attack", "Reserve", "Knight", "Victory", "Castle", "Curse", "Reaction", "Command", "Prize",
 	"Reward", "Ruins", "Shelter", "Looter",
 ]
 
@@ -187,6 +187,16 @@ class Screen:
 	def call(self, text: str) -> str:
 		"""text that calls the person back to the game (their go has come), in bold green if colors are on."""
 		return f"\x1b[1;38;2;60;200;90m{text}\x1b[0m" if self.colors else text
+
+	def in_order(self, names: list[str]) -> str:
+		"""'Encampment x5, Plunder x5': the cards in the order given (a pile's, top first), with a count for copies in a row."""
+		runs: list[tuple[str, int]] = []
+		for name in names:
+			if runs and runs[-1][0] == name:
+				runs[-1] = (name, runs[-1][1] + 1)
+			else:
+				runs.append((name, 1))
+		return ", ".join(self.paint(name) + ("" if count == 1 else f" x{count}") for name, count in runs)
 
 	def grouped(self, names: list[str]) -> str:
 		"""'Smithy, Copper x3, Estate': the cards in listing order, with a count for copies."""

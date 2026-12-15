@@ -4,6 +4,7 @@ import dominion.game.CardDef
 import dominion.game.Event
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
+import dominion.game.SplitPile
 import dominion.cards.*
 import dominion.cards.Collection // named outright: otherwise Kotlin's own Collection interface wins over the * import
 
@@ -376,6 +377,26 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Overlord to "Play a non-Command, non-Duration Action card costing up to \$5 from the Supply, leaving it there.",
 	RoyalBlacksmith to "+5 Cards. Reveal your hand and discard the Coppers in it.",
 	Sacrifice to "Trash a card from your hand. Action: +2 Cards, +2 Actions. Treasure: +\$2. Victory card: +2 VP.",
+	// Empires' split piles
+	Encampment to "+2 Cards, +2 Actions. Unless you reveal a Gold or Plunder from your hand, it goes back to its pile at the start of Clean-up.",
+	Plunder to "\$2, +1 VP.",
+	Patrician to "+1 Card, +1 Action. Reveal your top card: if it costs \$5 or more, put it into your hand.",
+	Emporium to "+1 Card, +1 Action, +\$1. When you gain this with 5 or more Actions in play: +2 VP.",
+	Settlers to "+1 Card, +1 Action. You may put a Copper from your discard pile into your hand.",
+	BustlingVillage to "+1 Card, +3 Actions. You may put a Settlers from your discard pile into your hand.",
+	Catapult to "+\$1. Trash a card from your hand: costing \$3 or more, others gain a Curse; a Treasure, others discard down to 3.",
+	Rocks to "\$1. When you gain or trash this, gain a Silver: onto your deck in your Buy phase, otherwise to your hand.",
+	Gladiator to "+\$2. Reveal a card from your hand; unless the next player reveals a copy, +\$1 and trash a Gladiator from its pile.",
+	Fortune to "+1 Buy. Double your \$, once a turn. When you gain this, gain a Gold per Gladiator you have in play.",
+	// Empires' Castles
+	HumbleCastle to "\$1. Worth 1 VP per Castle you have.",
+	CrumblingCastle to "1 VP. When you gain or trash this: +1 VP and gain a Silver.",
+	SmallCastle to "Trash this or a Castle from your hand: if you do, gain a Castle. 2 VP.",
+	HauntedCastle to "2 VP. When you gain this on your turn, gain a Gold; others with 5+ cards in hand put 2 onto their deck.",
+	OpulentCastle to "Discard any number of Victory cards, revealed: +\$2 each. 3 VP.",
+	SprawlingCastle to "4 VP. When you gain this, gain a Duchy or 3 Estates.",
+	GrandCastle to "5 VP. When you gain this, reveal your hand: +1 VP per Victory card in your hand and in play.",
+	KingsCastle to "Worth 2 VP per Castle you have.",
 
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )
@@ -429,5 +450,8 @@ fun summaryOf(event: Event): String = EVENT_SUMMARIES[event] ?: "(no summary yet
 fun pileSummaryOf(pile: KingdomPile): String = when (pile) {
 	is KingdomCard -> summaryOf(pile)
 	Knights -> "Ten different Knights, shuffled: only the top one can be seen or gained. Each does something of its own, then: $KNIGHT"
+	Castles -> "Eight different Castles, \$3 to \$10, cheapest on top (two of four of them, but one of each with 2 players). Only the top one can be gained."
+	// Empires' piles of two cards: what each does.
+	is SplitPile -> pile.kinds.joinToString(" ", prefix = "Five of each, the cheaper on top. ") { "${it.name}: ${summaryOf(it)}" }
 	else -> "(no summary yet)"
 }

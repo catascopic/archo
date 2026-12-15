@@ -1895,7 +1895,7 @@ event log, and `GameEvent` its entries.
 
 The set has had no new edition, only errata (Capital, Mountain Pass and Tax among them), so it
 goes in one file, cards/Empires.kt, as the cards read now. It's 24
-Kingdom piles (two of them split piles of two cards each, and Castles, a pile of 8 different
+Kingdom piles (five of them split piles of two cards each, and Castles, a pile of 8 different
 cards), 13 Events and 21 Landmarks. What's new is mostly engine: Debt, a third part of a cost;
 split piles whose top card changes; VP tokens on piles; and Landmarks, which change scoring or a
 rule for the whole game. Rounds, by what each needs:
@@ -1955,10 +1955,29 @@ rule for the whole game. Rounds, by what each needs:
    - `BotHealthTest` now counts an Action left in hand only when the bot had no Actions left: one
      kept on purpose (Forager with nothing to trash, Crown for the Buy phase) isn't stranded. With
      more cards, its sample of kingdoms changed, and the held-back ones had tipped it over 10%.
-3. **Split piles and Castles**: Encampment/Plunder, Patrician/Emporium, Settlers/Bustling
+3. **Split piles and Castles** (done): Encampment/Plunder, Patrician/Emporium, Settlers/Bustling
    Village, Catapult/Rocks, Gladiator/Fortune, and Castles (8 different cards, in cost order,
-   each its own card). `SplitPile` (Knights) already lets a pile hold different cards; these
-   have a top card that changes what the pile costs and is called, and a Randomizer.
+   each its own card). As built:
+   - `SplitPile` (Knights) already held different cards, with the Randomizer's name, cost and
+     types, and homes for its cards; these piles just aren't shuffled. A private `splitPile(top,
+     bottom)` in Empires.kt makes the five two-card piles, named "Top/Bottom". The cards are plain
+     `CardDef`s, as the Knights are: only the pile is a `KingdomPile`.
+   - `SplitPile` takes `forTwoPlayers`, the cards for a 2-player game: one of each Castle.
+   - `CardType.CASTLE`, after Victory in the printed order, and `isCastle` among the card queries.
+   - New in the scopes: `Play.setAsideSelf` (Encampment, then `returnToPile` at the start of
+     Clean-up), `Play.doubleCoins` (Fortune, which isn't +$, so no bonus change or −$1 token
+     touches it; "if you haven't yet this turn" is a turn extension, `Fortune.Doubled`), and
+     `PlayerScope.onTopOfItsPile` (Gladiator trashes a Gladiator only if one is on top).
+   - Catapult's two effects are two `attack` blocks, so every other player gains a Curse before
+     any discards.
+   - The view sends `cards`, top first, for a Supply pile of different cards that isn't shuffled,
+     as it did for piles outside the Supply (now top first there too); the Python client lists
+     them under the pile. Choosing a kingdom, the card a split pile is named after first chooses
+     it ("encampment"); the other card still says to choose the pile.
+   - The bots: the new Actions have roles (Encampment and Bustling Village are villages), Plunder
+     and Rocks are valued like Silvers with something extra, and the balanced bot leaves the
+     Castles and Fortune alone, which want planning it doesn't do. They don't buy the $2 Actions,
+     as with any Action under $3.
 4. **Tokens on piles**: the Gathering cards (Farmers' Market, Temple, Wild Hunt) put VP tokens
    on their own piles, and Tax puts Debt tokens on piles at setup and when bought. Mountain Pass
    and Tax are as rules v11.1 describes their current versions.

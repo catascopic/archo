@@ -1060,6 +1060,42 @@ it".* (`InheritanceTest`)
 - **Salt the Earth trashes a Victory card from the top of a Supply pile**, and **Windfall gains
   only with both the deck and the discard pile empty**.
 
+#### Empires' split piles and Castles
+*Rules § IV, "Split piles"; Castles; each card's Card Reference entry.* (`EmpiresSplitPilesTest`)
+
+- **A split pile is five of its cheaper card on five of the dearer**, not shuffled, so anyone may
+  look through it (a view lists its cards, top first). Its cost and types are the Randomizer's,
+  which are the cheaper card's; only the top card can be bought or gained, and each card belongs
+  to the pile it started in. It's chosen for a kingdom by its name or the card it's named after
+  first ("encampment"), not by the other card.
+- **The Castles are sorted by cost, cheapest on top**: twelve with 3 or more players (two each of
+  Humble, Small, Opulent and King's), one of each with 2. The pile is a $3 Victory–Castle pile.
+- **Encampment gives +2 Actions whether or not it's kept.** Without a Gold or Plunder revealed
+  from the hand, it's set aside and goes back on top of its pile at the start of Clean-up (on top
+  of the Plunders, if the Encampments are gone). Played again after it's set aside (Throne Room),
+  it can't be set aside again, and goes back once.
+- **Patrician's revealed card goes into the hand if it costs $5 or more**, Debt and Potions aside;
+  otherwise it stays on top of the deck.
+- **Emporium's +2 VP needs 5 Action cards in play when it's gained**, whatever kind.
+- **Catapult gives +$1 even with nothing to trash.** With a Treasure costing $3 or more, each other
+  player gains a Curse, and only once all have do they each discard down to 3.
+- **Rocks gains its Silver onto the deck only in its owner's own Buy phase**; otherwise into the
+  hand, on another player's turn too. Trashing it does the same.
+- **Gladiator's +$1 and trashing happen unless the player on the left reveals a copy**: also when
+  either hand is empty. It trashes a Gladiator from the pile only if one is on top.
+- **Fortune doubles the $ once a turn**, whichever Fortune does it; another gives only +1 Buy. The
+  doubling isn't +$, so the −$1 token doesn't take from it. Gaining it gains a Gold per
+  Gladiator in play.
+- **Humble Castle and King's Castle count Castles you have, themselves included.**
+- **Crumbling Castle's +1 VP and Silver come when it's gained and when it's trashed**, the VP even
+  with no Silver left.
+- **Small Castle can trash itself only while it's in play**: under Throne Room the second play may
+  trash only a Castle from the hand, or nothing. A Castle trashed gains a Castle (the one on top).
+- **Haunted Castle does something only when gained on its owner's own turn**: a Gold, and each
+  other player with 5 or more cards in hand puts 2 of them onto their deck, in an order they
+  choose. It isn't an Attack, so Moat doesn't stop it.
+- **Grand Castle counts Victory cards in the revealed hand and in every play area**, anyone's.
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

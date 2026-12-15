@@ -594,7 +594,9 @@ data class ZoneInfo(val zone: ZoneRef, val count: Int, val cards: List<SeenCard>
 /**
  * A pile: its top card and what that costs now, if there is one; how many are left; and what's on
  * it or what it is ("1 Embargo token", "Bane"). A pile outside the Supply, all face up, also has
- * its [cards] by name, since it can hold several different ones (Joust's Rewards).
+ * its [cards] by name, top first, since it can hold several different ones (Joust's Rewards); so
+ * does a Supply pile of different cards that may be looked through (Castles), but not one that's
+ * shuffled (Knights).
  */
 @Serializable
 data class PileInfo(

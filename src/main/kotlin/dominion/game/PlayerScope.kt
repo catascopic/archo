@@ -341,6 +341,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	fun returnToPile(card: Tracked): Boolean = game.returnToPile(card)
 
 	/**
+	 * The card on top of the pile [card] belongs to, if it's a [card] (Gladiator: "trash a
+	 * Gladiator from its pile"): in a split pile, another card may be on top.
+	 */
+	fun onTopOfItsPile(card: CardDef): Card? = game.homePileOf(card)?.top?.takeIf { it.def == card }
+
+	/**
 	 * Exchanges [card] for a [other] (Trader): [card] goes back to its pile and a [other] comes
 	 * to this player's discard pile, neither gained nor lost. See [Game.exchange].
 	 */
