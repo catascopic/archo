@@ -697,14 +697,19 @@ once takes back only a little of what the others did since.
   question's number together name a question, but they're kept apart: the number is used on its
   own nearly everywhere, by `undo` and by a replay's checks, and the timeline only to drop stale
   replies.)
-- In the Python client, Ctrl+C while waiting for the server pauses (`Client.paused`): the person
-  can `undo`, look at `cards` or `autoplay`, or `quit`; Enter goes back to waiting, and Ctrl+C
-  again leaves, as Ctrl+C used to at once. While paused, what the server sends waits in the
-  socket. Ctrl+C at a question still leaves, since every command can be typed there. Python
-  raises `KeyboardInterrupt` wherever it is when it gets to a Ctrl+C, which can be just after a
-  message was read, losing it; so while a game is played, the client's own Ctrl+C handler raises
-  only while the person types, and otherwise notes it for `Connection.receive`, which stops
-  between slices of waiting (`Interrupted`), keeping what has come. The active
+- In the Python client, Ctrl+C during the game pauses (`Client.paused`): the person can `undo`,
+  look at `cards` or `autoplay`, or `quit`; Enter goes back to the game, and Ctrl+C again leaves,
+  as Ctrl+C used to at once. While paused, what the server sends waits in the socket. It's the
+  same pause at a question, though every command can be typed there anyway, so that Ctrl+C means
+  one thing: a single one never leaves, which matters most in a local game, whose server stops
+  when the player leaves, and on Windows, where Ctrl+C is also copy. (It also lets the pause be
+  tried in a game against bots, where the game hardly ever waits.) Python raises
+  `KeyboardInterrupt` wherever it is when it gets to a Ctrl+C, which can be just after a message
+  was read, losing it; so while a game is played, the client's own Ctrl+C handler raises only
+  while the person types, and otherwise notes it: `Connection.receive` stops for it between
+  slices of waiting (`Interrupted`), keeping what has come, and if a question comes first, the
+  next prompt pauses at once (`Client.read`). So a Ctrl+C just as a question comes pauses at it,
+  where it used to leave. The active
   player's prompt isn't interrupted: after another player's undo, what they type is sent and
   dropped, and then they're told. A thread reading the keyboard would tell them at once, but
   needs care so a line typed for the old question isn't taken for the new one; not done yet.

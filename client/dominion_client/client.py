@@ -76,7 +76,8 @@ class Client:
 	def play(self, connection, hello: dict) -> None:
 		"""
 		Says hello on connection, then shows what comes and answers questions until the game is
-		over. Ctrl+C while waiting for the server pauses (see paused); while typing, it leaves.
+		over. Ctrl+C pauses (see paused), whether the game is waiting for someone else or for this
+		player; Ctrl+C again, while paused, leaves.
 
 		Python runs a Ctrl+C handler wherever the program is when it gets to it, and the usual one
 		raises KeyboardInterrupt there: just after a message was read, it would be lost. So while
@@ -110,8 +111,14 @@ class Client:
 		self.ctrl_c = True
 
 	def read(self) -> str | None:
-		"""The next line the person types, or None once input has ended. Ctrl+C while they type leaves (KeyboardInterrupt)."""
-		self.ctrl_c = False  # one pressed before, while waiting for the server: the wait is over
+		"""
+		The next line the person types, or None once input has ended. Ctrl+C raises
+		KeyboardInterrupt, as input() does: while they type, and also if it was pressed just before,
+		while the client was busy showing what came (a question, say), which is where they pause.
+		"""
+		if self.ctrl_c:
+			self.ctrl_c = False
+			raise KeyboardInterrupt()
 		self.typing = True
 		try:
 			return self.read_line()
@@ -120,10 +127,10 @@ class Client:
 
 	def paused(self) -> dict | None:
 		"""
-		Ctrl+C while waiting for the server, during the game: a pause, in which the person can undo,
-		look at the cards or autoplay, or leave. Gives the undo to send, if they ask for one; Enter
-		goes back to waiting. What the server sends meanwhile waits for them. Ctrl+C again isn't
-		caught here, so it leaves, as Ctrl+C before the game or after it does at once.
+		Ctrl+C during the game, while waiting for the server or at a question: a pause, in which the
+		person can undo, look at the cards or autoplay, or leave. Gives the undo to send, if they ask
+		for one; Enter goes back to the game. What the server sends meanwhile waits for them. Ctrl+C
+		again leaves, so a single Ctrl+C never does; before the game or after it, Ctrl+C leaves at once.
 		"""
 		if not self.welcomed or self.over:
 			raise Quit()
@@ -131,7 +138,10 @@ class Client:
 		self.line(PAUSED)
 		while True:
 			self.screen.write("(paused) > ")
-			text = self.read()
+			try:
+				text = self.read()
+			except KeyboardInterrupt:
+				raise Quit()  # Ctrl+C again
 			if text is None:
 				raise Quit()
 			command = text.strip().lower()
@@ -248,8 +258,7 @@ class Client:
 			self.line(f"Players, in turn order: {", ".join(players)}")
 			self.show_setup(message)
 			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, trash, undo, quit.")
-			if self.waited:
-				self.line("While the game waits for someone else, Ctrl+C pauses, to undo or look at the cards; Ctrl+C twice leaves.")
+			self.line("Ctrl+C pauses, to undo or look at the cards, also while the game waits for someone else; Ctrl+C twice leaves.")
 			if self.cheats:
 				self.line(self.screen.warn("Cheats are on, for testing: 'give me Gold' or 'give Bot Chapel' puts a card from its pile into a hand; -d puts it onto the deck."))
 
@@ -302,7 +311,15 @@ class Client:
 		render()
 		while True:
 			self.screen.write("> ")
-			text = self.read()
+			try:
+				text = self.read()
+			except KeyboardInterrupt:
+				# The same pause as while waiting, from which an undo is sent instead of an answer.
+				undo = self.paused()
+				if undo is not None:
+					return undo
+				render()
+				continue
 			if text is None:
 				raise Quit()
 			text = text.strip()
@@ -775,7 +792,7 @@ class Client:
 		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
 		self.line("  undo     go back to your last answer, to answer again (\"undo 3\": your last 3), taking back everyone's moves since")
-		self.line("  Ctrl+C   while the game waits for someone else: pause, to undo or look at the cards; twice, leave")
+		self.line("  Ctrl+C   pause, to undo or look at the cards, also while the game waits for someone else; twice, leave")
 		self.line("  quit     leave the game: it waits for you, and --token brings you back")
 		if self.cheats:
 			self.line("  give     cheats are on: put a card from its pile into a hand (\"give me Gold\", \"give Bot Chapel\"); with -d, onto the deck")

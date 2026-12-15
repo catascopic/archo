@@ -82,11 +82,22 @@ class FakeConnection:
 
 
 def session(script, typed, hello=None, can_come_back=True):
-	"""Runs the client against script, with typed as what's typed. Gives the exit status, what was shown, and what the server received."""
+	"""
+	Runs the client against script, with typed as what's typed. Gives the exit status, what was
+	shown, and what the server received. KeyboardInterrupt() in typed is Ctrl+C at that prompt:
+	it's raised, as input() raises it.
+	"""
 	server = FakeServer(script)
 	shown = []
 	lines = iter(typed)
-	client = Client(Screen(write=shown.append), lambda: next(lines, None), can_come_back=can_come_back)
+
+	def read_line() -> str | None:
+		line = next(lines, None)
+		if isinstance(line, BaseException):
+			raise line
+		return line
+
+	client = Client(Screen(write=shown.append), read_line, can_come_back=can_come_back)
 	status = run(client, server.connect, hello or {"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, retry_seconds=5, wait=lambda _: None)
 	server.finish()
 	return status, "".join(shown), server.received
@@ -499,7 +510,7 @@ class Undoing(unittest.TestCase):
 
 		status, shown, received = session(script, ["estate", "cards", "undo 2", "undo", "copper", ""])
 		self.assertEqual(0, status)
-		self.assertIn("While the game waits for someone else, Ctrl+C pauses", shown)
+		self.assertIn("Ctrl+C pauses, to undo or look at the cards, also while the game waits for someone else; Ctrl+C twice leaves.", shown)
 		self.assertIn("Paused. Type undo", shown)
 		self.assertIn("(paused) > ", shown)
 		self.assertIn("Smithy", shown[shown.index("(paused) > "):], "the cards, while paused")
@@ -507,6 +518,61 @@ class Undoing(unittest.TestCase):
 		self.assertIn("Undone: back to", shown)
 		self.assertIn("Back to the game.", shown)
 		self.assertIn("Max wins!", shown)
+
+	def test_ctrl_c_at_a_question_pauses_too_and_enter_goes_back_to_the_question(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.TRASH)
+			self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, c.receive())
+			c.send(self.DISCARD_DECK)
+			# Paused at the question, the undo is sent instead of an answer.
+			self.assertEqual({"type": "undo", "question": 1}, c.receive())
+			c.send({"type": "undone", "question": 1, "events": 0, "by": 0}, self.TRASH | {"timeline": 1})
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, [KeyboardInterrupt(), "cards", "", "estate", KeyboardInterrupt(), "undo", "copper"])
+		self.assertEqual(0, status)
+		self.assertEqual({"type": "cards", "question": 1, "cards": [1], "timeline": 1}, received[-1])
+		paused = shown.index("Paused.")
+		self.assertIn("Smithy", shown[paused:], "the cards, while paused")
+		self.assertIn("Back to the game.", shown)
+		self.assertIn("Trash up to 2 cards", shown[shown.index("Back to the game."):], "the question again, after the pause")
+		self.assertIn("Undone: back to", shown)
+
+	def test_ctrl_c_twice_leaves(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T9"}, WELCOME, self.TRASH)
+			c.file.readline()  # nothing more comes: the connection ends
+			c.close()
+
+		status, shown, _ = session(script, [KeyboardInterrupt(), KeyboardInterrupt()])
+		self.assertEqual(0, status)
+		self.assertIn("Paused.", shown)
+		self.assertIn("You left the game. It waits for you: come back with --token T9", shown)
+
+	def test_ctrl_c_just_as_a_question_comes_pauses_rather_than_leaves(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME)
+			time.sleep(0.3)  # the welcome shown
+			# Ctrl+C, and at once the question: the client pauses while waiting, or at the question,
+			# whichever it gets to first, but it doesn't leave.
+			_thread.interrupt_main()
+			c.send(self.TRASH)
+			self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, c.receive())
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["", "estate"])
+		self.assertEqual(0, status)
+		self.assertIn("Paused.", shown)
+		self.assertIn("Back to the game.", shown)
 
 	def test_when_someone_else_undoes_your_answers_since_are_taken_back(self):
 		def script(server):
