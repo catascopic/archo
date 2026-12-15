@@ -278,6 +278,7 @@ class ProsperityBotGameTest {
 		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = listOf(Watchtower), Random(0))
 		val bot = game.players[0]
 		game.put(bot.hand, Watchtower)
+		game.beginTurn(bot) // card code runs only during a turn
 		val scope = PlayerScope(game, bot)
 
 		scope.gain(Curse)

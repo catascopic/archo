@@ -361,7 +361,7 @@ object Cauldron : KingdomCard("Cauldron", 5, CardType.ATTACK), Treasure {
 			val victim = player
 			attacker.thisTurn {
 				whenGains(player, about = "the third Action card gained this turn gives $victim a Curse", condition = { gained ->
-					gained.card.isAction && game.currentTurn?.gainedBy(player).orEmpty().count { it.isAction } == 3
+					gained.card.isAction && gainedThisTurn().count { it.isAction } == 3
 				}) {
 					scopeOf(victim).gain(Curse)
 				}

@@ -551,7 +551,7 @@ object WineMerchant : KingdomCard("Wine Merchant", 5, CardType.RESERVE), Action,
 	}
 
 	override fun PlayerScope.onBuyPhaseEnded(occurrence: Occurrence.BuyPhaseEnded, card: Card): Response? {
-		val unspent = game.currentTurn?.coins ?: 0
+		val unspent = turn.coins
 		return if (occurrence.player == player && card in tavernMat && unspent >= 2) {
 			val onMat = game.track(card)
 			Response(card, needs = listOf(onMat)) { discard(onMat) }

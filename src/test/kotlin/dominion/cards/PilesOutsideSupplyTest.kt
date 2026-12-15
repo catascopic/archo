@@ -43,6 +43,7 @@ class PilesOutsideSupplyTest {
 		val game = scriptedGame(players = 2, kingdom = listOf(Joust))
 		val rewards = game.pile(Joust.Rewards)!!
 		assertTrue(game.supply.topCards.none { it in rewards })
+		game.beginTurn(game.players[0]) // card code runs only during a turn
 		for (reward in rewards) PlayerScope(game, game.players[0]).gain(reward) // Joust's way
 		assertTrue(rewards.isEmpty())
 		assertEquals(0, game.supply.emptyPileCount)

@@ -1,5 +1,6 @@
 package dominion.cards
 
+import dominion.game.ANY_NUMBER
 import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
@@ -743,7 +744,7 @@ object Donate : Event("Donate", 0, debt = 8) {
 	override suspend fun EventScope.effect() {
 		atStartOfNextTurn(first = true) {
 			putAllIntoHand(deck + discardPile)
-			trashFromHand(0, hand.size)
+			trashFromHand(0, ANY_NUMBER)
 			shuffleIntoDeck(hand)
 			draw(5)
 		}
@@ -820,7 +821,7 @@ object Basilica : Landmark("Basilica") {
 			whenGains(
 				player, about = "takes 2 VP from Basilica, with \$2 or more",
 				condition = { isYourTurn(Phase.BUY) && vpOn(Basilica) > 0 },
-			) { if ((game.currentTurn?.coins ?: 0) >= 2) takeVp(2, from = Basilica) }
+			) { if (turn.coins >= 2) takeVp(2, from = Basilica) }
 		},
 	)
 }

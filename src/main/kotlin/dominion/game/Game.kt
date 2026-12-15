@@ -649,6 +649,17 @@ class Game(
 		move(track(card), to, reason, together)
 
 	/**
+	 * Moves [cards] to [to] as one move (a whole deck into a hand: Donate), as [move] does each:
+	 * a move is still recorded for each card, since each is tracked and seen on its own, but all
+	 * with the same [GameEvent.Moved.together], which the log tells as one move of that many.
+	 * [cards] is copied first, so it can be the zone they're moved out of. Returns the cards moved.
+	 */
+	fun moveAll(cards: Iterable<Card>, to: Destination, reason: MoveReason = MoveReason.PUT): List<Card> {
+		val moving = cards.toList()
+		return moving.filter { move(it, to, reason, together = moving.size) }
+	}
+
+	/**
 	 * Draws up to [count] cards. When the deck runs out, the discard pile is shuffled to form a
 	 * new deck; if both are empty, drawing stops early. A −1 Card token on the deck
 	 * ([MinusCardToken]) takes the first card's place. Cards that draw until the hand has so many
@@ -859,7 +870,7 @@ class Game(
 	 * shuffles even with no cards to add. Every card in the deck is lost track of.
 	 */
 	fun shuffleIntoDeck(player: Player, cards: List<Card>) {
-		for (card in cards) move(card, player.deck, together = cards.size)
+		moveAll(cards, player.deck)
 		shuffleDeck(player)
 		record(GameEvent.Shuffled(player.id, player.deck.size))
 	}

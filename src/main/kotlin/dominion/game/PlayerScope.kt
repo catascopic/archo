@@ -50,7 +50,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * can be changed by other cards. Returns the cards drawn, for "+1 Card, revealing it" (Chariot
 	 * Race): none if the −1 Card token took the draw's place, or there was nothing to draw.
 	 */
-	fun plusCards(amount: Int): List<Card> = game.currentTurn?.giveBonus(Bonus.CARDS, amount, this).orEmpty()
+	fun plusCards(amount: Int): List<Card> = turn.giveBonus(Bonus.CARDS, amount, this)
 
 	/** "+N Actions". */
 	fun plusActions(amount: Int) = giveBonus(Bonus.ACTIONS, amount)
@@ -63,21 +63,31 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/**
 	 * On whoever's turn it is, for this player: on another player's turn, only +Cards does
-	 * anything (see [Turn.giveBonus]). Between turns there are no pools to add to.
+	 * anything (see [Turn.giveBonus]).
 	 */
 	private fun giveBonus(bonus: Bonus, amount: Int, inLog: Boolean = true) {
-		game.currentTurn?.giveBonus(bonus, amount, this, inLog)
+		turn.giveBonus(bonus, amount, this, inLog)
 	}
 
+	/**
+	 * The turn being played, whoever's it is. Card code always runs during one: between turns
+	 * nothing happens but extra turns starting (every after-turn ability in today's cards is an
+	 * extra turn; Donate's and Mountain Pass's errata moved theirs into a turn), and nothing is
+	 * played before the first turn or after the game ends. So this fails outside a turn, rather
+	 * than every use deciding what "this turn" means then. [Game.currentTurn] is still null between
+	 * turns, for what the game works out at any moment (costs, the table view, the bots).
+	 * `open` so that [Play] and [EventScope], which are given their turn, can say it instead.
+	 */
+	open val turn: Turn get() = game.currentTurn ?: error("No turn is being played: card code runs only during one")
+
 	/** Whether it's anyone's Clean-up phase now ("other than in Clean-up": Tunnel, Weaver, Trail). */
-	val isCleanUp: Boolean get() = game.currentTurn?.phase == Phase.CLEAN_UP
+	val isCleanUp: Boolean get() = turn.phase == Phase.CLEAN_UP
 
 	/**
 	 * Whether it's this player's own turn, and with [inPhase], that phase of it ("in your Buy
-	 * phase": Messenger). Between turns it's nobody's.
+	 * phase": Messenger).
 	 */
-	fun isYourTurn(inPhase: Phase? = null): Boolean =
-		game.currentTurn?.let { it.player == player && (inPhase == null || it.phase == inPhase) } == true
+	fun isYourTurn(inPhase: Phase? = null): Boolean = turn.player == player && (inPhase == null || turn.phase == inPhase)
 
 	/**
 	 * Your Buy phase ends, and you return to your Action phase (Villa), keeping the Actions, Buys
@@ -88,16 +98,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Rules: Cavalry 3–4.
 	 */
 	fun returnToActionPhase() {
-		val turn = game.currentTurn
-		check(turn != null && turn.player == player && turn.phase == Phase.BUY) { "$player can only return to their Action phase from their own Buy phase" }
+		check(isYourTurn(Phase.BUY)) { "$player can only return to their Action phase from their own Buy phase" }
 		turn.returnToActionPhase()
 	}
 
 	/**
 	 * Every card this player gained this turn, whoever's turn it is, or only in [inPhase]. See
-	 * [Turn.gainedBy]. None between turns.
+	 * [Turn.gainedBy].
 	 */
-	fun gainedThisTurn(inPhase: Phase? = null): List<Card> = game.currentTurn?.gainedBy(player, inPhase).orEmpty()
+	fun gainedThisTurn(inPhase: Phase? = null): List<Card> = turn.gainedBy(player, inPhase)
 
 	/**
 	 * [other]'s scope, for an ability this player resolves that another player carries out
@@ -238,7 +247,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		itsWhenGainTriggers: Boolean = true,
 	): Tracked? {
 		val tracked = game.track(gained ?: return null)
-		game.currentTurn?.record?.recordGain(player, tracked.card)
+		turn.record.recordGain(player, tracked.card)
 		game.respondTo(Occurrence.CardGained(player, tracked, from, bought, overpaid, itsWhenGainTriggers))
 		return tracked
 	}
@@ -317,11 +326,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	fun putIntoHand(card: Tracked): Boolean = game.move(card, hand)
 
 	/**
-	 * Puts each of [cards] into the hand (Adventurer's Treasures, Native Village's mat), one at a
-	 * time: unlike [discardAll], nothing responds to it, so there's no window to share. Returns the
-	 * cards put there.
+	 * Puts [cards] into the hand together (Adventurer's Treasures, Native Village's mat, Donate's
+	 * deck and discard pile): one move of them all ([Game.moveAll]). Nothing responds to it, unlike
+	 * [discardAll]. Returns the cards put there.
 	 */
-	fun putAllIntoHand(cards: Iterable<Card>): List<Card> = cards.filter { putIntoHand(it) }
+	fun putAllIntoHand(cards: Iterable<Card>): List<Card> = game.moveAll(cards, hand)
 
 	/**
 	 * Puts [card] wherever in the deck this player chooses: on top, under any number of cards,
@@ -533,7 +542,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	private fun payOffDebt(count: Int) {
 		require(count in 1..payableDebt) { "$player can't pay off $count Debt now (they may pay off $payableDebt)" }
 		player.debt -= count
-		game.currentTurn?.spend(count)
+		turn.spend(count)
 		game.record(GameEvent.DebtPaidOff(player.id, count, player.debt))
 	}
 
@@ -549,7 +558,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val most = payableDebt
 			if (most == 0) return
 			val options = (0..most).map { Option("$it", DebtPayment(it)) }
-			val prompt = "Pay off how much Debt? (you have ${player.debt} Debt and ${Cost(game.currentTurn?.coins ?: 0)})"
+			val prompt = "Pay off how much Debt? (you have ${player.debt} Debt and ${Cost(turn.coins)})"
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, AmountChoice(prompt, options))) {
 				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {
@@ -647,10 +656,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * isn't discarding, so no when-discard abilities happen. It never shuffles.
 	 */
 	fun putDeckIntoDiscardPile() {
-		val cards = deck.toList()
-		if (cards.isEmpty()) return
-		for (card in cards) game.move(card, discardPile, together = cards.size)
-		game.record(GameEvent.DeckPutIntoDiscardPile(player.id, cards.size))
+		val moved = game.moveAll(deck, discardPile)
+		if (moved.isNotEmpty()) game.record(GameEvent.DeckPutIntoDiscardPile(player.id, moved.size))
 	}
 
 	/** Discards the top card of the deck (shuffling first if needed) and returns it. */
@@ -719,7 +726,6 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * of (Sailor can't play a gained card that Watchtower moved, nor play one card twice).
 	 */
 	suspend fun playNow(card: Tracked, times: Int = 1): Boolean {
-		val turn = game.currentTurn ?: return false
 		if (!game.isTrackable(card)) return false
 		turn.play(card.card, times, by = player)
 		return true
@@ -759,8 +765,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		if (card !in tavernMat) return null
 		val onMat = game.track(card)
 		return Response(card, needs = listOf(onMat) + alsoNeeds) {
-			val turn = game.currentTurn
-			if (turn != null && game.move(onMat, inPlay, reason = MoveReason.CALL)) Play(turn, card, game.track(card), player).then()
+			if (game.move(onMat, inPlay, reason = MoveReason.CALL)) Play(turn, card, game.track(card), player).then()
 		}
 	}
 
@@ -810,7 +815,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	fun playAtStartOfNextTurn(card: Card): Boolean {
 		val zone = newFaceUpZone("set aside to play next turn")
 		if (!game.move(card, zone, reason = MoveReason.SET_ASIDE)) return false
-		val setUpIn = game.currentTurnNumber ?: 0
+		val setUpIn = turn.number
 		game.abilities.add(Ability(player, game.track(card), Lifetime.Unlimited, PlayAtStartOfTurn, setUpIn))
 		return true
 	}
@@ -823,7 +828,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * [effect], use only its receiver, so the kept lambda doesn't keep this scope (see [Ability]).
 	 */
 	fun atStartOfNextTurn(card: Tracked, effect: suspend Play.() -> Unit) {
-		val setUpIn = game.currentTurnNumber ?: 0
+		val setUpIn = turn.number
 		game.abilities.add(Ability(player, card, Lifetime.Unlimited, AtStartOfTurn(effect), setUpIn))
 	}
 
@@ -835,8 +840,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * status ([Ability.about]).
 	 */
 	fun atEndOfThisTurn(card: Card, about: String, effect: suspend TriggerScope.() -> Unit) {
-		val turn = game.currentTurnNumber ?: return
-		game.abilities.add(Ability(player, game.track(card), Lifetime.ThisTurn, AtEndOfTurn(player, effect), turn, about))
+		game.abilities.add(Ability(player, game.track(card), Lifetime.ThisTurn, AtEndOfTurn(player, effect), turn.number, about))
 	}
 
 	/**
@@ -849,7 +853,6 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	internal suspend fun chooseOverpayment(card: Card): Overpayment {
 		if (game.controllerOf(player) != null) return Overpayment.NONE
 		while (true) {
-			val turn = game.currentTurn ?: return Overpayment.NONE
 			val cost = costOf(card.def)
 			val spareCoins = turn.coins - cost.coins
 			val sparePotions = turn.potions - cost.potions

@@ -977,6 +977,7 @@ class HinterlandsBotGameTest {
 	fun `the bot gains a cheaper card with Border Village and uses Royal Seal on good cards`() = runBlocking {
 		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom = listOf(BorderVillage, RoyalSeal), Random(0))
 		val bot = game.players[0]
+		game.beginTurn(bot) // card code runs only during a turn
 		val scope = PlayerScope(game, bot)
 		val before = game.cardsOf(bot).size
 		scope.gain(BorderVillage)
@@ -997,6 +998,7 @@ class HinterlandsBotGameTest {
 		)
 		val bot = game.players[0]
 		game.put(bot.hand, Tunnel, Copper, Copper, Copper, Copper)
+		game.beginTurn(game.players[1]) // the attacker's turn
 
 		PlayerScope(game, bot).discardDownTo(3) // as for Militia: the Tunnel and a Copper, at once
 

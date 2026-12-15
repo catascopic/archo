@@ -47,7 +47,7 @@ abstract class Event(
  * called by [event]'s name, which is how the status shows it ("This turn: … (Travelling Fair)").
  */
 class EventScope internal constructor(
-	private val turn: Turn,
+	override val turn: Turn,
 	val event: Event,
 ) : PlayerScope(turn.game, turn.player) {
 

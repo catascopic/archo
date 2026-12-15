@@ -14,7 +14,7 @@ typealias Instructions = suspend Play.() -> Unit
  * them too (Nomads).
  */
 class Play internal constructor(
-	val turn: Turn,
+	override val turn: Turn,
 	/** The card being played. */
 	val card: Card,
 	internal val tracked: Tracked,

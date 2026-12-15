@@ -2087,3 +2087,14 @@ rule for the whole game. Rounds, by what each needs:
    - Villa's when-gain ability doesn't set `movesThis`: moved first by Watchtower, the rest of
      it still happens.
    - The bots count Villa as a village. They don't buy Donate.
+   - Moving many cards as one: `Game.moveAll(cards, to)` records a move for each card (each is
+     tracked and seen on its own) with the same `together`, which the log tells as one move.
+     `putAllIntoHand` (Donate's deck and discard pile, Adventurer's Treasures),
+     `putDeckIntoDiscardPile` and `shuffleIntoDeck` go through it.
+   - Card code always runs during a turn, now that the errata moved Donate and Mountain Pass into
+     one: between turns only extra turns start. So `PlayerScope.turn` is the turn being played,
+     never null, and fails outside one (`Play` and `EventScope` say theirs); `isYourTurn`,
+     `gainedThisTurn`, the bonuses and gaining use it, with no "between turns" fallbacks.
+     `Game.currentTurn` stays nullable, for what's worked out at any moment: costs (Peddler, the
+     Estate token), the table view sent to remote players (in the lobby, between turns, after the
+     game), and the bots. Tests that gain or discard outside a `CardTest` begin a turn first.
