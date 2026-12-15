@@ -721,6 +721,9 @@ once takes back only a little of what the others did since.
   goes on to the `undone`. A thread reading the keyboard instead would let the prompt itself be
   ended, but a line typed for the old question could then be taken for the next one, and it
   would need a line editor of our own, reading a key at a time; the Enter is the price of `input()`.
+- The same thread rings the bell when the person's question comes while they're in the pause
+  (one autoplay won't answer: `Client.autoplayed`), and says Enter goes back to the game, since
+  the question itself waits until they leave the pause. Showing it then doesn't ring again.
 - Not handled: a player whose connection is down when someone undoes isn't sent `undone`, so on
   coming back, their client may skip some events as already shown.
 

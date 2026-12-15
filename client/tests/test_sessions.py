@@ -520,6 +520,33 @@ class Undoing(unittest.TestCase):
 		self.assertIn("Back to the game.", shown)
 		self.assertIn("Max wins!", shown)
 
+	def test_your_decision_coming_while_you_are_paused_rings_and_says_so_at_once(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.TRASH)
+			c.receive()
+			c.send({"type": "waiting", "player": 1})
+			time.sleep(0.2)
+			_thread.interrupt_main()  # Ctrl+C, as Ann decides
+			time.sleep(1)  # the game's loop sees it within half a second (WAIT_SLICE), and pauses
+			c.send(self.TRASH | {"id": 2})  # Max's go, while he's paused
+			self.assertEqual({"type": "cards", "question": 2, "cards": [1]}, c.receive())
+			c.send(GAME_OVER)
+			c.close()
+
+		def enter_after_a_while():
+			time.sleep(1.5)
+			return ""
+
+		status, shown, received = session(script, ["estate", enter_after_a_while, "copper"])
+		self.assertEqual(0, status)
+		notice = "It's your decision. Enter goes back to the game. \a"
+		self.assertIn(notice, shown)
+		self.assertLess(shown.index("(paused) > "), shown.index(notice), "said while paused")
+		self.assertLess(shown.index(notice), shown.index("Back to the game."), "before Enter")
+		self.assertEqual(1, shown[shown.index("(paused) > "):].count("\a"), "the bell rings once, not again when the question is shown")
+
 	def test_ctrl_c_at_a_question_pauses_too_and_enter_goes_back_to_the_question(self):
 		def script(server):
 			c = server.accept()
@@ -596,7 +623,7 @@ class Undoing(unittest.TestCase):
 		notice = "[WARNING] Ann used undo, so the decision you're making no longer stands. Press Enter to leave it. "
 		self.assertIn(notice + "\a", shown, "said at once, with the bell")
 		self.assertIn("Ann used undo: the game went back to a decision of theirs.", shown[shown.index(notice):], "then the rest")
-		self.assertIn("Your last 0 decision(s) are taken back too.", shown, "he hadn't answered anything")
+		self.assertNotIn("taken back too", shown, "he hadn't answered anything")
 
 	def test_how_many_of_your_answers_someone_elses_undo_took_back_counts_only_those_you_typed(self):
 		shown = []

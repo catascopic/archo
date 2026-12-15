@@ -29,9 +29,6 @@ class TakenBack(Exception):
 WAIT_SLICE = 0.5  # seconds
 
 
-PAUSED = "Paused. Type undo (\"undo 3\": your last 3 answers), cards, autoplay or quit; Enter goes back to the game, and Ctrl+C leaves."
-
-
 def names_of(cards: Sequence[SeenCard] | None) -> list[str]:
 	return [card.name for card in cards or ()]
 
@@ -74,6 +71,8 @@ class Client:
 		self.typing = False  # whether the person is typing a line: then Ctrl+C leaves
 		self.ctrl_c = False  # whether Ctrl+C was pressed while waiting for the server: see play
 		self.answering = False  # whether a question is being put to the person, from showing it to their answer
+		self.pausing = False  # whether the person is in the pause (see paused)
+		self.rang = False  # whether the bell has rung for the next question already, while paused (see keep_reading)
 		# The undos the server has said were done ("undone"), as read (keep_reading, on its thread) and as
 		# handled (undo_done): while more are read than handled, the question being answered is from before one.
 		self.undos_read = 0
@@ -137,10 +136,12 @@ class Client:
 		"""
 		Reads what the server sends, on a thread of its own, and puts each message on messages, for
 		play, in order; at the end, what ended the reading (ConnectionLost when the connection is
-		closed). It shows nothing, but one thing: an undo by someone else while a question is put
-		to the person, which takes it back. Then they're told at once, in red, with the bell, since they may
-		be thinking about it, and asked to press Enter to leave it; what they typed goes nowhere
-		(see read). The rest of the undo is handled in its turn (undo_done).
+		closed). It shows nothing, but two things, at once, with the bell. An undo by someone else
+		while a question is put to the person, which takes it back: they're told in red, since they
+		may be thinking about it, and asked to press Enter to leave it; what they typed goes nowhere
+		(see read), and the rest of the undo is handled in its turn (undo_done). And a question for
+		them while they're paused, which autoplay won't answer: their go has come, and Enter takes
+		them back to it.
 		"""
 		while True:
 			try:
@@ -156,6 +157,11 @@ class Client:
 					# No newline: the cursor waits after it, for the Enter, whose echo ends the line.
 					self.screen.write(self.screen.warn(f"[WARNING] {self.name_of(by)} used undo, so the decision you're making no longer stands. Press Enter to leave it.") + " ")
 					self.screen.bell()
+			elif message.get("type") == "question" and self.pausing and not self.answering and self.autoplayed(message) is None:
+				self.rang = True  # so showing it doesn't ring again
+				self.line()
+				self.screen.write(self.screen.call("It's your decision. Enter goes back to the game.") + " ")
+				self.screen.bell()
 			messages.put(message)
 
 	def name_of(self, seat: int) -> str:
@@ -204,7 +210,14 @@ class Client:
 		if not self.welcomed or self.over:
 			raise Quit()
 		self.line()
-		self.line(PAUSED)
+		self.pausing = True
+		try:
+			return self.pause()
+		finally:
+			self.pausing = False
+
+	def pause(self) -> dict | None:
+		"""The pause's commands, until one ends it: see paused."""
 		while True:
 			self.screen.write("(paused) > ")
 			try:
@@ -435,6 +448,13 @@ class Client:
 				return reply
 			render()
 
+	def autoplayed(self, question: dict) -> dict | None:
+		"""Autoplay's reply to question, if a setting that's on answers it and autoplay isn't turned off for now."""
+		ask = ask_from_json(question["ask"])
+		if self.autoplay_paused or ask is None:
+			return None
+		return self.autoplay.answer(question, ask, PlayerView.from_json(question["view"]), self.book)
+
 	def answer(self, question: dict, autoplay: bool = True) -> dict:
 		"""
 		The reply to question: autoplay's, if a setting that's on answers it (and autoplay is
@@ -442,13 +462,15 @@ class Client:
 		bell if the game has waited for someone else since they were last asked: their go has come.
 		"""
 		ask = ask_from_json(question["ask"])
-		if autoplay and not self.autoplay_paused and ask is not None:
-			automatic = self.autoplay.answer(question, ask, PlayerView.from_json(question["view"]), self.book)
+		if autoplay:
+			automatic = self.autoplayed(question)
 			if automatic is not None:
 				return automatic
+		rang, self.rang = self.rang, False
 		if self.waited:
 			self.waited = False
-			self.screen.bell()
+			if not rang:
+				self.screen.bell()
 		match ask:
 			case CardsAsk():
 				return self.choose_cards(question, ask)
@@ -862,8 +884,8 @@ class Client:
 		self.line("  trash    what's in the trash")
 		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
-		self.line("  undo     go back to your last answer, to answer again (\"undo 3\": your last 3), taking back everyone's moves since")
-		self.line("  Ctrl+C   pause, to undo or look at the cards, also while the game waits for someone else; twice, leave")
-		self.line("  quit     leave the game: it waits for you, and --token brings you back")
+		self.line("  undo     undo your last decision, or n decisions (\"undo 3\": your last 3), taking back everyone's moves since")
+		self.line("  Ctrl+C   pause mode: allows you to enter commands or use undo while waiting for another player. Ctrl+C while paused quits the game.")
+		self.line("  quit     leave the game. Use --token to return")
 		if self.cheats:
 			self.line("  give     cheats are on: put a card from its pile into a hand (\"give me Gold\", \"give Bot Chapel\"); with -d, onto the deck")
