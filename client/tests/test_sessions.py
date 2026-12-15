@@ -410,6 +410,21 @@ class Sessions(unittest.TestCase):
 		self.assertTrue(lines_with(supply[-1], "Travelling Fair", "$2"), supply)
 		self.assertTrue(lines_with(cards[-1], "Travelling Fair", "+2 Buys."), cards)
 
+	def test_the_supply_and_cards_listings_show_the_landmarks_with_the_vp_on_them(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		arena = {"name": "Arena", "cost": "", "types": ["Landmark"], "summary": "Discard an Action for 2 VP."}
+		wall = {"name": "Wall", "cost": "", "types": ["Landmark"], "summary": "-1 VP per card after 15."}
+		client.screen.book = CardBook(CARDS, [], [], [arena, wall])
+		client.show_supply(PlayerView.from_json(dict(view(), landmarkVp={"Arena": 12, "Wall": 0})))
+		supply = "".join(shown).strip().splitlines()
+		shown.clear()
+		client.show_cards()
+		cards = "".join(shown).strip().splitlines()
+		self.assertTrue(lines_with(supply[-2], "Arena", "Landmark", "12 VP"), supply)
+		self.assertNotIn("VP", supply[-1], "none on Wall")
+		self.assertTrue(lines_with(cards[-1], "Wall", "(Landmark):", "after 15"), cards)
+
 	def test_the_supply_names_the_card_on_top_of_a_pile_named_otherwise(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)

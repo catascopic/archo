@@ -1,10 +1,12 @@
 package dominion.remote
 
+import dominion.cards.Arena
 import dominion.cards.Bridge
 import dominion.cards.Charlatan
 import dominion.cards.Estate
 import dominion.cards.Inheritance
 import dominion.cards.Village
+import dominion.cards.Wall
 import dominion.game.CardTest
 import dominion.game.PlayerScope
 import dominion.game.Sight
@@ -44,5 +46,16 @@ class EncodingTest : CardTest(players = 2, kingdom = listOf(Village, Bridge, Cha
 		turn.cleanUp()
 		game.beginTurn(bob)
 		assertEquals(emptyMap(), typesNowFor(0), "Bob has no Estate token")
+	}
+}
+
+/** What a remote player is told of the game's Landmarks: what each is, in the welcome, and the VP on each, in every view. */
+class LandmarkEncodingTest : CardTest(players = 2, landmarks = listOf(Arena, Wall)) {
+	@Test
+	fun `the welcome lists the Landmarks, and each view the VP on them`() = runBlocking {
+		assertEquals(listOf("Arena", "Wall"), welcome(game, alice.id).landmarks.map { it.name })
+		assertEquals(listOf("Landmark"), welcome(game, alice.id).landmarks.first().types)
+		PlayerScope(game, bob).takeVp(2, from = Arena)
+		assertEquals(mapOf("Arena" to 10, "Wall" to 0), playerView(game, Sight(alice.id)).landmarkVp)
 	}
 }

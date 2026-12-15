@@ -28,6 +28,12 @@ data class Overpayment(val coins: Int, val potions: Int = 0) {
 /** An amount of Debt to pay off, as an option a bot can tell from others ([PlayerScope.offerToPayOffDebt]). */
 data class DebtPayment(val count: Int)
 
+/** A bid of [amount] Debt, or null to pass, as an option a bot can tell from others ([PlayerScope.eachPlayerBids]). */
+data class BidOption(val amount: Int?)
+
+/** The high bid in [PlayerScope.eachPlayerBids]: [bidder] bid [amount] Debt. */
+data class Bid(val bidder: Player, val amount: Int)
+
 /** The parts of a turn. [START] is the start of the turn, before the Action phase. */
 enum class Phase {
 	START, ACTION, BUY, CLEAN_UP;
@@ -338,7 +344,8 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	}
 
 	/**
-	 * Plays Treasures, then buys; then whatever was set up for the end of it happens (Treasury).
+	 * First what happens at the start of the Buy phase (Arena). Then plays Treasures, then buys;
+	 * then whatever was set up for the end of it happens (Treasury).
 	 *
 	 * Treasures are played one at a time, in the player's order, and the player may stop with
 	 * some still in hand (under Corsair, a Gold kept back isn't trashed). So the player is asked
@@ -353,6 +360,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 */
 	internal suspend fun buyPhase() {
 		enter(Phase.BUY)
+		game.respondTo(Occurrence.BuyPhaseStarting(player))
 		while (true) {
 			val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY) { game.isType(it, CardType.TREASURE) }
 			if (treasures.isEmpty()) break

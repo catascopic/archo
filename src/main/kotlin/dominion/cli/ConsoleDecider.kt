@@ -570,6 +570,10 @@ class ConsoleDecider(
 			line("  $name $contents  (${notes.joinToString()})")
 		}
 		for (event in game.events) line("  ${colors.paint(event, event.name.padEnd(NAME_WIDTH))} ${event.cost}  (Event)")
+		for (landmark in game.landmarks) {
+			val vp = game.vpOn(landmark).takeIf { it > 0 }?.let { "  $it VP" }.orEmpty()
+			line("  ${colors.paint(landmark, landmark.name.padEnd(NAME_WIDTH))} (Landmark)$vp")
+		}
 	}
 
 	private fun showCards(game: Game) {
@@ -578,6 +582,7 @@ class ConsoleDecider(
 			line("  ${colors.paint(def)} ${aboutCard(game, def)}")
 		}
 		for (event in game.events) line("  ${colors.paint(event)} ${aboutEvent(event)}")
+		for (landmark in game.landmarks) line("  ${colors.paint(landmark)} (Landmark): ${summaryOf(landmark)}")
 	}
 
 	/** "($2, Event): +2 Buys. …", what `cards` says of an Event after its name. */

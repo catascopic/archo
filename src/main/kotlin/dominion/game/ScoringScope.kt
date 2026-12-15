@@ -18,14 +18,26 @@ class ScoringScope internal constructor(override val game: Game, val player: Pla
 	/** How many copies of [def] [player] has (Duke counts Duchies). */
 	fun count(def: CardDef): Int = counts[def] ?: 0
 
+	/** The other players, whose cards some Landmarks compare with [player]'s (Keep). */
+	val otherPlayers: List<Player> get() = game.players - player
+
+	/** How many copies of [def] [owner] has: another player's, to compare (Keep). */
+	fun count(def: CardDef, owner: Player): Int = if (owner == player) count(def) else game.cardsOf(owner).count { it.def == def }
+
+	/** The Supply pile [def] belongs to, empty or not, or null if it has none (Tower, Obelisk). */
+	fun pileOf(def: CardDef): SupplyPile? = game.supply.homePileOf(def)
+
 	val tavernMat: Zone get() = player.tavernMat
 
 	/** Where [card] is at the end of the game. */
 	fun zoneOf(card: Card): Zone? = game.zoneOf(card)
 
-	/** [player]'s total: the VP of every Scored card they have, plus their VP tokens. */
-	internal fun total(): Int = player.vpTokens + cards.sumOf { card ->
+	/** [player]'s total: the VP of every Scored card they have, plus their VP tokens, plus what the Landmarks give. */
+	internal fun total(): Int = player.vpTokens + fromLandmarks() + cards.sumOf { card ->
 		val scored = card.def as? Scored ?: return@sumOf 0
 		with(scored) { victoryPoints(card) } // victoryPoints is an extension on ScoringScope, which `this` is
 	}
+
+	/** What the game's Landmarks give [player] when scoring (Palace), which can be fewer than none (Wall). */
+	internal fun fromLandmarks(): Int = game.landmarks.sumOf { with(it) { victoryPoints() } }
 }

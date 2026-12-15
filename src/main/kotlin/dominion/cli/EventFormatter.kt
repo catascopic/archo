@@ -107,7 +107,13 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			is GameEvent.OptionsChosen -> "  ${subject(event.player, "choose", "chooses")}: ${event.options.joinToString(" and ")}"
 			is GameEvent.CardNamed -> "  ${subject(event.player, "name", "names")} ${event.card}"
 			is GameEvent.VpTokensTaken ->
-				"  ${subject(event.player, "take", "takes")} ${event.amount} VP token${if (event.amount == 1) "" else "s"}${fromPile(event.from)} (${event.total} now)"
+				"  ${subject(event.player, "take", "takes")} ${event.amount} VP token${if (event.amount == 1) "" else "s"}" +
+					"${fromPile(event.from)}${event.landmark?.let { " from $it" }.orEmpty()} (${event.total} now)"
+			is GameEvent.VpMoved ->
+				"  ${subject(event.player, "move", "moves")} 1 VP token from the ${event.pile} pile to ${event.landmark} (${event.total} there now)"
+			is GameEvent.BidMade ->
+				"  ${subject(event.player, if (event.amount == null) "pass" else "bid", if (event.amount == null) "passes" else "bids")}" +
+					event.amount?.let { " $it Debt" }.orEmpty()
 			is GameEvent.TokensAdded -> {
 				val tokens = if (event.token == CommonToken.VP) "VP token${if (event.amount == 1) "" else "s"}" else event.token.label
 				"  ${subject(event.player, "add", "adds")} ${event.amount} $tokens to the ${event.pile} pile (${event.total} there now)"

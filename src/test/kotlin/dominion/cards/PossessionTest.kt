@@ -136,7 +136,7 @@ class PossessionTest {
 	}
 
 	@Test
-	fun `VP tokens Bob takes on the possessed turn stay his`() {
+	fun `VP tokens Bob would take on the possessed turn, Alice takes`() {
 		alicePlays(Possession)
 		game.put(bob.hand, Monument)
 		alice.script.pick(Monument)
@@ -144,8 +144,8 @@ class PossessionTest {
 
 		playTurn()
 
-		assertEquals(1, bob.vpTokens)
-		assertEquals(0, alice.vpTokens)
+		assertEquals(0, bob.vpTokens)
+		assertEquals(1, alice.vpTokens)
 	}
 
 	@Test
@@ -237,33 +237,33 @@ class PossessionTest {
 
 	// ---- The set-aside is an ordinary when-trash ability (Fortress 2) ----
 
-	/** On the possessed turn, Bob's Chapel trashes his Keep, and Alice has [first]'s ability resolve first. */
+	/** On the possessed turn, Bob's Chapel trashes his Boomerang, and Alice has [first]'s ability resolve first. */
 	private fun bobTrashesKeep(first: CardDef) {
 		alicePlays(Possession)
-		game.put(bob.hand, Chapel, Keep)
+		game.put(bob.hand, Chapel, Boomerang)
 		alice.script.pick(Chapel)
-		alice.script.pick(Keep) // Chapel trashes it
-		alice.script.pick(first) // which when-trash ability resolves first: Keep's or Possession's
+		alice.script.pick(Boomerang) // Chapel trashes it
+		alice.script.pick(first) // which when-trash ability resolves first: Boomerang's or Possession's
 		alice.script.pickNothing() // buy nothing
 		playTurn()
 	}
 
-	/** Where Keep went from the trash on the possessed turn. */
+	/** Where Boomerang went from the trash on the possessed turn. */
 	private fun keepMovedTo(): List<Zone> =
-		eventsOf(2).filterIsInstance<GameEvent.Moved>().filter { it.card.def == Keep && it.from === game.trash }.map { it.to }
+		eventsOf(2).filterIsInstance<GameEvent.Moved>().filter { it.card.def == Boomerang && it.from === game.trash }.map { it.to }
 
 	@Test
-	fun `setting Keep aside first means it can't go back to Bob's hand, and it comes back at the end of the turn`() {
+	fun `setting Boomerang aside first means it can't go back to Bob's hand, and it comes back at the end of the turn`() {
 		bobTrashesKeep(first = Possession)
 		assertTrue(keepMovedTo().single() !== bob.hand, "set aside, not into his hand")
-		assertTrue(Keep in bob.discard)
+		assertTrue(Boomerang in bob.discard)
 	}
 
 	@Test
-	fun `Keep's ability first puts it into Bob's hand, and then Possession's has nothing to set aside`() {
-		bobTrashesKeep(first = Keep)
+	fun `Boomerang's ability first puts it into Bob's hand, and then Possession's has nothing to set aside`() {
+		bobTrashesKeep(first = Boomerang)
 		assertTrue(keepMovedTo().single() === bob.hand)
-		assertTrue(Keep in bob.discard, "discarded from his hand in Clean-up")
+		assertTrue(Boomerang in bob.discard, "discarded from his hand in Clean-up")
 	}
 
 	@Test
@@ -331,7 +331,7 @@ class PossessionTest {
 }
 
 /** Like Fortress (Dark Ages): when you trash this, it goes into your hand. It was still trashed. */
-private object Keep : CardDef("Keep", 4), Action, Trigger {
+private object Boomerang : CardDef("Boomerang", 4), Action, Trigger {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)

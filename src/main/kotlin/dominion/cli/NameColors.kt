@@ -3,6 +3,7 @@ package dominion.cli
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.Event
+import dominion.game.Landmark
 
 /**
  * What kind of thing a name is, which decides its color when the console prints it (`--colors`).
@@ -86,6 +87,8 @@ enum class NameColors {
 
 	/** [text], which is about [event], in the Events' color (the Actions' gray) if colors are on. */
 	fun paint(event: Event, text: String = event.name): String = paint(NameKind.EVENT, text)
+
+	fun paint(landmark: Landmark, text: String = landmark.name): String = paint(NameKind.LANDMARK, text)
 
 	private fun paint(kind: NameKind, text: String): String = if (this == ON) "${kind.escape}$text$RESET" else text
 

@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 8
+const val PROTOCOL_VERSION = 9
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -31,7 +31,7 @@ val protocolJson = Json {
 }
 
 /**
- * One game on a server with several ([ServerMessage.Games]): its number, its kingdom (and Events),
+ * One game on a server with several ([ServerMessage.Games]): its number, its kingdom (and Events and Landmarks),
  * the people in it so far of the [seats] for people, its bots, whether it has started (then no one
  * else can join), and whether cheats are on.
  */
@@ -40,6 +40,7 @@ data class GameSummary(
 	val id: Int,
 	val kingdom: List<String>,
 	val events: List<String> = emptyList(),
+	val landmarks: List<String> = emptyList(),
 	val people: List<String>,
 	val seats: Int,
 	val bots: List<String> = emptyList(),
@@ -129,6 +130,8 @@ sealed interface ServerMessage {
 		val piles: List<CardInfo> = emptyList(),
 		/** The game's Events (Adventures), described as cards are, with the type "Event". */
 		val events: List<CardInfo> = emptyList(),
+		/** The game's Landmarks (Empires), described as cards are, with no cost and the type "Landmark". */
+		val landmarks: List<CardInfo> = emptyList(),
 		/** Whether cheats are on (`--cheat`): any player can [ClientMessage.Give] a card. */
 		val cheats: Boolean = false,
 		/** The seats of the bots: the other seats are people, who can keep the game waiting. */
@@ -480,7 +483,17 @@ sealed interface EventData {
 
 	@Serializable
 	@SerialName("vpTokensTaken")
-	data class VpTokensTaken(val player: Int, val amount: Int, val total: Int, val from: String? = null) : EventData
+	data class VpTokensTaken(val player: Int, val amount: Int, val total: Int, val from: String? = null, val landmark: String? = null) : EventData
+
+	/** 1 VP moved from the [pile] pile to the Landmark [landmark], which now has [total] (Aqueduct). */
+	@Serializable
+	@SerialName("vpMoved")
+	data class VpMoved(val player: Int, val pile: String, val landmark: String, val total: Int) : EventData
+
+	/** A bid of [amount] Debt, or a pass with none (Mountain Pass). */
+	@Serializable
+	@SerialName("bidMade")
+	data class BidMade(val player: Int, val amount: Int?) : EventData
 
 	/** Common tokens added to a Supply pile: [token] is "VP" or "Debt". */
 	@Serializable
@@ -543,6 +556,8 @@ data class PlayerView(
 	 * token out. Usually empty.
 	 */
 	val typesNow: Map<String, List<String>> = emptyMap(),
+	/** The VP on each of the game's Landmarks, by name (Arena: 12), in the welcome's order. */
+	val landmarkVp: Map<String, Int> = emptyMap(),
 )
 
 /**

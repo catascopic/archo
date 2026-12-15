@@ -5,6 +5,7 @@ import dominion.game.CardType
 import dominion.game.Event
 import dominion.game.GameRule
 import dominion.game.KingdomPile
+import dominion.game.Landmark
 
 /** Every Kingdom pile we have, including the cards removed in 2nd editions and the [PREVIEW] cards. */
 val ALL_KINGDOM_CARDS: List<KingdomPile> = buildList {
@@ -75,6 +76,15 @@ val CURRENT_EVENTS: List<Event> = ADVENTURES_EVENTS + EMPIRES_EVENTS
 
 /** The Events of each expansion in [EXPANSIONS] that has any, which `--expansions` deals from too. */
 val EXPANSION_EVENTS: Map<String, List<Event>> = mapOf("Adventures" to ADVENTURES_EVENTS, "Empires" to EMPIRES_EVENTS)
+
+/** Every Landmark we have. Like Events, setup deals them along with the kingdom. */
+val ALL_LANDMARKS: List<Landmark> = EMPIRES_LANDMARKS
+
+/** The Landmarks in print today: random games deal from these. */
+val CURRENT_LANDMARKS: List<Landmark> = EMPIRES_LANDMARKS
+
+/** The Landmarks of each expansion in [EXPANSIONS] that has any. */
+val EXPANSION_LANDMARKS: Map<String, List<Landmark>> = mapOf("Empires" to EMPIRES_LANDMARKS)
 
 /**
  * What a card type brings to a game where any Kingdom card has it, as [KingdomPile.inGamesUsingThis]

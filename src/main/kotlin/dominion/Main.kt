@@ -92,10 +92,10 @@ internal class SetupOptions : OptionGroup() {
 	val seed by option("-s", "--seed", help = "Replay a kingdom and shuffle.").int()
 
 	// `varargValues` takes every word up to the next option: PowerShell splits `witch,moat` into two words.
-	val cardWords by option("-c", "--cards", help = "Cards and Events to include, by name; the rest of the 10 cards are random, and a random game can have up to 2 Events.")
+	val cardWords by option("-c", "--cards", help = "Cards, Events and Landmarks to include, by name; the rest of the 10 cards are random, and a random game can have up to 2 Events and Landmarks.")
 		.varargValues().default(emptyList())
 
-	val expansionWords by option("-x", "--expansions", help = "Random cards (and Events) only from these expansions: ${EXPANSIONS.keys.joinToString()}.")
+	val expansionWords by option("-x", "--expansions", help = "Random cards (and Events and Landmarks) only from these expansions: ${EXPANSIONS.keys.joinToString()}.")
 		.varargValues().default(emptyList())
 
 	val preview by option("-p", "--preview", help = "Random cards can also be preview cards.").flag()
@@ -120,10 +120,10 @@ internal class SetupOptions : OptionGroup() {
 		seed = seed, players = players, bots = bots, cheats = cheats,
 	)
 
-	/** The cards and Events named with --cards. */
+	/** The cards, Events and Landmarks named with --cards. */
 	fun cards(): KingdomNames = settings().kingdomNames()
 
-	/** Where random kingdom cards and Events come from. */
+	/** Where random kingdom cards, Events and Landmarks come from. */
 	fun pool(): Pool = settings().pool()
 
 	/** The options given that decide the setup, besides the seed, as they'd be typed again: see [GameSettings.setupWords]. */

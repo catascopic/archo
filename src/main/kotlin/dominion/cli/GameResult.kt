@@ -21,8 +21,13 @@ internal fun resultLines(game: Game, colors: NameColors = NameColors.OFF, viewer
 	val nameWidth = game.players.maxOf { it.name.length }
 	val scoreWidth = scores.maxOf { it.second.toString().length }
 	for ((player, score) in scores) {
-		val tokens = if (player.vpTokens > 0) "  (${player.vpTokens} from VP tokens)" else ""
-		add("  ${player.name.padEnd(nameWidth)}  ${score.toString().padStart(scoreWidth)} VP$tokens")
+		val fromLandmarks = game.scoreFromLandmarks(player)
+		val parts = listOfNotNull(
+			"${player.vpTokens} from VP tokens".takeIf { player.vpTokens > 0 },
+			"$fromLandmarks from Landmarks".takeIf { game.landmarks.isNotEmpty() && fromLandmarks != 0 },
+		)
+		val breakdown = if (parts.isEmpty()) "" else "  (${parts.joinToString()})"
+		add("  ${player.name.padEnd(nameWidth)}  ${score.toString().padStart(scoreWidth)} VP$breakdown")
 	}
 
 	for (player in game.players) {

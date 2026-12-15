@@ -253,6 +253,32 @@ class AtEndOfTurn(private val doneBy: Player, private val effect: suspend Trigge
 }
 
 /**
+ * At the start of each of [player]'s Buy phases, before they play Treasures, they do [effect]
+ * (Arena). Not once: a game rule's, every turn. See [OngoingScope.atStartOfEachBuyPhase].
+ */
+class AtStartOfEachBuyPhase(private val player: Player, private val effect: suspend TriggerScope.() -> Unit) : Triggered {
+	override val once = false
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
+		if (occurrence !is Occurrence.BuyPhaseStarting || occurrence.player != player || resolver != player) return null
+		return ability.resolvedBy(player, game) { effect() }
+	}
+}
+
+/**
+ * At the end of each of [player]'s turns, after Clean-up's draw, they do [effect] (Baths). Not
+ * once, unlike [AtEndOfTurn]. See [OngoingScope.atEndOfEachTurn].
+ */
+class AtEndOfEachTurn(private val player: Player, private val effect: suspend TriggerScope.() -> Unit) : Triggered {
+	override val once = false
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
+		if (occurrence !is Occurrence.TurnEnding || occurrence.player != player || resolver != player) return null
+		return ability.resolvedBy(player, game) { effect() }
+	}
+}
+
+/**
  * Right after the turn it was set up in, whoever's that was: [taker] takes an extra turn, if
  * [condition] still holds then (see [Play.takeExtraTurn]). Every after-turn ability in today's cards
  * is an extra turn. Once. The turn remembers this ability, which is how abilities set up for it
@@ -324,10 +350,12 @@ class WhenBuys(
 }
 
 /**
- * When a card that [condition] picks out is trashed, by anyone, [doneBy] does [effect] to it
- * (Possession: the possessed player's cards are set aside). See [OngoingScope.whenTrashed].
+ * When a card that [condition] picks out is trashed, by anyone or only by [trasher], [doneBy] does
+ * [effect] to it (Possession: the possessed player's cards are set aside; Tomb: +1 VP). See
+ * [OngoingScope.whenTrashed] and [OngoingScope.whenTrashes].
  */
 class WhenTrashed(
+	private val trasher: Player?,
 	private val condition: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean,
 	private val doneBy: Player,
 	private val movesTrashedCard: Boolean,
@@ -337,6 +365,7 @@ class WhenTrashed(
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
 		if (occurrence !is Occurrence.CardTrashed || resolver != doneBy) return null
+		if (trasher != null && occurrence.trasher != trasher) return null
 		if (!PlayerScope(game, doneBy).condition(occurrence.trashed, occurrence.from)) return null
 		val needs = if (movesTrashedCard) listOf(occurrence.trashed) else emptyList()
 		return ability.resolvedBy(doneBy, game, needs) { effect(occurrence.trashed) }

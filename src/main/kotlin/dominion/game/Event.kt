@@ -12,14 +12,14 @@ package dominion.game
  * ([EventScope]), so nothing here points back at the game.
  */
 abstract class Event(
-	val name: String,
+	override val name: String,
 	/** The $ in its cost. */
 	coins: Int,
 	/** How often it may be bought, if the Event says ("Once per turn"). */
 	val limit: Limit = Limit.NONE,
 	/** The Debt in its cost (Empires: Annex costs 8 Debt, Wedding $4 and 3 Debt). */
 	debt: Int = 0,
-) {
+) : Landscape {
 	/**
 	 * What it costs. Nothing changes an Event's cost (not Bridge: it changes what cards cost), so
 	 * this is what's paid. Never a Potion.
@@ -36,11 +36,7 @@ abstract class Event(
 	/** What buying it does. Inside, `this` is the buyer's [EventScope]. */
 	abstract suspend fun EventScope.effect()
 
-	/**
-	 * What it changes for the whole game when it's in the game: its "Setup:" (Tax), and abilities
-	 * it gives every player. As for a Kingdom pile ([KingdomPile.inGamesUsingThis]).
-	 */
-	open val inGamesUsingThis: List<GameRule> get() = emptyList()
+	override val inGamesUsingThis: List<GameRule> get() = emptyList()
 
 	override fun toString() = name
 }

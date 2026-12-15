@@ -183,7 +183,11 @@ fun scriptedGame(
 	kingdom: List<KingdomPile> = emptyList(),
 	extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
 	events: List<Event> = emptyList(),
-) = Game(List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList(), extraPiles = extraPiles, events = events)
+	landmarks: List<Landmark> = emptyList(),
+) = Game(
+	List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList(), extraPiles = extraPiles,
+	events = events, landmarks = landmarks,
+)
 
 val Player.script: ScriptedDecider get() = decider as ScriptedDecider
 
@@ -205,8 +209,9 @@ abstract class CardTest(
 	kingdom: List<KingdomPile> = emptyList(),
 	extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
 	events: List<Event> = emptyList(),
+	landmarks: List<Landmark> = emptyList(),
 ) {
-	protected val game = scriptedGame(players, kingdom, extraPiles, events)
+	protected val game = scriptedGame(players, kingdom, extraPiles, events, landmarks)
 	protected val alice: Player get() = game.players[0]
 	protected val bob: Player get() = game.players[1]
 

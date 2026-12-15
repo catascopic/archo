@@ -78,8 +78,9 @@ def collapse_repeats(lines: list[str]) -> list[str]:
 
 
 def about_card(card: dict) -> str:
-	"""What 'cards' says of a card after its name, like "($4, Action): +3 Cards." for Smithy."""
-	return f"({card["cost"]}, {"-".join(card["types"])}): {card["summary"]}"
+	"""What 'cards' says of a card after its name, like "($4, Action): +3 Cards." for Smithy, or "(Landmark): …" with no cost."""
+	parts = [part for part in (card["cost"], "-".join(card["types"])) if part]
+	return f"({", ".join(parts)}): {card["summary"]}"
 
 
 def cost_value(cost: str | None) -> tuple[int, int, int]:
@@ -98,14 +99,17 @@ class CardBook:
 	"""
 	The game's cards, from the welcome: each one's printed cost, types and what it does. Also the kingdom's
 	piles that aren't cards (Knights), by name, for showing the kingdom, though they aren't listed with the cards,
-	and the game's Events, described as cards are. types_now is the latest view's: the cards whose
+	and the game's Events and Landmarks, described as cards are. types_now is the latest view's: the cards whose
 	types are different for now.
 	"""
 
-	def __init__(self, cards: list[dict], piles: list[dict] | None = None, events: list[dict] | None = None):
+	def __init__(
+		self, cards: list[dict], piles: list[dict] | None = None, events: list[dict] | None = None, landmarks: list[dict] | None = None,
+	):
 		self.cards = cards
 		self.events = events or []
-		self.by_name = {card["name"]: card for card in (piles or []) + cards + self.events}
+		self.landmarks = landmarks or []
+		self.by_name = {card["name"]: card for card in (piles or []) + cards + self.events + self.landmarks}
 		self.types_now: dict[str, tuple[str, ...]] = {}
 
 	def types(self, name: str) -> Sequence[str]:
@@ -179,6 +183,10 @@ class Screen:
 	def paint_event(self, text: str) -> str:
 		"""text, an Event's name, in the Actions' gray (an Event has no types), if colors are on."""
 		return self.paint_types((), text)
+
+	def paint_landmark(self, text: str) -> str:
+		"""text, a Landmark's name, in the Victory cards' green, if colors are on."""
+		return self.paint_types(("Victory",), text)
 
 	def warn(self, text: str) -> str:
 		"""text that should stand out (cheats are on), in bold red if colors are on."""

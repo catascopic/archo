@@ -77,6 +77,7 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 		CardInfo(pile.name, "${pile.printedCost}", pile.types.map { "$it" }, pileSummaryOf(pile))
 	},
 	events = game.events.map { CardInfo(it.name, "${it.cost}", listOf("Event"), summaryOf(it)) },
+	landmarks = game.landmarks.map { CardInfo(it.name, "", listOf("Landmark"), summaryOf(it)) },
 	cheats = cheats,
 	bots = bots,
 )
@@ -132,7 +133,9 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.BonusGiven -> EventData.BonusGiven(event.player.index, event.bonus.name.lowercase(), event.amount)
 	is GameEvent.OptionsChosen -> EventData.OptionsChosen(event.player.index, event.options)
 	is GameEvent.CardNamed -> EventData.CardNamed(event.player.index, event.card.name)
-	is GameEvent.VpTokensTaken -> EventData.VpTokensTaken(event.player.index, event.amount, event.total, event.from)
+	is GameEvent.VpTokensTaken -> EventData.VpTokensTaken(event.player.index, event.amount, event.total, event.from, event.landmark)
+	is GameEvent.VpMoved -> EventData.VpMoved(event.player.index, event.pile, event.landmark, event.total)
+	is GameEvent.BidMade -> EventData.BidMade(event.player.index, event.amount)
 	is GameEvent.TokensAdded -> EventData.TokensAdded(event.player.index, event.token.label, event.amount, event.pile, event.total)
 	is GameEvent.CoffersTaken -> EventData.CoffersTaken(event.player.index, event.amount, event.total)
 	is GameEvent.CoffersSpent -> EventData.CoffersSpent(event.player.index, event.amount, event.left)
@@ -203,6 +206,7 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 			emptyPilesToEnd = game.emptyPilesToEnd,
 		),
 		typesNow = typesNow(game),
+		landmarkVp = game.landmarks.associate { it.name to game.vpOn(it) },
 	)
 }
 

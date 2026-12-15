@@ -173,6 +173,8 @@ class Game(
 	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
 	/** The Events in this game (Adventures), which can be bought as cards are. Setup chooses them with the kingdom. */
 	val events: List<Event> = emptyList(),
+	/** The Landmarks in this game (Empires), which give VP. Setup chooses them with the kingdom, as Events are. */
+	val landmarks: List<Landmark> = emptyList(),
 ) {
 	init {
 		require(seats.size in PLAYER_COUNTS) { "Dominion is for 2 to 6 players" }
@@ -216,11 +218,11 @@ class Game(
 		field = mutableListOf<GameEvent>()
 
 	/**
-	 * Each of the game's rules, with the name of the pile or Event that brought it into the game:
-	 * the first that names it, piles in kingdom order, then Events. A pile brings its own
-	 * ([KingdomPile.inGamesUsingThis]), then those of its cards' printed types ([rulesOf]: a Looter
-	 * brings the Ruins); an Event its own ([Event.inGamesUsingThis]: Tax). For the console's status
-	 * ("All game: … (Footpad)").
+	 * Each of the game's rules, with the name of the pile, Event or Landmark that brought it into
+	 * the game: the first that names it, piles in kingdom order, then Events, then Landmarks. A pile
+	 * brings its own ([KingdomPile.inGamesUsingThis]), then those of its cards' printed types
+	 * ([rulesOf]: a Looter brings the Ruins); an Event or Landmark its own
+	 * ([Landscape.inGamesUsingThis]: Tax, Arena). For the console's status ("All game: … (Footpad)").
 	 *
 	 * `buildMap { }` makes a map by running the block on a new mutable one, then hands it back
 	 * read-only. Like `mutableMapOf`, it keeps the order entries were first put in.
@@ -229,10 +231,39 @@ class Game(
 		for (pile in kingdom + extraPiles.values) {
 			for (rule in rulesOf(pile)) putIfAbsent(rule, pile.name)
 		}
-		for (event in events) {
-			for (rule in event.inGamesUsingThis) putIfAbsent(rule, event.name)
+		for (landscape in events + landmarks) {
+			for (rule in landscape.inGamesUsingThis) putIfAbsent(rule, landscape.name)
 		}
 	}
+
+	/**
+	 * The VP on each Landmark: what its setup put there ([Landmark.vpPerPlayer]), less what's been
+	 * taken, plus what's been moved there (Aqueduct).
+	 */
+	private val vpOnLandmarks: MutableMap<Landmark, Int> =
+		landmarks.associateWithTo(LinkedHashMap()) { it.vpPerPlayer * seats.size }
+
+	/** The VP on [landmark] now: none on one that isn't in this game. */
+	fun vpOn(landmark: Landmark): Int = vpOnLandmarks[landmark] ?: 0
+
+	/** Puts [amount] VP on [landmark], from the common pool. */
+	internal fun addVp(landmark: Landmark, amount: Int) {
+		require(landmark in vpOnLandmarks) { "$landmark isn't in this game" }
+		vpOnLandmarks[landmark] = vpOn(landmark) + amount
+	}
+
+	/** Takes up to [most] VP from [landmark], and returns how many: all there are if fewer. */
+	internal fun takeVp(landmark: Landmark, most: Int): Int {
+		val taken = minOf(most, vpOn(landmark))
+		if (taken > 0) vpOnLandmarks[landmark] = vpOn(landmark) - taken
+		return taken
+	}
+
+	/**
+	 * One of [choices], at random, by the game's own [random]: so a seed sets it, as it does the
+	 * shuffles (Obelisk's pile, chosen at setup). Null for none.
+	 */
+	internal fun <T> atRandom(choices: List<T>): T? = choices.randomOrNull(random)
 
 	/**
 	 * What the cards in the game change for the whole game ("In games using this": Charlatan;
@@ -453,6 +484,9 @@ class Game(
 		cards.filter { locations[it.id].zone.owner == player.id }
 
 	fun score(player: Player): Int = ScoringScope(this, player).total()
+
+	/** The part of [player]'s [score] the Landmarks give when scoring, for the result's breakdown. */
+	fun scoreFromLandmarks(player: Player): Int = ScoringScope(this, player).fromLandmarks()
 
 	// ---- Values other cards can change ----
 	//

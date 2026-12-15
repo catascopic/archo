@@ -428,12 +428,14 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   instead", where an ordinary buy's gain gets no line of its own.
 - **Their trashed cards are set aside by an ordinary when-trash ability**, which the possessed
   player (so the possessing one) orders with their own. *Fortress 2*: set aside first, Fortress
-  can't go back to the hand; Fortress first, there's nothing to set aside. (A stand-in, Keep.)
+  can't go back to the hand; Fortress first, there's nothing to set aside. (A stand-in, Boomerang.)
   They go to their discard pile at the end of the turn, after the new hand is drawn.
 - **Possession's abilities work only during the possessed turn** (`Lifetime.DuringTurn`): on
   Alice's own turn, after playing it, Bob's card that her Swindler trashes stays trashed and Bob
   gains his own replacement. A second Possession's abilities, whose turn never comes, end too.
-- **VP tokens stay theirs.** Only Debt goes to the possessing player, and we have none.
+- **VP tokens go to the possessing player** (the current version: "any tokens the Possessed
+  player would get", *Possession 5*), Debt too (see Debt). Coffers still stay theirs: not yet
+  changed to the current version.  (`VP tokens Bob would take on the possessed turn, Alice takes`)
 - **The extra turn is their next turn**: their Durations (Caravan) resolve on it. They still take
   their own turn after it.
 - **Not a 2nd extra turn in a row** (2023): two Possessions, or Throne Room + Possession, give one.
@@ -485,7 +487,8 @@ at the start of your turn; Not optional "if you do".* (`CornucopiaGuildsTest`)
   dearer cards are now offered and the prompt gives the new total.
 - **Never on another player's turn, and never more than you have**: the engine refuses both.
 - **Possession**: the possessing player spends the possessed player's Coffers on that turn, and
-  can't spend their own. Coffers the possessed player takes stay theirs, like VP tokens.
+  can't spend their own. Coffers the possessed player takes stay theirs (unlike VP tokens and
+  Debt, which go to the possessing player; the current Possession gives them Coffers too).
 - **Plaza and Butcher are "do X for/to"**: no Treasure discarded, no Coffers; no card trashed,
   no Coffers question and no gain (Butcher's +2 Coffers stay).
 - **Butcher** can spend none (gaining a card costing up to the trashed one's cost), or more than
@@ -1117,6 +1120,56 @@ it".* (`InheritanceTest`)
   the Farmers' Market from the Supply leaving it there, adds to and takes from its pile; with 4 or
   more it takes them, though it can't trash the card. *Farmers' Market.* (`Overlord playing
   Farmers' Market …`)
+
+#### Empires' Landmarks
+*Rules § IV, Landmarks; § II, Setup of landscape cards and Game end; each Landmark's Card
+Reference entry (Basilica, Colonnade, Defiled Shrine and Mountain Pass: current versions);
+Possession 4–5.* (`EmpiresLandmarksTest`: `LandmarkScoringTest`, `ArenaTest` and one class per
+Landmark that gives VP as things happen)
+
+- **Setup**: Arena, Basilica, Baths, Battlefield, Colonnade and Labyrinth start with 6 VP per
+  player; Aqueduct puts 8 on the Silver and Gold piles; Defiled Shrine 2 on each Action Supply
+  pile that isn't a Gathering one (Farmers' Market's, which use VP of their own), Ruins counting
+  as an Action pile; Obelisk picks one Action Supply pile at random, Ruins and split piles
+  included.
+- **Taking VP from a Landmark takes what's left**: with 1 VP on Battlefield, gaining a Victory
+  card takes 1. With none left, the Landmark does nothing, except Arena, which still asks: an
+  Action card can be discarded for nothing (Weaver's when-discard ability can make that worth
+  doing).
+- **Arena asks at the start of every Buy phase**, before any Treasures are played, and only the
+  player whose turn it is.
+- **Basilica goes by the $ left after the buy** ($2 or more), and only for a card gained in your
+  own Buy phase: a gain outside it, or on another player's turn, takes nothing.
+- **Baths at the end of the turn of a player who gained nothing**, only for them.
+- **Battlefield and Aqueduct on anyone's turn**: gaining a Victory card takes Battlefield's 2 and
+  all of Aqueduct's; gaining a Treasure moves 1 VP from its pile to Aqueduct when the pile has
+  some (Silver and Gold), and Defiled Shrine likewise for an Action card.
+- **Colonnade needs a copy of the gained Action card in play**, in your own Buy phase.
+- **Defiled Shrine's VP go to a player gaining a Curse in their own Buy phase**, so a Curse a
+  Witch gives doesn't take them.
+- **Labyrinth: your 2nd gain on your own turn only**, not the 3rd, and not gains on another
+  player's turn.
+- **Mountain Pass: only the first Province gained in the game, even if no one bids**. Right after
+  that gain, each player bids once, starting with the player to the gainer's left and ending with
+  the gainer: a number of Debt higher than the high bid so far, up to 40, or pass. The high bidder
+  takes +8 VP and that much Debt.
+- **Tomb gives +1 VP per card trashed, to the player trashing it**, from the Supply too (Lurker).
+- **The scoring Landmarks count every card the player has**, like Victory cards:
+  - Bandit Fort −2 per Silver and Gold.
+  - Fountain 15 with 10 or more Coppers.
+  - Keep 5 per Treasure no one has more copies of, ties counting for all.
+  - Museum 2 per differently named card.
+  - Obelisk 2 per card from its pile, both halves of a split pile.
+  - Orchard 4 per Action card with 3 or more copies.
+  - Palace 3 per set of Copper, Silver and Gold.
+  - Tower 1 per non-Victory card whose Supply pile is empty.
+  - Triumphal Arch 3 per copy of the Action card with the 2nd most copies (either one of a tie;
+    nothing with only one kind).
+  - Wall −1 per card after 15.
+  - Wolf Den −3 per card with exactly one copy.
+- *Expected*: **under Possession, Basilica, Colonnade, Defiled Shrine and Labyrinth do nothing for
+  a card the possessed player would gain** (*Possession 4*): it's the possessing player's gain, on
+  another player's turn.
 
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;

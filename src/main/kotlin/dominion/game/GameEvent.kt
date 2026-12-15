@@ -133,7 +133,20 @@ sealed interface GameEvent {
 	data class CardNamed(val player: PlayerId, val card: CardDef) : GameEvent
 
 	/** [player] took [amount] VP tokens, and now has [total]: from the [from] pile, if from one (Temple). */
-	data class VpTokensTaken(val player: PlayerId, val amount: Int, val total: Int, val from: String? = null) : GameEvent
+	data class VpTokensTaken(
+		val player: PlayerId,
+		val amount: Int,
+		val total: Int,
+		val from: String? = null,
+		/** The Landmark they were on (Arena), if they were on one rather than a pile. */
+		val landmark: String? = null,
+	) : GameEvent
+
+	/** [player] moved 1 VP from the [pile] pile to the Landmark [landmark], which now has [total] (Aqueduct). */
+	data class VpMoved(val player: PlayerId, val pile: String, val landmark: String, val total: Int) : GameEvent
+
+	/** [player] bid [amount] Debt, or passed with none (Mountain Pass). */
+	data class BidMade(val player: PlayerId, val amount: Int?) : GameEvent
 
 	/** [player] added [amount] [token]s to the [pile] pile, which now has [total] of them (Farmers' Market, Tax). */
 	data class TokensAdded(val player: PlayerId, val token: CommonToken, val amount: Int, val pile: String, val total: Int) : GameEvent

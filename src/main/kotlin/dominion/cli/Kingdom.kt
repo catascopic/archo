@@ -5,6 +5,8 @@ import dominion.cards.rulesOf
 import dominion.game.Event
 import dominion.game.KingdomPile
 import dominion.game.GameRule
+import dominion.game.Landmark
+import dominion.game.Landscape
 import kotlin.random.Random
 
 /**
@@ -22,18 +24,28 @@ import kotlin.random.Random
  */
 fun parseCardNames(text: String, cards: List<KingdomPile>): List<KingdomPile> = parseKingdomNames(text, cards, emptyList()).piles
 
-/** The Kingdom piles and the Events named for a game ([parseKingdomNames]). */
-data class KingdomNames(val piles: List<KingdomPile>, val events: List<Event>)
+/** The Kingdom piles, Events and Landmarks named for a game ([parseKingdomNames]), or dealt ([buildKingdom]). */
+data class KingdomNames(val piles: List<KingdomPile>, val events: List<Event>, val landmarks: List<Landmark> = emptyList()) {
+	/** The Events and Landmarks together. */
+	val landscapes: List<Landscape> get() = events + landmarks
+}
 
 /**
- * Reads the names of Kingdom piles and Events typed by a person, together: "witch, moat,
- * travelling fair". Read as [parseCardNames] reads card names, with [events] among them.
+ * Reads the names of Kingdom piles, Events and Landmarks typed by a person, together: "witch,
+ * moat, travelling fair, arena". Read as [parseCardNames] reads card names, with [events] and
+ * [landmarks] among them.
  *
  * @throws IllegalArgumentException for a name that matches nothing, or more than one thing.
  */
-fun parseKingdomNames(text: String, cards: List<KingdomPile>, events: List<Event>): KingdomNames {
-	// Piles and Events in one map, so a name is looked up among both. `Any` is Kotlin's Object.
-	val squashed: Map<String, Any> = cards.associateBy { squash(it.name) } + events.associateBy { squash(it.name) }
+fun parseKingdomNames(
+	text: String,
+	cards: List<KingdomPile>,
+	events: List<Event>,
+	landmarks: List<Landmark> = emptyList(),
+): KingdomNames {
+	// Piles, Events and Landmarks in one map, so a name is looked up among all. `Any` is Kotlin's Object.
+	val squashed: Map<String, Any> =
+		cards.associateBy { squash(it.name) } + (events + landmarks).associateBy { squash(it.name) }
 	// The cards in piles not named after them (Sir Martin, in the Knights), which are chosen by the pile.
 	val inOtherPiles = cards.flatMap { pile -> pile.kinds.filter { it.name != pile.name }.map { squash(it.name) to (it to pile) } }.toMap()
 	val words = text.split(',', ' ', '\t').filter { it.isNotBlank() }
@@ -76,50 +88,54 @@ fun parseKingdomNames(text: String, cards: List<KingdomPile>, events: List<Event
 	}
 	val distinct = found.distinct()
 	// `filterIsInstance` keeps the elements of one type, and its result is a list of that type.
-	return KingdomNames(distinct.filterIsInstance<KingdomPile>(), distinct.filterIsInstance<Event>())
+	return KingdomNames(distinct.filterIsInstance<KingdomPile>(), distinct.filterIsInstance<Event>(), distinct.filterIsInstance<Landmark>())
 }
 
 private fun squash(name: String) = name.lowercase().filter { it.isLetter() }
 
 /**
- * A kingdom of [size] cards and its Events: everything in [chosen] and [chosenEvents], the
- * kingdom filled up with random cards from [pool], and the Events with those dealt along the way
- * from [eventPool]. As the rules suggest, the Events are shuffled in with the cards, and those that
- * come up before the kingdom is full are used, no more than 2 in all (Rules § "Preparation").
- * Named Events count towards the 2; more than 2 named are all used.
+ * A kingdom of [size] cards and its landscape cards (Events and Landmarks): everything in
+ * [chosen] and [chosenLandscapes], the kingdom filled up with random cards from [pool], and the
+ * landscapes with those dealt along the way from [landscapePool]. As the rules suggest, they're
+ * shuffled in with the cards, and those that come up before the kingdom is full are used, no more
+ * than 2 in all (Rules § "Preparation"). Named ones count towards the 2; more than 2 named are all
+ * used.
  *
- * With no Events to deal (an empty [eventPool], or 2 named), it's [buildKingdom]: the same
- * shuffle, so seeds replay as before for pools without Events. With the kingdom all named,
- * [random] isn't touched and no Events are dealt.
+ * With none to deal (an empty [landscapePool], or 2 named), it's [buildKingdom]: the same
+ * shuffle, so seeds replay as before for pools without them. With the kingdom all named,
+ * [random] isn't touched and none are dealt.
  */
 fun buildKingdom(
 	chosen: List<KingdomPile>,
-	chosenEvents: List<Event>,
+	chosenLandscapes: List<Landscape>,
 	pool: List<KingdomPile>,
-	eventPool: List<Event>,
+	landscapePool: List<Landscape>,
 	random: Random,
 	size: Int = 10,
 ): KingdomNames {
-	val eventsWanted = MAX_EVENTS - chosenEvents.size
+	val landscapesWanted = MAX_LANDSCAPES - chosenLandscapes.size
 	val missing = size - chosen.size
-	if (eventPool.isEmpty() || eventsWanted <= 0 || missing <= 0) {
-		return KingdomNames(buildKingdom(chosen, pool, random, size), chosenEvents)
+	if (landscapePool.isEmpty() || landscapesWanted <= 0 || missing <= 0) {
+		return kingdomNames(buildKingdom(chosen, pool, random, size), chosenLandscapes)
 	}
-	val dealt = ((pool - chosen.toSet()) + (eventPool - chosenEvents.toSet())).shuffled(random)
+	val dealt = ((pool - chosen.toSet()) + (landscapePool - chosenLandscapes.toSet())).shuffled(random)
 	val piles = mutableListOf<KingdomPile>()
-	val events = mutableListOf<Event>()
+	val landscapes = mutableListOf<Landscape>()
 	for (next in dealt) {
 		if (piles.size == missing) break
 		when (next) {
 			is KingdomPile -> piles += next
-			is Event -> if (events.size < eventsWanted) events += next
+			is Landscape -> if (landscapes.size < landscapesWanted) landscapes += next
 		}
 	}
-	return KingdomNames(inKingdomOrder(chosen + piles), chosenEvents + events)
+	return kingdomNames(inKingdomOrder(chosen + piles), chosenLandscapes + landscapes)
 }
 
-/** The most Events a random game deals: the rules suggest no more than 2 landscape cards. */
-const val MAX_EVENTS = 2
+private fun kingdomNames(piles: List<KingdomPile>, landscapes: List<Landscape>) =
+	KingdomNames(piles, landscapes.filterIsInstance<Event>(), landscapes.filterIsInstance<Landmark>())
+
+/** The most landscape cards (Events and Landmarks) a random game deals: the rules suggest no more than 2. */
+const val MAX_LANDSCAPES = 2
 
 /** The order a kingdom is listed in: by cost, then name. */
 private fun inKingdomOrder(piles: List<KingdomPile>) = piles.sortedWith(compareBy({ it.printedCost.coins }, { it.printedCost.potions }, { it.name }))
@@ -145,9 +161,16 @@ fun buildKingdom(chosen: List<KingdomPile>, pool: List<KingdomPile>, random: Ran
 fun parseExpansions(text: String, expansions: Map<String, List<KingdomPile>>): List<KingdomPile> =
 	expansionNames(text, expansions.keys).flatMap { expansions.getValue(it) }.distinct()
 
-/** The Events of the expansions named in [text], read as [parseExpansions] reads them: [events] has each expansion's. */
-fun parseExpansionEvents(text: String, expansions: Map<String, List<KingdomPile>>, events: Map<String, List<Event>>): List<Event> =
-	expansionNames(text, expansions.keys).flatMap { events[it].orEmpty() }.distinct()
+/**
+ * The Events, or the Landmarks, of the expansions named in [text], read as [parseExpansions] reads
+ * them: [landscapes] has each expansion's. `<T : Landscape>` makes it generic, like a Java generic
+ * method, for either kind: a list of Events in, a list of Events out.
+ */
+fun <T : Landscape> parseExpansionLandscapes(
+	text: String,
+	expansions: Map<String, List<KingdomPile>>,
+	landscapes: Map<String, List<T>>,
+): List<T> = expansionNames(text, expansions.keys).flatMap { landscapes[it].orEmpty() }.distinct()
 
 /** The expansions named in [text], each once, from [expansions]. */
 private fun expansionNames(text: String, expansions: Collection<String>): List<String> {

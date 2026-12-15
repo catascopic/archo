@@ -3,7 +3,9 @@ package dominion.cli
 import dominion.cards.ADVENTURES_EVENTS
 import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
+import dominion.cards.ALL_LANDMARKS
 import dominion.cards.Alms
+import dominion.cards.Arena
 import dominion.cards.Ball
 import dominion.cards.EXPANSION_EVENTS
 import dominion.cards.Trade
@@ -22,6 +24,7 @@ import dominion.cards.MiningVillage
 import dominion.cards.Moat
 import dominion.cards.ThroneRoom
 import dominion.cards.Witch
+import dominion.cards.WolfDen
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -133,8 +136,8 @@ class KingdomTest {
 
 	@Test
 	fun `an expansion's Events come with it`() {
-		assertEquals(ADVENTURES_EVENTS, parseExpansionEvents("adventures, base", EXPANSIONS, EXPANSION_EVENTS))
-		assertEquals(emptyList(), parseExpansionEvents("base", EXPANSIONS, EXPANSION_EVENTS))
+		assertEquals(ADVENTURES_EVENTS, parseExpansionLandscapes("adventures, base", EXPANSIONS, EXPANSION_EVENTS))
+		assertEquals(emptyList(), parseExpansionLandscapes("base", EXPANSIONS, EXPANSION_EVENTS))
 	}
 
 	@Test
@@ -155,6 +158,23 @@ class KingdomTest {
 			assertTrue(dealt.events.size <= 2 && dealt.events.first() == Alms)
 			assertEquals(listOf(Alms, Ball), buildKingdom(emptyList(), listOf(Alms, Ball), CURRENT_KINGDOM_CARDS, ALL_EVENTS, Random(seed)).events)
 		}
+	}
+
+	@Test
+	fun `Landmarks are named with the cards and Events`() {
+		val named = parseKingdomNames("witch, arena, alms, wolf den", ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS)
+		assertEquals(listOf(Witch), named.piles)
+		assertEquals(listOf(Alms), named.events)
+		assertEquals(listOf(Arena, WolfDen), named.landmarks)
+	}
+
+	@Test
+	fun `Landmarks are dealt with Events and the cards, no more than 2 of them together`() {
+		val dealt = (1..300).map { seed -> buildKingdom(emptyList(), emptyList(), CURRENT_KINGDOM_CARDS, ALL_EVENTS + ALL_LANDMARKS, Random(seed)) }
+		assertTrue(dealt.all { it.landscapes.size <= 2 && it.piles.size == 10 })
+		assertTrue(dealt.any { it.landmarks.isNotEmpty() } && dealt.any { it.events.isNotEmpty() && it.landmarks.isNotEmpty() })
+		val withArena = buildKingdom(emptyList(), listOf(Arena), CURRENT_KINGDOM_CARDS, ALL_EVENTS + ALL_LANDMARKS, Random(1))
+		assertEquals(Arena, withArena.landmarks.first())
 	}
 
 	@Test

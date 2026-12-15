@@ -115,5 +115,6 @@ def describe_games(games: list[dict]) -> list[str]:
 		lines.append(f"  {game["id"]}) {who}: {state}{cheats}")
 		kingdom = ", ".join(game["kingdom"])
 		events = game.get("events", [])
-		lines.append(f"     {kingdom}" + (f"; Events: {", ".join(events)}" if events else ""))
+		landmarks = game.get("landmarks", [])
+		lines.append(f"     {kingdom}" + (f"; Events: {", ".join(events)}" if events else "") + (f"; Landmarks: {", ".join(landmarks)}" if landmarks else ""))
 	return lines

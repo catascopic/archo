@@ -383,7 +383,7 @@ class Client:
 			self.line(f"Your last {taken_back} decision(s) are taken back too.")
 
 	def welcome(self, message: dict) -> None:
-		self.screen.book = CardBook(message["cards"], message.get("piles", []), message.get("events", []))
+		self.screen.book = CardBook(message["cards"], message.get("piles", []), message.get("events", []), message.get("landmarks", []))
 		self.players = message["players"]
 		self.you = message["you"]
 		self.cheats = message.get("cheats", False)
@@ -411,6 +411,9 @@ class Client:
 		events = welcome.get("events", [])
 		if events:
 			self.line("Events: " + ", ".join(f"{self.screen.paint_event(event["name"])} {event["cost"]}" for event in events))
+		landmarks = welcome.get("landmarks", [])
+		if landmarks:
+			self.line("Landmarks: " + ", ".join(self.screen.paint_landmark(landmark["name"]) for landmark in landmarks))
 		for pile, card in welcome.get("extraPiles", {}).items():
 			self.line(f"{pile}: {self.screen.paint(card)}")
 		if welcome.get("colonies"):
@@ -900,6 +903,9 @@ class Client:
 			self.line(f"  {name} {contents}  ({", ".join(pile.notes)})")
 		for event in self.book.events:
 			self.line(f"  {self.screen.paint_event(event["name"].ljust(NAME_WIDTH))} {event["cost"]}  (Event)")
+		for landmark in self.book.landmarks:
+			vp = view.landmark_vp.get(landmark["name"], 0)
+			self.line(f"  {self.screen.paint_landmark(landmark["name"].ljust(NAME_WIDTH))} (Landmark)" + (f"  {vp} VP" if vp else ""))
 
 	def show_trash(self, view: PlayerView) -> None:
 		self.line()
@@ -911,6 +917,8 @@ class Client:
 			self.line(f"  {self.screen.paint(card["name"])} {about_card(card)}")
 		for event in self.book.events:
 			self.line(f"  {self.screen.paint_event(event["name"])} {about_card(event)}")
+		for landmark in self.book.landmarks:
+			self.line(f"  {self.screen.paint_landmark(landmark["name"])} {about_card(landmark)}")
 
 	def show_card_list(self, labels: list[str], names: list[str]) -> None:
 		"""

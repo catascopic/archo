@@ -17,12 +17,14 @@ import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.Labeled
+import dominion.game.Landmark
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.ScoringScope
 import dominion.game.SplitPile
+import dominion.game.SupplyPile
 import dominion.game.Tracked
 import dominion.game.Treasure
 import dominion.game.TreasureCard
@@ -34,6 +36,7 @@ import dominion.game.WhenGainThis
 import dominion.game.WhenTrashThis
 import dominion.game.Zone
 import dominion.game.attack
+import dominion.game.differentlyNamedCount
 import dominion.game.exactly
 import dominion.game.named
 import dominion.game.ofType
@@ -710,4 +713,284 @@ object Wedding : Event("Wedding", 4, debt = 3) {
 /** The Empires Events implemented so far. */
 val EMPIRES_EVENTS: List<Event> = listOf(
 	Advance, Annex, Banquet, Conquest, Delve, Dominate, Ritual, SaltTheEarth, Tax, Triumph, Wedding, Windfall,
+)
+
+// ---- Landmarks (round 5) ----
+//
+// Each is an `object`, like a card. Those that give VP as things happen do it through the
+// abilities they give every player (`GameRule.GlobalAbilities`), taking the VP put on them at
+// setup (`vpPerPlayer`) or moved there from piles. Those that score do it in `victoryPoints`, with
+// the player's cards in a `ScoringScope`, as Gardens does.
+
+/**
+ * Gaining a Treasure moves 1 VP from its pile to here, and gaining a Victory card takes the VP here
+ * (a card of both does both, in the order its gainer chooses). Setup: 8 VP on the Silver and Gold
+ * piles. Its pile is the pile the card belongs to, wherever it was gained from.
+ */
+object Aqueduct : Landmark("Aqueduct") {
+	override val inGamesUsingThis = listOf(
+		GameRule.Setup {
+			for (pile in listOfNotNull(supply.pileNamed(Silver.name), supply.pileNamed(Gold.name))) {
+				pile.extensions.getOrPut(::CommonTokensOnPile).add(CommonToken.VP, 8)
+			}
+		},
+		GameRule.GlobalAbilities(about = "gaining a Treasure moves 1 VP from its pile here; gaining a Victory card takes the VP here") {
+			whenGains(
+				player, about = "moves 1 VP from its pile to Aqueduct",
+				condition = { gained -> gained.card.isTreasure && tokensOn(pileOf(gained.card.def), CommonToken.VP) > 0 },
+			) { gained -> moveVp(from = pileOf(gained.card.def), to = Aqueduct) }
+			whenGains(
+				player, about = "takes the VP from Aqueduct",
+				condition = { gained -> gained.card.isVictory && vpOn(Aqueduct) > 0 },
+			) { takeVp(from = Aqueduct) }
+		},
+	)
+}
+
+/**
+ * At the start of your Buy phase you may discard an Action card, for 2 VP from here, if any are
+ * left: you may discard one even with none left. Setup: 6 VP per player.
+ */
+object Arena : Landmark("Arena") {
+	override val vpPerPlayer = 6
+
+	override val inGamesUsingThis = listOf(
+		GameRule.GlobalAbilities(about = "at the start of your Buy phase, you may discard an Action card to take 2 VP from Arena") {
+			atStartOfEachBuyPhase(about = "may discard an Action card to take 2 VP from Arena") {
+				if (discard(ActionCard, hand, optional = true, suffix = "to take 2 VP from Arena") != null) takeVp(2, from = Arena)
+			}
+		},
+	)
+}
+
+/** When scoring, −2 VP per Silver and per Gold. */
+object BanditFort : Landmark("Bandit Fort") {
+	override fun ScoringScope.victoryPoints() = -2 * (count(Silver) + count(Gold))
+}
+
+/**
+ * Gaining a card in your Buy phase takes 2 VP from here, if you have $2 or more left when it
+ * resolves (so after anything the gain gives $ for). Setup: 6 VP per player.
+ */
+object Basilica : Landmark("Basilica") {
+	override val vpPerPlayer = 6
+
+	override val inGamesUsingThis = listOf(
+		GameRule.GlobalAbilities(about = "gaining a card in your Buy phase with \$2 or more takes 2 VP from Basilica") {
+			whenGains(
+				player, about = "takes 2 VP from Basilica, with \$2 or more",
+				condition = { isYourTurn(Phase.BUY) && vpOn(Basilica) > 0 },
+			) { if ((game.currentTurn?.coins ?: 0) >= 2) takeVp(2, from = Basilica) }
+		},
+	)
+}
+
+/** Ending your turn without having gained a card takes 2 VP from here. Setup: 6 VP per player. */
+object Baths : Landmark("Baths") {
+	override val vpPerPlayer = 6
+
+	override val inGamesUsingThis = listOf(
+		GameRule.GlobalAbilities(about = "ending your turn without having gained a card takes 2 VP from Baths") {
+			atEndOfEachTurn(about = "takes 2 VP from Baths, having gained no card") {
+				if (gainedThisTurn().isEmpty()) takeVp(2, from = Baths)
+			}
+		},
+	)
+}
+
+/** Gaining a Victory card, on any turn, takes 2 VP from here. Setup: 6 VP per player. */
+object Battlefield : Landmark("Battlefield") {
+	override val vpPerPlayer = 6
+
+	override val inGamesUsingThis = listOf(
+		GameRule.GlobalAbilities(about = "gaining a Victory card takes 2 VP from Battlefield") {
+			whenGains(
+				player, about = "takes 2 VP from Battlefield",
+				condition = { gained -> gained.card.isVictory && vpOn(Battlefield) > 0 },
+			) { takeVp(2, from = Battlefield) }
+		},
+	)
+}
+
+/**
+ * Gaining an Action card in your Buy phase takes 2 VP from here, if you have a copy of it in play
+ * when it resolves (the card itself counts, if it got there). Setup: 6 VP per player.
+ */
+object Colonnade : Landmark("Colonnade") {
+	override val vpPerPlayer = 6
+
+	override val inGamesUsingThis = listOf(
+		GameRule.GlobalAbilities(about = "gaining an Action card in your Buy phase, with a copy in play, takes 2 VP from Colonnade") {
+			whenGains(
+				player, about = "takes 2 VP from Colonnade, with a copy in play",
+				condition = { gained -> isYourTurn(Phase.BUY) && gained.card.isAction && vpOn(Colonnade) > 0 },
+			) { gained -> if (inPlay.any { it.def == gained.card.def }) takeVp(2, from = Colonnade) }
+		},
+	)
+}
+
+/**
+ * Gaining an Action card moves 1 VP from its pile to here, and gaining a Curse in your Buy phase
+ * takes the VP here. Setup: 2 VP on each Action Supply pile that isn't a Gathering pile (the
+ * Ruins too).
+ */
+object DefiledShrine : Landmark("Defiled Shrine") {
+	override val inGamesUsingThis = listOf(
+		GameRule.Setup {
+			for (pile in supply.piles) {
+				if (CardType.ACTION in pile.types && CardType.GATHERING !in pile.types) {
+					pile.extensions.getOrPut(::CommonTokensOnPile).add(CommonToken.VP, 2)
+				}
+			}
+		},
+		GameRule.GlobalAbilities(about = "gaining an Action moves 1 VP from its pile here; gaining a Curse in your Buy phase takes the VP here") {
+			whenGains(
+				player, about = "moves 1 VP from its pile to Defiled Shrine",
+				condition = { gained -> gained.card.isAction && tokensOn(pileOf(gained.card.def), CommonToken.VP) > 0 },
+			) { gained -> moveVp(from = pileOf(gained.card.def), to = DefiledShrine) }
+			whenGains(
+				player, about = "takes the VP from Defiled Shrine",
+				condition = { gained -> gained.card.isCurse && isYourTurn(Phase.BUY) && vpOn(DefiledShrine) > 0 },
+			) { takeVp(from = DefiledShrine) }
+		},
+	)
+}
+
+/** When scoring, 15 VP with 10 or more Coppers. */
+object Fountain : Landmark("Fountain") {
+	override fun ScoringScope.victoryPoints() = if (count(Copper) >= 10) 15 else 0
+}
+
+/**
+ * When scoring, 5 VP for each differently named Treasure you have at least as many copies of as
+ * each other player: tied players all score it.
+ */
+object Keep : Landmark("Keep") {
+	override fun ScoringScope.victoryPoints(): Int {
+		val treasures = cards.filter { it.isTreasure }.map { it.def }.distinct()
+		return 5 * treasures.count { treasure -> otherPlayers.all { count(treasure, it) <= count(treasure) } }
+	}
+}
+
+/**
+ * Gaining your 2nd card in one of your turns takes 2 VP from here: once a turn, and never on
+ * someone else's turn. Setup: 6 VP per player.
+ */
+object Labyrinth : Landmark("Labyrinth") {
+	override val vpPerPlayer = 6
+
+	override val inGamesUsingThis = listOf(
+		GameRule.GlobalAbilities(about = "gaining your 2nd card in a turn of yours takes 2 VP from Labyrinth") {
+			whenGains(
+				player, about = "takes 2 VP from Labyrinth",
+				condition = { isYourTurn() && gainedThisTurn().size == 2 && vpOn(Labyrinth) > 0 },
+			) { takeVp(2, from = Labyrinth) }
+		},
+	)
+}
+
+/**
+ * The first player to gain a Province in the game starts an auction, right then: each player bids
+ * once, up to 40 Debt, starting from the player to their left and ending with them, each more than
+ * the last bid or passing. The high bidder gets +8 VP and takes the Debt they bid. Only once in
+ * the game, whoever gains the first Province.
+ */
+object MountainPass : Landmark("Mountain Pass") {
+	/** A Province has been gained: Mountain Pass has had its one chance. */
+	class Used : Extension
+
+	override val inGamesUsingThis = listOf(
+		GameRule.GlobalAbilities(about = "the first player to gain a Province has everyone bid Debt for +8 VP") {
+			whenGains(
+				player, about = "everyone bids up to 40 Debt for +8 VP",
+				condition = { gained -> gained.card.def == Province && game.extensions.get<Used>() == null },
+			) {
+				game.extensions.getOrPut(::Used)
+				val high = eachPlayerBids(40, prize = "+8 VP (Mountain Pass)") ?: return@whenGains
+				val winner = scopeOf(high.bidder)
+				winner.plusVp(8)
+				winner.plusDebt(high.amount)
+			}
+		},
+	)
+}
+
+/** When scoring, 2 VP per differently named card you have. */
+object Museum : Landmark("Museum") {
+	override fun ScoringScope.victoryPoints() = 2 * cards.differentlyNamedCount()
+}
+
+/**
+ * When scoring, 2 VP per card you have from the pile chosen at setup, at random among the Action
+ * Supply piles (the Ruins too): both halves of a split pile count.
+ */
+object Obelisk : Landmark("Obelisk") {
+	/** The pile chosen at setup, shown with the Supply. */
+	class ChosenPile : Extension {
+		var pile: SupplyPile? = null
+
+		override fun shown() = pile?.let { "Obelisk: the ${it.name} pile" }
+	}
+
+	override val inGamesUsingThis = listOf(
+		GameRule.Setup {
+			extensions.getOrPut(::ChosenPile).pile = atRandom(supply.piles.filter { CardType.ACTION in it.types })
+		},
+	)
+
+	override fun ScoringScope.victoryPoints(): Int {
+		val chosen = game.extensions.get<ChosenPile>()?.pile ?: return 0
+		return 2 * cards.count { pileOf(it.def) === chosen }
+	}
+}
+
+/** When scoring, 4 VP per differently named Action card you have 3 or more copies of. */
+object Orchard : Landmark("Orchard") {
+	override fun ScoringScope.victoryPoints() = 4 * cards.filter { it.isAction }.groupingBy { it.def }.eachCount().count { it.value >= 3 }
+}
+
+/** When scoring, 3 VP per set of Copper, Silver and Gold you have. */
+object Palace : Landmark("Palace") {
+	override fun ScoringScope.victoryPoints() = 3 * minOf(count(Copper), count(Silver), count(Gold))
+}
+
+/** Trashing a card, from anywhere and on any turn, gives +1 VP: one for each card trashed. */
+object Tomb : Landmark("Tomb") {
+	override val inGamesUsingThis = listOf(
+		GameRule.GlobalAbilities(about = "trashing a card gives +1 VP") {
+			whenTrashes(player, about = "+1 VP") { plusVp(1) }
+		},
+	)
+}
+
+/** When scoring, 1 VP per non-Victory card you have whose Supply pile is empty. */
+object Tower : Landmark("Tower") {
+	override fun ScoringScope.victoryPoints() = cards.count { !it.isVictory && pileOf(it.def)?.isEmpty() == true }
+}
+
+/**
+ * When scoring, 3 VP per copy of the Action card you have the 2nd most copies of (by name; with a
+ * tie, either of the tied ones, which have the same number).
+ */
+object TriumphalArch : Landmark("Triumphal Arch") {
+	override fun ScoringScope.victoryPoints(): Int {
+		val copies = cards.filter { it.isAction }.groupingBy { it.def }.eachCount().values.sortedDescending()
+		return 3 * (copies.getOrNull(1) ?: 0)
+	}
+}
+
+/** When scoring, −1 VP per card you have after the first 15. */
+object Wall : Landmark("Wall") {
+	override fun ScoringScope.victoryPoints() = -maxOf(0, cards.size - 15)
+}
+
+/** When scoring, −3 VP per card you have exactly one copy of. */
+object WolfDen : Landmark("Wolf Den") {
+	override fun ScoringScope.victoryPoints() = -3 * cards.groupingBy { it.def }.eachCount().count { it.value == 1 }
+}
+
+/** The Empires Landmarks: all 21. */
+val EMPIRES_LANDMARKS: List<Landmark> = listOf(
+	Aqueduct, Arena, BanditFort, Basilica, Baths, Battlefield, Colonnade, DefiledShrine, Fountain, Keep, Labyrinth,
+	MountainPass, Museum, Obelisk, Orchard, Palace, Tomb, Tower, TriumphalArch, Wall, WolfDen,
 )

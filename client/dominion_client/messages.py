@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 8
+PROTOCOL_VERSION = 9
 
 
 class BadMessage(Exception):
@@ -206,7 +206,8 @@ class PlayerView(FromJson):
 	"""
 	The table as one player sees it: the turn, every player, the piles, the trash, and what's in
 	effect. types_now has the cards whose types are different right now from the welcome's, by
-	name (Estates, on the turns of a player with Inheritance's Estate token out).
+	name (Estates, on the turns of a player with Inheritance's Estate token out). landmark_vp has
+	the VP on each of the game's Landmarks, by name.
 	"""
 
 	DESCRIPTION = "view"
@@ -221,6 +222,7 @@ class PlayerView(FromJson):
 	in_effect: tuple[str, ...]
 	game_end: GameEndInfo
 	types_now: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
+	landmark_vp: dict[str, int] = dataclasses.field(default_factory=dict)
 
 
 # What a question asks, one class for each way the server asks. A purpose or why is the engine's

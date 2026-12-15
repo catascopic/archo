@@ -4,10 +4,13 @@ import dominion.bots.BigMoneyBot
 import dominion.bots.HeuristicBot
 import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
+import dominion.cards.ALL_LANDMARKS
 import dominion.cards.CURRENT_EVENTS
 import dominion.cards.CURRENT_KINGDOM_CARDS
+import dominion.cards.CURRENT_LANDMARKS
 import dominion.cards.EXPANSIONS
 import dominion.cards.EXPANSION_EVENTS
+import dominion.cards.EXPANSION_LANDMARKS
 import dominion.cards.PREVIEW
 import dominion.cards.PROSPERITY
 import dominion.cards.PROSPERITY_FIRST_EDITION
@@ -17,7 +20,7 @@ import dominion.cli.buildKingdom
 import dominion.cli.chooseExtraPiles
 import dominion.cli.decideColonies
 import dominion.cli.decideShelters
-import dominion.cli.parseExpansionEvents
+import dominion.cli.parseExpansionLandscapes
 import dominion.cli.parseExpansions
 import dominion.cli.parseKingdomNames
 import dominion.game.Decider
@@ -25,6 +28,7 @@ import dominion.game.Event
 import dominion.game.Game
 import dominion.game.GameRule
 import dominion.game.KingdomPile
+import dominion.game.Landmark
 import dominion.game.PLAYER_COUNTS
 import dominion.game.Seat
 import kotlinx.serialization.Serializable
@@ -54,15 +58,18 @@ data class GameSettings(
 	val bots: List<String> = emptyList(),
 	val cheats: Boolean = false,
 ) {
-	/** The cards and Events named in [cards]. */
-	fun kingdomNames(): KingdomNames = reading { parseKingdomNames(cards.joinToString(" "), ALL_KINGDOM_CARDS, ALL_EVENTS) }
+	/** The cards, Events and Landmarks named in [cards]. */
+	fun kingdomNames(): KingdomNames = reading {
+		parseKingdomNames(cards.joinToString(" "), ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS)
+	}
 
-	/** Where random kingdom cards and Events come from: without [expansions], the expansions in print. */
+	/** Where random kingdom cards, Events and Landmarks come from: without [expansions], the expansions in print. */
 	fun pool(): Pool = reading {
 		val text = expansions.joinToString(" ")
 		val base = if (expansions.isEmpty()) CURRENT_KINGDOM_CARDS else parseExpansions(text, EXPANSIONS)
-		val events = if (expansions.isEmpty()) CURRENT_EVENTS else parseExpansionEvents(text, EXPANSIONS, EXPANSION_EVENTS)
-		Pool(if (preview) (base + PREVIEW).distinct() else base, events)
+		val events = if (expansions.isEmpty()) CURRENT_EVENTS else parseExpansionLandscapes(text, EXPANSIONS, EXPANSION_EVENTS)
+		val landmarks = if (expansions.isEmpty()) CURRENT_LANDMARKS else parseExpansionLandscapes(text, EXPANSIONS, EXPANSION_LANDMARKS)
+		Pool(if (preview) (base + PREVIEW).distinct() else base, events, landmarks)
 	}
 
 	/**
@@ -150,32 +157,40 @@ internal enum class BotKind(val title: String, val make: () -> Decider) {
 	}
 }
 
-/** The kingdom, its Events, whether the game is with Colonies and with Shelters, and the extra piles its cards asked for (Young Witch's Bane). */
+/**
+ * The kingdom, its Events and Landmarks, whether the game is with Colonies and with Shelters, and
+ * the extra piles its cards asked for (Young Witch's Bane).
+ */
 class Setup(
 	val kingdom: List<KingdomPile>,
 	val events: List<Event>,
 	val colonies: Boolean,
 	val shelters: Boolean,
 	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile>,
+	val landmarks: List<Landmark> = emptyList(),
 ) {
 	/** What's printed before the game, the Kingdom's names in [colors]. */
 	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${it.printedCost}" } +
 		(if (events.isEmpty()) "" else "\nEvents: " + events.joinToString { "${colors.paint(it)} ${it.cost}" }) +
+		(if (landmarks.isEmpty()) "" else "\nLandmarks: " + landmarks.joinToString { colors.paint(it) }) +
 		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: ${colors.paint(card.types, card.name)}" } +
 		(if (colonies) "\nWith Platinum and Colony." else "") +
 		if (shelters) "\nWith Shelters." else ""
 
 	fun game(seats: List<Seat>, random: Random) =
-		Game(seats, kingdom, random, usesColonies = colonies, usesShelters = shelters, extraPiles = extraPiles, events = events)
+		Game(
+			seats, kingdom, random, usesColonies = colonies, usesShelters = shelters, extraPiles = extraPiles, events = events,
+			landmarks = landmarks,
+		)
 }
 
 /**
- * The kingdom and Events for [cards] and the rest at random from [pool], whether it's with
+ * The kingdom, Events and Landmarks for [cards] and the rest at random from [pool], whether it's with
  * Colonies and with Shelters (if [colonies] or [shelters] doesn't say, by chance), and the extra
  * piles its cards ask for, chosen with [random].
  */
 internal fun setUp(cards: KingdomNames, pool: Pool, colonies: Boolean?, shelters: Boolean?, random: Random): Setup {
-	val dealt = buildKingdom(cards.piles, cards.events, pool.piles, pool.events, random)
+	val dealt = buildKingdom(cards.piles, cards.landscapes, pool.piles, pool.events + pool.landmarks, random)
 	val kingdom = dealt.piles
 	val withColonies = colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
 	val withShelters = shelters ?: decideShelters(kingdom, random)
@@ -185,8 +200,8 @@ internal fun setUp(cards: KingdomNames, pool: Pool, colonies: Boolean?, shelters
 	} catch (_: IllegalArgumentException) {
 		chooseExtraPiles(kingdom, ALL_KINGDOM_CARDS, random)
 	}
-	return Setup(kingdom, dealt.events, withColonies, withShelters, extraPiles)
+	return Setup(kingdom, dealt.events, withColonies, withShelters, extraPiles, dealt.landmarks)
 }
 
-/** Where random kingdom cards ([piles]) and Events come from. */
-class Pool(val piles: List<KingdomPile>, val events: List<Event>)
+/** Where random kingdom cards ([piles]), Events and Landmarks come from. */
+class Pool(val piles: List<KingdomPile>, val events: List<Event>, val landmarks: List<Landmark> = emptyList())

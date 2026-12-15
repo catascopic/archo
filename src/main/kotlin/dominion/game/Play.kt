@@ -438,7 +438,19 @@ class OngoingScope internal constructor(
 		doneBy: Player = player,
 		movesTrashedCard: Boolean = false,
 		effect: suspend TriggerScope.(trashed: Tracked) -> Unit,
-	) = setUp(WhenTrashed(condition, doneBy, movesTrashedCard, effect), about)
+	) = setUp(WhenTrashed(trasher = null, condition, doneBy, movesTrashedCard, effect), about)
+
+	/**
+	 * Whenever [trasher] trashes a card that [condition] picks out, from anywhere (the Supply too:
+	 * Lurker), they do [effect] to it (Tomb: +1 VP). Each card is its own, though several are
+	 * trashed at once. Like [whenTrashed], but only for what [trasher] trashes, and done by them.
+	 */
+	fun whenTrashes(
+		trasher: Player,
+		about: String,
+		condition: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean = { _, _ -> true },
+		effect: suspend TriggerScope.(trashed: Tracked) -> Unit,
+	) = setUp(WhenTrashed(trasher, condition, trasher, movesTrashedCard = false, effect), about)
 
 	/**
 	 * At the end of the turn, after Clean-up has drawn the new hand, [doneBy] does [effect]
@@ -446,6 +458,20 @@ class OngoingScope internal constructor(
 	 */
 	fun atEndOfTurn(doneBy: Player = player, about: String, effect: suspend TriggerScope.() -> Unit) =
 		setUp(AtEndOfTurn(doneBy, effect), about)
+
+	/**
+	 * At the end of each of [player]'s turns, after Clean-up has drawn the new hand, they do [effect]
+	 * (Baths). Not once, unlike [atEndOfTurn]: for a game rule's ability, which lasts all game.
+	 * `this` in [effect] is [player]'s scope.
+	 */
+	fun atEndOfEachTurn(about: String, effect: suspend TriggerScope.() -> Unit) = setUp(AtEndOfEachTurn(player, effect), about)
+
+	/**
+	 * At the start of each of [player]'s Buy phases, before they play any Treasure, they do
+	 * [effect] (Arena). For a game rule's ability, like [atEndOfEachTurn].
+	 */
+	fun atStartOfEachBuyPhase(about: String, effect: suspend TriggerScope.() -> Unit) =
+		setUp(AtStartOfEachBuyPhase(player, effect), about)
 
 	/**
 	 * After [playedBy] plays a card that [condition] picks out, they do [effect] (Corsair: trash it;

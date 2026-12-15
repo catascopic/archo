@@ -858,6 +858,18 @@ resuming without writing out any game state, and watching a game again.
 Later, perhaps: a WebSocket endpoint for a web page, several games on one server, spectators,
 and time limits.
 
+## Naming: to revisit
+
+Undecided, noted to come back to. Many names are chosen to read as English where they're used
+("call-site" or "fluent" naming, as in Smalltalk and Swift's argument labels): a parameter `to`
+(`addTokens(1, CommonToken.VP, to = pile)`), a property `what` (`CardPick.what`), `thenGain` (a
+`GainLimit` for trading a card in). Kotlin has one name for a parameter, used at the call and in
+the body alike, and a property is read as `x.name` far from any sentence, so there such names say
+little. Kotlin's own library puts the preposition in the function's name (`copyTo(target)`) and
+names parameters and properties for what they hold, booleans aside (`Doubled.yet` reads well).
+A possible rule: name a parameter or property for what it holds (`pile`, `spec`, `upgrade`), and
+judge the name in the function's body and as `x.name`, not only at the call. Nothing renamed yet.
+
 ## Card versions
 
 **Only the current version of a card.** When errata or a new edition changed a card, we implement
@@ -2006,9 +2018,39 @@ rule for the whole game. Rounds, by what each needs:
    - The bots: Wild Hunt takes the Estate once its pile has 3 VP or more. They don't buy Tax, and
      don't count Tax's Debt as part of a card's price, so they sometimes end a turn in Debt and pay
      it off on the next.
-5. **Landmarks**: the scoring ones (Bandit Fort, Fountain, Keep, Museum, Obelisk, Orchard,
+5. **Landmarks** (done): the scoring ones (Bandit Fort, Fountain, Keep, Museum, Obelisk, Orchard,
    Palace, Tower, Triumphal Arch, Wall, Wolf Den), and those that change a rule or give VP as
    things happen (Aqueduct, Arena, Basilica, Baths, Battlefield, Colonnade, Defiled Shrine,
-   Labyrinth, Mountain Pass, Tomb). They're dealt like Events, and the view lists them.
+   Labyrinth, Mountain Pass, Tomb). They're dealt like Events, and the view lists them. As built:
+   - `Landmark` (Landmark.kt): a name, the VP put on it at setup (`vpPerPlayer`), the game rules it
+     brings (`inGamesUsingThis`, as a pile's and an Event's: setup and abilities that last all
+     game), and what it scores (`ScoringScope.victoryPoints()`). Each is an `object` in Empires.kt.
+   - `Landscape`, a sealed interface over `Event` and `Landmark`: what's dealt beside the kingdom.
+     `--cards` names either, `--expansions` brings an expansion's, and a random game gets up to 2
+     of them together (`MAX_LANDSCAPES`, was `MAX_EVENTS`; `parseExpansionLandscapes`, was
+     `parseExpansionEvents`, now for either).
+   - The VP on a Landmark are kept by the game (`Game.vpOn`), and in the scopes `takeVp(2, from =
+     Arena)` (all of them with no amount) and `moveVp(from = pile, to = Aqueduct)`. Taking from a
+     Landmark with too few takes what's there.
+   - New ability timings for game rules: `atStartOfEachBuyPhase` (with a new occurrence,
+     `BuyPhaseStarting`, right as the Buy phase starts), `atEndOfEachTurn`, and `whenTrashes`
+     (Tomb: when a given player trashes a card, which `whenTrashed` couldn't say).
+   - Mountain Pass's auction is `eachPlayerBids(most = 40, prize)`: a general "each player in turn
+     order bids or passes" that gives the high `Bid`. Each bid is a choice of amounts (`BidOption`)
+     above the high bid so far.
+   - Obelisk's pile, chosen at setup, is a game extension (`Obelisk.ChosenPile`) that shows in the
+     game's notes. `Game.atRandom` picks from the game's own `Random`, so a seed gives the same pile.
+   - Scoring: `ScoringScope.total()` adds the Landmarks', and the end of the game shows "N from
+     VP tokens, M from Landmarks". The scope gained `otherPlayers`, `count(card, owner)` and
+     `pileOf(card)` for Keep and Obelisk.
+   - Possession: VP tokens the possessed player would take go to the possessing one now, as the
+     current version says (Coffers still stay with the possessed player).
+   - The log: `VpTokensTaken` says which Landmark, `VpMoved` (pile to Landmark) and `BidMade`.
+     Protocol 9: the welcome lists the Landmarks (as cards with the type "Landmark" and no cost),
+     a game in the hub's list names them, and the view has the VP on each (`landmarkVp`).
+   - The Python client shows them after the Events: in the setup, `supply` (with their VP) and
+     `cards`, in the Victory cards' green; the menu names them.
+   - The bots: they discard a dead Action to Arena (one in hand in the Buy phase, so no use any
+     more), and bid on Mountain Pass up to 6 Debt. They don't plan for the scoring Landmarks.
 6. **Villa and Donate**: Villa goes back to the Action phase when gained in the Buy phase, and
    Donate happens after the turn, which both need changes to how a turn runs.

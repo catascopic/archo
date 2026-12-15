@@ -373,12 +373,78 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/**
 	 * "+N VP": takes N Victory point tokens (Monument, Bishop). They count towards the score at
 	 * the end of the game, and nothing takes them away. [from] is the pile they were on, if any
-	 * (Temple's), for the log.
+	 * (Temple's), for the log. On a turn someone else controls (Possession), that player takes them
+	 * instead, as with Debt: "you get any tokens they would get".
 	 */
-	fun plusVp(amount: Int, from: SupplyPile? = null) {
+	fun plusVp(amount: Int, from: SupplyPile? = null) = takeVpTokens(amount, pile = from?.name)
+
+	/** [plusVp], with where the VP were, for the log: a Supply pile's name, or a Landmark's. */
+	private fun takeVpTokens(amount: Int, pile: String? = null, landmark: Landmark? = null) {
 		if (amount <= 0) return
-		player.vpTokens += amount
-		game.record(GameEvent.VpTokensTaken(player.id, amount, player.vpTokens, from?.name))
+		val taker = game.controllerOf(player) ?: player
+		taker.vpTokens += amount
+		game.record(GameEvent.VpTokensTaken(taker.id, amount, taker.vpTokens, pile, landmark?.name))
+	}
+
+	/** The VP on [landmark] now (Arena's, from its setup on). */
+	fun vpOn(landmark: Landmark): Int = game.vpOn(landmark)
+
+	/**
+	 * "Take 2 VP from here": takes [amount] VP from [from] as +VP, or all there are if fewer, or
+	 * with no [amount] all of them (Aqueduct: "take the VP from this"). Returns how many.
+	 */
+	fun takeVp(amount: Int? = null, from: Landmark): Int {
+		val taken = game.takeVp(from, amount ?: Int.MAX_VALUE)
+		takeVpTokens(taken, landmark = from)
+		return taken
+	}
+
+	/**
+	 * "Move 1 VP from its pile to this" (Aqueduct): if [from] has any VP, moves one of them to [to].
+	 * On no pile, or one with no VP, nothing moves. Returns whether one did.
+	 */
+	fun moveVp(from: SupplyPile?, to: Landmark): Boolean {
+		val onPile = from?.extensions?.get<CommonTokensOnPile>() ?: return false
+		if (onPile.count(CommonToken.VP) == 0) return false
+		onPile.add(CommonToken.VP, -1)
+		game.addVp(to, 1)
+		game.record(GameEvent.VpMoved(player.id, from.name, to.name, game.vpOn(to)))
+		return true
+	}
+
+	/**
+	 * "Each player bids once, up to [most] Debt, ending with you" (Mountain Pass): from the player
+	 * to this one's left round to this one, each bids more Debt than the highest bid so far, or
+	 * passes. The first bid can be none. [prize] says what for, in the question. Returns the high
+	 * bid, or null if everyone passed.
+	 */
+	suspend fun eachPlayerBids(most: Int, prize: String): Bid? {
+		var high: Bid? = null
+		for (bidder in game.playersAfter(player) + player) {
+			val lowest = high?.let { it.amount + 1 } ?: 0
+			if (lowest > most) break
+			val amount = scopeOf(bidder).chooseBid(lowest..most, prize, high)
+			game.record(GameEvent.BidMade(bidder.id, amount))
+			if (amount != null) high = Bid(bidder, amount)
+		}
+		return high
+	}
+
+	/** This player's bid, from [allowed], or null to pass. See [eachPlayerBids]. */
+	private suspend fun chooseBid(allowed: IntRange, prize: String, high: Bid?): Int? {
+		val options = listOf(Option("pass", BidOption(null))) + allowed.map { Option("$it", BidOption(it)) }
+		val highest = high?.let { "the high bid is ${it.amount} Debt, by ${if (it.bidder == player) "you" else it.bidder.name}" }
+			?: "no one has bid yet"
+		val prompt = "Bid Debt for $prize? (${allowed.first} to ${allowed.last}, or pass; $highest)"
+		while (true) {
+			when (val answer = game.deciderFor(player).chooseAmount(game, player, AmountChoice(prompt, options))) {
+				is Answer.Instead -> doInstead(answer)
+				is Answer.Chosen -> {
+					require(answer.value in options.indices) { "$player chose option ${answer.value} of ${options.size} for \"$prompt\"" }
+					return (options[answer.value].value as BidOption).amount
+				}
+			}
+		}
 	}
 
 	/** The Supply pile [card] belongs to, empty or not ("the Temple pile"), or null if it has none in this game. */

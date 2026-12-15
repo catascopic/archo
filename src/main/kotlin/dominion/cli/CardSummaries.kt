@@ -4,6 +4,7 @@ import dominion.game.CardDef
 import dominion.game.Event
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
+import dominion.game.Landmark
 import dominion.game.SplitPile
 import dominion.cards.*
 import dominion.cards.Collection // named outright: otherwise Kotlin's own Collection interface wins over the * import
@@ -446,6 +447,32 @@ private val EVENT_SUMMARIES: Map<Event, String> = mapOf(
 )
 
 fun summaryOf(event: Event): String = EVENT_SUMMARIES[event] ?: "(no summary yet)"
+
+private val LANDMARK_SUMMARIES: Map<Landmark, String> = mapOf(
+	Aqueduct to "Setup: 8 VP on the Silver and Gold piles. Gaining a Treasure moves 1 VP from its pile here; gaining a Victory card takes the VP here.",
+	Arena to "Setup: 6 VP here per player. At the start of your Buy phase, you may discard an Action card to take 2 VP from here.",
+	BanditFort to "When scoring, -2 VP per Silver and per Gold you have.",
+	Basilica to "Setup: 6 VP here per player. Gaining a card in your Buy phase with \$2 or more left takes 2 VP from here.",
+	Baths to "Setup: 6 VP here per player. Ending your turn without having gained a card takes 2 VP from here.",
+	Battlefield to "Setup: 6 VP here per player. Gaining a Victory card takes 2 VP from here.",
+	Colonnade to "Setup: 6 VP here per player. Gaining an Action card in your Buy phase with a copy of it in play takes 2 VP from here.",
+	DefiledShrine to "Setup: 2 VP on each non-Gathering Action pile. Gaining an Action moves 1 VP from its pile here; gaining a Curse in your Buy phase takes the VP here.",
+	Fountain to "When scoring, 15 VP if you have 10 or more Coppers.",
+	Keep to "When scoring, 5 VP per differently named Treasure you have the most copies of (ties count).",
+	Labyrinth to "Setup: 6 VP here per player. Gaining your 2nd card in one of your turns takes 2 VP from here.",
+	MountainPass to "The first player to gain a Province has everyone bid once, up to 40 Debt, ending with them: the high bidder gets +8 VP and the Debt they bid.",
+	Museum to "When scoring, 2 VP per differently named card you have.",
+	Obelisk to "Setup: a random Action pile is chosen. When scoring, 2 VP per card you have from that pile.",
+	Orchard to "When scoring, 4 VP per differently named Action card you have 3 or more copies of.",
+	Palace to "When scoring, 3 VP per set of Copper, Silver and Gold you have.",
+	Tomb to "Trashing a card gives +1 VP.",
+	Tower to "When scoring, 1 VP per non-Victory card you have from an empty Supply pile.",
+	TriumphalArch to "When scoring, 3 VP per copy of your 2nd most common Action card.",
+	Wall to "When scoring, -1 VP per card you have after the first 15.",
+	WolfDen to "When scoring, -3 VP per card you have exactly one copy of.",
+)
+
+fun summaryOf(landmark: Landmark): String = LANDMARK_SUMMARIES[landmark] ?: "(no summary yet)"
 
 /**
  * What a Kingdom pile is, for showing the kingdom: a card's summary, or for a pile of different

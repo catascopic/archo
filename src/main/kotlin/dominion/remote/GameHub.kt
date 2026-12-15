@@ -215,6 +215,7 @@ private class Hosted(val id: Int, val prepared: PreparedGame, val room: GameRoom
 		id = id,
 		kingdom = prepared.setup.kingdom.map { it.name },
 		events = prepared.setup.events.map { it.name },
+		landmarks = prepared.setup.landmarks.map { it.name },
 		people = state.people,
 		seats = prepared.settings.players,
 		bots = bots,

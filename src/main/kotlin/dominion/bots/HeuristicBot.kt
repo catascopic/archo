@@ -2,6 +2,7 @@ package dominion.bots
 
 import dominion.cards.Altar
 import dominion.game.AttackReaction
+import dominion.game.BidOption
 import dominion.game.BuyChoice
 import dominion.game.Purchase
 import dominion.game.CardDef
@@ -231,7 +232,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 				val thenGain = choice.thenGain
 				when {
 					thenGain != null -> discardForGain(game, player, choice, thenGain)
-					else -> options.filter { game.isType(it, CardType.VICTORY) || it.def == Curse }
+					// In its own Buy phase an Action that isn't a Treasure too can't be played any more,
+					// so it's as dead as a Victory card (Arena pays VP for one).
+					else -> options.filter { game.isType(it, CardType.VICTORY) || it.def == Curse || isDeadInBuyPhase(game, player, it) }
 				}
 			}
 			// From its discard pile, when it must (Herald's overpay): the best ones, to draw next.
@@ -390,6 +393,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		}
 		// Paying off Debt: all it can, since $ left at the end of the turn is lost, and with Debt it can't buy.
 		if (values.all { it is DebtPayment }) return values.lastIndex
+		// Mountain Pass: +8 VP is worth a little more than a Duchy, so the least it may bid, up to 6 Debt.
+		if (values.all { it is BidOption }) return values.indexOfFirst { (it as BidOption).amount.let { bid -> bid != null && bid <= MOST_BID } }.coerceAtLeast(0)
 		// Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
 		// know what the others want.
 		if (values.all { it is SupplyPile }) return values.indexOfFirst { (it as SupplyPile).name == Curse.name }.coerceAtLeast(0)
@@ -845,6 +850,13 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		else -> false
 	}
 
+	/** Whether [card] is an Action in [player]'s hand in their own Buy phase that can't be played now: not a Treasure too (Crown). */
+	private fun isDeadInBuyPhase(game: Game, player: Player, card: Card): Boolean {
+		val turn = game.currentTurn ?: return false
+		return turn.player == player && turn.phase == Phase.BUY && card in player.hand &&
+			game.isType(card, CardType.ACTION) && !game.isType(card, CardType.TREASURE)
+	}
+
 	/** The $ the player's Treasures other than Copper (and Curse) make, as printed (Silver 2, Gold 3, Farm 2). */
 	private fun betterMoney(player: Player, game: Game): Int =
 		game.cardsOf(player).sumOf { card ->
@@ -869,5 +881,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 		/** What keeping a junk card is worth in a trade: less than nothing, so trashing it alone helps. */
 		const val JUNK_KEEP_VALUE = -5
+
+		/** The most Debt it bids for Mountain Pass's +8 VP. */
+		const val MOST_BID = 6
 	}
 }

@@ -4,8 +4,10 @@ import dominion.game.Ability
 import dominion.game.AfterPlays
 import dominion.game.AfterTurn
 import dominion.game.AtEndOfBuyPhase
+import dominion.game.AtEndOfEachTurn
 import dominion.game.AtEndOfTurn
 import dominion.game.AtStartOfCleanUp
+import dominion.game.AtStartOfEachBuyPhase
 import dominion.game.AtStartOfEachTurn
 import dominion.game.AtStartOfTurn
 import dominion.game.AttackProtection
@@ -96,11 +98,13 @@ private fun whenItWorks(ability: Ability, viewer: Player): String {
 		is AtStartOfEachTurn ->
 			if (lifetime is Lifetime.WhileAnyIn) "At the start of each of $whose turns, while cards remain ${lifetime.zone.name}"
 			else "At the start of each of $whose turns"
+		is AtStartOfEachBuyPhase -> "At the start of each of $whose Buy phases"
 		is AtEndOfBuyPhase -> "At the end of $whose Buy phase"
 		is AtStartOfCleanUp -> "At the start of $whose Clean-up"
 		is AtEndOfTurn ->
 			if (lifetime is Lifetime.DuringTurn) "At the end of ${whose(lifetime.turn.taker, viewer)} extra turn"
 			else "At the end of this turn"
+		is AtEndOfEachTurn -> "At the end of each of $whose turns"
 		is AfterTurn -> "After this turn"
 		is Modifier, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> when (lifetime) {
 			Lifetime.ThisTurn -> "This turn"
@@ -128,7 +132,7 @@ private fun whatItDoes(ability: Ability, viewer: Player): String? {
 		is AfterTurn -> "${says(does.taker, viewer, "take")} an extra turn"
 		PlayAtStartOfTurn -> "play ${ability.name}"
 		is CoinValueChange, is BonusChange, is FirstPlayReplaced, is AtStartOfTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
-		is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
+		is AtStartOfEachBuyPhase, is AtEndOfEachTurn, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
 	}
 }
 
