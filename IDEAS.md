@@ -371,9 +371,11 @@ From the server (`ServerMessage`):
 - `rejected`: a reply couldn't be used (an id that isn't an option, too many cards, the wrong
   kind, an old question's number), with why. The question still stands: it isn't sent again, so
   the client just answers it again.
-- `undone`: the game went back to a question, as this player asked (`undo`, below): its number,
-  which is asked next, and how many of the game's events still stand. The events after those
-  come again as they happen, so a client counting events to show none twice counts from there.
+- `undone`: the game went back, as a player asked (`undo`, below), who's in `by`. For the player
+  who asked, `question` is the question gone back to, asked next; for the others, the number
+  their next question will have, and their answers from there on are taken back. Also how many
+  of the game's events still stand. The events after those come again as they happen, so a
+  client counting events to show none twice counts from there.
 - `gameOver`: the result lines, as the console prints them, and the scores.
 
 From the client (`ClientMessage`): first a `hello`, with the protocol version it speaks and a
@@ -382,8 +384,9 @@ shape and with the question's number, so a reply that crossed with a newer quest
 rejected, not applied to the wrong one: `cards` (ids), `option` (an index), `options` (indexes),
 `yesNo`, `name` (a card's name), and `spendCoffers` (how many, which is `Answer.SpendCoffers`:
 the engine then asks again, so a new question with a new number follows). And `undo`, with the
-number of a question the player answered: go back to it (below). Added without a new protocol
-version: a client that doesn't know it never sends it, so is never sent `undone`. And `give`, a
+number of a question the player answered: go back to it (below), sent at a question or between
+them. Each question has its `timeline` (0, and one more with each undo), and a reply says it back
+(left out, it's 0), so a reply to a question an undo took away is dropped (protocol 5). And `give`, a
 cheat (below), with a seat and a card's name; the `welcome` says whether cheats are on
 (`cheats`), and a cheat is the event `given`.
 
@@ -624,7 +627,7 @@ players and bots aren't in it, since the title already says them. A seed the com
 any 32-bit number (`newSeed`), negative ones included (typed back as `--seed -5`): it was below a
 million, to be short to type, but that left most of `Random`'s starting points out.
 
-**Undo, by replaying.** In a game against bots, the player can type `undo` at any question to go
+**Undo, by replaying.** A player can type `undo` at any question to go
 back to the last one they answered (not autoplay), and again for the one before; `undo 3` goes
 back three of their answers at once, a single replay. Since undo is by question, it's for the
 client to count: it keeps the questions the person answered, and asks for the third last. The server
@@ -656,11 +659,57 @@ replaying turns out slow.
 - The game log keeps to the game it started with, so the replay isn't written twice, until the
   server says the undo is done (`GameLog.undone`): then it writes "(Max undid, back to: …)" and
   goes on with the new game. The lines undone stay above it.
-- Only with one player who isn't a bot: with other people, an undo would take back their moves
-  too, which they'd have to agree to (dominion.games asks them). Refused, an undo is `rejected`
-  for the question being asked, which still stands.
 - Undoing after drawing shows what's coming, and since the shuffle is the seed's, it comes
   again: fine for practising against a bot.
+
+**Undo with other people, and out of turn.** At first undo was only for a game against bots: with
+other people, it takes back their moves too. It's now for any game, for friends playing together
+who can say "hang on, I misclicked" (dominion.games has the others agree to each undo instead; we
+might add that if it's ever played with strangers). Everyone is told who undid. And a player can
+undo while the game waits for someone else, which matters more with people: a mistake noticed at
+once takes back only a little of what the others did since.
+
+- The engine knows nothing of it. Undo is the server's: it already stops the game wherever it
+  waits, so it can stop it while it waits for someone other than the player who undoes, and the
+  server reads every connection all the time, so an `undo` can come between questions. A refused
+  undo is `rejected` for the question being asked, which still stands, or, from a player who's
+  being asked nothing, an `error`.
+- What replays: every person's replies from before the reply undone. Question numbers are each
+  player's own, so they can't say which of two players' replies came first: each decider of a
+  game shares a `ReplyOrder`, which numbers every reply taken, everyone's, in the order taken.
+  The replay takes the replies in the same order, so they get the same places again. An undo back
+  to Ann's reply at place 40 replays, for every seat, its replies from places 0 to 39.
+- An undo is checked when it comes, and again when the play loop gets to it, against the
+  deciders of the game then: two undos sent at once can both be fine when they come, but the
+  first can take back the second's question.
+- Each decider is made muted. The undoer's speaks once its replies run out, as before; the other
+  people's don't run out first, since all their replies before the one undone were given before
+  the question undone was asked. When the undoer's catches up, it tells the others
+  (`RemoteDecider.undoneBy`): each counts the events up to then as sent, and sends `undone` with
+  who undid (`by`), the number its own next question will have, and the events still standing.
+  Its client forgets its answers from that number on.
+- A question an undo takes away from someone else may still be answered: their reply was on
+  its way, or their client didn't know (the Python client only reads the server between
+  questions). With the same number, it could be taken for a different question asked after the
+  undo. So each game played is a timeline: 0 at first, and one more with each undo. Every
+  question says its `timeline`, a reply says it back, and one from an earlier timeline is dropped
+  without a word: the client has been told, or will be, by `undone`. (The timeline and the
+  question's number together name a question, but they're kept apart: the number is used on its
+  own nearly everywhere, by `undo` and by a replay's checks, and the timeline only to drop stale
+  replies.)
+- In the Python client, Ctrl+C while waiting for the server pauses (`Client.paused`): the person
+  can `undo`, look at `cards` or `autoplay`, or `quit`; Enter goes back to waiting, and Ctrl+C
+  again leaves, as Ctrl+C used to at once. While paused, what the server sends waits in the
+  socket. Ctrl+C at a question still leaves, since every command can be typed there. Python
+  raises `KeyboardInterrupt` wherever it is when it gets to a Ctrl+C, which can be just after a
+  message was read, losing it; so while a game is played, the client's own Ctrl+C handler raises
+  only while the person types, and otherwise notes it for `Connection.receive`, which stops
+  between slices of waiting (`Interrupted`), keeping what has come. The active
+  player's prompt isn't interrupted: after another player's undo, what they type is sent and
+  dropped, and then they're told. A thread reading the keyboard would tell them at once, but
+  needs care so a line typed for the old question isn't taken for the new one; not done yet.
+- Not handled: a player whose connection is down when someone undoes isn't sent `undone`, so on
+  coming back, their client may skip some events as already shown.
 
 **Cheats, for testing.** `dominion serve --cheat` (and so `play --cheat`) lets any player type
 `give me Gold` or `give Bot Chapel` at any question: the top card of that card's pile goes into

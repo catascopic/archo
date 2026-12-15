@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 4
+PROTOCOL_VERSION = 5
 
 
 class BadMessage(Exception):
@@ -339,5 +339,11 @@ def ask_from_json(data: dict) -> Ask | None:
 
 
 def reply_to(question: dict, kind: str, **fields) -> dict:
-	"""The reply to question: a message of this kind, with these fields."""
-	return {"type": kind, "question": question["id"], **fields}
+	"""
+	The reply to question: a message of this kind, with these fields. It says back the question's
+	timeline, if it isn't the first (0), so the server can tell a reply to a question an undo took away.
+	"""
+	reply = {"type": kind, "question": question["id"], **fields}
+	if question.get("timeline"):
+		reply["timeline"] = question["timeline"]
+	return reply

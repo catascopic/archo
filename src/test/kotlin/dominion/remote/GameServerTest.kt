@@ -194,12 +194,15 @@ class GameServerTest {
 					assertEquals(ServerMessage.Rejected(31, "You haven't answered question 99, so there's nothing to go back to"), client.next<ServerMessage.Rejected>())
 
 					client.send(ClientMessage.Undo(10))
-					assertEquals(ServerMessage.Undone(10, eventsBefore.getValue(10)), client.next<ServerMessage.Undone>(), "nothing comes before it: the replay isn't sent")
-					assertEquals(asked[10], client.next<ServerMessage.Question>(), "question 10 again, as it was")
+					val me = welcome!!.you
+					assertEquals(ServerMessage.Undone(10, eventsBefore.getValue(10), by = me), client.next<ServerMessage.Undone>(), "nothing comes before it: the replay isn't sent")
+					// `copy` makes a data class's copy with the values named changed.
+					val again = client.next<ServerMessage.Question>()
+					assertEquals(asked[10]!!.copy(timeline = 1), again, "question 10 again, as it was, after an undo")
 					assertTrue(waiting.id != 10)
 
 					// Answered again, and on to the end of the game.
-					client.playRandomly(Random(14), welcome, waiting = asked.getValue(10))
+					client.playRandomly(Random(14), welcome, waiting = again)
 				}
 			}
 			assertTrue(ann.await().result.scores.isNotEmpty())
@@ -248,12 +251,13 @@ class GameServerTest {
 					client.skipTo<ServerMessage.Question>()
 					client.send(ClientMessage.Undo(third.id))
 					client.next<ServerMessage.Undone>()
-					assertEquals(third, client.next<ServerMessage.Question>(), "the same question, Gold and all")
+					assertEquals(third.copy(timeline = 1), client.next<ServerMessage.Question>(), "the same question, Gold and all")
 					// And undone back to the give itself: the Gold is gone.
 					client.send(ClientMessage.Undo(first.id))
 					client.next<ServerMessage.Undone>()
-					assertEquals(first, client.next<ServerMessage.Question>())
-					client.playRandomly(random, welcome, waiting = first)
+					val firstAgain = client.next<ServerMessage.Question>()
+					assertEquals(first.copy(timeline = 2), firstAgain)
+					client.playRandomly(random, welcome, waiting = firstAgain)
 				}
 			}
 			assertTrue(ann.await().result.scores.isNotEmpty())
@@ -282,26 +286,79 @@ class GameServerTest {
 	}
 
 	@Test
-	fun `undo is refused in a game with other people in it`() {
+	fun `with other people, a player can undo while someone else decides, and everyone goes back`() {
 		runBlocking {
 			val game = async { server(remoteSeats = 2).run({ Random(6) }, ::newGame, turnLimit = 300) }
-			val players = listOf("Ann", "Ben").mapIndexed { i, name ->
-				async(Dispatchers.IO) {
-					client().use { client ->
-						client.hello(name)
-						val welcome = client.skipTo<ServerMessage.Welcome>()
-						val first = client.skipTo<ServerMessage.Question>()
-						client.send(randomReply(first, Random(i)))
-						val second = client.skipTo<ServerMessage.Question>()
-						client.send(ClientMessage.Undo(first.id))
-						val refused = client.skipTo<ServerMessage.Rejected>()
-						assertEquals(ServerMessage.Rejected(second.id, "Undo is only for a game against bots, with no one else to take moves back from"), refused)
-						client.playRandomly(Random(20 + i), welcome, waiting = second)
+			// Both players on one thread, in step with the game: each question asked shows in both
+			// players' messages, as a question for one and a wait for them in the other's.
+			val players = async(Dispatchers.IO) {
+				client().use { ann ->
+					client().use { ben ->
+						ann.hello("Ann")
+						ben.hello("Ben")
+						val annSeat = ann.skipTo<ServerMessage.Welcome>().you
+						val benSeat = ben.skipTo<ServerMessage.Welcome>().you
+						val random = Random(31)
+						val annAnswered = mutableListOf<ServerMessage.Question>()
+
+						/** Answers the next question asked, Ann's or Ben's: gives Ben's without answering it if [holdBens]. */
+						fun step(holdBens: Boolean = false): ServerMessage? =
+							when (val next = ann.nextAsked()) {
+								is ServerMessage.Question -> {
+									assertEquals(ServerMessage.Waiting(annSeat), ben.nextAsked())
+									ann.send(randomReply(next, random))
+									annAnswered += next
+									next
+								}
+								is ServerMessage.Waiting -> {
+									assertEquals(benSeat, next.player, "the bot keeps no one waiting")
+									val asked = assertIs<ServerMessage.Question>(ben.nextAsked())
+									if (!holdBens) ben.send(randomReply(asked, random))
+									asked
+								}
+								else -> {
+									assertIs<ServerMessage.GameOver>(ben.nextAsked())
+									null
+								}
+							}
+
+						// Until Ann has answered 3 questions and Ben is being asked one, which he doesn't answer yet.
+						var bens: ServerMessage.Question? = null
+						while (bens == null) {
+							val asked = step(holdBens = annAnswered.size >= 3) ?: fail("The game ended too soon")
+							if (annAnswered.size >= 3 && asked !in annAnswered) bens = asked as ServerMessage.Question
+						}
+
+						// Ann undoes her last answer, while the game waits for Ben.
+						val undone = annAnswered.last()
+						ann.send(ClientMessage.Undo(undone.id))
+						val toAnn = ann.next<ServerMessage.Undone>()
+						assertEquals(undone.id, toAnn.question)
+						assertEquals(annSeat, toAnn.by)
+						val again = ann.next<ServerMessage.Question>()
+						assertEquals(undone.copy(timeline = 1), again, "her question again, as it was")
+
+						// Ben is told too: his question was taken back.
+						val toBen = ben.next<ServerMessage.Undone>()
+						assertEquals(annSeat, toBen.by)
+						assertEquals(toAnn.events, toBen.events, "the same events still stand")
+						assertTrue(toBen.question <= bens.id, "the number of his next question: ${toBen.question}, not past the one taken back, ${bens.id}")
+						assertEquals(ServerMessage.Waiting(annSeat), ben.next<ServerMessage.Waiting>())
+
+						// His answer to the question taken back is dropped: nothing comes of it, not even a refusal (step fails on one).
+						ben.send(randomReply(bens, random))
+						// Between questions, a refused undo is an error.
+						ben.send(ClientMessage.Undo(999))
+						assertEquals(ServerMessage.Error("You haven't answered question 999, so there's nothing to go back to"), ben.next<ServerMessage.Error>())
+
+						ann.send(randomReply(again, random))
+						while (step() != null) continue
 					}
 				}
 			}
-			players.awaitAll()
+			players.await()
 			assertTrue(game.await().isOver)
+			assertTrue(said.any { it.startsWith("Ann undid, back to: ") }, "$said")
 		}
 	}
 
@@ -370,6 +427,22 @@ private class TestClient(port: Int) : AutoCloseable {
 		while (true) {
 			val message = receive() ?: fail("The connection closed")
 			if (message is M) return message
+		}
+	}
+
+	/**
+	 * The next message that says who's being asked something: a question for this client, a wait
+	 * for someone else ([ServerMessage.Waiting]), or the end of the game. Fails on a refusal.
+	 */
+	fun nextAsked(): ServerMessage {
+		while (true) {
+			when (val message = receive()) {
+				is ServerMessage.Question, is ServerMessage.Waiting, is ServerMessage.GameOver -> return message
+				is ServerMessage.Rejected -> fail("Rejected: ${message.reason}")
+				is ServerMessage.Error -> fail("Error: ${message.reason}")
+				null -> fail("The connection closed")
+				else -> {}
+			}
 		}
 	}
 

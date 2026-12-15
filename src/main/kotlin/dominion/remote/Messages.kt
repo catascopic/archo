@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 4
+const val PROTOCOL_VERSION = 5
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -123,7 +123,9 @@ sealed interface ServerMessage {
 	/**
 	 * A question for this player, numbered [id]: what to decide ([ask]), for whom ([player], a seat:
 	 * someone else's, during a turn this player controls), how many Coffers they could spend
-	 * instead of answering, and the table as they see it now.
+	 * instead of answering, and the table as they see it now. [timeline] is the timeline it's asked
+	 * in: 0 at first, and one more with each undo, which plays the game again. The reply says it
+	 * back ([ClientMessage.Reply.timeline]).
 	 */
 	@Serializable
 	@SerialName("question")
@@ -134,6 +136,7 @@ sealed interface ServerMessage {
 		val coffers: Int,
 		val ask: Ask,
 		val view: PlayerView,
+		val timeline: Int = 0,
 	) : ServerMessage
 
 	/** A reply to question [question] couldn't be used, and why. The question still stands, unless it's an old one. */
@@ -142,13 +145,15 @@ sealed interface ServerMessage {
 	data class Rejected(val question: Int, val reason: String) : ServerMessage
 
 	/**
-	 * The game went back, as this player asked ([ClientMessage.Undo]), to question [question], which
-	 * comes next, asked again. Only the first [events] of the game's events still stand: the ones
-	 * after them were undone, and what's sent from now on comes after the first [events].
+	 * The game went back, as the player in seat [by] asked ([ClientMessage.Undo]). To them, [question]
+	 * is the question they went back to, which comes next, asked again. To everyone else, it's the
+	 * number their next question will have: their answers from that one on were taken back. Only
+	 * the first [events] of the game's events still stand: the ones after them were undone, and
+	 * what's sent from now on comes after the first [events].
 	 */
 	@Serializable
 	@SerialName("undone")
-	data class Undone(val question: Int, val events: Int) : ServerMessage
+	data class Undone(val question: Int, val events: Int, val by: Int) : ServerMessage
 
 	/** The game is over: the result as the console shows it, and each seat's score. */
 	@Serializable
@@ -159,17 +164,25 @@ sealed interface ServerMessage {
 /** What a player sends. */
 @Serializable
 sealed interface ClientMessage {
-	/** An answer to question number [question], or Coffers spent instead of answering it. */
+	/**
+	 * An answer to question number [question], or Coffers spent instead of answering it. [timeline]
+	 * is the question's own ([ServerMessage.Question.timeline]): a reply from an earlier timeline was
+	 * to a question an undo took away, and is dropped, even if a question with the same number is
+	 * asked now. (An interface's properties are like Java's abstract getters: each class has to give it,
+	 * which these do with `override val` in their constructors.)
+	 */
 	@Serializable
 	sealed interface Reply : ClientMessage {
 		val question: Int
+		val timeline: Int
 	}
 
 	/**
-	 * Take back this player's replies from question [question] on, which they answered: the game
-	 * goes back to that question and asks it again ([ServerMessage.Undone]). Only in a game with
-	 * no other people in it, against bots; otherwise, and for a question not answered yet, it's
-	 * [ServerMessage.Rejected].
+	 * Take back this player's replies from question [question] on, which they answered, and
+	 * everyone else's given since: the game goes back to that question and asks it again
+	 * ([ServerMessage.Undone], to everyone). It can be sent at any time, also while the game waits
+	 * for someone else. Refused for a question not answered, with [ServerMessage.Rejected] for the
+	 * question being asked, or [ServerMessage.Error] when none is.
 	 */
 	@Serializable
 	@SerialName("undo")
@@ -186,27 +199,27 @@ sealed interface ClientMessage {
 	/** Cards, by id: the ones chosen ([Ask.Cards]), or all of them in order, top first ([Ask.Order]). */
 	@Serializable
 	@SerialName("cards")
-	data class Cards(override val question: Int, val cards: List<Int>) : Reply
+	data class Cards(override val question: Int, val cards: List<Int>, override val timeline: Int = 0) : Reply
 
 	/** One option, by its index ([Ask.Option], [Ask.Amount]). */
 	@Serializable
 	@SerialName("option")
-	data class Option(override val question: Int, val index: Int) : Reply
+	data class Option(override val question: Int, val index: Int, override val timeline: Int = 0) : Reply
 
 	/** Several options, by index ([Ask.Options]). */
 	@Serializable
 	@SerialName("options")
-	data class Options(override val question: Int, val indexes: List<Int>) : Reply
+	data class Options(override val question: Int, val indexes: List<Int>, override val timeline: Int = 0) : Reply
 
 	/** Yes or no ([Ask.YesNo]). */
 	@Serializable
 	@SerialName("yesNo")
-	data class YesNo(override val question: Int, val yes: Boolean) : Reply
+	data class YesNo(override val question: Int, val yes: Boolean, override val timeline: Int = 0) : Reply
 
 	/** A card's name ([Ask.Name]): any card, not only a suggested one. */
 	@Serializable
 	@SerialName("name")
-	data class Name(override val question: Int, val name: String) : Reply
+	data class Name(override val question: Int, val name: String, override val timeline: Int = 0) : Reply
 
 	/**
 	 * What to buy ([Ask.Buy]): the card with id [card], or the Event named [event], or neither to
@@ -214,12 +227,12 @@ sealed interface ClientMessage {
 	 */
 	@Serializable
 	@SerialName("buy")
-	data class Buy(override val question: Int, val card: Int? = null, val event: String? = null) : Reply
+	data class Buy(override val question: Int, val card: Int? = null, val event: String? = null, override val timeline: Int = 0) : Reply
 
 	/** Spend [count] Coffers for +$1 each instead of answering: the question is then asked again, with a new number. */
 	@Serializable
 	@SerialName("spendCoffers")
-	data class SpendCoffers(override val question: Int, val count: Int) : Reply
+	data class SpendCoffers(override val question: Int, val count: Int, override val timeline: Int = 0) : Reply
 
 	/**
 	 * A cheat, for testing, in a game whose server was started with `--cheat` ([ServerMessage.Welcome.cheats]):
@@ -229,7 +242,7 @@ sealed interface ClientMessage {
 	 */
 	@Serializable
 	@SerialName("give")
-	data class Give(override val question: Int, val player: Int, val card: String, val deck: Boolean = false) : Reply
+	data class Give(override val question: Int, val player: Int, val card: String, val deck: Boolean = false, override val timeline: Int = 0) : Reply
 }
 
 /**

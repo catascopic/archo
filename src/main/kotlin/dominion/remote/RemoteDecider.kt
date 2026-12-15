@@ -48,6 +48,14 @@ import kotlinx.coroutines.channels.SendChannel
  * [undoing] says the replay is for the player's undo ([ClientMessage.Undo]): once the replies run
  * out, the question it's at is the one they went back to, and they're told so
  * ([ServerMessage.Undone]) before it's asked again; then [undone] runs, with its prompt.
+ * [rewound] says the replay is for someone else's undo: then nothing is sent until that player's
+ * decider has caught up, and [undoneBy] is called.
+ *
+ * The game's deciders share an [order], which numbers every reply taken, everyone's, so an undo
+ * can tell which replies of each player came before the one it goes back to ([placeOf],
+ * [repliesBefore]). [timeline] is the game's: 0 at first, and one more with each undo. Each
+ * question says it, and a reply that doesn't say it back was to a question an undo took away, and
+ * is dropped.
  *
  * With [cheats] on (`--cheat`), the player can give anyone a card instead of answering
  * ([ClientMessage.Give]). It's a reply like any other, so it's kept and replayed with the rest.
@@ -61,9 +69,12 @@ class RemoteDecider(
 	private val beforeAsking: suspend (Game) -> Unit = {},
 	replaying: List<ClientMessage.Reply> = emptyList(),
 	private val undoing: Boolean = false,
-	private val undone: (Game, String) -> Unit = { _, _ -> },
+	private val undone: suspend (Game, String) -> Unit = { _, _ -> },
 	private val cheats: Boolean = false,
 	private val bots: List<Int> = emptyList(),
+	private val timeline: Int = 0,
+	private val order: ReplyOrder = ReplyOrder(),
+	private val rewound: Boolean = false,
 ) : Decider {
 	private val viewer = PlayerId(seat)
 	private val sight = Sight(viewer)
@@ -88,8 +99,23 @@ class RemoteDecider(
 	/** Every reply taken, in order, those given again in a replay included: what a replay of the game answers from. */
 	val replies = mutableListOf<ClientMessage.Reply>()
 
+	/** The place of each of [replies] among every reply taken in the game, everyone's ([order]). */
+	private val places = mutableListOf<Int>()
+
 	/** Whether nothing is sent to the player: while the game is replayed up to where they're asked something again. */
-	private var muted = replaying.isNotEmpty() || undoing
+	private var muted = replaying.isNotEmpty() || undoing || rewound
+
+	/** The place among every reply taken in the game ([order]) of this player's reply to [question], if they've answered it. */
+	fun placeOf(question: Int): Int? = replies.indexOfFirst { it.question == question }.takeIf { it >= 0 }?.let { places[it] }
+
+	/** This player's replies that were taken before the one at [place] among everyone's: what a replay back to it gives again. */
+	fun repliesBefore(place: Int): List<ClientMessage.Reply> = replies.filterIndexed { i, _ -> places[i] < place }
+
+	/** Keeps [reply], taken now, with its place among everyone's. */
+	private fun keep(reply: ClientMessage.Reply) {
+		replies += reply
+		places += order.next()
+	}
 
 	/** Sends the [ServerMessage.Welcome], then what has happened so far. Call it as the game starts. */
 	suspend fun start(game: Game) {
@@ -116,6 +142,18 @@ class RemoteDecider(
 	suspend fun waitingFor(game: Game, seat: Int) {
 		catchUp(game)
 		if (!muted) outgoing.send(ServerMessage.Waiting(seat))
+	}
+
+	/**
+	 * For a decider made [rewound]: the game has been played again up to the question the player
+	 * in seat [by] went back to. Counts the events up to now as sent (the player saw them before),
+	 * and tells the player, with the number their next question will have, since their answers
+	 * from there on were taken back. From here on, they're sent everything again.
+	 */
+	suspend fun undoneBy(game: Game, by: Int) {
+		catchUp(game)
+		muted = false
+		outgoing.send(ServerMessage.Undone(lastQuestion + 1, sent, by))
 	}
 
 	/** Sends the last events and the result. Call it when the game is over. */
@@ -161,17 +199,20 @@ class RemoteDecider(
 		// `removeFirstOrNull` takes the first reply, if there is one: then that's the answer.
 		toReplay.removeFirstOrNull()?.let { return replayed(it, id, read) }
 		if (muted) {
+			// For someone else's undo, the replies of the player who undid run out first: theirs
+			// before it were all given before the question undone was asked.
+			check(!rewound) { "Seat $seat was asked question $id before the replay for an undo caught up" }
 			// The replay has caught up: from here on, the player is asked.
 			muted = false
 			if (undoing) {
-				outgoing.send(ServerMessage.Undone(id, sent))
+				outgoing.send(ServerMessage.Undone(id, sent, seat))
 				undone(game, prompt)
 			}
 		}
 		beforeAsking(game)
 		catchUp(game)
 		val coffers = game.coffersSpendableBy(player)
-		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight))
+		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight), timeline)
 		waiting = question
 		outgoing.send(question)
 		val answer = receiveReply(question, read)
@@ -185,14 +226,16 @@ class RemoteDecider(
 		val coffers = question.coffers
 		while (true) {
 			val reply = incoming.receive() as? ClientMessage.Reply ?: continue
+			// To a question an undo took away: the player is told about the undo, so says nothing.
+			if (reply.timeline != timeline) continue
 			val reason = when {
 				reply.question != id -> "Question ${reply.question} isn't being asked: question $id is"
 				reply is ClientMessage.SpendCoffers ->
-					if (reply.count in 1..coffers) return Answer.SpendCoffers(reply.count).also { replies += reply }
+					if (reply.count in 1..coffers) return Answer.SpendCoffers(reply.count).also { keep(reply) }
 					else "You can spend 1 to $coffers Coffers now"
 				// `try` is an expression: its value is the block's, or the `catch` block's.
 				else -> try {
-					return read(reply).also { replies += reply }
+					return read(reply).also { keep(reply) }
 				} catch (e: BadReply) {
 					e.message ?: "That doesn't answer the question"
 				}
@@ -208,7 +251,7 @@ class RemoteDecider(
 	 */
 	private fun <T> replayed(reply: ClientMessage.Reply, id: Int, read: (ClientMessage.Reply) -> Answer<T>): Answer<T> {
 		check(reply.question == id) { "The replay went differently: question $id came where question ${reply.question} was" }
-		replies += reply
+		keep(reply)
 		if (reply is ClientMessage.SpendCoffers) return Answer.SpendCoffers(reply.count)
 		return try {
 			read(reply)
@@ -251,4 +294,17 @@ class RemoteDecider(
 			val seen = sight.see(game.log[index])
 			SeenEvent(eventData(game, seen), formatter.describeSeen(seen))
 		}
+}
+
+/**
+ * Numbers the replies taken in one game, everyone's, in the order they're taken: shared by the
+ * game's deciders ([RemoteDecider]), so an undo can tell which replies came before the one it goes
+ * back to, whoever gave them. A replay takes the same replies in the same order, so they get the
+ * same numbers again. A game played again gets a new one.
+ */
+class ReplyOrder {
+	private var taken = 0
+
+	/** The next reply's number. (`taken++` gives the value before adding 1, as in Java.) */
+	fun next(): Int = taken++
 }

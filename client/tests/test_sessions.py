@@ -5,6 +5,7 @@ import json
 import re
 import socket
 import threading
+import time
 import unittest
 
 from dominion_client.client import Client
@@ -473,6 +474,62 @@ class Undoing(unittest.TestCase):
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "option", "question": 2, "index": 0}, received[-1])
 		self.assertIn("The server says: Undo is only for a game against bots", shown)
+
+
+	def test_ctrl_c_while_waiting_pauses_to_undo_or_look_at_the_cards(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.TRASH)
+			c.receive()
+			c.send({"type": "waiting", "player": 1})
+			# Ctrl+C while the client waits for the server, as Ann decides. (interrupt_main is what
+			# Ctrl+C does: it runs the main thread's Ctrl+C handler.)
+			time.sleep(0.2)
+			_thread.interrupt_main()
+			self.assertEqual({"type": "undo", "question": 1}, c.receive())
+			c.send({"type": "undone", "question": 1, "events": 0, "by": 0}, self.TRASH | {"timeline": 1})
+			self.assertEqual({"type": "cards", "question": 1, "cards": [1], "timeline": 1}, c.receive(), "the reply says back the question's timeline")
+			# Ctrl+C again, and Enter: back to waiting, for the result.
+			time.sleep(0.2)
+			_thread.interrupt_main()
+			time.sleep(1)
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["estate", "cards", "undo 2", "undo", "copper", ""])
+		self.assertEqual(0, status)
+		self.assertIn("While the game waits for someone else, Ctrl+C pauses", shown)
+		self.assertIn("Paused. Type undo", shown)
+		self.assertIn("(paused) > ", shown)
+		self.assertIn("Smithy", shown[shown.index("(paused) > "):], "the cards, while paused")
+		self.assertIn("You've answered only 1 question: 'undo 1' goes back to the first.", shown)
+		self.assertIn("Undone: back to", shown)
+		self.assertIn("Back to the game.", shown)
+		self.assertIn("Max wins!", shown)
+
+	def test_when_someone_else_undoes_your_answers_since_are_taken_back(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.TRASH)
+			c.receive()
+			c.send(self.DISCARD_DECK)
+			c.receive()
+			# Ann went back to before both: Max's next question will be number 1 again.
+			c.send({"type": "undone", "question": 1, "events": 0, "by": 1}, {"type": "waiting", "player": 1})
+			c.send({"type": "events", "events": [event("  Ann plays a Village")]}, self.TRASH | {"timeline": 1})
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["estate", "y", "undo", "copper"])
+		self.assertEqual(0, status)
+		self.assertEqual({"type": "cards", "question": 1, "cards": [1], "timeline": 1}, received[-1])
+		self.assertIn("Ann undid, so the game went back to a decision of theirs: what happens from there is shown again. What you've answered since then is taken back too.", shown)
+		self.assertIn("Waiting for Ann...", shown)
+		self.assertIn("Nothing to undo: you haven't answered anything yet.", shown, "his answers were taken back")
+		self.assertNotIn("Undone: back to", shown, "said only to the player who undid")
 
 
 class Cheating(unittest.TestCase):

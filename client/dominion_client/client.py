@@ -1,8 +1,11 @@
 """One player's side of a game: what the server sends, shown, and its questions answered by the person at the keyboard."""
 
+import signal
+import threading
 from collections.abc import Callable, Sequence
 
 from .autoplay import SETTINGS, Autoplay
+from .connection import Interrupted
 from .messages import (
 	AmountAsk, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
@@ -16,6 +19,9 @@ from .screen import NAME_WIDTH, CardBook, Screen, about_card, collapse_repeats, 
 
 class Quit(Exception):
 	"""The player typed quit, or their input ended."""
+
+
+PAUSED = "Paused. Type undo (\"undo 3\": your last 3 answers), cards, autoplay or quit; Enter goes back to the game, and Ctrl+C leaves."
 
 
 def names_of(cards: Sequence[SeenCard] | None) -> list[str]:
@@ -57,6 +63,8 @@ class Client:
 		# The ids of the questions the person answered (not autoplay), in order: 'undo' goes back to the last.
 		self.answered: list[int] = []
 		self.undone_to: int | None = None  # the question an undo went back to, which the person answers, not autoplay
+		self.typing = False  # whether the person is typing a line: then Ctrl+C leaves
+		self.ctrl_c = False  # whether Ctrl+C was pressed while waiting for the server: see play
 
 	def line(self, text: str = "") -> None:
 		self.screen.line(text)
@@ -66,13 +74,84 @@ class Client:
 		return self.screen.book
 
 	def play(self, connection, hello: dict) -> None:
-		"""Says hello on connection, then shows what comes and answers questions until the game is over."""
+		"""
+		Says hello on connection, then shows what comes and answers questions until the game is
+		over. Ctrl+C while waiting for the server pauses (see paused); while typing, it leaves.
+
+		Python runs a Ctrl+C handler wherever the program is when it gets to it, and the usual one
+		raises KeyboardInterrupt there: just after a message was read, it would be lost. So while
+		this plays, in the main thread, where Ctrl+C is handled, the handler raises only while the
+		person types, when nothing is lost; otherwise it notes the Ctrl+C, and the next wait for the
+		server stops for it, by itself (Connection.receive).
+		"""
 		self.seated = False
-		connection.send(hello)
-		while not self.over:
-			reply = self.handle(connection.receive())
-			if reply is not None:
-				connection.send(reply)
+		in_main_thread = threading.current_thread() is threading.main_thread()
+		previous = signal.signal(signal.SIGINT, self.on_ctrl_c) if in_main_thread else None
+		try:
+			connection.send(hello)
+			while not self.over:
+				try:
+					message = connection.receive(lambda: self.ctrl_c)
+				except Interrupted:
+					self.ctrl_c = False
+					reply = self.paused()
+				else:
+					reply = self.handle(message)
+				if reply is not None:
+					connection.send(reply)
+		finally:
+			if in_main_thread:
+				signal.signal(signal.SIGINT, previous)
+
+	def on_ctrl_c(self, signum, frame) -> None:
+		"""The Ctrl+C handler while playing: see play."""
+		if self.typing:
+			raise KeyboardInterrupt()
+		self.ctrl_c = True
+
+	def read(self) -> str | None:
+		"""The next line the person types, or None once input has ended. Ctrl+C while they type leaves (KeyboardInterrupt)."""
+		self.ctrl_c = False  # one pressed before, while waiting for the server: the wait is over
+		self.typing = True
+		try:
+			return self.read_line()
+		finally:
+			self.typing = False
+
+	def paused(self) -> dict | None:
+		"""
+		Ctrl+C while waiting for the server, during the game: a pause, in which the person can undo,
+		look at the cards or autoplay, or leave. Gives the undo to send, if they ask for one; Enter
+		goes back to waiting. What the server sends meanwhile waits for them. Ctrl+C again isn't
+		caught here, so it leaves, as Ctrl+C before the game or after it does at once.
+		"""
+		if not self.welcomed or self.over:
+			raise Quit()
+		self.line()
+		self.line(PAUSED)
+		while True:
+			self.screen.write("(paused) > ")
+			text = self.read()
+			if text is None:
+				raise Quit()
+			command = text.strip().lower()
+			words = tokens(command)
+			if not command:
+				self.line("Back to the game.")
+				return None
+			elif command in ("quit", "exit"):
+				raise Quit()
+			elif command == "cards":
+				self.show_cards()
+			elif command == "autoplay":
+				self.switch_autoplay()
+			elif words and words[0] == "undo":
+				try:
+					return {"type": "undo", "question": self.undo_target(words[1:])}
+				except BadInput as e:
+					self.line(str(e))
+			else:
+				self.line(PAUSED)
 
 	def handle(self, message: dict) -> dict | None:
 		"""Shows message, and gives the reply to send, if it needs one. Kinds this client doesn't know are skipped."""
@@ -130,15 +209,27 @@ class Client:
 
 	def undo_done(self, message: dict) -> None:
 		"""
-		The game went back to question message["question"], which comes next. Only its first
-		message["events"] events still stand: those after them come again, as they happen now.
+		The game went back, as the player in seat message["by"] asked. Only its first
+		message["events"] events still stand: those after them come again, as they happen now. If
+		this player asked, message["question"] is the question they went back to, which comes next.
+		If someone else did, it's the number of this player's next question: their answers from
+		that one on were taken back.
 		"""
 		back_to = message["question"]
+		by = message.get("by", self.you)  # an older server sends it only to the player who undid
+		# Whether this player has had a question since: the last one, answered, or one they're still typing an answer to.
+		had_one = self.question is not None and self.question["id"] >= back_to
 		self.answered = [question for question in self.answered if question < back_to]
 		self.events_received = self.events_shown = message["events"]
-		self.undone_to = back_to  # the question, coming next, says what turn it's back to
 		self.waiting_for = None
 		self.line()
+		if by == self.you:
+			self.undone_to = back_to  # the question, coming next, says what turn it's back to
+			return
+		self.question = None  # taken back, it can't be asked again after a rejected answer
+		name = self.players[by] if by < len(self.players) else f"seat {by}"
+		taken_back = " What you've answered since then is taken back too." if had_one else ""
+		self.line(f"{name} undid, so the game went back to a decision of theirs: what happens from there is shown again.{taken_back}")
 
 	def welcome(self, message: dict) -> None:
 		self.screen.book = CardBook(message["cards"], message.get("piles", []), message.get("events", []))
@@ -157,6 +248,8 @@ class Client:
 			self.line(f"Players, in turn order: {", ".join(players)}")
 			self.show_setup(message)
 			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, trash, undo, quit.")
+			if self.waited:
+				self.line("While the game waits for someone else, Ctrl+C pauses, to undo or look at the cards; Ctrl+C twice leaves.")
 			if self.cheats:
 				self.line(self.screen.warn("Cheats are on, for testing: 'give me Gold' or 'give Bot Chapel' puts a card from its pile into a hand; -d puts it onto the deck."))
 
@@ -209,7 +302,7 @@ class Client:
 		render()
 		while True:
 			self.screen.write("> ")
-			text = self.read_line()
+			text = self.read()
 			if text is None:
 				raise Quit()
 			text = text.strip()
@@ -681,7 +774,8 @@ class Client:
 		self.line("  trash    what's in the trash")
 		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
-		self.line("  undo     in a game against bots: go back to your last answer, to answer again (\"undo 3\": your last 3)")
+		self.line("  undo     go back to your last answer, to answer again (\"undo 3\": your last 3), taking back everyone's moves since")
+		self.line("  Ctrl+C   while the game waits for someone else: pause, to undo or look at the cards; twice, leave")
 		self.line("  quit     leave the game: it waits for you, and --token brings you back")
 		if self.cheats:
 			self.line("  give     cheats are on: put a card from its pile into a hand (\"give me Gold\", \"give Bot Chapel\"); with -d, onto the deck")
