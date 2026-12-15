@@ -87,29 +87,33 @@ abstract class KingdomCard(
 }
 
 /**
- * A Kingdom pile of differently named cards (Rules § IV, "Split piles"): [cards], top first, or
- * in a game of 2 players [forTwoPlayers] (Castles: one of each). Its [name], [printedCost] and
+ * A Kingdom pile of differently named cards (Rules § IV, "Split piles"): what [cards] gives for
+ * the number of players, top first (Castles: fewer with 2 players). Its [name], [printedCost] and
  * [types] are its Randomizer's, which the cards in it needn't share. Only one of its cards can be
  * gained or bought at a time, the one on top; and none can be gained as "a copy" of another,
- * since none has the same name. One that isn't [shuffled] (Empires' piles) can be looked through.
+ * since none has the same name. Most aren't [shuffled] (Empires' piles), and can be looked
+ * through; the Knights are.
+ *
+ * [cards] is last so that it can go after the parentheses, as a block: `SplitPile(…) { players ->
+ * … }`, as `PileOutsideSupply`'s does.
  */
 class SplitPile(
 	override val name: String,
 	override val printedCost: Cost,
 	types: Set<CardType>,
-	private val cards: List<CardDef>,
-	override val shuffled: Boolean,
-	private val forTwoPlayers: List<CardDef> = cards,
+	override val shuffled: Boolean = false,
+	private val cards: (players: Int) -> List<CardDef>,
 ) : KingdomPile {
 	override val types: Set<CardType> = CardType.inPrintedOrder(types)
 
-	override val kinds: List<CardDef> = cards.distinct()
+	/** Every card the pile could hold, in any game, in the order they first turn up. */
+	override val kinds: List<CardDef> = PLAYER_COUNTS.flatMap(cards).distinct()
 
 	override fun isType(type: CardType) = type in types
 
 	override fun printedCostIn(coins: IntRange) = printedCost.onlyCoinsIn(coins)
 
-	override fun deal(players: Int): List<CardDef> = if (players == 2) forTwoPlayers else cards
+	override fun deal(players: Int): List<CardDef> = cards(players)
 
 	override fun toString() = name
 }

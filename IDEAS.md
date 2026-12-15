@@ -1483,8 +1483,9 @@ hand and "when you discard this"). The rest is done in rounds, by what each need
      its three occurrences the same way, rather than the conveniences carrying a flag for it.
      `WhenTrashThis` isn't `optional` by default, as most when-trash abilities must happen.
    - A class taking two of these interfaces overrides `movesThis` and `optional`, even where the
-     defaults agree (Nomads): Kotlin only sees that each is declared twice. A parent interface
-     declaring `movesThis` once would spare that, if more cards need it.
+     defaults agree (Nomads): Kotlin only sees that each is declared twice. Since Empires (Rocks,
+     Crumbling Castle), `WhenGainOrTrashThis` does that once, for a card with one ability for
+     both.
    Bots: they exchange only junk with Trader, and play Trader only with junk to trash.
 4. **The 1st edition's removed cards (done):** Cache, Embassy, Ill-Gotten Gains, Mandarin, Silk
    Road, Oracle, Duchess, Nomad Camp, Noble Brigand, in `HINTERLANDS_FIRST_EDITION`. New:
@@ -1962,7 +1963,10 @@ rule for the whole game. Rounds, by what each needs:
      types, and homes for its cards; these piles just aren't shuffled. A private `splitPile(top,
      bottom)` in Empires.kt makes the five two-card piles, named "Top/Bottom". The cards are plain
      `CardDef`s, as the Knights are: only the pile is a `KingdomPile`.
-   - `SplitPile` takes `forTwoPlayers`, the cards for a 2-player game: one of each Castle.
+   - `SplitPile`'s cards are a function of the number of players, as `PileOutsideSupply`'s are,
+     written as a block after the parentheses: the Castles have one of each with 2 players. Its
+     `kinds` are every card it gives for 2 to 6 players (`PLAYER_COUNTS`). It isn't `shuffled`
+     unless it says so, as only the Knights do.
    - `CardType.CASTLE`, after Victory in the printed order, and `isCastle` among the card queries.
    - New in the scopes: `Play.setAsideSelf` (Encampment, then `returnToPile` at the start of
      Clean-up), `Play.doubleCoins` (Fortune, which isn't +$, so no bonus change or −$1 token
@@ -1990,8 +1994,9 @@ rule for the whole game. Rounds, by what each needs:
      are only a count of each, a pile extension, `CommonTokensOnPile`, whose `shown` puts them in
      the pile's notes ("1 VP, 2 Debt"). The Landmarks of round 5 will put VP on piles the same way.
    - In the scopes: `pileOf(card)` ("the Temple pile", the pile the card belongs to), `tokensOn`,
-     `addTokens(1, VP, to = pile)` and `takeTokens(VP, from = pile)`, which takes them as +VP or
-     +Debt. On no pile (a card whose pile isn't in the game) they do nothing.
+     `addTokens(1, CommonToken.VP, to = pile)` and `takeTokens(CommonToken.VP, from = pile)`,
+     which takes them as +VP or +Debt. On no pile (a card whose pile isn't in the game) they do
+     nothing. Card code names the token in full, `CommonToken.VP`, not a bare `VP`.
    - The log: `TokensAdded`, and `VpTokensTaken` and `DebtTaken` say which pile they came from.
      Protocol 8, for the new `tokensAdded` event and the events' `from`.
    - Events can bring game rules now (`Event.inGamesUsingThis`), as piles do: Tax's setup and its

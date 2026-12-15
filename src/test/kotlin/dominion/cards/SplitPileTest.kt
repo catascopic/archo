@@ -112,10 +112,10 @@ private object TestLooter : CardDef("Test Looter", 2, CardType.LOOTER), Action {
 }
 
 /** An Action pile with a Victory card on top. */
-private val Testers = SplitPile("Testers", Cost(2), setOf(CardType.ACTION), listOf(TestVictory, TestAction, TestAction), shuffled = false)
+private val Testers = SplitPile("Testers", Cost(2), setOf(CardType.ACTION)) { listOf(TestVictory, TestAction, TestAction) }
 
 /** A Victory pile with an Action card on top. */
-private val VictoryTesters = SplitPile("Victory Testers", Cost(4), setOf(CardType.VICTORY), listOf(TestAction, TestVictory), shuffled = false)
+private val VictoryTesters = SplitPile("Victory Testers", Cost(4), setOf(CardType.VICTORY)) { listOf(TestAction, TestVictory) }
 
 private val ShuffledTesters =
-	SplitPile("Shuffled Testers", Cost(3), setOf(CardType.ACTION), listOf(TestAction, TestVictory, TestLooter), shuffled = true)
+	SplitPile("Shuffled Testers", Cost(3), setOf(CardType.ACTION), shuffled = true) { listOf(TestAction, TestVictory, TestLooter) }

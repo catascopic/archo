@@ -25,6 +25,7 @@ import dominion.game.Event
 import dominion.game.Game
 import dominion.game.GameRule
 import dominion.game.KingdomPile
+import dominion.game.PLAYER_COUNTS
 import dominion.game.Seat
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
@@ -88,7 +89,7 @@ data class GameSettings(
 	 */
 	fun prepare(newSeed: () -> Int = Random::nextInt): PreparedGame {
 		if (players !in 1..6) throw BadSettings("A game is for 1 to 6 people connecting, not $players.")
-		if (players + bots.size !in 2..6) throw BadSettings("Dominion is for 2 to 6 players, not ${players + bots.size}.")
+		if (players + bots.size !in PLAYER_COUNTS) throw BadSettings("Dominion is for 2 to 6 players, not ${players + bots.size}.")
 		val botKinds = reading { bots.map(BotKind::named) }
 		return PreparedGame(this, seed ?: newSeed(), kingdomNames(), pool(), botKinds)
 	}

@@ -3,8 +3,6 @@ package dominion.cards
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.CommonToken
-import dominion.game.CommonToken.DEBT
-import dominion.game.CommonToken.VP
 import dominion.game.CommonTokensOnPile
 import dominion.game.GameEvent
 import dominion.game.Phase
@@ -31,7 +29,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 	private fun pile(card: CardDef) = game.supply.homePileOf(card)!!
 
 	/** Puts [amount] VP on [card]'s pile without anyone doing it, as a test's starting point. */
-	private fun vpOnPileOf(card: CardDef, amount: Int) = pile(card).extensions.getOrPut(::CommonTokensOnPile).add(VP, amount)
+	private fun vpOnPileOf(card: CardDef, amount: Int) = pile(card).extensions.getOrPut(::CommonTokensOnPile).add(CommonToken.VP, amount)
 
 	// ---- Farmers' Market ----
 
@@ -39,11 +37,11 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 	fun `Farmers' Market adds 1 VP to its pile and gives +$1 per VP there, then takes 4 and trashes itself`() {
 		repeat(4) { play(FarmersMarket) }
 		assertEquals(1 + 2 + 3 + 4, turn.coins)
-		assertEquals(4, pile(FarmersMarket).count(VP))
+		assertEquals(4, pile(FarmersMarket).count(CommonToken.VP))
 		play(FarmersMarket)
 		assertEquals(10, turn.coins, "no \$ the time it takes them")
 		assertEquals(4, alice.vpTokens)
-		assertEquals(0, pile(FarmersMarket).count(VP))
+		assertEquals(0, pile(FarmersMarket).count(CommonToken.VP))
 		assertEquals(listOf<CardDef>(FarmersMarket), game.trash.defs())
 		assertEquals(1 + 5, turn.buys, "+1 Buy every time, the trashed one's too")
 	}
@@ -56,7 +54,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 		play(ThroneRoom)
 		assertEquals(4, alice.vpTokens)
 		assertEquals(1, turn.coins)
-		assertEquals(1, pile(FarmersMarket).count(VP))
+		assertEquals(1, pile(FarmersMarket).count(CommonToken.VP))
 	}
 
 	@Test
@@ -64,14 +62,14 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 		while (!pile(FarmersMarket).isEmpty()) game.trash(pile(FarmersMarket).top!!)
 		play(FarmersMarket)
 		assertEquals(1, turn.coins)
-		assertEquals(1, pile(FarmersMarket).count(VP))
+		assertEquals(1, pile(FarmersMarket).count(CommonToken.VP))
 	}
 
 	@Test
 	fun `Overlord playing Farmers' Market uses its pile, and takes the VP though it can't trash it`() {
 		alice.script.pick(FarmersMarket)
 		play(Overlord)
-		assertEquals(1, pile(FarmersMarket).count(VP))
+		assertEquals(1, pile(FarmersMarket).count(CommonToken.VP))
 		assertEquals(1, turn.coins)
 		vpOnPileOf(FarmersMarket, 3)
 		alice.script.pick(FarmersMarket)
@@ -90,7 +88,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 		play(Temple)
 		assertEquals(1, alice.vpTokens)
 		assertEquals(listOf<CardDef>(Copper), alice.hand.defs())
-		assertEquals(1, pile(Temple).count(VP))
+		assertEquals(1, pile(Temple).count(CommonToken.VP))
 		assertEquals(3, alice.script.cardChoices.last().max)
 	}
 
@@ -107,7 +105,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 	fun `Temple with an empty hand still gives +1 VP and adds to its pile`() {
 		play(Temple)
 		assertEquals(1, alice.vpTokens)
-		assertEquals(1, pile(Temple).count(VP))
+		assertEquals(1, pile(Temple).count(CommonToken.VP))
 	}
 
 	@Test
@@ -115,7 +113,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 		vpOnPileOf(Temple, 3)
 		bob.gains(Temple)
 		assertEquals(3, bob.vpTokens)
-		assertEquals(0, pile(Temple).count(VP))
+		assertEquals(0, pile(Temple).count(CommonToken.VP))
 		assertTrue(game.log.any { it is GameEvent.VpTokensTaken && it.from == "Temple" })
 	}
 
@@ -127,7 +125,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 		alice.script.option(WildHunt.Choice.DRAW.label)
 		play(WildHunt)
 		assertEquals(3, alice.hand.size)
-		assertEquals(1, pile(WildHunt).count(VP))
+		assertEquals(1, pile(WildHunt).count(CommonToken.VP))
 	}
 
 	@Test
@@ -137,7 +135,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 		play(WildHunt)
 		assertEquals(listOf<CardDef>(Estate), alice.discard.defs())
 		assertEquals(2, alice.vpTokens)
-		assertEquals(0, pile(WildHunt).count(VP))
+		assertEquals(0, pile(WildHunt).count(CommonToken.VP))
 	}
 
 	@Test
@@ -147,7 +145,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 		alice.script.option(WildHunt.Choice.ESTATE.label)
 		play(WildHunt)
 		assertEquals(0, alice.vpTokens)
-		assertEquals(2, pile(WildHunt).count(VP))
+		assertEquals(2, pile(WildHunt).count(CommonToken.VP))
 	}
 }
 
@@ -165,7 +163,7 @@ class TaxTest : CardTest(players = 3, kingdom = listOf(Village, Smithy), events 
 
 	@Test
 	fun `Tax's setup puts 1 Debt on each Supply pile`() {
-		assertTrue(game.supply.piles.all { it.count(DEBT) == 1 })
+		assertTrue(game.supply.piles.all { it.count(CommonToken.DEBT) == 1 })
 	}
 
 	@Test
@@ -173,7 +171,7 @@ class TaxTest : CardTest(players = 3, kingdom = listOf(Village, Smithy), events 
 		alice.script.pick(Silver)
 		buyPhase(coins = 3)
 		assertEquals(1, alice.debt)
-		assertEquals(0, pile(Silver).count(DEBT))
+		assertEquals(0, pile(Silver).count(CommonToken.DEBT))
 		assertTrue(game.log.any { it is GameEvent.DebtTaken && it.from == "Silver" })
 	}
 
@@ -183,7 +181,7 @@ class TaxTest : CardTest(players = 3, kingdom = listOf(Village, Smithy), events 
 		turn.record.phase = Phase.BUY
 		PlayerScope(game, alice).gain(copper)
 		assertEquals(1, alice.debt)
-		assertEquals(0, pile(Copper).count(DEBT))
+		assertEquals(0, pile(Copper).count(CommonToken.DEBT))
 	}
 
 	@Test
@@ -194,7 +192,7 @@ class TaxTest : CardTest(players = 3, kingdom = listOf(Village, Smithy), events 
 		bob.gains(Silver)
 		assertEquals(0, alice.debt)
 		assertEquals(0, bob.debt)
-		assertEquals(1, pile(Silver).count(DEBT))
+		assertEquals(1, pile(Silver).count(CommonToken.DEBT))
 	}
 
 	@Test
@@ -202,7 +200,7 @@ class TaxTest : CardTest(players = 3, kingdom = listOf(Village, Smithy), events 
 		alice.script.buy(Tax)
 		alice.script.option("Province")
 		buyPhase(coins = 2)
-		assertEquals(3, pile(Province).count(DEBT))
+		assertEquals(3, pile(Province).count(CommonToken.DEBT))
 		assertEquals(0, alice.debt, "buying an Event gains nothing")
 	}
 }

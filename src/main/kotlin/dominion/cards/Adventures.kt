@@ -287,7 +287,7 @@ object LostCity : KingdomCard("Lost City", 5), Action, WhenGainThis {
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-		for (other in others) other.draw(1)
+		for (player in others) player.draw(1)
 	}
 }
 
@@ -322,7 +322,7 @@ object Messenger : KingdomCard("Messenger", 4), Action, WhenGainThis {
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		if (isYourTurn(inPhase = Phase.BUY) && gainedThisTurn(Phase.BUY).first() == card.card) {
 			val gained = gainCardCostingUpTo(4) ?: return
-			for (other in others) other.gainCopyOf(gained.card.def)
+			for (player in others) player.gainCopyOf(gained.card.def)
 		}
 	}
 }
@@ -805,7 +805,7 @@ object Quest : Event("Quest", 0) {
 object Raid : Event("Raid", 5) {
 	override suspend fun EventScope.effect() {
 		repeat(inPlay.count { it.def == Silver }) { gain(Silver) }
-		for (other in others) other.putMinusCardTokenOnDeck()
+		for (player in others) player.putMinusCardTokenOnDeck()
 	}
 }
 

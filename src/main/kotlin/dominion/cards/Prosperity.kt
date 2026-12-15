@@ -299,9 +299,9 @@ object Vault : KingdomCard("Vault", 5), Action {
 		plusCards(2)
 		val discarded = discardFromHand(0, ANY_NUMBER)
 		plusCoins(discarded.size)
-		for (other in others) {
-			val theirs = other.discardFromHand(2, optional = true, suffix = "to draw a card")
-			if (theirs.size == 2) other.draw(1)
+		for (player in others) {
+			val theirs = player.discardFromHand(2, optional = true, suffix = "to draw a card")
+			if (theirs.size == 2) player.draw(1)
 		}
 	}
 }
@@ -355,8 +355,8 @@ object Bishop : KingdomCard("Bishop", 4), Action {
 		plusVp(1)
 		val trashed = trashFromHand(AnyCard)
 		if (trashed != null) plusVp(costOf(trashed.def).coins / 2)
-		for (other in others) {
-			other.trashFromHand(0, 1)
+		for (player in others) {
+			player.trashFromHand(0, 1)
 		}
 	}
 }

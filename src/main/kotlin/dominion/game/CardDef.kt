@@ -600,3 +600,21 @@ interface WhenTrashThis : Trigger {
 		}
 	}
 }
+
+/**
+ * A card that does the same thing when you gain it and when you trash it (Nomads, Rocks,
+ * Crumbling Castle): one ability, [whenGainOrTrashThis], for both. Neither moves the card or is a
+ * "you may". Both interfaces it extends declare [movesThis] and [optional], so a card with both
+ * would have to say them again; this says them once.
+ */
+interface WhenGainOrTrashThis : WhenGainThis, WhenTrashThis {
+	override val movesThis: Boolean get() = false
+	override val optional: Boolean get() = false
+
+	/** The ability. Inside, `this` is the scope of whoever gained or trashed it, and [card] is this card. */
+	suspend fun PlayerScope.whenGainOrTrashThis(card: Tracked)
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) = whenGainOrTrashThis(card)
+
+	override suspend fun PlayerScope.whenTrashThis(card: Tracked) = whenGainOrTrashThis(card)
+}

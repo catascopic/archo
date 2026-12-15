@@ -741,7 +741,7 @@ val KNIGHTS: List<CardDef> =
  * Randomizer says, it's a $5 Action–Attack–Knight pile, though Sir Martin costs $4 and Dame
  * Josephine is a Victory card too.
  */
-val Knights = SplitPile("Knights", Cost(5), setOf(CardType.ACTION, CardType.ATTACK, CardType.KNIGHT), KNIGHTS, shuffled = true)
+val Knights = SplitPile("Knights", Cost(5), setOf(CardType.ACTION, CardType.ATTACK, CardType.KNIGHT), shuffled = true) { KNIGHTS }
 
 val DARK_AGES: List<KingdomPile> = listOf(
 	Altar, Armory, BandOfMisfits, BanditCamp, Beggar, Catacombs, Count, Counterfeit, Cultist,

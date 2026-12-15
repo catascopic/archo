@@ -7,8 +7,7 @@ import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardRule
 import dominion.game.CardType
-import dominion.game.CommonToken.DEBT
-import dominion.game.CommonToken.VP
+import dominion.game.CommonToken
 import dominion.game.CommonTokensOnPile
 import dominion.game.Cost
 import dominion.game.Event
@@ -30,6 +29,7 @@ import dominion.game.TreasureCard
 import dominion.game.Victory
 import dominion.game.VictoryCard
 import dominion.game.WhenDiscardThisFromPlay
+import dominion.game.WhenGainOrTrashThis
 import dominion.game.WhenGainThis
 import dominion.game.WhenTrashThis
 import dominion.game.Zone
@@ -74,8 +74,7 @@ object ChariotRace : KingdomCard("Chariot Race", 3), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val mine = plusCards(1).singleOrNull()?.also { reveal(it) }
-		val left = playerToLeft
-		val theirs = left.revealFromDeck(1).top?.also { left.putOnDeck(it) }
+		val theirs = playerToLeft.revealFromDeck(1).top?.also { playerToLeft.putOnDeck(it) }
 		if (mine != null && theirs != null && lessThan(mine.def).allows(costOf(theirs.def))) {
 			plusCoins(1)
 			plusVp(1)
@@ -268,12 +267,12 @@ object FarmersMarket : KingdomCard("Farmers' Market", 3, CardType.GATHERING), Ac
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		val pile = pileOf(FarmersMarket)
-		if (tokensOn(pile, VP) >= 4) {
-			takeTokens(VP, from = pile)
+		if (tokensOn(pile, CommonToken.VP) >= 4) {
+			takeTokens(CommonToken.VP, from = pile)
 			trashSelf()
 		} else {
-			addTokens(1, VP, to = pile)
-			plusCoins(tokensOn(pile, VP))
+			addTokens(1, CommonToken.VP, to = pile)
+			plusCoins(tokensOn(pile, CommonToken.VP))
 		}
 	}
 }
@@ -291,11 +290,11 @@ object Temple : KingdomCard("Temple", 4, CardType.GATHERING), Action, WhenGainTh
 				min = 1, max = 3, rule = CardRule.DifferentNames,
 			)
 		)
-		addTokens(1, VP, to = pileOf(Temple))
+		addTokens(1, CommonToken.VP, to = pileOf(Temple))
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
-		takeTokens(VP, from = pileOf(Temple))
+		takeTokens(CommonToken.VP, from = pileOf(Temple))
 	}
 }
 
@@ -308,9 +307,9 @@ object WildHunt : KingdomCard("Wild Hunt", 5, CardType.GATHERING), Action {
 		when (choose(Choice.entries)) {
 			Choice.DRAW -> {
 				plusCards(3)
-				addTokens(1, VP, to = pileOf(WildHunt))
+				addTokens(1, CommonToken.VP, to = pileOf(WildHunt))
 			}
-			Choice.ESTATE -> if (gain(Estate) != null) takeTokens(VP, from = pileOf(WildHunt))
+			Choice.ESTATE -> if (gain(Estate) != null) takeTokens(CommonToken.VP, from = pileOf(WildHunt))
 		}
 	}
 
@@ -327,7 +326,7 @@ object WildHunt : KingdomCard("Wild Hunt", 5, CardType.GATHERING), Action {
 
 /** A pile of 5 [top] on 5 [bottom], with [top]'s cost and types. */
 private fun splitPile(top: CardDef, bottom: CardDef) =
-	SplitPile("${top.name}/${bottom.name}", top.printedCost, top.types, List(5) { top } + List(5) { bottom }, shuffled = false)
+	SplitPile("${top.name}/${bottom.name}", top.printedCost, top.types) { List(5) { top } + List(5) { bottom } }
 
 /**
  * +2 Cards, +2 Actions. Unless you reveal a Gold or Plunder from your hand, it's set aside, and
@@ -419,20 +418,12 @@ object Catapult : CardDef("Catapult", 3, CardType.ATTACK), Action {
  * $1. When you gain or trash it, gain a Silver: onto your deck in your own Buy phase, otherwise
  * into your hand (on another player's turn too).
  */
-object Rocks : CardDef("Rocks", 4), Treasure, WhenGainThis, WhenTrashThis {
+object Rocks : CardDef("Rocks", 4), Treasure, WhenGainOrTrashThis {
 	override val coinValue = 1
-
-	// As for Nomads: both interfaces declare these, so Kotlin asks for them here.
-	override val movesThis = false
-	override val optional = false
 
 	override suspend fun Play.effect() = produceCoins()
 
-	override suspend fun PlayerScope.whenGainThis(card: Tracked) = gainSilver()
-
-	override suspend fun PlayerScope.whenTrashThis(card: Tracked) = gainSilver()
-
-	private suspend fun PlayerScope.gainSilver() {
+	override suspend fun PlayerScope.whenGainOrTrashThis(card: Tracked) {
 		gain(Silver, dest = if (isYourTurn(Phase.BUY)) deck else hand)
 	}
 }
@@ -448,8 +439,7 @@ object Gladiator : CardDef("Gladiator", 3), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		val mine = reveal(AnyCard, hand)
-		val left = playerToLeft
-		if (mine != null && left.reveal(named(mine.def), left.hand, optional = true) != null) return
+		if (mine != null && playerToLeft.reveal(named(mine.def), playerToLeft.hand, optional = true) != null) return
 		plusCoins(1)
 		onTopOfItsPile(Gladiator)?.let { trash(it) }
 	}
@@ -494,16 +484,10 @@ object HumbleCastle : CardDef("Humble Castle", 3, CardType.CASTLE), Treasure, Vi
 }
 
 /** 1 VP. When you gain or trash it, +1 VP and gain a Silver. */
-object CrumblingCastle : CardDef("Crumbling Castle", 4, CardType.CASTLE), Victory, WhenGainThis, WhenTrashThis {
+object CrumblingCastle : CardDef("Crumbling Castle", 4, CardType.CASTLE), Victory, WhenGainOrTrashThis {
 	override val victoryPointValue = 1
-	override val movesThis = false
-	override val optional = false
 
-	override suspend fun PlayerScope.whenGainThis(card: Tracked) = crumble()
-
-	override suspend fun PlayerScope.whenTrashThis(card: Tracked) = crumble()
-
-	private suspend fun PlayerScope.crumble() {
+	override suspend fun PlayerScope.whenGainOrTrashThis(card: Tracked) {
 		plusVp(1)
 		gain(Silver)
 	}
@@ -517,8 +501,8 @@ object SmallCastle : CardDef("Small Castle", 5, CardType.CASTLE), Action, Victor
 	override val victoryPointValue = 2
 
 	override suspend fun Play.effect() {
-		val castles = hand.filter { it.isCastle } + listOfNotNull(thisCard.card.takeIf { canMoveSelf })
-		trash(ofType(CardType.CASTLE), castles, optional = !canMoveSelf, source = null) ?: return
+		val itself = listOfNotNull(card.takeIf { canMoveSelf })
+		trash(ofType(CardType.CASTLE), hand + itself, optional = !canMoveSelf, source = null) ?: return
 		gainCard(ofType(CardType.CASTLE))
 	}
 }
@@ -533,8 +517,8 @@ object HauntedCastle : CardDef("Haunted Castle", 6, CardType.CASTLE), Victory, W
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		if (!isYourTurn()) return
 		gain(Gold)
-		for (other in others) {
-			if (other.hand.size >= 5) other.putOnDeckFromHand(2)
+		for (player in others) {
+			if (player.hand.size >= 5) player.putOnDeckFromHand(2)
 		}
 	}
 }
@@ -589,15 +573,11 @@ object KingsCastle : CardDef("King's Castle", 10, CardType.CASTLE), Victory {
  * The Castles, cheapest on top: 12 in all, two each of Humble, Small, Opulent and King's Castle,
  * or one of each with 2 players. A Victory pile costing $3, as its Randomizer says.
  */
-val Castles = SplitPile(
-	"Castles", Cost(3), setOf(CardType.VICTORY, CardType.CASTLE),
-	listOf(
-		HumbleCastle, HumbleCastle, CrumblingCastle, SmallCastle, SmallCastle, HauntedCastle,
-		OpulentCastle, OpulentCastle, SprawlingCastle, GrandCastle, KingsCastle, KingsCastle,
-	),
-	shuffled = false,
-	forTwoPlayers = listOf(HumbleCastle, CrumblingCastle, SmallCastle, HauntedCastle, OpulentCastle, SprawlingCastle, GrandCastle, KingsCastle),
-)
+val Castles = SplitPile("Castles", Cost(3), setOf(CardType.VICTORY, CardType.CASTLE)) { players ->
+	val copies = if (players == 2) 1 else 2
+	List(copies) { HumbleCastle } + CrumblingCastle + List(copies) { SmallCastle } + HauntedCastle +
+		List(copies) { OpulentCastle } + SprawlingCastle + GrandCastle + List(copies) { KingsCastle }
+}
 
 /** The Empires Kingdom piles implemented so far: rounds 1 to 4 of the plan in IDEAS.md. */
 val EMPIRES: List<KingdomPile> = listOf(
@@ -695,18 +675,18 @@ object Windfall : Event("Windfall", 5) {
 object Tax : Event("Tax", 2) {
 	override suspend fun EventScope.effect() {
 		val pile = choose(game.supply.piles, "Add 2 Debt to a Supply pile") { it.name }
-		addTokens(2, DEBT, to = pile)
+		addTokens(2, CommonToken.DEBT, to = pile)
 	}
 
 	override val inGamesUsingThis = listOf(
 		GameRule.Setup {
-			for (pile in supply.piles) pile.extensions.getOrPut(::CommonTokensOnPile).add(DEBT, 1)
+			for (pile in supply.piles) pile.extensions.getOrPut(::CommonTokensOnPile).add(CommonToken.DEBT, 1)
 		},
 		GameRule.GlobalAbilities(about = "gaining a card in your Buy phase takes the Debt from its pile", name = "Tax") {
 			whenGains(
 				player, about = "takes the Debt from its pile",
-				condition = { gained -> isYourTurn(Phase.BUY) && tokensOn(pileOf(gained.card.def), DEBT) > 0 },
-			) { gained -> takeTokens(DEBT, from = pileOf(gained.card.def)) }
+				condition = { gained -> isYourTurn(Phase.BUY) && tokensOn(pileOf(gained.card.def), CommonToken.DEBT) > 0 },
+			) { gained -> takeTokens(CommonToken.DEBT, from = pileOf(gained.card.def)) }
 		},
 	)
 }

@@ -129,6 +129,9 @@ annotation class BypassesTriggers
 /** Why a card moved, for moves that set off abilities and so have routes of their own. */
 private val SETS_OFF_ABILITIES = setOf(MoveReason.GAIN, MoveReason.TRASH, MoveReason.DISCARD)
 
+/** How many players Dominion is for: 2 to 6. */
+val PLAYER_COUNTS: IntRange = 2..6
+
 /**
  * The root of all game state. Everything else is reachable from here, and nothing stores a
  * reference back to it: behavior that needs the game is handed it. Scopes and [Turn] do hold the
@@ -172,7 +175,7 @@ class Game(
 	val events: List<Event> = emptyList(),
 ) {
 	init {
-		require(seats.size in 2..6) { "Dominion is for 2 to 6 players" }
+		require(seats.size in PLAYER_COUNTS) { "Dominion is for 2 to 6 players" }
 		require(kingdom.toSet().size == kingdom.size) { "Duplicate kingdom piles: $kingdom" }
 	}
 

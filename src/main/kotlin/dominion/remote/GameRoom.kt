@@ -1,6 +1,7 @@
 package dominion.remote
 
 import dominion.game.Game
+import dominion.game.PLAYER_COUNTS
 import dominion.game.PlayerScope
 import dominion.game.Seat
 import kotlinx.coroutines.CancellationException
@@ -57,7 +58,7 @@ internal class GameRoom(
 ) {
 	init {
 		require(remoteSeats >= 1) { "A server needs a player to connect" }
-		require(remoteSeats + bots.size in 2..6) { "Dominion is for 2 to 6 players" }
+		require(remoteSeats + bots.size in PLAYER_COUNTS) { "Dominion is for 2 to 6 players" }
 	}
 
 	/**

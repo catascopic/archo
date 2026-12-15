@@ -26,6 +26,7 @@ import dominion.game.TreasureCard
 import dominion.game.Trigger
 import dominion.game.Victory
 import dominion.game.WhenDiscardThis
+import dominion.game.WhenGainOrTrashThis
 import dominion.game.WhenGainThis
 import dominion.game.WhenTrashThis
 import dominion.game.attack
@@ -188,20 +189,13 @@ object JackOfAllTrades : KingdomCard("Jack of All Trades", 4), Action {
  * +1 Buy, +$2. When you gain or trash it, +$2: even in Clean-up, and on another player's turn,
  * where it does nothing (your pools are empty then). Gained in your Buy phase, the $ can be spent.
  */
-object Nomads : KingdomCard("Nomads", 4), Action, WhenGainThis, WhenTrashThis {
-	// Neither ability moves it, or is a "you may". Kotlin asks for both, though the defaults agree,
-	// since each interface declares them separately.
-	override val movesThis = false
-	override val optional = false
-
+object Nomads : KingdomCard("Nomads", 4), Action, WhenGainOrTrashThis {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(2)
 	}
 
-	override suspend fun PlayerScope.whenGainThis(card: Tracked) = plusCoins(2)
-
-	override suspend fun PlayerScope.whenTrashThis(card: Tracked) = plusCoins(2)
+	override suspend fun PlayerScope.whenGainOrTrashThis(card: Tracked) = plusCoins(2)
 }
 
 /**
