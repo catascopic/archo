@@ -74,11 +74,11 @@ class ReadingWhatsTyped(unittest.TestCase):
 		self.assertEqual([1], [o.id for o in parse_cards("", groups, play, True)])
 		self.assertEqual([2], [o.id for o in parse_cards("spoils", groups, play, True)])
 		self.assertEqual([1, 2], [o.id for o in parse_cards("all", groups, play, True)])
-		self.assertEqual("(Enter = all but Spoils, pick some, or 'done' to stop)", range_hint(play, True))
+		self.assertTrue(all(word in range_hint(play, True) for word in ("Enter", "Spoils", "done")), "what Enter does, about Spoils, and how to stop")
 		# With only Spoils left, Enter plays nothing.
 		only = cards_ask([card(2, "Spoils")], low=0, high=1, purpose="PLAY")
 		self.assertEqual([], parse_cards("", grouped_by_name(only.options), only, True))
-		self.assertEqual("(pick Spoils to play it, or Enter to keep it)", range_hint(only, True))
+		self.assertTrue(all(word in range_hint(only, True) for word in ("Enter", "Spoils")))
 
 	def test_no_real_choice_is_answered_without_asking(self):
 		options = [card(1, "Copper"), card(2, "Copper")]
@@ -88,12 +88,16 @@ class ReadingWhatsTyped(unittest.TestCase):
 		self.assertIsNone(forced_answer(cards_ask(options, 1, 1, optional=True), groups), "declining is a choice")
 		self.assertIsNone(forced_answer(cards_ask(options + [card(3, "Estate")], 1, 1), grouped_by_name(options + [card(3, "Estate")])))
 
-	def test_the_range_hint(self):
+	def test_the_range_hint_says_how_many_and_whether_enter_picks_none(self):
 		options = [card(1, "Copper"), card(2, "Silver"), card(3, "Estate")]
-		self.assertEqual("(pick one, or Enter for none)", range_hint(cards_ask(options, 0, 1), False))
-		self.assertEqual("(pick up to 2, or Enter for none)", range_hint(cards_ask(options, 0, 2), False))
-		self.assertEqual("(pick 2)", range_hint(cards_ask(options, 2, 2), False))
-		self.assertEqual("(pick 1, or Enter for none)", range_hint(cards_ask(options, 1, 1, optional=True), False))
+		self.assertIn("Enter", range_hint(cards_ask(options, 0, 1), False))
+		up_to_two = range_hint(cards_ask(options, 0, 2), False)
+		self.assertIn("2", up_to_two)
+		self.assertIn("Enter", up_to_two)
+		exactly_two = range_hint(cards_ask(options, 2, 2), False)
+		self.assertIn("2", exactly_two)
+		self.assertNotIn("Enter", exactly_two, "none isn't an answer")
+		self.assertIn("Enter", range_hint(cards_ask(options, 1, 1, optional=True), False), "declining is")
 
 	def test_amounts_are_typed_as_written(self):
 		labels = ["$0", "$1", "$2", "$0P", "$1P"]

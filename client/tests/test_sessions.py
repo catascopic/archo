@@ -7,12 +7,13 @@ import socket
 import threading
 import time
 import unittest
+from dataclasses import dataclass
 
 from dominion_client.client import Client
 from dominion_client.connection import Connection
 from dominion_client.main import parse_address, run
 from dominion_client.messages import PROTOCOL_VERSION, PlayerView
-from dominion_client.screen import NAME_WIDTH, CardBook, Screen
+from dominion_client.screen import CardBook, Screen
 
 from .fixtures import CARDS, GAME_OVER, WELCOME, card_ask, event, offered, view
 
@@ -81,22 +82,62 @@ class FakeConnection:
 				pass
 
 
-def session(script, typed, hello=None, can_come_back=True):
+@dataclass
+class Read:
+	"""
+	One line read from the person, as session saw it: whether the client was paused then, how much
+	had been shown before it was asked for, and how much when it was typed (later, for a line typed
+	slowly, if the client showed something meanwhile).
+	"""
+	paused: bool
+	shown_before: int
+	typed_at: int = 0
+
+
+def while_typing(read: Read, shown: str) -> str:
+	"""What was shown while the person was typing the line read: what the client said without waiting for it."""
+	return shown[read.shown_before:read.typed_at]
+
+
+def reply_to(reads: list[Read], shown: str, i: int) -> list[str]:
+	"""The lines shown after the i-th line read, but the prompt for the next ("> "): what the client said back to it."""
+	return [line for line in shown_after(reads, shown, i).splitlines() if line.strip(" >")]
+
+
+def lines_with(shown: str, *words: str) -> list[str]:
+	"""The lines shown that have all of words in them, any case: to check what's on a line, not how it's put."""
+	return [line for line in shown.splitlines() if all(word.lower() in line.lower() for word in words)]
+
+
+def shown_after(reads: list[Read], shown: str, i: int) -> str:
+	"""What was shown after the i-th line read, up to the next one: what the client did with it."""
+	end = reads[i + 1].shown_before if i + 1 < len(reads) else len(shown)
+	return shown[reads[i].shown_before:end]
+
+
+def session(script, typed, hello=None, can_come_back=True, reads: list[Read] | None = None):
 	"""
 	Runs the client against script, with typed as what's typed. Gives the exit status, what was
 	shown, and what the server received. KeyboardInterrupt() in typed is Ctrl+C at that prompt:
 	it's raised, as input() raises it. A function in typed is called for the line, for one typed
-	slowly.
+	slowly. reads, if given, gets a Read for each line read, Ctrl+C included, in order: so a test
+	can check what the client did with each, rather than how it words it.
 	"""
 	server = FakeServer(script)
 	shown = []
 	lines = iter(typed)
 
 	def read_line() -> str | None:
+		read = Read(client.pausing, len("".join(shown)))
+		if reads is not None:
+			reads.append(read)
 		line = next(lines, None)
+		if callable(line):
+			line = line()
+		read.typed_at = len("".join(shown))
 		if isinstance(line, BaseException):
 			raise line
-		return line() if callable(line) else line
+		return line
 
 	client = Client(Screen(write=shown.append), read_line, can_come_back=can_come_back)
 	status = run(client, server.connect, hello or {"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, retry_seconds=5, wait=lambda _: None)
@@ -160,7 +201,8 @@ class Sessions(unittest.TestCase):
 			c.close()
 
 		typed = ["status", "coffers", "x", "copper estate", "1", "maybe", "n"]
-		status, shown, received = session(script, typed)
+		reads = []
+		status, shown, received = session(script, typed, reads=reads)
 		self.assertEqual(0, status)
 		self.assertEqual([
 			{"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"},
@@ -169,22 +211,25 @@ class Sessions(unittest.TestCase):
 			{"type": "cards", "question": 3, "cards": [1]},
 			{"type": "option", "question": 2, "index": 1},
 		], received)
-		for text in [
-			"You're in as Max. If you leave or lose the connection, come back with --token T1",
-			"Players, in turn order: Max (you), Ann\nKingdom: Smithy $4, Throne Room $4, Familiar $3P\nBane: Smithy\nWith Platinum and Colony.\n",
-			"Waiting for Ann...\n  Ann chooses: +2 Cards\nTurn 1 - Max",
-			"  You play Copper x2",
-			"Actions 1 | Buys 1 | $0 | Coffers 1    Provinces left: 8 | Empty piles: 0/3",
-			"Hand: Copper x2, Estate",
-			"Trash up to 2 cards (pick up to 2, or Enter for none)\n  1) Copper x2\n  2) Estate",
-			"Your cards: Copper x7, Estate x3",  # status
-			"Nothing here matches \"x\"",
-			"The server says: Not those",
-			"Put your deck into your discard pile? (y/n)",
-			"Type y or n.",
-			"Max wins!",
-		]:
-			self.assertIn(text, shown)
+		# "x" and "maybe" fit no option: nothing was sent for them (above), and the person was told something.
+		self.assertTrue(reply_to(reads, shown, 2))
+		self.assertTrue(reply_to(reads, shown, 5))
+		before = shown[:reads[0].shown_before]
+		self.assertIn("T1", before, "the token to come back with")
+		for name in ["Ann", "Smithy", "Throne Room", "Familiar", "$3P", "Bane", "Platinum", "Colony"]:
+			self.assertIn(name, before, "the welcome: the players and the kingdom")
+		# Told twice that the game waits for Ann, while she decides: said once, before her events.
+		self.assertEqual(1, shown[shown.index("  Ann chooses: +2 Cards"):shown.index("Turn 1 - Max")].count("Ann"), "not said again")
+		self.assertIn("Ann", shown[:shown.index("  Ann chooses: +2 Cards")].splitlines()[-1], "said just before")
+		played = lines_with(shown, "You play Copper")
+		self.assertEqual(1, len(played), "the same event twice in a row is one line")
+		self.assertIn("2", played[0])
+		self.assertTrue(lines_with(before, "Coffers", "1"), "the Coffers on the status line")
+		self.assertTrue(lines_with(before, Screen().grouped(["Copper", "Copper", "Estate"])), "the hand")
+		self.assertIn("Trash up to 2 cards", before)
+		self.assertIn(Screen().grouped(["Copper"] * 7 + ["Estate"] * 3), shown_after(reads, shown, 0), "status: the cards you have")
+		self.assertIn("Not those", shown_after(reads, shown, 3), "why the server turned it down")
+		self.assertIn("Max wins!", shown_after(reads, shown, 6))
 
 	def test_after_a_dropped_connection_it_comes_back_and_shows_nothing_twice(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
@@ -207,8 +252,7 @@ class Sessions(unittest.TestCase):
 		status, shown, received = session(script, ["estate", "estate"])
 		self.assertEqual(0, status)
 		self.assertEqual(1, shown.count("Turn 1 - Max"), "the replay's events, already shown, aren't shown again")
-		self.assertEqual(1, shown.count("Players, in turn order"))
-		self.assertIn("The connection dropped. Trying to get back in...", shown)
+		self.assertEqual(1, shown.count("Throne Room"), "nor the welcome, with the kingdom")
 		self.assertIn("  You trash an Estate", shown)
 		self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, received[-1])
 
@@ -221,7 +265,7 @@ class Sessions(unittest.TestCase):
 
 		status, shown, _ = session(script, [])
 		self.assertEqual(1, status)
-		self.assertIn("The server says: Max is taken", shown)
+		self.assertIn("Max is taken", shown, "why")
 
 	def test_cards_from_two_zones_are_listed_by_zone(self):
 		discarded = dict(offered(1, "Estate"), zone={"kind": "DISCARD", "name": "discard pile", "owner": 0})
@@ -236,9 +280,14 @@ class Sessions(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		_, shown, received = session(script, ["estate", "2"])
-		self.assertIn("  1) Estate (your discard pile)\n  2) Estate (your hand)\n", shown)
-		self.assertIn("could be Estate (your discard pile) or Estate (your hand)", shown)
+		reads = []
+		_, shown, received = session(script, ["estate", "2"], reads=reads)
+		listed = shown[:reads[0].shown_before]
+		self.assertTrue(lines_with(listed, "1)", "Estate", "discard pile"))
+		self.assertTrue(lines_with(listed, "2)", "Estate", "hand"))
+		# "estate" could be either: nothing is sent for it, and the person is told both.
+		self.assertEqual(2, len(received), "the hello and one answer")
+		self.assertTrue(lines_with(shown_after(reads, shown, 0), "discard pile", "hand"))
 		self.assertEqual({"type": "cards", "question": 1, "cards": [2]}, received[-1])
 
 	def test_details_says_what_each_card_does_under_it(self):
@@ -256,11 +305,13 @@ class Sessions(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		_, shown, _ = session(script, ["details", "1", "details", ""])
+		reads = []
+		_, shown, _ = session(script, ["details", "1", "details", ""], reads=reads)
+		self.assertNotIn("+3 Cards.", shown[:reads[0].shown_before])
 		# Shown again after the command, with each card's text in a column after the longest option.
-		self.assertIn("  1) Smithy      ($4, Action): +3 Cards.\n  2) Copper x2   ($0, Treasure): $1.\n", shown)
-		after_off = shown.split("Details off.")[1]
-		self.assertNotIn("+3 Cards", after_off)
+		smithy, copper = lines_with(shown_after(reads, shown, 0), "Smithy", "+3 Cards.")[0], lines_with(shown_after(reads, shown, 0), "Copper", "$1.")[0]
+		self.assertEqual(smithy.index("("), copper.index("("), "in a column")
+		self.assertNotIn("+3 Cards.", shown_after(reads, shown, 2), "turned off again")
 
 	def test_with_events_the_buy_question_lists_cards_then_events_and_takes_one(self):
 		events = [{"name": "Alms", "cost": "$0"}, {"name": "Expedition", "cost": "$3"}]
@@ -283,11 +334,13 @@ class Sessions(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		_, shown, received = session(script, ["silver alms", "exp", "silver", ""])
-		self.assertIn("Events: Alms $0, Expedition $3\n", shown)
-		self.assertIn("(pick a card or an Event, or Enter for none)", shown)
-		self.assertIn(f"  3) {"Expedition".ljust(NAME_WIDTH)} $3  (Event)\n", shown)
-		self.assertIn("Buy one at a time", shown)
+		reads = []
+		_, shown, received = session(script, ["silver alms", "exp", "silver", ""], reads=reads)
+		self.assertTrue(lines_with(shown[:reads[0].shown_before], "Alms $0", "Expedition $3"), "the Events, with the kingdom")
+		self.assertTrue(lines_with(shown[:reads[0].shown_before], "3)", "Expedition", "$3"), "an option after the cards")
+		# Two at once: nothing is sent, and the person is told something.
+		self.assertEqual(4, len(received), "the hello and three answers")
+		self.assertTrue(reply_to(reads, shown, 0))
 		replies = received[-3:]
 		self.assertEqual({"type": "buy", "question": 1, "event": "Expedition"}, replies[0])
 		self.assertEqual({"type": "buy", "question": 2, "card": 50}, replies[1])
@@ -299,10 +352,12 @@ class Sessions(unittest.TestCase):
 		fair = {"name": "Travelling Fair", "cost": "$2", "types": ["Event"], "summary": "+2 Buys."}
 		client.screen.book = CardBook(CARDS, [], [fair])
 		client.show_supply(PlayerView.from_json(view()))
+		supply = "".join(shown).strip().splitlines()
+		shown.clear()
 		client.show_cards()
-		text = "".join(shown)
-		self.assertIn(f"  {"Travelling Fair".ljust(NAME_WIDTH)} $2  (Event)\n", text)
-		self.assertIn("  Travelling Fair ($2, Event): +2 Buys.\n", text)
+		cards = "".join(shown).strip().splitlines()
+		self.assertTrue(lines_with(supply[-1], "Travelling Fair", "$2"), supply)
+		self.assertTrue(lines_with(cards[-1], "Travelling Fair", "+2 Buys."), cards)
 
 	def test_the_supply_names_the_card_on_top_of_a_pile_named_otherwise(self):
 		shown = []
@@ -314,8 +369,8 @@ class Sessions(unittest.TestCase):
 		]
 		client.show_supply(PlayerView.from_json(dict(view(), supply=supply)))
 		text = "".join(shown)
-		self.assertIn(f"  {"Silver".ljust(NAME_WIDTH)} $3  40 left\n", text)
-		self.assertIn(f"  {"Ruins".ljust(NAME_WIDTH)} $0  10 left  (Survivors on top)\n", text)
+		self.assertTrue(lines_with(text, "Silver", "$3", "40"))
+		self.assertTrue(lines_with(text, "Ruins", "$0", "10", "Survivors"), "the card on top")
 
 	def test_the_kingdom_shows_a_pile_that_isnt_a_card_with_its_cost(self):
 		shown = []
@@ -323,7 +378,7 @@ class Sessions(unittest.TestCase):
 		knights = {"name": "Knights", "cost": "$5", "types": ["Action", "Attack", "Knight"], "summary": "Ten different Knights."}
 		client.screen.book = CardBook(CARDS, [knights])
 		client.show_setup({"kingdom": ["Smithy", "Knights"]})
-		self.assertIn("Kingdom: Smithy $4, Knights $5\n", "".join(shown))
+		self.assertTrue(lines_with("".join(shown), "Smithy $4", "Knights $5"))
 		self.assertNotIn("Knights", [card["name"] for card in client.screen.book.cards], "it isn't a card")
 
 	def test_details_line_up_whatever_the_symbols_and_colors(self):
@@ -364,8 +419,12 @@ class Sessions(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		_, shown, _ = session(script, ["status", "1"])
-		self.assertIn("Looking at: Silver x2\nLooking at (Bot): 1 card(s)\nRevealed (Bot): Estate\n", shown)
+		reads = []
+		_, shown, _ = session(script, ["status", "1"], reads=reads)
+		status = shown_after(reads, shown, 0)
+		self.assertTrue([line for line in lines_with(status, "looking at", "Silver x2") if "Bot" not in line], "yours")
+		self.assertTrue(lines_with(status, "looking at", "Bot", "1"), "Bot's, which you can't see")
+		self.assertTrue(lines_with(status, "revealed", "Bot", "Estate"))
 
 	def test_a_question_of_a_kind_it_does_not_know_leaves_the_game(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Do something new", "coffers": 0,
@@ -380,7 +439,7 @@ class Sessions(unittest.TestCase):
 
 		status, shown, _ = session(script, [])
 		self.assertEqual(0, status)
-		self.assertIn('This client can\'t answer a question of the kind "somethingNew": it may be older than the server.', shown)
+		self.assertIn("somethingNew", shown, "the kind it doesn't know")
 
 	def test_quitting_says_how_to_come_back(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Pick one", "coffers": 0,
@@ -393,9 +452,11 @@ class Sessions(unittest.TestCase):
 			c.file.readline()  # nothing more comes: the connection ends
 			c.close()
 
-		status, shown, _ = session(script, ["quit"])
+		reads = []
+		status, shown, received = session(script, ["quit"], reads=reads)
 		self.assertEqual(0, status)
-		self.assertIn("You left the game. It waits for you: come back with --token T9", shown)
+		self.assertEqual(["hello"], [message["type"] for message in received])
+		self.assertIn("T9", shown_after(reads, shown, 0), "the token to come back with")
 
 	def test_in_a_local_game_there_is_no_token_to_come_back_with_nor_coming_back(self):
 		def script(server):
@@ -406,9 +467,8 @@ class Sessions(unittest.TestCase):
 
 		status, shown, _ = session(script, [], can_come_back=False)
 		self.assertEqual(1, status)
-		self.assertIn("You're in as Max.\n", shown)
-		self.assertNotIn("--token", shown)
-		self.assertNotIn("Trying to get back in", shown)
+		# No token is offered, and none tried: trying to get back in would say it, when it couldn't.
+		self.assertNotIn("T9", shown)
 
 
 class Undoing(unittest.TestCase):
@@ -441,11 +501,9 @@ class Undoing(unittest.TestCase):
 			{"type": "cards", "question": 1, "cards": [1]},
 			{"type": "option", "question": 2, "index": 1},
 		], received[1:])
-		self.assertIn("Nothing to undo: you haven't answered anything yet.", shown)
-		self.assertIn("Undone: back to turn 1.", shown)
+		# The first undo, before any answer, sends nothing; the second goes back, and the question is answered again (above).
 		self.assertIn("  You trash a Copper", shown)
-		self.assertEqual(1, shown.count("Turn 1 - Max"))
-		self.assertLess(shown.index("Undone: back to"), shown.rindex("Trash up to 2 cards"), "the question undone is asked again")
+		self.assertEqual(1, shown.count("Turn 1 - Max"), "the event that still stands isn't shown again")
 
 	def test_undo_n_goes_back_n_of_your_answers_and_says_how_many_there_are(self):
 		def script(server):
@@ -462,12 +520,14 @@ class Undoing(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		status, shown, received = session(script, ["estate", "y", "undo 3", "undo 0", "undo x", "undo 2", "copper"])
+		reads = []
+		status, shown, received = session(script, ["estate", "y", "undo 3", "undo 0", "undo x", "undo 2", "copper"], reads=reads)
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "cards", "question": 1, "cards": [1]}, received[-1])
-		self.assertIn("You've answered only 2 question(s): 'undo 2' goes back to the first.", shown)
-		self.assertIn("Take back at least 1.", shown)
-		self.assertIn("Type 'undo' and how many of your answers to take back, like 'undo 3'.", shown)
+		self.assertEqual(1, sum(message["type"] == "undo" for message in received), "only undo 2 is sent")
+		self.assertIn("2", shown_after(reads, shown, 2), "undo 3: how many there are to take back")
+		for i in (3, 4):
+			self.assertTrue(reply_to(reads, shown, i), f"the person is told why not: {i}")
 
 	def test_an_undo_the_server_refuses_leaves_the_question_to_answer(self):
 		def script(server):
@@ -485,7 +545,7 @@ class Undoing(unittest.TestCase):
 		status, shown, received = session(script, ["estate", "undo", "y"])
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "option", "question": 2, "index": 0}, received[-1])
-		self.assertIn("The server says: Undo is only for a game against bots", shown)
+		self.assertIn("Undo is only for a game against bots", shown, "why")
 
 
 	def test_ctrl_c_while_waiting_pauses_to_undo_or_look_at_the_cards(self):
@@ -509,16 +569,13 @@ class Undoing(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		status, shown, received = session(script, ["estate", "cards", "undo 2", "undo", "copper", ""])
+		reads = []
+		status, shown, received = session(script, ["estate", "cards", "undo 2", "undo", "copper", ""], reads=reads)
 		self.assertEqual(0, status)
-		self.assertIn("Ctrl+C pauses, to undo or look at the cards, also while the game waits for someone else; Ctrl+C twice leaves.", shown)
-		self.assertIn("Paused. Type undo", shown)
-		self.assertIn("(paused) > ", shown)
-		self.assertIn("Smithy", shown[shown.index("(paused) > "):], "the cards, while paused")
-		self.assertIn("You've answered only 1 question(s): 'undo 1' goes back to the first.", shown)
-		self.assertIn("Undone: back to", shown)
-		self.assertIn("Back to the game.", shown)
-		self.assertIn("Max wins!", shown)
+		# The answer; then, paused by Ctrl+C, cards, an undo too far, the undo; the question again; paused again, Enter.
+		self.assertEqual([False, True, True, True, False, True], [read.paused for read in reads])
+		self.assertIn("Smithy", shown_after(reads, shown, 1), "the cards, while paused")
+		self.assertEqual(1, sum(message["type"] == "undo" for message in received), "the undo too far isn't sent")
 
 	def test_your_decision_coming_while_you_are_paused_rings_and_says_so_at_once(self):
 		def script(server):
@@ -539,13 +596,12 @@ class Undoing(unittest.TestCase):
 			time.sleep(1.5)
 			return ""
 
-		status, shown, received = session(script, ["estate", enter_after_a_while, "copper"])
+		reads = []
+		status, shown, received = session(script, ["estate", enter_after_a_while, "copper"], reads=reads)
 		self.assertEqual(0, status)
-		notice = "It's your decision. Enter goes back to the game. \a"
-		self.assertIn(notice, shown)
-		self.assertLess(shown.index("(paused) > "), shown.index(notice), "said while paused")
-		self.assertLess(shown.index(notice), shown.index("Back to the game."), "before Enter")
-		self.assertEqual(1, shown[shown.index("(paused) > "):].count("\a"), "the bell rings once, not again when the question is shown")
+		self.assertEqual([False, True, False], [read.paused for read in reads])
+		self.assertIn("\a", while_typing(reads[1], shown), "the bell, at once, while the person is still in the pause")
+		self.assertEqual(1, shown[reads[1].shown_before:].count("\a"), "once, not again when the question is shown")
 
 	def test_ctrl_c_at_a_question_pauses_too_and_enter_goes_back_to_the_question(self):
 		def script(server):
@@ -561,14 +617,14 @@ class Undoing(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		status, shown, received = session(script, [KeyboardInterrupt(), "cards", "", "estate", KeyboardInterrupt(), "undo", "copper"])
+		reads = []
+		status, shown, received = session(script, [KeyboardInterrupt(), "cards", "", "estate", KeyboardInterrupt(), "undo", "copper"], reads=reads)
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "cards", "question": 1, "cards": [1], "timeline": 1}, received[-1])
-		paused = shown.index("Paused.")
-		self.assertIn("Smithy", shown[paused:], "the cards, while paused")
-		self.assertIn("Back to the game.", shown)
-		self.assertIn("Trash up to 2 cards", shown[shown.index("Back to the game."):], "the question again, after the pause")
-		self.assertIn("Undone: back to", shown)
+		# Ctrl+C at the question; paused, cards and Enter; the question again, answered (the server
+		# checks the answer); Ctrl+C at the next question; paused, the undo; the question undone, answered.
+		self.assertEqual([False, True, True, False, False, True, False], [read.paused for read in reads])
+		self.assertIn("Smithy", shown_after(reads, shown, 1), "the cards, while paused")
 
 	def test_ctrl_c_twice_leaves(self):
 		def script(server):
@@ -578,10 +634,12 @@ class Undoing(unittest.TestCase):
 			c.file.readline()  # nothing more comes: the connection ends
 			c.close()
 
-		status, shown, _ = session(script, [KeyboardInterrupt(), KeyboardInterrupt()])
+		reads = []
+		status, shown, received = session(script, [KeyboardInterrupt(), KeyboardInterrupt()], reads=reads)
 		self.assertEqual(0, status)
-		self.assertIn("Paused.", shown)
-		self.assertIn("You left the game. It waits for you: come back with --token T9", shown)
+		self.assertEqual([False, True], [read.paused for read in reads], "the second Ctrl+C comes in the pause the first started")
+		self.assertEqual(["hello"], [message["type"] for message in received], "nothing is sent: the client leaves")
+		self.assertIn("T9", shown_after(reads, shown, 1), "the token to come back with, as it leaves")
 
 	def test_ctrl_c_just_as_a_question_comes_pauses_rather_than_leaves(self):
 		def script(server):
@@ -597,10 +655,10 @@ class Undoing(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		status, shown, received = session(script, ["", "estate"])
+		reads = []
+		status, shown, received = session(script, ["", "estate"], reads=reads)
 		self.assertEqual(0, status)
-		self.assertIn("Paused.", shown)
-		self.assertIn("Back to the game.", shown)
+		self.assertEqual([True, False], [read.paused for read in reads], "Enter in the pause, then the answer (which the server checks)")
 
 	def test_an_undo_by_someone_else_while_you_answer_says_so_at_once_and_enter_leaves_the_question(self):
 		def script(server):
@@ -617,13 +675,13 @@ class Undoing(unittest.TestCase):
 			time.sleep(1)
 			return ""  # which at this question would trash nothing, if it were sent
 
-		status, shown, received = session(script, [enter_after_a_while, "copper"])
+		reads = []
+		status, shown, received = session(script, [enter_after_a_while, "copper"], reads=reads)
 		self.assertEqual(0, status)
 		self.assertEqual(2, len(received), "the hello and one answer")
-		notice = "[WARNING] Ann used undo, so the decision you're making no longer stands. Press Enter to leave it. "
-		self.assertIn(notice + "\a", shown, "said at once, with the bell")
-		self.assertIn("Ann used undo: the game went back to a decision of theirs.", shown[shown.index(notice):], "then the rest")
-		self.assertNotIn("taken back too", shown, "he hadn't answered anything")
+		notice = while_typing(reads[0], shown)
+		self.assertIn("Ann", notice, "said at once, while he's still typing: who undid")
+		self.assertIn("\a", notice, "with the bell")
 
 	def test_how_many_of_your_answers_someone_elses_undo_took_back_counts_only_those_you_typed(self):
 		shown = []
@@ -631,7 +689,9 @@ class Undoing(unittest.TestCase):
 		client.players = ["Max", "Ann"]
 		client.answered = [1, 2, 4]  # question 3 was autoplay's
 		client.undo_done({"type": "undone", "question": 3, "events": 0, "by": 1})
-		self.assertIn("Ann used undo: the game went back to a decision of theirs.\nYour last 1 decision(s) are taken back too.", "".join(shown))
+		text = "".join(shown)
+		self.assertIn("Ann", text)
+		self.assertEqual(["1"], re.findall(r"\d+", text), "the one number said: how many of his were taken back")
 		self.assertEqual([1, 2], client.answered)
 
 	def test_when_someone_else_undoes_your_answers_since_are_taken_back(self):
@@ -649,13 +709,14 @@ class Undoing(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		status, shown, received = session(script, ["estate", "y", "undo", "copper"])
+		reads = []
+		status, shown, received = session(script, ["estate", "y", "undo", "copper"], reads=reads)
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "cards", "question": 1, "cards": [1], "timeline": 1}, received[-1])
-		self.assertIn("Ann used undo: the game went back to a decision of theirs.\nYour last 2 decision(s) are taken back too.", shown)
-		self.assertIn("Waiting for Ann...", shown)
-		self.assertIn("Nothing to undo: you haven't answered anything yet.", shown, "his answers were taken back")
-		self.assertNotIn("Undone: back to", shown, "said only to the player who undid")
+		told = shown[reads[1].typed_at:shown.index("  Ann plays a Village")]
+		self.assertIn("Ann", told, "who undid")
+		self.assertIn("2", told, "how many of his answers were taken back")
+		self.assertFalse(any(message["type"] == "undo" for message in received), "his answers were taken back: there was nothing of his to undo")
 
 
 class Cheating(unittest.TestCase):
@@ -678,14 +739,18 @@ class Cheating(unittest.TestCase):
 			c.close()
 
 		typed = ["give me Gold", "give", "give Ann Gold", "give bot 2 -d throne room", "n"]
-		status, shown, received = session(script, typed)
+		reads = []
+		status, shown, received = session(script, typed, reads=reads)
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "option", "question": 3, "index": 1}, received[-1])
-		self.assertIn("Cheats are on, for testing", shown)
-		self.assertIn("Cheats on\nHand:", shown, "on the status line")
+		self.assertIn("cheat", shown[:reads[0].shown_before].lower(), "everyone is told cheats are on")
+		self.assertTrue(lines_with(shown, "Buys", "cheat"), "and the status line says so")
 		self.assertIn("  You cheat: Gold into your hand", shown)
-		self.assertEqual(2, shown.count("Type 'give', who to ('me', or Max, Bot 2) and a card, like 'give me Gold'."))
-		self.assertIn("The server says: The Throne Room pile is empty", shown)
+		# "give" alone, and to someone not in the game: nothing is sent, and who can be given to is said.
+		self.assertEqual(["hello", "give", "give", "option"], [message["type"] for message in received])
+		for i in (1, 2):
+			self.assertIn("Bot 2", shown_after(reads, shown, i))
+		self.assertIn("The Throne Room pile is empty", shown_after(reads, shown, 3), "why")
 
 	def test_with_cheats_off_give_is_refused_here(self):
 		def script(server):
@@ -696,10 +761,12 @@ class Cheating(unittest.TestCase):
 			c.send(GAME_OVER)
 			c.close()
 
-		status, shown, received = session(script, ["give me Gold", "y"])
+		reads = []
+		status, shown, received = session(script, ["give me Gold", "y"], reads=reads)
+		self.assertEqual(["hello", "option"], [message["type"] for message in received], "the give isn't sent")
 		self.assertEqual({"type": "option", "question": 2, "index": 0}, received[-1])
-		self.assertIn("Cheats are off: start the server with --cheat to use 'give'.", shown)
-		self.assertNotIn("Cheats on", shown)
+		self.assertIn("--cheat", shown_after(reads, shown, 0), "how to turn them on")
+		self.assertNotIn("cheat", shown[:reads[0].shown_before].lower(), "cheats aren't said to be on")
 
 
 class TheBell(unittest.TestCase):

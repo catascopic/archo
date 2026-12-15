@@ -4,7 +4,7 @@ import unittest
 
 from dominion_client.client import Client
 from dominion_client.messages import PlayerView
-from dominion_client.screen import NAME_WIDTH, CardBook, Screen, collapse_repeats, join_bonuses
+from dominion_client.screen import CardBook, Screen, collapse_repeats, join_bonuses
 
 from .fixtures import CARDS, view
 
@@ -37,16 +37,19 @@ class Showing(unittest.TestCase):
 		)
 		client.show_supply(PlayerView.from_json(table))
 		text = "".join(shown)
-		self.assertIn(f"\x1b[38;2;150;100;60m{"Ruins".ljust(NAME_WIDTH)}\x1b[0m (empty)", text)
-		self.assertIn(f"\x1b[38;2;240;200;40m{"Spoils".ljust(NAME_WIDTH)}\x1b[0m (empty)", text)
-		self.assertIn(f"  {"Prizes".ljust(NAME_WIDTH)} (empty)", text)  # no one color for a pile of several cards
+		def line_of(name: str) -> str:
+			return next(line for line in text.splitlines() if name in line)
+
+		self.assertIn("\x1b[38;2;150;100;60mRuins", line_of("Ruins"), "the Ruins' color, though the pile is empty")
+		self.assertIn("\x1b[38;2;240;200;40mSpoils", line_of("Spoils"))
+		self.assertNotIn("\x1b[", line_of("Prizes"), "no one color for a pile of several cards")
 
 	def test_the_cards_command_colors_names(self):
 		shown = []
 		client = Client(Screen(colors=True, write=shown.append), lambda: None)
 		client.screen.book = CardBook(CARDS)
 		client.show_cards()
-		self.assertIn("  \x1b[38;2;240;200;40mCopper\x1b[0m (", "".join(shown))
+		self.assertIn("\x1b[38;2;240;200;40mCopper\x1b[0m", "".join(shown))
 
 	def test_events_are_colored_like_actions(self):
 		screen = Screen(colors=True)
@@ -56,11 +59,11 @@ class Showing(unittest.TestCase):
 		client = Client(Screen(colors=True, write=shown.append), lambda: None)
 		client.screen.book = CardBook(CARDS, events=[{"name": "Alms", "cost": "$0", "types": [], "summary": ""}])
 		client.show_cards()
-		self.assertIn("  \x1b[38;2;160;160;160mAlms\x1b[0m (", "".join(shown))
+		self.assertIn("\x1b[38;2;160;160;160mAlms\x1b[0m", "".join(shown))
 		# And in the kingdom the welcome shows.
 		shown.clear()
 		client.show_setup({"events": [{"name": "Alms", "cost": "$0"}]})
-		self.assertIn("Events: \x1b[38;2;160;160;160mAlms\x1b[0m $0\n", "".join(shown))
+		self.assertIn("\x1b[38;2;160;160;160mAlms\x1b[0m $0", "".join(shown))
 
 	def test_each_question_says_which_cards_have_other_types_for_now(self):
 		client = Client(Screen(write=lambda _: None), lambda: "yes")

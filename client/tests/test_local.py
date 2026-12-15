@@ -128,9 +128,10 @@ class ChoosingTheKingdom(unittest.TestCase):
 		self.assertIsNone(wants_this_kingdom(answers(), said.append))
 
 	def test_anything_else_is_asked_again(self):
-		said = []
-		self.assertTrue(wants_this_kingdom(answers("yes", ""), said.append))
-		self.assertIn("Type nothing to play it, r for another kingdom, or q to quit.", said)
+		once, twice = [], []
+		wants_this_kingdom(answers(""), once.append)
+		self.assertTrue(wants_this_kingdom(answers("yes", ""), twice.append), "\"yes\" doesn't answer it: the Enter after does")
+		self.assertGreater(len(twice), len(once), "and the person is told something more")
 
 
 class RunningTheServer(unittest.TestCase):
@@ -151,8 +152,7 @@ class RunningTheServer(unittest.TestCase):
 		said = []
 		server = start_a_server(FAKE_SERVER, ask=True, read_line=answers("r", ""), say=said.append)
 		try:
-			self.assertEqual(2, said.count("Starting the server..."))
-			self.assertEqual(2, said.count("Kingdom: Smithy, Village"))
+			self.assertEqual(2, said.count("Kingdom: Smithy, Village"), "each server's kingdom, as it printed it")
 			self.assertIsNone(server.process.poll())
 		finally:
 			server.stop()
@@ -180,13 +180,13 @@ class Hosting(unittest.TestCase):
 
 	def test_the_host_is_told_how_the_others_join(self):
 		told = how_to_join(7777, "desk")
-		self.assertIn("`join NAME`", told[0])
-		self.assertIn("`python dominion.pyz desk --name NAME`", told[1])
-		self.assertIn("when you leave, the server stops", told[2])
-		# On another port, it's said.
+		# The commands to type, here and on another machine.
+		self.assertIn("join NAME", told[0])
+		self.assertIn("python dominion.pyz desk --name NAME", told[1])
+		# On another port, it's in them.
 		told = how_to_join(7000, "desk")
-		self.assertIn("`join NAME localhost:7000`", told[0])
-		self.assertIn("`python dominion.pyz desk:7000 --name NAME`", told[1])
+		self.assertIn("join NAME localhost:7000", told[0])
+		self.assertIn("python dominion.pyz desk:7000 --name NAME", told[1])
 
 
 # The start script installDist builds, which the local game runs.

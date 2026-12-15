@@ -3,7 +3,12 @@ package dominion.remote
 import dominion.bots.HeuristicBot
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cli.chooseExtraPiles
+import dominion.game.Answer
+import dominion.game.Card
+import dominion.game.CardChoice
+import dominion.game.Decider
 import dominion.game.Game
+import dominion.game.Player
 import dominion.game.Seat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -11,6 +16,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,10 +35,11 @@ import kotlin.test.fail
  * it fits the question, the engine takes it.
  *
  * Each client runs on its own thread (`Dispatchers.IO`), since it waits on its socket, while the
- * server runs in the test's own coroutine, as `runBlocking` gives.
+ * server runs in its own lanes, off the test's thread.
  */
 class GameServerTest {
-	private val said = mutableListOf<String>()
+	/** What the server said, from its room's lane, read here once the game is over. */
+	private val said: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
 	/** A server on a free port (0 asks for any), with [remoteSeats] players to connect and a bot. */
 	private val listener = ServerSocket(0)
@@ -359,6 +369,58 @@ class GameServerTest {
 			players.await()
 			assertTrue(game.await().isOver)
 			assertTrue(said.any { it.startsWith("Ann undid, back to: ") }, "$said")
+		}
+	}
+
+	@Test
+	fun `two games are played at once, each in its own lane, so one held up doesn't hold up the other`() {
+		val other = ServerSocket(0)
+		val otherOver = CountDownLatch(1)
+		val bot = HeuristicBot()
+		// A bot that holds up its game, and the thread it's on, at its first choice of cards (playing
+		// its Treasures, or buying), until the other game is over: which it can only be if that game
+		// runs on another thread. Whether it was over in time, rather than the wait running out, is kept.
+		val otherOverInTime = AtomicReference<Boolean?>(null)
+		val slowBot = object : Decider by bot {
+			override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
+				if (otherOverInTime.get() == null) otherOverInTime.set(otherOver.await(10, TimeUnit.SECONDS))
+				return bot.chooseCards(game, player, choice)
+			}
+		}
+		val threads: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+		runBlocking {
+			val held = async { server(remoteSeats = 1, bots = listOf(Seat("Bot", slowBot))).run({ Random(20) }, ::newGame, turnLimit = 300) }
+			val heldPlayer = async(Dispatchers.IO) { client().use { it.hello("Ann"); it.playRandomly(Random(21)) } }
+			val free = async {
+				GameServer(other, 1, listOf(Seat("Bot", HeuristicBot())), say = { threads += Thread.currentThread().name })
+					.run({ Random(22) }, ::newGame, turnLimit = 300)
+			}
+			val freePlayer = async(Dispatchers.IO) { TestClient(other.localPort).use { it.hello("Ann"); it.playRandomly(Random(23)) } }
+			freePlayer.await()
+			assertTrue(free.await().isOver, "the other game was played to its end while this one was held up")
+			otherOver.countDown()
+			heldPlayer.await()
+			assertTrue(held.await().isOver)
+			assertEquals(true, otherOverInTime.get(), "the other game was over while this one was held up (null: the bot was never asked)")
+			val test = Thread.currentThread().name
+			assertTrue(threads.isNotEmpty() && test !in threads, "the room ran off the test's thread: $threads")
+		}
+	}
+
+	@Test
+	fun `a game that fails tells its players, and the server throws what it failed with`() {
+		runBlocking {
+			// `runCatching` gives a `Result`: the value, or what was thrown instead.
+			val failing = async { runCatching { server(remoteSeats = 1).run({ Random(7) }, { _, _ -> error("No game today") }) } }
+			val error = async(Dispatchers.IO) {
+				client().use { client ->
+					client.hello("Ann")
+					client.skipTo<ServerMessage.Error>().also { assertNull(client.receiveOrNullAfterClose(), "the connection is closed after it") }
+				}
+			}
+			assertTrue(error.await().reason.startsWith("The game has stopped: something went wrong on the server"), error.await().reason)
+			assertEquals("No game today", failing.await().exceptionOrNull()?.message)
+			assertTrue(said.any { it.startsWith("The game stopped: ") }, "$said")
 		}
 	}
 

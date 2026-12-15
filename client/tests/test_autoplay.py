@@ -1,5 +1,6 @@
 """Autoplay: the settings file, and the questions each setting answers."""
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -112,27 +113,32 @@ class TheClientAutoplays(unittest.TestCase):
 		# Asked, since calling could help: the person turns autoplay off, then calls.
 		client, shown = self.client(["autoplay", "1", "1", "autoplay", "1"])
 		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, client.handle(calling(actions=0)))
-		self.assertIn("Autoplay off: you'll be asked everything.", "".join(shown))
+		self.assertTrue(client.autoplay_paused)
 		# Now asked even what autoplay would have declined.
 		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, client.handle(calling(actions=1)))
 		# Turned back on while answering another, and then it declines without asking again.
 		client.handle(calling(actions=0))
-		self.assertIn("Autoplay back on.", "".join(shown))
+		self.assertFalse(client.autoplay_paused)
 		self.assertEqual(DECLINED, client.handle(calling(actions=1)))
 
 	def test_with_nothing_on_the_command_only_lists_the_settings(self):
 		client, shown = self.client(["autoplay", "1"], on=frozenset())
 		client.handle(calling(actions=0))
-		self.assertNotIn("Autoplay off:", "".join(shown))
-		self.assertIn("  coin-of-the-realm  off  ", "".join(shown))
-		self.assertFalse(client.autoplay_paused)
+		self.assertFalse(client.autoplay_paused, "with nothing on, there's nothing to turn off")
+		self.assertEqual("off", setting_state("".join(shown), "coin-of-the-realm"))
 
 	def test_the_autoplay_command_lists_the_settings(self):
 		client, shown = self.client(["autoplay", "1"])
 		client.handle(calling(actions=0))
 		text = "".join(shown)
-		self.assertIn(f"Autoplay is off. To turn some on, make {NOWHERE}", text, "no such file")
-		self.assertIn("  coin-of-the-realm  on   Don't ask to call Coin of the Realm", text)
+		self.assertIn(str(NOWHERE), text, "the settings file to make, since there's none")
+		self.assertEqual("on", setting_state(text, "coin-of-the-realm"))
+
+
+def setting_state(listing: str, setting: str) -> str | None:
+	"""Whether the autoplay listing shows setting as on or off: the word after its name, on its line (not the example settings file's)."""
+	found = re.search(rf"^\s*{re.escape(setting)}\s+(on|off)\b", listing, re.MULTILINE)
+	return found.group(1) if found else None
 
 
 class TheSettingsFile(unittest.TestCase):

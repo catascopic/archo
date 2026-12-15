@@ -467,17 +467,18 @@ and the data it sends come from the same place.
   a bad reply is `rejected` rather than throwing inside the game. `start` sends the `welcome`
   and `finish` the `gameOver`.
 - `playerView`, the events as data, and the message classes (done).
-- `GameServer` (done), which hosts one game: it takes connections, seats each player who says
-  hello, and once they're all there, seats them with the bots in a random order and plays. Each
+- `GameServer` (done), which hosts one game: it takes connections, checks each one's hello, and
+  hands it to the game, a `GameRoom`, which seats each player, and once they're all there, seats them with the bots in a random order and plays. Each
   player's decider talks through channels; a pump passes what it sends on to the player's
   connection, or drops it while they have none. On a resume (a hello with the token),
   `RemoteDecider.replay` sends the `welcome`, the events so far and the question waiting again:
   the game was simply waiting the whole time. A hello with a token while the old connection is
   still open replaces it, which also covers a connection that died without either end noticing.
   A player who leaves before the game starts gives up their place.
-- It all runs on one thread (`runBlocking`'s), one coroutine at a time, so nothing needs a lock:
-  only the socket reads and writes, which hold up a thread while they wait, go to
-  `Dispatchers.IO`.
+- The server, and each game in it, runs in a lane of its own, one coroutine at a time, so
+  nothing needs a lock: only the socket reads and writes, which hold up a thread while they wait,
+  go to `Dispatchers.IO`. (It all ran on `runBlocking`'s one thread at first: see "Many games on
+  one server", step 2.)
 - The transport: plain TCP, a line of JSON per message. Nothing extra on either side (Python's
   `socket` and `json` will do), and `ncat` can talk to it by hand. A browser can't open a plain
   socket, so a web page will need a WebSocket endpoint as well: the same messages, a line each
@@ -506,6 +507,48 @@ It also covers resuming, the lobby, and each refusal.
 3. The server: a `dominion serve` command that seats remote players and bots in one game, set
    up from the command line as now. Done: `GameServer`, over plain TCP for now.
 4. The Python client. Done: the `client/dominion_client` package, which plays like the console game.
+5. Many games on one server: see below.
+
+### Many games on one server
+
+The plan: one long-running server that people connect to, to create a game (for people, or
+against bots), join one that's waiting, or come back to theirs. In steps:
+
+1. Split the server: a front door that owns the socket, takes connections and reads the hello,
+   and a room per game that's handed connections. Done: `GameServer` is the front door, still
+   with one room, set up from the command line, so `dominion serve` and its tests are as they
+   were; `GameRoom` is the game (the lobby, seating, resuming, undo, cheats); `Connection` is in
+   a file of its own, `internal`, since both use it.
+2. Threads: each room's coroutines on a single-threaded lane of its own
+   (`Dispatchers.Default.limitedParallelism(1)`), so a game still needs no locks while games run
+   side by side; the front door's list of games on a lane of its own too. Done: `GameRoom.run`
+   and `talkTo` move onto the room's lane, wherever they're called from, and `GameServer.run`
+   onto the server's. A game that fails tells its players (an `error`) and the host, and the
+   server throws what it failed with once that has been written. `GameServerTest` plays two
+   games at once, one held up by a bot that waits on the other's end, and a game that fails.
+   Still to do with step 4, once there are several rooms: run each under a supervisor, so one
+   failing doesn't stop the server, and a failed room refuses players coming back.
+3. Game settings as data (`GameSettings`: cards, expansions, colonies, shelters, seed, people,
+   bots, cheats, undo), which `serve` builds from its options too, and which a client sends to
+   create a game. A bad card name is a refusal, not a usage error.
+4. The front door's menu, in the protocol: list the games (kept up to date), create one, join
+   one; a token names a game as well as a seat, so a dropped player comes straight back to it.
+   A game against bots starts the moment its one person is seated. The protocol version goes up.
+5. The Python client's menu before the game, in `main.py`, with `play`'s words for creating one.
+6. Rooms' lifetimes (forming, playing, over; dropped a while after they end, or once everyone
+   has been gone long enough), limits on games, and a limit on a line's length.
+
+Decided along the way:
+
+- **Undo is a setting of each game: free or by permission.** Free is as now: anyone goes back
+  at any time, taking back everyone's moves since. By permission, the others are asked first.
+- **Saving games.** A game is its settings, its seed and the replies taken, everyone's, in order:
+  playing it again from those gives the game as it was (which is how undo already works). So a
+  server can save each game as that, as it goes, and bring games back after a restart by
+  replaying them.
+- **The Kotlin console can be retired**, now that the Python client is the standard. The tests
+  still need a client written in Kotlin (`GameServerTest`'s `TestClient` is the start of one),
+  and the demo, bots playing bots, stays.
 
 ### The Python client
 

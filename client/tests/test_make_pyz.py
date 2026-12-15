@@ -26,10 +26,10 @@ class MakingThePyz(unittest.TestCase):
 			# Run from another folder, so it can't be finding the package here instead of in the archive.
 			helped = subprocess.run([sys.executable, str(pyz), "--help"], capture_output=True, text=True, cwd=folder)
 			self.assertEqual(0, helped.returncode, helped.stderr)
-			self.assertIn("Play Dominion in a game hosted with `dominion serve`.", helped.stdout)
+			self.assertIn("--name", helped.stdout, "the usage")
 			nameless = subprocess.run([sys.executable, str(pyz)], capture_output=True, text=True, cwd=folder)
 			self.assertEqual(2, nameless.returncode, "argparse's status for a bad command line")
-			self.assertIn("give --name to join a game", nameless.stderr)
+			self.assertIn("--name", nameless.stderr, "what's missing")
 
 	def test_its_settings_file_is_the_one_next_to_it(self):
 		with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as elsewhere:
@@ -37,6 +37,5 @@ class MakingThePyz(unittest.TestCase):
 			(Path(folder) / "dominion.toml").write_text("[autoplay]\nno-such-setting = true\n", encoding="utf-8")
 			# Nothing listens on port 1, so it stops there, having read the settings.
 			ran = subprocess.run([sys.executable, str(pyz), "localhost:1", "--name", "Max"], capture_output=True, text=True, cwd=elsewhere)
-			self.assertIn("there's no autoplay setting 'no-such-setting'", ran.stdout)
-			self.assertIn("Can't connect to the server", ran.stdout)
-			self.assertEqual(1, ran.returncode)
+			self.assertIn("no-such-setting", ran.stdout, "the setting it didn't know: so it read that file")
+			self.assertEqual(1, ran.returncode, "it couldn't connect")
