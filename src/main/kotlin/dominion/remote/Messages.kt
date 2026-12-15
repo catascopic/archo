@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 7
+const val PROTOCOL_VERSION = 8
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -480,7 +480,12 @@ sealed interface EventData {
 
 	@Serializable
 	@SerialName("vpTokensTaken")
-	data class VpTokensTaken(val player: Int, val amount: Int, val total: Int) : EventData
+	data class VpTokensTaken(val player: Int, val amount: Int, val total: Int, val from: String? = null) : EventData
+
+	/** Common tokens added to a Supply pile: [token] is "VP" or "Debt". */
+	@Serializable
+	@SerialName("tokensAdded")
+	data class TokensAdded(val player: Int, val token: String, val amount: Int, val pile: String, val total: Int) : EventData
 
 	@Serializable
 	@SerialName("coffersTaken")
@@ -492,7 +497,7 @@ sealed interface EventData {
 
 	@Serializable
 	@SerialName("debtTaken")
-	data class DebtTaken(val player: Int, val amount: Int, val total: Int) : EventData
+	data class DebtTaken(val player: Int, val amount: Int, val total: Int, val from: String? = null) : EventData
 
 	@Serializable
 	@SerialName("debtPaidOff")

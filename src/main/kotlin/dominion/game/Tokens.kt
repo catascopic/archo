@@ -130,3 +130,32 @@ internal fun OngoingScope.pileTokenAbility(token: PileToken, pile: SupplyPile) {
 			}
 	}
 }
+
+/**
+ * Empires' common tokens put on Supply piles: VP tokens (Farmers' Market, Temple and Wild Hunt add
+ * them to their own piles) and Debt tokens (Tax). They're nobody's, so all a pile has of them is a
+ * count of each ([CommonTokensOnPile]). Rules § II, "Common tokens".
+ */
+enum class CommonToken(val label: String) { VP("VP"), DEBT("Debt") }
+
+/**
+ * The [CommonToken]s on one Supply pile, kept with it ([SupplyPile.extensions]) and shown in its
+ * notes ("3 VP"). Card code adds and takes them with [PlayerScope.addTokens] and
+ * [PlayerScope.takeTokens], which log it; a setup puts them there with [add].
+ */
+class CommonTokensOnPile : Extension {
+	private val counts = mutableMapOf<CommonToken, Int>()
+
+	fun count(token: CommonToken): Int = counts[token] ?: 0
+
+	/** Puts [amount] more [token]s here. */
+	fun add(token: CommonToken, amount: Int) {
+		counts[token] = count(token) + amount
+	}
+
+	/** Takes every [token] off, and returns how many there were. */
+	internal fun takeAll(token: CommonToken): Int = count(token).also { counts.remove(token) }
+
+	override fun shown(): String? =
+		CommonToken.entries.filter { count(it) > 0 }.joinToString { "${count(it)} ${it.label}" }.ifEmpty { null }
+}

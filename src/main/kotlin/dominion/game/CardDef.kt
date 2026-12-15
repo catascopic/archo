@@ -36,6 +36,9 @@ enum class CardType(private val label: String) {
 	/** Dark Ages: puts the Ruins pile in the game (Cultist). */
 	LOOTER("Looter"),
 
+	/** Empires: cards that gather VP tokens on their own pile (Temple). No rules of its own. */
+	GATHERING("Gathering"),
+
 	/** Dark Ages: the ten different cards of the Knights pile, before Victory: "Action–Attack–Knight–Victory". */
 	KNIGHT("Knight"),
 
@@ -67,7 +70,7 @@ enum class CardType(private val label: String) {
 		 */
 		private val PRINTED_ORDER = listOf(
 			ACTION, TREASURE, DURATION, ATTACK, TRAVELLER, RESERVE, KNIGHT, VICTORY, CASTLE, CURSE,
-			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER,
+			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER, GATHERING,
 		)
 
 		init {

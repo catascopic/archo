@@ -22,6 +22,7 @@ import dominion.cards.Teacher
 import dominion.cards.Ratcatcher
 import dominion.cards.RoyalCarriage
 import dominion.cards.Transmogrify
+import dominion.cards.WildHunt
 import dominion.cards.WineMerchant
 import dominion.cards.Miser
 import dominion.cards.Storyteller
@@ -83,6 +84,8 @@ import dominion.game.AnyCard
 import dominion.game.Bonus
 import dominion.game.CardChoice
 import dominion.game.Card
+import dominion.game.CommonToken
+import dominion.game.CommonTokensOnPile
 import dominion.game.Decider
 import dominion.game.DebtPayment
 import dominion.game.Game
@@ -285,6 +288,11 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			val worthDrawing = game.isType(subject, CardType.ACTION) ||
 				game.isType(subject, CardType.TREASURE) && subject.def != Copper && subject.def != Curse
 			return values.indexOf(if (worthDrawing) PearlDiver.Choice.TOP else PearlDiver.Choice.BOTTOM)
+		}
+		// Wild Hunt: the Estate once there are 3 VP or more on the pile to take with it, else the draw.
+		if (WildHunt.Choice.ESTATE in values) {
+			val vp = game.supply.homePileOf(WildHunt)?.extensions?.get<CommonTokensOnPile>()?.count(CommonToken.VP) ?: 0
+			return values.indexOf(if (vp >= 3) WildHunt.Choice.ESTATE else WildHunt.Choice.DRAW)
 		}
 		// Doctor's overpay: trash junk, discard Victory cards, else put it back.
 		if (Doctor.Choice.TRASH in values && subject != null) {

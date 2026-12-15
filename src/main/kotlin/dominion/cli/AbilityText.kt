@@ -20,7 +20,6 @@ import dominion.game.CostChange
 import dominion.game.FirstPlayReplaced
 import dominion.game.Game
 import dominion.game.GameRule
-import dominion.game.KingdomPile
 import dominion.game.Lifetime
 import dominion.game.Modifier
 import dominion.game.PlayAtStartOfTurn
@@ -41,22 +40,22 @@ import dominion.game.pluralOf
  * since another player's can matter to you (Lighthouse, Corsair).
  */
 internal fun inEffect(game: Game, viewer: Player): List<String> =
-	game.rulesFrom.mapNotNull { (rule, card) -> describe(rule, card) } +
+	game.rulesFrom.mapNotNull { (rule, source) -> describe(rule, source) } +
 		game.currentTurn?.extensions?.shown().orEmpty().map { "This turn: ${it.capitalized()}" } +
 		game.abilities.toList().map { describe(it, viewer) }
 
 /**
- * One line for a rule [card] (a Kingdom pile) brings to the whole game, or null for one that isn't worth a line:
+ * One line for a rule [source] (a Kingdom pile's or an Event's name) brings to the whole game, or null for one that isn't worth a line:
  * a setup, done before the first turn, or a pile, which the Supply listing shows.
  */
-internal fun describe(rule: GameRule, card: KingdomPile): String? {
+internal fun describe(rule: GameRule, source: String): String? {
 	val what = when (rule) {
 		is GameRule.AlsoTreasure -> "${pluralOf(rule.card.name)} are also Treasures that make \$${rule.coins}"
 		is GameRule.GlobalAbilities -> rule.about
 		is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile, is GameRule.ShuffledSupplyPile -> null
 	}
 	// `?.let { }` runs the block only when `what` isn't null; otherwise the result is null.
-	return what?.let { "All game: ${it.capitalized()} ($card)" }
+	return what?.let { "All game: ${it.capitalized()} ($source)" }
 }
 
 /**

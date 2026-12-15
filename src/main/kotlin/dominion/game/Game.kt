@@ -213,17 +213,21 @@ class Game(
 		field = mutableListOf<GameEvent>()
 
 	/**
-	 * Each of the game's rules, with the pile that brought it into the game: the first that
-	 * names it, in kingdom order. A pile brings its own ([KingdomPile.inGamesUsingThis]), then those
-	 * of its cards' printed types ([rulesOf]: a Looter brings the Ruins). For the console's status
+	 * Each of the game's rules, with the name of the pile or Event that brought it into the game:
+	 * the first that names it, piles in kingdom order, then Events. A pile brings its own
+	 * ([KingdomPile.inGamesUsingThis]), then those of its cards' printed types ([rulesOf]: a Looter
+	 * brings the Ruins); an Event its own ([Event.inGamesUsingThis]: Tax). For the console's status
 	 * ("All game: … (Footpad)").
 	 *
 	 * `buildMap { }` makes a map by running the block on a new mutable one, then hands it back
 	 * read-only. Like `mutableMapOf`, it keeps the order entries were first put in.
 	 */
-	internal val rulesFrom: Map<GameRule, KingdomPile> = buildMap {
+	internal val rulesFrom: Map<GameRule, String> = buildMap {
 		for (pile in kingdom + extraPiles.values) {
-			for (rule in rulesOf(pile)) putIfAbsent(rule, pile)
+			for (rule in rulesOf(pile)) putIfAbsent(rule, pile.name)
+		}
+		for (event in events) {
+			for (rule in event.inGamesUsingThis) putIfAbsent(rule, event.name)
 		}
 	}
 

@@ -1983,9 +1983,24 @@ rule for the whole game. Rounds, by what each needs:
      and Rocks are valued like Silvers with something extra, and the balanced bot leaves the
      Castles and Fortune alone, which want planning it doesn't do. They don't buy the $2 Actions,
      as with any Action under $3.
-4. **Tokens on piles**: the Gathering cards (Farmers' Market, Temple, Wild Hunt) put VP tokens
-   on their own piles, and Tax puts Debt tokens on piles at setup and when bought. Mountain Pass
-   and Tax are as rules v11.1 describes their current versions.
+4. **Tokens on piles** (done): the Gathering cards (Farmers' Market, Temple, Wild Hunt) put VP
+   tokens on their own piles, and Tax puts Debt tokens on piles at setup and when bought. Tax is
+   its current version, which goes by gaining in the Buy phase. As built:
+   - `CommonToken` (VP, DEBT) in Tokens.kt: the tokens nobody owns, put on Supply piles. A pile's
+     are only a count of each, a pile extension, `CommonTokensOnPile`, whose `shown` puts them in
+     the pile's notes ("1 VP, 2 Debt"). The Landmarks of round 5 will put VP on piles the same way.
+   - In the scopes: `pileOf(card)` ("the Temple pile", the pile the card belongs to), `tokensOn`,
+     `addTokens(1, VP, to = pile)` and `takeTokens(VP, from = pile)`, which takes them as +VP or
+     +Debt. On no pile (a card whose pile isn't in the game) they do nothing.
+   - The log: `TokensAdded`, and `VpTokensTaken` and `DebtTaken` say which pile they came from.
+     Protocol 8, for the new `tokensAdded` event and the events' `from`.
+   - Events can bring game rules now (`Event.inGamesUsingThis`), as piles do: Tax's setup and its
+     gain ability. `Game.rulesFrom` names the source of each, a pile's or an Event's name.
+   - `CardType.GATHERING`, which has no rules of its own.
+   - EmpiresTest leaves Tax out of its Events, since it would put Debt on everything it buys.
+   - The bots: Wild Hunt takes the Estate once its pile has 3 VP or more. They don't buy Tax, and
+     don't count Tax's Debt as part of a card's price, so they sometimes end a turn in Debt and pay
+     it off on the next.
 5. **Landmarks**: the scoring ones (Bandit Fort, Fountain, Keep, Museum, Obelisk, Orchard,
    Palace, Tower, Triumphal Arch, Wall, Wolf Den), and those that change a rule or give VP as
    things happen (Aqueduct, Arena, Basilica, Baths, Battlefield, Colonnade, Defiled Shrine,

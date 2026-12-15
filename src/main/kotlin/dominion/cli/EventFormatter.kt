@@ -1,6 +1,7 @@
 package dominion.cli
 
 import dominion.game.Bonus
+import dominion.game.CommonToken
 import dominion.game.Deck
 import dominion.game.FaceDownMat
 import dominion.game.FaceUpZone
@@ -106,13 +107,17 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 			is GameEvent.OptionsChosen -> "  ${subject(event.player, "choose", "chooses")}: ${event.options.joinToString(" and ")}"
 			is GameEvent.CardNamed -> "  ${subject(event.player, "name", "names")} ${event.card}"
 			is GameEvent.VpTokensTaken ->
-				"  ${subject(event.player, "take", "takes")} ${event.amount} VP token${if (event.amount == 1) "" else "s"} (${event.total} now)"
+				"  ${subject(event.player, "take", "takes")} ${event.amount} VP token${if (event.amount == 1) "" else "s"}${fromPile(event.from)} (${event.total} now)"
+			is GameEvent.TokensAdded -> {
+				val tokens = if (event.token == CommonToken.VP) "VP token${if (event.amount == 1) "" else "s"}" else event.token.label
+				"  ${subject(event.player, "add", "adds")} ${event.amount} $tokens to the ${event.pile} pile (${event.total} there now)"
+			}
 			is GameEvent.CoffersTaken ->
 				"  ${subject(event.player, "take", "takes")} ${event.amount} Coffers (${event.total} now)"
 			is GameEvent.CoffersSpent ->
 				"  ${subject(event.player, "spend", "spends")} ${event.amount} Coffers for +\$${event.amount} (${event.left} left)"
 			is GameEvent.DebtTaken ->
-				"  ${subject(event.player, "take", "takes")} ${event.amount} Debt (${event.total} now)"
+				"  ${subject(event.player, "take", "takes")} ${event.amount} Debt${fromPile(event.from)} (${event.total} now)"
 			is GameEvent.DebtPaidOff ->
 				"  ${subject(event.player, "pay", "pays")} off ${event.amount} Debt for \$${event.amount} (${event.left} left)"
 			is GameEvent.Revealed -> when {
@@ -225,6 +230,9 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 	}
 
 	private fun counted(cards: Int) = if (cards == 1) "a card" else "$cards cards"
+
+	/** " from the Temple pile", for tokens taken from a pile; nothing for those from the common pool. */
+	private fun fromPile(pile: String?) = pile?.let { " from the $it pile" }.orEmpty()
 
 	/** "+2 Actions", "+1 Buy", "+$3". */
 	private fun bonus(bonus: Bonus, amount: Int): String = when (bonus) {

@@ -5,11 +5,16 @@ import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Card
 import dominion.game.CardDef
+import dominion.game.CardRule
 import dominion.game.CardType
+import dominion.game.CommonToken.DEBT
+import dominion.game.CommonToken.VP
+import dominion.game.CommonTokensOnPile
 import dominion.game.Cost
 import dominion.game.Event
 import dominion.game.EventScope
 import dominion.game.Extension
+import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.Labeled
@@ -36,7 +41,8 @@ import dominion.game.upTo
 
 // Empires (2016, with the errata since), added in rounds: see IDEAS.md, "Empires". Round 1 is
 // Debt: the cards and Events with Debt in their costs, and Capital, which gives Debt. Round 2 is
-// the cards and Events that need little new; round 3 the split piles and Castles.
+// the cards and Events that need little new; round 3 the split piles and Castles; round 4 the
+// cards that put tokens on piles.
 
 /**
  * +1 Action. Sets aside your top 3 cards face down, where you can see them, and puts one into
@@ -248,6 +254,69 @@ object Capital : KingdomCard("Capital", 5), Treasure, WhenDiscardThisFromPlay {
 
 	override suspend fun PlayerScope.whenDiscardThisFromPlay(card: Tracked) {
 		plusDebt(6)
+	}
+}
+
+// ---- Tokens on piles (round 4) ----
+
+/**
+ * +1 Buy. With 4 or more VP on its pile, takes them and trashes itself (or just takes them, if it
+ * has left play); otherwise adds 1 VP there, then +$1 per VP on the pile. Its pile being empty
+ * changes nothing.
+ */
+object FarmersMarket : KingdomCard("Farmers' Market", 3, CardType.GATHERING), Action {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		val pile = pileOf(FarmersMarket)
+		if (tokensOn(pile, VP) >= 4) {
+			takeTokens(VP, from = pile)
+			trashSelf()
+		} else {
+			addTokens(1, VP, to = pile)
+			plusCoins(tokensOn(pile, VP))
+		}
+	}
+}
+
+/**
+ * +1 VP. Trash 1 to 3 differently named cards from your hand, then add 1 VP to the Temple pile.
+ * Gaining a Temple takes the VP from its pile.
+ */
+object Temple : KingdomCard("Temple", 4, CardType.GATHERING), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusVp(1)
+		trashAll(
+			chooseCards(
+				"Trash from 1 to 3 differently named cards from your hand", hand, Purpose.TRASH,
+				min = 1, max = 3, rule = CardRule.DifferentNames,
+			)
+		)
+		addTokens(1, VP, to = pileOf(Temple))
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		takeTokens(VP, from = pileOf(Temple))
+	}
+}
+
+/**
+ * Either +3 Cards and 1 VP added to its pile, or gain an Estate and, if you do, take the VP from
+ * its pile.
+ */
+object WildHunt : KingdomCard("Wild Hunt", 5, CardType.GATHERING), Action {
+	override suspend fun Play.effect() {
+		when (choose(Choice.entries)) {
+			Choice.DRAW -> {
+				plusCards(3)
+				addTokens(1, VP, to = pileOf(WildHunt))
+			}
+			Choice.ESTATE -> if (gain(Estate) != null) takeTokens(VP, from = pileOf(WildHunt))
+		}
+	}
+
+	enum class Choice(override val label: String) : Labeled {
+		DRAW("+3 Cards and add 1 VP to the Wild Hunt pile"),
+		ESTATE("Gain an Estate and take the VP from the Wild Hunt pile"),
 	}
 }
 
@@ -530,11 +599,11 @@ val Castles = SplitPile(
 	forTwoPlayers = listOf(HumbleCastle, CrumblingCastle, SmallCastle, HauntedCastle, OpulentCastle, SprawlingCastle, GrandCastle, KingsCastle),
 )
 
-/** The Empires Kingdom piles implemented so far: rounds 1 to 3 of the plan in IDEAS.md. */
+/** The Empires Kingdom piles implemented so far: rounds 1 to 4 of the plan in IDEAS.md. */
 val EMPIRES: List<KingdomPile> = listOf(
 	Archive, Capital, Castles, CatapultRocks, ChariotRace, Charm, CityQuarter, Crown, EncampmentPlunder, Enchantress,
-	Engineer, Forum, GladiatorFortune, Groundskeeper, Legionary, Overlord, PatricianEmporium, RoyalBlacksmith, Sacrifice,
-	SettlersBustlingVillage,
+	Engineer, FarmersMarket, Forum, GladiatorFortune, Groundskeeper, Legionary, Overlord, PatricianEmporium,
+	RoyalBlacksmith, Sacrifice, SettlersBustlingVillage, Temple, WildHunt,
 )
 
 // ---- Events ----
@@ -618,6 +687,30 @@ object Windfall : Event("Windfall", 5) {
 	}
 }
 
+/**
+ * Adds 2 Debt to a Supply pile. Setup: 1 Debt on each Supply pile. Whoever gains a card in their
+ * own Buy phase takes the Debt from the pile it belongs to, wherever they gained it from (the
+ * trash too), bought or not.
+ */
+object Tax : Event("Tax", 2) {
+	override suspend fun EventScope.effect() {
+		val pile = choose(game.supply.piles, "Add 2 Debt to a Supply pile") { it.name }
+		addTokens(2, DEBT, to = pile)
+	}
+
+	override val inGamesUsingThis = listOf(
+		GameRule.Setup {
+			for (pile in supply.piles) pile.extensions.getOrPut(::CommonTokensOnPile).add(DEBT, 1)
+		},
+		GameRule.GlobalAbilities(about = "gaining a card in your Buy phase takes the Debt from its pile", name = "Tax") {
+			whenGains(
+				player, about = "takes the Debt from its pile",
+				condition = { gained -> isYourTurn(Phase.BUY) && tokensOn(pileOf(gained.card.def), DEBT) > 0 },
+			) { gained -> takeTokens(DEBT, from = pileOf(gained.card.def)) }
+		},
+	)
+}
+
 /** Gains an Estate; if you did, +1 VP per card you've gained this turn, the Estate included. */
 object Triumph : Event("Triumph", 0, debt = 5) {
 	override suspend fun EventScope.effect() {
@@ -636,5 +729,5 @@ object Wedding : Event("Wedding", 4, debt = 3) {
 
 /** The Empires Events implemented so far. */
 val EMPIRES_EVENTS: List<Event> = listOf(
-	Advance, Annex, Banquet, Conquest, Delve, Dominate, Ritual, SaltTheEarth, Triumph, Wedding, Windfall,
+	Advance, Annex, Banquet, Conquest, Delve, Dominate, Ritual, SaltTheEarth, Tax, Triumph, Wedding, Windfall,
 )

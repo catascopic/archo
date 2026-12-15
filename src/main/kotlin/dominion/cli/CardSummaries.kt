@@ -373,6 +373,9 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Engineer to "Gain a card costing up to \$4. You can trash this to gain another.",
 	Forum to "+3 Cards, +1 Action, discard 2 cards. When you gain this: +1 Buy.",
 	Groundskeeper to "+1 Card, +1 Action. This turn, +1 VP whenever you gain a Victory card.",
+	FarmersMarket to "+1 Buy. With 4+ VP on its pile, take them and trash this; otherwise add 1 VP there, then +\$1 per VP on it.",
+	Temple to "+1 VP. Trash 1 to 3 differently named cards from your hand. Add 1 VP to its pile. When you gain this, take them.",
+	WildHunt to "Either +3 Cards and add 1 VP to its pile, or gain an Estate and take the VP from its pile.",
 	Legionary to "+\$3. You may reveal a Gold from your hand: if you do, others discard down to 2 cards, then draw a card.",
 	Overlord to "Play a non-Command, non-Duration Action card costing up to \$5 from the Supply, leaving it there.",
 	RoyalBlacksmith to "+5 Cards. Reveal your hand and discard the Coppers in it.",
@@ -439,6 +442,7 @@ private val EVENT_SUMMARIES: Map<Event, String> = mapOf(
 	Triumph to "Gain an Estate. If you did, +1 VP per card you've gained this turn.",
 	Wedding to "+1 VP. Gain a Gold.",
 	Windfall to "If your deck and discard pile are empty, gain 3 Golds.",
+	Tax to "Add 2 Debt to a Supply pile. Setup: 1 Debt on each. Gaining a card in your Buy phase takes the Debt from its pile.",
 )
 
 fun summaryOf(event: Event): String = EVENT_SUMMARIES[event] ?: "(no summary yet)"

@@ -372,12 +372,43 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/**
 	 * "+N VP": takes N Victory point tokens (Monument, Bishop). They count towards the score at
-	 * the end of the game, and nothing takes them away.
+	 * the end of the game, and nothing takes them away. [from] is the pile they were on, if any
+	 * (Temple's), for the log.
 	 */
-	fun plusVp(amount: Int) {
+	fun plusVp(amount: Int, from: SupplyPile? = null) {
 		if (amount <= 0) return
 		player.vpTokens += amount
-		game.record(GameEvent.VpTokensTaken(player.id, amount, player.vpTokens))
+		game.record(GameEvent.VpTokensTaken(player.id, amount, player.vpTokens, from?.name))
+	}
+
+	/** The Supply pile [card] belongs to, empty or not ("the Temple pile"), or null if it has none in this game. */
+	fun pileOf(card: CardDef): SupplyPile? = game.supply.homePileOf(card)
+
+	/** How many [token]s are on [pile]: none on no pile. */
+	fun tokensOn(pile: SupplyPile?, token: CommonToken): Int = pile?.extensions?.get<CommonTokensOnPile>()?.count(token) ?: 0
+
+	/**
+	 * "Add 1 VP to the Temple pile": puts [amount] [token]s on [to], from the common pool. On no
+	 * pile (a card whose pile isn't in the game) it does nothing.
+	 */
+	fun addTokens(amount: Int, token: CommonToken, to: SupplyPile?) {
+		if (to == null || amount <= 0) return
+		val tokens = to.extensions.getOrPut(::CommonTokensOnPile)
+		tokens.add(token, amount)
+		game.record(GameEvent.TokensAdded(player.id, token, amount, to.name, tokens.count(token)))
+	}
+
+	/**
+	 * "Take the VP from the pile": takes every [token] on [from], VP tokens as +VP and Debt tokens
+	 * as +Debt ([plusVp], [plusDebt]). Returns how many.
+	 */
+	fun takeTokens(token: CommonToken, from: SupplyPile?): Int {
+		val taken = from?.extensions?.get<CommonTokensOnPile>()?.takeAll(token) ?: 0
+		when (token) {
+			CommonToken.VP -> plusVp(taken, from)
+			CommonToken.DEBT -> plusDebt(taken, from)
+		}
+		return taken
 	}
 
 	/** How many Coffers this player could spend right now: all of them on their own turn, otherwise none. */
@@ -391,15 +422,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
-	 * "+N Debt": takes N Debt tokens (Capital; buying a card or Event with Debt in its cost). While
+	 * "+N Debt": takes N Debt tokens (Capital; buying a card or Event with Debt in its cost; from a
+	 * pile with Tax, [from] being that pile, for the log). While
 	 * they have any, they can't buy anything, until they pay it off. On a turn someone else controls
 	 * (Possession), that player takes them instead: "any Debt they would get, you get instead".
 	 */
-	fun plusDebt(amount: Int) {
+	fun plusDebt(amount: Int, from: SupplyPile? = null) {
 		if (amount <= 0) return
 		val taker = game.controllerOf(player) ?: player
 		taker.debt += amount
-		game.record(GameEvent.DebtTaken(taker.id, amount, taker.debt))
+		game.record(GameEvent.DebtTaken(taker.id, amount, taker.debt, from?.name))
 	}
 
 	/** How much Debt this player could pay off right now (see [Game.debtPayableBy]). */

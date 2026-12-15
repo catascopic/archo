@@ -36,6 +36,12 @@ abstract class Event(
 	/** What buying it does. Inside, `this` is the buyer's [EventScope]. */
 	abstract suspend fun EventScope.effect()
 
+	/**
+	 * What it changes for the whole game when it's in the game: its "Setup:" (Tax), and abilities
+	 * it gives every player. As for a Kingdom pile ([KingdomPile.inGamesUsingThis]).
+	 */
+	open val inGamesUsingThis: List<GameRule> get() = emptyList()
+
 	override fun toString() = name
 }
 

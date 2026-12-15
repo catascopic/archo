@@ -132,8 +132,11 @@ sealed interface GameEvent {
 	/** [player] named [card] (Wishing Well, War Chest, Contraband). */
 	data class CardNamed(val player: PlayerId, val card: CardDef) : GameEvent
 
-	/** [player] took [amount] VP tokens, and now has [total]. */
-	data class VpTokensTaken(val player: PlayerId, val amount: Int, val total: Int) : GameEvent
+	/** [player] took [amount] VP tokens, and now has [total]: from the [from] pile, if from one (Temple). */
+	data class VpTokensTaken(val player: PlayerId, val amount: Int, val total: Int, val from: String? = null) : GameEvent
+
+	/** [player] added [amount] [token]s to the [pile] pile, which now has [total] of them (Farmers' Market, Tax). */
+	data class TokensAdded(val player: PlayerId, val token: CommonToken, val amount: Int, val pile: String, val total: Int) : GameEvent
 
 	/** [player] took [amount] Coffers tokens, and now has [total]. */
 	data class CoffersTaken(val player: PlayerId, val amount: Int, val total: Int) : GameEvent
@@ -141,8 +144,11 @@ sealed interface GameEvent {
 	/** [player] spent [amount] Coffers tokens for +$[amount], and has [left]. */
 	data class CoffersSpent(val player: PlayerId, val amount: Int, val left: Int) : GameEvent
 
-	/** [player] took [amount] Debt tokens, and now has [total] (Empires: bought a card with Debt in its cost, Capital). */
-	data class DebtTaken(val player: PlayerId, val amount: Int, val total: Int) : GameEvent
+	/**
+	 * [player] took [amount] Debt tokens, and now has [total] (Empires: bought a card with Debt in
+	 * its cost, Capital): from the [from] pile, if from one (Tax).
+	 */
+	data class DebtTaken(val player: PlayerId, val amount: Int, val total: Int, val from: String? = null) : GameEvent
 
 	/** [player] paid $[amount] to pay off that much Debt, and has [left]. */
 	data class DebtPaidOff(val player: PlayerId, val amount: Int, val left: Int) : GameEvent

@@ -1096,6 +1096,28 @@ it".* (`InheritanceTest`)
   choose. It isn't an Attack, so Moat doesn't stop it.
 - **Grand Castle counts Victory cards in the revealed hand and in every play area**, anyone's.
 
+#### Empires' tokens on piles
+*Rules § II, "Common tokens"; each card's Card Reference entry; Tax (current version); Possession 7.*
+(`EmpiresTokensTest`, `TaxTest`)
+
+- **Farmers' Market goes by the VP on its pile before it adds one**: with 0 to 3, it adds 1 and
+  gives +$1 per VP there after (so $1, $2, $3, $4); with 4 or more, it takes them all, gives no $
+  and trashes itself, and the count starts again. +1 Buy either way. Played again by Throne Room
+  after trashing itself, it adds 1 and gives $1. Its pile being empty changes nothing.
+- **Temple gives +1 VP and adds 1 VP to its pile even with nothing trashed**: it trashes 1 to 3
+  differently named cards (so a hand of copies trashes one), all at once. Gaining a Temple, by any
+  means and on any turn, takes the VP from its pile.
+- **Wild Hunt's draw adds 1 VP to its pile; its VP come only with the Estate**: with no Estate
+  left to gain, the VP stay.
+- **Tax's Debt is taken on gaining, in the gainer's own Buy phase only**, bought or not, from the
+  pile the card belongs to, wherever it was gained from (the trash too). Gaining in the Action
+  phase, or on another player's turn, takes nothing. Buying Tax adds 2 Debt to any Supply pile;
+  its setup put 1 on each.
+- **"The Farmers' Market pile" is that card's pile, whatever plays it**: Overlord, which plays
+  the Farmers' Market from the Supply leaving it there, adds to and takes from its pile; with 4 or
+  more it takes them, though it can't trash the card. *Farmers' Market.* (`Overlord playing
+  Farmers' Market …`)
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

@@ -30,7 +30,7 @@ class EmpiresTest : CardTest(
 		Capital, CityQuarter, Engineer, Overlord, RoyalBlacksmith, Village, Smithy, ThroneRoom, Mint, Market, BandOfMisfits, Caravan,
 		Archive, ChariotRace, Charm, Crown, Enchantress, Forum, Groundskeeper, Legionary, Sacrifice,
 	),
-	events = EMPIRES_EVENTS,
+	events = EMPIRES_EVENTS - Tax, // Tax would put Debt on every pile: it's in [EmpiresTokensTest]
 ) {
 	private fun pileSize(card: CardDef) = game.supply.pileNamed(card.name)!!.size
 

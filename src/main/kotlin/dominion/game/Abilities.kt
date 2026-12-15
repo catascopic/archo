@@ -669,9 +669,9 @@ internal fun Game.abilitiesInEffect(): List<Ability> {
 		}
 	}
 	// A `Map` can be gone through as entries, and `(rule, card)` takes each entry apart.
-	val fromRules = rulesFrom.flatMap { (rule, card) ->
+	val fromRules = rulesFrom.flatMap { (rule, source) ->
 		if (rule !is GameRule.GlobalAbilities) emptyList()
-		else players.flatMap { player -> abilitiesSaid(player, null, Lifetime.Unlimited, rule.name ?: card.name, from = rule, say = rule.setUp) }
+		else players.flatMap { player -> abilitiesSaid(player, null, Lifetime.Unlimited, rule.name ?: source, from = rule, say = rule.setUp) }
 	}
 	// Each player's tokens on Supply piles, from where they are now (Pathfinding, Ferry, Plan).
 	val fromTokens = players.flatMap { player ->
