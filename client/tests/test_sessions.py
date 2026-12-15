@@ -365,7 +365,7 @@ class Sessions(unittest.TestCase):
 			c.close()
 
 		_, shown, _ = session(script, ["status", "1"])
-		self.assertIn("Looking at: Silver x2\nLooking at (Bot): 1 card\nRevealed (Bot): Estate\n", shown)
+		self.assertIn("Looking at: Silver x2\nLooking at (Bot): 1 card(s)\nRevealed (Bot): Estate\n", shown)
 
 	def test_a_question_of_a_kind_it_does_not_know_leaves_the_game(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Do something new", "coffers": 0,
@@ -465,7 +465,7 @@ class Undoing(unittest.TestCase):
 		status, shown, received = session(script, ["estate", "y", "undo 3", "undo 0", "undo x", "undo 2", "copper"])
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "cards", "question": 1, "cards": [1]}, received[-1])
-		self.assertIn("You've answered only 2 questions: 'undo 2' goes back to the first.", shown)
+		self.assertIn("You've answered only 2 question(s): 'undo 2' goes back to the first.", shown)
 		self.assertIn("Take back at least 1.", shown)
 		self.assertIn("Type 'undo' and how many of your answers to take back, like 'undo 3'.", shown)
 
@@ -515,7 +515,7 @@ class Undoing(unittest.TestCase):
 		self.assertIn("Paused. Type undo", shown)
 		self.assertIn("(paused) > ", shown)
 		self.assertIn("Smithy", shown[shown.index("(paused) > "):], "the cards, while paused")
-		self.assertIn("You've answered only 1 question: 'undo 1' goes back to the first.", shown)
+		self.assertIn("You've answered only 1 question(s): 'undo 1' goes back to the first.", shown)
 		self.assertIn("Undone: back to", shown)
 		self.assertIn("Back to the game.", shown)
 		self.assertIn("Max wins!", shown)
@@ -593,10 +593,10 @@ class Undoing(unittest.TestCase):
 		status, shown, received = session(script, [enter_after_a_while, "copper"])
 		self.assertEqual(0, status)
 		self.assertEqual(2, len(received), "the hello and one answer")
-		notice = "[WARNING] Ann used undo, so the decision you're making no longer stands. Press Enter to leave it.\n"
+		notice = "[WARNING] Ann used undo, so the decision you're making no longer stands. Press Enter to leave it. "
 		self.assertIn(notice + "\a", shown, "said at once, with the bell")
 		self.assertIn("Ann used undo: the game went back to a decision of theirs.", shown[shown.index(notice):], "then the rest")
-		self.assertNotIn("taken back too", shown, "he hadn't answered anything")
+		self.assertIn("Your last 0 decision(s) are taken back too.", shown, "he hadn't answered anything")
 
 	def test_how_many_of_your_answers_someone_elses_undo_took_back_counts_only_those_you_typed(self):
 		shown = []
@@ -604,7 +604,7 @@ class Undoing(unittest.TestCase):
 		client.players = ["Max", "Ann"]
 		client.answered = [1, 2, 4]  # question 3 was autoplay's
 		client.undo_done({"type": "undone", "question": 3, "events": 0, "by": 1})
-		self.assertIn("Ann used undo: the game went back to a decision of theirs.\nYour last decision is taken back too.", "".join(shown))
+		self.assertIn("Ann used undo: the game went back to a decision of theirs.\nYour last 1 decision(s) are taken back too.", "".join(shown))
 		self.assertEqual([1, 2], client.answered)
 
 	def test_when_someone_else_undoes_your_answers_since_are_taken_back(self):
@@ -625,7 +625,7 @@ class Undoing(unittest.TestCase):
 		status, shown, received = session(script, ["estate", "y", "undo", "copper"])
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "cards", "question": 1, "cards": [1], "timeline": 1}, received[-1])
-		self.assertIn("Ann used undo: the game went back to a decision of theirs.\nYour last 2 decisions are taken back too.", shown)
+		self.assertIn("Ann used undo: the game went back to a decision of theirs.\nYour last 2 decision(s) are taken back too.", shown)
 		self.assertIn("Waiting for Ann...", shown)
 		self.assertIn("Nothing to undo: you haven't answered anything yet.", shown, "his answers were taken back")
 		self.assertNotIn("Undone: back to", shown, "said only to the player who undid")

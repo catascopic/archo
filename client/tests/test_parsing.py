@@ -33,7 +33,7 @@ class ReadingWhatsTyped(unittest.TestCase):
 		ask = cards_ask(options)
 		self.assertEqual([1, 2], [o.id for o in parse_cards("copper copper", groups, ask, False)])
 		self.assertEqual([3, 1], [o.id for o in parse_cards("e,1", groups, ask, False)])
-		with self.assertRaisesRegex(BadInput, "There is only 1 Estate"):
+		with self.assertRaisesRegex(BadInput, "Only 1 Estate"):
 			parse_cards("estate estate", groups, ask, False)
 		with self.assertRaisesRegex(BadInput, "Choose between 0 and 2"):
 			parse_cards("1 1 2", groups, ask, False)

@@ -153,7 +153,8 @@ class Client:
 				by = message.get("by", self.you)
 				if self.answering and by != self.you:
 					self.line()
-					self.line(self.screen.warn(f"[WARNING] {self.name_of(by)} used undo, so the decision you're making no longer stands. Press Enter to leave it."))
+					# No newline: the cursor waits after it, for the Enter, whose echo ends the line.
+					self.screen.write(self.screen.warn(f"[WARNING] {self.name_of(by)} used undo, so the decision you're making no longer stands. Press Enter to leave it.") + " ")
 					self.screen.bell()
 			messages.put(message)
 
@@ -245,7 +246,7 @@ class Client:
 		elif kind == "lobby":
 			waiting = message["waitingFor"]
 			here = f"Here: {", ".join(message["players"])}."
-			self.line(f"{here} Waiting for {waiting} more {"player" if waiting == 1 else "players"}." if waiting else f"{here} Everyone's here.")
+			self.line(f"{here} Waiting for {waiting} more player(s)." if waiting else f"{here} Everyone's here.")
 		elif kind == "error":
 			self.line(f"The server says: {message["reason"]}")
 		elif kind == "welcome":
@@ -298,7 +299,7 @@ class Client:
 		back_to = message["question"]
 		by = message.get("by", self.you)  # an older server sends it only to the player who undid
 		kept = [question for question in self.answered if question < back_to]
-		taken_back_yours = len(self.answered) - len(kept)  # of the answers the person typed
+		taken_back = len(self.answered) - len(kept)  # of the answers the person typed
 		self.answered = kept
 		self.events_received = self.events_shown = message["events"]
 		self.waiting_for = None
@@ -307,10 +308,8 @@ class Client:
 			return
 
 		self.line(f"{self.name_of(by)} used undo: the game went back to a decision of theirs.")
-		if taken_back_yours == 1:
-			self.line("Your last decision is taken back too.")
-		elif taken_back_yours > 1:
-			self.line(f"Your last {taken_back_yours} decisions are taken back too.")
+		if taken_back:
+			self.line(f"Your last {taken_back} decision(s) are taken back too.")
 
 	def welcome(self, message: dict) -> None:
 		self.screen.book = CardBook(message["cards"], message.get("piles", []), message.get("events", []))
@@ -681,7 +680,7 @@ class Client:
 			raise BadInput("Nothing to undo: you haven't answered anything yet.")
 		if count > len(self.answered):
 			made = len(self.answered)
-			raise BadInput(f"You've answered only {made} {"question" if made == 1 else "questions"}: 'undo {made}' goes back to the first.")
+			raise BadInput(f"You've answered only {made} question(s): 'undo {made}' goes back to the first.")
 		return self.answered[-count]
 
 	# ---- What the commands show ----
@@ -721,7 +720,7 @@ class Client:
 				if zone.zone.kind != "MOMENTARY":
 					continue
 				whose = "" if each.seat == seat else f" ({each.name})"
-				shown = self.screen.grouped(names_of(zone.cards)) if zone.cards is not None else f"{zone.count} card{"" if zone.count == 1 else "s"}"
+				shown = self.screen.grouped(names_of(zone.cards)) if zone.cards is not None else f"{zone.count} card(s)"
 				name = zone.zone.name
 				# Not `capitalize()`, which would lowercase the rest ("set aside by Possession").
 				self.line(f"{name[:1].upper()}{name[1:]}{whose}: {shown}")

@@ -141,8 +141,7 @@ def parse_cards(
 		index = pick_index(word, names, labels)
 		copies = groups[index]
 		if taken[index] == len(copies):
-			there = "is only 1" if len(copies) == 1 else f"are only {len(copies)}"
-			raise BadInput(f"There {there} {copies[0].name} to choose.")
+			raise BadInput(f"Only {len(copies)} {copies[0].name} to choose.")
 		chosen.append(copies[taken[index]])
 		taken[index] += 1
 	if not ask.min <= len(chosen) <= ask.max:
