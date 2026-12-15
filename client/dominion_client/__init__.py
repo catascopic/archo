@@ -1,5 +1,6 @@
 """
-A console client for Dominion games hosted with `dominion serve`.
+A console client for Dominion games hosted with `dominion serve`, or created and joined on a
+server that hosts several (`dominion hub`), which shows a menu of them first.
 
 	python dominion.pyz --name Max                    a server on this machine, port 7777
 	python dominion.pyz 192.168.1.20 --name Max       a server on another machine
@@ -21,6 +22,8 @@ The modules, each using only ones listed before it:
 	parsing      what's typed, read as answers
 	screen       how things are shown: amounts, colors, the cards' types and costs, the log's lines
 	autoplay     questions answered without asking, as the player sets in dominion.toml
+	menu         a server with several games (dominion hub): the games shown, and creating or
+	             joining one
 	connection   the connection to the server: a line of JSON each way
 	client       one player's side of a game: what comes, shown, and the questions answered
 	main         the command line, and coming back after a dropped connection

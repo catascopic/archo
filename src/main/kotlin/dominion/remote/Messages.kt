@@ -229,14 +229,14 @@ sealed interface ClientMessage {
 
 	/**
 	 * To a server with several games, after the hello: create a game with [settings], and join it.
-	 * Settings that can't make a game are refused with [ServerMessage.Error], and the client can
-	 * choose again. A game for one person and bots starts at once.
+	 * Settings that can't make a game are refused with [ServerMessage.Error], followed by the games
+	 * ([ServerMessage.Games]) to choose again from. A game for one person and bots starts at once.
 	 */
 	@Serializable
 	@SerialName("createGame")
 	data class CreateGame(val settings: GameSettings) : ClientMessage
 
-	/** To a server with several games, after the hello: join game [game] ([GameSummary.id]). Refused with [ServerMessage.Error] if it can't be. */
+	/** To a server with several games, after the hello: join game [game] ([GameSummary.id]). Refused, as [CreateGame] is, if it can't be. */
 	@Serializable
 	@SerialName("joinGame")
 	data class JoinGame(val game: Int) : ClientMessage

@@ -361,7 +361,8 @@ From the server (`ServerMessage`):
   `hello` (wrong protocol version, no name, a name taken, an unknown token, a game already
   started), after which the connection is closed. On a hub, a refused `createGame` or
   `joinGame` (settings that can't make a game, a name taken there, a game started or gone)
-  leaves the connection open, at the list, to choose again.
+  leaves the connection open, and the `games` come again, to choose from again: so a client
+  shows its menu whenever `games` come and it isn't waiting for its choice's answer.
 - `welcome`: protocol version, your seat, the players, the game's cards (as above), and its
   setup: the kingdom, the cards chosen for extra piles (Bane) and whether it's with Colonies.
   Also the bots' seats (`bots`, added without a new protocol version: a client that doesn't know
@@ -566,6 +567,16 @@ against bots), join one that's waiting, or come back to theirs. In steps:
    refused settings, tokens among several games, a failing game beside another, and dropping.
    Not yet: a game whose people have all lost the connection waits forever (step 6).
 5. The Python client's menu before the game, in `main.py`, with `play`'s words for creating one.
+   Done, in `menu.py` (reading what's typed, and showing the games) and `Client.choose_game`,
+   so the same client plays on `serve` and on a hub, telling them apart by what answers its
+   hello. `new` takes `play`'s and `host`'s words: a number of people first (1, against the
+   balanced bot unless `-b` names others), then `serve`'s options (`-c`, `-b`, `-x`, `-s`,
+   `-C`, `--shelters`, `-p`, `--cheat`). `join 1`, or just `1`, joins; a game not listed or
+   started is caught before it's sent. Lists that come while a choice is on its way aren't
+   shown (its answer comes next); one that changes while the person types is noted where they
+   type, and Enter shows it. A token goes straight back to its game, as before. Tests: what's
+   typed, and sessions against a fake hub, in `client/tests/test_menu.py`. Not done: dealing
+   again before playing, as `play` offers (the game is created as it's chosen).
 6. Rooms' lifetimes (forming, playing, over; dropped a while after they end, or once everyone
    has been gone long enough), limits on games, and a limit on a line's length.
 
@@ -591,8 +602,8 @@ standard library's `zipapp`: Python runs a zip that has a `__main__.py`), with a
 of its own that passes on `main()`'s exit status, which zipapp's generated one drops. In the
 client folder, `python -m dominion_client` runs the package directly. The modules, each using
 only ones before it: `messages`, `parsing` (what's typed), `screen` (how things are shown, and
-`CardBook`), `autoplay` (below), `connection`, `client` (`Client`), `main` (the command line
-and reconnecting).
+`CardBook`), `autoplay` (below), `menu` (a hub's games, and creating or joining one),
+`connection`, `client` (`Client`), `main` (the command line and reconnecting).
 
 It does what
 `ConsoleDecider` does, from the messages alone: the same prompts, hints, input rules and

@@ -102,8 +102,9 @@ class GameHub(
 
 	/**
 	 * [connection] chooses a game, as [hello]'s name: it's sent the games, and can create one or
-	 * join one, until it's in one. Refused by the game (the name is taken there, it has started),
-	 * it's told why and chooses again.
+	 * join one, until it's in one. Refused (settings that can't make a game, a name taken there, a
+	 * game that has started), it's told why, sent the games again, and chooses again: so a client
+	 * can show its menu whenever it's sent the games and isn't waiting for an answer.
 	 */
 	private suspend fun choose(connection: Connection, hello: ClientMessage.Hello) {
 		choosing += connection
@@ -128,7 +129,7 @@ class GameHub(
 				// may have no one in it, so it would never be dropped as everyone left: it's dropped now.
 				if (hosted != null && message is ClientMessage.CreateGame && hosted.room.abandoned()) hosted.job.cancel()
 				choosing += connection
-				if (hosted != null) connection.send(list())
+				connection.send(list())
 			}
 		} finally {
 			choosing -= connection

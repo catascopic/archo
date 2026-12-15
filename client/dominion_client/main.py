@@ -92,9 +92,11 @@ def read_console_line() -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-	parser = argparse.ArgumentParser(description="Play Dominion in a game hosted with `dominion serve`.")
+	parser = argparse.ArgumentParser(
+		description="Play Dominion on a server: a game hosted with `dominion serve`, or one you create or join on `dominion hub`.",
+	)
 	parser.add_argument("server", nargs="?", default="localhost", help=f"host or host:port (default: localhost:{DEFAULT_PORT})")
-	parser.add_argument("-n", "--name", help="your name, to join a game")
+	parser.add_argument("-n", "--name", help="your name, to join a game (on a hub, to create or join one)")
 	parser.add_argument("-t", "--token", help="the token you were given, to come back to your place in a game")
 	parser.add_argument(
 		"-y", "--symbols", choices=["plain", "emoji"], default="plain",

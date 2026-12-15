@@ -1,0 +1,119 @@
+"""
+The menu of a server that hosts several games (`dominion hub`): the games there, shown, and what's
+typed to create one or join one, read as the message to send. Creating takes the words `play` and
+`host` take (`new 2 -b big -c smithy`), which are `dominion serve`'s.
+"""
+
+from .parsing import BadInput, to_int, tokens
+
+
+# The options `new` takes, as `dominion serve` names them, and what each sets in the game's
+# settings ("GameSettings", in the Kotlin project's remote/GameSettings.kt).
+WORDS = {"-c": "cards", "--cards": "cards", "-x": "expansions", "--expansions": "expansions", "-b": "bots", "--bot": "bots"}
+NUMBERS = {"-s": "seed", "--seed": "seed"}
+FLAGS = {
+	"-p": ("preview", True), "--preview": ("preview", True),
+	"-C": ("colonies", True), "--colonies": ("colonies", True),
+	"-N": ("colonies", False), "--no-colonies": ("colonies", False),
+	"--shelters": ("shelters", True), "--no-shelters": ("shelters", False),
+	"--cheat": ("cheats", True),
+}
+
+# The bot a game for one person is against when no bot is named, as with `play`.
+DEFAULT_BOT = "balanced"
+
+HELP = [
+	"To create a game, type new, with what it's to be, in the words play and host take:",
+	"  new                     you against the balanced bot",
+	"  new -b big              against the big money bot (-b big big: two of them)",
+	"  new 2                   for 2 people: you, and someone who joins (-b adds bots)",
+	"  new -c smithy village   with those cards, and the rest random",
+	"                          also: -x for expansions, -s for a seed, -C for Colonies, --shelters,",
+	"                          -p for preview cards, --cheat",
+	"  join 1                  join game 1 (or just 1)",
+	"  Enter                   the games again",
+	"  quit                    leave",
+]
+
+
+def parse_new(words: list[str]) -> dict:
+	"""
+	The settings for a new game, from the words after `new`: how many people play first, if it's
+	said, then the options. A game for one person with no bot named is against the balanced bot.
+	"""
+	settings: dict = {}
+	people = 1
+	if words and (number := to_int(words[0])) is not None:
+		if not 1 <= number <= 6:
+			raise BadInput(f"A game is for 1 to 6 people, not {number}.")
+		people = number
+		words = words[1:]
+	listing: list[str] | None = None  # the option whose words are being read, as a list in settings
+	option = ""
+	i = 0
+	while i < len(words):
+		word = words[i]
+		i += 1
+		if word in WORDS:
+			if listing is not None and not listing:
+				raise BadInput(f"Say which after {option}.")
+			option = word
+			listing = settings.setdefault(WORDS[word], [])
+		elif word in NUMBERS:
+			if i == len(words) or (value := to_int(words[i])) is None:
+				raise BadInput(f"Give a number after {word}.")
+			settings[NUMBERS[word]] = value
+			i += 1
+			listing = None
+		elif word in FLAGS:
+			key, value = FLAGS[word]
+			settings[key] = value
+			listing = None
+		elif word.startswith("-") or listing is None:
+			raise BadInput(f"'{word}' isn't something new takes: 'help' lists what it does.")
+		else:
+			listing.append(word)
+	if listing is not None and not listing:
+		raise BadInput(f"Say which after {option}.")
+	if people == 1 and not settings.get("bots"):
+		settings["bots"] = [DEFAULT_BOT]
+	settings["players"] = people
+	return settings
+
+
+def read_choice(text: str, games: list[dict]) -> dict:
+	"""What's typed at the menu (not Enter, help or quit), as the message to send: a new game, or one of games to join."""
+	words = tokens(text)
+	if words[0].lower() == "new":
+		return {"type": "createGame", "settings": parse_new(words[1:])}
+	if words[0].lower() == "join":
+		words = words[1:]
+	number = to_int(words[0]) if len(words) == 1 else None
+	if number is None:
+		raise BadInput("Type new to create a game, or join and a game's number to join one: 'help' says more.")
+	game = next((game for game in games if game["id"] == number), None)
+	if game is None:
+		raise BadInput(f"There's no game {number} here.")
+	if game["started"]:
+		raise BadInput(f"Game {number} has started.")
+	return {"type": "joinGame", "game": number}
+
+
+def describe_games(games: list[dict]) -> list[str]:
+	"""The games, each with who's in it, whether it's waiting for people, and its kingdom."""
+	if not games:
+		return ["No games here yet: 'new' creates one."]
+	lines = ["Games here:"]
+	for game in games:
+		who = ", ".join(game["people"] + game.get("bots", []))
+		missing = game["seats"] - len(game["people"])
+		if game["started"]:
+			state = "playing"
+		else:
+			state = f"waiting for {missing} more " + ("person" if missing == 1 else "people")
+		cheats = ", cheats on" if game.get("cheats") else ""
+		lines.append(f"  {game["id"]}) {who}: {state}{cheats}")
+		kingdom = ", ".join(game["kingdom"])
+		events = game.get("events", [])
+		lines.append(f"     {kingdom}" + (f"; Events: {", ".join(events)}" if events else ""))
+	return lines

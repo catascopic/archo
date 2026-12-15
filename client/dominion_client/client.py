@@ -5,6 +5,7 @@ import signal
 import threading
 from collections.abc import Callable, Sequence
 
+from . import menu
 from .autoplay import SETTINGS, Autoplay
 from .messages import (
 	AmountAsk, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
@@ -77,6 +78,13 @@ class Client:
 		# handled (undo_done): while more are read than handled, the question being answered is from before one.
 		self.undos_read = 0
 		self.undos_handled = 0
+		# On a server with several games: the games there, as last sent (set by keep_reading, as they
+		# come), as last shown, whether the person is at the menu's prompt, and whether their choice
+		# has been sent, and its answer not yet come (then a list that comes isn't shown).
+		self.games: list[dict] = []
+		self.games_shown: list[dict] | None = None
+		self.choosing = False
+		self.choice_sent = False
 
 	def line(self, text: str = "") -> None:
 		self.screen.line(text)
@@ -157,6 +165,11 @@ class Client:
 					# No newline: the cursor waits after it, for the Enter, whose echo ends the line.
 					self.screen.write(self.screen.warn(f"[WARNING] {self.name_of(by)} used undo, so the decision you're making no longer stands. Press Enter to leave it.") + " ")
 					self.screen.bell()
+			elif message.get("type") == "games":
+				self.games = message["games"]
+				if self.choosing and self.games != self.games_shown:
+					self.line()
+					self.screen.write("(The games here have changed: Enter shows them.) ")
 			elif message.get("type") == "question" and self.pausing and not self.answering and self.autoplayed(message) is None:
 				self.rang = True  # so showing it doesn't ring again
 				self.line()
@@ -248,7 +261,11 @@ class Client:
 	def handle(self, message: dict) -> dict | None:
 		"""Shows message, and gives the reply to send, if it needs one. Kinds this client doesn't know are skipped."""
 		kind = message.get("type")
-		if kind == "seated":
+		if kind == "games":
+			# Not while a choice is on its way: its answer comes next, and then the games again if it was refused.
+			return None if self.choice_sent else self.choose_game()
+		elif kind == "seated":
+			self.choice_sent = False
 			self.seated = True
 			if self.token is None:
 				if self.can_come_back:
@@ -261,6 +278,7 @@ class Client:
 			here = f"Here: {", ".join(message["players"])}."
 			self.line(f"{here} Waiting for {waiting} more player(s)." if waiting else f"{here} Everyone's here.")
 		elif kind == "error":
+			self.choice_sent = False
 			self.line(f"The server says: {message["reason"]}")
 		elif kind == "welcome":
 			self.welcome(message)
@@ -298,6 +316,46 @@ class Client:
 				self.line(text)
 			self.over = True
 		return None
+
+	def choose_game(self) -> dict:
+		"""
+		The menu of a server with several games: shows them, and reads what's typed until it's a game
+		to create or join, which it gives, as the message to send. Enter shows the games again, as
+		they are now: if they change while the person types, they're told.
+		"""
+		self.show_games()
+		self.line("Type new to create a game ('help' says how), or join and a game's number to join it.")
+		while True:
+			self.screen.write("> ")
+			self.choosing = True
+			try:
+				text = self.read()
+			finally:
+				self.choosing = False
+			if text is None:
+				raise Quit()
+			command = text.strip()
+			if command.lower() in ("quit", "exit"):
+				raise Quit()
+			elif command.lower() in ("help", "?"):
+				for line in menu.HELP:
+					self.line(line)
+			elif not command:
+				self.show_games()
+			else:
+				try:
+					choice = menu.read_choice(command, self.games)
+				except BadInput as e:
+					self.line(str(e))
+					continue
+				self.choice_sent = True
+				return choice
+
+	def show_games(self) -> None:
+		self.games_shown = self.games
+		self.line()
+		for line in menu.describe_games(self.games):
+			self.line(line)
 
 	def undo_done(self, message: dict) -> None:
 		"""
