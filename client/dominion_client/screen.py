@@ -146,6 +146,10 @@ class Screen:
 	def line(self, text: str = "") -> None:
 		self.write(self.render(text) + "\n")
 
+	def bell(self) -> None:
+		"""Rings the terminal's bell (a sound, or a flash, as the terminal is set up), to get the person's attention."""
+		self.write("\a")
+
 	def shown_width(self, text: str) -> int:
 		"""How many columns text takes once printed: amounts in these symbols, no color codes, an emoji two wide."""
 		shown = COLOR_CODE.sub("", self.render(text))

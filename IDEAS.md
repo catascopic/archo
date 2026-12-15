@@ -356,7 +356,8 @@ From the server (`ServerMessage`):
   started), after which the connection is closed.
 - `welcome`: protocol version, your seat, the players, the game's cards (as above), and its
   setup: the kingdom, the cards chosen for extra piles (Bane) and whether it's with Colonies.
-  Sent as the game starts, and again on a resume.
+  Also the bots' seats (`bots`, added without a new protocol version: a client that doesn't know
+  it takes every other player for a person). Sent as the game starts, and again on a resume.
 - `waiting`: the game is waiting for another player, by seat, to decide something. Sent to every
   other remote player each time one is asked something, after the events up to then, so while
   one player thinks, everyone else sees what has happened and who they're waiting for. Not for
@@ -542,7 +543,13 @@ interrupt a read from a socket, so it did nothing until the next message came. S
 
 It prints the kingdom at the start, as the console does, and "Waiting for Bob..." when the
 game waits for someone else: once while the same player keeps deciding, and again on a new
-turn or after a question of its own.
+turn or after a question of its own. When the person is asked something after the game has
+waited for someone else, it rings the terminal's bell (`\a`), so a player who looked away
+notices their go has come. The first question of the game rings it too (they may have waited
+in the lobby), unless everyone else is a bot (the welcome's `bots`), but not the first after
+coming back. A question autoplay answers doesn't ring it, and leaves it for the next one the
+person is asked. A game against bots never waits (`waiting` isn't sent for bots), so it never
+rings there.
 
 What the Kotlin console has and this doesn't, yet: saving its own log file (the server saves
 one, as someone watching sees the game).

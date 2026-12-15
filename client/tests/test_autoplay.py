@@ -93,6 +93,14 @@ class TheClientAutoplays(unittest.TestCase):
 		off, _ = self.client(["1"], on=frozenset())
 		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, off.handle(calling(actions=1)))
 
+	def test_the_bell_waits_for_a_question_the_person_is_asked(self):
+		client, shown = self.client(["1"])
+		client.handle({"type": "waiting", "player": 1})
+		client.handle(calling(actions=1))  # declined by autoplay: the person isn't asked
+		self.assertNotIn("\a", shown)
+		client.handle(calling(actions=0))  # asked, since calling could help
+		self.assertEqual(1, shown.count("\a"))
+
 	def test_a_rejected_answer_is_asked_of_the_person(self):
 		client, shown = self.client(["1"])
 		client.handle(calling(actions=1))

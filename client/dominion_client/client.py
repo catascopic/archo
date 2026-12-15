@@ -48,6 +48,10 @@ class Client:
 		self.you = 0  # this player's seat
 		self.cheats = False  # whether the server lets players cheat ('give'), for testing
 		self.waiting_for: int | None = None  # the seat last said to be keeping the game waiting, until something moves on
+		# Whether the game has waited for someone else since the person was last asked something (or
+		# has just started, with other people in it): if so, the next question they're asked rings the
+		# bell, to call them back to the game.
+		self.waited = False
 		self.details = False  # whether a question that lists cards says what each one does (the 'details' command)
 		self.autoplay_paused = False  # whether the person has turned autoplay off for now, to be asked everything (the 'autoplay' command)
 		# The ids of the questions the person answered (not autoplay), in order: 'undo' goes back to the last.
@@ -94,6 +98,7 @@ class Client:
 		elif kind == "waiting":
 			# Said once while the same player keeps deciding, and again on a new turn or after your own question.
 			seat = message["player"]
+			self.waited = True
 			if seat != self.waiting_for:
 				self.waiting_for = seat
 				name = self.players[seat] if seat < len(self.players) else f"seat {seat}"
@@ -144,6 +149,10 @@ class Client:
 		if not self.welcomed:
 			self.welcomed = True
 			you = message["you"]
+			# The game has just started, maybe after a wait in the lobby: the first question rings the
+			# bell, unless everyone else is a bot, who never keeps anyone waiting.
+			bots = message.get("bots", [])
+			self.waited = any(seat != you and seat not in bots for seat in range(len(self.players)))
 			players = [f"{name} (you)" if seat == you else name for seat, name in enumerate(self.players)]
 			self.line(f"Players, in turn order: {", ".join(players)}")
 			self.show_setup(message)
@@ -248,13 +257,17 @@ class Client:
 	def answer(self, question: dict, autoplay: bool = True) -> dict:
 		"""
 		The reply to question: autoplay's, if a setting that's on answers it (and autoplay is
-		allowed, and not turned off for now), or else the person's.
+		allowed, and not turned off for now), or else the person's. Asking the person rings the
+		bell if the game has waited for someone else since they were last asked: their go has come.
 		"""
 		ask = ask_from_json(question["ask"])
 		if autoplay and not self.autoplay_paused and ask is not None:
 			automatic = self.autoplay.answer(question, ask, PlayerView.from_json(question["view"]), self.book)
 			if automatic is not None:
 				return automatic
+		if self.waited:
+			self.waited = False
+			self.screen.bell()
 		match ask:
 			case CardsAsk():
 				return self.choose_cards(question, ask)

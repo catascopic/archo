@@ -61,7 +61,7 @@ internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
  * sent again on a resume, which can be partway through a turn, so the cards are described as they
  * are all game ([CardInfo]), not as this turn has them (Bridge, Inheritance).
  */
-internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false) = ServerMessage.Welcome(
+internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: List<Int> = emptyList()) = ServerMessage.Welcome(
 	protocol = PROTOCOL_VERSION,
 	you = you.index,
 	players = game.players.map { it.name },
@@ -77,6 +77,7 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false) = Serve
 	},
 	events = game.events.map { CardInfo(it.name, costText(it.cost, 0), listOf("Event"), summaryOf(it)) },
 	cheats = cheats,
+	bots = bots,
 )
 
 /** The last message to the player in seat [you]: the result, as they'd read it in the console. */

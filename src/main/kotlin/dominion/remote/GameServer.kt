@@ -77,6 +77,9 @@ class GameServer(
 	/** Who sits where, once the game has started: the remote players' seats have their deciders. */
 	private var seats: List<Seat> = emptyList()
 
+	/** The bots' seats, once the game has started: told to each player in the welcome. */
+	private var botSeats: List<Int> = emptyList()
+
 	/** The questions players have asked to go back to, in the order asked, for the game to do: see [play]. */
 	private val undos = Channel<Pair<Remote, Int>>(Channel.UNLIMITED)
 
@@ -274,11 +277,14 @@ class GameServer(
 	private fun seat(random: Random): List<Seat> {
 		// `order[seat]` is who sits there: an index into the remote players, then the bots.
 		val order = seatOrder(random)
+		botSeats = order.indices.filter { seat -> order[seat] >= remotes.size }
 		return order.mapIndexed { seat, who ->
 			if (who < remotes.size) {
 				val remote = remotes[who]
 				remote.seat = seat
-				remote.decider = RemoteDecider(seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) }, cheats = cheats)
+				remote.decider = RemoteDecider(
+					seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) }, cheats = cheats, bots = botSeats,
+				)
 				Seat(remote.name, remote.decider)
 			} else {
 				bots[who - remotes.size]
@@ -325,6 +331,7 @@ class GameServer(
 				undone(game, remote.name, prompt)
 			},
 			cheats = cheats,
+			bots = botSeats,
 		)
 		seats = seats.mapIndexed { seat, it -> if (seat == remote.seat) Seat(remote.name, remote.decider) else it }
 		return newGame(seats, random)

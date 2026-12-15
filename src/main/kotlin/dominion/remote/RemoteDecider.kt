@@ -51,6 +51,8 @@ import kotlinx.coroutines.channels.SendChannel
  *
  * With [cheats] on (`--cheat`), the player can give anyone a card instead of answering
  * ([ClientMessage.Give]). It's a reply like any other, so it's kept and replayed with the rest.
+ *
+ * [bots] are the seats of the bots, for the welcome.
  */
 class RemoteDecider(
 	private val seat: Int,
@@ -61,6 +63,7 @@ class RemoteDecider(
 	private val undoing: Boolean = false,
 	private val undone: (Game, String) -> Unit = { _, _ -> },
 	private val cheats: Boolean = false,
+	private val bots: List<Int> = emptyList(),
 ) : Decider {
 	private val viewer = PlayerId(seat)
 	private val sight = Sight(viewer)
@@ -90,7 +93,7 @@ class RemoteDecider(
 
 	/** Sends the [ServerMessage.Welcome], then what has happened so far. Call it as the game starts. */
 	suspend fun start(game: Game) {
-		outgoing.send(welcome(game, viewer, cheats))
+		outgoing.send(welcome(game, viewer, cheats, bots))
 		catchUp(game)
 	}
 
@@ -102,7 +105,7 @@ class RemoteDecider(
 	 * question, as usual.
 	 */
 	suspend fun replay(game: Game) {
-		outgoing.send(welcome(game, viewer, cheats))
+		outgoing.send(welcome(game, viewer, cheats, bots))
 		// Seen again from the start, with a new Sight and formatter, since both keep track as they go.
 		val events = seenEvents(game, 0 until sent, Sight(viewer), EventFormatter(game, viewer))
 		if (events.isNotEmpty()) outgoing.send(ServerMessage.Events(events))

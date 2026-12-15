@@ -519,6 +519,51 @@ class Cheating(unittest.TestCase):
 		self.assertNotIn("Cheats on", shown)
 
 
+class TheBell(unittest.TestCase):
+	"""The bell rings when the person is asked something after the game has waited for someone else."""
+
+	QUESTION = {
+		"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
+		"ask": card_ask([offered(1, "Copper")]), "view": view([{"id": 1, "name": "Copper"}]),
+	}
+
+	def client(self, typed):
+		lines = iter(typed)
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: next(lines, None))
+		client.screen.book = CardBook(CARDS)
+		client.players = ["Max", "Ann"]
+		return client, shown
+
+	def test_it_rings_once_the_game_has_waited_for_someone_else(self):
+		client, shown = self.client(["1", "1"])
+		client.handle({"type": "waiting", "player": 1})
+		client.handle(self.QUESTION)
+		self.assertEqual(1, shown.count("\a"))
+		client.handle(self.QUESTION | {"id": 2})
+		self.assertEqual(1, shown.count("\a"), "not again: the question before was theirs too")
+
+	def test_it_doesnt_ring_with_no_wait_before(self):
+		client, shown = self.client(["1"])
+		client.handle(self.QUESTION)
+		self.assertNotIn("\a", shown)
+
+	def test_it_rings_at_the_first_question_with_another_person_in_the_game(self):
+		client, shown = self.client(["1", "1"])
+		client.handle(WELCOME)
+		client.handle(self.QUESTION)
+		self.assertEqual(1, shown.count("\a"))
+		client.handle(WELCOME)  # sent again on coming back after a dropped connection
+		client.handle(self.QUESTION | {"id": 2})
+		self.assertEqual(1, shown.count("\a"), "only as the game starts")
+
+	def test_not_at_the_first_question_when_everyone_else_is_a_bot(self):
+		client, shown = self.client(["1"])
+		client.handle(WELCOME | {"bots": [1]})
+		client.handle(self.QUESTION)
+		self.assertNotIn("\a", shown)
+
+
 class Addresses(unittest.TestCase):
 	def test_addresses(self):
 		self.assertEqual(("localhost", 7777), parse_address("localhost"))

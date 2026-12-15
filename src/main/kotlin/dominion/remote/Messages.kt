@@ -103,6 +103,8 @@ sealed interface ServerMessage {
 		val events: List<CardInfo> = emptyList(),
 		/** Whether cheats are on (`--cheat`): any player can [ClientMessage.Give] a card. */
 		val cheats: Boolean = false,
+		/** The seats of the bots: the other seats are people, who can keep the game waiting. */
+		val bots: List<Int> = emptyList(),
 	) : ServerMessage
 
 	/**

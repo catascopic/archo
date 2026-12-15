@@ -64,6 +64,8 @@ class GameServerTest {
 			assertEquals(played.players.map { it.name }, ann.welcome.players, "the welcome has the seats in order")
 			assertEquals("Ann", ann.welcome.players[ann.welcome.you])
 			assertEquals("Ben", ben.welcome.players[ben.welcome.you])
+			assertEquals(listOf(ann.welcome.players.indexOf("Bot")), ann.welcome.bots, "the welcome says which seat is the bot's")
+			assertEquals(ann.welcome.bots, ben.welcome.bots)
 			assertEquals(played.players.map(played::score), ann.result.scores)
 			assertEquals(ann.result.scores, ben.result.scores)
 			assertEquals(played.kingdom.map { it.name }, ann.welcome.kingdom)
