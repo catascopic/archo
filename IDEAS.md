@@ -234,6 +234,16 @@ Scavenger's "put your deck into your discard pile"). A card's own "choose one" i
 its key is the card, the enum's name and the constant's, which don't change if a choice is added or
 reordered, and say what the choice is.
 
+**The Python client words its questions from the data (`prompts.py`).** Card choices from `wording` and the
+question's zone, yes/no about a card from its purpose and card, the Chancellor-like yes/no from the asking card,
+a name from `why` and the card, Coffers, Debt and overpaying from their purposes. Left to the server's words: a
+card's own prompt (no `wording`), option questions (their labels are the cards' text), a bid (what it's for, Mountain
+Pass's VP, isn't in the data), and a choice from more than one zone (Raze, Hermit). A script that played random games
+and compared the two wordings found them the same on every question it checked (a few hundred, in 40 random
+kingdoms), apart from what it fixed: a Supply choice's piles are one zone, and a suffix or a `where` has its amounts as
+tokens. Qualifiers are worded in a fixed order (cost, other than, isn't, then a card's own), where the Kotlin does it in
+the order the card gave them; no card has two kinds yet.
+
 **Where the cards are is on the question (protocol 26).** `Ask.Cards` and `Ask.Buy` have `zone`, where all
 of the options are, when they're all in one (nearly always); an `OfferedCard` then has no `zone`. Where they
 aren't (Hermit: the discard pile or the hand), there's no question `zone` and each card says its own. The

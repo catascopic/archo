@@ -76,7 +76,8 @@ internal fun asked(game: Game, choice: CardChoice) = offeredCards(game, choice.o
 private class Offered(val zone: ZoneRef?, val cards: List<OfferedCard>)
 
 private fun offeredCards(game: Game, cards: List<Card>): Offered {
-	val zones = cards.map { zoneRef(game, game.zoneOf(it)!!) }
+	// Every Supply pile is a zone of its own, but to a question they're all "the Supply".
+	val zones = cards.map { zoneRef(game, game.zoneOf(it)!!).let { zone -> if (zone.kind == ZoneKind.SUPPLY) ZoneRef(ZoneKind.SUPPLY, "Supply") else zone } }
 	val shared = zones.distinct().singleOrNull()
 	return Offered(shared, cards.mapIndexed { i, card -> OfferedCard(card.id, card.def.name, if (shared == null) zones[i] else null) })
 }
@@ -86,8 +87,8 @@ internal fun wordingInfo(wording: CardWording) = Wording(
 	allowed = specInfo(wording.what),
 	min = wording.min,
 	max = wording.max.takeIf { it != ANY_NUMBER },
-	verb = wording.verb,
-	suffix = wording.suffix,
+	verb = wording.verb?.let(::markup),
+	suffix = wording.suffix?.let(::markup),
 	doneBy = wording.doneBy,
 	to = wording.to,
 )
@@ -122,7 +123,7 @@ internal fun specInfo(spec: CardSpec): SpecInfo {
 		},
 		except = qualifiers.filterIsInstance<CardSpec.Except>().map { it.card.name },
 		exceptTypes = qualifiers.filterIsInstance<CardSpec.ExceptTypes>().flatMap { it.types.map { type -> "$type" } },
-		where = qualifiers.filterIsInstance<CardSpec.Where>().map { it.description },
+		where = qualifiers.filterIsInstance<CardSpec.Where>().map { markup(it.description) },
 	)
 }
 

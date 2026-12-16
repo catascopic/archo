@@ -72,6 +72,21 @@ class WordingTest : CardTest(players = 2) {
 	}
 
 	@Test
+	fun `amounts in the wording are tokens, as everywhere`() {
+		val choice = CardChoice("?", dominion.game.Purpose.TRASH, emptyList(), 0, 1, wording = dominion.game.CardWording(AnyCard.where("costing \$3") { true }, 0, 1, suffix = "for +\$5"))
+		val sent = assertNotNull(wording(choice))
+		assertEquals("for +{\$5}", sent.suffix)
+		assertEquals(listOf("costing {\$3}"), sent.allowed.where)
+	}
+
+	@Test
+	fun `a question's cards in more than one Supply pile are still in one zone`() {
+		val ask = asked(game, CardChoice("?", dominion.game.Purpose.TRASH, game.supply.topCards.take(2), 0, 1)).ask as Ask.Cards
+		assertEquals(ZoneKind.SUPPLY, ask.zone?.kind)
+		assertNull(ask.options.first().zone)
+	}
+
+	@Test
 	fun `any number is left out, not sent as a huge one`() {
 		val choice = CardChoice("Discard any number", dominion.game.Purpose.DISCARD, emptyList(), 0, 0, wording = dominion.game.CardWording(AnyCard, 0, dominion.game.ANY_NUMBER))
 		val sent = assertNotNull(wording(choice))

@@ -4,7 +4,7 @@ import argparse
 import unittest
 
 from dominion_client.client import Client
-from dominion_client.messages import Cost, OrderAsk, PlayerView
+from dominion_client.messages import Cost, OrderAsk, PlayerView, ask_from_json
 from dominion_client.screen import CardBook, Screen, add_display_options, collapse_repeats, join_bonuses
 
 from .fixtures import CARDS, view
@@ -121,7 +121,7 @@ class Showing(unittest.TestCase):
 		self.assertIn(client.screen.paint("Silver"), text)
 		self.assertIn(client.screen.paint("Copper"), text)
 		self.assertIn("Skip", text.replace(client.screen.paint("Silver"), "").replace(client.screen.paint("Copper"), ""))
-		self.assertEqual("Gold: " + client.screen.paint("Silver"), client.prompt({"prompt": "Gold: Silver", "cards": ["Silver"]}))
+		self.assertEqual("Gold: " + client.screen.paint("Silver"), client.prompt({"prompt": "Gold: Silver", "cards": ["Silver"], "view": view(), "player": 0}, ask_from_json({"type": "option", "options": ["a"]})))
 
 	def test_cards_to_put_back_in_an_order_are_painted(self):
 		shown = []
