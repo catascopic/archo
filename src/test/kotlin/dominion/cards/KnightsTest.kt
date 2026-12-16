@@ -2,13 +2,14 @@ package dominion.cards
 
 import dominion.bots.BalancedBuyRules
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
 import dominion.cli.parseCardNames
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.CardType
 import dominion.game.Game
+import dominion.game.GameEvent
+import dominion.game.MoveReason
 import dominion.game.Seat
 import dominion.game.Sight
 import dominion.game.SupplyPile
@@ -190,10 +191,9 @@ class KnightsTest : CardTest(
 		bob.script.pick(Estate)
 		carol.script.pick(Estate)
 		play(SirMichael)
-		val log = EventFormatter(game).let { formatter -> game.log.mapNotNull(formatter::describe).map { it.trim() } }
-		val carolDiscards = log.indexOfFirst { it.startsWith("Carol discards") }
-		val bobReveals = log.indexOfFirst { it.startsWith("Bob reveals") }
-		assertTrue(carolDiscards in 0..<bobReveals, log.joinToString("\n"))
+		val carolDiscards = game.log.indexOfFirst { it is GameEvent.Moved && it.reason == MoveReason.DISCARD && it.from === carol.hand }
+		val bobReveals = game.log.indexOfFirst { it is GameEvent.Revealed && it.player == bob.id }
+		assertTrue(carolDiscards in 0..<bobReveals, "Carol discards at $carolDiscards, Bob reveals at $bobReveals")
 	}
 
 	@Test

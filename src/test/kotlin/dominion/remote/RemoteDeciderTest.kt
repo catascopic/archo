@@ -49,7 +49,9 @@ class RemoteDeciderTest : CardTest(players = 3) {
 		next<ServerMessage.Welcome>()
 		PlayerScope(game, bob).gain(Silver)
 		remote.waitingFor(game, seat = 1)
-		assertEquals("  Bob gains Silver", next<ServerMessage.Events>().events.single().text)
+		val gain = next<ServerMessage.Events>().events.single().event as EventData.Move
+		assertEquals("Silver", gain.card?.name)
+		assertEquals("GAIN", gain.reason)
 		assertEquals(ServerMessage.Waiting(1), next<ServerMessage.Waiting>())
 	}
 
@@ -68,9 +70,7 @@ class RemoteDeciderTest : CardTest(players = 3) {
 
 		val (gain, draw) = next<ServerMessage.Events>().events
 		assertEquals("Silver", (gain.event as EventData.Move).card?.name)
-		assertEquals("  You gain Silver", gain.text)
 		assertNull((draw.event as EventData.Move).card, "Bob's draw is unseen")
-		assertNull(draw.text, "the log leaves draws out")
 
 		val question = next<ServerMessage.Question>()
 		assertEquals(0, question.player)

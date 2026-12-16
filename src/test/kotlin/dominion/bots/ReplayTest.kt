@@ -4,7 +4,7 @@ import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.Doctor
 import dominion.cards.Journeyman
 import dominion.cards.WishingWell
-import dominion.cli.EventFormatter
+import dominion.cli.LogLines
 import dominion.cli.chooseExtraPiles
 import dominion.game.Game
 import dominion.game.KingdomPile
@@ -19,13 +19,13 @@ import kotlinx.coroutines.runBlocking
  * word for word. Nothing may depend on an order that isn't fixed, like a `HashMap`'s of cards.
  */
 class ReplayTest {
-	/** Every line of a bot game's log, as its first player reads it. */
+	/** Every line of a bot game's log. */
 	private fun logOf(seed: Int, kingdom: List<KingdomPile>): List<String> = runBlocking {
 		val extraPiles = chooseExtraPiles(kingdom, CURRENT_KINGDOM_CARDS, Random(seed))
 		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), extraPiles = extraPiles)
 		game.playToEnd(turnLimit = 300)
-		val formatter = EventFormatter(game, viewer = game.players[0].id)
-		game.log.mapNotNull(formatter::describe)
+		val words = LogLines(game)
+		game.log.mapNotNull(words::line)
 	}
 
 	@Test

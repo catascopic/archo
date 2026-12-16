@@ -653,9 +653,11 @@ Decided along the way:
     nothing batched or left out but the move into play, which the `Played` event says already. The
     header says so, since these files now show hidden cards. `undone` no longer replays anything into
     a formatter. `GameLog`'s unused `viewerSeat` option went.
-  - `text` is still sent, and `EventFormatter` still words the demo and many tests. Next: the demo
-    (print the new lines, or drop it), move those tests to events, then drop `text` from `SeenEvent` and
-    delete `EventFormatter`, `joinBonuses` and `collapseRepeats`.
+  - The demo prints the same lines, and the card tests that checked the log's wording now check the
+    events (a typed `GameEvent` in `game.log`, or for what a player sees of one, `Sight`), so only
+    `EventFormatterTest`, which tests the formatter itself, still uses it. `text` is still sent
+    (`RemoteDecider`). Next: drop `text` from `SeenEvent`, then delete `EventFormatter`,
+    `EventFormatterTest`, `joinBonuses` and `collapseRepeats`.
 - **Saving games.** A game is its settings, its seed and the replies taken, everyone's, in order:
   playing it again from those gives the game as it was (which is how undo already works). So a
   server can save each game as that, as it goes, and bring games back after a restart by

@@ -1,7 +1,6 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Game
@@ -40,8 +39,7 @@ class BandOfMisfitsTest : CardTest(
 		assertEquals(1, turn.actions, "Smithy gives no Actions (the test plays Band of Misfits without spending one)")
 		val played = game.log.filterIsInstance<GameEvent.Played>().last()
 		assertTrue(played.leftIn is SupplyPile)
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice plays Smithy from the Supply, leaving it there" })
+		assertEquals(Smithy, played.card.def)
 	}
 
 	@Test

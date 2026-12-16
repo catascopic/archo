@@ -1,10 +1,10 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Game
+import dominion.game.GameEvent
 import dominion.game.NameChoice
 import dominion.game.NameFor
 import dominion.game.Player
@@ -29,8 +29,6 @@ class ProsperityNamingTest : CardTest(
 	players = 3,
 	kingdom = listOf(WarChest, Contraband, Laboratory, Market, Smithy, Village, Moat, Cellar, Chapel, Workshop),
 ) {
-	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
-
 	// ---- War Chest ----
 
 	@Test
@@ -42,7 +40,7 @@ class ProsperityNamingTest : CardTest(
 
 		assertEquals(listOf<CardDef>(Market), alice.discard.defs())
 		assertEquals(0, turn.coins, "War Chest makes no \$")
-		assertTrue("  Bob names Laboratory" in log(), log().toString())
+		assertTrue(GameEvent.CardNamed(bob.id, Laboratory) in game.log)
 	}
 
 	@Test

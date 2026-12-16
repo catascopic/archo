@@ -1,8 +1,10 @@
 package dominion.cards
 
-import dominion.cli.EventFormatter
 import dominion.game.CardDef
 import dominion.game.CardTest
+import dominion.game.GameEvent
+import dominion.game.MoveReason
+import dominion.game.Sight
 import dominion.game.Turn
 import dominion.game.defs
 import dominion.game.put
@@ -242,8 +244,8 @@ class CornucopiaGuildsTest : CardTest(players = 3, kingdom = listOf(Farmhands, A
 		game.put(alice.hand, Silver)
 		alice.script.pick(Silver)
 		runBlocking { alice.gains(Farmhands) }
-		val log = EventFormatter(game, viewer = bob.id)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice sets aside Silver" })
+		val seenByBob = game.log.map(Sight(bob.id)::see)
+		assertTrue(seenByBob.any { it is GameEvent.Moved && it.reason == MoveReason.SET_ASIDE && it.card.def == Silver })
 	}
 
 	// ---- Remake ----

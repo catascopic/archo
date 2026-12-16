@@ -1,7 +1,6 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.Action
 import dominion.game.CardChoice
 import dominion.game.Card
@@ -9,8 +8,10 @@ import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.MoveReason
 import dominion.game.OngoingScope
 import dominion.game.Option
+import dominion.game.Placement
 import dominion.game.Play
 import dominion.game.OptionChoice
 import dominion.game.Purpose
@@ -29,8 +30,6 @@ import kotlinx.coroutines.runBlocking
 class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassador, Embargo, ThroneRoom, Moat)) {
 	private fun pile(card: CardDef) = game.supply.pileNamed(card.name)!!
 
-	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
-
 	// ---- Ambassador ----
 
 	@Test
@@ -43,7 +42,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		assertEquals(listOf<CardDef>(Estate), bob.discard.defs())
 		assertEquals(listOf<CardDef>(Estate), carol.discard.defs())
 		assertEquals(12 + 2 - 2, pile(Estate).size)
-		assertTrue("  You return Estate to the Supply" in log(), log().toString())
+		assertEquals(2, game.log.count { it is GameEvent.Moved && it.reason == MoveReason.RETURN && it.card.def == Estate && it.from === alice.hand })
 	}
 
 	@Test
@@ -82,7 +81,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		alice.script.pick(Estate)
 		turn.buyPhase()
 		assertEquals(listOf<CardDef>(Curse, Estate), alice.discard.defs())
-		assertTrue("  You gain Curse" in log(), log().toString())
+		assertTrue(game.log.any { it is GameEvent.Moved && it.reason == MoveReason.GAIN && it.card.def == Curse && it.to === alice.discard })
 	}
 
 	@Test
@@ -196,8 +195,8 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		assertEquals(2, turn.actions)
 		assertEquals(1, alice.hand.size)
 		assertEquals(listOf<CardDef>(Copper, Copper, Gold), alice.deck.defs())
-		assertTrue("  You look at the bottom card of your deck, Gold" in log(), log().toString())
-		assertTrue("  You put it on top of your deck" in log(), log().toString())
+		assertTrue(game.log.any { it is GameEvent.Moved && it.card.def == Gold && it.from === alice.deck && it.fromBottom })
+		assertTrue(game.log.any { it is GameEvent.Moved && it.card.def == Gold && it.reason == MoveReason.PUT && it.to === alice.deck })
 	}
 
 	@Test
@@ -209,7 +208,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		val moves = game.log.filterIsInstance<GameEvent.Moved>().filter { it.card.def == Gold }
 		assertEquals(listOf(alice.deck, moves[0].to), moves.map { it.from })
 		assertTrue(moves[0].to != alice.deck)
-		assertTrue("  You put it back on the bottom" in log(), log().toString())
+		assertEquals(Placement.Bottom, moves.last().placement)
 	}
 
 	@Test

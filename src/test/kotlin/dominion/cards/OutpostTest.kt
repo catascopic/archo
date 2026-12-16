@@ -1,7 +1,6 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.Action
 import dominion.game.CardDef
 import dominion.game.Game
@@ -93,8 +92,7 @@ class OutpostTest {
 		aliceJustEndsTurn()
 		playTurn()
 
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "=== Turn 2: Alice (extra turn) ===" })
+		assertTrue(GameEvent.TurnStarted(alice.id, turnNumber = 2, extra = true) in game.log)
 	}
 
 	@Test

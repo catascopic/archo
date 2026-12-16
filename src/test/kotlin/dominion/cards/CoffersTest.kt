@@ -1,12 +1,12 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.CardChoice
 import dominion.game.CardTest
 import dominion.game.GainLimit
+import dominion.game.GameEvent
 import dominion.game.MinusCoinToken
 import dominion.game.Phase
 import dominion.game.PlayerScope
@@ -102,9 +102,8 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		alice.script.pickNothing()
 		alice.script.pickNothing()
 		play(Hamlet)
-		val lines = game.log.mapNotNull(EventFormatter(game, viewer = bob.id)::describe).map { it.trim() }
-		assertContains(lines, "Alice takes 2 Coffers (2 now)")
-		assertContains(lines, "Alice spends 2 Coffers for +\$2 (0 left)")
+		assertContains(game.log, GameEvent.CoffersTaken(alice.id, 2, 2))
+		assertContains(game.log, GameEvent.CoffersSpent(alice.id, 2, 0))
 	}
 
 	// ---- Candlestick Maker ----

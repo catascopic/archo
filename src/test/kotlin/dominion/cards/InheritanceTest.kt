@@ -1,6 +1,5 @@
 package dominion.cards
 
-import dominion.cli.EventFormatter
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.CardType
@@ -52,8 +51,7 @@ class InheritanceTest : CardTest(
 		assertTrue(smithy in game.cardsOf(alice), "it's one of Alice's cards, for scoring too")
 		assertTrue(turn.gainedBy(alice).isEmpty(), "setting it aside isn't gaining it")
 
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice puts their Estate token on Smithy" })
+		assertTrue(GameEvent.EstateTokenMoved(alice.id, Smithy) in game.log)
 		assertEquals(listOf("Estate token on Smithy (on your turns, Estates play it)"), alice.extensions.shown())
 	}
 

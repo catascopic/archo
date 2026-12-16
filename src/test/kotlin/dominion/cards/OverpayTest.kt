@@ -1,10 +1,10 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Cost
+import dominion.game.GameEvent
 import dominion.game.PaymentChoice
 import dominion.game.PlayerScope
 import dominion.game.chosen
@@ -46,8 +46,7 @@ class OverpayTest : CardTest(
 		runBlocking { turn.buyPhase() }
 		assertEquals(0, turn.coins)
 		assertEquals(2, count(Silver))
-		val lines = game.log.mapNotNull(EventFormatter(game, viewer = bob.id)::describe).map { it.trim() }
-		assertContains(lines, "Alice buys Masterpiece, overpaying \$2")
+		assertContains(game.log, GameEvent.Bought(alice.id, Masterpiece, Cost(2)))
 	}
 
 	@Test

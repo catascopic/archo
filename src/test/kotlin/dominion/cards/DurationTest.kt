@@ -1,7 +1,6 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.Action
 import dominion.game.CardChoice
 import dominion.game.CardDef
@@ -9,10 +8,13 @@ import dominion.game.CardTest
 import dominion.game.CardType
 import dominion.game.FaceDownZone
 import dominion.game.Game
+import dominion.game.GameEvent
+import dominion.game.MoveReason
 import dominion.game.Play
 import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.Seat
+import dominion.game.Sight
 import dominion.game.Turn
 import dominion.game.chosen
 import dominion.game.defs
@@ -157,8 +159,7 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
 	fun `the log shows the ability happening`() {
 		play(Caravan)
 		nextTurn()
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice resolves Caravan from last turn" })
+		assertTrue(game.log.any { it is GameEvent.LaterAbilityResolved && it.player == alice.id && it.card.def == Caravan && !it.eachTurn })
 	}
 
 	// ---- Haven: a Duration that sets a card aside ----
@@ -259,10 +260,12 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
 		game.put(alice.hand, Gold)
 		alice.script.pick(Gold)
 		play(Haven)
-		fun lines(viewer: Player?) = EventFormatter(game, viewer?.id).let { log -> game.log.mapNotNull(log::describe).map { it.trim() } }
-		assertTrue("You set aside Gold" in lines(alice))
-		assertTrue("Alice sets aside a card" in lines(bob))
-		assertTrue("Alice sets aside a card" in lines(null))
+		fun seenBy(viewer: Player?) = game.log.map(Sight(viewer?.id)::see)
+		assertTrue(seenBy(alice).any { it is GameEvent.Moved && it.reason == MoveReason.SET_ASIDE && it.card.def == Gold })
+		for (others in listOf(seenBy(bob), seenBy(null))) {
+			assertTrue(others.any { it is GameEvent.UnseenMove && it.reason == MoveReason.SET_ASIDE })
+			assertTrue(others.none { it is GameEvent.Moved && it.reason == MoveReason.SET_ASIDE })
+		}
 	}
 }
 

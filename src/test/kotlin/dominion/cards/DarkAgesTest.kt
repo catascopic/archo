@@ -1,7 +1,6 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
 import dominion.cli.decideShelters
 import dominion.game.Action
@@ -10,6 +9,7 @@ import dominion.game.CardType
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.KingdomCard
+import dominion.game.MoveReason
 import dominion.game.Play
 import dominion.game.ScriptedDecider
 import dominion.game.Seat
@@ -637,8 +637,7 @@ class DarkAgesTest : CardTest(
 		assertEquals(3, turn.coins)
 		assertTrue(alice.inPlay.isEmpty())
 		assertEquals(16, pile("Spoils").size)
-		val log = EventFormatter(game, viewer = bob.id).let { f -> game.log.mapNotNull(f::describe) }
-		assertTrue("  Alice returns Spoils to the Spoils pile" in log, log.toString())
+		assertTrue(game.log.any { it is GameEvent.Moved && it.reason == MoveReason.RETURN && it.card.def == Spoils })
 	}
 
 	@Test
@@ -883,8 +882,8 @@ class DarkAgesTest : CardTest(
 	fun `the log names the Ruins gained, which was on top for all to see`() {
 		val top = ruinsOnTop(1).single()
 		play(Marauder)
-		val log = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
-		assertTrue(log.any { it.startsWith("  Bob gains ${top.name}") }, log.toString())
+		val seenByAlice = game.log.map(Sight(alice.id)::see)
+		assertTrue(seenByAlice.any { it is GameEvent.Moved && it.reason == MoveReason.GAIN && it.to === bob.discard && it.card.def.name == top.name })
 	}
 
 	// ---- Looters ----

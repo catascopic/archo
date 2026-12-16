@@ -1,7 +1,6 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
 import dominion.game.CardDef
 import dominion.game.Game
@@ -85,8 +84,7 @@ class PreviewTest : CardTest(
 	@Test
 	fun `the log shows it going to the mat`() {
 		play(DistantLands)
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice puts Distant Lands on their Tavern mat" })
+		assertTrue(game.log.any { it is GameEvent.Moved && it.card.def == DistantLands && it.to === alice.tavernMat })
 	}
 }
 

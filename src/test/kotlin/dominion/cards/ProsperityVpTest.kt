@@ -1,11 +1,11 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.CardChoice
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Game
+import dominion.game.GameEvent
 import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.Purpose
@@ -29,8 +29,6 @@ class ProsperityVpTest : CardTest(
 	players = 3,
 	kingdom = listOf(Monument, Bishop, Investment, Collection, CountingHouse, Mountebank, Bridge, Tiara, Smithy, Moat),
 ) {
-	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
-
 	/** Empties the Supply pile of [card]. */
 	private fun emptyPile(card: CardDef) {
 		val pile = game.supply.pileNamed(card.name)!!
@@ -46,7 +44,7 @@ class ProsperityVpTest : CardTest(
 		play(Monument)
 		assertEquals(2, alice.vpTokens)
 		assertEquals(1 + 2, game.score(alice), "the Estate, and the tokens")
-		assertTrue("  You take 1 VP token (2 now)" in log(), log().toString())
+		assertTrue(GameEvent.VpTokensTaken(alice.id, 1, 2) in game.log)
 	}
 
 	// ---- Monument ----
@@ -123,7 +121,7 @@ class ProsperityVpTest : CardTest(
 		assertEquals(2, alice.vpTokens, "Copper and Silver; two Coppers count once")
 		assertEquals(0, turn.coins)
 		assertEquals(setOf(Gold, Investment), game.trash.defs().toSet())
-		assertTrue(log().any { it.startsWith("  You reveal your hand: ") }, log().toString())
+		assertTrue(game.log.any { it is GameEvent.Revealed && it.player == alice.id && it.wholeHand })
 	}
 
 	@Test
@@ -186,7 +184,7 @@ class ProsperityVpTest : CardTest(
 		play(CountingHouse)
 		assertEquals(listOf<CardDef>(Copper, Copper), alice.hand.defs())
 		assertEquals(listOf<CardDef>(Estate, Copper, Silver), alice.discard.defs())
-		assertTrue("  You reveal Copper, Copper" in log(), log().toString())
+		assertTrue(game.log.any { it is GameEvent.Revealed && it.player == alice.id && it.cards.map { card -> card.def } == listOf(Copper, Copper) })
 	}
 
 	@Test

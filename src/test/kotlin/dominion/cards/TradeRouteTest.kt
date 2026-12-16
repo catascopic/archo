@@ -1,10 +1,10 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Game
+import dominion.game.GameEvent
 import dominion.game.Seat
 import dominion.game.defs
 import dominion.game.put
@@ -25,7 +25,6 @@ class TradeRouteTest : CardTest(
 	players = 2,
 	kingdom = listOf(TradeRoute, Gardens, GreatHall, Lurker, Watchtower, Workshop),
 ) {
-	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
 	private fun tokenOf(card: CardDef) = game.supply.pileNamed(card.name)!!.extensions.get<TradeRoute.Token>()
 	private fun hasToken(card: CardDef) = tokenOf(card)?.onPile == true
 	private val mat get() = game.extensions.getOrPut(TradeRoute::Mat).tokens
@@ -59,7 +58,7 @@ class TradeRouteTest : CardTest(
 		alice.gains(Estate)
 		assertEquals(1, mat)
 		assertFalse(hasToken(Estate))
-		assertTrue("  The Trade Route token on the Estate pile moves to the Trade Route mat (1 there now)" in log(), log().toString())
+		assertTrue(GameEvent.TradeRouteTokenMoved("Estate", 1) in game.log)
 		alice.gains(Estate)
 		assertEquals(1, mat, "it's moved only once")
 		bob.gains(Duchy)

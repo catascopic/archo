@@ -19,14 +19,12 @@ import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.path
 import com.github.ajalt.clikt.parameters.types.restrictTo
 import dominion.cards.EXPANSIONS
-import dominion.cli.EventFormatter
+import dominion.cli.LogLines
 import dominion.cli.GameLog
 import dominion.cli.LoggingDecider
 import dominion.cli.NameColors
 import dominion.cli.Symbols
 import dominion.cli.KingdomNames
-import dominion.cli.collapseRepeats
-import dominion.cli.joinBonuses
 import dominion.cli.resultLines
 import dominion.game.Game
 import dominion.game.Seat
@@ -406,8 +404,9 @@ private suspend fun watchBots(seed: Int, seedText: String, setup: Setup, random:
 	val game = setup.game(listOf(Seat("Alice", LoggingDecider(alice.make(), log)), Seat("Bob", LoggingDecider(bob.make(), log))), random)
 	game.playToEnd()
 	log.finish(game, resultLines(game))
-	val formatter = EventFormatter(game)
-	collapseRepeats(joinBonuses(game.log.mapNotNull(formatter::describe))).forEach { println(symbols.render(it)) }
+	// The same lines as the log file's, every move included.
+	val words = LogLines(game)
+	game.log.mapNotNull(words::line).forEach { println(symbols.render(it)) }
 	printScores(game, colors)
 }
 

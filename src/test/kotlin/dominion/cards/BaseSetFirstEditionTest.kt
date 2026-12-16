@@ -1,7 +1,6 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.CardChoice
 import dominion.game.CardDef
 import dominion.game.CardTest
@@ -26,8 +25,6 @@ import kotlinx.coroutines.runBlocking
  * on top.
  */
 class BaseSetFirstEditionTest : CardTest(players = 3, kingdom = listOf(Moat, Tunnel)) {
-	private fun log() = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
-
 	// ---- Adventurer ----
 
 	@Test
@@ -65,7 +62,7 @@ class BaseSetFirstEditionTest : CardTest(players = 3, kingdom = listOf(Moat, Tun
 		assertEquals(2, turn.coins)
 		assertTrue(alice.deck.isEmpty())
 		assertEquals(setOf(Copper, Gold), alice.discard.defs().toSet())
-		assertTrue("  You put your deck (2 cards) into your discard pile" in log(), log().toString())
+		assertTrue(GameEvent.DeckPutIntoDiscardPile(alice.id, 2) in game.log)
 	}
 
 	@Test

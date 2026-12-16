@@ -5,7 +5,6 @@ import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Smithy
 import dominion.cards.Talisman
-import dominion.cli.EventFormatter
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,10 +42,7 @@ class CheatTest : CardTest(players = 2, kingdom = listOf(Smithy, Talisman)) {
 		assertTrue(smithy in bob.hand)
 		assertEquals(0, game.cardsOf(alice).count { it.def == Smithy }, "Talisman did nothing")
 		assertTrue(game.log.none { it is GameEvent.CardMove && it.reason == MoveReason.GAIN })
-		val lines = { viewer: PlayerId? -> EventFormatter(game, viewer).let { log -> game.log.mapNotNull(log::describe).map { it.trim() } } }
-		assertTrue("Alice cheats: Smithy into Bob's hand" in lines(null))
-		assertTrue("You cheat: Smithy into Bob's hand" in lines(alice.id))
-		assertTrue("Alice cheats: Smithy into your hand" in lines(bob.id))
+		assertTrue(GameEvent.Given(alice.id, bob.id, Smithy) in game.log, "in everyone's log, whoever it was given to")
 	}
 
 	@Test
@@ -57,8 +53,7 @@ class CheatTest : CardTest(players = 2, kingdom = listOf(Smithy, Talisman)) {
 		alice.script.pickNothing()
 		runBlocking { turn.buyPhase() }
 		assertEquals(gold, bob.deck.top)
-		val log = EventFormatter(game, alice.id).let { formatter -> game.log.mapNotNull(formatter::describe).map { it.trim() } }
-		assertTrue("You cheat: Gold onto Bob's deck" in log, "$log")
+		assertTrue(GameEvent.Given(alice.id, bob.id, Gold, onDeck = true) in game.log)
 	}
 
 	@Test

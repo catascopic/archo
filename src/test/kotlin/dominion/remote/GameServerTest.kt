@@ -238,14 +238,14 @@ class GameServerTest {
 
 					client.send(ClientMessage.Give(first.id, me, "gold"))
 					val given = client.next<ServerMessage.Events>().events
-					assertEquals(listOf("  You cheat: Gold into your hand"), given.mapNotNull { it.text }, "the cheat, and the move it makes, which has no line")
+					assertEquals(listOf(EventData.Given(me, me, "Gold")), given.map { it.event }.filterIsInstance<EventData.Given>(), "the cheat, and the move it makes")
 					val again = client.next<ServerMessage.Question>()
 					assertEquals(first.id + 1, again.id, "asked again, with a new number")
 					assertEquals(first.prompt, again.prompt)
 					val hand = { question: ServerMessage.Question -> question.view.players[me].hand.orEmpty().map { it.name } }
 					assertEquals(hand(first) + "Gold", hand(again))
 					client.send(ClientMessage.Give(again.id, bot, "Silver", deck = true))
-					assertEquals(listOf("  You cheat: Silver onto Bot's deck"), client.next<ServerMessage.Events>().events.mapNotNull { it.text })
+					assertEquals(listOf(EventData.Given(me, bot, "Silver", deck = true)), client.next<ServerMessage.Events>().events.map { it.event }.filterIsInstance<EventData.Given>())
 					val third = client.next<ServerMessage.Question>()
 
 					// Refused, and the question stands.

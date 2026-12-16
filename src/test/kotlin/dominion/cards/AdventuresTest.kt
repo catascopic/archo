@@ -1,10 +1,12 @@
 package dominion.cards
 
-import dominion.cli.EventFormatter
 import dominion.game.CardDef
 import dominion.game.CardTest
+import dominion.game.GameEvent
 import dominion.game.MinusCardToken
 import dominion.game.MinusCoinToken
+import dominion.game.MinusToken
+import dominion.game.MoveReason
 import dominion.game.Player
 import dominion.game.PlayerScope
 import dominion.game.Turn
@@ -396,8 +398,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		nextTurn()
 		assertEquals(listOf<CardDef>(Hireling), alice.inPlay.defs())
 		assertEquals(5 + 1, alice.hand.size)
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice resolves Hireling (each turn)" })
+		assertTrue(game.log.any { it is GameEvent.LaterAbilityResolved && it.player == alice.id && it.card.def == Hireling && it.eachTurn })
 	}
 
 	@Test
@@ -563,8 +564,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		assertEquals(listOf<CardDef>(Guide), alice.inPlay.defs())
 		assertTrue(next.played.isEmpty(), "calling isn't playing")
 		assertEquals(1, next.actions, "and uses no Action")
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice calls Guide" })
+		assertTrue(game.log.any { it is GameEvent.Moved && it.reason == MoveReason.CALL && it.card.def == Guide })
 	}
 
 	@Test
@@ -913,8 +913,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		assertFalse(minusCoinTokenHeld(bob))
 		play(bobs, Peasant, player = bob)
 		assertEquals(1, bobs.coins)
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Bob returns their -\$1 token, getting \$1 less" })
+		assertTrue(GameEvent.MinusTokenChanged(bob.id, MinusToken.COIN, on = false) in game.log)
 	}
 
 	@Test
@@ -933,8 +932,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		play(Relic)
 		assertEquals(2, turn.coins)
 		assertTrue(minusCardTokenOnDeck(bob) && minusCardTokenOnDeck(carol))
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Bob puts their -1 Card token on their deck" })
+		assertTrue(GameEvent.MinusTokenChanged(bob.id, MinusToken.CARD, on = true) in game.log)
 	}
 
 	@Test

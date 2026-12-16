@@ -3,13 +3,13 @@ package dominion.cards
 import dominion.bots.BigMoneyBuyRules
 import dominion.bots.HeuristicBot
 import dominion.bots.BalancedBuyRules
-import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.CardType
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.MoveReason
 import dominion.game.PlayerScope
 import dominion.game.Seat
 import dominion.game.defs
@@ -57,8 +57,7 @@ class ProsperityTest : CardTest(
 		play(Workshop)
 		assertEquals(Silver, alice.deck.top?.def)
 		assertTrue(alice.discard.isEmpty())
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice puts Silver onto their deck" })
+		assertTrue(game.log.any { it is GameEvent.Moved && it.reason == MoveReason.PUT && it.card.def == Silver && it.to === alice.deck })
 	}
 
 	@Test

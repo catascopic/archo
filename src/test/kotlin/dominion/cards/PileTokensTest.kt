@@ -1,6 +1,5 @@
 package dominion.cards
 
-import dominion.cli.EventFormatter
 import dominion.cli.pileTokenNotes
 import dominion.game.CardDef
 import dominion.game.CardTest
@@ -103,8 +102,7 @@ class PileTokensTest : CardTest(
 	@Test
 	fun `a moved token shows in the log, the owner's status and the Supply listing`() {
 		alice.puts(PileToken.PLUS_CARD, on = Smithy)
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice puts their +1 Card token on the Smithy pile" })
+		assertTrue(GameEvent.PileTokenMoved(alice.id, PileToken.PLUS_CARD, "Smithy") in game.log)
 		assertEquals(listOf("+1 Card token on Smithy"), alice.extensions.shown())
 		assertEquals(listOf("Alice's +1 Card token"), pileTokenNotes(game, pile(Smithy)))
 	}

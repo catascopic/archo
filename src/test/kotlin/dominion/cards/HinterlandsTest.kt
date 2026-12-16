@@ -1,8 +1,8 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.cli.chooseExtraPiles
+import dominion.game.Bonus
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.CardType
@@ -747,8 +747,7 @@ class HinterlandsTest : CardTest(
 		game.put(alice.hand, *Array(10) { Copper })
 		play(Souk)
 		assertEquals(0, turn.coins)
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "Alice gets -\$7" })
+		assertTrue(GameEvent.BonusGiven(alice.id, Bonus.COINS, -7) in game.log)
 	}
 
 	@Test

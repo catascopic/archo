@@ -1,7 +1,6 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.Action
 import dominion.game.Card
 import dominion.game.CardDef
@@ -322,8 +321,7 @@ class PossessionTest {
 		alicePlays(Possession)
 		alice.script.pickNothing()
 		playTurn()
-		val log = EventFormatter(game)
-		assertTrue(game.log.mapNotNull(log::describe).any { it.trim() == "=== Turn 2: Bob (extra turn, controlled by Alice) ===" })
+		assertTrue(GameEvent.TurnStarted(bob.id, turnNumber = 2, extra = true, controlledBy = alice.id) in game.log)
 	}
 
 	@Test
@@ -333,13 +331,10 @@ class PossessionTest {
 		alice.script.pick(Silver)
 		alice.script.pick(Estate)
 		playTurn()
-		fun linesFor(viewer: PlayerId?) = EventFormatter(game, viewer).let { log -> game.log.mapNotNull(log::describe) }
-		// Each line comes after the one before.
-		val everyone = linesFor(null)
-		val buys = everyone.indexOfFirst { it.trim() == "Bob buys Estate" }
-		assertEquals("Alice gains it instead", everyone[buys + 1].trim())
-		val forAlice = linesFor(alice.id)
-		assertEquals("You gain it instead", forAlice[forAlice.indexOfFirst { it.trim() == "Bob buys Estate" } + 1].trim())
+		val buys = game.log.indexOfFirst { it is GameEvent.Bought && it.player == bob.id && it.card == Estate }
+		assertTrue(buys >= 0)
+		val gain = game.log.drop(buys).filterIsInstance<GameEvent.Moved>().first { it.reason == MoveReason.GAIN }
+		assertEquals(alice.id, gain.to.owner, "the controller gains it, not the one whose turn it is")
 	}
 }
 

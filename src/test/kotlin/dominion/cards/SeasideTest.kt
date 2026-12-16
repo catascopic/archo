@@ -1,19 +1,20 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
-import dominion.cli.EventFormatter
 import dominion.game.CardChoice
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.MoveReason
 import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.PlayerScope
 import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.Seat
+import dominion.game.Sight
 import dominion.game.Turn
 import dominion.game.chosen
 import dominion.game.defs
@@ -257,8 +258,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		play(Monkey)
 		turnOf(carol)
 		carol.gains(Silver)
-		val log = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
-		assertTrue("  You resolve Monkey" in log, log.toString())
+		assertTrue(game.log.any { it is GameEvent.OngoingAbilityResolved && it.player == alice.id && it.card.def == Monkey })
 	}
 
 	/** Bob plays [cards] in a turn of his, in order, and returns that turn. */
@@ -370,9 +370,9 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		runBlocking { next.cleanUp() }
 		assertTrue(alice.inPlay.isEmpty())
 
-		val log = EventFormatter(game).let { f -> game.log.mapNotNull(f::describe).map { it.trim() } }
-		assertTrue("Alice gains Silver, setting it aside" in log, log.toString())
-		assertTrue("Alice puts the set-aside Silver into their hand" in log, log.toString())
+		val silvers = game.log.filterIsInstance<GameEvent.Moved>().filter { it.card.def == Silver }
+		assertTrue(silvers.any { it.reason == MoveReason.GAIN && it.to !== alice.discard }, "gained, but set aside")
+		assertTrue(silvers.any { it.reason == MoveReason.PUT && it.to === alice.hand }, "then put into her hand")
 	}
 
 	@Test
@@ -488,8 +488,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		bobs.cleanUp()
 		assertTrue(bob.inPlay.isEmpty())
 
-		val log = EventFormatter(game).let { f -> game.log.mapNotNull(f::describe).map { it.trim() } }
-		assertTrue("Bob plays Pirate" in log, log.toString())
+		assertTrue(game.log.any { it is GameEvent.Played && it.player == bob.id && it.card.def == Pirate })
 	}
 
 	@Test
@@ -628,8 +627,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		turn.buyPhase()
 		assertEquals(Treasury, alice.deck.top?.def)
 		assertTrue(alice.inPlay.isEmpty())
-		val log = EventFormatter(game, viewer = bob.id).let { f -> game.log.mapNotNull(f::describe) }
-		assertTrue("  Alice puts Treasury onto their deck" in log, log.toString())
+		assertTrue(game.log.any { it is GameEvent.Moved && it.reason == MoveReason.PUT && it.card.def == Treasury && it.to === alice.deck })
 	}
 
 	@Test
@@ -773,8 +771,8 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		assertEquals(listOf<CardDef>(Copper), bob.discard.defs())
 		assertEquals(listOf<CardDef>(Estate), carol.hand.defs())
 		assertTrue(game.log.any { it is GameEvent.Revealed && it.player == carol.id && it.wholeHand })
-		val log = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
-		assertTrue("  Carol reveals their hand: Estate" in log, log.toString())
+		val revealed = game.log.filterIsInstance<GameEvent.Revealed>().single { it.player == carol.id }
+		assertEquals(listOf<CardDef>(Estate), revealed.cards.map { it.def })
 	}
 
 	@Test
@@ -782,8 +780,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		game.put(carol.hand, Copper)
 		play(Cutpurse) // Bob's hand is empty
 
-		val log = EventFormatter(game, viewer = alice.id).let { f -> game.log.mapNotNull(f::describe) }
-		assertTrue("  Bob reveals an empty hand" in log, log.toString())
+		assertTrue(game.log.any { it is GameEvent.Revealed && it.player == bob.id && it.wholeHand && it.cards.isEmpty() })
 	}
 
 	@Test
@@ -845,9 +842,10 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		game.put(alice.deck, Gold)
 		alice.script.option("Put your top card face down on your Native Village mat")
 		play(NativeVillage)
-		fun lines(viewer: Player?) = EventFormatter(game, viewer?.id).let { log -> game.log.mapNotNull(log::describe).map { it.trim() } }
-		assertTrue("You put Gold on your Native Village mat" in lines(alice))
-		assertTrue("Alice puts a card on their Native Village mat" in lines(bob))
+		fun puttingOnTheMat(viewer: Player) = game.log.map(Sight(viewer.id)::see).filter { it is GameEvent.CardMove && it.reason == MoveReason.SET_ASIDE }
+		assertTrue(puttingOnTheMat(alice).any { it is GameEvent.Moved && it.card.def == Gold }, "Alice sees the card")
+		assertTrue(puttingOnTheMat(bob).any { it is GameEvent.UnseenMove }, "Bob sees only that a card went")
+		assertTrue(puttingOnTheMat(bob).none { it is GameEvent.Moved })
 	}
 
 	@Test
