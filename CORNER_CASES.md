@@ -480,7 +480,7 @@ at the start of your turn; Not optional "if you do".* (`CornucopiaGuildsTest`)
 
 ### Coffers
 *Rules: Coffers and Villagers (§ IV); each card's Card Reference entry; Possession; "Do X to".*
-(`CoffersTest`, `FootpadTest`, `PossessionTest`, `ConsoleDeciderTest`)
+(`CoffersTest`, `FootpadTest`, `PossessionTest`, `RemoteDeciderTest`)
 
 - **Coffers can be spent at any question on your own turn** (2022), even in the middle of a
   card, for +$1 each; then the question is asked again, made afresh: in the Buy phase, the

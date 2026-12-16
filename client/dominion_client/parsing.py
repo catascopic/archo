@@ -1,7 +1,6 @@
 """
 Reading what's typed. Each of these takes what was typed and gives the answer it means, or raises
-BadInput with what to type instead: the same rules and messages as the console game's
-(ConsoleDecider).
+BadInput with what to type instead. (They began as the retired Kotlin console's rules and messages.)
 """
 
 import re
@@ -11,8 +10,7 @@ from .messages import CardsAsk, OfferedCard
 
 
 # Treasures that Enter doesn't play when you're playing Treasures, because playing them uses them up
-# (Spoils goes back to its pile), so whether to is a real choice. Name one to play it. The Kotlin
-# console (ConsoleDecider's KEPT_BY_ENTER) has the same list.
+# (Spoils goes back to its pile), so whether to is a real choice. Name one to play it.
 KEPT_BY_ENTER = {"Spoils"}
 
 # Treasures that Enter plays before the rest, because they play another Treasure from the hand

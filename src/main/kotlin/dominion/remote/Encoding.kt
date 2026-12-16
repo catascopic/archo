@@ -3,7 +3,6 @@ package dominion.remote
 import dominion.cards.Colony
 import dominion.cards.Province
 import dominion.cli.inEffect
-import dominion.cli.isMomentary
 import dominion.cli.pileSummaryOf
 import dominion.cli.pileTokenNotes
 import dominion.cli.resultLines
@@ -19,6 +18,7 @@ import dominion.game.FaceUpZone
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.KingdomCard
+import dominion.game.LookingAtZone
 import dominion.game.NonSupplyPile
 import dominion.game.Phase
 import dominion.game.Placement
@@ -229,4 +229,15 @@ private fun pileInfo(game: Game, pile: Zone, notes: List<String>): PileInfo {
 		else -> null
 	}
 	return PileInfo(pile.name, top?.let(::seenCard), top?.let { costNow(game, it.def) }, pile.size, notes, types = types?.map { "$it" })
+}
+
+/**
+ * Whether [zone] holds cards an effect has taken out of a player's usual zones for a moment,
+ * while it decides what to do with them: cards being looked at, revealed, or set aside (Library).
+ * Not a mat, nor cards set aside for longer (Haven, Blockade), which are zones of their own kinds.
+ */
+internal fun isMomentary(game: Game, zone: Zone): Boolean {
+	val owner = zone.owner?.let(game::player) ?: return false
+	// `::class` is the zone's own class, which for a plain Zone is exactly Zone, not a subclass.
+	return zone is LookingAtZone || zone::class == Zone::class && zone !== owner.hand && zone !== owner.discard
 }

@@ -556,7 +556,7 @@ against bots), join one that's waiting, or come back to theirs. In steps:
    stop the server, and a failed room is dropped, so its tokens are refused.
 3. Game settings as data (`GameSettings`: cards, expansions, colonies, shelters, seed, people,
    bots, cheats, undo), which `serve` builds from its options too, and which a client sends to
-   create a game. A bad card name is a refusal, not a usage error. Done, but for undo:
+   create a game. A bad card name is a refusal, not a usage error. Done (undo came later, below):
    `remote/GameSettings.kt`, serializable, with names as words typed on the command line
    (`SetupOptions.settings()` makes them from `serve`'s options). `prepare()` checks them and
    gives a `PreparedGame`: the seed, the kingdom dealt (`Setup`), the bots' seats, and
@@ -568,7 +568,8 @@ against bots), join one that's waiting, or come back to theirs. In steps:
    one; a token names a game as well as a seat, so a dropped player comes straight back to it.
    A game against bots starts the moment its one person is seated. The protocol version goes up.
    Done, as a second front door, `GameHub` (`dominion hub`), so `serve`, which `play` and `host`
-   run, is as it was; `main` could make the hub the default once the Kotlin console is retired.
+   run, is as it was. (`main` could make the hub the default, now that the Kotlin console is
+   retired; for now plain `dominion` says to play with the Python client.)
    Protocol 6: `games`, `createGame`, `joinGame` (see the protocol, above). The hub has its own
    lane, with its list of games and the connections choosing one, and starts each game's room
    in a `supervisorScope`; a room tells it when its people come and go, the game starts or it
@@ -658,9 +659,14 @@ Decided along the way:
   (`throne room`) are refused, saying to write them as one, rather than read as something else
   (`grand market` would be Grand Market, by its start, and Market). A test checks no two names
   are the same as one word.
-- **The Kotlin console can be retired**, now that the Python client is the standard. The tests
-  still need a client written in Kotlin (the tests' `TestClient` is the start of one),
-  and the demo, bots playing bots, stays.
+- **The Kotlin console is retired**, now that the Python client is the standard. Done:
+  `ConsoleDecider` and its tests are gone; plain `dominion` says to play with the Python client,
+  and `--name`, which only it used, went with it. What it shared stays in `cli/` (event text,
+  summaries, setup, logs, results), and `isMomentary` moved to `Encoding.kt`, its one user. The
+  demo, bots playing bots, stays. The engine is still played without JSON by the bots and by
+  every card test's scripted deciders, and the server's tests have `TestClient`, over sockets.
+  Its tests that weren't about typing were checked against the remote ones first (Coffers at a
+  question: `RemoteDeciderTest`).
 
 ### The Python client
 
@@ -676,7 +682,7 @@ only ones before it: `messages`, `parsing` (what's typed), `screen` (how things 
 `connection`, `client` (`Client`), `main` (the command line and reconnecting).
 
 It does what
-`ConsoleDecider` does, from the messages alone: the same prompts, hints, input rules and
+`ConsoleDecider` (since retired) did, from the messages alone: the same prompts, hints, input rules and
 messages ("sil" for Silver, "copper copper", Enter, `all`, `done`, `coffers 2`), the same status
 lines, and the `help`, `cards`, `details`, `supply` and `status` commands, plus `trash` and
 `debt` (pay off Debt: `debt 2`, or alone all it can, which the console doesn't have). (`details`
@@ -710,13 +716,10 @@ coming back. A question autoplay answers doesn't ring it, and leaves it for the 
 person is asked. A game against bots never waits (`waiting` isn't sent for bots), so it never
 rings there.
 
-What the Kotlin console has and this doesn't, yet: saving its own log file (the server saves
-one, as someone watching sees the game).
+What the Kotlin console had and this doesn't: saving its own log file (the server saves one, as
+someone watching sees the game).
 
-The Python client is meant to become the only console client, and the Kotlin console
-(`ConsoleDecider`) to be retired. So what's new for players goes in the Python client only,
-starting with autoplay. Since the local game below, the two aren't kept in step at all: the
-Python client is the standard way to play.
+The Python client is the only console client: the Kotlin console (`ConsoleDecider`) is retired.
 
 **The local game** (`dominion_client/local.py`, `play` in the console `console.bat` opens): one
 command plays against a bot on this machine, as the Kotlin console's `main` did. It builds the
@@ -922,8 +925,8 @@ as something only for testing:
 The same replies with the seed are a whole game's record, so they could also give saving and
 resuming without writing out any game state, and watching a game again.
 
-Later, perhaps: a WebSocket endpoint for a web page, several games on one server, spectators,
-and time limits.
+Later, perhaps: a WebSocket endpoint for a web page, spectators, and time limits. (Several
+games on one server: done, `dominion hub`, below.)
 
 ## Naming: to revisit
 

@@ -19,19 +19,16 @@ import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.path
 import com.github.ajalt.clikt.parameters.types.restrictTo
 import dominion.cards.EXPANSIONS
-import dominion.cli.ConsoleDecider
 import dominion.cli.EventFormatter
 import dominion.cli.GameLog
 import dominion.cli.LoggingDecider
 import dominion.cli.NameColors
-import dominion.cli.QuitGame
 import dominion.cli.Symbols
 import dominion.cli.KingdomNames
 import dominion.cli.collapseRepeats
 import dominion.cli.joinBonuses
 import dominion.cli.resultLines
 import dominion.game.Game
-import dominion.game.Player
 import dominion.game.Seat
 import dominion.remote.BotKind
 import dominion.remote.GameHub
@@ -58,6 +55,10 @@ import kotlinx.coroutines.runBlocking
  * The explanation printed after the option list by `--help`. A raw string (`"""`) can span lines;
  * Clikt re-wraps each paragraph (separated by a blank line) to the width of the console.
  */
+/** What `dominion` says when asked to play: playing is the Python client's. */
+private const val PLAY_WITH_PYTHON = """To play, use the Python client: in the client folder, python -m dominion_client.local plays a game against a bot on this machine (or play, in console.bat's console).
+dominion demo watches two bots play; dominion serve and dominion hub host games for the client to join."""
+
 private const val HELP_EPILOG = """Card names ignore case and spaces, and the start of a name is enough: --cards throne council.
 Random cards come from Base Set, Intrigue, Seaside, Prosperity, Alchemy, Cornucopia & Guilds and
 Hinterlands and Dark Ages (the cards we have so far). The 1st-edition cards (Base set's six, Coppersmith, Great Hall,
@@ -76,17 +77,18 @@ all but Preview.
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
 balanced buys money and a mix of Actions, with villages to play them.
 
-To host a game for players who connect from elsewhere, see dominion serve --help; to host any
-number of games, which they create and join, dominion hub --help.
+To play, use the Python client, in the client folder: python -m dominion_client.local plays against
+a bot on this machine. To host a game for players who connect from elsewhere, see dominion serve
+--help; to host any number of games, which they create and join, dominion hub --help.
 
 Examples:
 
-dominion --cards witch moat --seed 1234
+dominion demo --cards witch moat --seed 1234
 
 dominion demo --bot big balanced"""
 
 /**
- * The options that say how to set the game up, which `dominion` and `dominion serve` share. An
+ * The options that say how to set the game up, which `dominion demo` and `dominion serve` share. An
  * `OptionGroup` declares options as a command does, and a command takes them all in with
  * `by SetupOptions()`. Internal, not private, for its tests.
  */
@@ -164,8 +166,6 @@ private class Options(
 	val colors: NameColors,
 	/** The folder every game's log file is written to. */
 	val logDir: Path,
-	/** What the human player is called in the scores. */
-	val name: String,
 	/** The setup options given besides the seed ([SetupOptions.setupWords]), for the title. */
 	val setupWords: String,
 )
@@ -176,7 +176,7 @@ private class Options(
  * declarations. `by` hands the property over to a delegate, which here does the reading.
  */
 private class DominionCommand : CliktCommand() {
-	override fun help(context: Context) = "Play Dominion against a bot on a random kingdom, or watch two bots play."
+	override fun help(context: Context) = "Watch two bots play Dominion on a random kingdom. To play, use the Python client (see below)."
 
 	override fun helpEpilog(context: Context) = HELP_EPILOG
 
@@ -187,16 +187,13 @@ private class DominionCommand : CliktCommand() {
 
 	private val setup by SetupOptions()
 
-	private val botWords by option("-b", "--bot", help = "The bot you play against: big (the default) or balanced. With demo, two bots: Alice's and Bob's.")
+	private val botWords by option("-b", "--bot", help = "The two bots, Alice's and Bob's: big or balanced (default: big against balanced; one name: that bot in both seats).")
 		.varargValues().default(emptyList())
 
 	private val symbols by option("-y", "--symbols", help = "How to show \$, Potions and Debt: plain (+\$3, the default) or emoji (+3🪙, 🧪, 🛑).")
 		.enum<Symbols>(ignoreCase = true) { it.name.lowercase() }.default(Symbols.PLAIN)
 
 	private val colors by option("-k", "--colors", help = "Color card names by type (Treasure gold, Victory green, Curse purple, Reaction blue, Reserve tan, Duration orange, Action gray).").flag()
-
-	private val name by option("-n", "--name", help = "Your name in the scores (default: You). Games with bots only.")
-		.default("You")
 
 	override fun run() {
 		val options = try {
@@ -205,16 +202,17 @@ private class DominionCommand : CliktCommand() {
 			// The message of a bad card name, bot or expansion, shown as Clikt shows its own usage errors.
 			throw UsageError(e.message ?: "Bad arguments.")
 		}
-		runBlocking { play(options) }
+		// `CliktError` makes Clikt print the message and exit, with a status that says it didn't run.
+		if (!options.demo) throw CliktError(PLAY_WITH_PYTHON)
+		runBlocking { watch(options) }
 	}
 
 	private fun options(): Options {
 		val colonies = setup.colonies()
-		if (name.isBlank()) throw UsageError("--name can't be empty.")
 		return Options(
 			demo = demoFlag || demoWord != null, seed = setup.seed, cards = setup.cards(), bots = botWords.map(BotKind::named),
 			pool = setup.pool(), colonies = colonies, shelters = setup.shelters(), symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
-			logDir = setup.logDir(), name = name.trim(), setupWords = setup.setupWords(),
+			logDir = setup.logDir(), setupWords = setup.setupWords(),
 		)
 	}
 }
@@ -375,7 +373,7 @@ private inline fun <T> readingWords(read: () -> T): T = try {
 	throw UsageError(e.message ?: "Bad arguments.")
 }
 
-/** `dominion serve …` hosts one game, `dominion hub …` any number; anything else is a game at this console. */
+/** `dominion serve …` hosts one game, `dominion hub …` any number; `dominion demo …` watches two bots play. */
 fun main(args: Array<String>) {
 	when (args.firstOrNull()) {
 		"serve" -> ServeCommand().main(args.drop(1))
@@ -384,7 +382,8 @@ fun main(args: Array<String>) {
 	}
 }
 
-private suspend fun play(options: Options) {
+/** Sets up the game the options say, and has two bots play it. */
+private suspend fun watch(options: Options) {
 	// Emoji need UTF-8, which Java uses for output only if the console's code page already is (the
 	// start script sees to that): when the output goes elsewhere (a pipe, `gradlew run`), it doesn't.
 	if (options.symbols == Symbols.EMOJI) System.setOut(PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8))
@@ -392,38 +391,10 @@ private suspend fun play(options: Options) {
 	val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
 	val setup = setUp(options.cards, options.pool, options.colonies, options.shelters, random)
 	val seedText = seedText(seed, options.setupWords)
-	if (options.demo) {
-		// No --bot: Big Money against balanced. One name: that bot in both seats.
-		val alice = options.bots.getOrElse(0) { BotKind.BIG }
-		val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.BALANCED else alice }
-		watchBots(seed, seedText, setup, random, alice, bob, options.symbols, options.colors, options.logDir)
-	} else {
-		playAgainstBot(seed, seedText, setup, random, options.bots.firstOrNull() ?: BotKind.BIG, options.symbols, options.colors, options.logDir, options.name)
-	}
-}
-
-private suspend fun playAgainstBot(seed: Int, seedText: String, setup: Setup, random: Random, bot: BotKind, symbols: Symbols, colors: NameColors, logDir: Path, name: String) {
-	val title = "Dominion: you against the ${bot.title} ($seedText)"
-	// Every game is logged, as the person playing it saw it (seat 0: "You play Smithy").
-	val log = GameLog.start(logDir, seed, listOf(title, setup.describe(NameColors.OFF)), viewerSeat = 0)
-	val console = ConsoleDecider(symbols = symbols, colors = colors)
-	val game = setup.game(listOf(Seat(name, LoggingDecider(console, log)), Seat("Bot", LoggingDecider(bot.make(), log))), random)
-	val you = game.players.first()
-
-	println(title)
-	println(symbols.render(setup.describe(colors)))
-	println("Commands you can type at any prompt: help, cards (what they do), supply, status, quit.")
-
-	try {
-		game.playToEnd()
-	} catch (e: QuitGame) {
-		log.finish(game, listOf("The player left the game."))
-		println("\n${e.message}.")
-		return
-	}
-	log.finish(game, resultLines(game, NameColors.OFF, you))
-	console.catchUp(game, you)
-	printScores(game, colors, you)
+	// No --bot: Big Money against balanced. One name: that bot in both seats.
+	val alice = options.bots.getOrElse(0) { BotKind.BIG }
+	val bob = options.bots.getOrElse(1) { if (options.bots.isEmpty()) BotKind.BALANCED else alice }
+	watchBots(seed, seedText, setup, random, alice, bob, options.symbols, options.colors, options.logDir)
 }
 
 /** Plays one game between two bots and prints what happened. */
@@ -440,9 +411,9 @@ private suspend fun watchBots(seed: Int, seedText: String, setup: Setup, random:
 	printScores(game, colors)
 }
 
-private fun printScores(game: Game, colors: NameColors, viewer: Player? = null) {
+private fun printScores(game: Game, colors: NameColors) {
 	println()
-	resultLines(game, colors, viewer).forEach(::println)
+	resultLines(game, colors).forEach(::println)
 	waitForEnter()
 }
 
