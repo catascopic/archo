@@ -4,9 +4,9 @@ built from has changed, starts its server for one player and a bot, shows the ki
 plays it, r deals another), connects you, and stops the server when you're done, however that is
 (the game ends, quit, Ctrl+C).
 
-	python -m dominion_client.local                          a random kingdom, against the balanced bot
-	python -m dominion_client.local --cards smithy village    those cards in it, and the rest random
-	python -m dominion_client.local --bot big --no-build
+	python -m dominion_local.local                          a random kingdom, against the balanced bot
+	python -m dominion_local.local --cards smithy village    those cards in it, and the rest random
+	python -m dominion_local.local --bot big --no-build
 
 console.bat, in the folder above the Kotlin project, opens a console where `play` runs this.
 host.py hosts a game for several people the same way (`host 2 Alice`), with the code here.
@@ -14,7 +14,7 @@ Options it doesn't know (--cards, --seed, --expansions, --colonies, ...) go to t
 `dominion serve --help` lists them.
 
 It works only from the source tree, beside the Kotlin project it builds and runs, so make_pyz.py
-leaves it out of dominion.pyz.
+keeps it in a package of its own, dominion_local, which dominion.pyz leaves out.
 
 The server runs as a process of its own, with --stop-when-input-closes: this holds the server's
 input open, and closing it stops the server. If this program dies instead, the operating system
@@ -41,14 +41,14 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
-from . import autoplay
-from .client import Client
-from .connection import Connection
-from .main import read_console_line, run
-from .messages import PROTOCOL_VERSION
-from .screen import Screen, add_display_options
+from dominion_client import autoplay
+from dominion_client.client import Client
+from dominion_client.connection import Connection
+from dominion_client.main import read_console_line, run
+from dominion_client.messages import PROTOCOL_VERSION
+from dominion_client.screen import Screen, add_display_options
 
-# The Kotlin project: this file is in client/dominion_client/ inside it.
+# The Kotlin project: this file is in client/dominion_local/ inside it.
 PROJECT = Path(__file__).resolve().parents[2]
 
 WINDOWS = os.name == "nt"

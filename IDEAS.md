@@ -756,7 +756,7 @@ someone watching sees the game).
 
 The Python client is the only console client: the Kotlin console (`ConsoleDecider`) is retired.
 
-**The local game** (`dominion_client/local.py`, `play` in the console `console.bat` opens): one
+**The local game** (`dominion_local/local.py`, `play` in the console `console.bat` opens): one
 command plays against a bot on this machine, as the Kotlin console's `main` did. It builds the
 project with Gradle if anything it's built from changed (below; `--build` builds anyway, and
 `--no-build` never), then starts
@@ -789,7 +789,7 @@ player leaves, so there's no "come back with --token", and no waiting to reconne
   building from elsewhere (`update.cmd`, the IDE), after which the launcher still runs Gradle
   once, which then does nothing. `--build` covers the first.
 - `console.bat`, in the root folder, opens a console where `play` runs it: a `doskey` alias for
-  `python -m dominion_client.local`, with `dominion/client` on `PYTHONPATH` so that works from
+  `python -m dominion_local.local`, with `dominion/client` on `PYTHONPATH` so that works from
   any folder. An alias rather than a script: a `.cmd` gets "Terminate batch job (Y/N)?" from cmd
   after a Ctrl+C, and a `.py` file can't be run by its name alone.
 

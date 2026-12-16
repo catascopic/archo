@@ -5,9 +5,9 @@ the kingdom (Enter plays it, r deals another), and joins it as you. The others j
 usual client, which needs only the address: no token, since the server seats whoever comes first,
 until the game is full.
 
-	python -m dominion_client.host 2 Alice                    Alice and one other person
-	python -m dominion_client.host 3 Alice --cards smithy     those cards in it, and the rest random
-	python -m dominion_client.host 2 Alice -b big             with a bot too
+	python -m dominion_local.host 2 Alice                    Alice and one other person
+	python -m dominion_local.host 3 Alice --cards smithy     those cards in it, and the rest random
+	python -m dominion_local.host 2 Alice -b big             with a bot too
 
 console.bat, in the folder above the Kotlin project, opens a console where `host 2 Alice` runs
 this, and `join Bob` joins the game from another console on this machine. From another machine:
@@ -19,16 +19,16 @@ before the others join. One server takes one port, so a second game at once need
 (--port).
 
 It works only from the source tree, beside the Kotlin project it builds and runs, so make_pyz.py
-leaves it out of dominion.pyz.
+keeps it in a package of its own, dominion_local, which dominion.pyz leaves out.
 """
 
 import argparse
 import socket
 import sys
 
-from .client import Client
-from .local import PROJECT, Server, new_parser, serve_and_play, start_script
-from .main import DEFAULT_PORT
+from dominion_client.client import Client
+from dominion_client.main import DEFAULT_PORT
+from dominion_local.local import PROJECT, Server, new_parser, serve_and_play, start_script
 
 
 def host_command(players: int, port: int, server_args: list[str], colors: bool = False) -> list[str]:

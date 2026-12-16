@@ -55,7 +55,7 @@ import kotlinx.coroutines.runBlocking
  * Clikt re-wraps each paragraph (separated by a blank line) to the width of the console.
  */
 /** What `dominion` says when asked to play: playing is the Python client's. */
-private const val PLAY_WITH_PYTHON = """To play, use the Python client: in the client folder, python -m dominion_client.local plays a game against a bot on this machine (or play, in console.bat's console).
+private const val PLAY_WITH_PYTHON = """To play, use the Python client: in the client folder, python -m dominion_local.local plays a game against a bot on this machine (or play, in console.bat's console).
 dominion demo watches two bots play; dominion serve and dominion hub host games for the client to join."""
 
 private const val HELP_EPILOG = """Card names ignore case and spaces, and the start of a name is enough: --cards throne council.
@@ -82,7 +82,7 @@ all but Preview.
 Bots: big buys money, Victory cards near the end, and the odd Smithy or Witch.
 balanced buys money and a mix of Actions, with villages to play them.
 
-To play, use the Python client, in the client folder: python -m dominion_client.local plays against
+To play, use the Python client, in the client folder: python -m dominion_local.local plays against
 a bot on this machine. To host a game for players who connect from elsewhere, see dominion serve
 --help; to host any number of games, which they create and join, dominion hub --help.
 

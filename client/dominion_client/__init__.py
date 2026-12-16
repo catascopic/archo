@@ -29,9 +29,8 @@ The modules, each using only ones listed before it:
 	connection   the connection to the server: a line of JSON each way
 	client       one player's side of a game: what comes, shown, and the questions answered
 	main         the command line, and coming back after a dropped connection
-	local        a game against a bot on this machine (play, in console.bat's console): builds
-	             and starts the server, and stops it after (not in dominion.pyz: it needs the
-	             Kotlin project)
-	host         a game for several people, hosted on this machine (host, in that console), with
-	             local's code; the others join with this client (join) (not in dominion.pyz either)
+
+Starting a server on this machine for a test game is not part of the client: that is the
+dominion_local package beside this one (see its __init__.py), which uses this one and is left out
+of dominion.pyz.
 """

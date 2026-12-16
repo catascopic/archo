@@ -20,8 +20,7 @@ class MakingThePyz(unittest.TestCase):
 			self.assertIn("dominion_client/client.py", names)
 			self.assertEqual([], [name for name in names if not (name == "__main__.py" or name.startswith("dominion_client/"))], "no tests")
 			self.assertEqual([], [name for name in names if "__pycache__" in name])
-			for local in ("dominion_client/local.py", "dominion_client/host.py"):
-				self.assertNotIn(local, names, "it needs the Kotlin project beside it")
+			self.assertEqual([], [name for name in names if "dominion_local" in name or name.endswith(("/local.py", "/host.py"))], "it needs the Kotlin project beside it")
 
 			# Run from another folder, so it can't be finding the package here instead of in the archive.
 			helped = subprocess.run([sys.executable, str(pyz), "--help"], capture_output=True, text=True, cwd=folder)
