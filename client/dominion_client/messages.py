@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 19
+PROTOCOL_VERSION = 20
 
 
 class BadMessage(Exception):

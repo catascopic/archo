@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 19
+const val PROTOCOL_VERSION = 20
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -53,9 +53,9 @@ data class GameSummary(
 	val undo: UndoRule = UndoRule.FREE,
 )
 
-/** A card the player can see: its id in this game, and its name. */
+/** A card the player can see: its id in this game, its name, and its [slug] (see [slugOf]), which is made from the name. */
 @Serializable
-data class SeenCard(val id: Int, val name: String)
+data class SeenCard(val id: Int, val name: String, val slug: String = slugOf(name))
 
 /**
  * The kinds of zone, so a client can tell a hand from a mat without reading names. [MOMENTARY] is
@@ -116,7 +116,7 @@ object CostInfoSerializer : KSerializer<CostInfo> {
  * pile's [PileInfo.cost]).
  */
 @Serializable
-data class CardInfo(val name: String, val cost: CostInfo?, val types: List<String>, val summary: String)
+data class CardInfo(val name: String, val cost: CostInfo?, val types: List<String>, val summary: String, val slug: String = slugOf(name))
 
 /** What the server sends. */
 @Serializable
@@ -468,11 +468,11 @@ sealed interface Ask {
 
 /** A card offered in a choice: which, what it costs now, and where it is. */
 @Serializable
-data class OfferedCard(val id: Int, val name: String, val cost: CostInfo, val zone: ZoneRef)
+data class OfferedCard(val id: Int, val name: String, val cost: CostInfo, val zone: ZoneRef, val slug: String = slugOf(name))
 
 /** An Event offered to buy: its name and cost. */
 @Serializable
-data class OfferedEvent(val name: String, val cost: CostInfo)
+data class OfferedEvent(val name: String, val cost: CostInfo, val slug: String = slugOf(name))
 
 /** One event as the player saw it. Clients word the log from the data themselves (protocol 15 stopped sending lines of text). */
 @Serializable

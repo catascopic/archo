@@ -160,6 +160,14 @@ help, `written_payment`) writes tokens too; the events it words itself use `Scre
 Still plain: the Kotlin console's output and the server's pre-game kingdom lines, which
 `cli/Symbols.kt` rewrites as before. A client with its own look makes its own icons for the tokens.
 
+**Cards have slugs (protocol 20).** `slugOf` (`remote/Slugs.kt`) makes a plain key from a name,
+`council_room`, `kings_castle`, `ill_gotten_gains`, for a client to keep art or its own text by. Each
+`CardInfo` (cards, piles, Events, Landmarks) has one, and so do `SeenCard`, `OfferedCard` and
+`OfferedEvent`. It's the field `slug`, not `id`, since a card's `id` is its number in the game. A test
+checks that no two names share one. Replies still name a card by its game id, and the log's events
+by name, which a client maps through the welcome. A card renamed by an erratum would change its
+slug, so it would keep its old name for `slugOf` if that ever happens.
+
 **The Python client shows emoji and colors by default** (`--plain`, `-p`, for plain text: `--symbols plain
 --no-colors`; each of those still works alone, and a later option wins: `--plain --colors`). They're
 settings of the client's `Screen` and its command lines (`add_display_options`); `Screen()` itself still
