@@ -279,7 +279,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	@OptIn(BypassesTriggers::class)
 	private suspend fun trashAtOnce(cards: List<Tracked>): List<Tracked> {
 		val trashed = cards.mapNotNull { card ->
-			if (!game.trash(card)) return@mapNotNull null // lost track of, so it stays where it is
+			if (!game.trash(card, together = cards.size)) return@mapNotNull null // lost track of, so it stays where it is
 			Occurrence.CardTrashed(player, game.track(card.card), from = card.zone)
 		}
 		game.respondTo(trashed)

@@ -705,7 +705,7 @@ class Game(
 
 	// A function marked @BypassesTriggers may call others marked with it: the mark is its consent.
 	@BypassesTriggers
-	fun trash(tracked: Tracked): Boolean = relocate(tracked, trash, MoveReason.TRASH)
+	fun trash(tracked: Tracked, together: Int = 1): Boolean = relocate(tracked, trash, MoveReason.TRASH, together)
 
 	/**
 	 * The pile a copy of [def] belongs to, in the Supply or outside it (Ferryman's pile, the

@@ -36,17 +36,68 @@ class EventRenderer:
 		self.drawing: list[str | None] = []
 		# The same for the cards being taken from a deck to look at.
 		self.looking_at: list[str | None] = []
-		# The cards of a group being put onto a deck together (Cartographer's), as the draw's: worded with the last of them.
-		self.putting: list[str | None] = []
+		# The cards of a group moved together (Sentry's trashed, discarded or put back), worded with the last of them:
+		# the group's key (see group_key), the cards' names as this player saw them, and the last move.
+		self.group: tuple[tuple, list[str | None], dict] | None = None
 		# Where the card last taken from the bottom of a deck went (Pearl Diver), so where it goes next can be shown.
 		self.looking_from_bottom: dict | None = None
 
 	def describe(self, seen: dict) -> str | None:
 		"""The line for one event in the server's "events" list ({"event": {...}, ...}), or None if it isn't worth one."""
 		event = seen["event"]
+		# A group that the events stopped short of (a card in it had moved on) is worded as far as it got, before this.
+		unfinished = self.finish_group() if self.group and self.group[0] != self.group_key(event) else None
 		line = self.line_for(event)
 		self.previous = event
-		return line
+		return line if unfinished is None else unfinished if line is None else f"{unfinished}\n{line}"
+
+	# ---- Cards moved together ----
+
+	def acting(self, event: dict) -> int | None:
+		"""Whose move it is: the owner of where the card went, else of where it was, else the turn's player."""
+		who = event["to"].get("owner")
+		if who is None:
+			who = event["from"].get("owner")
+		return self.turn_player if who is None else who
+
+	def group_key(self, event: dict) -> tuple | None:
+		"""
+		What cards moved together (trashed, discarded or put onto a deck at once) have in common, or None for a move
+		that isn't one of those: the engine says how many are moved at once, and each card still has an event of its own.
+		"""
+		if event["type"] != "move" or event["together"] < 2:
+			return None
+		reason, source, target = event["reason"], event["from"], event["to"]
+		if reason == "PUT":
+			# Not the other puts, which have lines of their own (a card from the top of the discard pile, or from a mat).
+			if target["kind"] != "DECK" or source["kind"] in ("DECK", "PLAY", "MAT") or event.get("fromTop"):
+				return None
+		elif reason not in ("DISCARD", "TRASH"):
+			return None
+		return reason, event["together"], self.acting(event), event["placement"]
+
+	def finish_group(self) -> str | None:
+		"""The line for the group being collected, worded now, and no group after."""
+		assert self.group is not None
+		_, names, last = self.group
+		self.group = None
+		who = self.acting(last)
+		if who is None:
+			return None
+		# Put down one by one, the first is deepest: they're named from the top, as the player ordered them.
+		named = names[::-1] if last["reason"] == "PUT" else names
+		cards = self.cards([name for name in named if name is not None]) if None not in named else self.counted(len(named))
+		match last["reason"]:
+			case "DISCARD":
+				return None if self.in_clean_up else f"{INDENT}{self.subject(who, "discard", "discards")} {cards}"
+			case "TRASH":
+				return f"{INDENT}{self.subject(who, "trash", "trashes")} {cards}"
+		return f"{INDENT}{self.subject(who, "put", "puts")} {cards} {self.deck_place(last)}"
+
+	def deck_place(self, event: dict) -> str:
+		"""Where on a deck a card was put: "onto their deck", "onto the bottom of their deck", or "into their deck"."""
+		target = self.zone(event["to"])
+		return {"top": f"onto {target}", "bottom": f"onto the bottom of {target}"}.get(event["placement"], f"into {target}")
 
 	# ---- Names ----
 
@@ -262,15 +313,17 @@ class EventRenderer:
 	def move(self, event: dict) -> str | None:  # noqa: C901 (the cases of the Kotlin version)
 		source, target = event["from"], event["to"]
 		# Trashing from the Supply (Lurker) involves no player's zone: it's the turn player doing it.
-		who = target.get("owner")
-		if who is None:
-			who = source.get("owner")
-		if who is None:
-			who = self.turn_player
+		who = self.acting(event)
 		if who is None:
 			return None
 		card_data = event.get("card")
 		seen = card_data["name"] if card_data else None
+		key = self.group_key(event)
+		if key is not None:
+			names = self.group[1] if self.group else []
+			names.append(seen)
+			self.group = key, names, event
+			return self.finish_group() if len(names) == event["together"] else None
 		card = self.card(seen)
 		# One card taken from the bottom of a deck: not a whole deck moved card by card (Chancellor).
 		from_bottom = bool(event.get("fromBottom")) and event.get("together") == 1
@@ -337,19 +390,7 @@ class EventRenderer:
 				# Anything else put on a deck, whoever chose it (Cartographer's cards put back, Harbinger's): a card that
 				# wasn't seen is "a card", and the line is as long as the player's own, so a choice made for them is still logged.
 				if target["kind"] == "DECK":
-					# Cards put down together are one line, worded when the last one comes: the first put down is deepest,
-					# so they're named from the top, as the player ordered them.
-					if event["together"] > 1:
-						self.putting.append(seen)
-						if len(self.putting) < event["together"]:
-							return None
-						names, self.putting = self.putting[::-1], []
-						card = self.cards([name for name in names if name is not None]) if None not in names else self.counted(len(names))
-					where = {
-						"top": f"onto {self.zone(target)}",
-						"bottom": f"onto the bottom of {self.zone(target)}",
-					}.get(event["placement"], f"into {self.zone(target)}")
-					return f"{INDENT}{say("put", "puts")} {card} {where}"
+					return f"{INDENT}{say("put", "puts")} {card} {self.deck_place(event)}"
 				return None
 			case "SET_ASIDE":
 				if is_face_down_mat:

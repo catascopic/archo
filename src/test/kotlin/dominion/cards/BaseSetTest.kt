@@ -300,6 +300,16 @@ class BaseSetTest : CardTest() {
 	}
 
 	@Test
+	fun `cards trashed or discarded together are one move of that many`() {
+		game.put(alice.deck, Estate, Silver, Gold, Copper)
+		alice.script.pick(Silver, Gold) // trash both: nothing is left to discard, so that isn't asked
+		val start = game.log.size
+		play(Sentry)
+		val moves = game.log.drop(start).filterIsInstance<GameEvent.Moved>().filter { it.reason == MoveReason.TRASH }
+		assertEquals(listOf(2, 2), moves.map { it.together })
+	}
+
+	@Test
 	fun `Sentry can trash one card and discard the other`() {
 		game.put(alice.deck, Silver, Estate, Curse, Copper)
 		alice.script.pick(Curse)

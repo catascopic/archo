@@ -201,6 +201,36 @@ class Cards(unittest.TestCase):
 		self.assertEqual(1, len(lines))
 		self.assertIn("3 cards", lines[0])
 
+	def test_cards_discarded_or_trashed_together_are_one_line_each(self):
+		looking, discard, trash = zone_ref("MOMENTARY", "looking at", 0), zone_ref("DISCARD", "discard pile", 0), zone_ref("TRASH", "trash")
+		for target, reason, word in ((discard, "DISCARD", "discard"), (trash, "TRASH", "trash")):
+			one, two = moved("Copper", looking, target, reason, together=2), moved("Estate", looking, target, reason, together=2)
+			self.assertEqual([], lines_of(turn_started(), one)[1:], "not until the last of them")
+			lines = lines_of(turn_started(), one, two)[1:]
+			self.assertEqual(1, len(lines), lines)
+			self.assertIn(word, lines[0])
+			self.assertLess(lines[0].index("Copper"), lines[0].index("Estate"), "in the order they went")
+
+	def test_cards_discarded_together_that_this_player_couldnt_see_are_counted(self):
+		hand, discard = zone_ref("HAND", "hand", 1), zone_ref("DISCARD", "discard pile", 1)
+		lines = lines_of(turn_started(), *[moved(None, hand, discard, "DISCARD", together=2)] * 2)[1:]
+		self.assertEqual(1, len(lines))
+		self.assertIn("2 cards", lines[0])
+
+	def test_the_discards_of_clean_up_still_have_no_line_in_a_group(self):
+		hand, discard = zone_ref("HAND", "hand", 0), zone_ref("DISCARD", "discard pile", 0)
+		cards = [moved("Copper", hand, discard, "DISCARD", together=3)] * 3
+		self.assertEqual(1, len(lines_of(turn_started(), phase_started("cleanUp"), *cards)), "only the turn's header")
+
+	def test_a_group_that_stops_short_is_worded_as_far_as_it_got_before_the_next_event(self):
+		hand, discard = zone_ref("HAND", "hand", 0), zone_ref("DISCARD", "discard pile", 0)
+		short = moved("Copper", hand, discard, "DISCARD", together=2)  # the other card had moved on
+		lines = lines_of(turn_started(), short, played("Estate"))[1:]
+		self.assertEqual(1, len(lines), lines)  # one result, with the group's line before the play's
+		first, second = lines[0].split("\n")
+		self.assertIn("Copper", first)
+		self.assertIn("Estate", second)
+
 	def test_a_card_put_on_the_bottom_of_a_deck_says_so_and_the_top_doesnt(self):
 		hand, deck = zone_ref("HAND", "hand", 0), zone_ref("DECK", "deck", 0)
 		bottom = lines_of(moved("Copper", hand, deck, "PUT", placement="bottom"))[0]
