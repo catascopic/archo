@@ -613,6 +613,15 @@ Decided along the way:
   playing it again from those gives the game as it was (which is how undo already works). So a
   server can save each game as that, as it goes, and bring games back after a restart by
   replaying them.
+- **A name is one word.** Card, Event, Landmark and expansion names in settings are a word each,
+  as typed (`throneroom`, `ThroneRoom`) or as printed (`"Throne Room"`, one item in JSON or in
+  quotes): case, spaces and punctuation are dropped before matching, and a start that only one
+  name has is enough. So the command line and the JSON are the same list, one name per item (protocol 12), and
+  a client can send real names without imitating typing. Before, words were joined to find names
+  with spaces in them, which only the server's parser could do. Names typed as several words
+  (`throne room`) are refused, saying to write them as one, rather than read as something else
+  (`grand market` would be Grand Market, by its start, and Market). A test checks no two names
+  are the same as one word.
 - **The Kotlin console can be retired**, now that the Python client is the standard. The tests
   still need a client written in Kotlin (the tests' `TestClient` is the start of one),
   and the demo, bots playing bots, stays.

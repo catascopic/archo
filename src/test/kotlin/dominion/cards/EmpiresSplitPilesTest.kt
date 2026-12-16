@@ -77,10 +77,10 @@ class EmpiresSplitPilesTest : CardTest(
 
 	@Test
 	fun `a split pile is chosen by its name or the card it's named after first, but not by the other card`() {
-		assertEquals(listOf(EncampmentPlunder, Castles), parseCardNames("encampment, castles", EMPIRES))
-		assertEquals(listOf(GladiatorFortune), parseCardNames("gladiator/fortune", EMPIRES))
-		assertContains(assertFailsWith<IllegalArgumentException> { parseCardNames("plunder", EMPIRES) }.message!!, "Encampment/Plunder")
-		assertContains(assertFailsWith<IllegalArgumentException> { parseCardNames("grand castle", EMPIRES + GrandMarket) }.message!!, "Castles")
+		assertEquals(listOf(EncampmentPlunder, Castles), parseCardNames(listOf("encampment", "castles"), EMPIRES))
+		assertEquals(listOf(GladiatorFortune), parseCardNames(listOf("gladiator/fortune"), EMPIRES))
+		assertContains(assertFailsWith<IllegalArgumentException> { parseCardNames(listOf("plunder"), EMPIRES) }.message!!, "Encampment/Plunder")
+		assertContains(assertFailsWith<IllegalArgumentException> { parseCardNames(listOf("grand", "castle"), EMPIRES + GrandMarket) }.message!!, "Castles")
 	}
 
 	// ---- Encampment/Plunder ----

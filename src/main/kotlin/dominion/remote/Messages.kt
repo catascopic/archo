@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 11
+const val PROTOCOL_VERSION = 12
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody

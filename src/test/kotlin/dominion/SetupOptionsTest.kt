@@ -28,18 +28,18 @@ class SetupOptionsTest {
 	}
 
 	@Test
-	fun `the cards and expansions are shown as typed, and the setup flags given, in their long forms`() {
-		val setup = read("-c", "save", "lost", "city", "-x", "adv", "base", "-p", "-N", "--shelters", "--seed", "7")
-		assertEquals("--cards save lost city --expansions adv base --preview --no-colonies --shelters", setup.setupWords())
-		assertEquals("seed 7, with --cards save lost city --expansions adv base --preview --no-colonies --shelters", seedText(7, setup.setupWords()))
+	fun `the cards and expansions are shown as typed, a word each, and the setup flags given, in their long forms`() {
+		val setup = read("-c", "save", "Lost City", "-x", "adv", "base", "-p", "-N", "--shelters", "--seed", "7")
+		assertEquals("--cards save LostCity --expansions adv base --preview --no-colonies --shelters", setup.setupWords())
+		assertEquals("seed 7, with --cards save LostCity --expansions adv base --preview --no-colonies --shelters", seedText(7, setup.setupWords()))
 	}
 
 	@Test
 	fun `the options shown read back as the same options`() {
-		val words = read("-c", "save,", "lost", "city", "-x", "adv", "-C", "--no-shelters").setupWords()
+		val words = read("-c", "save,lostcity", "-x", "adv", "-C", "--no-shelters").setupWords()
 		val again = read(*words.split(" ").toTypedArray())
 		assertEquals(words, again.setupWords())
-		assertEquals(read("-c", "save,", "lost", "city").cards(), again.cards())
+		assertEquals(read("-c", "save,lostcity").cards(), again.cards())
 	}
 
 	@Test

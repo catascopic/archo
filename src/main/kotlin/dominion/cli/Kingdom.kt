@@ -10,19 +10,18 @@ import dominion.game.Landscape
 import kotlin.random.Random
 
 /**
- * Reads the names of Kingdom piles typed by a person: "witch, throne room, moat", or the same
- * without commas.
- *
- * Case and spaces don't matter, and the start of a name is enough if only one card starts that
- * way ("throne" for Throne Room). Commas are optional because PowerShell turns `witch,moat` into
- * two separate arguments, so a name with a space in it has to be recognized from its words.
+ * Reads the names of Kingdom piles, each one name (a comma separates names too, so "witch,moat"
+ * is two): "throneroom" or "Throne Room", but not "throne room" as two names. Case, spaces and
+ * punctuation don't matter ("kingscourt" for King's Court), and the start of a name is enough if
+ * only one card starts that way ("throne" for Throne Room). A name typed as two ("throne room") is
+ * refused, saying to write it as one word, rather than read as two cards, or one and an error.
  *
  * A card from a pile of several (Sir Martin, in the Knights) isn't a pile of its own, so naming
  * one says to name its pile instead.
  *
  * @throws IllegalArgumentException for a name that matches no pile, or more than one.
  */
-fun parseCardNames(text: String, cards: List<KingdomPile>): List<KingdomPile> = parseKingdomNames(text, cards, emptyList()).piles
+fun parseCardNames(names: List<String>, cards: List<KingdomPile>): List<KingdomPile> = parseKingdomNames(names, cards, emptyList()).piles
 
 /** The Kingdom piles, Events and Landmarks named for a game ([parseKingdomNames]), or dealt ([buildKingdom]). */
 data class KingdomNames(val piles: List<KingdomPile>, val events: List<Event>, val landmarks: List<Landmark> = emptyList()) {
@@ -31,14 +30,14 @@ data class KingdomNames(val piles: List<KingdomPile>, val events: List<Event>, v
 }
 
 /**
- * Reads the names of Kingdom piles, Events and Landmarks typed by a person, together: "witch,
- * moat, travelling fair, arena". Read as [parseCardNames] reads card names, with [events] and
+ * Reads the names of Kingdom piles, Events and Landmarks, together: "witch", "moat",
+ * "travellingfair", "arena". Read as [parseCardNames] reads card names, with [events] and
  * [landmarks] among them.
  *
  * @throws IllegalArgumentException for a name that matches nothing, or more than one thing.
  */
 fun parseKingdomNames(
-	text: String,
+	names: List<String>,
 	cards: List<KingdomPile>,
 	events: List<Event>,
 	landmarks: List<Landmark> = emptyList(),
@@ -48,50 +47,57 @@ fun parseKingdomNames(
 		cards.associateBy { squash(it.name) } + (events + landmarks).associateBy { squash(it.name) }
 	// The cards in piles not named after them (Sir Martin, in the Knights), which are chosen by the pile.
 	val inOtherPiles = cards.flatMap { pile -> pile.kinds.filter { it.name != pile.name }.map { squash(it.name) to (it to pile) } }.toMap()
-	val words = text.split(',', ' ', '\t').filter { it.isNotBlank() }
-	val found = mutableListOf<Any>()
-	var i = 0
-	while (i < words.size) {
-		// The longest run of words that spells a full name exactly ("council room"), if any...
-		val exact = (words.size downTo i + 1).firstNotNullOfOrNull { end ->
-			squashed[squash(words.subList(i, end).joinToString(""))]?.let { it to end }
+
+	/**
+	 * What [name] names exactly: a pile, Event or Landmark, or the pile of a card in a pile named
+	 * after something else. The card a pile is named after first chooses it ("encampment" for
+	 * Encampment/Plunder), but any other card can't be chosen on its own.
+	 */
+	fun exactly(name: String): Any? = squashed[name] ?: inOtherPiles[name]?.let { (card, pile) ->
+		require(squash(pile.name).startsWith(squash(card.name))) {
+			"$card can't be chosen on its own: it's in the ${pile.name} pile, so choose \"${pile.name}\"."
 		}
-		if (exact != null) {
-			found += exact.first
-			i = exact.second
-			continue
-		}
-		// ...or a card in a pile named after something else: the card a pile is named after first
-		// chooses it ("encampment" for Encampment/Plunder), but any other can't be chosen on its own...
-		val ofPile = (words.size downTo i + 1).firstNotNullOfOrNull { end ->
-			inOtherPiles[squash(words.subList(i, end).joinToString(""))]?.let { it to end }
-		}
-		if (ofPile != null) {
-			val (named, end) = ofPile
-			val (card, pile) = named
-			require(squash(pile.name).startsWith(squash(card.name))) {
-				"$card can't be chosen on its own: it's in the ${pile.name} pile, so choose \"${pile.name}\"."
-			}
-			found += pile
-			i = end
-			continue
-		}
-		// ...otherwise the one card whose name starts with this word.
-		val word = words[i]
-		val matches = squashed.filterKeys { it.startsWith(squash(word)) }.values
-		found += when (matches.size) {
+		pile
+	}
+
+	val found = readNames(names, ::exactly) { word, start ->
+		// The one thing whose name starts this way.
+		val matches = squashed.filterKeys { it.startsWith(start) }.values
+		when (matches.size) {
 			1 -> matches.single()
 			0 -> throw IllegalArgumentException("No card called \"$word\".")
 			else -> throw IllegalArgumentException("\"$word\" could be ${matches.joinToString(" or ")}.")
 		}
-		i += 1
 	}
 	val distinct = found.distinct()
 	// `filterIsInstance` keeps the elements of one type, and its result is a list of that type.
 	return KingdomNames(distinct.filterIsInstance<KingdomPile>(), distinct.filterIsInstance<Event>(), distinct.filterIsInstance<Landmark>())
 }
 
-private fun squash(name: String) = name.lowercase().filter { it.isLetter() }
+private fun squash(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
+
+/** [name] as it's typed as one word, keeping its case: "ThroneRoom" for Throne Room, "KingsCourt" for King's Court. */
+fun asOneWord(name: String) = name.filter { it.isLetterOrDigit() }
+
+/**
+ * Reads [names], each one name, but split at commas too, as what each is: what [exactly] says a
+ * whole name (squashed) is, or else what [byStart] makes of it, given the name as typed and
+ * squashed. A name that isn't one by itself, but spells one run together with the names after it
+ * ("throne", "room"), is refused, saying to write it as one word. `<T>` makes it generic, like a
+ * Java generic method: piles and Events from one, expansions' names from another.
+ */
+private fun <T : Any> readNames(names: List<String>, exactly: (String) -> T?, byStart: (word: String, start: String) -> T): List<T> {
+	val words = names.flatMap { it.split(',') }.map { it.trim() }.filter { squash(it).isNotEmpty() }
+	return words.mapIndexed { i, word ->
+		exactly(squash(word)) ?: run {
+			for (end in words.size downTo i + 2) {
+				val joined = squash(words.subList(i, end).joinToString(""))
+				exactly(joined)?.let { spelled -> throw IllegalArgumentException("Write $spelled as one word: \"$joined\".") }
+			}
+			byStart(word, squash(word))
+		}
+	}
+}
 
 /**
  * A kingdom of [size] cards and its landscape cards (Events and Landmarks): everything in
@@ -152,55 +158,35 @@ fun buildKingdom(chosen: List<KingdomPile>, pool: List<KingdomPile>, random: Ran
 }
 
 /**
- * Reads expansion names typed by a person ("BaseSet Intrigue", or "base, intrigue") and returns
- * the cards of those expansions, each card once. Names match like card names: case and spaces
- * don't matter, and a unique start is enough.
+ * Reads expansion names, each one name ("BaseSet", "intrigue") as card names are read
+ * ([parseCardNames]), and returns the cards of those expansions, each card once.
  *
  * @throws IllegalArgumentException for a name that matches no expansion, or more than one.
  */
-fun parseExpansions(text: String, expansions: Map<String, List<KingdomPile>>): List<KingdomPile> =
-	expansionNames(text, expansions.keys).flatMap { expansions.getValue(it) }.distinct()
+fun parseExpansions(names: List<String>, expansions: Map<String, List<KingdomPile>>): List<KingdomPile> =
+	expansionNames(names, expansions.keys).flatMap { expansions.getValue(it) }.distinct()
 
 /**
- * The Events, or the Landmarks, of the expansions named in [text], read as [parseExpansions] reads
+ * The Events, or the Landmarks, of the expansions in [names], read as [parseExpansions] reads
  * them: [landscapes] has each expansion's. `<T : Landscape>` makes it generic, like a Java generic
  * method, for either kind: a list of Events in, a list of Events out.
  */
 fun <T : Landscape> parseExpansionLandscapes(
-	text: String,
+	names: List<String>,
 	expansions: Map<String, List<KingdomPile>>,
 	landscapes: Map<String, List<T>>,
-): List<T> = expansionNames(text, expansions.keys).flatMap { landscapes[it].orEmpty() }.distinct()
+): List<T> = expansionNames(names, expansions.keys).flatMap { landscapes[it].orEmpty() }.distinct()
 
-/** The expansions named in [text], each once, from [expansions]. */
-private fun expansionNames(text: String, expansions: Collection<String>): List<String> {
-	val words = text.split(',', ' ', '\t').filter { it.isNotBlank() }
-	val names = mutableListOf<String>()
-	var i = 0
-	while (i < words.size) {
-		// The longest run of words that spells a full name exactly ("base set"), if any...
-		val exact = (words.size downTo i + 1).firstNotNullOfOrNull { end ->
-			val spelled = squash(words.subList(i, end).joinToString(""))
-			expansions.firstOrNull { squash(it) == spelled }?.let { it to end }
-		}
-		if (exact != null) {
-			names += exact.first
-			i = exact.second
-			continue
-		}
-		// ...otherwise the one name that starts with this word.
-		val word = words[i]
-		val wanted = squash(word)
-		val matches = expansions.filter { squash(it).startsWith(wanted) }
-		names += when (matches.size) {
+/** The expansions in [names], each once, from [expansions]. */
+private fun expansionNames(names: List<String>, expansions: Collection<String>): List<String> =
+	readNames(names, { name -> expansions.firstOrNull { squash(it) == name } }) { word, start ->
+		val matches = expansions.filter { squash(it).startsWith(start) }
+		when (matches.size) {
 			1 -> matches.single()
 			0 -> throw IllegalArgumentException("No expansion called \"$word\". Choose from ${expansions.joinToString()}.")
 			else -> throw IllegalArgumentException("\"$word\" could be ${matches.joinToString(" or ")}.")
 		}
-		i += 1
-	}
-	return names.distinct()
-}
+	}.distinct()
 
 /**
  * Chooses the extra Kingdom piles the cards in the game ask for at setup ([GameRule.ExtraKingdomPile]:

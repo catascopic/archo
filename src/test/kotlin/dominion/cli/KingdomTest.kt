@@ -19,12 +19,15 @@ import dominion.cards.PREVIEW
 import dominion.cards.PROSPERITY
 import dominion.cards.CouncilRoom
 import dominion.cards.Feast
+import dominion.cards.GrandMarket
+import dominion.cards.KingsCourt
 import dominion.cards.Mine
 import dominion.cards.MiningVillage
 import dominion.cards.Moat
 import dominion.cards.ThroneRoom
 import dominion.cards.Witch
 import dominion.cards.WolfDen
+import dominion.cli.asOneWord
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -33,31 +36,33 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class KingdomTest {
-	private fun parse(text: String) = parseCardNames(text, ALL_KINGDOM_CARDS)
+	/** Names, one each, as the command line gives them. */
+	private fun parse(vararg names: String) = parseCardNames(names.toList(), ALL_KINGDOM_CARDS)
 
 	@Test
-	fun `expansion names give their cards, in any case and with spaces`() {
-		assertEquals(BASE_SET + INTRIGUE, parseExpansions("BaseSet Intrigue", EXPANSIONS))
-		assertEquals(BASE_SET, parseExpansions("base set", EXPANSIONS))
-		assertEquals(INTRIGUE, parseExpansions("INTRIGUE", EXPANSIONS))
+	fun `expansion names give their cards, in any case`() {
+		assertEquals(BASE_SET + INTRIGUE, parseExpansions(listOf("BaseSet", "Intrigue"), EXPANSIONS))
+		assertEquals(BASE_SET, parseExpansions(listOf("base set"), EXPANSIONS), "one name, with a space in it")
+		assertEquals(INTRIGUE, parseExpansions(listOf("INTRIGUE"), EXPANSIONS))
 	}
 
 	@Test
 	fun `an expansion named twice gives its cards once`() {
-		assertEquals(INTRIGUE, parseExpansions("intrigue, Intri", EXPANSIONS))
+		assertEquals(INTRIGUE, parseExpansions(listOf("intrigue, Intri"), EXPANSIONS))
 	}
 
 	@Test
-	fun `unknown and ambiguous expansion names are explained`() {
-		assertContains(assertFailsWith<IllegalArgumentException> { parseExpansions("nocturne", EXPANSIONS) }.message!!, "No expansion called \"nocturne\"")
-		val ambiguous = assertFailsWith<IllegalArgumentException> { parseExpansions("p", EXPANSIONS) }.message!!
+	fun `unknown, ambiguous and split expansion names are explained`() {
+		assertFailsWith<IllegalArgumentException> { parseExpansions(listOf("nocturne"), EXPANSIONS) }
+		assertContains(assertFailsWith<IllegalArgumentException> { parseExpansions(listOf("dark", "ages"), EXPANSIONS) }.message!!, "darkages")
+		val ambiguous = assertFailsWith<IllegalArgumentException> { parseExpansions(listOf("p"), EXPANSIONS) }.message!!
 		assertContains(ambiguous, "Prosperity")
 		assertContains(ambiguous, "Preview")
 	}
 
 	@Test
 	fun `a kingdom from one expansion uses only its cards`() {
-		val kingdom = buildKingdom(emptyList(), parseExpansions("Intrigue", EXPANSIONS), Random(3))
+		val kingdom = buildKingdom(emptyList(), parseExpansions(listOf("Intrigue"), EXPANSIONS), Random(3))
 		assertEquals(10, kingdom.size)
 		assertTrue(kingdom.all { it in INTRIGUE })
 	}
@@ -69,19 +74,35 @@ class KingdomTest {
 	}
 
 	@Test
-	fun `names with commas, any case`() {
-		assertEquals(listOf(Witch, ThroneRoom, Moat), parse("witch, Throne Room,MOAT"))
+	fun `each name is one word, or one item, in any case, and commas separate them too`() {
+		assertEquals(listOf(ThroneRoom, Witch, CouncilRoom), parse("throneroom", "witch", "CouncilRoom"))
+		assertEquals(listOf(Witch, ThroneRoom, Moat), parse("witch, Throne Room,MOAT"), "a name with a space in it, as JSON can send it")
+		assertEquals(listOf(KingsCourt), parse("kingscourt"), "punctuation doesn't matter")
 	}
 
 	@Test
-	fun `names without commas, as PowerShell passes them`() {
-		assertEquals(listOf(ThroneRoom, Witch, CouncilRoom), parse("throne room witch council room"))
+	fun `a name split into words is refused, saying to write it as one`() {
+		// "grand" alone would be Grand Market, by its start, and "market" Market: not what was meant.
+		for ((names, oneWord) in listOf(listOf("throne", "room") to "throneroom", listOf("witch", "council", "room") to "councilroom", listOf("grand", "market") to "grandmarket")) {
+			// `*` spreads an array into a vararg's arguments, as Python's `*args` does.
+			val error = assertFailsWith<IllegalArgumentException>(names.toString()) { parse(*names.toTypedArray()) }
+			assertContains(error.message!!, oneWord, message = "what to write instead")
+		}
 	}
 
 	@Test
 	fun `the start of a name is enough, but a full name wins`() {
-		assertEquals(listOf(ThroneRoom, MiningVillage), parse("throne, mining"))
+		assertEquals(listOf(ThroneRoom, MiningVillage), parse("throne", "mining"))
 		assertEquals(listOf(Mine), parse("mine"), "Mine, not Mining Village")
+	}
+
+	@Test
+	fun `no two cards, Events, Landmarks or expansions are the same name in one word`() {
+		val names = ALL_KINGDOM_CARDS.flatMap { pile -> pile.kinds.map { it.name } + pile.name }.distinct() +
+			(ALL_EVENTS + ALL_LANDMARKS).map { it.name }
+		val clashes = names.groupBy { asOneWord(it).lowercase() }.filterValues { it.size > 1 }
+		assertEquals(emptyMap(), clashes)
+		assertEquals(EXPANSIONS.size, EXPANSIONS.keys.map { asOneWord(it).lowercase() }.toSet().size)
 	}
 
 	@Test
@@ -91,7 +112,7 @@ class KingdomTest {
 
 	@Test
 	fun `unknown and ambiguous names are explained`() {
-		assertContains(assertFailsWith<IllegalArgumentException> { parse("witch, wizard") }.message!!, "No card called \"wizard\"")
+		assertContains(assertFailsWith<IllegalArgumentException> { parse("witch, wizard") }.message!!, "wizard")
 		val ambiguous = assertFailsWith<IllegalArgumentException> { parse("secret") }.message!!
 		assertContains(ambiguous, "Secret Passage")
 		assertContains(ambiguous, "Secret Chamber")
@@ -99,7 +120,8 @@ class KingdomTest {
 
 	@Test
 	fun `nothing named means no cards`() {
-		assertEquals(emptyList(), parse(""))
+		assertEquals(emptyList(), parse())
+		assertEquals(emptyList(), parse("", " , "))
 	}
 
 	@Test
@@ -129,15 +151,15 @@ class KingdomTest {
 
 	@Test
 	fun `Events are named with the cards, and a full name wins over a longer one it starts`() {
-		val named = parseKingdomNames("witch, travelling fair trade, trade route", ALL_KINGDOM_CARDS, ALL_EVENTS)
+		val named = parseKingdomNames(listOf("witch", "travellingfair", "trade", "traderoute"), ALL_KINGDOM_CARDS, ALL_EVENTS)
 		assertEquals(listOf(Witch, TradeRoute), named.piles)
 		assertEquals(listOf(TravellingFair, Trade), named.events)
 	}
 
 	@Test
 	fun `an expansion's Events come with it`() {
-		assertEquals(ADVENTURES_EVENTS, parseExpansionLandscapes("adventures, base", EXPANSIONS, EXPANSION_EVENTS))
-		assertEquals(emptyList(), parseExpansionLandscapes("base", EXPANSIONS, EXPANSION_EVENTS))
+		assertEquals(ADVENTURES_EVENTS, parseExpansionLandscapes(listOf("adventures", "base"), EXPANSIONS, EXPANSION_EVENTS))
+		assertEquals(emptyList(), parseExpansionLandscapes(listOf("base"), EXPANSIONS, EXPANSION_EVENTS))
 	}
 
 	@Test
@@ -162,7 +184,7 @@ class KingdomTest {
 
 	@Test
 	fun `Landmarks are named with the cards and Events`() {
-		val named = parseKingdomNames("witch, arena, alms, wolf den", ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS)
+		val named = parseKingdomNames(listOf("witch", "arena", "alms", "wolfden"), ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS)
 		assertEquals(listOf(Witch), named.piles)
 		assertEquals(listOf(Alms), named.events)
 		assertEquals(listOf(Arena, WolfDen), named.landmarks)

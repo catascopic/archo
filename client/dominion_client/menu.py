@@ -27,7 +27,7 @@ HELP = [
 	"  new                     you against the balanced bot",
 	"  new -b big              against the big money bot (-b big big: two of them)",
 	"  new 2                   for 2 people: you, and someone who joins (-b adds bots)",
-	"  new -c smithy village   with those cards, and the rest random",
+	"  new -c smithy village   with those cards, and the rest random: a word each (throneroom)",
 	"                          also: -x for expansions, -s for a seed, -C for Colonies, --shelters,",
 	"                          -p for preview cards, --cheat",
 	"  join 1                  join game 1 (or just 1)",

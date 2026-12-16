@@ -58,8 +58,8 @@ class KnightsTest : CardTest(
 
 	@Test
 	fun `the Knights are chosen for a kingdom as a pile, and one Knight's name says so`() {
-		assertEquals(listOf(Knights), parseCardNames("knights", ALL_KINGDOM_CARDS))
-		val error = assertFailsWith<IllegalArgumentException> { parseCardNames("witch sir martin", ALL_KINGDOM_CARDS) }
+		assertEquals(listOf(Knights), parseCardNames(listOf("knights"), ALL_KINGDOM_CARDS))
+		val error = assertFailsWith<IllegalArgumentException> { parseCardNames(listOf("witch", "sirmartin"), ALL_KINGDOM_CARDS) }
 		assertContains(error.message!!, "Sir Martin can't be chosen on its own: it's in the Knights pile, so choose \"Knights\".")
 	}
 

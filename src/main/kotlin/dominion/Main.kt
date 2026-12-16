@@ -92,8 +92,8 @@ dominion demo --bot big balanced"""
 internal class SetupOptions : OptionGroup() {
 	val seed by option("-s", "--seed", help = "Replay a kingdom and shuffle.").int()
 
-	// `varargValues` takes every word up to the next option: PowerShell splits `witch,moat` into two words.
-	val cardWords by option("-c", "--cards", help = "Cards, Events and Landmarks to include, by name; the rest of the 10 cards are random, and a random game can have up to 2 Events and Landmarks.")
+	// `varargValues` takes every word up to the next option, each a name: PowerShell splits `witch,moat` into two words.
+	val cardWords by option("-c", "--cards", help = "Cards, Events and Landmarks to include, a word each (throneroom, or \"Throne Room\" in quotes; the start of a name is enough if it's the only one); the rest of the 10 cards are random, and a random game can have up to 2 Events and Landmarks.")
 		.varargValues().default(emptyList())
 
 	val expansionWords by option("-x", "--expansions", help = "Random cards (and Events and Landmarks) only from these expansions: ${EXPANSIONS.keys.joinToString()}.")

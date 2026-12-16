@@ -20,6 +20,7 @@ import dominion.cli.buildKingdom
 import dominion.cli.chooseExtraPiles
 import dominion.cli.decideColonies
 import dominion.cli.decideShelters
+import dominion.cli.asOneWord
 import dominion.cli.parseExpansionLandscapes
 import dominion.cli.parseExpansions
 import dominion.cli.parseKingdomNames
@@ -36,9 +37,10 @@ import kotlin.random.Random
 
 /**
  * How to set up a game, as data: what `dominion serve`'s options say, and what a client is to send
- * to create a game on a server that holds several (IDEAS.md, "Many games on one server"). The
- * names are words as they'd be typed on the command line, read the same way: [cards] are
- * card and Event names ("throne", "lost city"), [expansions] limit where random cards come from,
+ * to create a game on a server that holds several (IDEAS.md, "Many games on one server"). Each
+ * name is one item, as the command line takes it, a word each: [cards] are card, Event and Landmark
+ * names ("throneroom", "Lost City", "throne": case, spaces and punctuation don't matter, and a
+ * start that only one name has is enough), [expansions] limit where random cards come from,
  * [colonies] and [shelters] say yes or no, or leave it to chance (null), as [seed] leaves the seed
  * to chance. [players] is how many people connect, and [bots] the bots who play too, a word each
  * ("big", "balanced").
@@ -60,15 +62,14 @@ data class GameSettings(
 ) {
 	/** The cards, Events and Landmarks named in [cards]. */
 	fun kingdomNames(): KingdomNames = reading {
-		parseKingdomNames(cards.joinToString(" "), ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS)
+		parseKingdomNames(cards, ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS)
 	}
 
 	/** Where random kingdom cards, Events and Landmarks come from: without [expansions], the expansions in print. */
 	fun pool(): Pool = reading {
-		val text = expansions.joinToString(" ")
-		val base = if (expansions.isEmpty()) CURRENT_KINGDOM_CARDS else parseExpansions(text, EXPANSIONS)
-		val events = if (expansions.isEmpty()) CURRENT_EVENTS else parseExpansionLandscapes(text, EXPANSIONS, EXPANSION_EVENTS)
-		val landmarks = if (expansions.isEmpty()) CURRENT_LANDMARKS else parseExpansionLandscapes(text, EXPANSIONS, EXPANSION_LANDMARKS)
+		val base = if (expansions.isEmpty()) CURRENT_KINGDOM_CARDS else parseExpansions(expansions, EXPANSIONS)
+		val events = if (expansions.isEmpty()) CURRENT_EVENTS else parseExpansionLandscapes(expansions, EXPANSIONS, EXPANSION_EVENTS)
+		val landmarks = if (expansions.isEmpty()) CURRENT_LANDMARKS else parseExpansionLandscapes(expansions, EXPANSIONS, EXPANSION_LANDMARKS)
 		Pool(if (preview) (base + PREVIEW).distinct() else base, events, landmarks)
 	}
 
@@ -80,14 +81,17 @@ data class GameSettings(
 	 */
 	fun setupWords(): String = listOfNotNull(
 		// `takeIf` gives its receiver if the condition holds, and null if not; `listOfNotNull` leaves the nulls out.
-		cards.takeIf { it.isNotEmpty() }?.let { "--cards " + it.joinToString(" ") },
-		expansions.takeIf { it.isNotEmpty() }?.let { "--expansions " + it.joinToString(" ") },
+		cards.takeIf { it.isNotEmpty() }?.let { "--cards " + oneWordEach(it) },
+		expansions.takeIf { it.isNotEmpty() }?.let { "--expansions " + oneWordEach(it) },
 		"--preview".takeIf { preview },
 		"--colonies".takeIf { colonies == true },
 		"--no-colonies".takeIf { colonies == false },
 		"--shelters".takeIf { shelters == true },
 		"--no-shelters".takeIf { shelters == false },
 	).joinToString(" ")
+
+	/** [names] as they're typed: a word each ("Lost City" as LostCity), split where a comma separates names. */
+	private fun oneWordEach(names: List<String>) = names.flatMap { it.split(',') }.map(::asOneWord).filter { it.isNotEmpty() }.joinToString(" ")
 
 	/**
 	 * Checks these settings and sets the game up: the seed (from [newSeed] if [seed] doesn't say),
