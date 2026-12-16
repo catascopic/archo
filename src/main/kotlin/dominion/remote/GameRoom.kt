@@ -88,6 +88,9 @@ internal class GameRoom(
 
 	private var over = false
 
+	/** The game, once it's over and everyone has been sent the result: not if it failed. */
+	private var result: Game? = null
+
 	/** Who sits where, once the game has started: the remote players' seats have their deciders. */
 	private var seats: List<Seat> = emptyList()
 
@@ -144,7 +147,9 @@ internal class GameRoom(
 	suspend fun abandoned(): Boolean = withContext(lane) { !everyoneHere.isCompleted && remotes.isEmpty() }
 
 	/** Tells [changed] how the room is now. */
-	private fun report() = changed(RoomState(remotes.map { it.name }, started = everyoneHere.isCompleted, over = over))
+	private fun report() = changed(
+		RoomState(remotes.map { it.name }, started = everyoneHere.isCompleted, over = over, connected = remotes.count { it.connection != null }),
+	)
 
 	/**
 	 * Plays the game to its end, in a coroutine of its own, so that an undo can stop it, wherever it
@@ -180,6 +185,7 @@ internal class GameRoom(
 		over = true
 		report()
 		for (remote in remotes) remote.decider.finish(game)
+		result = game
 		// Closing a channel ends the `for` loop reading it once what's in it has been read.
 		for (remote in remotes) remote.outgoing.close()
 		pumps.joinAll()
@@ -272,8 +278,18 @@ internal class GameRoom(
 		}
 	}
 
-	/** Makes [connection] [remote]'s, closing the one it replaces, if any, and brings it up to date. */
+	/**
+	 * Makes [connection] [remote]'s, closing the one it replaces, if any, and brings it up to date.
+	 * Once the game is over, it's sent the game and the result, and closed: the game is done with it.
+	 */
 	private suspend fun attach(remote: Remote, connection: Connection) {
+		val ended = result
+		if (ended != null) {
+			connection.send(ServerMessage.Seated(remote.name, remote.token))
+			remote.decider.ended(ended).forEach(connection::send)
+			connection.close()
+			return
+		}
 		val old = remote.connection
 		if (old != null) {
 			old.close()
@@ -292,6 +308,7 @@ internal class GameRoom(
 			while (remote.outgoing.tryReceive().isSuccess) continue
 			remote.decider.replay(game)
 			waitingOn?.takeIf { it !== remote }?.let { other -> remote.outgoing.send(ServerMessage.Waiting(other.seat)) }
+			report()
 		}
 	}
 
@@ -306,6 +323,7 @@ internal class GameRoom(
 			sendLobby()
 		} else if (!over) {
 			say("${remote.name} lost the connection. The game waits for them to come back.")
+			report()
 		}
 	}
 
@@ -438,5 +456,8 @@ private class Remote(val name: String, val token: String) {
 	lateinit var decider: RemoteDecider
 }
 
-/** How a room is, for a server's list of games: the people in it, whether the game has started, and whether it's over. */
-internal data class RoomState(val people: List<String>, val started: Boolean, val over: Boolean)
+/**
+ * How a room is, for a server's list of games: the people in it, whether the game has started,
+ * whether it's over, and how many of the people are connected now.
+ */
+internal data class RoomState(val people: List<String>, val started: Boolean, val over: Boolean, val connected: Int = people.size)

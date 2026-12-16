@@ -131,11 +131,21 @@ class RemoteDecider(
 	 * question, as usual.
 	 */
 	suspend fun replay(game: Game) {
-		outgoing.send(welcome(game, viewer, cheats, bots))
-		// Seen again from the start, with a new Sight and formatter, since both keep track as they go.
-		val events = seenEvents(game, 0 until sent, Sight(viewer), EventFormatter(game, viewer))
-		if (events.isNotEmpty()) outgoing.send(ServerMessage.Events(events))
+		for (message in sentSoFar(game)) outgoing.send(message)
 		waiting?.let { outgoing.send(it) }
+	}
+
+	/**
+	 * For a player who comes back once the game is over, with a connection the game no longer
+	 * sends to: the welcome, everything that happened, and the result. Call it after [finish].
+	 */
+	fun ended(game: Game): List<ServerMessage> = sentSoFar(game) + gameOver(game, viewer)
+
+	/** The welcome, and the events sent so far, seen again from the start, with a new Sight and formatter, since both keep track as they go. */
+	private fun sentSoFar(game: Game): List<ServerMessage> = buildList {
+		add(welcome(game, viewer, cheats, bots))
+		val events = seenEvents(game, 0 until sent, Sight(viewer), EventFormatter(game, viewer))
+		if (events.isNotEmpty()) add(ServerMessage.Events(events))
 	}
 
 	/** Tells this player what has happened so far, and that the game is waiting for the player in [seat] to decide. */

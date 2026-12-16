@@ -15,6 +15,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Games hosted by a [GameHub] over real sockets on this machine: created, listed, joined, come back
@@ -29,9 +34,17 @@ class GameHubTest {
 	 */
 	private fun withHub(
 		newGame: (PreparedGame, List<Seat>, Random) -> Game = { prepared, seats, random -> prepared.game(seats, random) },
+		maxGames: Int = 50,
+		abandonAfter: Duration = 30.minutes,
+		keepAfterOver: Duration = 10.minutes,
 		test: suspend CoroutineScope.(hub: Job) -> Unit,
 	) = runBlocking {
-		val hub = launch(Dispatchers.Default) { GameHub(listener, say = {}, turnLimit = 300, newGame = newGame).run() }
+		val hub = launch(Dispatchers.Default) {
+			GameHub(
+				listener, say = {}, turnLimit = 300, newGame = newGame,
+				maxGames = maxGames, abandonAfter = abandonAfter, keepAfterOver = keepAfterOver,
+			).run()
+		}
 		try {
 			test(hub)
 		} finally {
@@ -199,6 +212,98 @@ class GameHubTest {
 		}
 		cy.gamesUntil { it.isEmpty() }
 		cy.close()
+	}
+	@Test
+	fun `a game everyone has left is ended after a while, unless someone comes back`() = withHub(abandonAfter = 500.milliseconds) {
+		val cy = client()
+		cy.menu("Cy")
+		/** Creates a game against a bot as [name], and leaves at the first question, giving the token. */
+		fun leaveAGame(name: String, seed: Int): String = client().use { player ->
+			player.menu(name)
+			player.send(ClientMessage.CreateGame(againstABot(seed)))
+			val token = player.skipTo<ServerMessage.Seated>().token
+			player.skipTo<ServerMessage.Question>()
+			token
+		}
+		val annToken = leaveAGame("Ann", 20)
+		val benToken = leaveAGame("Ben", 21)
+		client().use { ben ->
+			ben.send(ClientMessage.Hello(PROTOCOL_VERSION, token = benToken))
+			ben.skipTo<ServerMessage.Seated>()
+			cy.gamesUntil { games -> games.none { "Ann" in it.people } }
+			Thread.sleep(1000) // twice as long as a game waits for those who left
+			client().use { dee -> assertTrue(dee.menu("Dee").any { "Ben" in it.people }, "Ben came back in time") }
+			assertTrue(ben.playRandomly(Random(7)).result.scores.isNotEmpty())
+		}
+		client().use { ann ->
+			ann.send(ClientMessage.Hello(PROTOCOL_VERSION, token = annToken))
+			ann.next<ServerMessage.Error>()
+			assertNull(ann.receiveOrNullAfterClose(), "her game is gone")
+		}
+		cy.close()
+	}
+
+	@Test
+	fun `a game that's over leaves the list, and is kept a while for its players to come back to the result`() =
+		withHub(keepAfterOver = 2.seconds) {
+			val ann = client()
+			ann.menu("Ann")
+			ann.send(ClientMessage.CreateGame(againstABot(22)))
+			val token = ann.skipTo<ServerMessage.Seated>().token
+			val played = ann.use { it.playRandomly(Random(8)) }
+			client().use { cy -> assertEquals(emptyList(), cy.menu("Cy"), "not listed") }
+
+			client().use { back ->
+				back.send(ClientMessage.Hello(PROTOCOL_VERSION, token = token))
+				back.next<ServerMessage.Seated>()
+				assertEquals(played.welcome, back.next<ServerMessage.Welcome>())
+				assertEquals(played.result, back.skipTo<ServerMessage.GameOver>())
+				assertNull(back.receiveOrNullAfterClose(), "and that's all")
+			}
+			// Then, after a while, it's gone.
+			val deadline = System.currentTimeMillis() + 10_000
+			while (true) {
+				val answer = client().use { late ->
+					late.send(ClientMessage.Hello(PROTOCOL_VERSION, token = token))
+					late.receive()
+				}
+				if (answer is ServerMessage.Error) break
+				if (System.currentTimeMillis() > deadline) fail("The game was kept too long")
+				Thread.sleep(200)
+			}
+		}
+
+	@Test
+	fun `no more games than the limit are played at once, not counting those over`() = withHub(maxGames = 1) {
+		val ann = client()
+		ann.menu("Ann")
+		ann.send(ClientMessage.CreateGame(againstABot(23)))
+		ann.skipTo<ServerMessage.Seated>()
+		client().use { ben ->
+			ben.menu("Ben")
+			ben.send(ClientMessage.CreateGame(againstABot(24)))
+			ben.skipTo<ServerMessage.Error>()
+			assertEquals(1, ben.skipTo<ServerMessage.Games>().games.size, "still at the list")
+
+			ann.use { it.playRandomly(Random(9)) }
+			ben.gamesUntil { it.isEmpty() }
+			ben.send(ClientMessage.CreateGame(againstABot(24)))
+			ben.skipTo<ServerMessage.Seated>()
+			ben.playRandomly(Random(10))
+		}
+	}
+
+	@Test
+	fun `a line longer than the limit ends the connection`() = withHub {
+		client().use { ann ->
+			// The longest line taken: a hello, padded with spaces, which JSON allows.
+			val hello = protocolJson.encodeToString<ClientMessage>(ClientMessage.Hello(PROTOCOL_VERSION, name = "Ann"))
+			ann.sendLine(hello.padEnd(MAX_LINE))
+			ann.next<ServerMessage.Games>()
+			ann.sendLine("x".repeat(MAX_LINE + 1))
+			ann.next<ServerMessage.Error>()
+			assertNull(ann.receiveOrNullAfterClose())
+		}
 	}
 }
 

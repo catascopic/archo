@@ -51,8 +51,13 @@ internal class Connection(private val socket: Socket) {
 	suspend fun receive(): ClientMessage? {
 		while (true) {
 			val line = try {
-				withContext(Dispatchers.IO) { reader.readLine() }
+				withContext(Dispatchers.IO) { readLine() }
 			} catch (_: IOException) {
+				null
+			} catch (_: LineTooLong) {
+				// No message is that long: it can't be a client playing, so it's not read any further.
+				send(ServerMessage.Error("That line is longer than $MAX_LINE characters"))
+				close()
 				null
 			} ?: return null
 			if (line.isBlank()) continue
@@ -61,6 +66,24 @@ internal class Connection(private val socket: Socket) {
 			} catch (e: IllegalArgumentException) {
 				// What kotlinx.serialization throws for bad JSON or an unknown "type" (a SerializationException).
 				send(ServerMessage.Error("That isn't a message I know: ${e.message}"))
+			}
+		}
+	}
+
+	/**
+	 * The next line, without its end, or null at the end of the stream, as `readLine` gives; but
+	 * [LineTooLong] past [MAX_LINE] characters, rather than keeping however many come.
+	 */
+	private fun readLine(): String? {
+		val line = StringBuilder()
+		while (true) {
+			// `read` gives one character, as an Int, or -1 at the end (from the reader's buffer, so it's quick).
+			val char = reader.read()
+			when {
+				char == -1 -> return if (line.isEmpty()) null else line.toString()
+				char == '\n'.code -> return line.toString().removeSuffix("\r")
+				line.length == MAX_LINE -> throw LineTooLong()
+				else -> line.append(char.toChar())
 			}
 		}
 	}
@@ -87,6 +110,11 @@ internal class Connection(private val socket: Socket) {
 		queue.close()
 	}
 }
+
+/** The longest line a client may send, in characters: far more than any message needs. */
+const val MAX_LINE = 16 * 1024
+
+private class LineTooLong : Exception()
 
 /**
  * Takes connections on [listener], each to be greeted in a coroutine of its own, and keeps the

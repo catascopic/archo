@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -18,6 +19,8 @@ import kotlinx.coroutines.withContext
 import java.net.ServerSocket
 import java.nio.file.Path
 import kotlin.random.Random
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Hosts any number of games at once, over plain TCP, as [GameServer] hosts one (IDEAS.md, "Many
@@ -29,11 +32,18 @@ import kotlin.random.Random
  *
  * The hub runs in a lane of its own, and each game in its room's: so the hub's list of games
  * needs no locks, and the games run side by side. Each game runs under a supervisor: one that
- * fails ends alone, its players told, and the rest go on. A game that hasn't started and has no
- * one left in it (its creator left) is dropped. Each game is logged to a file in [logDir], if
- * there is one, as `serve` logs its game.
+ * fails ends alone, its players told, and the rest go on. Each game is logged to a file in
+ * [logDir], if there is one, as `serve` logs its game.
+ *
+ * How long a game lasts: one that hasn't started is dropped once no one is left in it (its
+ * creator left). One that has is ended, and dropped, once everyone in it has been gone for
+ * [abandonAfter]. One that's over leaves the list, but stays for [keepAfterOver], so a player who
+ * lost the connection near the end can come back with their token for the result. At most
+ * [maxGames] are being played or waiting for players at once: past that, creating one is refused.
  *
  * [newGame] makes each game, from its setup, seats and random numbers: tests give one that fails.
+ * A [Duration] is an amount of time, like Java's `java.time.Duration`; `30.minutes` makes one,
+ * with an extension property on `Int` (from `kotlin.time.Duration.Companion`).
  */
 class GameHub(
 	private val listener: ServerSocket,
@@ -43,6 +53,9 @@ class GameHub(
 	private val newSeed: () -> Int = Random::nextInt,
 	private val turnLimit: Int = 1000,
 	private val newGame: (PreparedGame, List<Seat>, Random) -> Game = { prepared, seats, random -> prepared.game(seats, random) },
+	private val maxGames: Int = 50,
+	private val abandonAfter: Duration = 30.minutes,
+	private val keepAfterOver: Duration = 10.minutes,
 ) {
 	private val lane = Dispatchers.Default.limitedParallelism(1, "game hub")
 
@@ -138,6 +151,10 @@ class GameHub(
 
 	/** A new game with [settings], created by [by]; or null, if they can't make one, once [connection] has been told why. */
 	private fun create(connection: Connection, settings: GameSettings, by: String): Hosted? {
+		if (games.values.count { !it.state.over } >= maxGames) {
+			connection.send(ServerMessage.Error("This server has as many games as it takes ($maxGames): join one, or try again later"))
+			return null
+		}
 		val prepared = try {
 			settings.prepare(newSeed)
 		} catch (e: BadSettings) {
@@ -165,7 +182,10 @@ class GameHub(
 		return hosted
 	}
 
-	/** Plays [hosted]'s game to its end, logging it to [log], and drops it from the list after. */
+	/**
+	 * Plays [hosted]'s game to its end, logging it to [log], keeps it for [keepAfterOver], and then
+	 * drops it. Stopped (cancelled) before then, it's dropped at once.
+	 */
 	private suspend fun play(hosted: Hosted, log: GameLog?) {
 		try {
 			val game = hosted.room.run(hosted.prepared::newRandom, { seats, random ->
@@ -174,30 +194,50 @@ class GameHub(
 			}, turnLimit)
 			log?.finish(game, resultLines(game))
 			say("Game ${hosted.id} is over.")
+			delay(keepAfterOver)
 		} catch (e: CancellationException) {
+			if (hosted.abandoned) log?.note("\nThe game was ended: everyone had been gone for $abandonAfter.")
 			throw e
 		} catch (e: Exception) {
 			// The room has told its players, and the host. Caught here, so the hub goes on.
 			log?.note("\nThe game stopped: $e")
 		} finally {
+			hosted.abandoning?.cancel()
 			games.remove(hosted.id)
 			sendList()
 		}
 	}
 
-	/** [id]'s room has changed: the list is sent again, and a game no one is waiting in any more is dropped. */
+	/**
+	 * [id]'s room has changed: the list is sent again, and a game no one is waiting in any more is
+	 * dropped. A game being played that everyone has left is ended once they've been gone for
+	 * [abandonAfter], unless someone comes back first.
+	 */
 	private fun changed(id: Int, state: RoomState) {
 		val hosted = games[id] ?: return
 		hosted.state = state
 		if (!state.started && state.people.isEmpty()) {
 			say("Game $id is dropped: everyone left before it started.")
 			hosted.job.cancel()
-		} else {
-			sendList()
+			return
 		}
+		val everyoneGone = state.started && !state.over && state.connected == 0
+		if (everyoneGone && hosted.abandoning == null) {
+			hosted.abandoning = scope.launch {
+				delay(abandonAfter)
+				say("Game $id is ended: everyone has been gone for $abandonAfter.")
+				hosted.abandoned = true
+				hosted.job.cancel()
+			}
+		} else if (!everyoneGone) {
+			hosted.abandoning?.cancel()
+			hosted.abandoning = null
+		}
+		sendList()
 	}
 
-	private fun list() = ServerMessage.Games(games.values.map { it.summary() })
+	/** The games to choose from: not those that are over, which are kept only for their players to come back to. */
+	private fun list() = ServerMessage.Games(games.values.filter { !it.state.over }.map { it.summary() })
 
 	/** Sends the games to every connection choosing one. */
 	private fun sendList() {
@@ -206,10 +246,17 @@ class GameHub(
 	}
 }
 
-/** A game on the hub: its number, its setup, its room, its bots' names, how the room was last, and the coroutine it's played in. */
+/**
+ * A game on the hub: its number, its setup, its room, its bots' names, how the room was last, the
+ * coroutine it's played in, and, while everyone in it is gone, the one that will end it.
+ */
 private class Hosted(val id: Int, val prepared: PreparedGame, val room: GameRoom, val bots: List<String>) {
 	var state = RoomState(emptyList(), started = false, over = false)
 	lateinit var job: Job
+	var abandoning: Job? = null
+
+	/** Whether it was ended because everyone had gone. */
+	var abandoned = false
 
 	fun summary() = GameSummary(
 		id = id,

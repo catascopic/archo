@@ -50,6 +50,7 @@ import java.nio.file.Path
 import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlin.system.exitProcess
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -300,6 +301,14 @@ private class HubCommand : CliktCommand(name = "dominion hub") {
 	private val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
 		.path(canBeFile = false)
 
+	private val maxGames by option("-g", "--max-games", help = "How many games can be played, or wait for players, at once (default 50).")
+		.int().restrictTo(min = 1).default(50)
+
+	private val abandonAfter by option(
+		"-a", "--abandon-after",
+		help = "Minutes a game waits once everyone in it has lost the connection, before it's ended (default 30).",
+	).int().restrictTo(min = 1).default(30)
+
 	override fun run() {
 		val listener = try {
 			ServerSocket(port)
@@ -308,7 +317,7 @@ private class HubCommand : CliktCommand(name = "dominion hub") {
 		}
 		println("Hosting games on port ${listener.localPort}.")
 		val logs = logDir ?: Path.of(System.getProperty("user.home"), "dominion-logs")
-		runBlocking { GameHub(listener, logs).run() }
+		runBlocking { GameHub(listener, logs, maxGames = maxGames, abandonAfter = abandonAfter.minutes).run() }
 	}
 }
 

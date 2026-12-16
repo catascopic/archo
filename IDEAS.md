@@ -355,12 +355,14 @@ From the server (`ServerMessage`):
   come after the client has chosen, before the answer.
 - `seated`: the answer to a `hello` (or on a hub, to `createGame` or `joinGame`): your name, and
   a token that takes your place back if the connection drops. On a hub the token starts with
-  the game's number and a dot, so a `hello` with it goes straight to that game.
+  the game's number and a dot, so a `hello` with it goes straight to that game; for a while
+  after the game is over, too, which then sends the `welcome`, the events and `gameOver`, and
+  closes the connection.
 - `lobby`: before the game, who has joined (bots included) and how many players it's still
   waiting for. Sent to everyone joined whenever it changes.
 - `error`: something that couldn't be used at all: a line that isn't a message, or a refused
   `hello` (wrong protocol version, no name, a name taken, an unknown token, a game already
-  started), after which the connection is closed. On a hub, a refused `createGame` or
+  started), after which the connection is closed; also a line longer than 16K characters. On a hub, a refused `createGame` or
   `joinGame` (settings that can't make a game, a name taken there, a game started or gone)
   leaves the connection open, and the `games` come again, to choose from again: so a client
   shows its menu whenever `games` come and it isn't waiting for its choice's answer.
@@ -581,7 +583,17 @@ against bots), join one that's waiting, or come back to theirs. In steps:
    typed, and sessions against a fake hub, in `client/tests/test_menu.py`. Not done: dealing
    again before playing, as `play` offers (the game is created as it's chosen).
 6. Rooms' lifetimes (forming, playing, over; dropped a while after they end, or once everyone
-   has been gone long enough), limits on games, and a limit on a line's length.
+   has been gone long enough), limits on games, and a limit on a line's length. Done, in the
+   hub: a room tells it how many of its people are connected (`RoomState.connected`), and once
+   a game being played has none, a timer starts (`--abandon-after`, 30 minutes), which someone
+   coming back stops; when it runs out, the game is ended and dropped, and its log says so. A
+   game that's over leaves the list, but is kept for 10 minutes: a token for it gets `seated`,
+   the `welcome`, the events and the result, and the connection is closed
+   (`RemoteDecider.ended`). Creating a game past `--max-games` (50; games over don't count) is
+   refused. A client's line is read a character at a time, up to `MAX_LINE` (16K characters):
+   a longer one gets an `error`, and the connection is closed, so nothing can make the server
+   keep an endless line. `serve` is as it was, but for the line limit: its one game ends the
+   server when it's over, and waits as long as it takes for its players.
 
 Decided along the way:
 
