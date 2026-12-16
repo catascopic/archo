@@ -11,8 +11,9 @@ it. In the client folder, `python -m dominion_client` runs the package the same 
 
 It plays like the console game: you see the log as your player sees it, then each question,
 answered by typing, with the same commands (help, cards, supply, status, coffers, quit). The
-server words everything (the log, the prompts, what the cards do); this client lays it out, and
-checks what's typed before sending it, so a slip is caught here with the console's messages.
+server words the prompts and what the cards do; this client words the log from the events' data
+(events.py), with card names in color, lays everything out, and checks what's typed before
+sending it, so a slip is caught here with the console's messages.
 
 It needs Python 3.12 or later, and nothing outside its standard library. The messages are in the Kotlin project's IDEAS.md,
 "Remote play: the protocol": one JSON object per line, each way, over TCP.
@@ -21,6 +22,7 @@ The modules, each using only ones listed before it:
 	messages     what the server sends, read as classes
 	parsing      what's typed, read as answers
 	screen       how things are shown: amounts, colors, the cards' types and costs, the log's lines
+	events       the log's lines, worded from the events' data
 	autoplay     questions answered without asking, as the player sets in dominion.toml
 	menu         a server with several games (dominion hub): the games shown, and creating or
 	             joining one

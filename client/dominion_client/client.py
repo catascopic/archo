@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 
 from . import menu
 from .autoplay import SETTINGS, Autoplay
+from .events import EventRenderer
 from .messages import (
 	AmountAsk, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
@@ -61,6 +62,10 @@ class Client:
 		self.over = False
 		self.events_shown = 0  # of the game's events, so a replay after a dropped connection doesn't show them again
 		self.events_received = 0  # since the last welcome
+		# The events received since the last welcome, and the log's wording of them (which is told every one, shown or
+		# not, to know where the game stands): kept to go back to an earlier point, for an undo (see new_renderer).
+		self.seen_events: list[dict] = []
+		self.renderer: EventRenderer | None = None
 		self.question: dict | None = None
 		self.players: list[str] = []
 		self.you = 0  # this player's seat
@@ -482,6 +487,7 @@ class Client:
 		taken_back = len(self.answered) - len(kept)  # of the answers the person typed
 		self.answered = kept
 		self.events_received = self.events_shown = message["events"]
+		self.new_renderer(self.seen_events[:message["events"]])
 		self.waiting_for = None
 		if by == self.you:
 			self.undone_to = back_to  # the question, coming next, says what turn it's back to
@@ -498,6 +504,7 @@ class Client:
 		self.cheats = message.get("cheats", False)
 		self.undo_rule = message.get("undo", "free")
 		self.events_received = 0  # the events come again from the start
+		self.new_renderer([])
 		if not self.welcomed:
 			self.welcomed = True
 			you = message["you"]
@@ -534,18 +541,34 @@ class Client:
 		if welcome.get("shelters"):
 			self.line("With Shelters.")
 
+	def new_renderer(self, events: list[dict]) -> None:
+		"""
+		Starts the log's wording afresh, as it stands after events (the first ones of the game, or none): it
+		remembers things from one event to the next (the cards drawn, whose turn it is), so going back to
+		an earlier point, or starting again after a welcome, means telling it everything up to there again.
+		"""
+		self.renderer = EventRenderer(self.screen, self.players, self.you)
+		self.seen_events = list(events)
+		for seen in events:
+			self.renderer.describe(seen)
+
 	def show_events(self, events: list[dict]) -> None:
+		if self.renderer is None:
+			self.new_renderer([])
+		assert self.renderer is not None
 		lines = []
 		for seen in events:
 			index = self.events_received
 			self.events_received += 1
+			self.seen_events.append(seen)
+			text = self.renderer.describe(seen)  # every event, to know where the game stands
 			if index < self.events_shown:
 				continue  # shown before the connection dropped
 			self.events_shown = index + 1
 			if seen["event"].get("type") == "turnStarted":
 				self.waiting_for = None
-			if seen.get("text") is not None:
-				lines.append(seen["text"])
+			if text is not None:
+				lines.append(text)
 		for text in collapse_repeats(join_bonuses(lines)):
 			self.line(text)
 

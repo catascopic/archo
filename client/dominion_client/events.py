@@ -1,0 +1,344 @@
+"""
+The game's log, worded here: each event the server sends (its data, as that player saw it) as a line of
+text, with card names in color. Amounts of $, Potions and Debt are written the plain way ("+$3", "$4P"),
+which Screen.line then shows in the chosen symbols.
+
+What the server sent in words before ("text") is no longer used. The wording is the same as the Kotlin
+project's EventFormatter's, which this was ported from, and it keeps what that did: which events get a
+line is decided from the data a player sees alone, so whether there's a line can't give away a card they
+didn't see; and what every turn does anyway (Clean-up's discards and draw, the hands before the first
+turn) is left out.
+"""
+
+from collections.abc import Sequence
+
+from .screen import Screen
+
+INDENT = "  "
+
+
+class EventRenderer:
+	"""
+	Words the events of one game for the player in seat `you`, in order: it remembers the previous
+	event, whose turn it is and its phase, and the cards drawn (or looked at) since the last "drew"
+	(or "lookedAt"), which words them. Feed it every event from the start, shown or not, and make a
+	new one to go back (see Client.undo_done).
+	"""
+
+	def __init__(self, screen: Screen, players: Sequence[str], you: int):
+		self.screen = screen
+		self.players = players
+		self.you = you
+		self.previous: dict | None = None
+		self.turn_player: int | None = None
+		self.in_clean_up = False
+		# The cards of the draw being made, as this player saw them: a name, or None for a card they didn't see.
+		self.drawing: list[str | None] = []
+		# The same for the cards being taken from a deck to look at.
+		self.looking_at: list[str | None] = []
+		# Where the card last taken from the bottom of a deck went (Pearl Diver), so where it goes next can be shown.
+		self.looking_from_bottom: dict | None = None
+
+	def describe(self, seen: dict) -> str | None:
+		"""The line for one event in the server's "events" list ({"event": {...}, ...}), or None if it isn't worth one."""
+		event = seen["event"]
+		line = self.line_for(event)
+		self.previous = event
+		return line
+
+	# ---- Names ----
+
+	def name_of(self, seat: int) -> str:
+		"""A player at the start of a line, or after "by": "You", or their name."""
+		return "You" if seat == self.you else self.player(seat)
+
+	def player(self, seat: int) -> str:
+		return self.players[seat] if seat < len(self.players) else f"seat {seat}"
+
+	def their(self, seat: int) -> str:
+		"""After a subject: "You take your", "Bob takes their"."""
+		return "your" if seat == self.you else "their"
+
+	def subject(self, seat: int, you_verb: str, they_verb: str) -> str:
+		"""'You play' or 'Bot plays'."""
+		return f"You {you_verb}" if seat == self.you else f"{self.player(seat)} {they_verb}"
+
+	def card(self, name: str | None) -> str:
+		"""A card by name, in its color, or "a card" for one this player didn't see."""
+		return "a card" if name is None else self.screen.paint(name)
+
+	def cards(self, names: Sequence[str]) -> str:
+		return ", ".join(self.screen.paint(name) for name in names)
+
+	def pile(self, name: str) -> str:
+		"""A Supply pile by name, in its card's color if it's one of the game's cards (not "Ruins")."""
+		return self.screen.paint(name) if name in self.screen.book.by_name else name
+
+	def zone(self, zone: dict) -> str:
+		"""A zone as a line names it: "your hand", "their deck", "the Supply". "Their", not "Bob's": the line has just named Bob."""
+		kind, owner = zone["kind"], zone.get("owner")
+		if kind == "SUPPLY":
+			return "the Supply"
+		if kind == "PILE":
+			return f"the {zone["name"]} pile"
+		if kind == "PLAY":
+			return "play"
+		if owner is None:
+			return f"the {zone["name"]}"
+		return f"{self.their(owner)} {zone["name"]}"
+
+	@staticmethod
+	def plural(count: int, word: str) -> str:
+		return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+	@staticmethod
+	def counted(cards: int) -> str:
+		return "a card" if cards == 1 else f"{cards} cards"
+
+	# ---- The lines ----
+
+	def line_for(self, event: dict) -> str | None:  # noqa: C901 (one case for each kind of event, as the Kotlin `when` is)
+		match event["type"]:
+			case "turnStarted":
+				self.turn_player = event["player"]
+				self.in_clean_up = False
+				extra = ""
+				if event.get("extra"):
+					controlled = f", controlled by {self.name_of(event["controlledBy"])}" if event.get("controlledBy") is not None else ""
+					extra = f" (extra turn{controlled})"
+				return f"\n=== Turn {event["number"]}: {self.name_of(event["player"])}{extra} ==="
+			case "played":
+				left = " from the Supply, leaving it there" if (event.get("leftIn") or {}).get("kind") == "SUPPLY" else ""
+				return f"{INDENT}{self.subject(event["player"], "play", "plays")} {self.card(event["card"]["name"])}{left}"
+			case "laterAbilityResolved":
+				when = "(each turn)" if event.get("eachTurn") else "from last turn"
+				return f"{INDENT}{self.subject(event["player"], "resolve", "resolves")} {self.card(event["card"]["name"])} {when}"
+			case "ongoingAbilityResolved":
+				return f"{INDENT}{self.subject(event["player"], "resolve", "resolves")} {self.card(event["card"]["name"])}"
+			case "minusTokenChanged":
+				return self.minus_token(event)
+			case "bought":
+				overpaid = f", overpaying {event["overpaid"]}" if event.get("overpaid") else ""
+				return f"{INDENT}{self.subject(event["player"], "buy", "buys")} {self.card(event["card"])}{overpaid}"
+			case "eventBought":
+				return f"{INDENT}{self.subject(event["player"], "buy", "buys")} the Event {self.screen.paint_event(event["event"])}"
+			case "given":
+				# "Max cheats: Gold into their hand", "You cheat: Chapel onto Bot's deck".
+				to = event["to"]
+				whose = self.their(to) if to in (self.you, event["by"]) else f"{self.player(to)}'s"
+				where = f"onto {whose} deck" if event.get("deck") else f"into {whose} hand"
+				return f"{INDENT}{self.subject(event["by"], "cheat", "cheats")}: {self.card(event["card"])} {where}"
+			case "pileTokenMoved":
+				return f"{INDENT}{self.subject(event["player"], "put", "puts")} {self.their(event["player"])} {event["label"]} on the {self.pile(event["pile"])} pile"
+			case "estateTokenMoved":
+				return f"{INDENT}{self.subject(event["player"], "put", "puts")} {self.their(event["player"])} Estate token on {self.card(event["card"])}"
+			case "embargoTokenAdded":
+				return f"{INDENT}{self.subject(event["player"], "put", "puts")} an Embargo token on the {self.pile(event["pile"])} pile ({event["total"]} there now)"
+			case "tradeRouteTokenMoved":
+				return f"{INDENT}The Trade Route token on the {self.pile(event["pile"])} pile moves to the Trade Route mat ({event["total"]} there now)"
+			case "pirateShipTokenAdded":
+				return f"{INDENT}{self.subject(event["player"], "add", "adds")} a Coin token to {self.their(event["player"])} Pirate Ship mat ({event["total"]} now)"
+			case "phaseStarted":
+				self.in_clean_up = event["phase"] == "cleanUp"
+				if event.get("returning"):
+					return f"{INDENT}{self.subject(event["player"], "return", "returns")} to {self.their(event["player"])} Action phase"
+				return None
+			case "drew":
+				return self.draw(event["player"])
+			case "lookedAt":
+				return self.look(event["player"])
+			case "bonusGiven":
+				return f"{INDENT}{self.subject(event["player"], "get", "gets")} {self.bonus(event["bonus"], event["amount"])}"
+			case "optionsChosen":
+				return f"{INDENT}{self.subject(event["player"], "choose", "chooses")}: {" and ".join(event["options"])}"
+			case "cardNamed":
+				return f"{INDENT}{self.subject(event["player"], "name", "names")} {self.card(event["card"])}"
+			case "vpTokensTaken":
+				amount = event["amount"]
+				pile = f" from the {self.pile(event["from"])} pile" if event.get("from") else ""
+				landmark = f" from {self.screen.paint_landmark(event["landmark"])}" if event.get("landmark") else ""
+				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {self.plural(amount, "VP token")}{pile}{landmark} ({event["total"]} now)"
+			case "vpMoved":
+				return (
+					f"{INDENT}{self.subject(event["player"], "move", "moves")} 1 VP token from the {self.pile(event["pile"])} pile "
+					f"to {self.screen.paint_landmark(event["landmark"])} ({event["total"]} there now)"
+				)
+			case "bidMade":
+				amount = event.get("amount")
+				if amount is None:
+					return f"{INDENT}{self.subject(event["player"], "pass", "passes")}"
+				return f"{INDENT}{self.subject(event["player"], "bid", "bids")} {amount} Debt"
+			case "tokensAdded":
+				tokens = self.plural(event["amount"], "VP token") if event["token"] == "VP" else f"{event["amount"]} {event["token"]}"
+				return f"{INDENT}{self.subject(event["player"], "add", "adds")} {tokens} to the {self.pile(event["pile"])} pile ({event["total"]} there now)"
+			case "coffersTaken":
+				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {event["amount"]} Coffers ({event["total"]} now)"
+			case "coffersSpent":
+				return f"{INDENT}{self.subject(event["player"], "spend", "spends")} {event["amount"]} Coffers for +${event["amount"]} ({event["left"]} left)"
+			case "debtTaken":
+				pile = f" from the {self.pile(event["from"])} pile" if event.get("from") else ""
+				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {event["amount"]} Debt{pile} ({event["total"]} now)"
+			case "debtPaidOff":
+				return f"{INDENT}{self.subject(event["player"], "pay", "pays")} off {event["amount"]} Debt for ${event["amount"]} ({event["left"]} left)"
+			case "revealed":
+				return self.reveal(event)
+			case "deckPutIntoDiscardPile":
+				count = self.plural(event["count"], "card")
+				player = event["player"]
+				return (
+					f"{INDENT}{self.subject(player, "put", "puts")} {self.their(player)} deck ({count}) into {self.their(player)} discard pile"
+				)
+			case "shuffled":
+				return f"{INDENT}{self.subject(event["player"], "shuffle", "shuffles")}"
+			case "move":
+				return self.move(event)
+		return None  # a kind of event this client doesn't know (it may be older than the server)
+
+	def minus_token(self, event: dict) -> str:
+		player, on = event["player"], event["on"]
+		their = self.their(player)
+		if event["token"] == "COIN":
+			if on:
+				return f"{INDENT}{self.subject(player, "take", "takes")} {their} -$1 token"
+			return f"{INDENT}{self.subject(player, "return", "returns")} {their} -$1 token, getting $1 less"
+		if on:
+			return f"{INDENT}{self.subject(player, "put", "puts")} {their} -1 Card token on {their} deck"
+		return f"{INDENT}{self.subject(player, "remove", "removes")} {their} -1 Card token, drawing one card fewer"
+
+	@staticmethod
+	def bonus(bonus: str, amount: int) -> str:
+		"""'+2 Actions', '+1 Buy', '+$3'."""
+		match bonus:
+			case "actions":
+				return f"+{amount} Action{"" if amount == 1 else "s"}"
+			case "buys":
+				return f"+{amount} Buy{"" if amount == 1 else "s"}"
+			case "coins":
+				return f"-${-amount}" if amount < 0 else f"+${amount}"  # Souk takes $ away
+			case "cards":
+				return f"+{amount} Card{"" if amount == 1 else "s"}"
+		return f"+{amount} {bonus}"
+
+	def reveal(self, event: dict) -> str:
+		player = event["player"]
+		said = self.subject(player, "reveal", "reveals")
+		names = self.cards([card["name"] for card in event["cards"]])
+		if not event.get("wholeHand"):
+			return f"{INDENT}{said} {names}"
+		if not event["cards"]:
+			return f"{INDENT}{said} an empty hand"
+		return f"{INDENT}{said} {self.their(player)} hand: {names}"
+
+	def draw(self, player: int) -> str | None:
+		"""The cards just drawn: by name if this player saw them all ("You draw Copper, Silver"), or how many ("Bob draws 2 cards")."""
+		cards, self.drawing = self.drawing, []
+		if self.in_clean_up or self.turn_player is None:
+			return None  # not the next hand drawn in Clean-up, nor the first
+		what = self.cards([name for name in cards if name is not None]) if all(name is not None for name in cards) else self.counted(len(cards))
+		return f"{INDENT}{self.subject(player, "draw", "draws")} {what}"
+
+	def look(self, player: int) -> str:
+		"""The cards just taken from a deck to look at: by name for the one looking, else how many ("Bob looks at the top 2 cards of their deck")."""
+		cards, self.looking_at = self.looking_at, []
+		said = self.subject(player, "look", "looks")
+		if all(name is not None for name in cards):
+			return f"{INDENT}{said} at {self.cards([name for name in cards if name is not None])}"
+		top = "the top card" if len(cards) == 1 else f"the top {len(cards)} cards"
+		return f"{INDENT}{said} at {top} of {self.their(player)} deck"
+
+	def pass_line(self, event: dict, card: str) -> str | None:
+		"""A passed card: card is its name in color, or "a card" for anyone but the two players involved."""
+		giver, taker = event["from"].get("owner"), event["to"].get("owner")
+		if giver is None or taker is None:
+			return None
+		if self.you == giver:
+			return f"{INDENT}You pass {card} to {self.name_of(taker)}"
+		if self.you == taker:
+			return f"{INDENT}{self.name_of(giver)} passes you {card}"
+		return f"{INDENT}{self.name_of(giver)} passes {card} to {self.name_of(taker)}"
+
+	def move(self, event: dict) -> str | None:  # noqa: C901 (the cases of the Kotlin version)
+		source, target = event["from"], event["to"]
+		# Trashing from the Supply (Lurker) involves no player's zone: it's the turn player doing it.
+		who = target.get("owner")
+		if who is None:
+			who = source.get("owner")
+		if who is None:
+			who = self.turn_player
+		if who is None:
+			return None
+		card_data = event.get("card")
+		seen = card_data["name"] if card_data else None
+		card = self.card(seen)
+		# One card taken from the bottom of a deck: not a whole deck moved card by card (Chancellor).
+		from_bottom = bool(event.get("fromBottom")) and event.get("together") == 1
+		if from_bottom:
+			self.looking_from_bottom = target
+
+		def say(you_verb: str, they_verb: str) -> str:
+			return self.subject(who, you_verb, they_verb)
+
+		is_mat = target["kind"] == "MAT" and not target.get("faceDown")  # a public mat: Tavern, Island
+		is_face_down_mat = target["kind"] == "MAT" and target.get("faceDown")
+		match event["reason"]:
+			case "GAIN":
+				previous = self.previous
+				# A bought card is gained right after the Bought event: one line is enough, unless someone
+				# else gains it (Possession's controller). (Not a Curse an Embargo token gives first.)
+				if seen is not None and previous and previous["type"] == "bought" and previous["card"] == seen:
+					return None if previous["player"] == who else f"{INDENT}{say("gain", "gains")} it instead"
+				if source["kind"] == "TRASH":
+					return f"{INDENT}{say("gain", "gains")} {card} from {self.zone(source)}"
+				if target["kind"] == "SET_ASIDE" and not target.get("faceDown"):
+					return f"{INDENT}{say("gain", "gains")} {card}, setting it aside"
+				return f"{INDENT}{say("gain", "gains")} {card}"
+			case "TRASH":
+				return f"{INDENT}{say("trash", "trashes")} {card}" + (f" from {self.zone(source)}" if source["kind"] == "SUPPLY" else "")
+			case "DISCARD":
+				# Every turn ends by discarding everything: those aren't worth a line.
+				return None if self.in_clean_up else f"{INDENT}{say("discard", "discards")} {card}"
+			case "PASS":
+				return self.pass_line(event, card)
+			case "RETURN":
+				return f"{INDENT}{say("return", "returns")} {card} to {self.zone(target)}"
+			case "EXCHANGE":
+				return f"{INDENT}{say("take", "takes")} {card} in exchange"
+			case "CALL":
+				return f"{INDENT}{say("call", "calls")} {card}"
+			case "PUT":
+				# Cards put somewhere get a line where it's worth one; which card it was, only if seen.
+				if is_mat:
+					return f"{INDENT}{say("put", "puts")} {card} on {self.zone(target)}"
+				# Off the top of a discard pile, where everyone saw it: a card just gained, which Watchtower or Royal Seal puts onto the deck.
+				if event.get("fromTop") and target["kind"] == "DECK":
+					return f"{INDENT}{say("put", "puts")} {card} onto {self.zone(target)}"
+				# Everyone sees a card taken from the bottom of a deck and where it goes, but only its owner sees which (Pearl Diver).
+				if source["kind"] == "DECK" and from_bottom:
+					return f"{INDENT}{say("look", "looks")} at the bottom card of {self.zone(source)}" + (f", {card}" if seen else "")
+				# Worded with the others looked at, at the "lookedAt" that follows them.
+				if target["kind"] == "MOMENTARY" and target["name"] == "looking at":
+					self.looking_at.append(seen)
+					return None
+				if self.looking_from_bottom is not None and source == self.looking_from_bottom and target["kind"] == "DECK":
+					if event["placement"] == "bottom":
+						return f"{INDENT}{say("put", "puts")} it back on the bottom"
+					return f"{INDENT}{say("put", "puts")} it on top of {self.zone(target)}"
+				# From play, as everyone saw it (Treasury).
+				if source["kind"] == "PLAY" and source.get("owner") == who and target["kind"] == "DECK":
+					return f"{INDENT}{say("put", "puts")} {card} onto {self.zone(target)}"
+				in_hand = target["kind"] == "HAND" and target.get("owner") == who
+				if source["kind"] == "SET_ASIDE" and not source.get("faceDown") and in_hand:
+					return f"{INDENT}{say("put", "puts")} the set-aside {card} into {self.zone(target)}"
+				# Taking cards back from a face-down mat: everyone sees how many, only the owner which.
+				if source["kind"] == "MAT" and source.get("faceDown") and in_hand:
+					return f"{INDENT}{say("put", "puts")} {card} from {self.zone(source)} into {self.zone(target)}"
+				return None
+			case "SET_ASIDE":
+				if is_face_down_mat:
+					return f"{INDENT}{say("put", "puts")} {card} on {self.zone(target)}"
+				return f"{INDENT}{say("set", "sets")} aside {card}"
+			case "DRAW":
+				# Worded with the others of the same draw, at the "drew" that follows them.
+				self.drawing.append(seen)
+				return None
+		return None  # PLAY: the "played" event says it

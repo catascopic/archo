@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 13
+const val PROTOCOL_VERSION = 14
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -62,9 +62,12 @@ data class SeenCard(val id: Int, val name: String)
 @Serializable
 enum class ZoneKind { HAND, DECK, DISCARD, PLAY, TRASH, SUPPLY, PILE, MAT, SET_ASIDE, MOMENTARY }
 
-/** A zone: its kind, its name as the game has it ("Island mat", "set aside with Haven"), and whose it is (a seat). */
+/**
+ * A zone: its kind, its name as the game has it ("Island mat", "set aside with Haven"), and whose it is (a seat).
+ * [faceDown]: its cards are face down, which only their owner may look at (Haven, Native Village's mat).
+ */
 @Serializable
-data class ZoneRef(val kind: ZoneKind, val name: String, val owner: Int? = null)
+data class ZoneRef(val kind: ZoneKind, val name: String, val owner: Int? = null, val faceDown: Boolean = false)
 
 /**
  * One card in the game, for a client to look up by name: its printed cost, its types for the
@@ -442,6 +445,8 @@ sealed interface EventData {
 	/**
 	 * A card moved; [card] is null if the player didn't see which. [placement] is where in [to] it
 	 * went: "top", "bottom", or "under" [cardsAbove] cards. [together] is how many moved at once.
+	 * [fromTop]: it was the top card of a pile only whose top card everyone sees (a discard pile), so
+	 * everyone saw which card it was.
 	 */
 	@Serializable
 	@SerialName("move")
@@ -454,6 +459,7 @@ sealed interface EventData {
 		val cardsAbove: Int? = null,
 		val fromBottom: Boolean,
 		val together: Int,
+		val fromTop: Boolean = false,
 	) : EventData
 
 	/** [leftIn] is where it was played from and stayed (the Supply, for Band of Misfits). */
@@ -461,9 +467,10 @@ sealed interface EventData {
 	@SerialName("played")
 	data class Played(val player: Int, val card: SeenCard, val leftIn: ZoneRef? = null) : EventData
 
+	/** [eachTurn]: it happens at the start of every turn (Hireling), not once. */
 	@Serializable
 	@SerialName("laterAbilityResolved")
-	data class LaterAbilityResolved(val player: Int, val card: SeenCard) : EventData
+	data class LaterAbilityResolved(val player: Int, val card: SeenCard, val eachTurn: Boolean = false) : EventData
 
 	@Serializable
 	@SerialName("ongoingAbilityResolved")
@@ -489,10 +496,13 @@ sealed interface EventData {
 	@SerialName("given")
 	data class Given(val by: Int, val to: Int, val card: String, val deck: Boolean = false) : EventData
 
-	/** [token]: "PLUS_CARD", "PLUS_ACTION", "PLUS_BUY", "PLUS_COIN", "MINUS_COST" or "TRASHING"; [pile]: the Supply pile it's on now. */
+	/**
+	 * [token]: "PLUS_CARD", "PLUS_ACTION", "PLUS_BUY", "PLUS_COIN", "MINUS_COST" or "TRASHING"; [label]: its
+	 * name in words ("+1 Card token"); [pile]: the Supply pile it's on now.
+	 */
 	@Serializable
 	@SerialName("pileTokenMoved")
-	data class PileTokenMoved(val player: Int, val token: String, val pile: String) : EventData
+	data class PileTokenMoved(val player: Int, val token: String, val pile: String, val label: String = "") : EventData
 
 	@Serializable
 	@SerialName("estateTokenMoved")

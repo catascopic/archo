@@ -1,0 +1,253 @@
+"""The log's lines, from the events the server sends. What these check is which events get a line, who is named, and what is shown (cards, amounts, colors), not how it's worded."""
+
+import unittest
+
+from dominion_client.client import Client
+from dominion_client.events import EventRenderer
+from dominion_client.screen import CardBook, Screen
+
+from .fixtures import CARDS, WELCOME, card_ref, chose, drawn, moved, phase_started, played, trashed, turn_started, zone_ref
+
+
+def lines_of(*batches, viewer=0, colors=False, symbols="plain", players=("Max", "Ann")):
+	"""The lines the viewer's log shows for these events (and lists of events, in order), as the screen prints them."""
+	screen = Screen(symbols=symbols, colors=colors)
+	screen.book = CardBook(CARDS)
+	renderer = EventRenderer(screen, players, viewer)
+	lines = []
+	for seen in (event for batch in batches for event in (batch if isinstance(batch, list) else [batch])):
+		line = renderer.describe(seen)
+		if line is not None:
+			lines.append(screen.render(line))
+	return lines
+
+
+def bought(name, player=0, overpaid=None):
+	event = {"type": "bought", "player": player, "card": name}
+	if overpaid:
+		event["overpaid"] = overpaid
+	return {"event": event}
+
+
+def gained(name, player=0, target=None):
+	return moved(name, zone_ref("SUPPLY", name), target or zone_ref("DISCARD", "discard pile", player), "GAIN")
+
+
+def discarded(name, player=0):
+	return moved(name, zone_ref("HAND", "hand", player), zone_ref("DISCARD", "discard pile", player), "DISCARD")
+
+
+class Lines(unittest.TestCase):
+	def test_a_turn_starts_with_whose_it_is(self):
+		mine, hers = lines_of(turn_started(1, 0), viewer=0), lines_of(turn_started(2, 1), viewer=0)
+		self.assertIn("1", mine[0])
+		self.assertNotIn("Max", mine[0], "it's yours: you aren't called by name")
+		self.assertIn("Ann", hers[0])
+
+	def test_you_and_the_others_are_named_differently(self):
+		names = ["Max", "Ann"]
+		for viewer in (0, 1):
+			mine = lines_of(turn_started(1, viewer), played("Smithy", viewer), viewer=viewer)
+			theirs = lines_of(turn_started(1, 1 - viewer), played("Smithy", 1 - viewer), viewer=viewer)
+			self.assertNotIn(names[viewer], "".join(mine), "you aren't named in your own lines")
+			self.assertIn(names[1 - viewer], "".join(theirs))
+
+	def test_a_card_bought_is_one_line_with_its_gain_not_a_second(self):
+		lines = lines_of(turn_started(), bought("Silver"), gained("Silver"))
+		self.assertEqual(2, len(lines), "the turn's header, and the buy")
+		self.assertIn("Silver", lines[1])
+
+	def test_a_card_someone_else_gains_in_place_of_a_buy_is_another_line(self):
+		# Possession: the controller bought it, and the player possessed gains it.
+		lines = lines_of(turn_started(1, 1), bought("Silver", player=0), gained("Silver", player=1), viewer=0)
+		self.assertEqual(3, len(lines))
+
+	def test_a_gain_with_no_buy_before_it_is_a_line(self):
+		self.assertEqual(2, len(lines_of(turn_started(), gained("Silver"))))
+
+	def test_a_bought_card_that_wasnt_the_one_gained_gets_both_lines(self):
+		# An Embargo token's Curse is gained first, after the buy.
+		self.assertEqual(3, len(lines_of(turn_started(), bought("Silver"), gained("Estate"))))
+
+	def test_playing_a_card_is_one_line_from_the_played_event_not_its_move(self):
+		play = moved("Smithy", zone_ref("HAND", "hand", 0), zone_ref("PLAY", "in play", 0), "PLAY")
+		self.assertEqual(2, len(lines_of(turn_started(), played("Smithy"), play)))
+
+	def test_a_card_played_from_the_supply_says_so(self):
+		event = {"event": {"type": "played", "player": 0, "card": card_ref("Smithy"), "leftIn": zone_ref("SUPPLY", "Smithy")}}
+		self.assertIn("Supply", lines_of(turn_started(), event)[1])
+
+	def test_what_is_trashed_is_named_if_seen_and_not_if_unseen(self):
+		self.assertIn("Estate", lines_of(turn_started(), trashed("Estate"))[1])
+		unseen = moved(None, zone_ref("HAND", "hand", 1), zone_ref("TRASH"), "TRASH")
+		line = lines_of(turn_started(), unseen)[1]
+		self.assertNotIn("Estate", line)
+
+	def test_an_event_this_client_doesnt_know_has_no_line(self):
+		self.assertEqual([], lines_of({"event": {"type": "somethingNew", "player": 0}}))
+
+
+class Tokens(unittest.TestCase):
+	"""Kinds of event that bot games rarely or never make, so the check against the server's own wording didn't cover them."""
+
+	def test_a_cheat_names_the_card_and_whose_hand_it_went_to(self):
+		cheat = {"event": {"type": "given", "by": 0, "to": 1, "card": "Gold", "deck": False}}
+		line = lines_of(cheat)[0]
+		self.assertIn("Gold", line)
+		self.assertIn("Ann", line, "another player's hand")
+		onto = {"event": {"type": "given", "by": 0, "to": 0, "card": "Gold", "deck": True}}
+		self.assertIn("Gold", lines_of(onto)[0])
+
+	def test_tokens_put_on_piles_and_cards_say_where_and_how_many(self):
+		embargo = {"event": {"type": "embargoTokenAdded", "player": 1, "pile": "Silver", "total": 3}}
+		line = lines_of(embargo)[0]
+		self.assertIn("Silver", line)
+		self.assertIn("3", line)
+		estate = {"event": {"type": "estateTokenMoved", "player": 0, "card": "Smithy"}}
+		self.assertIn("Smithy", lines_of(estate)[0])
+		ship = {"event": {"type": "pirateShipTokenAdded", "player": 1, "total": 4}}
+		self.assertIn("4", lines_of(ship)[0])
+
+	def test_a_pile_token_says_which_token_by_its_label(self):
+		token = {"event": {"type": "pileTokenMoved", "player": 0, "token": "PLUS_CARD", "pile": "Silver", "label": "+1 Card token"}}
+		line = lines_of(token)[0]
+		self.assertIn("+1 Card token", line)
+		self.assertIn("Silver", line)
+
+	def test_going_back_to_the_action_phase_has_a_line_and_no_other_phase_does(self):
+		back = {"event": {"type": "phaseStarted", "player": 0, "phase": "action", "returning": True}}
+		self.assertEqual(1, len(lines_of(back)))
+		self.assertEqual([], lines_of(phase_started("buy"), phase_started("cleanUp")))
+
+	def test_a_hireling_says_it_happens_each_turn_and_a_caravan_that_it_was_from_last_turn(self):
+		each = {"event": {"type": "laterAbilityResolved", "player": 0, "card": card_ref("Smithy"), "eachTurn": True}}
+		once = {"event": {"type": "laterAbilityResolved", "player": 0, "card": card_ref("Smithy"), "eachTurn": False}}
+		self.assertNotEqual(lines_of(each)[0], lines_of(once)[0])
+
+
+class Drawing(unittest.TestCase):
+	def test_a_draw_names_the_cards_the_viewer_saw(self):
+		lines = lines_of(turn_started(), drawn(["Copper", "Estate", "Smithy"]))
+		self.assertEqual(2, len(lines), "the cards drawn are one line, not a line each")
+		for name in ["Copper", "Estate", "Smithy"]:
+			self.assertIn(name, lines[1])
+
+	def test_a_draw_the_viewer_didnt_see_says_how_many(self):
+		lines = lines_of(turn_started(1, 1), drawn([None, None, None], player=1), viewer=0)
+		self.assertEqual(2, len(lines))
+		self.assertIn("3", lines[1])
+		self.assertIn("Ann", lines[1])
+
+	def test_a_draw_in_clean_up_and_before_the_first_turn_has_no_line(self):
+		self.assertEqual([], lines_of(drawn(["Copper"] * 5)), "the starting hand")
+		lines = lines_of(turn_started(), phase_started("cleanUp"), drawn(["Copper"] * 5))
+		self.assertEqual(1, len(lines), "just the header: the next hand isn't news")
+
+	def test_a_draw_after_clean_up_on_the_next_turn_is_a_line_again(self):
+		lines = lines_of(turn_started(1), phase_started("cleanUp"), turn_started(2, 1), drawn([None], player=1))
+		self.assertEqual(3, len(lines))
+
+	def test_discards_in_clean_up_have_no_line_but_others_do(self):
+		self.assertEqual(2, len(lines_of(turn_started(), discarded("Estate"))))
+		self.assertEqual(1, len(lines_of(turn_started(), phase_started("cleanUp"), discarded("Estate"))))
+
+	def test_the_next_draw_isnt_mixed_with_the_last(self):
+		lines = lines_of(turn_started(), drawn(["Copper"]), drawn(["Estate"]))
+		self.assertNotIn("Estate", lines[1])
+		self.assertNotIn("Copper", lines[2])
+
+
+class Cards(unittest.TestCase):
+	def test_card_names_are_in_color_if_colors_are_on(self):
+		screen = Screen(colors=True)
+		screen.book = CardBook(CARDS)
+		lines = lines_of(turn_started(), played("Copper"), played("Estate"), colors=True)
+		self.assertIn(screen.paint("Copper"), lines[1])
+		self.assertIn(screen.paint("Estate"), lines[2])
+		self.assertNotEqual(screen.paint("Copper"), screen.paint("Estate"), "a Treasure and a Victory card are different colors")
+
+	def test_there_are_no_color_codes_if_colors_are_off(self):
+		self.assertNotIn("\x1b", "".join(lines_of(turn_started(), played("Copper"), bought("Silver"))))
+
+	def test_a_card_whose_types_are_different_now_is_the_color_of_its_types_now(self):
+		screen = Screen(colors=True)
+		screen.book = CardBook(CARDS)
+		screen.book.types_now = {"Estate": ("Action", "Victory")}
+		renderer = EventRenderer(screen, ["Max", "Ann"], 0)
+		self.assertIn(screen.paint("Estate"), renderer.describe(played("Estate")))
+
+	def test_a_zone_is_named_by_whose_it_is(self):
+		put = moved("Copper", zone_ref("PLAY", "in play", 0), zone_ref("DECK", "deck", 0), "PUT")
+		other = moved("Copper", zone_ref("PLAY", "in play", 1), zone_ref("DECK", "deck", 1), "PUT")
+		self.assertEqual(2, len(lines_of(turn_started(), put)))
+		self.assertEqual(2, len(lines_of(turn_started(1, 1), other)))
+
+	def test_a_card_passed_is_shown_to_the_two_players_and_not_to_the_third(self):
+		passed = moved("Copper", zone_ref("HAND", "hand", 0), zone_ref("HAND", "hand", 1), "PASS")
+		unseen = moved(None, zone_ref("HAND", "hand", 0), zone_ref("HAND", "hand", 1), "PASS")
+		self.assertIn("Copper", lines_of(passed, viewer=0, players=("Max", "Ann", "Bo"))[0])
+		self.assertIn("Copper", lines_of(passed, viewer=1, players=("Max", "Ann", "Bo"))[0])
+		third = lines_of(unseen, viewer=2, players=("Max", "Ann", "Bo"))[0]
+		self.assertTrue("Max" in third and "Ann" in third, "who passed to whom")
+		self.assertNotIn("Copper", third)
+
+	def test_an_option_chosen_is_shown_as_the_card_offered_it(self):
+		self.assertIn("+2 Cards", lines_of(chose(["+2 Cards"], player=1))[0])
+
+
+class Amounts(unittest.TestCase):
+	def test_an_overpayment_is_in_the_symbols_chosen(self):
+		plain = lines_of(turn_started(), bought("Silver", overpaid="$2"))[1]
+		emoji = lines_of(turn_started(), bought("Silver", overpaid="$2"), symbols="emoji")[1]
+		self.assertIn("$2", plain)
+		self.assertIn("2🪙", emoji)
+		self.assertNotIn("$", emoji)
+
+	def test_a_bonus_of_coins_is_in_the_symbols_chosen(self):
+		gets = {"event": {"type": "bonusGiven", "player": 0, "bonus": "coins", "amount": 3}}
+		self.assertIn("3🪙", lines_of(gets, symbols="emoji")[0])
+
+	def test_a_bonus_taken_away_isnt_a_plus(self):
+		takes = {"event": {"type": "bonusGiven", "player": 0, "bonus": "coins", "amount": -1}}
+		self.assertNotIn("+", lines_of(takes)[0])
+
+	def test_a_potion_and_debt_are_in_the_symbols_chosen(self):
+		over = lines_of(turn_started(), bought("Familiar", overpaid="$1P"), symbols="emoji")[1]
+		self.assertIn("🧪", over)
+		paid = {"event": {"type": "debtPaidOff", "player": 0, "amount": 4, "left": 2}}
+		self.assertIn("4", lines_of(paid)[0])
+
+
+class Remembering(unittest.TestCase):
+	"""The log remembers things from one event to the next, so the client has to tell it again, from the start, when the game goes back."""
+
+	def test_what_was_drawn_after_the_point_the_game_went_back_to_is_forgotten(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.welcome(WELCOME)
+		# The turn starts, and a card is drawn (its move, before the draw it belongs to is said): then an undo
+		# takes the game back to just after the turn started.
+		client.show_events([turn_started(), drawn(["Copper"])[0]])
+		client.undo_done({"type": "undone", "question": 1, "events": 1})
+		shown.clear()
+		client.show_events(drawn(["Estate"]))
+		lines = "".join(shown)
+		self.assertIn("Estate", lines)
+		self.assertNotIn("Copper", lines, "that draw never happened")
+
+	def test_the_log_starts_afresh_when_the_game_does(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.welcome(WELCOME)
+		client.show_events([turn_started(), drawn(["Copper"])[0]])
+		client.welcome(WELCOME)  # a new connection: the events come again from the start
+		client.events_shown = 0
+		shown.clear()
+		client.show_events([turn_started(), *drawn(["Estate"])])
+		lines = "".join(shown)
+		self.assertIn("Estate", lines)
+		self.assertNotIn("Copper", lines)
+
+
+if __name__ == "__main__":
+	unittest.main()

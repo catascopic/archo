@@ -55,7 +55,7 @@ internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
 		isMomentary(game, zone) -> ZoneKind.MOMENTARY
 		else -> ZoneKind.SET_ASIDE
 	}
-	return ZoneRef(kind, zone.name, zone.owner?.index)
+	return ZoneRef(kind, zone.name, zone.owner?.index, faceDown = zone is FaceDownZone)
 }
 
 /**
@@ -106,17 +106,18 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 			cardsAbove = (placement as? Placement.Under)?.cardsAbove,
 			fromBottom = event.fromBottom,
 			together = event.together,
+			fromTop = event.fromTop,
 		)
 	}
 	is GameEvent.Played -> EventData.Played(event.player.index, seenCard(event.card), event.leftIn?.let { zoneRef(game, it) })
-	is GameEvent.LaterAbilityResolved -> EventData.LaterAbilityResolved(event.player.index, seenCard(event.card))
+	is GameEvent.LaterAbilityResolved -> EventData.LaterAbilityResolved(event.player.index, seenCard(event.card), event.eachTurn)
 	is GameEvent.OngoingAbilityResolved -> EventData.OngoingAbilityResolved(event.player.index, seenCard(event.card))
 	is GameEvent.MinusTokenChanged -> EventData.MinusTokenChanged(event.player.index, event.token.name, event.on)
 	is GameEvent.Bought ->
 		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it == Cost.ZERO }?.toString())
 	is GameEvent.EventBought -> EventData.EventBought(event.player.index, event.event.name)
 	is GameEvent.Given -> EventData.Given(event.by.index, event.to.index, event.card.name, event.onDeck)
-	is GameEvent.PileTokenMoved -> EventData.PileTokenMoved(event.player.index, event.token.name, event.pile)
+	is GameEvent.PileTokenMoved -> EventData.PileTokenMoved(event.player.index, event.token.name, event.pile, event.token.label)
 	is GameEvent.EstateTokenMoved -> EventData.EstateTokenMoved(event.player.index, event.card.name)
 	is GameEvent.EmbargoTokenAdded -> EventData.EmbargoTokenAdded(event.player.index, event.pile, event.total)
 	is GameEvent.TradeRouteTokenMoved -> EventData.TradeRouteTokenMoved(event.pile, event.total)

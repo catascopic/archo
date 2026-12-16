@@ -15,7 +15,7 @@ from dominion_client.main import parse_address, run
 from dominion_client.messages import PROTOCOL_VERSION, PlayerView
 from dominion_client.screen import CardBook, Screen
 
-from .fixtures import CARDS, GAME_OVER, WELCOME, card_ask, event, offered, view
+from .fixtures import CARDS, GAME_OVER, WELCOME, card_ask, cheated, chose, offered, phase_started, played, shuffled, trashed, turn_started, view
 
 
 class FakeServer:
@@ -187,8 +187,9 @@ class Sessions(unittest.TestCase):
 			self.assertEqual({"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, c.receive())
 			c.send({"type": "seated", "name": "Max", "token": "T1"}, {"type": "lobby", "players": ["Max", "Bot"], "waitingFor": 0}, WELCOME)
 			# Told twice that the game waits for Ann, while she decides two things: said once.
-			c.send({"type": "waiting", "player": 1}, {"type": "events", "events": [event("  Ann chooses: +2 Cards")]}, {"type": "waiting", "player": 1})
-			c.send({"type": "events", "events": [event("Turn 1 - Max"), event("  You play Copper"), event("  You play Copper"), event(None)]})
+			c.send({"type": "waiting", "player": 1}, {"type": "events", "events": [chose(["+2 Cards"], player=1)]}, {"type": "waiting", "player": 1})
+			# The phase starting has no line of its own: it's an event, and nothing is shown for it.
+			c.send({"type": "events", "events": [turn_started(1), played("Copper"), played("Copper"), phase_started("buy")]})
 			c.send(trash)
 			c.receive()  # coffers 1
 			c.send(trash | {"id": 3})
@@ -219,11 +220,14 @@ class Sessions(unittest.TestCase):
 		for name in ["Ann", "Smithy", "Throne Room", "Familiar", "$3P", "Bane", "Platinum", "Colony"]:
 			self.assertIn(name, before, "the welcome: the players and the kingdom")
 		# Told twice that the game waits for Ann, while she decides: said once, before her events.
-		self.assertEqual(1, shown[shown.index("  Ann chooses: +2 Cards"):shown.index("Turn 1 - Max")].count("Ann"), "not said again")
-		self.assertIn("Ann", shown[:shown.index("  Ann chooses: +2 Cards")].splitlines()[-1], "said just before")
-		played = lines_with(shown, "You play Copper")
-		self.assertEqual(1, len(played), "the same event twice in a row is one line")
-		self.assertIn("2", played[0])
+		lines = shown.splitlines()
+		chose_at = next(i for i, line in enumerate(lines) if "+2 Cards" in line)
+		turn_at = next(i for i, line in enumerate(lines) if "Turn 1" in line)
+		self.assertEqual(1, "\n".join(lines[chose_at:turn_at]).count("Ann"), "not said again")
+		self.assertIn("Ann", lines[chose_at - 1], "said just before")
+		plays = lines_with(shown, "Copper", "play")
+		self.assertEqual(1, len(plays), "the same event twice in a row is one line")
+		self.assertIn("2", plays[0])
 		self.assertTrue(lines_with(before, "Coffers", "1"), "the Coffers on the status line")
 		self.assertTrue(lines_with(before, Screen().grouped(["Copper", "Copper", "Estate"])), "the hand")
 		self.assertIn("Trash up to 2 cards", before)
@@ -234,7 +238,7 @@ class Sessions(unittest.TestCase):
 	def test_after_a_dropped_connection_it_comes_back_and_shows_nothing_twice(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
 					"ask": card_ask([offered(1, "Copper"), offered(3, "Estate")]), "view": view()}
-		events = [event("Turn 1 - Max"), event("  You draw a card")]
+		events = [turn_started(1), shuffled()]
 
 		def script(server):
 			c = server.accept()
@@ -246,14 +250,15 @@ class Sessions(unittest.TestCase):
 			self.assertEqual({"type": "hello", "protocol": PROTOCOL_VERSION, "token": "T1"}, c.receive())
 			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, {"type": "events", "events": events}, question)
 			c.receive()
-			c.send({"type": "events", "events": [event("  You trash an Estate")]}, GAME_OVER)
+			c.send({"type": "events", "events": [trashed("Estate")]}, GAME_OVER)
 			c.close()
 
 		status, shown, received = session(script, ["estate", "estate"])
 		self.assertEqual(0, status)
-		self.assertEqual(1, shown.count("Turn 1 - Max"), "the replay's events, already shown, aren't shown again")
+		self.assertEqual(1, len(lines_with(shown, "Turn 1")), "the replay's events, already shown, aren't shown again")
+		self.assertEqual(1, len(lines_with(shown, "shuffle")))
 		self.assertEqual(1, shown.count("Throne Room"), "nor the welcome, with the kingdom")
-		self.assertIn("  You trash an Estate", shown)
+		self.assertTrue(lines_with(shown, "trash", "Estate"), "what happened since is shown")
 		self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, received[-1])
 
 	def test_a_refused_hello_ends_it(self):
@@ -547,14 +552,14 @@ class Undoing(unittest.TestCase):
 		def script(server):
 			c = server.accept()
 			c.receive()
-			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, {"type": "events", "events": [event("Turn 1 - Max")]}, self.TRASH)
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, {"type": "events", "events": [turn_started(1)]}, self.TRASH)
 			c.receive()
-			c.send({"type": "events", "events": [event("  You trash an Estate")]}, self.DISCARD_DECK)
+			c.send({"type": "events", "events": [trashed("Estate")]}, self.DISCARD_DECK)
 			c.receive()  # the undo
 			# Only the first event still stands; the second comes again, as it happens now.
 			c.send({"type": "undone", "question": 1, "events": 1}, self.TRASH)
 			c.receive()
-			c.send({"type": "events", "events": [event("  You trash a Copper")]}, self.DISCARD_DECK)
+			c.send({"type": "events", "events": [trashed("Copper")]}, self.DISCARD_DECK)
 			c.receive()
 			c.send(GAME_OVER)
 			c.close()
@@ -568,8 +573,8 @@ class Undoing(unittest.TestCase):
 			{"type": "option", "question": 2, "index": 1},
 		], received[1:])
 		# The first undo, before any answer, sends nothing; the second goes back, and the question is answered again (above).
-		self.assertIn("  You trash a Copper", shown)
-		self.assertEqual(1, shown.count("Turn 1 - Max"), "the event that still stands isn't shown again")
+		self.assertTrue(lines_with(shown, "trash", "Copper"), "what happens after the undo is shown")
+		self.assertEqual(1, len(lines_with(shown, "Turn 1", "You")), "the event that still stands isn't shown again (the turn's header, not the undo's own notice)")
 
 	def test_undo_n_goes_back_n_of_your_answers_and_says_how_many_there_are(self):
 		def script(server):
@@ -770,7 +775,7 @@ class Undoing(unittest.TestCase):
 			c.receive()
 			# Ann went back to before both: Max's next question will be number 1 again.
 			c.send({"type": "undone", "question": 1, "events": 0, "by": 1}, {"type": "waiting", "player": 1})
-			c.send({"type": "events", "events": [event("  Ann plays a Village")]}, self.TRASH | {"timeline": 1})
+			c.send({"type": "events", "events": [played("Smithy", player=1)]}, self.TRASH | {"timeline": 1})
 			c.receive()
 			c.send(GAME_OVER)
 			c.close()
@@ -779,7 +784,8 @@ class Undoing(unittest.TestCase):
 		status, shown, received = session(script, ["estate", "y", "undo", "copper"], reads=reads)
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "cards", "question": 1, "cards": [1], "timeline": 1}, received[-1])
-		told = shown[reads[1].typed_at:shown.index("  Ann plays a Village")]
+		ann_plays = lines_with(shown, "Ann", "Smithy")[0]  # what she did after, as it happens now
+		told = shown[reads[1].typed_at:shown.index(ann_plays)]
 		self.assertIn("Ann", told, "who undid")
 		self.assertIn("2", told, "how many of his answers were taken back")
 		self.assertFalse(any(message["type"] == "undo" for message in received), "his answers were taken back: there was nothing of his to undo")
@@ -797,7 +803,7 @@ class Cheating(unittest.TestCase):
 			c.receive()
 			c.send({"type": "seated", "name": "Max", "token": "T1"}, welcome, Undoing.TRASH | {"id": 2})
 			self.assertEqual({"type": "give", "question": 2, "player": 0, "card": "Gold"}, c.receive())
-			c.send({"type": "events", "events": [event("  You cheat: Gold into your hand")]}, self.DISCARD_DECK | {"id": 3})
+			c.send({"type": "events", "events": [cheated("Gold")]}, self.DISCARD_DECK | {"id": 3})
 			self.assertEqual({"type": "give", "question": 3, "player": 1, "card": "Throne Room", "deck": True}, c.receive(), "as the game spells it")
 			c.send({"type": "rejected", "question": 3, "reason": "The Throne Room pile is empty"})
 			c.receive()
@@ -811,7 +817,8 @@ class Cheating(unittest.TestCase):
 		self.assertEqual({"type": "option", "question": 3, "index": 1}, received[-1])
 		self.assertIn("cheat", shown[:reads[0].shown_before].lower(), "everyone is told cheats are on")
 		self.assertTrue(lines_with(shown, "Buys", "cheat"), "and the status line says so")
-		self.assertIn("  You cheat: Gold into your hand", shown)
+		# The cheat is in the log: a line about Gold that isn't the command's help ("give me Gold").
+		self.assertTrue([line for line in lines_with(shown, "cheat", "Gold") if "give" not in line])
 		# "give" alone, and to someone not in the game: nothing is sent, and who can be given to is said.
 		self.assertEqual(["hello", "give", "give", "option"], [message["type"] for message in received])
 		for i in (1, 2):

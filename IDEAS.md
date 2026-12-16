@@ -334,6 +334,7 @@ dishonest, can't make an illegal move.
 console does now (`EventFormatter`, prompts, card summaries), and also sends the data it's worded
 from. A first client just prints the text; a better one uses the data (colors by type, tab
 completion, clicking a card) without having to word anything itself, so wording stays in one place.
+(The log has since moved the other way: see "The log is worded by the client", below.)
 
 **Naming things.** Players by their seat (`PlayerId`). Cards by their `Card.id`, but only while
 the viewer can see them: a card that moves where they can't see it is "a card", with no id, so a
@@ -630,6 +631,27 @@ Decided along the way:
     the person is at a question is shown under it, and the question still stands; one that comes
     while they're waiting gets a prompt of its own at once. The one asking from a question is
     asked it again while the others decide.
+- **The log is worded by the client** (protocol 14). The Python client no longer prints the `text` that
+  comes with each event: `events.py`'s `EventRenderer` words the event data itself, a port of
+  `EventFormatter` (the same state: draws and looks worded at the `drew`/`lookedAt` after their moves,
+  Clean-up's discards and draw left out, a bought card's gain folded into the buy, "You" against names), so
+  card names can be colored by type (`Screen.paint`, from the welcome's `CardBook`) and amounts follow
+  `--symbols`. Why: a graphical client has to word events from the data anyway, and the data is what
+  carries the structure (which card, from which zone to which); text has to be searched for names.
+  - The data gained what the wording needed and it lacked, all added with defaults: `Move.fromTop`,
+    `ZoneRef.faceDown` (a face-down mat from a public one, and a face-up set-aside zone from Haven's),
+    `LaterAbilityResolved.eachTurn`, and `PileTokenMoved.label`. Zones are named from their kind and
+    owner (`ZoneRef`), as `Zone.describe` does. The protocol went up to 14 so a new client and an old
+    server, or the other way, say so, not word things wrongly.
+  - Checked once by playing bot games over every kingdom card, 3 players, and comparing the Python
+    wording of each event, for each seat's view, with the text the server sent: all 183,774 events
+    (60,117 with a line, the rest without, so the suppressions too) came out the same. Kinds the bots
+    never made (a cheat, the Embargo, Estate and Pirate Ship tokens, returning to the Action phase)
+    have their own tests (`test_events.py`), and the tests there check what is shown, not its wording.
+  - `text` is still sent, and the Kotlin `EventFormatter` still words the log files (`GameLog`), the demo and
+    many tests. Next: move those tests to events, make the file log a plain line for each event (a
+    move as `Copper: Alice's play -> Alice's discard pile [DISCARD]`, nothing left out), then drop
+    `text` from `SeenEvent` and delete `EventFormatter`, `joinBonuses` and `collapseRepeats`.
 - **Saving games.** A game is its settings, its seed and the replies taken, everyone's, in order:
   playing it again from those gives the game as it was (which is how undo already works). So a
   server can save each game as that, as it goes, and bring games back after a restart by

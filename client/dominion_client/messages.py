@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 13
+PROTOCOL_VERSION = 14
 
 
 class BadMessage(Exception):
@@ -90,13 +90,17 @@ class SeenCard(FromJson):
 
 @dataclass(frozen=True)
 class ZoneRef(FromJson):
-	"""A zone: its kind ("HAND", "SUPPLY", ...), its name as the game has it, and whose it is (a seat), if anyone's."""
+	"""
+	A zone: its kind ("HAND", "SUPPLY", ...), its name as the game has it, and whose it is (a seat), if anyone's.
+	face_down: its cards are face down, which only their owner may look at (Haven, Native Village's mat).
+	"""
 
 	DESCRIPTION = "zone"
 
 	kind: str
 	name: str
 	owner: int | None = None
+	face_down: bool = False
 
 
 @dataclass(frozen=True)
