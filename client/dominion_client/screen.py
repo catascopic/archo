@@ -68,10 +68,9 @@ def color_of_types(types: Sequence[str]) -> tuple[int, int, int]:
 	return ACTION_COLOR
 
 
-# An amount as the server writes it: "$3", "$4P", "$" alone. The groups are the digits and the Potions.
-MONEY = re.compile(r"\$(\d*)(P*)")
-# An amount of Debt in a cost: "8D", or the "3D" of "$4 3D". A word of its own, so "4 Debt" in the log isn't one.
-DEBT = re.compile(r"\b(\d+)D\b")
+# An amount in text, as a token: "{$3}", "{$}" alone, "{P}" for a Potion, "{D8}" for Debt. The groups are the $'s
+# digits and the Debt's. (The server sends text this way since protocol 18, and this client's own text uses them too.)
+TOKEN = re.compile(r"\{(?:\$(\d*)|(P)|D(\d+))\}")
 COLOR_CODE = re.compile(r"\x1b\[[0-9;]*m")  # what colors text in a terminal, which takes up no room on the screen
 
 
@@ -159,13 +158,21 @@ class Screen:
 
 	def render(self, text: str) -> str:
 		"""
-		text with its amounts in this screen's symbols: "+$3" or "+3🪙", "$4P" or "4🪙🧪", "$4 3D" or
-		"4🪙 3🛑" (a stop sign, which looks most like the Debt token).
+		text with its amount tokens in this screen's symbols: "+{$3}" as "+$3" or "+3🪙", "{$4}{P}" as "$4P" or
+		"4🪙🧪", "{$4} {D3}" as "$4 3D" or "4🪙 3🛑" (a stop sign, which looks most like the Debt token). Anything
+		else in braces is left as it is.
 		"""
-		if self.symbols != "emoji":
-			return text
-		coins = MONEY.sub(lambda m: m.group(1) + "🪙" + "🧪" * len(m.group(2)), text)
-		return DEBT.sub(lambda m: m.group(1) + "🛑", coins)
+		emoji = self.symbols == "emoji"
+
+		def symbol(match: re.Match[str]) -> str:
+			digits, potion, debt = match.groups()
+			if potion:
+				return "🧪" if emoji else "P"
+			if debt is not None:
+				return f"{debt}🛑" if emoji else f"{debt}D"
+			return f"{digits}🪙" if emoji else f"${digits}"
+
+		return TOKEN.sub(symbol, text)
 
 	def coins(self, amount: int) -> str:
 		"""An amount of $: "$3", or "3🪙"."""

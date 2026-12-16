@@ -31,10 +31,10 @@ from dominion_client.main import DEFAULT_PORT
 from dominion_local.local import PROJECT, Server, new_parser, serve_and_play, start_script
 
 
-def host_command(players: int, port: int, server_args: list[str], colors: bool = False) -> list[str]:
-	"""The command that starts the built server for [players] people on [port]; with colors, it colors the kingdom it prints."""
+def host_command(players: int, port: int, server_args: list[str], colors: bool = False, symbols: str = "plain") -> list[str]:
+	"""The command that starts the built server for [players] people on [port]; with colors, it colors the kingdom it prints, and symbols says how it shows $ in it."""
 	command = [str(start_script(PROJECT)), "serve", "--players", str(players), "--port", str(port), "--stop-when-input-closes"]
-	return command + (["--colors"] if colors else []) + server_args
+	return command + (["--colors"] if colors else []) + (["--symbols", symbols] if symbols != "plain" else []) + server_args
 
 
 def how_to_join(port: int, machine: str) -> list[str]:
@@ -68,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
 			client.line(line)
 		client.line()
 
-	command = host_command(args.players, args.port, server_args, colors=args.colors)
+	command = host_command(args.players, args.port, server_args, colors=args.colors, symbols=args.symbols)
 	return serve_and_play(command, args.name, args, server_args, before_joining=tell_the_host)
 
 

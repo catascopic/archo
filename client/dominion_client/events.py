@@ -1,7 +1,7 @@
 """
 The game's log, worded here: each event the server sends (its data, as that player saw it) as a line of
-text, with card names in color. Amounts of $, Potions and Debt are written the plain way ("+$3", "$4P"),
-which Screen.line then shows in the chosen symbols.
+text, with card names in color. Amounts of $ are written with the screen's symbols (Screen.coins), as
+the server's text has them as tokens ("{$3}") for Screen.line to show in them.
 
 The server sends no text for events (protocol 15): this is where they are worded. It was ported from the
 Kotlin project's EventFormatter, since deleted, and keeps what that did: which events get a
@@ -227,12 +227,12 @@ class EventRenderer:
 			case "coffersTaken":
 				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {event["amount"]} Coffers ({event["total"]} now)"
 			case "coffersSpent":
-				return f"{INDENT}{self.subject(event["player"], "spend", "spends")} {event["amount"]} Coffers for +${event["amount"]} ({event["left"]} left)"
+				return f"{INDENT}{self.subject(event["player"], "spend", "spends")} {event["amount"]} Coffers for +{self.screen.coins(event["amount"])} ({event["left"]} left)"
 			case "debtTaken":
 				pile = f" from the {self.pile(event["from"])} pile" if event.get("from") else ""
 				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {event["amount"]} Debt{pile} ({event["total"]} now)"
 			case "debtPaidOff":
-				return f"{INDENT}{self.subject(event["player"], "pay", "pays")} off {event["amount"]} Debt for ${event["amount"]} ({event["left"]} left)"
+				return f"{INDENT}{self.subject(event["player"], "pay", "pays")} off {event["amount"]} Debt for {self.screen.coins(event["amount"])} ({event["left"]} left)"
 			case "revealed":
 				return self.reveal(event)
 			case "deckPutIntoDiscardPile":
@@ -252,14 +252,13 @@ class EventRenderer:
 		their = self.their(player)
 		if event["token"] == "COIN":
 			if on:
-				return f"{INDENT}{self.subject(player, "take", "takes")} {their} -$1 token"
-			return f"{INDENT}{self.subject(player, "return", "returns")} {their} -$1 token, getting $1 less"
+				return f"{INDENT}{self.subject(player, "take", "takes")} {their} -{self.screen.coins(1)} token"
+			return f"{INDENT}{self.subject(player, "return", "returns")} {their} -{self.screen.coins(1)} token, getting {self.screen.coins(1)} less"
 		if on:
 			return f"{INDENT}{self.subject(player, "put", "puts")} {their} -1 Card token on {their} deck"
 		return f"{INDENT}{self.subject(player, "remove", "removes")} {their} -1 Card token, drawing one card fewer"
 
-	@staticmethod
-	def bonus(bonus: str, amount: int) -> str:
+	def bonus(self, bonus: str, amount: int) -> str:
 		"""'+2 Actions', '+1 Buy', '+$3'."""
 		match bonus:
 			case "actions":
@@ -267,7 +266,7 @@ class EventRenderer:
 			case "buys":
 				return f"+{amount} Buy{"" if amount == 1 else "s"}"
 			case "coins":
-				return f"-${-amount}" if amount < 0 else f"+${amount}"  # Souk takes $ away
+				return f"-{self.screen.coins(-amount)}" if amount < 0 else f"+{self.screen.coins(amount)}"  # Souk takes $ away
 			case "cards":
 				return f"+{amount} Card{"" if amount == 1 else "s"}"
 		return f"+{amount} {bonus}"

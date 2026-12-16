@@ -146,9 +146,19 @@ the .bat, so there the terminal needs `chcp 65001` by hand.
 **Costs are numbers on the wire (protocol 17).** The one place the text above stops: a cost
 sent to a client (`CardInfo`, `OfferedCard`, `OfferedEvent`, `PileInfo`, and what a `bought` event
 overpaid) is `CostInfo(coins, potions, debt)`, and none for a Landmark, so a client shows it as it
-likes (the Python client's `Screen.cost`) and never reads "$4P" back. Prose that mentions amounts
-(summaries, prompts, the log's plain lines) is still written the plain way, and is next in line
-for a token markup (planned: `{$2}`, `{P}`, `{D8}`).
+likes (the Python client's `Screen.cost`) and never reads "$4P" back.
+
+**Amounts in text are tokens on the wire (protocol 18).** The engine still writes "+$3", "$4P" and
+"8D" (the console, the log files and the tests read text), but text sent to a client goes through
+`markup` (`remote/Markup.kt`) once, on its way out: `{$3}` for $ (`{$}` bare), one `{P}` for each
+Potion, `{D8}` for Debt, so "$4 3D" is `{$4} {D3}`. That covers card summaries, prompts, option
+labels, an `optionsChosen` event's options, notes, tokens, what's in effect, rejection reasons and
+the result's lines. It is idempotent, and a client shows a token it doesn't know as it is. The
+Python client's `Screen.render` replaces tokens with its symbols (`$3` or `3🪙`, `P` or `🧪`, `8D`
+or `8🛑`) and nothing else, so it no longer guesses amounts from text, and its own text (the
+help, `written_payment`) writes tokens too; the events it words itself use `Screen.coins`.
+Still plain: the Kotlin console's output and the server's pre-game kingdom lines, which
+`cli/Symbols.kt` rewrites as before. A client with its own look makes its own icons for the tokens.
 
 **The Python client shows emoji and colors by default** (`--plain`, `-p`, for plain text: `--symbols plain
 --no-colors`; each of those still works alone, and a later option wins: `--plain --colors`). They're

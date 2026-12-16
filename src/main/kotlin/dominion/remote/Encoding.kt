@@ -74,13 +74,13 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	colonies = game.usesColonies,
 	shelters = game.usesShelters,
 	cards = game.cardsInGame.map {
-		CardInfo(it.name, costInfo(it.printedCost), game.lastingTypesOf(it).map { type -> "$type" }, summaryOf(it))
+		CardInfo(it.name, costInfo(it.printedCost), game.lastingTypesOf(it).map { type -> "$type" }, markup(summaryOf(it)))
 	},
 	piles = game.kingdom.filter { it !is KingdomCard }.map { pile ->
-		CardInfo(pile.name, costInfo(pile.printedCost), pile.types.map { "$it" }, pileSummaryOf(pile))
+		CardInfo(pile.name, costInfo(pile.printedCost), pile.types.map { "$it" }, markup(pileSummaryOf(pile)))
 	},
-	events = game.events.map { CardInfo(it.name, costInfo(it.cost), listOf("Event"), summaryOf(it)) },
-	landmarks = game.landmarks.map { CardInfo(it.name, null, listOf("Landmark"), summaryOf(it)) },
+	events = game.events.map { CardInfo(it.name, costInfo(it.cost), listOf("Event"), markup(summaryOf(it))) },
+	landmarks = game.landmarks.map { CardInfo(it.name, null, listOf("Landmark"), markup(summaryOf(it))) },
 	cheats = cheats,
 	bots = bots,
 	undo = undo,
@@ -88,7 +88,7 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 
 /** The last message to the player in seat [you]: the result, as they'd read it in the console. */
 internal fun gameOver(game: Game, you: PlayerId) =
-	ServerMessage.GameOver(resultLines(game, viewer = game.player(you)), game.players.map(game::score))
+	ServerMessage.GameOver(resultLines(game, viewer = game.player(you)).map(::markup), game.players.map(game::score))
 
 /** An event, as [Sight.see] gave it for one player, as data. */
 /**
@@ -153,7 +153,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.Drew -> EventData.Drew(event.player.index, event.count)
 	is GameEvent.LookedAt -> EventData.LookedAt(event.player.index, event.count)
 	is GameEvent.BonusGiven -> EventData.BonusGiven(event.player.index, event.bonus.name.lowercase(), event.amount)
-	is GameEvent.OptionsChosen -> EventData.OptionsChosen(event.player.index, event.options, cardsMentioned(game, event.options))
+	is GameEvent.OptionsChosen -> EventData.OptionsChosen(event.player.index, event.options.map(::markup), cardsMentioned(game, event.options))
 	is GameEvent.CardNamed -> EventData.CardNamed(event.player.index, event.card.name)
 	is GameEvent.VpTokensTaken -> EventData.VpTokensTaken(event.player.index, event.amount, event.total, event.from, event.landmark)
 	is GameEvent.VpMoved -> EventData.VpMoved(event.player.index, event.pile, event.landmark, event.total)
@@ -206,7 +206,7 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 				coffers = player.coffers,
 				score = game.score(player),
 				debt = player.debt,
-				tokens = player.extensions.shown(),
+				tokens = player.extensions.shown().map(::markup),
 			)
 		},
 		supply = game.supply.piles.map { pile ->
@@ -219,8 +219,8 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 			pileInfo(game, pile, game.extraPileRulesOf(pile).map { it.name } + "not in the Supply").copy(cards = namesTopFirst(pile))
 		},
 		trash = game.trash.map(::seenCard),
-		shared = game.extensions.shown(),
-		inEffect = inEffect(game, viewer),
+		shared = game.extensions.shown().map(::markup),
+		inEffect = inEffect(game, viewer).map(::markup),
 		gameEnd = GameEndInfo(
 			provincesLeft = game.supply.pileNamed(Province.name)?.size ?: 0,
 			coloniesLeft = game.supply.pileNamed(Colony.name)?.size,
@@ -248,7 +248,7 @@ private fun pileInfo(game: Game, pile: Zone, notes: List<String>): PileInfo {
 		is NonSupplyPile -> pile.types
 		else -> null
 	}
-	return PileInfo(pile.name, top?.let(::seenCard), top?.let { costNow(game, it.def) }, pile.size, notes, types = types?.map { "$it" })
+	return PileInfo(pile.name, top?.let(::seenCard), top?.let { costNow(game, it.def) }, pile.size, notes.map(::markup), types = types?.map { "$it" })
 }
 
 /**

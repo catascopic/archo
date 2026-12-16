@@ -250,7 +250,7 @@ class RemoteDecider(
 			else -> emptyList()
 		}
 		val cards = cardsMentioned(game, listOf(prompt) + options)
-		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight), timeline, debt, cards)
+		val question = ServerMessage.Question(id, player.id.index, markup(prompt), coffers, asked.ask, playerView(game, sight), timeline, debt, cards)
 		waiting = question
 		outgoing.send(question)
 		val answer = receiveReply(question, read)
@@ -282,7 +282,7 @@ class RemoteDecider(
 					e.message ?: "That doesn't answer the question"
 				}
 			}
-			outgoing.send(ServerMessage.Rejected(reply.question, reason))
+			outgoing.send(ServerMessage.Rejected(reply.question, markup(reason)))
 		}
 	}
 

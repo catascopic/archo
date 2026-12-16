@@ -69,15 +69,25 @@ class Showing(unittest.TestCase):
 		screen.book = CardBook(CARDS)
 		self.assertEqual("Smithy, Familiar, Silver, Copper x2, Estate", screen.grouped(["Copper", "Estate", "Silver", "Copper", "Smithy", "Familiar"]))
 
-	def test_amounts_in_emoji(self):
-		self.assertEqual("+3🪙 and 4🪙🧪", Screen("emoji").render("+$3 and $4P"))
-		self.assertEqual("+$3", Screen().render("+$3"))
+	def test_amount_tokens_are_shown_in_the_chosen_symbols(self):
+		self.assertEqual("+3🪙 and 4🪙🧪", Screen("emoji").render("+{$3} and {$4}{P}"))
+		self.assertEqual("+$3 and $4P", Screen("plain").render("+{$3} and {$4}{P}"))
+		self.assertEqual("+$3", Screen().render("+{$3}"), "plain is the default")
+
+	def test_a_bare_dollar_token_is_just_the_coin(self):
+		self.assertEqual("+🪙 equal to its cost", Screen("emoji").render("+{$} equal to its cost"))
+		self.assertEqual("+$ equal to its cost", Screen("plain").render("+{$} equal to its cost"))
 
 	def test_debt_in_emoji_is_a_stop_sign_and_the_word_debt_is_left_alone(self):
-		self.assertEqual("City Quarter 8🛑 | Wedding 4🪙 3🛑", Screen("emoji").render("City Quarter 8D | Wedding $4 3D"))
+		self.assertEqual("City Quarter 8🛑 | Wedding 4🪙 3🛑", Screen("emoji").render("City Quarter {D8} | Wedding {$4} {D3}"))
+		self.assertEqual("City Quarter 8D | Wedding $4 3D", Screen("plain").render("City Quarter {D8} | Wedding {$4} {D3}"))
 		self.assertEqual("You take 4 Debt (4 now)", Screen("emoji").render("You take 4 Debt (4 now)"))
-		self.assertEqual("8D", Screen().render("8D"))
-		self.assertEqual(7, Screen("emoji").shown_width("8D 3D"), "each stop sign two columns wide")
+		self.assertEqual(7, Screen("emoji").shown_width("{D8} {D3}"), "each stop sign two columns wide")
+
+	def test_text_that_only_looks_like_an_amount_is_left_alone(self):
+		screen = Screen("emoji")
+		self.assertEqual("costs $3, 8D or 4D", screen.render("costs $3, 8D or 4D"), "not tokens, so not amounts")
+		self.assertEqual("{X} {$a} {P", screen.render("{X} {$a} {P"), "an unknown token is shown as it is")
 
 	def test_cards_with_the_same_dollar_cost_are_listed_most_debt_first(self):
 		book = CardBook([

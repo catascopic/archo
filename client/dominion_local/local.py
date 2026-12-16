@@ -111,13 +111,14 @@ def build(project: Path = PROJECT) -> bool:
 	return True
 
 
-def server_command(bot: str, server_args: list[str], project: Path = PROJECT, colors: bool = False) -> list[str]:
+def server_command(bot: str, server_args: list[str], project: Path = PROJECT, colors: bool = False, symbols: str = "plain") -> list[str]:
 	"""
 	The command that starts the built server, for one player and [bot], on any free port; with
-	colors, it colors the card names in the kingdom it prints, which is shown before the game.
+	colors, it colors the card names in the kingdom it prints, which is shown before the game, and
+	symbols says how it shows $ in it (plain or emoji).
 	"""
 	command = [str(start_script(project)), "serve", "--players", "1", "--bot", bot, "--port", "0", "--stop-when-input-closes"]
-	return command + (["--colors"] if colors else []) + server_args
+	return command + (["--colors"] if colors else []) + (["--symbols", symbols] if symbols != "plain" else []) + server_args
 
 
 def read_until_ready(lines: Iterator[str]) -> tuple[list[str], int]:
@@ -291,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
 	parser.add_argument("-n", "--name", default="Player", help="your name (default: Player)")
 	parser.add_argument("-b", "--bot", choices=["big", "balanced"], default="balanced", help="the bot you play against (default: balanced)")
 	args, server_args = parser.parse_known_args(argv)
-	return serve_and_play(server_command(args.bot, server_args, colors=args.colors), args.name, args, server_args)
+	return serve_and_play(server_command(args.bot, server_args, colors=args.colors, symbols=args.symbols), args.name, args, server_args)
 
 
 if __name__ == "__main__":

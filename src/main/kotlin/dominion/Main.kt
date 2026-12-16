@@ -256,6 +256,11 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		help = "Color card names by type in the kingdom printed here, as the console does (for the Python client's local game, which shows it). The log stays plain.",
 	).flag()
 
+	private val symbols by option(
+		"-y", "--symbols",
+		help = "How to show \$, Potions and Debt in the kingdom printed here: plain (the default) or emoji (for the Python client's local game, which shows it). The log stays plain.",
+	).enum<Symbols>(ignoreCase = true) { it.name.lowercase() }.default(Symbols.PLAIN)
+
 	private val cheat by option(
 		"--cheat",
 		help = "Let players cheat, for testing: 'give me Gold' puts a card from its pile into a hand. Everyone is told cheats are on, and every cheat is in the log.",
@@ -294,7 +299,8 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 			" (${seedText(prepared.seed, settings.setupWords())})" + if (settings.cheats) ", with cheats on" else ""
 		val log = GameLog.start(setup.logDir(), prepared.seed, listOf(title, prepared.setup.describe(NameColors.OFF)))
 		println(title)
-		println(prepared.setup.describe(if (colors) NameColors.ON else NameColors.OFF))
+		if (symbols == Symbols.EMOJI) System.setOut(PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8))
+		println(symbols.render(prepared.setup.describe(if (colors) NameColors.ON else NameColors.OFF)))
 		println("Waiting for ${counted(settings.players, "player")} on port ${listener.localPort}.")
 		// `use` closes the listener when the block ends, however it ends.
 		val game = listener.use {

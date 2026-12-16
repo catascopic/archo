@@ -855,7 +855,7 @@ class Client:
 
 		def render() -> None:
 			self.line()
-			self.line(f"{self.prompt(question)} ($0 to {written_payment(ask.coins, ask.potions)}; Enter: $0)")
+			self.line(f"{self.prompt(question)} ({{$0}} to {written_payment(ask.coins, ask.potions)}; Enter: {{$0}})")
 
 		def reply(text: str) -> dict:
 			coins, potions = parse_payment(text, ask.coins, ask.potions)
@@ -915,7 +915,7 @@ class Client:
 		if view.players[question["player"]].debt == 0:
 			raise BadInput("You have no Debt.")
 		if payable == 0:
-			raise BadInput("You can only pay off Debt on your own turn, with $.")
+			raise BadInput("You can only pay off Debt on your own turn, with {$}.")
 		count = payable if not args else to_int(args[0]) if len(args) == 1 else None
 		if count is None:
 			raise BadInput(f"Type 'debt' and how much to pay off, like 'debt 2' (you can pay off {payable}).")
@@ -1153,8 +1153,8 @@ class Client:
 		self.line("  supply   how many of each card are left")
 		self.line("  status   your hand, deck, discard pile, cards and the score")
 		self.line("  trash    what's in the trash")
-		self.line("  coffers  on your turn, at any question: spend Coffers for +$1 each (\"coffers 2\"; alone, 1)")
-		self.line("  debt     on your turn, at any question: pay off Debt, $1 each (\"debt 2\"; alone, all you can)")
+		self.line("  coffers  on your turn, at any question: spend Coffers for +{$1} each (\"coffers 2\"; alone, 1)")
+		self.line("  debt     on your turn, at any question: pay off Debt, {$1} each (\"debt 2\"; alone, all you can)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
 		self.line("  undo     undo your last decision, or n decisions (\"undo 3\": your last 3), taking back everyone's moves since")
 		if self.undo_rule != "free":

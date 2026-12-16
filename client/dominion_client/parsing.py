@@ -166,8 +166,8 @@ def parse_yes_no(text: str, default: bool | None) -> bool:
 
 
 def written_payment(coins: int, potions: int) -> str:
-	"""An amount of $ and Potions as it's written: "$2", "$1P", "$0P"."""
-	return f"${coins}{"P" * potions}"
+	"""An amount of $ and Potions as it's written, in tokens: "{$2}", "{$1}{P}", "{$0}{P}"."""
+	return f"{{${coins}}}{"{P}" * potions}"
 
 
 def parse_amount(text: str, least: int, most: int, can_pass: bool) -> int | None:
@@ -194,7 +194,7 @@ def parse_payment(text: str, coins: int, potions: int) -> tuple[int, int]:
 		paid = int(match.group(1) or 0), len(match.group(2))
 		if paid[0] <= coins and paid[1] <= potions:
 			return paid
-	raise BadInput(f"Type an amount from $0 to {written_payment(coins, potions)}.")
+	raise BadInput(f"Type an amount from {{$0}} to {written_payment(coins, potions)}.")
 
 
 def parse_numbers(text: str, count: int, example: str) -> list[int]:

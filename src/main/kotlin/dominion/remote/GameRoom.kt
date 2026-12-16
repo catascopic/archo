@@ -482,7 +482,7 @@ internal class GameRoom(
 	 */
 	private fun refuseUndo(remote: Remote, reason: String) {
 		val asking = if (game != null) remote.decider.asking else null
-		remote.connection?.send(if (asking != null) ServerMessage.Rejected(asking, reason) else ServerMessage.Error(reason))
+		remote.connection?.send(if (asking != null) ServerMessage.Rejected(asking, markup(reason)) else ServerMessage.Error(markup(reason)))
 	}
 
 	/**

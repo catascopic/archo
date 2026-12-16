@@ -46,6 +46,8 @@ class ReadingTheServer(unittest.TestCase):
 		self.assertEqual(["serve", "--players", "1", "--bot", "big", "--port", "0", "--stop-when-input-closes", "--cards", "smithy", "--colonies"], command[1:])
 		# With colors, the kingdom it prints, which is shown before the game, is in color too.
 		self.assertEqual(["--stop-when-input-closes", "--colors", "--cards", "smithy"], server_command("big", ["--cards", "smithy"], colors=True)[-4:])
+		# With emoji, it writes the $ in that kingdom as emoji (the client shows what the server printed as it is).
+		self.assertEqual(["--stop-when-input-closes", "--symbols", "emoji", "--cards", "smithy"], server_command("big", ["--cards", "smithy"], symbols="emoji")[-5:])
 
 
 class DecidingWhetherToBuild(unittest.TestCase):
