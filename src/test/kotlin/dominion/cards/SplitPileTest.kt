@@ -104,7 +104,7 @@ private object TestAction : CardDef("Test Action", 2), Action {
 }
 
 private object TestVictory : CardDef("Test Victory", 2), Victory {
-	override val victoryPointValue = 1
+	override val victoryPoints = 1
 }
 
 private object TestLooter : CardDef("Test Looter", 2, CardType.LOOTER), Action {

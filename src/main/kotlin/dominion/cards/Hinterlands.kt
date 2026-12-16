@@ -160,7 +160,7 @@ object Scheme : KingdomCard("Scheme", 3), Action {
  * from the interfaces: it's given as an extra type, as for Pirate.
  */
 object Tunnel : KingdomCard("Tunnel", 3, CardType.REACTION), Victory, WhenDiscardThis {
-	override val victoryPointValue = 2
+	override val victoryPoints = 2
 
 	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
 		reveal(card.card)
@@ -505,7 +505,7 @@ object BorderVillage : KingdomCard("Border Village", 6), Action, WhenGainThis {
  * it, other than a Farmland. Not optional: with a card in hand, one is trashed.
  */
 object Farmland : KingdomCard("Farmland", 6), Victory, WhenGainThis {
-	override val victoryPointValue = 2
+	override val victoryPoints = 2
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		val upgrade = GainLimit(+2, exact = true, gains = AnyCard except Farmland)
@@ -681,7 +681,7 @@ object Oracle : KingdomCard("Oracle", 3, CardType.ATTACK), Action {
 
 /** 1 VP for every 4 Victory cards you have, counting the Silk Roads themselves (rounded down). */
 object SilkRoad : KingdomCard("Silk Road", 4), Victory {
-	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.isVictory } / 4
+	override fun ScoringScope.worth(card: Card) = cards.count { it.isVictory } / 4
 }
 
 val HINTERLANDS_FIRST_EDITION: List<KingdomPile> =

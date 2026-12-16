@@ -31,7 +31,7 @@ object Transmute : KingdomCard("Transmute", 0, potion = true), Action {
 
 /** 1 VP for every 3 Action cards you have, rounded down. */
 object Vineyard : KingdomCard("Vineyard", 0, potion = true), Victory {
-	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.isAction } / 3
+	override fun ScoringScope.worth(card: Card) = cards.count { it.isAction } / 3
 }
 
 /** +1 Card, +1 Action. Of your top 4 cards, the Coppers and Potions go into your hand, and the rest back on top in any order. */

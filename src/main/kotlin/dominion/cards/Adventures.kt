@@ -152,7 +152,7 @@ object DistantLands : KingdomCard("Distant Lands", 5, CardType.RESERVE), Action,
 		moveSelf(tavernMat)
 	}
 
-	override fun ScoringScope.victoryPoints(card: Card) = if (zoneOf(card) == tavernMat) 4 else 0
+	override fun ScoringScope.worth(card: Card) = if (zoneOf(card) == tavernMat) 4 else 0
 }
 
 /** +1 Action. Now and at the start of your next turn: +2 Cards, then discard 2 cards. */

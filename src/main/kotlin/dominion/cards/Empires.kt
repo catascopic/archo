@@ -485,12 +485,12 @@ object HumbleCastle : CardDef("Humble Castle", 3, CardType.CASTLE), Treasure, Vi
 
 	override suspend fun Play.effect() = produceCoins()
 
-	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.isCastle }
+	override fun ScoringScope.worth(card: Card) = cards.count { it.isCastle }
 }
 
 /** 1 VP. When you gain or trash it, +1 VP and gain a Silver. */
 object CrumblingCastle : CardDef("Crumbling Castle", 4, CardType.CASTLE), Victory, WhenGainOrTrashThis {
-	override val victoryPointValue = 1
+	override val victoryPoints = 1
 
 	override suspend fun PlayerScope.whenGainOrTrashThis(card: Tracked) {
 		plusVp(1)
@@ -503,7 +503,7 @@ object CrumblingCastle : CardDef("Crumbling Castle", 4, CardType.CASTLE), Victor
  * (Throne Room's second play), you may still choose it, which trashes nothing and gains nothing.
  */
 object SmallCastle : CardDef("Small Castle", 5, CardType.CASTLE), Action, Victory {
-	override val victoryPointValue = 2
+	override val victoryPoints = 2
 
 	override suspend fun Play.effect() {
 		val itself = listOfNotNull(card.takeIf { canMoveSelf })
@@ -517,7 +517,7 @@ object SmallCastle : CardDef("Small Castle", 5, CardType.CASTLE), Action, Victor
  * cards in hand puts 2 of them onto their deck. Not an Attack, so Moat doesn't help.
  */
 object HauntedCastle : CardDef("Haunted Castle", 6, CardType.CASTLE), Victory, WhenGainThis {
-	override val victoryPointValue = 2
+	override val victoryPoints = 2
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		if (!isYourTurn()) return
@@ -530,7 +530,7 @@ object HauntedCastle : CardDef("Haunted Castle", 6, CardType.CASTLE), Victory, W
 
 /** Discard any number of Victory cards, revealing them: +$2 each. 3 VP. */
 object OpulentCastle : CardDef("Opulent Castle", 7, CardType.CASTLE), Action, Victory {
-	override val victoryPointValue = 3
+	override val victoryPoints = 3
 
 	override suspend fun Play.effect() {
 		val chosen = chooseCards(VictoryCard, hand, Purpose.DISCARD)
@@ -541,7 +541,7 @@ object OpulentCastle : CardDef("Opulent Castle", 7, CardType.CASTLE), Action, Vi
 
 /** 4 VP. When you gain it, gain a Duchy or 3 Estates. */
 object SprawlingCastle : CardDef("Sprawling Castle", 8, CardType.CASTLE), Victory, WhenGainThis {
-	override val victoryPointValue = 4
+	override val victoryPoints = 4
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		when (choose(Choice.entries)) {
@@ -561,7 +561,7 @@ object SprawlingCastle : CardDef("Sprawling Castle", 8, CardType.CASTLE), Victor
  * play area included.
  */
 object GrandCastle : CardDef("Grand Castle", 9, CardType.CASTLE), Victory, WhenGainThis {
-	override val victoryPointValue = 5
+	override val victoryPoints = 5
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		revealHand()
@@ -571,7 +571,7 @@ object GrandCastle : CardDef("Grand Castle", 9, CardType.CASTLE), Victory, WhenG
 
 /** Worth 2 VP per Castle you have, itself included. */
 object KingsCastle : CardDef("King's Castle", 10, CardType.CASTLE), Victory {
-	override fun ScoringScope.victoryPoints(card: Card) = 2 * cards.count { it.isCastle }
+	override fun ScoringScope.worth(card: Card) = 2 * cards.count { it.isCastle }
 }
 
 /**

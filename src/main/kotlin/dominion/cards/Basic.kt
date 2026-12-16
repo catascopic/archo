@@ -22,19 +22,19 @@ object Gold : CardDef("Gold", 6), Treasure {
 }
 
 object Estate : CardDef("Estate", 2), Victory {
-	override val victoryPointValue = 1
+	override val victoryPoints = 1
 }
 
 object Duchy : CardDef("Duchy", 5), Victory {
-	override val victoryPointValue = 3
+	override val victoryPoints = 3
 }
 
 object Province : CardDef("Province", 8), Victory {
-	override val victoryPointValue = 6
+	override val victoryPoints = 6
 }
 
 object Curse : CardDef("Curse", 0, CardType.CURSE), Scored {
-	override val victoryPointValue = -1
+	override val victoryPoints = -1
 }
 
 val BASIC_CARDS: List<CardDef> = listOf(Copper, Silver, Gold, Estate, Duchy, Province, Curse)
@@ -46,7 +46,7 @@ object Platinum : CardDef("Platinum", 9), Treasure {
 }
 
 object Colony : CardDef("Colony", 11), Victory {
-	override val victoryPointValue = 10
+	override val victoryPoints = 10
 }
 
 /** The basic cards a game with Colonies adds. */

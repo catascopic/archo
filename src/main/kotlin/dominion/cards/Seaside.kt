@@ -176,7 +176,7 @@ object Haven : KingdomCard("Haven", 2, CardType.DURATION), Action {
  * still takes a card from your hand.
  */
 object Island : KingdomCard("Island", 4), Action, Victory {
-	override val victoryPointValue = 2
+	override val victoryPoints = 2
 
 	/**
 	 * A player's Island mat, made the first time they play an Island. The cards on it are still

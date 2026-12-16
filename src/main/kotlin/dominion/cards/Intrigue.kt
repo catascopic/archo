@@ -100,14 +100,14 @@ object Diplomat : KingdomCard("Diplomat", 4), Action, AttackReaction {
 }
 
 object Duke : KingdomCard("Duke", 5), Victory {
-	override fun ScoringScope.victoryPoints(card: Card) = count(Duchy)
+	override fun ScoringScope.worth(card: Card) = count(Duchy)
 }
 
 /** Called Harem in older printings. */
 object Farm : KingdomCard("Farm", 6), Treasure, Victory {
 	override val coinValue = 2
 
-	override val victoryPointValue = 2
+	override val victoryPoints = 2
 }
 
 object Ironworks : KingdomCard("Ironworks", 4), Action {
@@ -166,7 +166,7 @@ object Mill : KingdomCard("Mill", 4), Action, Victory {
 		if (discarded.size == 2) plusCoins(2) // with only 1 card in hand, you can discard it but get nothing
 	}
 
-	override val victoryPointValue = 1
+	override val victoryPoints = 1
 }
 
 object MiningVillage : KingdomCard("Mining Village", 4), Action {
@@ -210,7 +210,7 @@ object Nobles : KingdomCard("Nobles", 6), Action, Victory {
 		}
 	}
 
-	override val victoryPointValue = 2
+	override val victoryPoints = 2
 
 	enum class Choice(override val label: String) : Labeled {
 		CARDS("+3 Cards"),
@@ -379,7 +379,7 @@ object GreatHall : KingdomCard("Great Hall", 3), Action, Victory {
 		plusActions(1)
 	}
 
-	override val victoryPointValue = 1
+	override val victoryPoints = 1
 }
 
 object Saboteur : KingdomCard("Saboteur", 5, CardType.ATTACK), Action {

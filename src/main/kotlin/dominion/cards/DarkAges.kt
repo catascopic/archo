@@ -214,7 +214,7 @@ object DeathCart : KingdomCard("Death Cart", 4, CardType.LOOTER), Action, WhenGa
 
 /** 1 VP per 3 Silvers you have. When you trash this, gain 3 Silvers. */
 object Feodum : KingdomCard("Feodum", 4), Victory, WhenTrashThis {
-	override fun ScoringScope.victoryPoints(card: Card) = cards.count { it.def == Silver } / 3
+	override fun ScoringScope.worth(card: Card) = cards.count { it.def == Silver } / 3
 
 	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
 		repeat(3) { gain(Silver) }
@@ -654,7 +654,7 @@ object DameAnna : Knight("Dame Anna") {
 
 /** Worth 2 VP. */
 object DameJosephine : Knight("Dame Josephine"), Victory {
-	override val victoryPointValue = 2
+	override val victoryPoints = 2
 
 	override suspend fun Play.effect() {
 		knightAbility()
@@ -891,7 +891,7 @@ object Necropolis : CardDef("Necropolis", 1, CardType.SHELTER), Action {
  * when-trash ability. Swindler's victim trashes their own card, so it's they who draw.
  */
 object OvergrownEstate : CardDef("Overgrown Estate", 1, CardType.SHELTER), Victory, WhenTrashThis {
-	override val victoryPointValue = 0
+	override val victoryPoints = 0
 
 	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
 		plusCards(1)

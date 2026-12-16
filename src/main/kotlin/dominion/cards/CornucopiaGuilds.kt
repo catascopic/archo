@@ -462,7 +462,7 @@ object Soothsayer : KingdomCard("Soothsayer", 5, CardType.ATTACK), Action {
 
 /** Worth 2 VP for every 5 differently named cards you have, rounded down, counting itself. */
 object Fairgrounds : KingdomCard("Fairgrounds", 6), Victory {
-	override fun ScoringScope.victoryPoints(card: Card) = 2 * (cards.differentlyNamedCount() / 5)
+	override fun ScoringScope.worth(card: Card) = 2 * (cards.differentlyNamedCount() / 5)
 }
 
 /** The Cornucopia & Guilds cards we have so far. */
@@ -523,7 +523,7 @@ object Demesne : CardDef("Demesne", 0, CardType.REWARD), Action, Victory {
 		gain(Gold)
 	}
 
-	override fun ScoringScope.victoryPoints(card: Card) = count(Gold)
+	override fun ScoringScope.worth(card: Card) = count(Gold)
 }
 
 /** +1 Card per differently named Action card you have in play, this one included. */

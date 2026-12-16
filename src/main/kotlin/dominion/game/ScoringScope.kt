@@ -35,7 +35,7 @@ class ScoringScope internal constructor(override val game: Game, val player: Pla
 	/** [player]'s total: the VP of every Scored card they have, plus their VP tokens, plus what the Landmarks give. */
 	internal fun total(): Int = player.vpTokens + fromLandmarks() + cards.sumOf { card ->
 		val scored = card.def as? Scored ?: return@sumOf 0
-		with(scored) { victoryPoints(card) } // victoryPoints is an extension on ScoringScope, which `this` is
+		with(scored) { worth(card) } // worth is an extension on ScoringScope, which `this` is
 	}
 
 	/** What the game's Landmarks give [player] when scoring (Palace), which can be fewer than none (Wall). */

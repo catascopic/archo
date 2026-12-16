@@ -97,7 +97,7 @@ object Festival : KingdomCard("Festival", 5), Action {
 }
 
 object Gardens : KingdomCard("Gardens", 4), Victory {
-	override fun ScoringScope.victoryPoints(card: Card) = cards.size / 10
+	override fun ScoringScope.worth(card: Card) = cards.size / 10
 }
 
 object Harbinger : KingdomCard("Harbinger", 3), Action {

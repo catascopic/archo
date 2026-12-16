@@ -296,16 +296,16 @@ interface Treasure : Playable {
 interface Scored {
 	/**
 	 * The VP printed on the card, for cards worth a fixed amount (Estate: 1, Curse: -1). Cards
-	 * whose worth depends on something else override [victoryPointValue] instead.
+	 * whose worth depends on something else override [worth] instead.
 	 */
-	val victoryPointValue: Int get() = 0
+	val victoryPoints: Int get() = 0
 
 	/**
 	 * What [card], one copy of this card, is worth to the [player] who has it. Inside,
 	 * `this` is the scope: all that player's cards and where they are (Gardens counts them,
 	 * Distant Lands checks where it is).
 	 */
-	fun ScoringScope.victoryPoints(card: Card): Int = victoryPointValue
+	fun ScoringScope.worth(card: Card): Int = victoryPoints
 }
 
 /** A card with the Victory type. */
