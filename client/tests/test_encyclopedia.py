@@ -71,9 +71,13 @@ class InTheGame(unittest.TestCase):
 		client.handle(dict(question, view=view()))
 		self.assertEqual(Cost(coins=2), client.book.cost("Estate"), "back to the printed cost")
 
-	def test_a_pile_that_isnt_a_card_is_described_by_the_welcome(self):
-		book = CardBook(["Smithy"], [{"name": "Knights", "cost": {"coins": 5}, "types": ["Action", "Attack", "Knight"], "summary": "Ten different Knights."}])
+	def test_a_pile_that_isnt_a_card_is_in_the_encyclopedia_too(self):
+		book = CardBook(["Smithy"])
 		self.assertEqual(Cost(coins=5), book.cost("Knights"))
 		self.assertEqual(["Action", "Attack", "Knight"], list(book.types("Knights")))
-		self.assertEqual("Ten different Knights.", book.summary("Knights"))
+		self.assertIn("Ten different Knights", book.summary("Knights"))
+		self.assertTrue(book.knows("Knights"))
+		self.assertEqual(Cost(coins=3), book.cost("Castles"))
+		self.assertEqual("Ruins", default().pile("Survivors"))
+		self.assertIsNone(book.cost("Ruins"), "the Ruins have no cost of their own")
 		self.assertEqual("+3 Cards", book.summary("Smithy"))

@@ -402,7 +402,7 @@ class Sessions(unittest.TestCase):
 	def test_the_supply_and_cards_listings_end_with_the_events(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)
-		client.screen.book = CardBook(CARDS, [], ["Travelling Fair"])
+		client.screen.book = CardBook(CARDS, ["Travelling Fair"])
 		client.show_supply(PlayerView.from_json(view()))
 		supply = "".join(shown).strip().splitlines()
 		shown.clear()
@@ -414,7 +414,7 @@ class Sessions(unittest.TestCase):
 	def test_the_supply_and_cards_listings_show_the_landmarks_with_the_vp_on_them(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)
-		client.screen.book = CardBook(CARDS, [], [], ["Arena", "Wall"])
+		client.screen.book = CardBook(CARDS, [], ["Arena", "Wall"])
 		client.show_supply(PlayerView.from_json(dict(view(), landmarkVp={"Arena": 12, "Wall": 0})))
 		supply = "".join(shown).strip().splitlines()
 		shown.clear()
@@ -440,8 +440,7 @@ class Sessions(unittest.TestCase):
 	def test_the_kingdom_shows_a_pile_that_isnt_a_card_with_its_cost(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)
-		knights = {"name": "Knights", "cost": {"coins": 5}, "types": ["Action", "Attack", "Knight"], "summary": "Ten different Knights."}
-		client.screen.book = CardBook(CARDS, [knights])
+		client.screen.book = CardBook(CARDS)
 		client.show_setup({"kingdom": ["Smithy", "Knights"]})
 		self.assertTrue(lines_with("".join(shown), "Smithy $4", "Knights $5"))
 		self.assertNotIn("Knights", client.screen.book.cards, "it isn't a card")

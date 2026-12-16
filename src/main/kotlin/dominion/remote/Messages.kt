@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 21
+const val PROTOCOL_VERSION = 22
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -109,15 +109,6 @@ object CostInfoSerializer : KSerializer<CostInfo> {
 	}
 }
 
-/**
- * A kingdom pile that isn't a card of the same name (Knights), for a client to look up by name: its
- * printed cost, its types, and what it is. A card, Event or Landmark isn't described: a client has
- * the encyclopedia (data/encyclopedia.json) for its cost, types and text, and each view says what's
- * different for now ([PlayerView.costsNow], [PlayerView.typesNow]).
- */
-@Serializable
-data class CardInfo(val name: String, val cost: CostInfo?, val types: List<String>, val summary: String)
-
 /** What the server sends. */
 @Serializable
 sealed interface ServerMessage {
@@ -157,8 +148,8 @@ sealed interface ServerMessage {
 	 * Sent as the game starts, and again on a resume: who the player is (their seat), who's playing,
 	 * and every card in the game. Also how the game was set up: the [kingdom], the cards chosen for
 	 * extra piles, by what each is for ("Bane" to "Pawn"), and whether it's with Platinum and Colony,
-	 * and with Shelters. The kingdom's [piles] that aren't a card of the same name (Knights) are
-	 * described as cards are, for showing the kingdom: they aren't cards, so they aren't in [cards].
+	 * and with Shelters. A kingdom pile that isn't a card of the same name (Knights) is in the
+	 * [kingdom] by its name, which the encyclopedia describes (its cost and types) as it does a card.
 	 */
 	@Serializable
 	@SerialName("welcome")
@@ -172,7 +163,6 @@ sealed interface ServerMessage {
 		val extraPiles: Map<String, String> = emptyMap(),
 		val colonies: Boolean = false,
 		val shelters: Boolean = false,
-		val piles: List<CardInfo> = emptyList(),
 		/** The names of the game's Events (Adventures). */
 		val events: List<String> = emptyList(),
 		/** The names of the game's Landmarks (Empires). */

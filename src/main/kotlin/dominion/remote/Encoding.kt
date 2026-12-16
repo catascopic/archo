@@ -60,8 +60,7 @@ internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
 
 /**
  * The first message to the player in seat [you]: who's playing, and every card in the game. It's
- * sent again on a resume, which can be partway through a turn, so the piles are described as they
- * are all game ([CardInfo]), not as this turn has them (Bridge, Inheritance).
+ * sent again on a resume, which can be partway through a turn.
  */
 internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: List<Int> = emptyList(), undo: UndoRule = UndoRule.FREE) = ServerMessage.Welcome(
 	protocol = PROTOCOL_VERSION,
@@ -72,9 +71,6 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	colonies = game.usesColonies,
 	shelters = game.usesShelters,
 	cards = game.cardsInGame.map { it.name },
-	piles = game.kingdom.filter { it !is KingdomCard }.map { pile ->
-		CardInfo(pile.name, costInfo(pile.printedCost), pile.types.map { "$it" }, markup(pileSummaryOf(pile)))
-	},
 	events = game.events.map { it.name },
 	landmarks = game.landmarks.map { it.name },
 	cheats = cheats,

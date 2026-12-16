@@ -29,10 +29,12 @@ import dominion.cards.SEASIDE
 import dominion.cards.SEASIDE_FIRST_EDITION
 import dominion.cards.SHELTERS
 import dominion.cards.TRAVELLER_UPGRADES
+import dominion.cli.pileSummaryOf
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.Cost
 import dominion.game.Event
+import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.Landmark
 import kotlinx.serialization.json.Json
@@ -53,7 +55,7 @@ import java.nio.file.Path
 /*
  * The encyclopedia: a file (`data/encyclopedia.json`) with every card, Event and Landmark as a client
  * may want to show it, which a client reads itself, so the server needn't send each card's cost,
- * types and text. It is a JSON array with an object for each set, holding the arrays `cards`,
+ * types and text. It is a JSON array with an object for each set, holding the arrays `cards`, `piles`,
  * `events` and `landmarks`, those that it has, and `removed`, with the same arrays for what its 2nd
  * edition removed (only `cards`, so far):
  *
@@ -66,12 +68,17 @@ import java.nio.file.Path
  *   name           the name; a client makes the card's slug from it, as [slugOf] does
  *   cost           the printed cost, as [CostInfo] writes it; an Event's too, a Landmark has none
  *   types          the printed types, in the order printed on the card; an Event's is ["Event"]
- *   pile           only for a card in a pile of a different name (Sir Michael: "Knights")
+ *   pile           only for a card in a pile of a different name (Sir Michael: "Knights"; the Ruins, Prizes
+ *                  and Rewards too), which has an entry of its own in `piles`
  *   text           the card's words, as printed: a string for each part of the card the dividing
  *                  line sets apart (so most have one), with a line break inside one as "\n". Amounts
  *                  are tokens ({$2}, {P}, {D8}, the Debt token {D}) and {VP}, as in the text the
  *                  server sends ([markup]). A Treasure's $ and a Victory card's VP are in it, as
  *                  printed, and not repeated in a field of their own.
+ *
+ * A `piles` entry has `name`, `cost` and `types` (the Randomizer's, for a kingdom pile of different cards:
+ * Knights, Castles, Empires' split piles; the Ruins have types alone, Prizes and Rewards neither) and
+ * `text`, which says what's in the pile and starts from the engine's own summary of it.
  *
  * Everything but `text` is made from the card definitions here, so it can't differ from them: a test
  * checks the file, and `dominion encyclopedia` writes it again, leaving each card's `text` alone.
@@ -85,11 +92,31 @@ private class SetContents(
 	val cards: List<KingdomPile> = emptyList(),
 	/** Cards with no pile of their own to belong to: what comes with a Kingdom card, or what's basic. */
 	val loose: List<CardDef> = emptyList(),
+	/** Piles outside the kingdom, which cards belong to (the Ruins). */
+	val extraPiles: List<ExtraPile> = emptyList(),
 	val firstEdition: List<KingdomPile> = emptyList(),
 	val looseFirstEdition: List<CardDef> = emptyList(),
 	val events: List<Event> = emptyList(),
 	val landmarks: List<Landmark> = emptyList(),
 )
+
+/** A pile that isn't in the kingdom, but some cards belong to: [types] if all its cards have them, and what it's for. */
+private class ExtraPile(val name: String, val types: Set<CardType>?, val summary: String)
+
+private val RUINS_PILE = ExtraPile(
+	"Ruins", RUINS.map { it.types }.reduce { common, types -> common intersect types },
+	"Ten of each of five Ruins, for each player after the first, shuffled: only the top one can be gained.",
+)
+private val PRIZES_PILE = ExtraPile("Prizes", null, "Five Prizes, not in the Supply: only Tournament gains them.")
+private val REWARDS_PILE = ExtraPile("Rewards", null, "Joust's Rewards, not in the Supply: two of each, one with 2 players.")
+
+/** The piles outside the kingdom that [card] is in, by name. */
+private fun extraPileOf(card: CardDef): String? = when (card) {
+	in RUINS -> RUINS_PILE.name
+	in PRIZES -> PRIZES_PILE.name
+	in REWARDS -> REWARDS_PILE.name
+	else -> null
+}
 
 private val SETS = listOf(
 	SetContents("Basic", loose = BASIC_CARDS),
@@ -99,11 +126,11 @@ private val SETS = listOf(
 	SetContents("Prosperity", PROSPERITY, loose = COLONY_CARDS, firstEdition = PROSPERITY_FIRST_EDITION),
 	SetContents("Alchemy", ALCHEMY, loose = listOf(Potion)),
 	SetContents(
-		"Cornucopia & Guilds", CORNUCOPIA_GUILDS, loose = REWARDS,
+		"Cornucopia & Guilds", CORNUCOPIA_GUILDS, loose = REWARDS, extraPiles = listOf(REWARDS_PILE, PRIZES_PILE),
 		firstEdition = CORNUCOPIA_GUILDS_FIRST_EDITION, looseFirstEdition = PRIZES,
 	),
 	SetContents("Hinterlands", HINTERLANDS, firstEdition = HINTERLANDS_FIRST_EDITION),
-	SetContents("Dark Ages", DARK_AGES, loose = DARK_AGES_NON_SUPPLY + RUINS + SHELTERS),
+	SetContents("Dark Ages", DARK_AGES, loose = DARK_AGES_NON_SUPPLY + RUINS + SHELTERS, extraPiles = listOf(RUINS_PILE)),
 	SetContents("Adventures", ADVENTURES, loose = TRAVELLER_UPGRADES, events = ADVENTURES_EVENTS),
 	SetContents("Empires", EMPIRES, events = EMPIRES_EVENTS, landmarks = EMPIRES_LANDMARKS),
 	SetContents("Preview", PREVIEW),
@@ -113,6 +140,7 @@ private val SETS = listOf(
 private const val CARDS = "cards"
 private const val EVENTS = "events"
 private const val LANDMARKS = "landmarks"
+private const val PILES = "piles"
 private const val REMOVED = "removed"
 
 private val fileJson = Json {
@@ -143,7 +171,7 @@ internal fun encyclopediaText(element: JsonElement, indent: String = "", oneLine
 
 /** The cards of [piles], each with the pile's name if it's in a pile of another name (Sir Michael), then the [loose] ones. */
 private fun inOrder(piles: List<KingdomPile>, loose: List<CardDef>): List<Pair<CardDef, String?>> =
-	piles.flatMap { pile -> pile.kinds.map { it to pile.name.takeIf { name -> name != it.name } } } + loose.map { it to null }
+	piles.flatMap { pile -> pile.kinds.map { it to pile.name.takeIf { name -> name != it.name } } } + loose.map { it to extraPileOf(it) }
 
 /** One card's entry: [texts] has each card's `text`, by name; a card without any has none yet. */
 private fun entry(card: CardDef, pile: String?, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
@@ -167,6 +195,20 @@ private fun entry(landmark: Landmark, texts: Map<String, List<String>>): JsonObj
 	put("text", textArray(texts[landmark.name]))
 }
 
+/** A pile of the kingdom that isn't a card of the same name; [summary] is what the text starts as, if the file has none. */
+private fun entry(pile: KingdomPile, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
+	put("name", pile.name)
+	put("cost", fileJson.encodeToJsonElement(costInfo(pile.printedCost)))
+	put("types", buildJsonArray { pile.types.forEach { add(JsonPrimitive("$it")) } })
+	put("text", textArray(texts[pile.name] ?: listOf(markup(pileSummaryOf(pile)))))
+}
+
+private fun entry(pile: ExtraPile, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
+	put("name", pile.name)
+	pile.types?.let { types -> put("types", buildJsonArray { CardType.inPrintedOrder(types).forEach { add(JsonPrimitive("$it")) } }) }
+	put("text", textArray(texts[pile.name] ?: listOf(pile.summary)))
+}
+
 private fun textArray(paragraphs: List<String>?): JsonArray = buildJsonArray { paragraphs.orEmpty().forEach { add(JsonPrimitive(it)) } }
 
 /**
@@ -182,6 +224,7 @@ internal fun encyclopedia(texts: Map<String, List<String>>): JsonArray = buildJs
 			put("set", set.name)
 			val arrays = listOf(
 				CARDS to cards(set.cards, set.loose),
+				PILES to set.cards.filter { it !is KingdomCard }.map { entry(it, texts) } + set.extraPiles.map { entry(it, texts) },
 				EVENTS to set.events.map { entry(it, texts) },
 				LANDMARKS to set.landmarks.map { entry(it, texts) },
 			)

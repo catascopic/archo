@@ -1529,6 +1529,7 @@
         "name": "Coronet",
         "cost": { "coins": 0 },
         "types": ["Action", "Treasure", "Reward"],
+        "pile": "Rewards",
         "text": [
           "You may play a non-Reward Action from your hand twice.\nYou may play a non-Reward Treasure from your hand twice.\n(This is not in the Supply.)"
         ]
@@ -1537,6 +1538,7 @@
         "name": "Courser",
         "cost": { "coins": 0 },
         "types": ["Action", "Reward"],
+        "pile": "Rewards",
         "text": [
           "Choose two different options: +2 Cards; +2 Actions; +{$2}; gain 4 Silvers.\n(This is not in the Supply.)"
         ]
@@ -1545,6 +1547,7 @@
         "name": "Demesne",
         "cost": { "coins": 0 },
         "types": ["Action", "Victory", "Reward"],
+        "pile": "Rewards",
         "text": [
           "+2 Actions\n+2 Buys\nGain a Gold.",
           "Worth 1{VP} per Gold you have.\n(This is not in the Supply.)"
@@ -1554,6 +1557,7 @@
         "name": "Housecarl",
         "cost": { "coins": 0 },
         "types": ["Action", "Reward"],
+        "pile": "Rewards",
         "text": [
           "+1 Card per differently named Action card you have in play.\n(This is not in the Supply.)"
         ]
@@ -1562,6 +1566,7 @@
         "name": "Huge Turnip",
         "cost": { "coins": 0 },
         "types": ["Treasure", "Reward"],
+        "pile": "Rewards",
         "text": [
           "+2 Coffers\n+{$1} per Coffers you have.\n(This is not in the Supply.)"
         ]
@@ -1570,8 +1575,23 @@
         "name": "Renown",
         "cost": { "coins": 0 },
         "types": ["Action", "Reward"],
+        "pile": "Rewards",
         "text": [
           "+1 Buy\nThis turn, cards cost {$2} less.\n(This is not in the Supply.)"
+        ]
+      }
+    ],
+    "piles": [
+      {
+        "name": "Rewards",
+        "text": [
+          "Joust's Rewards, not in the Supply: two of each, one with 2 players."
+        ]
+      },
+      {
+        "name": "Prizes",
+        "text": [
+          "Five Prizes, not in the Supply: only Tournament gains them."
         ]
       }
     ],
@@ -1648,6 +1668,7 @@
           "name": "Bag of Gold",
           "cost": { "coins": 0 },
           "types": ["Action", "Prize"],
+          "pile": "Prizes",
           "text": [
             "+1 Action\nGain a Gold onto your deck.\n(This is not in the Supply.)"
           ]
@@ -1656,6 +1677,7 @@
           "name": "Diadem",
           "cost": { "coins": 0 },
           "types": ["Treasure", "Prize"],
+          "pile": "Prizes",
           "text": [
             "{$2}\n+{$1} per unused Action you have (Action, not Action card).\n(This is not in the Supply.)"
           ]
@@ -1664,6 +1686,7 @@
           "name": "Followers",
           "cost": { "coins": 0 },
           "types": ["Action", "Attack", "Prize"],
+          "pile": "Prizes",
           "text": [
             "+2 Cards\nGain an Estate. Each other player gains a Curse and discards down to 3 cards in hand.\n(This is not in the Supply.)"
           ]
@@ -1672,6 +1695,7 @@
           "name": "Princess",
           "cost": { "coins": 0 },
           "types": ["Action", "Prize"],
+          "pile": "Prizes",
           "text": [
             "+1 Buy\nThis turn, cards cost {$2} less.\n(This is not in the Supply.)"
           ]
@@ -1680,6 +1704,7 @@
           "name": "Trusty Steed",
           "cost": { "coins": 0 },
           "types": ["Action", "Prize"],
+          "pile": "Prizes",
           "text": [
             "Choose two: +2 Cards; or +2 Actions; or +{$2}; or gain 4 Silvers and put your deck into your discard pile. The choices must be different.\n(This is not in the Supply.)"
           ]
@@ -2401,6 +2426,7 @@
         "name": "Abandoned Mine",
         "cost": { "coins": 0 },
         "types": ["Action", "Ruins"],
+        "pile": "Ruins",
         "text": [
           "+{$1}"
         ]
@@ -2409,6 +2435,7 @@
         "name": "Ruined Library",
         "cost": { "coins": 0 },
         "types": ["Action", "Ruins"],
+        "pile": "Ruins",
         "text": [
           "+1 Card"
         ]
@@ -2417,6 +2444,7 @@
         "name": "Ruined Market",
         "cost": { "coins": 0 },
         "types": ["Action", "Ruins"],
+        "pile": "Ruins",
         "text": [
           "+1 Buy"
         ]
@@ -2425,6 +2453,7 @@
         "name": "Ruined Village",
         "cost": { "coins": 0 },
         "types": ["Action", "Ruins"],
+        "pile": "Ruins",
         "text": [
           "+1 Action"
         ]
@@ -2433,6 +2462,7 @@
         "name": "Survivors",
         "cost": { "coins": 0 },
         "types": ["Action", "Ruins"],
+        "pile": "Ruins",
         "text": [
           "Look at the top 2 cards of your deck. Discard them or put them back in any order."
         ]
@@ -2460,6 +2490,23 @@
         "text": [
           "0{VP}",
           "When you trash this, +1 Card."
+        ]
+      }
+    ],
+    "piles": [
+      {
+        "name": "Knights",
+        "cost": { "coins": 5 },
+        "types": ["Action", "Attack", "Knight"],
+        "text": [
+          "Ten different Knights, shuffled: only the top one can be seen or gained. Each does something of its own, then: Others reveal 2 cards, trash one costing {$3} to {$6}, and discard the rest; if a Knight was trashed, trash this."
+        ]
+      },
+      {
+        "name": "Ruins",
+        "types": ["Action", "Ruins"],
+        "text": [
+          "Ten of each of five Ruins, for each player after the first, shuffled: only the top one can be gained."
         ]
       }
     ]
@@ -3276,6 +3323,56 @@
         "types": ["Action", "Gathering"],
         "text": [
           "Choose one: +3 Cards and add 1{VP} to the Wild Hunt pile; or gain an Estate, and if you do, take the {VP} from the pile."
+        ]
+      }
+    ],
+    "piles": [
+      {
+        "name": "Castles",
+        "cost": { "coins": 3 },
+        "types": ["Victory", "Castle"],
+        "text": [
+          "Eight different Castles, {$3} to {$10}, cheapest on top (two of four of them, but one of each with 2 players). Only the top one can be gained."
+        ]
+      },
+      {
+        "name": "Catapult/Rocks",
+        "cost": { "coins": 3 },
+        "types": ["Action", "Attack"],
+        "text": [
+          "Five of each, the cheaper on top. Catapult: +{$1}. Trash a card from your hand: costing {$3} or more, others gain a Curse; a Treasure, others discard down to 3. Rocks: {$1}. When you gain or trash this, gain a Silver: onto your deck in your Buy phase, otherwise to your hand."
+        ]
+      },
+      {
+        "name": "Encampment/Plunder",
+        "cost": { "coins": 2 },
+        "types": ["Action"],
+        "text": [
+          "Five of each, the cheaper on top. Encampment: +2 Cards, +2 Actions. Unless you reveal a Gold or Plunder from your hand, it goes back to its pile at the start of Clean-up. Plunder: {$2}, +1 VP."
+        ]
+      },
+      {
+        "name": "Gladiator/Fortune",
+        "cost": { "coins": 3 },
+        "types": ["Action"],
+        "text": [
+          "Five of each, the cheaper on top. Gladiator: +{$2}. Reveal a card from your hand; unless the next player reveals a copy, +{$1} and trash a Gladiator from its pile. Fortune: +1 Buy. Double your {$}, once a turn. When you gain this, gain a Gold per Gladiator you have in play."
+        ]
+      },
+      {
+        "name": "Patrician/Emporium",
+        "cost": { "coins": 2 },
+        "types": ["Action"],
+        "text": [
+          "Five of each, the cheaper on top. Patrician: +1 Card, +1 Action. Reveal your top card: if it costs {$5} or more, put it into your hand. Emporium: +1 Card, +1 Action, +{$1}. When you gain this with 5 or more Actions in play: +2 VP."
+        ]
+      },
+      {
+        "name": "Settlers/Bustling Village",
+        "cost": { "coins": 2 },
+        "types": ["Action"],
+        "text": [
+          "Five of each, the cheaper on top. Settlers: +1 Card, +1 Action. You may put a Copper from your discard pile into your hand. Bustling Village: +1 Card, +3 Actions. You may put a Settlers from your discard pile into your hand."
         ]
       }
     ],

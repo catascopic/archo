@@ -499,7 +499,7 @@ class Client:
 			self.line(f"Your last {taken_back} decision(s) are taken back too.")
 
 	def welcome(self, message: dict) -> None:
-		self.screen.book = CardBook(message["cards"], message.get("piles", []), message.get("events", []), message.get("landmarks", []))
+		self.screen.book = CardBook(message["cards"], message.get("events", []), message.get("landmarks", []))
 		self.players = message["players"]
 		self.you = message["you"]
 		self.cheats = message.get("cheats", False)
@@ -1105,7 +1105,7 @@ class Client:
 		numbered = [f"  {(str(i + 1) + ")").rjust(width + 1)} {label}" for i, label in enumerate(labels)]
 		column = max((self.screen.shown_width(text) for text in numbered), default=0)
 		for text, name in zip(numbered, names):
-			if self.details and name in self.book.names:
+			if self.details and self.book.knows(name):
 				text += " " * (column - self.screen.shown_width(text) + 3) + self.screen.about_card(name)
 			self.line(text)
 

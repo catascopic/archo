@@ -5,6 +5,7 @@ import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.ALL_LANDMARKS
 import dominion.cards.EVERY_CARD
 import dominion.cards.Potion
+import dominion.game.KingdomCard
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
@@ -36,7 +37,8 @@ class EncyclopediaTest {
 	@Test
 	fun `every card, Event and Landmark is in it once, with its text`() {
 		val inGame = (EVERY_CARD.map { it.name } + ALL_KINGDOM_CARDS.flatMap { it.kinds.map { card -> card.name } } +
-			ALL_EVENTS.map { it.name } + ALL_LANDMARKS.map { it.name } + Potion.name).toSet()
+			ALL_EVENTS.map { it.name } + ALL_LANDMARKS.map { it.name } + Potion.name +
+			ALL_KINGDOM_CARDS.filter { it !is KingdomCard }.map { it.name } + listOf("Ruins", "Prizes", "Rewards")).toSet()
 		val names = entries.map { it["name"]!!.jsonPrimitive.content }
 		assertEquals(inGame, names.toSet(), "the cards in the game and in the file")
 		assertEquals(emptyList(), names.groupBy { it }.filterValues { it.size > 1 }.keys.toList(), "named twice")
@@ -63,6 +65,22 @@ class EncyclopediaTest {
 		assertTrue("""  "cost": { "coins": 2 },""" in text && """  "types": ["Action", "Reaction"],""" in text, text)
 		assertEquals(moat, Json.parseToJsonElement(text))
 		assertEquals(file, Json.parseToJsonElement(encyclopediaText(file)))
+	}
+
+	@Test
+	fun `a pile of different cards has an entry, and the cards in it say which`() {
+		val knights = entry("Knights")
+		assertEquals("""{"coins":5}""", knights["cost"].toString())
+		assertEquals(listOf("Action", "Attack", "Knight"), knights["types"]!!.jsonArray.map { it.jsonPrimitive.content })
+		assertEquals(listOf("Action", "Ruins"), entry("Ruins")["types"]!!.jsonArray.map { it.jsonPrimitive.content })
+		assertEquals(null, entry("Ruins")["cost"], "the Ruins have no cost of their own")
+		assertEquals("Ruins", entry("Survivors")["pile"]!!.jsonPrimitive.content)
+		assertEquals("Prizes", entry("Princess")["pile"]!!.jsonPrimitive.content)
+		assertEquals("Rewards", entry("Coronet")["pile"]!!.jsonPrimitive.content)
+		assertEquals("Encampment/Plunder", entry("Plunder")["pile"]!!.jsonPrimitive.content)
+		val names = entries.map { it["name"]!!.jsonPrimitive.content }.toSet()
+		val missing = entries.mapNotNull { it["pile"]?.jsonPrimitive?.content }.filter { it !in names }
+		assertEquals(emptyList(), missing.distinct(), "piles that cards name but have no entry")
 	}
 
 	@Test

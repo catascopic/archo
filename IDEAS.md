@@ -173,11 +173,12 @@ slug, so it would keep its old name for `slugOf` if that ever happens.
 itself, so the server needn't send each card's cost, types and text (done on the server's side: the
 clients aren't using it yet; the welcome still sends `cost`, `types` and `summary`). It's an array with an object
 for each set (`{"set": "Base", "cards": [...], "removed": {"cards": [...]}}`; `Basic` is Copper to
-Curse), with `cards`, `events` and `landmarks`, those it has, and `removed`, an object of the same
+Curse), with `cards`, `piles`, `events` and `landmarks`, those it has, and `removed`, an object of the same
 arrays for what its 2nd edition removed (an object, not a list of cards, so a removed Event or
 Landmark has a place too). An entry has `name` (a client makes the slug from it, as `Slugs.kt` does), `cost` (as `CostInfo` writes it; no cost for a
 Landmark), `types` (the printed ones, in printed order), `pile` (only for a card in a pile of another
-name: Sir Michael in Knights), and `text`: a list with a string for each side of the card's dividing
+name: Sir Michael in Knights, the Ruins in Ruins, Prizes, Rewards, a split pile's cards in "Encampment/Plunder"),
+and `text`: a list with a string for each side of the card's dividing
 line (so most cards have one, and Moat two), a line break inside one "\n", with the same tokens as the
 server's text plus `{VP}` and, for the Debt token itself, `{D}`. No bold or other markup. A Treasure's
 $ and a Victory card's VP are in its text as printed, with no `coinValue` or `victoryPoints` field
@@ -187,9 +188,12 @@ Everything but `text` is made from the card definitions (`Encyclopedia.kt`), che
 and written again by `dominion encyclopedia`; the text was imported once from the wiki's list of cards
 (`resources/cards.html`, with `tools/import_card_text.py`, which says what it couldn't match) and is the
 file's own now. Intrigue's 2nd edition renamed Harem as Farm, which the wiki's list has as "HaremFarm".
-**The clients use the encyclopedia (protocol 21).** The server no longer describes cards: the welcome's
-`cards`, `events` and `landmarks` are lists of names, and only `piles` (a kingdom pile that isn't a card, like
-Knights) are described, with `cost`, `types` and `summary`, since the encyclopedia has no entry for a pile.
+**The clients use the encyclopedia (protocols 21 and 22).** The server no longer describes cards: the welcome's
+`cards`, `events` and `landmarks` are lists of names. A pile that isn't a card (Knights, Castles, Empires' split
+piles, the Ruins, Prizes and Rewards) is an entry in its set's `piles`, with the Randomizer's `cost` and `types`
+(the Ruins only types, Prizes and Rewards neither) and a `text` saying what's in it, which starts as the engine's
+summary of it and is the file's to edit; a card in one says its name in `pile`. The kingdom lists a pile by
+that name. (Protocol 22 took the welcome's own description of piles, `CardInfo`, away.)
 `OfferedCard`, `OfferedEvent` and `PileInfo` have no `cost` (nor any message a `slug`: a client makes it
 from the name, `slug_of` in the Python client). What differs from the printed card comes with each
 view: `typesNow` (now against the *printed* types, so Charlatan's Curses are in it all game) and the new
