@@ -211,9 +211,18 @@ picked), `verb` where the card's isn't the purpose's, `suffix` ("for +1 Action")
 name, for a choice made for them) and, for a gain, `to` ("hand", "deck", "deckBottom"; none is the
 discard pile). Where the cards are comes from the options' zone. `wording` is left out where a card
 wrote the prompt itself (the Buy phase's "you have $5"); the `prompt` stays as the fallback. The
-Python client doesn't use `wording` yet, since it shows the prompt. Still unstructured: an option
-question's words and its options' labels (a card's own text; to come, with the card and the option's name),
-the amounts and payments (to get a purpose), and the hand-written yes/no and name prompts.
+Python client doesn't use `wording` yet, since it shows the prompt.
+
+**Option questions say what each option is (protocol 24).** `Ask.Option` and `Ask.Options` have `keys`, one
+`OptionKey` for each option at the same place: `kind` "choice" is one of a card's own `Choice` enums (`card`
+the card or Event or Landmark it's in, `group` the enum's name, since a card can have two, `name` the
+constant: `Minion` / `Choice` / `COINS`), "card" or "pile" by `name`, "yesNo" (the hand-written yes/no
+questions, which are option questions of "Yes" and "No"), "none", or "other" (shown by its label alone).
+So the card asking is the `card` in its options' keys, and a client words the question and each option from
+those. The `OptionsChosen` event has the same `keys`, for the log. The engine needed nothing new: the
+choice's value was already there, and the keys are made from it when it's sent (`OptionKeys.kt`). The labels
+and the prompt stay, as the fallback. Still unstructured: the amounts and payments (to get a purpose), and
+the hand-written yes/no and name prompts.
 
 **The Python client shows emoji and colors by default** (`--plain`, `-p`, for plain text: `--symbols plain
 --no-colors`; each of those still works alone, and a later option wins: `--plain --colors`). They're
