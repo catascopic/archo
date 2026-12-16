@@ -4,7 +4,7 @@
     "cards": [
       {
         "name": "Copper",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Treasure"],
         "text": [
           "{$1}"
@@ -52,7 +52,7 @@
       },
       {
         "name": "Curse",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Curse"],
         "text": [
           "-1{VP}"
@@ -1527,7 +1527,7 @@
       },
       {
         "name": "Coronet",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Treasure", "Reward"],
         "text": [
           "You may play a non-Reward Action from your hand twice.\nYou may play a non-Reward Treasure from your hand twice.\n(This is not in the Supply.)"
@@ -1535,7 +1535,7 @@
       },
       {
         "name": "Courser",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Reward"],
         "text": [
           "Choose two different options: +2 Cards; +2 Actions; +{$2}; gain 4 Silvers.\n(This is not in the Supply.)"
@@ -1543,7 +1543,7 @@
       },
       {
         "name": "Demesne",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Victory", "Reward"],
         "text": [
           "+2 Actions\n+2 Buys\nGain a Gold.",
@@ -1552,7 +1552,7 @@
       },
       {
         "name": "Housecarl",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Reward"],
         "text": [
           "+1 Card per differently named Action card you have in play.\n(This is not in the Supply.)"
@@ -1560,7 +1560,7 @@
       },
       {
         "name": "Huge Turnip",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Treasure", "Reward"],
         "text": [
           "+2 Coffers\n+{$1} per Coffers you have.\n(This is not in the Supply.)"
@@ -1568,7 +1568,7 @@
       },
       {
         "name": "Renown",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Reward"],
         "text": [
           "+1 Buy\nThis turn, cards cost {$2} less.\n(This is not in the Supply.)"
@@ -1646,7 +1646,7 @@
         },
         {
           "name": "Bag of Gold",
-          "cost": { "coins": [] },
+          "cost": { "coins": 0 },
           "types": ["Action", "Prize"],
           "text": [
             "+1 Action\nGain a Gold onto your deck.\n(This is not in the Supply.)"
@@ -1654,7 +1654,7 @@
         },
         {
           "name": "Diadem",
-          "cost": { "coins": [] },
+          "cost": { "coins": 0 },
           "types": ["Treasure", "Prize"],
           "text": [
             "{$2}\n+{$1} per unused Action you have (Action, not Action card).\n(This is not in the Supply.)"
@@ -1662,7 +1662,7 @@
         },
         {
           "name": "Followers",
-          "cost": { "coins": [] },
+          "cost": { "coins": 0 },
           "types": ["Action", "Attack", "Prize"],
           "text": [
             "+2 Cards\nGain an Estate. Each other player gains a Curse and discards down to 3 cards in hand.\n(This is not in the Supply.)"
@@ -1670,7 +1670,7 @@
         },
         {
           "name": "Princess",
-          "cost": { "coins": [] },
+          "cost": { "coins": 0 },
           "types": ["Action", "Prize"],
           "text": [
             "+1 Buy\nThis turn, cards cost {$2} less.\n(This is not in the Supply.)"
@@ -1678,7 +1678,7 @@
         },
         {
           "name": "Trusty Steed",
-          "cost": { "coins": [] },
+          "cost": { "coins": 0 },
           "types": ["Action", "Prize"],
           "text": [
             "Choose two: +2 Cards; or +2 Actions; or +{$2}; or gain 4 Silvers and put your deck into your discard pile. The choices must be different.\n(This is not in the Supply.)"
@@ -2375,7 +2375,7 @@
       },
       {
         "name": "Madman",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action"],
         "text": [
           "+2 Actions\nReturn this to the Madman pile. If you do, +1 Card per card in your hand.\n(This is not in the Supply.)"
@@ -2383,7 +2383,7 @@
       },
       {
         "name": "Mercenary",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Attack"],
         "text": [
           "You may trash 2 cards from your hand. If you did, +2 Cards, +{$2}, and each other player discards down to 3 cards in hand.\n(This is not in the Supply.)"
@@ -2391,7 +2391,7 @@
       },
       {
         "name": "Spoils",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Treasure"],
         "text": [
           "{$3}\nWhen you play this, return it to the Spoils pile.\n(This is not in the Supply.)"
@@ -2399,7 +2399,7 @@
       },
       {
         "name": "Abandoned Mine",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Ruins"],
         "text": [
           "+{$1}"
@@ -2407,7 +2407,7 @@
       },
       {
         "name": "Ruined Library",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Ruins"],
         "text": [
           "+1 Card"
@@ -2415,7 +2415,7 @@
       },
       {
         "name": "Ruined Market",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Ruins"],
         "text": [
           "+1 Buy"
@@ -2423,7 +2423,7 @@
       },
       {
         "name": "Ruined Village",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Ruins"],
         "text": [
           "+1 Action"
@@ -2431,7 +2431,7 @@
       },
       {
         "name": "Survivors",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Action", "Ruins"],
         "text": [
           "Look at the top 2 cards of your deck. Discard them or put them back in any order."
@@ -2795,7 +2795,7 @@
     "events": [
       {
         "name": "Alms",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Event"],
         "text": [
           "Once per turn: If you have no Treasures in play, gain a card costing up to {$4}."
@@ -2819,7 +2819,7 @@
       },
       {
         "name": "Borrow",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Event"],
         "text": [
           "Once per turn: +1 Buy. If your -1 Card token isn't on your deck, put it there and +{$1}."
@@ -2891,7 +2891,7 @@
       },
       {
         "name": "Quest",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Event"],
         "text": [
           "You may discard an Attack, two Curses, or six cards. If you do, gain a Gold."
@@ -3282,7 +3282,7 @@
     "events": [
       {
         "name": "Advance",
-        "cost": { "coins": [] },
+        "cost": { "coins": 0 },
         "types": ["Event"],
         "text": [
           "You may trash an Action card from your hand. If you do, gain an Action card costing up to {$6}."
