@@ -62,7 +62,9 @@ import kotlinx.coroutines.channels.SendChannel
  * With [cheats] on (`--cheat`), the player can give anyone a card instead of answering
  * ([ClientMessage.Give]). It's a reply like any other, so it's kept and replayed with the rest.
  *
- * [bots] are the seats of the bots, for the welcome.
+ * [bots] are the seats of the bots, and [undoRule] who has to allow an undo, for the welcome.
+ *
+ * [taken] is told each reply the player gives, as it's taken (not those replayed): for saving the game.
  */
 class RemoteDecider(
 	private val seat: Int,
@@ -77,6 +79,8 @@ class RemoteDecider(
 	private val timeline: Int = 0,
 	private val order: ReplyOrder = ReplyOrder(),
 	private val rewound: Boolean = false,
+	private val taken: (ClientMessage.Reply) -> Unit = {},
+	private val undoRule: UndoRule = UndoRule.FREE,
 ) : Decider {
 	private val viewer = PlayerId(seat)
 	private val sight = Sight(viewer)
@@ -113,15 +117,30 @@ class RemoteDecider(
 	/** This player's replies that were taken before the one at [place] among everyone's: what a replay back to it gives again. */
 	fun repliesBefore(place: Int): List<ClientMessage.Reply> = replies.filterIndexed { i, _ -> places[i] < place }
 
+	/** The turn each question was asked in, by its number: what an undo back to it says it goes back to. */
+	private val turns = mutableMapOf<Int, Int>()
+
+	/** The turn question [question] was asked in, if it was. */
+	fun turnOf(question: Int): Int? = turns[question]
+
+	/** How many of this player's replies were taken at [place] among everyone's or after: what an undo back to it takes back. */
+	fun repliesFrom(place: Int): Int = places.count { it >= place }
+
 	/** Keeps [reply], taken now, with its place among everyone's. */
 	private fun keep(reply: ClientMessage.Reply) {
 		replies += reply
 		places += order.next()
 	}
 
+	/** Keeps [reply], which the player has just given (not replayed), and tells [taken]. */
+	private fun keepNew(reply: ClientMessage.Reply) {
+		keep(reply)
+		taken(reply)
+	}
+
 	/** Sends the [ServerMessage.Welcome], then what has happened so far. Call it as the game starts. */
 	suspend fun start(game: Game) {
-		outgoing.send(welcome(game, viewer, cheats, bots))
+		outgoing.send(welcome(game, viewer, cheats, bots, undoRule))
 		catchUp(game)
 	}
 
@@ -145,7 +164,7 @@ class RemoteDecider(
 
 	/** The welcome, and the events sent so far, seen again from the start, with a new Sight and formatter, since both keep track as they go. */
 	private fun sentSoFar(game: Game): List<ServerMessage> = buildList {
-		add(welcome(game, viewer, cheats, bots))
+		add(welcome(game, viewer, cheats, bots, undoRule))
 		val events = seenEvents(game, 0 until sent, Sight(viewer), EventFormatter(game, viewer))
 		if (events.isNotEmpty()) add(ServerMessage.Events(events))
 	}
@@ -207,6 +226,7 @@ class RemoteDecider(
 	 */
 	private suspend fun <T> ask(game: Game, player: Player, prompt: String, asked: Asked<T>): Answer<T> {
 		val id = ++lastQuestion
+		turns[id] = game.turnNumber
 		val read: (ClientMessage.Reply) -> Answer<T> = { reply ->
 			if (reply is ClientMessage.Give) gift(game, reply) else Answer.Chosen(asked.read(reply))
 		}
@@ -248,14 +268,14 @@ class RemoteDecider(
 			val reason = when {
 				reply.question != id -> "Question ${reply.question} isn't being asked: question $id is"
 				reply is ClientMessage.SpendCoffers ->
-					if (reply.count in 1..coffers) return Answer.SpendCoffers(reply.count).also { keep(reply) }
+					if (reply.count in 1..coffers) return Answer.SpendCoffers(reply.count).also { keepNew(reply) }
 					else "You can spend 1 to $coffers Coffers now"
 				reply is ClientMessage.PayOffDebt ->
-					if (reply.count in 1..debt) return Answer.PayOffDebt(reply.count).also { keep(reply) }
+					if (reply.count in 1..debt) return Answer.PayOffDebt(reply.count).also { keepNew(reply) }
 					else "You can pay off 1 to $debt Debt now"
 				// `try` is an expression: its value is the block's, or the `catch` block's.
 				else -> try {
-					return read(reply).also { keep(reply) }
+					return read(reply).also { keepNew(reply) }
 				} catch (e: BadReply) {
 					e.message ?: "That doesn't answer the question"
 				}

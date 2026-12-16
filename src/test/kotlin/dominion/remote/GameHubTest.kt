@@ -306,17 +306,3 @@ class GameHubTest {
 		}
 	}
 }
-
-/** Says hello as [name], to a hub, which sends the games there are. */
-private fun TestClient.menu(name: String): List<GameSummary> {
-	send(ClientMessage.Hello(PROTOCOL_VERSION, name = name))
-	return next<ServerMessage.Games>().games
-}
-
-/** Reads lists of games until one that [fits], which it gives. */
-private fun TestClient.gamesUntil(fits: (List<GameSummary>) -> Boolean): List<GameSummary> {
-	while (true) {
-		val games = skipTo<ServerMessage.Games>().games
-		if (fits(games)) return games
-	}
-}

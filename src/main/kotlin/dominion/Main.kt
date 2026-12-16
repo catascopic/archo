@@ -37,6 +37,7 @@ import dominion.remote.BotKind
 import dominion.remote.GameHub
 import dominion.remote.GameServer
 import dominion.remote.GameSettings
+import dominion.remote.UndoRule
 import dominion.remote.Pool
 import dominion.remote.PreparedGame
 import dominion.remote.Setup
@@ -114,11 +115,11 @@ internal class SetupOptions : OptionGroup() {
 
 	/**
 	 * These options as [GameSettings], with the rest of a game's settings, which only `dominion serve`
-	 * has options for: [players] who connect, [bots] and [cheats].
+	 * has options for: [players] who connect, [bots], [cheats] and who has to allow an [undo].
 	 */
-	fun settings(players: Int = 1, bots: List<String> = emptyList(), cheats: Boolean = false) = GameSettings(
+	fun settings(players: Int = 1, bots: List<String> = emptyList(), cheats: Boolean = false, undo: UndoRule = UndoRule.FREE) = GameSettings(
 		cards = cardWords, expansions = expansionWords, preview = preview, colonies = colonies(), shelters = shelters(),
-		seed = seed, players = players, bots = bots, cheats = cheats,
+		seed = seed, players = players, bots = bots, cheats = cheats, undo = undo,
 	)
 
 	/** The cards, Events and Landmarks named with --cards. */
@@ -244,6 +245,12 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		help = "Let players cheat, for testing: 'give me Gold' puts a card from its pile into a hand. Everyone is told cheats are on, and every cheat is in the log.",
 	).flag()
 
+	// `enum<UndoRule>()` takes an entry's name, any case ("majority"), and `--help` lists them.
+	private val undo by option(
+		"-u", "--undo",
+		help = "Who has to allow an undo: nobody (free, the default), more than half the people (majority), or everyone (unanimous).",
+	).enum<UndoRule> { it.name.lowercase() }.default(UndoRule.FREE)
+
 	private val stopWhenInputCloses by option(
 		"--stop-when-input-closes",
 		help = "Stop the server when its standard input closes: for a program that starts it and should take it down when it ends (the Python client's local game).",
@@ -253,7 +260,7 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		if (stopWhenInputCloses) stopWhenInputCloses()
 		// Settings that can't make a game (a bad card name) are a usage error here; a server holding
 		// several games will send the reason back instead.
-		val game = readingWords { setup.settings(players, botWords, cheat).prepare(::newSeed) }
+		val game = readingWords { setup.settings(players, botWords, cheat, undo).prepare(::newSeed) }
 		val listener = try {
 			ServerSocket(port)
 		} catch (e: IOException) {
@@ -277,6 +284,7 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		val game = listener.use {
 			val server = GameServer(
 				it, settings.players, prepared.botSeats(), undone = { game, player, prompt -> log.undone(game, "($player undid, back to: $prompt)") }, cheats = settings.cheats,
+				undoRule = settings.undo,
 			)
 			// `prepared::newRandom` refers to that object's function, to be called later: a bound
 			// method reference, as in Java.
@@ -301,6 +309,11 @@ private class HubCommand : CliktCommand(name = "dominion hub") {
 	private val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
 		.path(canBeFile = false)
 
+	private val saveDir by option(
+		"--save-dir",
+		help = "The folder games are saved to as they're played, and brought back from when the hub starts again (default: dominion-saves in your home folder).",
+	).path(canBeFile = false)
+
 	private val maxGames by option("-g", "--max-games", help = "How many games can be played, or wait for players, at once (default 50).")
 		.int().restrictTo(min = 1).default(50)
 
@@ -316,8 +329,10 @@ private class HubCommand : CliktCommand(name = "dominion hub") {
 			throw CliktError("Can't take connections on port $port: ${e.message}")
 		}
 		println("Hosting games on port ${listener.localPort}.")
-		val logs = logDir ?: Path.of(System.getProperty("user.home"), "dominion-logs")
-		runBlocking { GameHub(listener, logs, maxGames = maxGames, abandonAfter = abandonAfter.minutes).run() }
+		val home = System.getProperty("user.home")
+		val logs = logDir ?: Path.of(home, "dominion-logs")
+		val saves = saveDir ?: Path.of(home, "dominion-saves")
+		runBlocking { GameHub(listener, logs, maxGames = maxGames, abandonAfter = abandonAfter.minutes, saveDir = saves).run() }
 	}
 }
 

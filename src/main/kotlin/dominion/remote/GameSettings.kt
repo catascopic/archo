@@ -32,6 +32,7 @@ import dominion.game.KingdomPile
 import dominion.game.Landmark
 import dominion.game.PLAYER_COUNTS
 import dominion.game.Seat
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
@@ -43,7 +44,8 @@ import kotlin.random.Random
  * start that only one name has is enough), [expansions] limit where random cards come from,
  * [colonies] and [shelters] say yes or no, or leave it to chance (null), as [seed] leaves the seed
  * to chance. [players] is how many people connect, and [bots] the bots who play too, a word each
- * ("big", "balanced").
+ * ("big", "balanced"). [undo] says whether a player can undo as they like, or only once enough
+ * of the others allow it ([UndoRule]).
  *
  * [prepare] checks them and sets the game up; settings that can't make a game are refused with a
  * reason ([BadSettings]), which a server can send back, rather than ending the program.
@@ -59,6 +61,7 @@ data class GameSettings(
 	val players: Int = 1,
 	val bots: List<String> = emptyList(),
 	val cheats: Boolean = false,
+	val undo: UndoRule = UndoRule.FREE,
 ) {
 	/** The cards, Events and Landmarks named in [cards]. */
 	fun kingdomNames(): KingdomNames = reading {
@@ -103,6 +106,31 @@ data class GameSettings(
 		if (players + bots.size !in PLAYER_COUNTS) throw BadSettings("Dominion is for 2 to 6 players, not ${players + bots.size}.")
 		val botKinds = reading { bots.map(BotKind::named) }
 		return PreparedGame(this, seed ?: newSeed(), kingdomNames(), pool(), botKinds)
+	}
+}
+
+/**
+ * Who has to allow an undo, which takes back everyone's moves since the question undone. [FREE]:
+ * nobody, the player just undoes. [MAJORITY]: more than half of the people in the game, the one
+ * asking among them (so with 3, one other; with 4 or 5, two others). [UNANIMOUS]: everyone. Bots
+ * have no say, so a game for one person against bots never asks. In JSON, each is its name in
+ * lowercase (`@SerialName` on an enum's entries, as on a class).
+ */
+@Serializable
+enum class UndoRule {
+	@SerialName("free") FREE,
+	@SerialName("majority") MAJORITY,
+	@SerialName("unanimous") UNANIMOUS;
+
+	/**
+	 * How many of [people] have to allow an undo, the one asking included. (An enum can have
+	 * functions, like a Java enum; `when` over its entries needs no `else`, since the compiler
+	 * knows them all.)
+	 */
+	fun needed(people: Int): Int = when (this) {
+		FREE -> 1
+		MAJORITY -> people / 2 + 1
+		UNANIMOUS -> people
 	}
 }
 

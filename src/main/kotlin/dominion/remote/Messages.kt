@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 12
+const val PROTOCOL_VERSION = 13
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -33,7 +33,7 @@ val protocolJson = Json {
 /**
  * One game on a server with several ([ServerMessage.Games]): its number, its kingdom (and Events and Landmarks),
  * the people in it so far of the [seats] for people, its bots, whether it has started (then no one
- * else can join), and whether cheats are on.
+ * else can join), whether cheats are on, and who has to allow an undo.
  */
 @Serializable
 data class GameSummary(
@@ -46,6 +46,7 @@ data class GameSummary(
 	val bots: List<String> = emptyList(),
 	val started: Boolean = false,
 	val cheats: Boolean = false,
+	val undo: UndoRule = UndoRule.FREE,
 )
 
 /** A card the player can see: its id in this game, and its name. */
@@ -136,6 +137,8 @@ sealed interface ServerMessage {
 		val cheats: Boolean = false,
 		/** The seats of the bots: the other seats are people, who can keep the game waiting. */
 		val bots: List<Int> = emptyList(),
+		/** Who has to allow an undo ([UndoRequest]). */
+		val undo: UndoRule = UndoRule.FREE,
 	) : ServerMessage
 
 	/**
@@ -188,6 +191,27 @@ sealed interface ServerMessage {
 	@SerialName("undone")
 	data class Undone(val question: Int, val events: Int, val by: Int) : ServerMessage
 
+	/**
+	 * The player in seat [by] asks to undo, in a game where others have to allow it
+	 * ([GameSettings.undo]): request number [request], back to turn [turn], which takes back
+	 * [takesBack] of this player's own replies (to the one it's sent to: the one asking too). Sent
+	 * to every person, the one asking included, and again to one who comes back while it's open.
+	 * [needed] more of the others have to allow it ([ClientMessage.UndoVote]). The game goes on
+	 * meanwhile. If it's allowed, the undo is done ([Undone]); if not, or no one decides in time,
+	 * everyone is told ([UndoRefused]).
+	 */
+	@Serializable
+	@SerialName("undoRequest")
+	data class UndoRequest(val request: Int, val by: Int, val turn: Int, val takesBack: Int, val needed: Int) : ServerMessage
+
+	/**
+	 * Undo request [request] ([UndoRequest]) is refused: by the seats in [refusedBy], or, if it's
+	 * empty, because not enough allowed it in time.
+	 */
+	@Serializable
+	@SerialName("undoRefused")
+	data class UndoRefused(val request: Int, val refusedBy: List<Int> = emptyList()) : ServerMessage
+
 	/** The game is over: the result as the console shows it, and each seat's score. */
 	@Serializable
 	@SerialName("gameOver")
@@ -215,7 +239,9 @@ sealed interface ClientMessage {
 	 * everyone else's given since: the game goes back to that question and asks it again
 	 * ([ServerMessage.Undone], to everyone). It can be sent at any time, also while the game waits
 	 * for someone else. Refused for a question not answered, with [ServerMessage.Rejected] for the
-	 * question being asked, or [ServerMessage.Error] when none is.
+	 * question being asked, or [ServerMessage.Error] when none is. Where others have to allow it
+	 * ([GameSettings.undo]), they're asked ([ServerMessage.UndoRequest]), and it's done only once
+	 * enough have; one request at a time, so another while one is open is refused, as above.
 	 */
 	@Serializable
 	@SerialName("undo")
@@ -228,6 +254,15 @@ sealed interface ClientMessage {
 	 * the games ([ServerMessage.Games]) to choose from. A token takes the player straight back to
 	 * their game either way.
 	 */
+	/**
+	 * Allow undo request [request] ([ServerMessage.UndoRequest]), or refuse it. A vote on a request
+	 * that's no longer open (decided while it was on its way), a second vote, and one by the
+	 * player asking, are ignored.
+	 */
+	@Serializable
+	@SerialName("undoVote")
+	data class UndoVote(val request: Int, val allow: Boolean) : ClientMessage
+
 	@Serializable
 	@SerialName("hello")
 	data class Hello(val protocol: Int, val name: String? = null, val token: String? = null) : ClientMessage

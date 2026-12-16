@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import java.net.ServerSocket
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.random.Random
 import kotlin.time.Duration
@@ -41,6 +42,13 @@ import kotlin.time.Duration.Companion.minutes
  * lost the connection near the end can come back with their token for the result. At most
  * [maxGames] are being played or waiting for players at once: past that, creating one is refused.
  *
+ * Games are saved in [saveDir], if there is one, as they're played ([SaveFile]), and the ones
+ * saved there are brought back when the hub starts: each is played again from its replies up to
+ * where it was, and its people come back with their tokens, as after a dropped connection. A game
+ * the same settings no longer deal the same way (the server's cards changed since) can't be, nor
+ * one that fails: its file is set aside. A game's file is deleted once it's over, or dropped or
+ * ended as above; stopping the hub keeps it.
+ *
  * [newGame] makes each game, from its setup, seats and random numbers: tests give one that fails.
  * A [Duration] is an amount of time, like Java's `java.time.Duration`; `30.minutes` makes one,
  * with an extension property on `Int` (from `kotlin.time.Duration.Companion`).
@@ -56,6 +64,7 @@ class GameHub(
 	private val maxGames: Int = 50,
 	private val abandonAfter: Duration = 30.minutes,
 	private val keepAfterOver: Duration = 10.minutes,
+	private val saveDir: Path? = null,
 ) {
 	private val lane = Dispatchers.Default.limitedParallelism(1, "game hub")
 
@@ -87,6 +96,7 @@ class GameHub(
 		// in a `coroutineScope`: so one game's failure stays its own.
 		supervisorScope {
 			scope = this
+			bringBackSaved()
 			launch { door.open(scope) { connection -> greet(connection) } }
 			launch { for ((id, state) in changes) changed(id, state) }
 			try {
@@ -140,7 +150,7 @@ class GameHub(
 				if (hosted != null && hosted.room.talkTo(connection, hello)) return
 				// Refused, and told why. A game it just created that turned it away (its name is a bot's)
 				// may have no one in it, so it would never be dropped as everyone left: it's dropped now.
-				if (hosted != null && message is ClientMessage.CreateGame && hosted.room.abandoned()) hosted.job.cancel()
+				if (hosted != null && message is ClientMessage.CreateGame && hosted.room.abandoned()) hosted.end()
 				choosing += connection
 				connection.send(list())
 			}
@@ -162,8 +172,26 @@ class GameHub(
 			return null
 		}
 		val id = ++lastId
+		val setup = prepared.setup.describe(NameColors.OFF)
+		val save = saveDir?.let { dir ->
+			val settingsWithSeed = settings.copy(seed = prepared.seed)
+			SaveFile(dir.resolve("game-$id.json"), { people -> SavedLine.Header(id, by, settingsWithSeed, setup, people) }, say)
+		}
+		val hosted = host(id, by, prepared, save, restored = null)
+		say("Game $id created by $by. " + setup.lines().first())
+		sendList()
+		return hosted
+	}
+
+	/**
+	 * Hosts game [id], created by [by], from [prepared]: its room, its log, and the coroutine that
+	 * plays it. Saved to [save], if there's one; and [restored], if it's a saved game brought back.
+	 */
+	private fun host(id: Int, by: String, prepared: PreparedGame, save: SaveFile?, restored: SavedGame?): Hosted {
+		val settings = prepared.settings
 		val title = "Dominion: game $id, created by $by (seed ${prepared.seed}" +
-			settings.setupWords().let { if (it.isEmpty()) ")" else ", with $it)" } + if (settings.cheats) ", with cheats on" else ""
+			settings.setupWords().let { if (it.isEmpty()) ")" else ", with $it)" } + (if (settings.cheats) ", with cheats on" else "") +
+			if (restored != null) ", brought back from where it was saved" else ""
 		val log = logDir?.let { GameLog.start(it, prepared.seed, listOf(title, prepared.setup.describe(NameColors.OFF))) }
 		val bots = prepared.botSeats()
 		val room = GameRoom(
@@ -173,13 +201,45 @@ class GameHub(
 			cheats = settings.cheats,
 			tokenPrefix = "$id.",
 			changed = { state -> changes.trySend(id to state) },
+			record = save,
+			restored = restored,
+			undoRule = settings.undo,
 		)
-		val hosted = Hosted(id, prepared, room, bots.map { it.name })
+		val hosted = Hosted(id, prepared, room, bots.map { it.name }, save)
 		games[id] = hosted
 		hosted.job = scope.launch { play(hosted, log) }
-		say("Game $id created by $by. " + prepared.setup.describe(NameColors.OFF).lines().first())
-		sendList()
 		return hosted
+	}
+
+	/** Brings back the games saved in [saveDir], if any: see [GameHub]. */
+	private fun bringBackSaved() {
+		val dir = saveDir?.takeIf { Files.isDirectory(it) } ?: return
+		// `use` closes the stream of the folder's files once done, like Java's try-with-resources.
+		val files = Files.list(dir).use { paths -> paths.filter { it.fileName.toString().matches(SAVE_FILE) }.toList() }
+		for (path in files.sorted()) {
+			val saved = try {
+				SavedGame.read(path)
+			} catch (e: Exception) {
+				say("Can't bring back the game saved in $path: ${e.message}")
+				SaveFile.setAside(path, "unreadable")
+				continue
+			}
+			val header = saved.header
+			val prepared = try {
+				header.settings.prepare(newSeed)
+			} catch (e: BadSettings) {
+				null
+			}
+			if (prepared == null || prepared.setup.describe(NameColors.OFF) != header.setup) {
+				say("Can't bring back game ${header.id}: its settings no longer deal the same game (the server's cards have changed).")
+				SaveFile.setAside(path, "changed")
+				continue
+			}
+			val save = SaveFile(path, { error("A game brought back has its header") }, say)
+			host(header.id, header.by, prepared, save, saved)
+			lastId = maxOf(lastId, header.id)
+			say("Game ${header.id} is brought back, with ${saved.replies.size} replies, for ${header.people.joinToString { it.name }}.")
+		}
 	}
 
 	/**
@@ -187,11 +247,15 @@ class GameHub(
 	 * drops it. Stopped (cancelled) before then, it's dropped at once.
 	 */
 	private suspend fun play(hosted: Hosted, log: GameLog?) {
+		var finished = false
+		var failed = false
 		try {
 			val game = hosted.room.run(hosted.prepared::newRandom, { seats, random ->
 				val logged = if (log == null) seats else seats.map { Seat(it.name, LoggingDecider(it.decider, log)) }
 				newGame(hosted.prepared, logged, random)
 			}, turnLimit)
+			finished = true
+			hosted.save?.delete()
 			log?.finish(game, resultLines(game))
 			say("Game ${hosted.id} is over.")
 			delay(keepAfterOver)
@@ -200,8 +264,14 @@ class GameHub(
 			throw e
 		} catch (e: Exception) {
 			// The room has told its players, and the host. Caught here, so the hub goes on.
+			failed = true
 			log?.note("\nThe game stopped: $e")
 		} finally {
+			// Its save file: set aside if it failed, gone if it's over or was ended, and kept if the hub is stopping.
+			when {
+				failed -> hosted.save?.setAside("failed")
+				finished || hosted.ending -> hosted.save?.delete()
+			}
 			hosted.abandoning?.cancel()
 			games.remove(hosted.id)
 			sendList()
@@ -218,7 +288,7 @@ class GameHub(
 		hosted.state = state
 		if (!state.started && state.people.isEmpty()) {
 			say("Game $id is dropped: everyone left before it started.")
-			hosted.job.cancel()
+			hosted.end()
 			return
 		}
 		val everyoneGone = state.started && !state.over && state.connected == 0
@@ -227,7 +297,7 @@ class GameHub(
 				delay(abandonAfter)
 				say("Game $id is ended: everyone has been gone for $abandonAfter.")
 				hosted.abandoned = true
-				hosted.job.cancel()
+				hosted.end()
 			}
 		} else if (!everyoneGone) {
 			hosted.abandoning?.cancel()
@@ -246,17 +316,29 @@ class GameHub(
 	}
 }
 
+/** The name of a save file: `game-` and the game's number. */
+private val SAVE_FILE = Regex("""game-\d+\.json""")
+
 /**
  * A game on the hub: its number, its setup, its room, its bots' names, how the room was last, the
  * coroutine it's played in, and, while everyone in it is gone, the one that will end it.
  */
-private class Hosted(val id: Int, val prepared: PreparedGame, val room: GameRoom, val bots: List<String>) {
+private class Hosted(val id: Int, val prepared: PreparedGame, val room: GameRoom, val bots: List<String>, val save: SaveFile?) {
 	var state = RoomState(emptyList(), started = false, over = false)
 	lateinit var job: Job
 	var abandoning: Job? = null
 
 	/** Whether it was ended because everyone had gone. */
 	var abandoned = false
+
+	/** Whether it's being ended for good (dropped, or abandoned), rather than stopped with the hub: then its save file goes. */
+	var ending = false
+
+	/** Ends the game for good: see [ending]. */
+	fun end() {
+		ending = true
+		job.cancel()
+	}
 
 	fun summary() = GameSummary(
 		id = id,
@@ -268,5 +350,6 @@ private class Hosted(val id: Int, val prepared: PreparedGame, val room: GameRoom
 		bots = bots,
 		started = state.started,
 		cheats = prepared.settings.cheats,
+		undo = prepared.settings.undo,
 	)
 }

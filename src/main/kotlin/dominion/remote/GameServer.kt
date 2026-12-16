@@ -9,6 +9,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.ServerSocket
 import kotlin.random.Random
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Hosts a game for players who connect from elsewhere, over plain TCP: each message is one line of
@@ -17,7 +20,7 @@ import kotlin.random.Random
  * players and plays. For now there's one room, set up from the command line; the server is to hold
  * several (IDEAS.md, "Many games on one server").
  *
- * [remoteSeats], [bots], [say], [undone] and [cheats] are the room's: see [GameRoom].
+ * [remoteSeats], [bots], [say], [undone], [cheats], [undoRule] and [undoTimeout] are the room's: see [GameRoom].
  *
  * The server runs in a lane of its own, as a room does (see [GameRoom]'s `lane`): one thing at a
  * time, so its list of connections needs no lock, and [run] can be called from anywhere. The room
@@ -34,10 +37,14 @@ class GameServer(
 	undone: (game: Game, player: String, prompt: String) -> Unit = { _, _, _ -> },
 	/** Whether players may cheat, for testing ([ClientMessage.Give]): everyone is told so in the welcome. */
 	cheats: Boolean = false,
+	/** Who has to allow an undo. */
+	undoRule: UndoRule = UndoRule.FREE,
+	/** How long an undo request waits to be decided. */
+	undoTimeout: Duration = 30.seconds,
 ) {
 	// Constructor parameters without `val` aren't kept as properties: they can only be used while
 	// the object is made, as here.
-	private val room = GameRoom(remoteSeats, bots, say, undone, cheats)
+	private val room = GameRoom(remoteSeats, bots, say, undone, cheats, undoRule = undoRule, undoTimeout = undoTimeout)
 
 	/** Where the server's own work runs: taking connections and reading hellos. */
 	private val lane = Dispatchers.Default.limitedParallelism(1, "game server")

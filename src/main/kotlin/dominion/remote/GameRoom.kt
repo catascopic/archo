@@ -9,6 +9,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -20,6 +22,9 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.random.Random
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * One game for players who connect from elsewhere. The server that takes the connections hands
@@ -35,6 +40,17 @@ import kotlin.random.Random
  * then [undone], with the game as it is now, the player's name and the question's prompt (for the
  * log). Undoing takes back the other people's moves since then too: it's for friends playing
  * together, who can say why.
+ *
+ * Unless [undoRule] is free, enough of the other people have to allow an undo first: they're
+ * asked ([ServerMessage.UndoRequest]), while the game goes on, and it's decided as soon as it can
+ * be: done once enough allow it, refused ([ServerMessage.UndoRefused]) once too many refuse for
+ * it to pass, or once [undoTimeout] has gone by. People who aren't connected can't say, until they
+ * come back. One request at a time: see [UndoRequest].
+ *
+ * A game can be saved as it goes ([record]: who plays, each reply, each undo), and a saved game
+ * brought back ([restored]): its people are in the room from the start, with their tokens but no
+ * connections, and the game is played again from their replies up to where it was, as for an
+ * undo, waiting for them to come back.
  *
  * Everything here runs one thing at a time, in the room's own [lane], so the room needs no locks,
  * while other rooms run beside it: [run] and [talkTo] move onto the lane, wherever they're called
@@ -55,6 +71,14 @@ internal class GameRoom(
 	private val tokenPrefix: String = "",
 	/** Runs, in the room's lane, whenever who's here changes, the game starts, or it ends: for a server's list of games. */
 	private val changed: (RoomState) -> Unit = {},
+	/** Where the game is saved as it goes, if it is. */
+	private val record: GameRecord? = null,
+	/** A saved game to bring back, which has the people: then no one joins. */
+	private val restored: SavedGame? = null,
+	/** Who has to allow an undo. */
+	private val undoRule: UndoRule = UndoRule.FREE,
+	/** How long an undo request waits to be decided, before it's refused. */
+	private val undoTimeout: Duration = 30.seconds,
 ) {
 	init {
 		require(remoteSeats >= 1) { "A server needs a player to connect" }
@@ -79,6 +103,16 @@ internal class GameRoom(
 	 * waits for (`await`) and another supplies (`complete`).
 	 */
 	private val everyoneHere = CompletableDeferred<Unit>()
+
+	// A second `init`: the blocks and the properties' initial values run in the order they're
+	// written, so this one, after [remotes] and [everyoneHere], can use them.
+	init {
+		if (restored != null) {
+			require(restored.header.people.size == remoteSeats) { "The saved game has ${restored.header.people.size} people, not $remoteSeats" }
+			restored.header.people.forEach { remotes += Remote(it.name, it.token) }
+			everyoneHere.complete(Unit)
+		}
+	}
 
 	/** The game, once it has started. */
 	private var game: Game? = null
@@ -108,6 +142,15 @@ internal class GameRoom(
 
 	/** Numbers every reply taken in the game being played, everyone's: shared by its deciders. */
 	private var order = ReplyOrder()
+
+	/** The undo waiting for the others to allow it, if one is. */
+	private var request: UndoRequest? = null
+
+	/** How many undo requests there have been: each one's number. */
+	private var requests = 0
+
+	/** Where [play] runs, for what it starts that has to end with it: an undo request's time limit. */
+	private var playScope: CoroutineScope? = null
 
 	/**
 	 * Waits for the players, plays the game, and returns it once it's over and everyone has been
@@ -158,11 +201,13 @@ internal class GameRoom(
 	private suspend fun CoroutineScope.play(newRandom: () -> Random, newGame: (List<Seat>, Random) -> Game, turnLimit: Int): Game {
 		everyoneHere.await()
 		report()
+		if (restored == null) record?.started(remotes.map { SavedPerson(it.name, it.token) })
 		val random = newRandom()
 		seats = seat(random)
 		say("The game starts: " + seats.joinToString { it.name } + ".")
 		var game = newGame(seats, random)
 		this@GameRoom.game = game
+		playScope = this
 		val pumps = remotes.map { remote -> launch { pump(remote) } }
 		for (remote in remotes) remote.decider.start(game)
 		while (true) {
@@ -183,6 +228,9 @@ internal class GameRoom(
 			this@GameRoom.game = game
 		}
 		over = true
+		// An undo still being decided goes with the game: there's nothing left to undo.
+		request?.timeLimit?.cancel()
+		request = null
 		report()
 		for (remote in remotes) remote.decider.finish(game)
 		result = game
@@ -244,6 +292,7 @@ internal class GameRoom(
 				// A connection that's been replaced by a newer one is no longer listened to.
 				remote.connection !== connection -> break
 				message is ClientMessage.Undo -> undo(remote, message.question)
+				message is ClientMessage.UndoVote -> vote(remote, message)
 				message !is ClientMessage.Reply -> connection.send(ServerMessage.Error("You already have a place"))
 				game == null -> connection.send(ServerMessage.Error("The game hasn't started"))
 				else -> remote.incoming.send(message)
@@ -308,6 +357,8 @@ internal class GameRoom(
 			while (remote.outgoing.tryReceive().isSuccess) continue
 			remote.decider.replay(game)
 			waitingOn?.takeIf { it !== remote }?.let { other -> remote.outgoing.send(ServerMessage.Waiting(other.seat)) }
+			// An undo being decided: they can say now.
+			request?.let { remote.outgoing.send(it.messageFor(remote)) }
 			report()
 		}
 	}
@@ -342,7 +393,8 @@ internal class GameRoom(
 			if (who < remotes.size) {
 				val remote = remotes[who]
 				remote.seat = seat
-				remote.decider = newDecider(remote)
+				// A game brought back is played again from the saved replies, as for an undo.
+				remote.decider = newDecider(remote, restored?.repliesOf(who).orEmpty())
 				Seat(remote.name, remote.decider)
 			} else {
 				bots[who - remotes.size]
@@ -362,15 +414,58 @@ internal class GameRoom(
 		remote.seat, remote.outgoing, remote.incoming, beforeAsking = { game -> waitingFor(remote, game) },
 		replaying = replaying, undoing = undoing, rewound = rewound, undone = { game, prompt -> undid(remote, game, prompt) },
 		cheats = cheats, bots = botSeats, timeline = timeline, order = order,
+		taken = { reply -> record?.taken(remotes.indexOf(remote), reply) }, undoRule = undoRule,
 	)
 
 	/**
 	 * [remote] asked to go back to [question]: refused, with the reason, unless they've answered it.
-	 * Otherwise [play] does it, between whatever it's doing, since it stops the game's coroutine.
+	 * Otherwise [play] does it, between whatever it's doing, since it stops the game's coroutine;
+	 * unless others have to allow it first ([undoRule]): then they're asked.
 	 */
 	private fun undo(remote: Remote, question: Int) {
-		val reason = whyNotUndo(remote, question)
-		if (reason != null) refuseUndo(remote, reason) else undos.trySend(remote to question)
+		val reason = whyNotUndo(remote, question) ?: if (request != null) "Someone has already asked to undo: wait until that's decided" else null
+		when {
+			reason != null -> refuseUndo(remote, reason)
+			undoRule.needed(remotes.size) <= 1 -> undos.trySend(remote to question)
+			else -> ask(remote, question)
+		}
+	}
+
+	/** Asks everyone else whether [remote] may go back to [question], telling [remote] too, and starts the time limit. */
+	private fun ask(remote: Remote, question: Int) {
+		val asked = UndoRequest(++requests, remote, question, undoRule.needed(remotes.size))
+		request = asked
+		say("${remote.name} asks to undo, back to turn ${asked.turn}.")
+		for (each in remotes) each.outgoing.trySend(asked.messageFor(each))
+		asked.timeLimit = playScope?.launch {
+			delay(undoTimeout)
+			if (request === asked) decide(asked, allowed = false)
+		}
+	}
+
+	/** [remote] allows or refuses an undo: see [ClientMessage.UndoVote]. Decides it as soon as the votes do. */
+	private fun vote(remote: Remote, vote: ClientMessage.UndoVote) {
+		val asked = request?.takeIf { it.id == vote.request } ?: return
+		if (remote === asked.by || remote in asked.allowed || remote in asked.refused) return
+		if (vote.allow) asked.allowed += remote else asked.refused += remote
+		when {
+			asked.allowed.size >= asked.needed -> decide(asked, allowed = true)
+			// Even if everyone who hasn't said allowed it, it wouldn't pass.
+			remotes.size - asked.refused.size < asked.needed -> decide(asked, allowed = false)
+		}
+	}
+
+	/** Undo request [asked] is decided: done, by [play] as any undo is, if [allowed]; otherwise everyone is told it's refused. */
+	private fun decide(asked: UndoRequest, allowed: Boolean) {
+		request = null
+		asked.timeLimit?.cancel()
+		if (allowed) {
+			undos.trySend(asked.by to asked.question)
+		} else {
+			say("${asked.by.name}'s undo is refused" + if (asked.refused.isEmpty()) ": not enough allowed it in time." else ".")
+			val refused = ServerMessage.UndoRefused(asked.id, asked.refused.map { it.seat })
+			for (each in remotes) each.outgoing.trySend(refused)
+		}
 	}
 
 	/** Why [remote] can't go back to [question] now, or null if they can. */
@@ -401,6 +496,9 @@ internal class GameRoom(
 		val random = newRandom()
 		seatOrder(random)
 		val place = checkNotNull(remote.decider.placeOf(question)) { "Undo to question $question, which ${remote.name} didn't answer" }
+		record?.undone(place)
+		// A request made since this undo was allowed was for a question in the game before it: it lapses.
+		request?.let { decide(it, allowed = false) }
 		timeline++
 		order = ReplyOrder()
 		for (each in remotes) {
@@ -454,6 +552,26 @@ private class Remote(val name: String, val token: String) {
 	 * null be set after the object is made: reading it before then throws.
 	 */
 	lateinit var decider: RemoteDecider
+}
+
+/**
+ * An undo waiting for the others to allow it ([GameRoom]'s `undoRule`): its number, who asks, the
+ * question they'd go back to, how many have to allow it (the one asking counts as allowing), who
+ * has said what, and the coroutine that refuses it once its time is up.
+ */
+private class UndoRequest(val id: Int, val by: Remote, val question: Int, val needed: Int) {
+	val allowed = mutableSetOf(by)
+	val refused = mutableSetOf<Remote>()
+	var timeLimit: Job? = null
+
+	/** The turn it goes back to. */
+	val turn = by.decider.turnOf(question) ?: 0
+
+	/** What [to] is told of it: how much of their own it would take back, and how many more have to allow it. */
+	fun messageFor(to: Remote): ServerMessage.UndoRequest {
+		val place = checkNotNull(by.decider.placeOf(question)) { "An undo request for a question ${by.name} didn't answer" }
+		return ServerMessage.UndoRequest(id, by.seat, turn, to.decider.repliesFrom(place), needed - allowed.size)
+	}
 }
 
 /**

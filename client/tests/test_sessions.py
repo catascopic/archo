@@ -884,3 +884,84 @@ class Addresses(unittest.TestCase):
 	def test_addresses(self):
 		self.assertEqual(("localhost", 7777), parse_address("localhost"))
 		self.assertEqual(("10.0.0.2", 7000), parse_address("10.0.0.2:7000"))
+
+
+class VotingOnUndo(unittest.TestCase):
+	"""Undo where the others have to allow it: the vote, with + and -, at a question or on its own prompt."""
+	WELCOME = WELCOME | {"players": ["Max", "Ann", "Ben"], "undo": "majority"}
+	TRASH = Undoing.TRASH
+	DISCARD_DECK = Undoing.DISCARD_DECK
+	ANN_ASKS = {"type": "undoRequest", "request": 1, "by": 1, "turn": 3, "takesBack": 2, "needed": 1}
+
+	def test_at_a_question_plus_votes_and_the_question_still_stands(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, self.WELCOME, self.TRASH, self.ANN_ASKS)
+			self.assertEqual({"type": "undoVote", "request": 1, "allow": True}, c.receive())
+			self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, c.receive(), "then the question is answered")
+			c.send(GAME_OVER)
+			c.close()
+
+		def plus_once_asked():
+			time.sleep(0.5)  # the request has come
+			return "+"
+
+		reads = []
+		status, shown, received = session(script, [plus_once_asked, "-", "estate"], reads=reads)
+		self.assertEqual(0, status)
+		self.assertEqual(1, sum(message["type"] == "undoVote" for message in received), "a second vote isn't sent")
+		self.assertTrue(lines_with(shown, "Ann", "turn 3", "2"), "who asks, how far back, and how much of yours it takes back")
+
+	def test_while_waiting_the_vote_is_asked_at_once(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, self.WELCOME, {"type": "waiting", "player": 1}, self.ANN_ASKS)
+			self.assertEqual({"type": "undoVote", "request": 1, "allow": False}, c.receive())
+			c.send({"type": "undoRefused", "request": 1, "refusedBy": [0]}, self.TRASH)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["maybe", "refuse", "estate"])
+		self.assertEqual(0, status)
+		self.assertEqual([{"type": "undoVote", "request": 1, "allow": False}, {"type": "cards", "question": 1, "cards": [3]}], received[1:])
+
+	def test_asking_to_undo_from_a_question_leaves_it_to_answer_until_it_is_allowed(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, self.WELCOME, self.TRASH)
+			c.receive()
+			c.send(self.DISCARD_DECK)
+			self.assertEqual({"type": "undo", "question": 1}, c.receive())
+			c.send({"type": "undoRequest", "request": 1, "by": 0, "turn": 1, "takesBack": 1, "needed": 1})
+			# Asked again, the question is answered while the others decide.
+			self.assertEqual({"type": "option", "question": 2, "index": 0}, c.receive())
+			c.send({"type": "undoRefused", "request": 1})
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["estate", "undo", "y"])
+		self.assertEqual(0, status)
+		self.assertEqual({"type": "option", "question": 2, "index": 0}, received[-1])
+
+	def test_a_request_decided_before_the_vote_sends_nothing(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, self.WELCOME, {"type": "waiting", "player": 1}, self.ANN_ASKS)
+			time.sleep(0.2)
+			c.send({"type": "undoRefused", "request": 1, "refusedBy": [2]}, self.TRASH)
+			self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, c.receive())
+			c.send(GAME_OVER)
+			c.close()
+
+		def plus_later():
+			time.sleep(0.6)
+			return "+"
+
+		status, shown, received = session(script, [plus_later, "estate"])
+		self.assertEqual(0, status)
+		self.assertFalse(any(message["type"] == "undoVote" for message in received))

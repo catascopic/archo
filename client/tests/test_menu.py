@@ -48,8 +48,12 @@ class NewGame(unittest.TestCase):
 		}, parse_new(words))
 		self.assertEqual({"colonies": False, "shelters": False, "bots": ["balanced"], "players": 1}, parse_new(["-N", "--no-shelters"]))
 
+	def test_who_has_to_allow_an_undo(self):
+		self.assertEqual({"undo": "majority", "players": 3}, parse_new(["3", "-u", "Majority"]))
+		self.assertEqual({"undo": "unanimous", "players": 2}, parse_new(["2", "--undo", "unanimous"]))
+
 	def test_words_that_dont_make_settings_are_refused(self):
-		for words in (["-c"], ["-c", "-b", "big"], ["-s"], ["-s", "x"], ["--bogus"], ["smithy"], ["7"], ["0"], ["2", "3"]):
+		for words in (["-c"], ["-c", "-b", "big"], ["-s"], ["-s", "x"], ["--bogus"], ["smithy"], ["7"], ["0"], ["2", "3"], ["-u"], ["-u", "most"]):
 			with self.subTest(words=words), self.assertRaises(BadInput):
 				parse_new(words)
 

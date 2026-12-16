@@ -30,6 +30,11 @@ class TakenBack(Exception):
 # How long the game's loop waits for the server at a time, before seeing whether Ctrl+C was pressed.
 WAIT_SLICE = 0.5  # seconds
 
+PAUSED = "Paused. Type undo (\"undo 3\": your last 3 answers), cards, autoplay or quit; + or - to vote on an undo; Enter goes back to the game, and Ctrl+C leaves."
+
+# What votes on someone's undo, at any prompt: + (or allow) allows it, - (or refuse) refuses it.
+VOTES = {"+": True, "allow": True, "-": False, "refuse": False}
+
 
 def names_of(cards: Sequence[SeenCard] | None) -> list[str]:
 	return [card.name for card in cards or ()]
@@ -79,6 +84,14 @@ class Client:
 		# handled (undo_done): while more are read than handled, the question being answered is from before one.
 		self.undos_read = 0
 		self.undos_handled = 0
+		self.undo_rule = "free"  # who has to allow an undo: free (nobody), majority or unanimous
+		# Someone else's undo request ("undoRequest") the person can still vote on: set and cleared by
+		# keep_reading as requests come and are decided, and cleared here once they vote.
+		self.undo_request: dict | None = None
+		# The question the person asked to undo from, where others have to allow it: asked again once
+		# the server says it's asking them, since it still stands until they do.
+		self.ask_again: dict | None = None
+		self.connection = None  # the connection being played on, for a vote typed at a question
 		# On a server with several games: the games there, as last sent (set by keep_reading, as they
 		# come), as last shown, whether the person is at the menu's prompt, and whether their choice
 		# has been sent, and its answer not yet come (then a list that comes isn't shown).
@@ -115,6 +128,7 @@ class Client:
 		previous = signal.signal(signal.SIGINT, self.on_ctrl_c) if in_main_thread else None
 		# One for each connection: a thread still reading an old one, about to end, puts nothing here.
 		messages: queue.Queue[dict | Exception] = queue.Queue()
+		self.connection = connection
 		threading.Thread(target=self.keep_reading, args=(connection, messages), daemon=True).start()
 		try:
 			connection.send(hello)
@@ -160,12 +174,23 @@ class Client:
 				return
 			if message.get("type") == "undone":
 				self.undos_read += 1
+				self.undo_request = None  # the undo asked for is done, if one was
 				by = message.get("by", self.you)
 				if self.answering and by != self.you:
 					self.line()
 					# No newline: the cursor waits after it, for the Enter, whose echo ends the line.
 					self.screen.write(self.screen.warn(f"[WARNING] {self.name_of(by)} used undo, so the decision you're making no longer stands. Press Enter to leave it.") + " ")
 					self.screen.bell()
+			elif message.get("type") == "undoRequest" and message["by"] != self.you:
+				self.undo_request = message
+				if self.answering or self.pausing:
+					# Their question, or the pause, still stands: they can vote at its prompt.
+					self.line()
+					self.line(self.screen.call(self.undo_asked(message)) + " " + self.screen.call("+ to allow, - to refuse."))
+					self.screen.write("(paused) > " if self.pausing else "> ")
+					self.screen.bell()
+			elif message.get("type") == "undoRefused" and self.undo_request and self.undo_request["request"] == message["request"]:
+				self.undo_request = None
 			elif message.get("type") == "games":
 				self.games = message["games"]
 				if self.choosing and self.games != self.games_shown:
@@ -177,6 +202,58 @@ class Client:
 				self.screen.write(self.screen.call("It's your decision. Enter goes back to the game.") + " ")
 				self.screen.bell()
 			messages.put(message)
+
+	def undo_asked(self, request: dict) -> str:
+		"""What someone else's undo request asks: who, how far back, and how much of the person's own it takes back."""
+		mine = request["takesBack"]
+		yours = f", which takes back {mine} of your decisions" if mine else ""
+		return f"{self.name_of(request["by"])} asks to undo, back to turn {request["turn"]}{yours}."
+
+	def show_open_vote(self) -> None:
+		"""Under a question: someone else's undo, if one is waiting for the person's vote, which they can give at its prompt."""
+		request = self.undo_request
+		if request is not None:
+			self.line(self.screen.call(self.undo_asked(request)) + " " + self.screen.call("+ to allow, - to refuse."))
+
+	def vote(self, allow: bool) -> dict | None:
+		"""
+		The vote to send on the undo request open, if there is one, which the person has voted on
+		now; or None, once they're told there's none (decided already, or never asked).
+		"""
+		request = self.undo_request
+		if request is None:
+			self.line("There's no undo to vote on.")
+			return None
+		self.undo_request = None
+		self.line(f"You {"allowed" if allow else "refused"} {self.name_of(request["by"])}'s undo.")
+		return {"type": "undoVote", "request": request["request"], "allow": allow}
+
+	def ask_vote(self, request: dict) -> dict | None:
+		"""
+		Asks the person to vote on someone else's undo request, which came while they weren't being
+		asked anything: gives the vote, or None if it was decided before they did. Ctrl+C pauses.
+		"""
+		self.line(self.undo_asked(request))
+		while True:
+			self.screen.write("Allow it? + to allow, - to refuse > ")
+			try:
+				text = self.read()
+			except KeyboardInterrupt:
+				undo = self.paused()
+				if undo is not None:
+					return undo
+				continue
+			if text is None:
+				raise Quit()
+			command = text.strip().lower()
+			if command in ("quit", "exit"):
+				raise Quit()
+			if command in VOTES:
+				if self.undo_request is not request:
+					self.line("It was decided before you voted.")
+					return None
+				return self.vote(VOTES[command])
+			self.line("Type + to allow it, or - to refuse it.")
 
 	def name_of(self, seat: int) -> str:
 		return self.players[seat] if seat < len(self.players) else f"seat {seat}"
@@ -251,6 +328,10 @@ class Client:
 				self.show_cards()
 			elif command == "autoplay":
 				self.switch_autoplay()
+			elif command in VOTES:
+				vote = self.vote(VOTES[command])
+				if vote is not None:
+					self.connection.send(vote)
 			elif words and words[0] == "undo":
 				try:
 					return {"type": "undo", "question": self.undo_target(words[1:])}
@@ -306,7 +387,12 @@ class Client:
 			return self.answer(message, autoplay=not again)
 		elif kind == "undone":
 			self.undo_done(message)
+		elif kind == "undoRequest":
+			return self.undo_requested(message)
+		elif kind == "undoRefused":
+			self.undo_refused(message)
 		elif kind == "rejected":
+			self.ask_again = None  # asked again here, if it's still the question
 			self.line(f"The server says: {message["reason"]}")
 			if self.question is not None and message["question"] == self.question["id"]:
 				# The person answers, even if autoplay did before: it would only be turned down again.
@@ -358,6 +444,27 @@ class Client:
 		for line in menu.describe_games(self.games):
 			self.line(line)
 
+	def undo_requested(self, request: dict) -> dict | None:
+		"""
+		An undo that others have to allow. The person's own: they're told it's been asked, and the
+		question they asked it from, which still stands, is asked again. Someone else's, which they
+		haven't voted on: they're asked to, unless it was decided already (see keep_reading).
+		"""
+		if request["by"] == self.you:
+			more = request["needed"]
+			self.line(f"You asked to undo, back to turn {request["turn"]}: {more} more {"person has" if more == 1 else "people have"} to allow it.")
+			question, self.ask_again = self.ask_again, None
+			return self.answer(question, autoplay=False) if question is not None else None
+		if self.undo_request is not None and self.undo_request["request"] == request["request"]:
+			return self.ask_vote(self.undo_request)
+		return None
+
+	def undo_refused(self, message: dict) -> None:
+		"""An undo request was refused: by the seats in message["refusedBy"], or, if none, as not enough allowed it in time."""
+		refused_by = message.get("refusedBy", [])
+		why = f"refused by {", ".join(self.name_of(seat) for seat in refused_by)}" if refused_by else "not enough people allowed it in time"
+		self.line(f"The undo was {why}: the game goes on.")
+
 	def undo_done(self, message: dict) -> None:
 		"""
 		The game went back, as the player in seat message["by"] asked. Only its first
@@ -368,6 +475,7 @@ class Client:
 		aren't counted, as 'undo 3' doesn't count them).
 		"""
 		self.undos_handled += 1
+		self.ask_again = None  # the question asked again is the one undone to, which comes next
 		back_to = message["question"]
 		by = message.get("by", self.you)  # an older server sends it only to the player who undid
 		kept = [question for question in self.answered if question < back_to]
@@ -388,6 +496,7 @@ class Client:
 		self.players = message["players"]
 		self.you = message["you"]
 		self.cheats = message.get("cheats", False)
+		self.undo_rule = message.get("undo", "free")
 		self.events_received = 0  # the events come again from the start
 		if not self.welcomed:
 			self.welcomed = True
@@ -401,6 +510,9 @@ class Client:
 			self.show_setup(message)
 			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, trash, undo, quit.")
 			self.line("Ctrl+C pauses, to undo or look at the cards, also while the game waits for someone else; Ctrl+C twice leaves.")
+			if self.undo_rule != "free" and self.waited:  # with other people, who are asked; bots aren't
+				who = "most of the other people" if self.undo_rule == "majority" else "everyone else"
+				self.line(f"An undo has to be allowed by {who}: when someone asks, type + to allow it or - to refuse it.")
 			if self.cheats:
 				self.line(self.screen.warn("Cheats are on, for testing: 'give me Gold' or 'give Bot Chapel' puts a card from its pile into a hand; -d puts it onto the deck."))
 
@@ -455,6 +567,7 @@ class Client:
 		view = PlayerView.from_json(question["view"])
 		self.answering = True  # until play has the reply
 		render()
+		self.show_open_vote()
 		while True:
 			self.screen.write("> ")
 			try:
@@ -463,8 +576,10 @@ class Client:
 				# The same pause as while waiting, from which an undo is sent instead of an answer.
 				undo = self.paused()
 				if undo is not None:
+					self.asked_undo(question)
 					return undo
 				render()
+				self.show_open_vote()
 				continue
 			if text is None:
 				raise Quit()
@@ -487,11 +602,18 @@ class Client:
 				self.show_trash(view)
 			elif command == "autoplay":
 				self.switch_autoplay()
+			elif command in VOTES:
+				# A vote on someone else's undo: sent now, and the question still stands.
+				vote = self.vote(VOTES[command])
+				if vote is not None:
+					self.connection.send(vote)
 			else:
 				try:
 					words = tokens(command)
 					if words and words[0] == "undo":
-						return {"type": "undo", "question": self.undo_target(words[1:])}
+						undo = {"type": "undo", "question": self.undo_target(words[1:])}
+						self.asked_undo(question)
+						return undo
 					if words and words[0] == "give":
 						seat, card, onto_deck = self.gift(words[1:])
 						reply = self.reply(question, "give", player=seat, card=card)
@@ -511,6 +633,12 @@ class Client:
 					self.answered.append(question["id"])
 				return reply
 			render()
+			self.show_open_vote()
+
+	def asked_undo(self, question: dict) -> None:
+		"""The person asked to undo from question: where others have to allow it, it still stands meanwhile, and is asked again (see undo_requested)."""
+		if self.undo_rule != "free":
+			self.ask_again = question
 
 	def autoplayed(self, question: dict) -> dict | None:
 		"""Autoplay's reply to question, if a setting that's on answers it and autoplay isn't turned off for now."""
@@ -1002,6 +1130,8 @@ class Client:
 		self.line("  debt     on your turn, at any question: pay off Debt, $1 each (\"debt 2\"; alone, all you can)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
 		self.line("  undo     undo your last decision, or n decisions (\"undo 3\": your last 3), taking back everyone's moves since")
+		if self.undo_rule != "free":
+			self.line("  + / -    allow or refuse someone else's undo, when they ask (or allow / refuse)")
 		self.line("  Ctrl+C   pause mode: allows you to enter commands or use undo while waiting for another player. Ctrl+C while paused quits the game.")
 		self.line("  quit     leave the game. Use --token to return")
 		if self.cheats:

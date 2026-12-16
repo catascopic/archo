@@ -563,7 +563,7 @@ against bots), join one that's waiting, or come back to theirs. In steps:
    `newRandom`, which deals the setup again so an undo's replay gets the same numbers. Settings
    that can't make a game throw `BadSettings`, with the reason; `serve` makes that a usage error.
    The setup code `dominion` and `serve` share (`Setup`, `setUp`, `Pool`, `BotKind`) moved there
-   from `Main.kt`. The undo setting waits for undo by permission, which it would choose.
+   from `Main.kt`. The undo setting (`undo`, below) came with undo by permission.
 4. The front door's menu, in the protocol: list the games (kept up to date), create one, join
    one; a token names a game as well as a seat, so a dropped player comes straight back to it.
    A game against bots starts the moment its one person is seated. The protocol version goes up.
@@ -607,12 +607,48 @@ against bots), join one that's waiting, or come back to theirs. In steps:
 
 Decided along the way:
 
-- **Undo is a setting of each game: free or by permission.** Free is as now: anyone goes back
-  at any time, taking back everyone's moves since. By permission, the others are asked first.
+- **Undo is a setting of each game: free, majority or unanimous.** Done (protocol 13):
+  `GameSettings.undo` (`UndoRule`), `serve --undo`, the menu's `new 3 -u majority`, shown in the
+  welcome and the list of games. Free is as before: anyone goes back at any time, taking back
+  everyone's moves since. Otherwise the other people are asked first: majority is more than half
+  of the people, the one asking counting as a yes (with 3, one other; with 4 or 5, two), and
+  unanimous is everyone. With 2 people they're the same. Bots have no say, so a game for one
+  person against bots never asks.
+  - The game doesn't stop for a vote: nothing is taken back until it passes, and if it does, it
+    goes back to the same point whatever happened meanwhile. Each person is told
+    (`undoRequest`) who asks, the turn it goes back to, and how many of their own replies it takes
+    back, and votes with `undoVote`. It's decided as soon as it can be: done (the usual `undone`)
+    once enough allow it, refused (`undoRefused`, with who refused) once too many refuse for it to
+    pass, or after two minutes with no decision. People who aren't connected can't vote, but are
+    sent the request when they come back. One request at a time; a request made while an
+    allowed undo is about to be done lapses, since it was for a question in the game before it.
+  - No exemption for undos within your own turn: seeing your draw and going back is the abuse
+    this is for.
+  - In the Python client, `+` (or `allow`) and `-` (or `refuse`) vote, at any prompt, a
+    question's included: symbols, since no card name or number is one. A request that comes while
+    the person is at a question is shown under it, and the question still stands; one that comes
+    while they're waiting gets a prompt of its own at once. The one asking from a question is
+    asked it again while the others decide.
 - **Saving games.** A game is its settings, its seed and the replies taken, everyone's, in order:
   playing it again from those gives the game as it was (which is how undo already works). So a
   server can save each game as that, as it goes, and bring games back after a restart by
-  replaying them.
+  replaying them. Done, for the hub (`remote/SavedGames.kt`, `--save-dir`, by default
+  `~/dominion-saves`): a file per game, a line of JSON each, appended as it happens. A header as
+  the game starts (its number, who created it, the settings with the seed filled in, the setup as
+  it's described, and the people with their tokens, in the order they joined), then each reply a
+  person gives (`RemoteDecider`'s `taken`, not replayed ones), with whose it is, and `undo` lines.
+  A reply's place in the file is its place among everyone's (`ReplyOrder`), so an undo is just
+  "the replies stop at place N", and reading the file applies it. Bots' decisions aren't saved:
+  they decide the same again, as for an undo. When the hub starts, each file is read, its settings
+  prepared, and the game played again (`GameRoom`'s `restored`: the people are in the room from
+  the start, unconnected, and their deciders replay their replies) to the question it waited on,
+  where its people come back with their tokens; nobody coming back ends it after
+  `--abandon-after`, like any game everyone has left. The setup is compared with the saved one, so
+  a game the server's cards no longer deal the same way (new cards in the random pool, say) isn't
+  replayed into a different game: its file is renamed (`.changed`), as is one that can't be read,
+  or whose game fails (`.failed`). A file is deleted when its game is over, dropped or abandoned,
+  and kept when the hub stops. A last line cut short (the server stopped mid-write) is left out:
+  that reply is asked for again. `serve` doesn't save: its one game is the server's lifetime.
 - **A name is one word.** Card, Event, Landmark and expansion names in settings are a word each,
   as typed (`throneroom`, `ThroneRoom`) or as printed (`"Throne Room"`, one item in JSON or in
   quotes): case, spaces and punctuation are dropped before matching, and a start that only one

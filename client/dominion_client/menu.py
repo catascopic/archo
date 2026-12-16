@@ -11,6 +11,8 @@ from .parsing import BadInput, to_int, tokens
 # settings ("GameSettings", in the Kotlin project's remote/GameSettings.kt).
 WORDS = {"-c": "cards", "--cards": "cards", "-x": "expansions", "--expansions": "expansions", "-b": "bots", "--bot": "bots"}
 NUMBERS = {"-s": "seed", "--seed": "seed"}
+# Options that take one word from a list: who has to allow an undo.
+CHOICES = {"-u": ("undo", ("free", "majority", "unanimous")), "--undo": ("undo", ("free", "majority", "unanimous"))}
 FLAGS = {
 	"-p": ("preview", True), "--preview": ("preview", True),
 	"-C": ("colonies", True), "--colonies": ("colonies", True),
@@ -30,6 +32,7 @@ HELP = [
 	"  new -c smithy village   with those cards, and the rest random: a word each (throneroom)",
 	"                          also: -x for expansions, -s for a seed, -C for Colonies, --shelters,",
 	"                          -p for preview cards, --cheat",
+	"  new 3 -u majority       undo only if most of the people allow it (or unanimous: everyone)",
 	"  join 1                  join game 1 (or just 1)",
 	"  Enter                   the games again",
 	"  quit                    leave",
@@ -63,6 +66,14 @@ def parse_new(words: list[str]) -> dict:
 			if i == len(words) or (value := to_int(words[i])) is None:
 				raise BadInput(f"Give a number after {word}.")
 			settings[NUMBERS[word]] = value
+			i += 1
+			listing = None
+		elif word in CHOICES:
+			key, allowed = CHOICES[word]
+			value = words[i].lower() if i < len(words) else ""
+			if value not in allowed:
+				raise BadInput(f"Say {", ".join(allowed[:-1])} or {allowed[-1]} after {word}.")
+			settings[key] = value
 			i += 1
 			listing = None
 		elif word in FLAGS:
@@ -112,7 +123,9 @@ def describe_games(games: list[dict]) -> list[str]:
 		else:
 			state = f"waiting for {missing} more " + ("person" if missing == 1 else "people")
 		cheats = ", cheats on" if game.get("cheats") else ""
-		lines.append(f"  {game["id"]}) {who}: {state}{cheats}")
+		undo = game.get("undo", "free")
+		undo = "" if undo == "free" else f", undo by {undo} vote"
+		lines.append(f"  {game["id"]}) {who}: {state}{cheats}{undo}")
 		kingdom = ", ".join(game["kingdom"])
 		events = game.get("events", [])
 		landmarks = game.get("landmarks", [])

@@ -59,6 +59,20 @@ internal class TestClient(port: Int) : AutoCloseable {
 		}
 	}
 
+	/** Says hello as [name], to a hub, which sends the games there are. */
+	fun menu(name: String): List<GameSummary> {
+		send(ClientMessage.Hello(PROTOCOL_VERSION, name = name))
+		return next<ServerMessage.Games>().games
+	}
+
+	/** Reads lists of games until one that [fits], which it gives. */
+	fun gamesUntil(fits: (List<GameSummary>) -> Boolean): List<GameSummary> {
+		while (true) {
+			val games = skipTo<ServerMessage.Games>().games
+			if (fits(games)) return games
+		}
+	}
+
 	/** Joins as [name]. */
 	fun hello(name: String): ServerMessage.Seated {
 		send(ClientMessage.Hello(PROTOCOL_VERSION, name = name))
