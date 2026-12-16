@@ -186,6 +186,21 @@ class Cards(unittest.TestCase):
 		self.assertIn("a card", line)
 		self.assertNotIn("Copper", line)
 
+	def test_cards_put_onto_a_deck_together_are_one_line_naming_them_from_the_top(self):
+		looking, deck = zone_ref("MOMENTARY", "looking at", 0), zone_ref("DECK", "deck", 0)
+		first = moved("Potion", looking, deck, "PUT", together=2)
+		second = moved("Ranger", looking, deck, "PUT", together=2)
+		self.assertEqual([], lines_of(first), "not until the last of them")
+		lines = lines_of(first, second)
+		self.assertEqual(1, len(lines))
+		self.assertLess(lines[0].index("Ranger"), lines[0].index("Potion"), "the last put down is on top")
+
+	def test_cards_put_onto_a_deck_together_that_this_player_couldnt_see_are_counted(self):
+		hand, deck = zone_ref("HAND", "hand", 1), zone_ref("DECK", "deck", 1)
+		lines = lines_of(*[moved(None, hand, deck, "PUT", together=3)] * 3)
+		self.assertEqual(1, len(lines))
+		self.assertIn("3 cards", lines[0])
+
 	def test_a_card_put_on_the_bottom_of_a_deck_says_so_and_the_top_doesnt(self):
 		hand, deck = zone_ref("HAND", "hand", 0), zone_ref("DECK", "deck", 0)
 		bottom = lines_of(moved("Copper", hand, deck, "PUT", placement="bottom"))[0]

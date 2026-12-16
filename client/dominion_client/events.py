@@ -36,6 +36,8 @@ class EventRenderer:
 		self.drawing: list[str | None] = []
 		# The same for the cards being taken from a deck to look at.
 		self.looking_at: list[str | None] = []
+		# The cards of a group being put onto a deck together (Cartographer's), as the draw's: worded with the last of them.
+		self.putting: list[str | None] = []
 		# Where the card last taken from the bottom of a deck went (Pearl Diver), so where it goes next can be shown.
 		self.looking_from_bottom: dict | None = None
 
@@ -335,6 +337,14 @@ class EventRenderer:
 				# Anything else put on a deck, whoever chose it (Cartographer's cards put back, Harbinger's): a card that
 				# wasn't seen is "a card", and the line is as long as the player's own, so a choice made for them is still logged.
 				if target["kind"] == "DECK":
+					# Cards put down together are one line, worded when the last one comes: the first put down is deepest,
+					# so they're named from the top, as the player ordered them.
+					if event["together"] > 1:
+						self.putting.append(seen)
+						if len(self.putting) < event["together"]:
+							return None
+						names, self.putting = self.putting[::-1], []
+						card = self.cards([name for name in names if name is not None]) if None not in names else self.counted(len(names))
 					where = {
 						"top": f"onto {self.zone(target)}",
 						"bottom": f"onto the bottom of {self.zone(target)}",

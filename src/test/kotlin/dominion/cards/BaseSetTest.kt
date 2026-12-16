@@ -6,6 +6,7 @@ import dominion.game.Bonus
 import dominion.game.CardDef
 import dominion.game.Game
 import dominion.game.GameEvent
+import dominion.game.MoveReason
 import dominion.game.Seat
 import dominion.game.CardTest
 import dominion.game.Play
@@ -283,6 +284,19 @@ class BaseSetTest : CardTest() {
 		play(Sentry) // no `order` scripted: asking would fail the test
 
 		assertEquals(listOf(Estate, Copper, Copper), alice.deck.defs())
+	}
+
+	@Test
+	fun `cards put back in an order are one move of that many, the last put down on top`() {
+		game.put(alice.deck, Estate, Silver, Gold, Copper)
+		alice.script.pickNothing()
+		alice.script.pickNothing()
+		alice.script.order(Silver, Gold) // Silver ends up on top
+		val start = game.log.size
+		play(Sentry)
+		val puts = game.log.drop(start).filterIsInstance<GameEvent.Moved>().filter { it.reason == MoveReason.PUT && it.to === alice.deck }
+		assertEquals(listOf(2, 2), puts.map { it.together })
+		assertEquals(listOf<CardDef>(Gold, Silver), puts.map { it.card.def }, "Gold put down first, so it's deepest")
 	}
 
 	@Test

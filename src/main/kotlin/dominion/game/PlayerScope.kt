@@ -1365,7 +1365,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun putOnDeckInOrder(cards: List<Card>, prompt: String = "Put them onto your deck in any order") {
 		val order = if (cards.map { it.def }.distinct().size <= 1) cards else ask { it.orderCards(game, player, prompt, cards) }
 		require(order.size == cards.size && order.toSet() == cards.toSet()) { "$player's order isn't a rearrangement of $cards" }
-		for (card in order.asReversed()) putOnDeck(card) // last one put down ends up on top
+		// One move of all of them, the last put down ending up on top: the log tells it as one.
+		game.moveAll(order.asReversed(), deck)
 	}
 
 	/** Puts [cards] that were revealed or looked at back onto the deck, in the order the player chooses (Sentry's "the rest"). */
