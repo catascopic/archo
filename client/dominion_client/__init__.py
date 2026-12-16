@@ -11,7 +11,7 @@ it. In the client folder, `python -m dominion_client` runs the package the same 
 
 It plays like the console game: you see the log as your player sees it, then each question,
 answered by typing, with the same commands (help, cards, supply, status, coffers, quit). The
-server words the prompts and what the cards do; this client words the log from the events' data
+server words the prompts; what the cards do is the encyclopedia's; this client words the log from the events' data
 (events.py), with card names in color, lays everything out, and checks what's typed before
 sending it, so a slip is caught here with the console's messages.
 
@@ -20,6 +20,7 @@ It needs Python 3.12 or later, and nothing outside its standard library. The mes
 
 The modules, each using only ones listed before it:
 	messages     what the server sends, read as classes
+	encyclopedia the cards as printed (cost, types, text), from the file the Kotlin project makes
 	parsing      what's typed, read as answers
 	screen       how things are shown: amounts, colors, the cards' types and costs, the log's lines
 	events       the log's lines, worded from the events' data

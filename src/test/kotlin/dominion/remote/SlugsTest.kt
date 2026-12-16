@@ -4,12 +4,11 @@ import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.ALL_LANDMARKS
 import dominion.cards.EVERY_CARD
-import kotlinx.serialization.encodeToString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The slug: a card's name as a plain key, the same for every card, Event and Landmark, and different for each. */
+/** The slug (no message carries it now: a client makes it from the name): a card's name as a plain key, the same for every card, Event and Landmark, and different for each. */
 class SlugsTest {
 	@Test
 	fun `a slug is the name in lowercase, with underscores between words`() {
@@ -26,10 +25,5 @@ class SlugsTest {
 		val bySlug = names.groupBy(::slugOf)
 		assertEquals(emptyMap(), bySlug.filterValues { it.size > 1 }, "names with the same slug")
 		for (slug in bySlug.keys) assertTrue(Regex("[a-z0-9]+(_[a-z0-9]+)*").matches(slug), "'$slug' isn't a plain slug")
-	}
-
-	@Test
-	fun `a card in a message carries its slug`() {
-		assertEquals("""{"id":3,"name":"Council Room","slug":"council_room"}""", protocolJson.encodeToString(SeenCard(3, "Council Room")))
 	}
 }

@@ -10,6 +10,7 @@ import dominion.cli.summaryOf
 import dominion.game.Bonus
 import dominion.game.Card
 import dominion.game.CardDef
+import dominion.game.CardType
 import dominion.game.Cost
 import dominion.game.Deck
 import dominion.game.FaceDownMat
@@ -39,9 +40,6 @@ internal fun seenCard(card: Card) = SeenCard(card.id, card.def.name)
 
 internal fun costInfo(cost: Cost) = CostInfo(cost.coins, cost.potions, cost.debt)
 
-/** What [def] costs now: $, Potions and Debt. */
-internal fun costNow(game: Game, def: CardDef): CostInfo = costInfo(game.costOf(def))
-
 internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
 	// `?.let` gives the owner's Player, or null for a zone no one owns.
 	val owner = zone.owner?.let(game::player)
@@ -62,7 +60,7 @@ internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
 
 /**
  * The first message to the player in seat [you]: who's playing, and every card in the game. It's
- * sent again on a resume, which can be partway through a turn, so the cards are described as they
+ * sent again on a resume, which can be partway through a turn, so the piles are described as they
  * are all game ([CardInfo]), not as this turn has them (Bridge, Inheritance).
  */
 internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: List<Int> = emptyList(), undo: UndoRule = UndoRule.FREE) = ServerMessage.Welcome(
@@ -73,14 +71,12 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	extraPiles = game.extraPiles.entries.associate { (rule, card) -> rule.name to card.name },
 	colonies = game.usesColonies,
 	shelters = game.usesShelters,
-	cards = game.cardsInGame.map {
-		CardInfo(it.name, costInfo(it.printedCost), game.lastingTypesOf(it).map { type -> "$type" }, markup(summaryOf(it)))
-	},
+	cards = game.cardsInGame.map { it.name },
 	piles = game.kingdom.filter { it !is KingdomCard }.map { pile ->
 		CardInfo(pile.name, costInfo(pile.printedCost), pile.types.map { "$it" }, markup(pileSummaryOf(pile)))
 	},
-	events = game.events.map { CardInfo(it.name, costInfo(it.cost), listOf("Event"), markup(summaryOf(it))) },
-	landmarks = game.landmarks.map { CardInfo(it.name, null, listOf("Landmark"), markup(summaryOf(it))) },
+	events = game.events.map { it.name },
+	landmarks = game.landmarks.map { it.name },
 	cheats = cheats,
 	bots = bots,
 	undo = undo,
@@ -228,15 +224,22 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 			emptyPilesToEnd = game.emptyPilesToEnd,
 		),
 		typesNow = typesNow(game),
+		costsNow = costsNow(game),
 		landmarkVp = game.landmarks.associate { it.name to game.vpOn(it) },
 	)
 }
 
-/** The cards whose types right now aren't what the welcome said ([PlayerView.typesNow]), with their types now. */
+/** The cards whose types right now aren't the printed ones, which the encyclopedia has ([PlayerView.typesNow]), with their types now. */
 private fun typesNow(game: Game): Map<String, List<String>> =
 	game.cardsInGame
-		.filter { game.typesOf(it) != game.lastingTypesOf(it) }
-		.associate { def -> def.name to game.typesOf(def).map { "$it" } }
+		.filter { game.typesOf(it) != it.types }
+		.associate { def -> def.name to CardType.inPrintedOrder(game.typesOf(def)).map { "$it" } }
+
+/** The cards that cost something other than what's printed on them right now ([PlayerView.costsNow]), with what they cost. */
+private fun costsNow(game: Game): Map<String, CostInfo> =
+	game.cardsInGame
+		.filter { game.costOf(it) != it.printedCost }
+		.associate { def -> def.name to costInfo(game.costOf(def)) }
 
 /** The names of [pile]'s cards, the top one first: a zone lists its cards from the bottom. */
 private fun namesTopFirst(pile: Zone): List<String> = pile.reversed().map { it.def.name }
@@ -248,7 +251,7 @@ private fun pileInfo(game: Game, pile: Zone, notes: List<String>): PileInfo {
 		is NonSupplyPile -> pile.types
 		else -> null
 	}
-	return PileInfo(pile.name, top?.let(::seenCard), top?.let { costNow(game, it.def) }, pile.size, notes.map(::markup), types = types?.map { "$it" })
+	return PileInfo(pile.name, top?.let(::seenCard), pile.size, notes.map(::markup), types = types?.map { "$it" })
 }
 
 /**

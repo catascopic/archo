@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 20
+PROTOCOL_VERSION = 21
 
 
 class BadMessage(Exception):
@@ -116,20 +116,19 @@ class Cost(FromJson):
 
 @dataclass(frozen=True)
 class OfferedCard(FromJson):
-	"""A card offered in a choice: which, what it costs now, and where it is."""
+	"""A card offered in a choice: which, and where it is (what it costs is in the view: PlayerView.costs_now, or the encyclopedia's)."""
 
 	DESCRIPTION = "offered card"
 
 	id: int
 	name: str
-	cost: Cost
 	zone: ZoneRef
 
 
 @dataclass(frozen=True)
 class PileInfo(FromJson):
 	"""
-	A pile: its top card and what that costs now, if there is one; how many are left; and what's on
+	A pile: its top card, if there is one; how many are left; and what's on
 	it or what it is ("1 Embargo token", "Bane"). A pile outside the Supply also has its cards by
 	name, top first, since it can hold several different ones; so does a Supply pile of different
 	cards that may be looked through (Castles). types are the pile's own, so that a used-up pile
@@ -140,7 +139,6 @@ class PileInfo(FromJson):
 
 	name: str
 	top: SeenCard | None
-	cost: Cost | None
 	size: int
 	notes: tuple[str, ...]
 	cards: tuple[str, ...] | None = None
@@ -220,9 +218,10 @@ class GameEndInfo(FromJson):
 class PlayerView(FromJson):
 	"""
 	The table as one player sees it: the turn, every player, the piles, the trash, and what's in
-	effect. types_now has the cards whose types are different right now from the welcome's, by
-	name (Estates, on the turns of a player with Inheritance's Estate token out). landmark_vp has
-	the VP on each of the game's Landmarks, by name.
+	effect. types_now has the cards whose types are different right now from the encyclopedia's,
+	by name (Estates, on the turns of a player with Inheritance's Estate token out), and costs_now
+	those whose cost is (cheaper with Bridge's effect). landmark_vp has the VP on each of the
+	game's Landmarks, by name.
 	"""
 
 	DESCRIPTION = "view"
@@ -237,6 +236,7 @@ class PlayerView(FromJson):
 	in_effect: tuple[str, ...]
 	game_end: GameEndInfo
 	types_now: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
+	costs_now: dict[str, Cost] = dataclasses.field(default_factory=dict)
 	landmark_vp: dict[str, int] = dataclasses.field(default_factory=dict)
 
 
@@ -339,12 +339,11 @@ class OrderAsk(FromJson):
 
 @dataclass(frozen=True)
 class OfferedEvent(FromJson):
-	"""An Event offered to buy: its name and cost."""
+	"""An Event offered to buy: its name (its cost is in the encyclopedia)."""
 
 	DESCRIPTION = "offered Event"
 
 	name: str
-	cost: Cost
 
 
 @dataclass(frozen=True)

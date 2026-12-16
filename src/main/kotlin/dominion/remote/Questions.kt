@@ -49,7 +49,7 @@ private fun cardsById(ids: List<Int>, options: List<Card>): List<Card> {
 internal fun asked(game: Game, choice: CardChoice) = Asked(
 	Ask.Cards(
 		purpose = choice.purpose.name,
-		options = choice.options.map { OfferedCard(it.id, it.def.name, costNow(game, it.def), zoneRef(game, game.zoneOf(it)!!)) },
+		options = choice.options.map { OfferedCard(it.id, it.def.name, zoneRef(game, game.zoneOf(it)!!)) },
 		min = choice.min,
 		max = choice.max,
 		optional = choice.optional,
@@ -72,8 +72,8 @@ private fun ruleName(rule: CardRule): String = when (rule) {
 /** A card from the Supply by id, or an Event by name, or neither to stop: one of what's offered, and not both. */
 internal fun asked(game: Game, choice: BuyChoice) = Asked(
 	Ask.Buy(
-		cards = choice.cards.map { OfferedCard(it.id, it.def.name, costNow(game, it.def), zoneRef(game, game.zoneOf(it)!!)) },
-		events = choice.events.map { OfferedEvent(it.name, costInfo(it.cost)) },
+		cards = choice.cards.map { OfferedCard(it.id, it.def.name, zoneRef(game, game.zoneOf(it)!!)) },
+		events = choice.events.map { OfferedEvent(it.name) },
 	),
 ) { reply ->
 	val buy = reply.expect<ClientMessage.Buy>("buy")

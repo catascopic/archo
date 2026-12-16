@@ -148,7 +148,7 @@ class RemoteDeciderTest : CardTest(players = 3) {
 		val answer = async { remote.chooseBuy(game, alice, choice) }
 		val question = next<ServerMessage.Question>()
 		val ask = assertIs<Ask.Buy>(question.ask)
-		assertEquals(listOf(OfferedEvent("Alms", CostInfo(0)), OfferedEvent("Expedition", CostInfo(3))), ask.events)
+		assertEquals(listOf(OfferedEvent("Alms"), OfferedEvent("Expedition")), ask.events)
 		assertEquals(listOf("Copper", "Silver"), ask.cards.map { it.name })
 
 		fromClient.send(ClientMessage.Buy(question.id, card = cards[0].id, event = "Alms")) // both
@@ -164,10 +164,10 @@ class RemoteDeciderTest : CardTest(players = 3) {
 	}
 
 	@Test
-	fun `the welcome describes the game's Events as cards are described`() = runBlocking {
+	fun `the welcome names the game's Events`() = runBlocking {
 		val withEvents = scriptedGame(events = listOf(TravellingFair))
 		val welcome = welcome(withEvents, withEvents.players[0].id)
-		assertEquals(listOf(CardInfo("Travelling Fair", CostInfo(2), listOf("Event"), summaryOf(TravellingFair))), welcome.events)
+		assertEquals(listOf("Travelling Fair"), welcome.events)
 	}
 
 	@Test

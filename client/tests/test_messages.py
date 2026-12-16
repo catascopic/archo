@@ -15,10 +15,10 @@ class ReadingMessages(unittest.TestCase):
 	"""The server's JSON objects as dataclasses: every field it always sends is needed, any others are ignored."""
 
 	def test_an_offered_card_is_read_with_its_zone(self):
-		offered_card = OfferedCard.from_json({"id": 7, "name": "Smithy", "cost": {"coins": 4}, "zone": {"kind": "HAND", "name": "hand", "owner": 1}})
-		self.assertEqual((7, "Smithy", Cost(coins=4)), (offered_card.id, offered_card.name, offered_card.cost))
+		offered_card = OfferedCard.from_json({"id": 7, "name": "Smithy", "zone": {"kind": "HAND", "name": "hand", "owner": 1}})
+		self.assertEqual((7, "Smithy"), (offered_card.id, offered_card.name))
 		self.assertEqual(("HAND", "hand", 1), (offered_card.zone.kind, offered_card.zone.name, offered_card.zone.owner))
-		supply = OfferedCard.from_json({"id": 8, "name": "Silver", "cost": {"coins": 3}, "zone": {"kind": "SUPPLY", "name": "the Supply"}})
+		supply = OfferedCard.from_json({"id": 8, "name": "Silver", "zone": {"kind": "SUPPLY", "name": "the Supply"}})
 		self.assertIsNone(supply.zone.owner, "a zone nobody owns has no owner")
 
 	def test_they_are_frozen_and_equal_by_value(self):
@@ -30,19 +30,19 @@ class ReadingMessages(unittest.TestCase):
 			first.name = "Gold"  # type: ignore[misc]
 
 	def test_a_missing_field_is_an_error_but_an_extra_one_is_not(self):
-		with self.assertRaisesRegex(BadMessage, "offered card from the server has no 'cost'"):
-			OfferedCard.from_json({"id": 1, "name": "Copper", "zone": {"kind": "HAND", "name": "hand"}})
+		with self.assertRaisesRegex(BadMessage, "offered card from the server has no 'name'"):
+			OfferedCard.from_json({"id": 1, "zone": {"kind": "HAND", "name": "hand"}})
 		with self.assertRaisesRegex(BadMessage, "zone from the server has no 'kind'"):
-			OfferedCard.from_json({"id": 1, "name": "Copper", "cost": {"coins": 0}, "zone": {"name": "hand"}})
-		extra = OfferedCard.from_json({"id": 1, "name": "Copper", "cost": {"coins": 0}, "zone": {"kind": "HAND", "name": "hand"}, "colour": "red"})
+			OfferedCard.from_json({"id": 1, "name": "Copper", "zone": {"name": "hand"}})
+		extra = OfferedCard.from_json({"id": 1, "name": "Copper", "zone": {"kind": "HAND", "name": "hand"}, "colour": "red"})
 		self.assertEqual("Copper", extra.name)
 
 	def test_a_pile_has_an_optional_top_and_types(self):
-		used_up = PileInfo.from_json({"name": "Spoils", "top": None, "cost": None, "size": 0, "notes": ["not in the Supply"], "cards": [], "types": ["Treasure"]})
+		used_up = PileInfo.from_json({"name": "Spoils", "top": None, "size": 0, "notes": ["not in the Supply"], "cards": [], "types": ["Treasure"]})
 		self.assertIsNone(used_up.top)
 		self.assertEqual(("Treasure",), used_up.types)
 		self.assertEqual(("not in the Supply",), used_up.notes)
-		full = PileInfo.from_json({"name": "Silver", "top": {"id": 50, "name": "Silver"}, "cost": {"coins": 3}, "size": 40, "notes": []})
+		full = PileInfo.from_json({"name": "Silver", "top": {"id": 50, "name": "Silver"}, "size": 40, "notes": []})
 		self.assertEqual((50, "Silver"), (full.top.id, full.top.name))
 		self.assertIsNone(full.types, "a server that doesn't say leaves it unknown")
 		self.assertIsNone(full.cards)
@@ -120,7 +120,7 @@ class ReadingQuestions(unittest.TestCase):
 		order = ask_from_json({"type": "order", "cards": [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Estate"}]})
 		self.assertEqual([1, 2], [c.id for c in order.cards])
 		self.assertIsInstance(order, OrderAsk)
-		buy = ask_from_json({"type": "buy", "cards": [offered(5, "Silver", "SUPPLY")], "events": [{"name": "Alms", "cost": {"coins": 0}}]})
+		buy = ask_from_json({"type": "buy", "cards": [offered(5, "Silver", "SUPPLY")], "events": [{"name": "Alms"}]})
 		self.assertIsInstance(buy, BuyAsk)
 		self.assertEqual((("Silver",), ("Alms",)), (tuple(c.name for c in buy.cards), tuple(e.name for e in buy.events)))
 

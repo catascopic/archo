@@ -385,6 +385,7 @@ class Client:
 			view = PlayerView.from_json(message["view"])
 			# The cards' types as they are now, for this question and what's shown until the next one.
 			self.book.types_now = view.types_now
+			self.book.costs_now = view.costs_now
 			# Gone back to by an undo, it's the person's to answer again, whatever autoplay would say.
 			again, self.undone_to = message["id"] == self.undone_to, None
 			if again:
@@ -530,10 +531,10 @@ class Client:
 			self.line("Kingdom: " + ", ".join(f"{self.screen.paint(name)} {self.screen.cost(self.book.cost(name))}" for name in kingdom))
 		events = welcome.get("events", [])
 		if events:
-			self.line("Events: " + ", ".join(f"{self.screen.paint_event(event["name"])} {self.screen.cost_of(event["cost"])}" for event in events))
+			self.line("Events: " + ", ".join(f"{self.screen.paint_event(event)} {self.screen.cost(self.book.cost(event))}" for event in events))
 		landmarks = welcome.get("landmarks", [])
 		if landmarks:
-			self.line("Landmarks: " + ", ".join(self.screen.paint_landmark(landmark["name"]) for landmark in landmarks))
+			self.line("Landmarks: " + ", ".join(self.screen.paint_landmark(landmark) for landmark in landmarks))
 		for pile, card in welcome.get("extraPiles", {}).items():
 			self.line(f"{pile}: {self.screen.paint(card)}")
 		if welcome.get("colonies"):
@@ -759,7 +760,7 @@ class Client:
 		"""The Buy phase with Events: one list, the Supply's cards and then the Events, chosen by number or name, or Enter to stop."""
 		view, seat = PlayerView.from_json(question["view"]), question["player"]
 		names = [card.name for card in ask.cards] + [event.name for event in ask.events]
-		labels = [self.describe_option(view, [card], True) for card in ask.cards] + [f"{self.screen.paint_event(event.name.ljust(NAME_WIDTH))} {self.screen.cost(event.cost)}  (Event)" for event in ask.events]
+		labels = [self.describe_option(view, [card], True) for card in ask.cards] + [f"{self.screen.paint_event(event.name.ljust(NAME_WIDTH))} {self.screen.cost(self.book.cost(event.name))}  (Event)" for event in ask.events]
 
 		def render() -> None:
 			self.line()
@@ -797,7 +798,7 @@ class Client:
 			return self.screen.paint(name) + note + ("" if len(copies) == 1 else f" x{len(copies)}")
 		pile = next((p for p in view.supply if p.top and p.top.id == copies[0].id), None)
 		left = pile.size if pile else 0
-		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {self.screen.cost(copies[0].cost)}  ({left} left)"
+		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {self.screen.cost(self.book.cost(name))}  ({left} left)"
 
 	def choose_option(self, question: dict, ask: OptionAsk) -> dict:
 		options = ask.options
@@ -865,7 +866,7 @@ class Client:
 
 	def name_card(self, question: dict, ask: NameAsk) -> dict:
 		suggestions = ask.suggestions
-		known = list(dict.fromkeys([*suggestions, *(card["name"] for card in self.book.cards)]))  # without repeats, in order
+		known = list(dict.fromkeys([*suggestions, *self.book.cards]))  # without repeats, in order
 
 		def render() -> None:
 			self.line()
@@ -944,7 +945,7 @@ class Client:
 			length = len(name.split())
 			if lowered[:length] == name.split() and len(args) > length:
 				typed = " ".join(args[length:])
-				return seat, next((card for card in self.book.by_name if card.lower() == typed.lower()), typed), onto_deck
+				return seat, next((card for card in self.book.names if card.lower() == typed.lower()), typed), onto_deck
 		raise BadInput(f"Type 'give', who to ('me', or {", ".join(self.players)}) and a card, like 'give me Gold'.")
 
 	def undo_target(self, args: list[str]) -> int:
@@ -1059,7 +1060,7 @@ class Client:
 				# An empty pile has no top card to ask, so it's colored by the types the server sends for it.
 				self.line(f"  {self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))} (empty){notes}")
 			else:
-				self.line(f"  {self.screen.paint(top.name, pile.name.ljust(NAME_WIDTH))} {self.screen.cost(pile.cost)}  {pile.size} left{notes}")
+				self.line(f"  {self.screen.paint(top.name, pile.name.ljust(NAME_WIDTH))} {self.screen.cost(self.book.cost(top.name))}  {pile.size} left{notes}")
 			# A pile of different cards that may be looked through (Castles) has them listed below it, top first.
 			if pile.cards:
 				self.line(f"  {"".ljust(NAME_WIDTH)} {self.screen.in_order(list(pile.cards))}")
@@ -1071,15 +1072,15 @@ class Client:
 			# A pile of one card is that card's color, even used up; a pile of several has no types to color by.
 			name = self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))
 			if len(set(cards)) == 1:
-				contents = f"{self.screen.cost(pile.cost)}  {pile.size} left"
+				contents = f"{self.screen.cost(self.book.cost(cards[0]))}  {pile.size} left"
 			else:
 				contents = self.screen.grouped(cards) or "(empty)"
 			self.line(f"  {name} {contents}  ({", ".join(pile.notes)})")
 		for event in self.book.events:
-			self.line(f"  {self.screen.paint_event(event["name"].ljust(NAME_WIDTH))} {self.screen.cost_of(event["cost"])}  (Event)")
+			self.line(f"  {self.screen.paint_event(event.ljust(NAME_WIDTH))} {self.screen.cost(self.book.cost(event))}  (Event)")
 		for landmark in self.book.landmarks:
-			vp = view.landmark_vp.get(landmark["name"], 0)
-			self.line(f"  {self.screen.paint_landmark(landmark["name"].ljust(NAME_WIDTH))} (Landmark)" + (f"  {vp} VP" if vp else ""))
+			vp = view.landmark_vp.get(landmark, 0)
+			self.line(f"  {self.screen.paint_landmark(landmark.ljust(NAME_WIDTH))} (Landmark)" + (f"  {vp} VP" if vp else ""))
 
 	def show_trash(self, view: PlayerView) -> None:
 		self.line()
@@ -1088,11 +1089,11 @@ class Client:
 	def show_cards(self) -> None:
 		self.line()
 		for card in self.book.cards:
-			self.line(f"  {self.screen.paint(card["name"])} {self.screen.about_card(card)}")
+			self.line(f"  {self.screen.paint(card)} {self.screen.about_card(card)}")
 		for event in self.book.events:
-			self.line(f"  {self.screen.paint_event(event["name"])} {self.screen.about_card(event)}")
+			self.line(f"  {self.screen.paint_event(event)} {self.screen.about_card(event)}")
 		for landmark in self.book.landmarks:
-			self.line(f"  {self.screen.paint_landmark(landmark["name"])} {self.screen.about_card(landmark)}")
+			self.line(f"  {self.screen.paint_landmark(landmark)} {self.screen.about_card(landmark)}")
 
 	def show_card_list(self, labels: list[str], names: list[str]) -> None:
 		"""
@@ -1104,9 +1105,8 @@ class Client:
 		numbered = [f"  {(str(i + 1) + ")").rjust(width + 1)} {label}" for i, label in enumerate(labels)]
 		column = max((self.screen.shown_width(text) for text in numbered), default=0)
 		for text, name in zip(numbered, names):
-			card = self.book.by_name.get(name)
-			if self.details and card:
-				text += " " * (column - self.screen.shown_width(text) + 3) + self.screen.about_card(card)
+			if self.details and name in self.book.names:
+				text += " " * (column - self.screen.shown_width(text) + 3) + self.screen.about_card(name)
 			self.line(text)
 
 	def switch_autoplay(self) -> None:

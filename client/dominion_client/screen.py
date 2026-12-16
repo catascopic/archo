@@ -9,6 +9,8 @@ import re
 import sys
 from collections.abc import Callable, Sequence
 
+from .encyclopedia import Encyclopedia
+from .encyclopedia import default as default_encyclopedia
 from .messages import Cost
 
 
@@ -106,29 +108,51 @@ def collapse_repeats(lines: list[str]) -> list[str]:
 
 class CardBook:
 	"""
-	The game's cards, from the welcome: each one's printed cost, types and what it does. Also the kingdom's
-	piles that aren't cards (Knights), by name, for showing the kingdom, though they aren't listed with the cards,
-	and the game's Events and Landmarks, described as cards are. types_now is the latest view's: the cards whose
-	types are different for now.
+	The game's cards, by name, from the welcome: the cards, Events and Landmarks in it (what each is, as
+	printed, is the encyclopedia's: its cost, types and text), and the kingdom's piles that aren't cards
+	(Knights), which the welcome describes itself, for showing the kingdom, though they aren't listed with
+	the cards. types_now and costs_now are the latest view's: the cards whose types or cost are different
+	for now.
 	"""
 
 	def __init__(
-		self, cards: list[dict], piles: list[dict] | None = None, events: list[dict] | None = None, landmarks: list[dict] | None = None,
+		self, cards: list[str], piles: list[dict] | None = None, events: list[str] | None = None, landmarks: list[str] | None = None,
+		encyclopedia: Encyclopedia | None = None,
 	):
 		self.cards = cards
 		self.events = events or []
 		self.landmarks = landmarks or []
-		self.by_name = {card["name"]: card for card in (piles or []) + cards + self.events + self.landmarks}
+		self.piles = {pile["name"]: pile for pile in piles or []}
+		self.names = [*self.piles, *cards, *self.events, *self.landmarks]
+		self.encyclopedia = encyclopedia or default_encyclopedia()
 		self.types_now: dict[str, tuple[str, ...]] = {}
+		self.costs_now: dict[str, Cost] = {}
+
+	def printed_types(self, name: str) -> Sequence[str]:
+		pile = self.piles.get(name)
+		return pile["types"] if pile else self.encyclopedia.types(name)
+
+	def printed_cost(self, name: str) -> Cost | None:
+		"""A card's printed cost; None for what has none (a Landmark) or isn't known."""
+		pile = self.piles.get(name)
+		if pile:
+			return Cost.from_json(pile["cost"]) if pile.get("cost") else None
+		return self.encyclopedia.cost(name)
 
 	def types(self, name: str) -> Sequence[str]:
-		"""A card's types now: the welcome's, unless the latest view says they're different for now."""
-		return self.types_now.get(name) or self.by_name.get(name, {}).get("types", [])
+		"""A card's types now: the printed ones, unless the latest view says they're different for now."""
+		return self.types_now.get(name) or self.printed_types(name)
 
 	def cost(self, name: str) -> Cost | None:
-		"""A card's printed cost, from the welcome; None for what has none (a Landmark) or isn't known."""
-		data = self.by_name.get(name, {}).get("cost")
-		return Cost.from_json(data) if data else None
+		"""A card's cost now: the printed one, unless the latest view says it's different for now."""
+		return self.costs_now.get(name) or self.printed_cost(name)
+
+	def summary(self, name: str) -> str:
+		"""What a card does, on one line: the encyclopedia's text, with its lines divided by " / "; a pile's own, for a pile."""
+		pile = self.piles.get(name)
+		if pile:
+			return pile["summary"]
+		return " / ".join(line for paragraph in self.encyclopedia.text(name) for line in paragraph.split("\n"))
 
 	def is_type(self, name: str, card_type: str) -> bool:
 		return card_type in self.types(name)
@@ -200,10 +224,10 @@ class Screen:
 		"""The same for a cost still as JSON, in a dictionary's "cost" (the welcome's); nothing if there's none."""
 		return self.cost(Cost.from_json(data) if data else None)
 
-	def about_card(self, card: dict) -> str:
+	def about_card(self, name: str) -> str:
 		"""What 'cards' says of a card after its name, like "($4, Action): +3 Cards." for Smithy, or "(Landmark): …" with no cost."""
-		parts = [part for part in (self.cost_of(card.get("cost")), "-".join(card["types"])) if part]
-		return f"({", ".join(parts)}): {card["summary"]}"
+		parts = [part for part in (self.cost(self.book.printed_cost(name)), "-".join(self.book.printed_types(name))) if part]
+		return f"({", ".join(parts)}): {self.book.summary(name)}"
 
 	def line(self, text: str = "") -> None:
 		self.write(self.render(text) + "\n")

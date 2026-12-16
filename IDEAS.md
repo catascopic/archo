@@ -160,7 +160,8 @@ help, `written_payment`) writes tokens too; the events it words itself use `Scre
 Still plain: the Kotlin console's output and the server's pre-game kingdom lines, which
 `cli/Symbols.kt` rewrites as before. A client with its own look makes its own icons for the tokens.
 
-**Cards have slugs (protocol 20).** `slugOf` (`remote/Slugs.kt`) makes a plain key from a name,
+**Cards have slugs (protocol 20; no message sends them since 21, see the encyclopedia below: `slugOf` stays for
+the rule, and a client makes its own).** `slugOf` (`remote/Slugs.kt`) makes a plain key from a name,
 `council_room`, `kings_castle`, `ill_gotten_gains`, for a client to keep art or its own text by. Each
 `CardInfo` (cards, piles, Events, Landmarks) has one, and so do `SeenCard`, `OfferedCard` and
 `OfferedEvent`. It's the field `slug`, not `id`, since a card's `id` is its number in the game. A test
@@ -186,8 +187,16 @@ Everything but `text` is made from the card definitions (`Encyclopedia.kt`), che
 and written again by `dominion encyclopedia`; the text was imported once from the wiki's list of cards
 (`resources/cards.html`, with `tools/import_card_text.py`, which says what it couldn't match) and is the
 file's own now. Intrigue's 2nd edition renamed Harem as Farm, which the wiki's list has as "HaremFarm".
-Still to do: have the clients use it, and the server stop sending `cost`, `types` and `summary`, and each
-card's `cost` in a question (a view's `costsNow`, and `typesNow`, would stay, for what changes in a game).
+**The clients use the encyclopedia (protocol 21).** The server no longer describes cards: the welcome's
+`cards`, `events` and `landmarks` are lists of names, and only `piles` (a kingdom pile that isn't a card, like
+Knights) are described, with `cost`, `types` and `summary`, since the encyclopedia has no entry for a pile.
+`OfferedCard`, `OfferedEvent` and `PileInfo` have no `cost` (nor any message a `slug`: a client makes it
+from the name, `slug_of` in the Python client). What differs from the printed card comes with each
+view: `typesNow` (now against the *printed* types, so Charlatan's Curses are in it all game) and the new
+`costsNow` (name to cost, for the cards that cost something other than printed: Bridge, Quarry, Highway,
+cost tokens), so a question's cards cost what the view of that question says. The Python client reads the
+file as `encyclopedia.py` (a copy in the `dominion.pyz`, made by `make_pyz.py`; from the source folders, the
+project's `data/encyclopedia.json`), and shows a card's text from it, its paragraphs divided by " / ".
 
 **The Python client shows emoji and colors by default** (`--plain`, `-p`, for plain text: `--symbols plain
 --no-colors`; each of those still works alone, and a later option wins: `--plain --colors`). They're

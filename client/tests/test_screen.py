@@ -59,8 +59,9 @@ class ShowingCosts(unittest.TestCase):
 		self.assertEqual("4🪙 3🛑", Screen("emoji").cost_of({"coins": 4, "debt": 3}))
 
 	def test_a_landmark_with_no_cost_is_described_without_one(self):
-		landmark = {"name": "Wall", "types": ["Landmark"], "summary": "-1 VP per card after 15."}
-		self.assertEqual("(Landmark): -1 VP per card after 15.", Screen("plain").about_card(landmark))
+		screen = Screen("plain")
+		screen.book = CardBook(["Copper"], landmarks=["Wall"])
+		self.assertEqual("(Landmark): When scoring, -1{VP} per card you have after the first 15.", screen.about_card("Wall"))
 
 
 class Showing(unittest.TestCase):
@@ -94,11 +95,7 @@ class Showing(unittest.TestCase):
 		self.assertEqual("{X} {$a} {P", screen.render("{X} {$a} {P"), "an unknown token is shown as it is")
 
 	def test_cards_with_the_same_dollar_cost_are_listed_most_debt_first(self):
-		book = CardBook([
-			{"name": "Engineer", "cost": {"debt": 4}, "types": ["Action"]},
-			{"name": "City Quarter", "cost": {"debt": 8}, "types": ["Action"]},
-			{"name": "Wedding", "cost": {"coins": 4, "debt": 3}, "types": ["Event"]},
-		])
+		book = CardBook(["Engineer", "City Quarter"], events=["Wedding"])
 		self.assertEqual(["City Quarter", "Engineer"], sorted(["Engineer", "City Quarter"], key=book.sort_key))
 
 	def test_names_in_color(self):
@@ -184,12 +181,12 @@ class Showing(unittest.TestCase):
 		self.assertEqual("Alms", Screen().paint_event("Alms"))
 		shown = []
 		client = Client(Screen(colors=True, write=shown.append), lambda: None)
-		client.screen.book = CardBook(CARDS, events=[{"name": "Alms", "cost": {"coins": 0}, "types": [], "summary": ""}])
+		client.screen.book = CardBook(CARDS, events=["Alms"])
 		client.show_cards()
 		self.assertIn("\x1b[38;2;160;160;160mAlms\x1b[0m", "".join(shown))
 		# And in the kingdom the welcome shows.
 		shown.clear()
-		client.show_setup({"events": [{"name": "Alms", "cost": {"coins": 0}}]})
+		client.show_setup({"events": ["Alms"]})
 		self.assertIn("\x1b[38;2;160;160;160mAlms\x1b[0m $0", "".join(shown))
 
 	def test_each_question_says_which_cards_have_other_types_for_now(self):
@@ -223,10 +220,7 @@ class Showing(unittest.TestCase):
 
 	def test_shelters_are_red_and_ruins_brown(self):
 		screen = Screen(colors=True)
-		screen.book = CardBook([
-			{"name": "Hovel", "cost": {"coins": 1}, "types": ["Reaction", "Shelter"], "summary": ""},
-			{"name": "Ruined Village", "cost": {"coins": 0}, "types": ["Action", "Ruins"], "summary": ""},
-		])
+		screen.book = CardBook(["Hovel", "Ruined Village"])
 		self.assertEqual("\x1b[38;2;225;70;60mHovel\x1b[0m", screen.paint("Hovel"))
 		self.assertEqual("\x1b[38;2;150;100;60mRuined Village\x1b[0m", screen.paint("Ruined Village"))
 

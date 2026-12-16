@@ -18,6 +18,7 @@ class MakingThePyz(unittest.TestCase):
 				names = archive.namelist()
 			self.assertIn("__main__.py", names)
 			self.assertIn("dominion_client/client.py", names)
+			self.assertIn("dominion_client/encyclopedia.json", names, "the cards, for the client to read")
 			self.assertEqual([], [name for name in names if not (name == "__main__.py" or name.startswith("dominion_client/"))], "no tests")
 			self.assertEqual([], [name for name in names if "__pycache__" in name])
 			self.assertEqual([], [name for name in names if "dominion_local" in name or name.endswith(("/local.py", "/host.py"))], "it needs the Kotlin project beside it")
@@ -26,6 +27,13 @@ class MakingThePyz(unittest.TestCase):
 			helped = subprocess.run([sys.executable, str(pyz), "--help"], capture_output=True, text=True, cwd=folder)
 			self.assertEqual(0, helped.returncode, helped.stderr)
 			self.assertIn("--name", helped.stdout, "the usage")
+			# And it finds the encyclopedia in the archive, not in the project folder it was made from.
+			read = subprocess.run(
+				[sys.executable, "-c", f"import sys; sys.path.insert(0, {str(pyz)!r}); from dominion_client.encyclopedia import default; print(default().text('Council Room'))"],
+				capture_output=True, text=True, cwd=folder,
+			)
+			self.assertEqual(0, read.returncode, read.stderr)
+			self.assertIn("Each other player draws a card.", read.stdout)
 			nameless = subprocess.run([sys.executable, str(pyz)], capture_output=True, text=True, cwd=folder)
 			self.assertEqual(2, nameless.returncode, "argparse's status for a bad command line")
 			self.assertIn("--name", nameless.stderr, "what's missing")

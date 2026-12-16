@@ -5,7 +5,7 @@ Python 3.12 or later, and nothing else:
 	python dominion.pyz 192.168.1.20 --name Ann
 
 A .pyz is a zip of Python modules with a __main__.py that Python runs (the standard library's
-zipapp). This one holds the dominion_client package, and nothing else from this folder. Not
+zipapp). This one holds the dominion_client package, and the encyclopedia of cards from the data folder beside this one, and nothing else. Not
 the dominion_local package beside it, which starts a game on this machine: it needs the Kotlin project.
 
 	python make_pyz.py                 makes build/dominion.pyz, next to this script
@@ -37,6 +37,8 @@ def make_pyz(target: Path) -> Path:
 	with tempfile.TemporaryDirectory() as staging:
 		root = Path(staging)
 		shutil.copytree(HERE / "dominion_client", root / "dominion_client", ignore=shutil.ignore_patterns("__pycache__"))
+		# The encyclopedia of cards, which the client reads from its own package (encyclopedia.py).
+		shutil.copyfile(HERE.parent / "data" / "encyclopedia.json", root / "dominion_client" / "encyclopedia.json")
 		(root / "__main__.py").write_text(MAIN, encoding="utf-8")
 		zipapp.create_archive(root, target, interpreter="/usr/bin/env python3", compressed=True)
 	return target

@@ -125,7 +125,7 @@ class EventRenderer:
 
 	def pile(self, name: str) -> str:
 		"""A Supply pile by name, in its card's color if it's one of the game's cards (not "Ruins")."""
-		return self.screen.paint(name) if name in self.screen.book.by_name else name
+		return self.screen.paint(name) if name in self.screen.book.names else name
 
 	def zone(self, zone: dict) -> str:
 		"""A zone as a line names it: "your hand", "their deck", "the Supply". "Their", not "Bob's": the line has just named Bob."""

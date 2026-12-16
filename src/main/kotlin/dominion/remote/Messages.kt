@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 20
+const val PROTOCOL_VERSION = 21
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -53,9 +53,9 @@ data class GameSummary(
 	val undo: UndoRule = UndoRule.FREE,
 )
 
-/** A card the player can see: its id in this game, its name, and its [slug] (see [slugOf]), which is made from the name. */
+/** A card the player can see: its id in this game, and its name. */
 @Serializable
-data class SeenCard(val id: Int, val name: String, val slug: String = slugOf(name))
+data class SeenCard(val id: Int, val name: String)
 
 /**
  * The kinds of zone, so a client can tell a hand from a mat without reading names. [MOMENTARY] is
@@ -110,13 +110,13 @@ object CostInfoSerializer : KSerializer<CostInfo> {
 }
 
 /**
- * One card in the game, for a client to look up by name: its printed cost (none for a Landmark), its
- * types for the whole game, and its summary. The same whenever it's sent, even partway through a
- * turn that changes them: what's different for now comes with each view ([PlayerView.typesNow], a
- * pile's [PileInfo.cost]).
+ * A kingdom pile that isn't a card of the same name (Knights), for a client to look up by name: its
+ * printed cost, its types, and what it is. A card, Event or Landmark isn't described: a client has
+ * the encyclopedia (data/encyclopedia.json) for its cost, types and text, and each view says what's
+ * different for now ([PlayerView.costsNow], [PlayerView.typesNow]).
  */
 @Serializable
-data class CardInfo(val name: String, val cost: CostInfo?, val types: List<String>, val summary: String, val slug: String = slugOf(name))
+data class CardInfo(val name: String, val cost: CostInfo?, val types: List<String>, val summary: String)
 
 /** What the server sends. */
 @Serializable
@@ -166,16 +166,17 @@ sealed interface ServerMessage {
 		val protocol: Int,
 		val you: Int,
 		val players: List<String>,
-		val cards: List<CardInfo>,
+		/** The names of the game's cards, with the encyclopedia to say what they are. */
+		val cards: List<String>,
 		val kingdom: List<String> = emptyList(),
 		val extraPiles: Map<String, String> = emptyMap(),
 		val colonies: Boolean = false,
 		val shelters: Boolean = false,
 		val piles: List<CardInfo> = emptyList(),
-		/** The game's Events (Adventures), described as cards are, with the type "Event". */
-		val events: List<CardInfo> = emptyList(),
-		/** The game's Landmarks (Empires), described as cards are, with no cost and the type "Landmark". */
-		val landmarks: List<CardInfo> = emptyList(),
+		/** The names of the game's Events (Adventures). */
+		val events: List<String> = emptyList(),
+		/** The names of the game's Landmarks (Empires). */
+		val landmarks: List<String> = emptyList(),
 		/** Whether cheats are on (`--cheat`): any player can [ClientMessage.Give] a card. */
 		val cheats: Boolean = false,
 		/** The seats of the bots: the other seats are people, who can keep the game waiting. */
@@ -466,13 +467,13 @@ sealed interface Ask {
 	data class Order(val cards: List<SeenCard>) : Ask
 }
 
-/** A card offered in a choice: which, what it costs now, and where it is. */
+/** A card offered in a choice: which, and where it is. */
 @Serializable
-data class OfferedCard(val id: Int, val name: String, val cost: CostInfo, val zone: ZoneRef, val slug: String = slugOf(name))
+data class OfferedCard(val id: Int, val name: String, val zone: ZoneRef)
 
-/** An Event offered to buy: its name and cost. */
+/** An Event offered to buy: its name. */
 @Serializable
-data class OfferedEvent(val name: String, val cost: CostInfo, val slug: String = slugOf(name))
+data class OfferedEvent(val name: String)
 
 /** One event as the player saw it. Clients word the log from the data themselves (protocol 15 stopped sending lines of text). */
 @Serializable
@@ -660,11 +661,17 @@ data class PlayerView(
 	val inEffect: List<String>,
 	val gameEnd: GameEndInfo,
 	/**
-	 * The cards whose types are different right now from the welcome's ([CardInfo.types]), by
+	 * The cards whose types are different right now from the encyclopedia's (the printed ones), by
 	 * name, with their types now: Estates, on the turns of a player with Inheritance's Estate
-	 * token out. Usually empty.
+	 * token out, or Curses with Charlatan in the game. Usually empty.
 	 */
 	val typesNow: Map<String, List<String>> = emptyMap(),
+	/**
+	 * The cards whose cost right now isn't the encyclopedia's (the printed one), by name, with
+	 * their cost now: cheaper with Bridge's or Highway's effect, or a Ferry's cost token on their pile.
+	 * Usually empty. A question's cards cost what this says.
+	 */
+	val costsNow: Map<String, CostInfo> = emptyMap(),
 	/** The VP on each of the game's Landmarks, by name (Arena: 12), in the welcome's order. */
 	val landmarkVp: Map<String, Int> = emptyMap(),
 )
@@ -721,7 +728,7 @@ data class PlayerInfo(
 data class ZoneInfo(val zone: ZoneRef, val count: Int, val cards: List<SeenCard>? = null, val faceDown: Boolean = false)
 
 /**
- * A pile: its top card and what that costs now, if there is one; how many are left; and what's on
+ * A pile: its top card, if there is one (what it costs is in [PlayerView.costsNow] or the encyclopedia); how many are left; and what's on
  * it or what it is ("1 Embargo token", "Bane"). A pile outside the Supply, all face up, also has
  * its [cards] by name, top first, since it can hold several different ones (Joust's Rewards); so
  * does a Supply pile of different cards that may be looked through (Castles), but not one that's
@@ -731,7 +738,6 @@ data class ZoneInfo(val zone: ZoneRef, val count: Int, val cards: List<SeenCard>
 data class PileInfo(
 	val name: String,
 	val top: SeenCard?,
-	val cost: CostInfo?,
 	val size: Int,
 	val notes: List<String>,
 	val cards: List<String>? = null,

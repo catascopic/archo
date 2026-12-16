@@ -363,20 +363,17 @@ class Sessions(unittest.TestCase):
 
 		reads = []
 		_, shown, _ = session(script, ["details", "1", "details", ""], reads=reads)
-		self.assertNotIn("+3 Cards.", shown[:reads[0].shown_before])
+		self.assertNotIn("+3 Cards", shown[:reads[0].shown_before])
 		# Shown again after the command, with each card's text in a column after the longest option.
-		smithy, copper = lines_with(shown_after(reads, shown, 0), "Smithy", "+3 Cards.")[0], lines_with(shown_after(reads, shown, 0), "Copper", "$1.")[0]
+		smithy, copper = lines_with(shown_after(reads, shown, 0), "Smithy", "+3 Cards")[0], lines_with(shown_after(reads, shown, 0), "Copper", "$1")[0]
 		self.assertEqual(smithy.index("("), copper.index("("), "in a column")
-		self.assertNotIn("+3 Cards.", shown_after(reads, shown, 2), "turned off again")
+		self.assertNotIn("+3 Cards", shown_after(reads, shown, 2), "turned off again")
 
 	def test_with_events_the_buy_question_lists_cards_then_events_and_takes_one(self):
-		events = [{"name": "Alms", "cost": {"coins": 0}}, {"name": "Expedition", "cost": {"coins": 3}}]
+		events = [{"name": "Alms"}, {"name": "Expedition"}]
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Buy a card (you have $3)", "coffers": 0,
 					"ask": {"type": "buy", "cards": [offered(50, "Silver", "SUPPLY")], "events": events}, "view": view()}
-		welcome = dict(WELCOME, events=[
-			{"name": "Alms", "cost": {"coins": 0}, "types": ["Event"], "summary": "Gain a card costing up to $4."},
-			{"name": "Expedition", "cost": {"coins": 3}, "types": ["Event"], "summary": "Draw 2 more in Clean-up."},
-		])
+		welcome = dict(WELCOME, events=["Alms", "Expedition"])
 
 		def script(server):
 			c = server.accept()
@@ -405,22 +402,19 @@ class Sessions(unittest.TestCase):
 	def test_the_supply_and_cards_listings_end_with_the_events(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)
-		fair = {"name": "Travelling Fair", "cost": {"coins": 2}, "types": ["Event"], "summary": "+2 Buys."}
-		client.screen.book = CardBook(CARDS, [], [fair])
+		client.screen.book = CardBook(CARDS, [], ["Travelling Fair"])
 		client.show_supply(PlayerView.from_json(view()))
 		supply = "".join(shown).strip().splitlines()
 		shown.clear()
 		client.show_cards()
 		cards = "".join(shown).strip().splitlines()
 		self.assertTrue(lines_with(supply[-1], "Travelling Fair", "$2"), supply)
-		self.assertTrue(lines_with(cards[-1], "Travelling Fair", "+2 Buys."), cards)
+		self.assertTrue(lines_with(cards[-1], "Travelling Fair", "+2 Buys"), cards)
 
 	def test_the_supply_and_cards_listings_show_the_landmarks_with_the_vp_on_them(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)
-		arena = {"name": "Arena", "types": ["Landmark"], "summary": "Discard an Action for 2 VP."}
-		wall = {"name": "Wall", "types": ["Landmark"], "summary": "-1 VP per card after 15."}
-		client.screen.book = CardBook(CARDS, [], [], [arena, wall])
+		client.screen.book = CardBook(CARDS, [], [], ["Arena", "Wall"])
 		client.show_supply(PlayerView.from_json(dict(view(), landmarkVp={"Arena": 12, "Wall": 0})))
 		supply = "".join(shown).strip().splitlines()
 		shown.clear()
@@ -428,15 +422,15 @@ class Sessions(unittest.TestCase):
 		cards = "".join(shown).strip().splitlines()
 		self.assertTrue(lines_with(supply[-2], "Arena", "Landmark", "12 VP"), supply)
 		self.assertNotIn("VP", supply[-1], "none on Wall")
-		self.assertTrue(lines_with(cards[-1], "Wall", "(Landmark):", "after 15"), cards)
+		self.assertTrue(lines_with(cards[-1], "Wall", "(Landmark):", "first 15"), cards)
 
 	def test_the_supply_names_the_card_on_top_of_a_pile_named_otherwise(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)
 		client.screen.book = CardBook(CARDS)
 		supply = [
-			{"name": "Silver", "top": {"id": 1, "name": "Silver"}, "cost": {"coins": 3}, "size": 40, "notes": []},
-			{"name": "Ruins", "top": {"id": 2, "name": "Survivors"}, "cost": {"coins": 0}, "size": 10, "notes": []},
+			{"name": "Silver", "top": {"id": 1, "name": "Silver"}, "size": 40, "notes": []},
+			{"name": "Ruins", "top": {"id": 2, "name": "Survivors"}, "size": 10, "notes": []},
 		]
 		client.show_supply(PlayerView.from_json(dict(view(), supply=supply)))
 		text = "".join(shown)
@@ -450,7 +444,7 @@ class Sessions(unittest.TestCase):
 		client.screen.book = CardBook(CARDS, [knights])
 		client.show_setup({"kingdom": ["Smithy", "Knights"]})
 		self.assertTrue(lines_with("".join(shown), "Smithy $4", "Knights $5"))
-		self.assertNotIn("Knights", [card["name"] for card in client.screen.book.cards], "it isn't a card")
+		self.assertNotIn("Knights", client.screen.book.cards, "it isn't a card")
 
 	def test_details_line_up_whatever_the_symbols_and_colors(self):
 		shown = []
@@ -458,7 +452,7 @@ class Sessions(unittest.TestCase):
 		client.screen.book = CardBook(CARDS)
 		client.details = True
 		names = ["Smithy", "Familiar", "Copper"]
-		labels = [f"{client.screen.paint(name, name.ljust(18))} {client.book.by_name[name]["cost"]}  (10 left)" for name in names]
+		labels = [f"{client.screen.paint(name, name.ljust(18))} {client.screen.cost(client.book.cost(name))}  (10 left)" for name in names]
 		client.show_card_list(labels, names)
 		# Where each line's details start, as the screen shows it: color codes take no room, and an
 		# emoji is two columns wide (one character in Python, which counts code points).
@@ -795,8 +789,7 @@ class Cheating(unittest.TestCase):
 	DISCARD_DECK = Undoing.DISCARD_DECK
 
 	def test_with_cheats_on_give_sends_who_to_and_the_card_and_says_cheats_are_on(self):
-		gold = {"name": "Gold", "cost": {"coins": 6}, "types": ["Treasure"], "summary": "$3"}
-		welcome = WELCOME | {"players": ["Max", "Bot 2"], "cards": CARDS + [gold], "cheats": True}
+		welcome = WELCOME | {"players": ["Max", "Bot 2"], "cards": CARDS + ["Gold"], "cheats": True}
 
 		def script(server):
 			c = server.accept()
