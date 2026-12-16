@@ -24,8 +24,8 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * A text file that a game's log is appended to as the game goes: the same lines the console
- * prints (public information only), in plain text, with a header and the result.
+ * A text file that a game's log is appended to as the game goes: a line for each event, as the
+ * game recorded it and with nothing hidden ([LogLines]), in plain text, with a header and the result.
  *
  * Every write opens the file, appends and closes it, so what's been played is on disk even if the
  * program is stopped. If the file can't be written, the game goes on without a log: one warning
@@ -37,8 +37,7 @@ import java.time.format.DateTimeFormatter
  * An undo plays the game again from the start, as a new [Game]: the log keeps to the game it
  * started with until [undone] says the new one has caught up, so the replay isn't written twice.
  */
-class GameLog private constructor(private val file: Path, private val viewerSeat: Int?) {
-	private var formatter: EventFormatter? = null
+class GameLog private constructor(private val file: Path) {
 	private var written = 0
 	private var failed = false
 
@@ -52,12 +51,12 @@ class GameLog private constructor(private val file: Path, private val viewerSeat
 	fun catchUp(game: Game) {
 		if (this.game == null) this.game = game
 		if (game !== this.game) return
-		// `?.let { … }` runs the block only if the value isn't null: no viewer means everyone is named.
-		val log = formatter ?: EventFormatter(game, viewerSeat?.let { game.players[it].id }).also { formatter = it }
+		val words = LogLines(game)
+		// A line is made from its event alone, so any events can be worded, the first ones or the last.
 		val lines = buildList {
-			while (written < game.log.size) log.describe(game.log[written++])?.let(::add)
+			while (written < game.log.size) words.line(game.log[written++])?.let(::add)
 		}
-		if (lines.isNotEmpty()) append(joinBonuses(lines).joinToString("\n", postfix = "\n"))
+		if (lines.isNotEmpty()) append(lines.joinToString("\n", postfix = "\n"))
 	}
 
 	/**
@@ -68,10 +67,6 @@ class GameLog private constructor(private val file: Path, private val viewerSeat
 	fun undone(game: Game, note: String) {
 		append("$note\n")
 		this.game = game
-		val log = EventFormatter(game, viewerSeat?.let { game.players[it].id })
-		// Seen again from the start, since the formatter keeps track as it goes, without writing it.
-		for (event in game.log) log.describe(event)
-		formatter = log
 		written = game.log.size
 	}
 
@@ -95,21 +90,20 @@ class GameLog private constructor(private val file: Path, private val viewerSeat
 	}
 
 	companion object {
-		/**
-		 * Starts a log in [directory] (made if it isn't there), in a file named for the time and
-		 * [seed], beginning with [header]. [viewerSeat] is the seat of the person the log is written
-		 * for ("You play Smithy"), or null for a game nobody is playing in.
-		 */
-		fun start(directory: Path, seed: Int, header: List<String>, viewerSeat: Int? = null): GameLog {
+		/** What a log's header says after what the caller gives it: what the lines below it are, since they hide nothing. */
+		const val NOTE = "Every move is logged, hidden cards included, each card with its id (Copper#12)."
+
+		/** Starts a log in [directory] (made if it isn't there), in a file named for the time and [seed], beginning with [header] and the [NOTE]. */
+		fun start(directory: Path, seed: Int, header: List<String>): GameLog {
 			val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
-			val log = GameLog(directory.resolve("game_${stamp}_seed$seed.log"), viewerSeat)
+			val log = GameLog(directory.resolve("game_${stamp}_seed$seed.log"))
 			try {
 				Files.createDirectories(directory)
 			} catch (e: IOException) {
 				log.failed = true
 				System.err.println("Can't make the log folder $directory (${e.message}). Playing on without a log.")
 			}
-			log.append(header.joinToString("\n", postfix = "\n"))
+			log.append((header + NOTE).joinToString("\n", postfix = "\n"))
 			return log
 		}
 	}

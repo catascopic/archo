@@ -648,10 +648,14 @@ Decided along the way:
     (60,117 with a line, the rest without, so the suppressions too) came out the same. Kinds the bots
     never made (a cheat, the Embargo, Estate and Pirate Ship tokens, returning to the Action phase)
     have their own tests (`test_events.py`), and the tests there check what is shown, not its wording.
-  - `text` is still sent, and the Kotlin `EventFormatter` still words the log files (`GameLog`), the demo and
-    many tests. Next: move those tests to events, make the file log a plain line for each event (a
-    move as `Copper: Alice's play -> Alice's discard pile [DISCARD]`, nothing left out), then drop
-    `text` from `SeenEvent` and delete `EventFormatter`, `joinBonuses` and `collapseRepeats`.
+  - The log files are done: `GameLog` writes `LogLines`, a line for each event made from that event alone
+    (a move as `Copper#12: Alice's play -> Alice's discard pile [DISCARD]`), with nothing hidden and
+    nothing batched or left out but the move into play, which the `Played` event says already. The
+    header says so, since these files now show hidden cards. `undone` no longer replays anything into
+    a formatter. `GameLog`'s unused `viewerSeat` option went.
+  - `text` is still sent, and `EventFormatter` still words the demo and many tests. Next: the demo
+    (print the new lines, or drop it), move those tests to events, then drop `text` from `SeenEvent` and
+    delete `EventFormatter`, `joinBonuses` and `collapseRepeats`.
 - **Saving games.** A game is its settings, its seed and the replies taken, everyone's, in order:
   playing it again from those gives the game as it was (which is how undo already works). So a
   server can save each game as that, as it goes, and bring games back after a restart by

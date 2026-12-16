@@ -23,13 +23,14 @@ class GameLogTest {
 		val game = Game(seats, BASE_SET.take(10), Random(42))
 
 		// Nothing is held back until the end: the header is on disk before the game starts.
-		assertEquals("Test game\nKingdom: …\n", log.path.readText())
+		val header = "Test game\nKingdom: …\n${GameLog.NOTE}\n"
+		assertEquals(header, log.path.readText())
 
 		game.playToEnd()
 		log.finish(game, listOf("Game over."))
 
 		val text = log.path.readText()
-		assertTrue(text.startsWith("Test game\nKingdom: …\n"), text.take(80))
+		assertTrue(text.startsWith(header), text.take(80))
 		assertContains(text, "=== Turn 1: Alice ===")
 		assertContains(text, "Alice plays Copper")
 		assertTrue(text.endsWith("Game over.\n"), text.takeLast(80))
