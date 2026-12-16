@@ -168,6 +168,25 @@ checks that no two names share one. Replies still name a card by its game id, an
 by name, which a client maps through the welcome. A card renamed by an erratum would change its
 slug, so it would keep its old name for `slugOf` if that ever happens.
 
+**The encyclopedia (`data/encyclopedia.json`).** Every card, Event and Landmark in one file a client reads
+itself, so the server needn't send each card's cost, types and text (done on the server's side: the
+clients aren't using it yet; the welcome still sends `cost`, `types` and `summary`). It's one object with a
+key for each set, named as `--expansions` names them (`BaseSet`, `CornucopiaGuilds`, ...; `Basic` is
+Copper to Curse), each with `cards`, `firstEdition` (what its 2nd edition removed), `events` and
+`landmarks`, those it has. An entry has `name`, `slug`, `cost` (as `CostInfo` writes it; no cost for a
+Landmark), `types` (the printed ones, in printed order), `pile` (only for a card in a pile of another
+name: Sir Michael in Knights), `coinValue` and `victoryPoints` (only when not 0, so Gardens has none),
+and `text`: a list of paragraphs, a dividing line and a `<p>` each starting a new one, a line break inside
+one "\n", with the same tokens as the server's text plus `{VP}` and, for the Debt token itself, `{D}`. No
+bold or other markup; the dividing line isn't kept (a paragraph is all a client gets), so a client that
+wants the rule can't draw it, which can be added as a field if it's wanted.
+Everything but `text` is made from the card definitions (`Encyclopedia.kt`), checked by `EncyclopediaTest`,
+and written again by `dominion encyclopedia`; the text was imported once from the wiki's list of cards
+(`resources/cards.html`, with `tools/import_card_text.py`, which says what it couldn't match) and is the
+file's own now. Intrigue's 2nd edition renamed Harem as Farm, which the wiki's list has as "HaremFarm".
+Still to do: have the clients use it, and the server stop sending `cost`, `types` and `summary`, and each
+card's `cost` in a question (a view's `costsNow`, and `typesNow`, would stay, for what changes in a game).
+
 **The Python client shows emoji and colors by default** (`--plain`, `-p`, for plain text: `--symbols plain
 --no-colors`; each of those still works alone, and a later option wins: `--plain --colors`). They're
 settings of the client's `Screen` and its command lines (`add_display_options`); `Screen()` itself still

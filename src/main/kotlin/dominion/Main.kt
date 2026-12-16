@@ -38,6 +38,7 @@ import dominion.remote.Pool
 import dominion.remote.PreparedGame
 import dominion.remote.Setup
 import dominion.remote.setUp
+import dominion.remote.writeEncyclopedia
 import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.IOException
@@ -397,11 +398,18 @@ private inline fun <T> readingWords(read: () -> T): T = try {
 	throw UsageError(e.message ?: "Bad arguments.")
 }
 
-/** `dominion serve …` hosts one game, `dominion hub …` any number; `dominion demo …` watches two bots play. */
+/**
+ * `dominion serve …` hosts one game, `dominion hub …` any number; `dominion demo …` watches two bots play;
+ * `dominion encyclopedia [FILE]` writes the encyclopedia of cards for clients ([writeEncyclopedia]) again.
+ */
 fun main(args: Array<String>) {
 	when (args.firstOrNull()) {
 		"serve" -> ServeCommand().main(args.drop(1))
 		"hub" -> HubCommand().main(args.drop(1))
+		"encyclopedia" -> {
+			val (entries, withoutText) = writeEncyclopedia(Path.of(args.getOrElse(1) { "data/encyclopedia.json" }))
+			println("Wrote $entries entries, $withoutText of them without text.")
+		}
 		else -> DominionCommand().main(args)
 	}
 }

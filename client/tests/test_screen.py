@@ -84,6 +84,10 @@ class Showing(unittest.TestCase):
 		self.assertEqual("You take 4 Debt (4 now)", Screen("emoji").render("You take 4 Debt (4 now)"))
 		self.assertEqual(7, Screen("emoji").shown_width("{D8} {D3}"), "each stop sign two columns wide")
 
+	def test_the_debt_token_and_victory_points_have_symbols_too(self):
+		self.assertEqual("Take the 🛑, +2VP", Screen("emoji").render("Take the {D}, +2{VP}"))
+		self.assertEqual("Take the D, +2VP", Screen("plain").render("Take the {D}, +2{VP}"))
+
 	def test_text_that_only_looks_like_an_amount_is_left_alone(self):
 		screen = Screen("emoji")
 		self.assertEqual("costs $3, 8D or 4D", screen.render("costs $3, 8D or 4D"), "not tokens, so not amounts")

@@ -68,9 +68,10 @@ def color_of_types(types: Sequence[str]) -> tuple[int, int, int]:
 	return ACTION_COLOR
 
 
-# An amount in text, as a token: "{$3}", "{$}" alone, "{P}" for a Potion, "{D8}" for Debt. The groups are the $'s
-# digits and the Debt's. (The server sends text this way since protocol 18, and this client's own text uses them too.)
-TOKEN = re.compile(r"\{(?:\$(\d*)|(P)|D(\d+))\}")
+# An amount in text, as a token: "{$3}", "{$}" alone, "{P}" for a Potion, "{D8}" for Debt ("{D}" for the Debt token itself),
+# and "{VP}" for a Victory point. The groups are the $'s digits, the Potion, the Debt's digits and the VP. (The server
+# sends text this way since protocol 18, the encyclopedia's text has them too, and this client's own text uses them.)
+TOKEN = re.compile(r"\{(?:\$(\d*)|(P)|D(\d*)|(VP))\}")
 COLOR_CODE = re.compile(r"\x1b\[[0-9;]*m")  # what colors text in a terminal, which takes up no room on the screen
 
 
@@ -159,13 +160,15 @@ class Screen:
 	def render(self, text: str) -> str:
 		"""
 		text with its amount tokens in this screen's symbols: "+{$3}" as "+$3" or "+3🪙", "{$4}{P}" as "$4P" or
-		"4🪙🧪", "{$4} {D3}" as "$4 3D" or "4🪙 3🛑" (a stop sign, which looks most like the Debt token). Anything
-		else in braces is left as it is.
+		"4🪙🧪", "{$4} {D3}" as "$4 3D" or "4🪙 3🛑" (a stop sign, which looks most like the Debt token), and
+		{VP} as "VP". Anything else in braces is left as it is.
 		"""
 		emoji = self.symbols == "emoji"
 
 		def symbol(match: re.Match[str]) -> str:
-			digits, potion, debt = match.groups()
+			digits, potion, debt, victory = match.groups()
+			if victory:
+				return "VP"
 			if potion:
 				return "🧪" if emoji else "P"
 			if debt is not None:

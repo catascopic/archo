@@ -1,0 +1,65 @@
+package dominion.remote
+
+import dominion.cards.ALL_EVENTS
+import dominion.cards.ALL_KINGDOM_CARDS
+import dominion.cards.ALL_LANDMARKS
+import dominion.cards.EVERY_CARD
+import dominion.cards.Potion
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * The encyclopedia file for clients (data/encyclopedia.json): its numbers and names come from the card
+ * definitions, so this checks the file against them; its text is its own, so this only checks it's there.
+ * When a card is added or changed, `dominion encyclopedia` writes the file again (`gradlew run
+ * --args=encyclopedia`), keeping the text of the cards it has.
+ */
+class EncyclopediaTest {
+	private val path = Path.of("data", "encyclopedia.json")
+	private val file: JsonObject by lazy { readEncyclopedia(path) }
+	private val entries by lazy { entriesOf(file) }
+	private fun entry(name: String) = entries.single { it["name"]!!.jsonPrimitive.content == name }
+
+	@Test
+	fun `the file says what the card definitions say`() {
+		val expected = encyclopedia(textsIn(file))
+		assertEquals(expected, file, "data/encyclopedia.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
+	}
+
+	@Test
+	fun `every card, Event and Landmark is in it once, with its text`() {
+		val inGame = (EVERY_CARD.map { it.name } + ALL_KINGDOM_CARDS.flatMap { it.kinds.map { card -> card.name } } +
+			ALL_EVENTS.map { it.name } + ALL_LANDMARKS.map { it.name } + Potion.name).toSet()
+		val names = entries.map { it["name"]!!.jsonPrimitive.content }
+		assertEquals(inGame, names.toSet(), "the cards in the game and in the file")
+		assertEquals(emptyList(), names.groupBy { it }.filterValues { it.size > 1 }.keys.toList(), "named twice")
+		assertEquals(emptyList(), entries.filter { it["text"]!!.jsonArray.isEmpty() }.map { it["name"]!!.jsonPrimitive.content }, "no text")
+	}
+
+	@Test
+	fun `a card's entry has what a client needs`() {
+		assertEquals("""{"name":"Border Village","slug":"border_village","cost":{"coins":6},"types":["Action"],"text":["+1 Card\n+2 Actions","When you gain this, gain a cheaper card."]}""",
+			entry("Border Village").toString())
+		assertEquals("Knights", entry("Sir Michael")["pile"]!!.jsonPrimitive.content, "a card in a pile of another name says which")
+		assertEquals(2, entry("Silver")["coinValue"]!!.jsonPrimitive.content.toInt())
+		assertEquals(-1, entry("Curse")["victoryPoints"]!!.jsonPrimitive.content.toInt())
+		assertEquals(null, entry("Gardens")["victoryPoints"], "no number for a card worth what it counts")
+		assertEquals(null, entry("Wall")["cost"], "a Landmark has no cost")
+		assertEquals("""{"debt":8}""", entry("City Quarter")["cost"].toString(), "a cost with only Debt")
+	}
+
+	@Test
+	fun `a text has only its own tokens and no markup`() {
+		val allowed = Regex("""\{(\$\d*|P|D\d*|VP)\}""")
+		for (entry in entries) for (paragraph in entry["text"]!!.jsonArray.map { it.jsonPrimitive.content }) {
+			assertEquals("", paragraph.replace(allowed, "").filter { it == '{' || it == '}' || it == '<' || it == '>' || it == '*' }, "${entry["name"]}: $paragraph")
+			assertTrue(paragraph.isNotBlank(), "${entry["name"]} has an empty paragraph")
+		}
+	}
+}

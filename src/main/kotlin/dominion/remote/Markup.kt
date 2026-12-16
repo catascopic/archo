@@ -7,6 +7,8 @@ package dominion.remote
  *     {$3}   $3, or {$} for the bare $ of "+$ equal to its cost"
  *     {P}    a Potion (one for each: "$4P" is {$4}{P})
  *     {D8}   8 Debt
+ *     {D}    the Debt token itself, and {VP} a Victory point: not made by [markup], but in the
+ *            encyclopedia's text, which has tokens too
  *
  * Everywhere else the engine writes amounts the plain-text Dominion way ("+$3", "$4P", "8D"), since
  * the console, the log files and the tests read text, so [markup] turns that into tokens once, where
