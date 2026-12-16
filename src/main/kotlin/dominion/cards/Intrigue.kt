@@ -351,7 +351,7 @@ object WishingWell : KingdomCard("Wishing Well", 3), Action {
 		plusCards(1)
 		plusActions(1)
 		// Any card can be named; your own cards are the only useful guesses.
-		val named = nameACard("Name a card, hoping it's your top card", NameFor.GUESS,
+		val named = nameACard("Name a card, hoping it's your top card", NameFor.GUESS, WishingWell,
 			suggestions = game.cardsOf(player).map { it.def }.distinct())
 		for (card in revealFromDeck(1)) {
 			if (card.def == named) putIntoHand(card) else putOnDeck(card)

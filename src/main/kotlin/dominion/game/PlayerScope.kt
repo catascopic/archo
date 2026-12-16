@@ -1310,10 +1310,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun nameACard(
 		prompt: String,
 		why: NameFor,
+		asker: CardDef,
 		about: Player = player,
 		suggestions: List<CardDef> = game.cardsInGame,
 	): CardDef {
-		val named = ask { it.nameCard(game, player, NameChoice(prompt, why, about, suggestions)) }
+		val named = ask { it.nameCard(game, player, NameChoice(prompt, why, about, suggestions, asker)) }
 		game.record(GameEvent.CardNamed(player.id, named))
 		return named
 	}

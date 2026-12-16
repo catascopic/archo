@@ -185,7 +185,7 @@ internal fun asked(choice: PaymentChoice) = Asked(Ask.Payment(choice.most.coins,
 }
 
 /** Any card may be named, so a name is looked up among every card there is, not only the suggestions. */
-internal fun asked(choice: NameChoice) = Asked(Ask.Name(choice.why.name, choice.about.id.index, choice.suggestions.map { it.name })) { reply ->
+internal fun asked(choice: NameChoice) = Asked(Ask.Name(choice.why.name, choice.about.id.index, choice.suggestions.map { it.name }, choice.asker?.name)) { reply ->
 	val name = reply.expect<ClientMessage.Name>("a card's name").name
 	(choice.suggestions + EVERY_CARD).firstOrNull { it.name.equals(name, ignoreCase = true) } ?: bad("There's no card called \"$name\"")
 }

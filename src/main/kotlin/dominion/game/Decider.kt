@@ -416,6 +416,8 @@ data class NameChoice(
 	val why: NameFor,
 	val about: Player,
 	val suggestions: List<CardDef>,
+	/** The card asking, for a client to word the question by. */
+	val asker: CardDef? = null,
 )
 
 /** A player joining a game: a name and who makes their decisions. */

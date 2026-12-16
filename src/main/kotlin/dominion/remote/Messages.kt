@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 26
+const val PROTOCOL_VERSION = 27
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -455,10 +455,10 @@ sealed interface Ask {
 	@SerialName("payment")
 	data class Payment(val coins: Int, val potions: Int, val subject: SeenCard? = null, val purpose: String = "overpay") : Ask
 
-	/** Name a card, any card; [suggestions] are those that could make a difference. [about] is the seat it affects. Reply with [ClientMessage.Name]. */
+	/** Name a card, any card; [suggestions] are those that could make a difference. [about] is the seat it affects, [why] says how, and [card] is the card asking. Reply with [ClientMessage.Name]. */
 	@Serializable
 	@SerialName("name")
-	data class Name(val why: String, val about: Int, val suggestions: List<String>) : Ask
+	data class Name(val why: String, val about: Int, val suggestions: List<String>, val card: String? = null) : Ask
 
 	/**
 	 * The Buy phase in a game with Events: one of [cards] or [events], or nothing to stop buying.

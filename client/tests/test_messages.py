@@ -107,6 +107,11 @@ class ReadingTheView(unittest.TestCase):
 		buy = ask_from_json({"type": "buy", "events": [], "zone": {"kind": "SUPPLY", "name": "Supply"}, "cards": [bare(5, "Silver")]})
 		self.assertEqual("SUPPLY", buy.cards[0].zone.kind)
 
+	def test_a_name_question_says_which_card_is_asking(self):
+		ask = ask_from_json({"type": "name", "why": "SKIP", "about": 0, "suggestions": ["Copper"], "card": "Journeyman"})
+		self.assertEqual(("SKIP", "Journeyman"), (ask.why, ask.card))
+		self.assertIsNone(ask_from_json({"type": "name", "why": "SKIP", "about": 0, "suggestions": []}).card)
+
 	def test_an_amount_question_says_what_it_is_for(self):
 		bid = ask_from_json({"type": "amount", "least": 3, "most": 40, "canPass": True, "purpose": "bid", "highBid": 2, "highBidder": 1})
 		self.assertEqual(("bid", 2, 1), (bid.purpose, bid.high_bid, bid.high_bidder))

@@ -426,7 +426,7 @@ object Joust : KingdomCard("Joust", 5), Action {
  */
 object Journeyman : KingdomCard("Journeyman", 5), Action {
 	override suspend fun Play.effect() {
-		val named = nameACard("Name a card for Journeyman to skip", NameFor.SKIP)
+		val named = nameACard("Name a card for Journeyman to skip", NameFor.SKIP, Journeyman)
 		val dig = digFor(3) { it.def != named }
 		putAllIntoHand(dig.found)
 		discardAll(dig)
@@ -564,7 +564,7 @@ val REWARDS: List<CardDef> = listOf(Coronet, Courser, Demesne, Housecarl, HugeTu
  */
 object Doctor : KingdomCard("Doctor", 3), Action, Overpay {
 	override suspend fun Play.effect() {
-		val named = nameACard("Name a card for Doctor to trash", NameFor.TRASH)
+		val named = nameACard("Name a card for Doctor to trash", NameFor.TRASH, Doctor)
 		val revealed = revealFromDeck(3)
 		trashAll(revealed.filter { it.def == named })
 		putBackInAnyOrder(revealed)

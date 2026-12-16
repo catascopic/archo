@@ -426,7 +426,7 @@ object WarChest : KingdomCard("War Chest", 5), Treasure {
 		val blocked = turn.extensions.getOrPut(::BlockedCards)
 		val affordable = AnyCard costing upTo(5)
 		blocked += playerToLeft.nameACard(
-			"Name a card $player can't gain with War Chest", NameFor.BLOCK_GAIN, about = player,
+			"Name a card $player can't gain with War Chest", NameFor.BLOCK_GAIN, WarChest, about = player,
 			suggestions = game.supply.topCards.map { it.def }.filter { affordable.matches(game, it) && it !in blocked },
 		)
 		gainCard(affordable.where("that wasn't named for War Chest this turn") { it !in blocked })
@@ -546,7 +546,7 @@ object Contraband : KingdomCard("Contraband", 5), Treasure {
 		produceCoins()
 		plusBuys(1)
 		val named = playerToLeft.nameACard(
-			"Name a card $player can't buy this turn", NameFor.BLOCK_BUY, about = player,
+			"Name a card $player can't buy this turn", NameFor.BLOCK_BUY, Contraband, about = player,
 			suggestions = game.supply.topCards.map { it.def },
 		)
 		thisTurn { forbidBuying(named) }

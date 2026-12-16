@@ -223,6 +223,11 @@ those. The `OptionsChosen` event has the same `keys`, for the log. The engine ne
 choice's value was already there, and the keys are made from it when it's sent (`OptionKeys.kt`). The labels
 and the prompt stay, as the fallback. Still unstructured: the hand-written name prompts.
 
+**A name question says which card is asking (protocol 27).** `Ask.Name` has `card`, next to `why` and
+`about` (`nameACard` takes the asking card, as `yesNo` does). Its `suggestions` stay a list of names: a hint, since
+any card may be named. This ends what's unstructured: every question has data a client can word it from, with the
+prompt as the fallback.
+
 **Yes and no says who's asking.** A yes/no that isn't about a card (`mayDo` is: it has its purpose and card) is
 an option question, so its `yesNo` keys carry the `card` asking (`yesNo(prompt, asker)`: Chancellor, Messenger,
 Scavenger's "put your deck into your discard pile"). A card's own "choose one" is not numbered (`Minion-1`):

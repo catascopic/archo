@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 26
+PROTOCOL_VERSION = 27
 
 
 class BadMessage(Exception):
@@ -408,6 +408,7 @@ class NameAsk(FromJson):
 	why: str
 	about: int
 	suggestions: tuple[str, ...]
+	card: str | None = None  # the card asking
 
 
 @dataclass(frozen=True)

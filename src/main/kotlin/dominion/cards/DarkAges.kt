@@ -379,7 +379,7 @@ object Mystic : KingdomCard("Mystic", 5), Action {
 		plusActions(1)
 		plusCoins(2)
 		// As for Wishing Well: any card can be named, and your own cards are the only useful guesses.
-		val named = nameACard("Name a card, hoping it's your top card", NameFor.GUESS,
+		val named = nameACard("Name a card, hoping it's your top card", NameFor.GUESS, Mystic,
 			suggestions = game.cardsOf(player).map { it.def }.distinct())
 		for (card in revealFromDeck(1)) {
 			if (card.def == named) putIntoHand(card) else putOnDeck(card)
@@ -462,7 +462,7 @@ object Rats : KingdomCard("Rats", 4), Action, WhenTrashThis {
 object Rebuild : KingdomCard("Rebuild", 5), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
-		val named = nameACard("Name a card for Rebuild to leave alone", NameFor.SPARE)
+		val named = nameACard("Name a card for Rebuild to leave alone", NameFor.SPARE, Rebuild)
 		val dig = digFor { it.isVictory && it.def != named }
 		discardAll(dig.others)
 		val victory = dig.found.singleOrNull() ?: return
