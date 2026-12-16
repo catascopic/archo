@@ -458,7 +458,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		val highest = high?.let { "the high bid is ${it.amount} Debt, by ${if (it.bidder == player) "you" else it.bidder.name}" }
 			?: "no one has bid yet"
 		val prompt = "Bid Debt for $prize? (${allowed.first} to ${allowed.last}, or pass; $highest)"
-		val choice = AmountChoice(prompt, allowed, canPass = true, meaning = ::BidOption)
+		val choice = AmountChoice(prompt, allowed, canPass = true, meaning = ::BidOption, purpose = AmountPurpose.BID, highBid = high)
 		while (true) {
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
 				is Answer.Instead -> doInstead(answer)
@@ -558,7 +558,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val most = payableDebt
 			if (most == 0) return
 			val prompt = "Pay off how much Debt? (you have ${player.debt} Debt and ${Cost(turn.coins)})"
-			val choice = AmountChoice(prompt, 0..most, meaning = ::DebtPayment)
+			val choice = AmountChoice(prompt, 0..most, meaning = ::DebtPayment, purpose = AmountPurpose.PAY_DEBT)
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
 				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {
@@ -612,7 +612,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val most = game.coffersSpendableBy(player)
 			if (most == 0) return 0
 			val prompt = "Spend how many Coffers?"
-			val choice = AmountChoice(prompt, 0..most, subject = subject, meaning = thenGain)
+			val choice = AmountChoice(prompt, 0..most, subject = subject, meaning = thenGain, purpose = AmountPurpose.SPEND_COFFERS)
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
 				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {

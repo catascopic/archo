@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 24
+const val PROTOCOL_VERSION = 25
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -433,7 +433,17 @@ sealed interface Ask {
 	 */
 	@Serializable
 	@SerialName("amount")
-	data class Amount(val least: Int, val most: Int, val canPass: Boolean = false, val subject: SeenCard? = null) : Ask
+	data class Amount(
+		val least: Int,
+		val most: Int,
+		val canPass: Boolean = false,
+		val subject: SeenCard? = null,
+		/** What for: "bid", "payDebt", "spendCoffers", or "other". */
+		val purpose: String = "other",
+		/** For a bid, the high bid so far and the seat that made it; none if no one has bid. */
+		val highBid: Int? = null,
+		val highBidder: Int? = null,
+	) : Ask
 
 	/**
 	 * How much $ and Potions to pay (to overpay): from none up to [coins] $ and [potions]
@@ -441,7 +451,7 @@ sealed interface Ask {
 	 */
 	@Serializable
 	@SerialName("payment")
-	data class Payment(val coins: Int, val potions: Int, val subject: SeenCard? = null) : Ask
+	data class Payment(val coins: Int, val potions: Int, val subject: SeenCard? = null, val purpose: String = "overpay") : Ask
 
 	/** Name a card, any card; [suggestions] are those that could make a difference. [about] is the seat it affects. Reply with [ClientMessage.Name]. */
 	@Serializable

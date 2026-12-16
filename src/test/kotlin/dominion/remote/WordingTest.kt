@@ -78,4 +78,17 @@ class WordingTest : CardTest(players = 2) {
 		assertNull(sent.max)
 		assertEquals(0, sent.min)
 	}
+
+	@Test
+	fun `amount and payment questions say what they are for`() {
+		val coffers = asked(dominion.game.AmountChoice("?", 0..3, purpose = dominion.game.AmountPurpose.SPEND_COFFERS)).ask as Ask.Amount
+		assertEquals("spendCoffers", coffers.purpose)
+		val debt = asked(dominion.game.AmountChoice("?", 0..3, purpose = dominion.game.AmountPurpose.PAY_DEBT)).ask as Ask.Amount
+		assertEquals("payDebt", debt.purpose)
+		val bid = asked(dominion.game.AmountChoice("?", 3..9, canPass = true, purpose = dominion.game.AmountPurpose.BID, highBid = dominion.game.Bid(bob, 2))).ask as Ask.Amount
+		assertEquals(Triple("bid", 2, bob.id.index), Triple(bid.purpose, bid.highBid, bid.highBidder))
+		assertEquals("other", (asked(dominion.game.AmountChoice("?", 0..1)).ask as Ask.Amount).purpose)
+		val overpay = asked(dominion.game.PaymentChoice("?", dominion.game.Cost(2))).ask as Ask.Payment
+		assertEquals("overpay", overpay.purpose)
+	}
 }

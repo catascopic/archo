@@ -181,6 +181,9 @@ data class OptionChoice(
  */
 data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: Card)
 
+/** What an [AmountChoice] is for. */
+enum class AmountPurpose { BID, PAY_DEBT, SPEND_COFFERS, OTHER }
+
 /**
  * "How many?": a number in [range], or, with [canPass], none at all (passing, when bidding, isn't
  * the same as bidding 0). How many Coffers Butcher spends, how much Debt to pay off, a bid of Debt.
@@ -195,18 +198,25 @@ class AmountChoice(
 	val range: IntRange,
 	val canPass: Boolean = false,
 	val subject: Card? = null,
+	/** What the amount is for, as data for a client with words of its own. */
+	val purpose: AmountPurpose = AmountPurpose.OTHER,
+	/** For a bid, the high bid so far. */
+	val highBid: Bid? = null,
 	val meaning: (Int) -> Any = { it },
 ) {
 	/** Whether [amount] answers this: a number in [range], or null for passing if that's allowed. */
 	fun allows(amount: Int?): Boolean = if (amount == null) canPass else amount in range
 }
 
+/** What a [PaymentChoice] is for. */
+enum class PaymentPurpose { OVERPAY }
+
 /**
  * "How much?" in $ and Potions: from nothing up to [most], in each (how much to overpay). It's
  * asked as a limit, not as a list of every amount, which with Potions would be each $ amount
  * once for each number of Potions. [subject] is the card it's about. See [Decider.choosePayment].
  */
-data class PaymentChoice(val prompt: String, val most: Cost, val subject: Card? = null) {
+data class PaymentChoice(val prompt: String, val most: Cost, val subject: Card? = null, val purpose: PaymentPurpose = PaymentPurpose.OVERPAY) {
 	/** Whether [paid] answers this: no more $ or Potions than [most], and no Debt. */
 	fun allows(paid: Cost): Boolean = paid.coins in 0..most.coins && paid.potions in 0..most.potions && paid.debt == 0
 }

@@ -159,13 +159,16 @@ internal fun asked(choice: YesNoChoice) = Asked(Ask.YesNo(choice.purpose.name, s
 }
 
 internal fun asked(choice: AmountChoice) =
-	Asked(Ask.Amount(choice.range.first, choice.range.last, choice.canPass, choice.subject?.let(::seenCard))) { reply ->
+	Asked(Ask.Amount(
+	choice.range.first, choice.range.last, choice.canPass, choice.subject?.let(::seenCard),
+	purpose = choice.purpose.wireName(), highBid = choice.highBid?.amount, highBidder = choice.highBid?.bidder?.id?.index,
+)) { reply ->
 		reply.expect<ClientMessage.Amount>("an amount").amount.also {
 			if (!choice.allows(it)) bad(if (it == null) "You can't pass" else "Choose from ${choice.range.first} to ${choice.range.last}")
 		}
 	}
 
-internal fun asked(choice: PaymentChoice) = Asked(Ask.Payment(choice.most.coins, choice.most.potions, choice.subject?.let(::seenCard))) { reply ->
+internal fun asked(choice: PaymentChoice) = Asked(Ask.Payment(choice.most.coins, choice.most.potions, choice.subject?.let(::seenCard), choice.purpose.wireName())) { reply ->
 	val payment = reply.expect<ClientMessage.Payment>("an amount of \$")
 	Cost(payment.coins, payment.potions).also { if (!choice.allows(it)) bad("Pay from \$0 to ${choice.most}") }
 }
@@ -181,3 +184,7 @@ internal fun askedOrder(cards: List<Card>) = Asked(Ask.Order(cards.map(::seenCar
 	if (order.size != cards.size) bad("Put all ${cards.size} cards in order")
 	order
 }
+
+/** An enum constant's name as it goes on the wire: `PAY_DEBT` as "payDebt". */
+private fun Enum<*>.wireName(): String =
+	name.lowercase().split("_").mapIndexed { i, word -> if (i == 0) word else word.replaceFirstChar(Char::uppercase) }.joinToString("")

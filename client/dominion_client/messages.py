@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 24
+PROTOCOL_VERSION = 25
 
 
 class BadMessage(Exception):
@@ -368,6 +368,9 @@ class AmountAsk(FromJson):
 	most: int
 	can_pass: bool = False
 	subject: SeenCard | None = None
+	purpose: str = "other"  # "bid", "payDebt", "spendCoffers" or "other"
+	high_bid: int | None = None  # for a bid, the high bid so far, and the seat that made it
+	high_bidder: int | None = None
 
 
 @dataclass(frozen=True)
@@ -379,6 +382,7 @@ class PaymentAsk(FromJson):
 	coins: int
 	potions: int
 	subject: SeenCard | None = None
+	purpose: str = "overpay"
 
 
 @dataclass(frozen=True)

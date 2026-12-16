@@ -221,8 +221,12 @@ questions, which are option questions of "Yes" and "No"), "none", or "other" (sh
 So the card asking is the `card` in its options' keys, and a client words the question and each option from
 those. The `OptionsChosen` event has the same `keys`, for the log. The engine needed nothing new: the
 choice's value was already there, and the keys are made from it when it's sent (`OptionKeys.kt`). The labels
-and the prompt stay, as the fallback. Still unstructured: the amounts and payments (to get a purpose), and
-the hand-written yes/no and name prompts.
+and the prompt stay, as the fallback. Still unstructured: the hand-written name prompts.
+
+**Amounts and payments have a purpose (protocol 25).** `Ask.Amount` has `purpose` ("bid", "payDebt",
+"spendCoffers", or "other" for one without), and for a bid the `highBid` so far and the seat that made it
+(`highBidder`), none if no one has bid; what a bid is for (Mountain Pass's VP) is only in the prompt.
+`Ask.Payment` has `purpose` ("overpay"). The card is the `subject` where there is one. The prompts stay as the fallback.
 
 **The Python client shows emoji and colors by default** (`--plain`, `-p`, for plain text: `--symbols plain
 --no-colors`; each of those still works alone, and a later option wins: `--plain --colors`). They're

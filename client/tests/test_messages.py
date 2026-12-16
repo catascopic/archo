@@ -94,6 +94,13 @@ class ReadingTheView(unittest.TestCase):
 		self.assertEqual((0, 1, "for +$1", "Bob", "hand", None), (wording.min, wording.max, wording.suffix, wording.done_by, wording.to, wording.verb))
 		self.assertEqual(((), (), None, None), (wording.allowed.except_types, wording.allowed.where, wording.allowed.names, wording.allowed.not_type))
 
+	def test_an_amount_question_says_what_it_is_for(self):
+		bid = ask_from_json({"type": "amount", "least": 3, "most": 40, "canPass": True, "purpose": "bid", "highBid": 2, "highBidder": 1})
+		self.assertEqual(("bid", 2, 1), (bid.purpose, bid.high_bid, bid.high_bidder))
+		plain = ask_from_json({"type": "amount", "least": 0, "most": 3})
+		self.assertEqual(("other", None), (plain.purpose, plain.high_bid))
+		self.assertEqual("overpay", ask_from_json({"type": "payment", "coins": 2, "potions": 0}).purpose)
+
 	def test_an_option_question_says_what_each_option_is(self):
 		keys = [{"kind": "choice", "name": "COINS", "card": "Minion", "group": "Choice"}, {"kind": "yesNo", "name": "no"}, {"kind": "none"}]
 		ask = ask_from_json({"type": "option", "options": ["+$2", "No", "None"], "keys": keys})
