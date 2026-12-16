@@ -4,31 +4,17 @@ typed to create one or join one, read as the message to send. Creating takes the
 `host` take (`new 2 -b big -c smithy`), which are `dominion serve`'s.
 """
 
+import argparse
 import re
 
 from .parsing import BadInput, to_int, tokens
 
 
-# The options `new` takes, as `dominion serve` names them, and what each sets in the game's
-# settings ("GameSettings", in the Kotlin project's remote/GameSettings.kt).
-WORDS = {"-c": "cards", "--cards": "cards", "-x": "expansions", "--expansions": "expansions", "-b": "bots", "--bot": "bots"}
-NUMBERS = {"-s": "seed", "--seed": "seed"}
-# Options that take how many of something: a number, or a range with an end left out ("2", "0..2", "..1", "1..").
-# The server reads it, so it's sent as typed.
-RANGES = {"--events": "events", "--landmarks": "landmarks", "--landscapes": "landscapes"}
-RANGE = re.compile(r"\d*(\.\.\d*)?")
-# Options that take one word from a list: who has to allow an undo.
-CHOICES = {"-u": ("undo", ("free", "majority", "unanimous")), "--undo": ("undo", ("free", "majority", "unanimous"))}
-FLAGS = {
-	"-p": ("preview", True), "--preview": ("preview", True),
-	"-C": ("colonies", True), "--colonies": ("colonies", True),
-	"-N": ("colonies", False), "--no-colonies": ("colonies", False),
-	"--shelters": ("shelters", True), "--no-shelters": ("shelters", False),
-	"--cheat": ("cheats", True),
-}
-
 # The bot a game for one person is against when no bot is named, as with `play`.
 DEFAULT_BOT = "balanced"
+
+# How many of something: a number, or a range with an end left out ("2", "0..2", "..1", "1..").
+RANGE = re.compile(r"\d*(\.\.\d*)?")
 
 HELP = [
 	"To create a game, type new, with what it's to be, in the words play and host take:",
@@ -46,63 +32,72 @@ HELP = [
 ]
 
 
+class NewParser(argparse.ArgumentParser):
+	"""An argument parser for what's typed at the menu: a bad word is a BadInput to show, not a message to stderr and an exit."""
+
+	def error(self, message: str) -> None:
+		message = message.removeprefix("argument players: ")  # the number of people is no option: say just what's wrong
+		raise BadInput(f"{message[0].upper()}{message[1:]}: 'help' lists what new takes.")
+
+
+def people(text: str) -> int:
+	"""How many people play, 1 to 6."""
+	number = to_int(text)
+	if number is None:
+		raise argparse.ArgumentTypeError(f"'{text}' isn't something new takes")
+	if not 1 <= number <= 6:
+		raise argparse.ArgumentTypeError(f"A game is for 1 to 6 people, not {number}")
+	return number
+
+
+def how_many(text: str) -> str:
+	"""A number or a range, which the server reads: it's sent as typed."""
+	if not text or not RANGE.fullmatch(text):
+		raise argparse.ArgumentTypeError(f"'{text}' isn't a number or a range (2, 0..2, ..1 or 1..)")
+	return text
+
+
+def new_parser() -> NewParser:
+	"""
+	The options `new` takes, as `dominion serve` names them. Each one given sets a key of the
+	game's settings ("GameSettings", in the Kotlin project's remote/GameSettings.kt), and one left
+	out sets none (`argparse.SUPPRESS` as the default), so the server's own defaults stand.
+	"""
+	parser = NewParser(prog="new", add_help=False)
+	absent = argparse.SUPPRESS
+
+	# How many people play, if said: the first word.
+	parser.add_argument("players", nargs="?", type=people, default=1)
+	# `extend` with `+`: a word each, and an option given twice adds to the first.
+	parser.add_argument("-c", "--cards", nargs="+", action="extend", default=absent)
+	parser.add_argument("-x", "--expansions", nargs="+", action="extend", default=absent)
+	parser.add_argument("-b", "--bot", dest="bots", nargs="+", action="extend", default=absent)
+	parser.add_argument("-s", "--seed", type=int, default=absent)
+	parser.add_argument("--events", type=how_many, default=absent)
+	parser.add_argument("--landmarks", type=how_many, default=absent)
+	parser.add_argument("--landscapes", type=how_many, default=absent)
+	# Who has to allow an undo.
+	parser.add_argument("-u", "--undo", type=str.lower, choices=("free", "majority", "unanimous"), default=absent)
+	parser.add_argument("-p", "--preview", action="store_true", default=absent)
+	parser.add_argument("-C", "--colonies", action="store_const", const=True, default=absent)
+	parser.add_argument("-N", "--no-colonies", dest="colonies", action="store_const", const=False, default=absent)
+	parser.add_argument("--shelters", action="store_const", const=True, default=absent)
+	parser.add_argument("--no-shelters", dest="shelters", action="store_const", const=False, default=absent)
+	parser.add_argument("--cheat", dest="cheats", action="store_true", default=absent)
+	return parser
+
+
+NEW_PARSER = new_parser()
+
+
 def parse_new(words: list[str]) -> dict:
 	"""
 	The settings for a new game, from the words after `new`: how many people play first, if it's
 	said, then the options. A game for one person with no bot named is against the balanced bot.
 	"""
-	settings: dict = {}
-	people = 1
-	if words and (number := to_int(words[0])) is not None:
-		if not 1 <= number <= 6:
-			raise BadInput(f"A game is for 1 to 6 people, not {number}.")
-		people = number
-		words = words[1:]
-	listing: list[str] | None = None  # the option whose words are being read, as a list in settings
-	option = ""
-	i = 0
-	while i < len(words):
-		word = words[i]
-		i += 1
-		if word in WORDS:
-			if listing is not None and not listing:
-				raise BadInput(f"Say which after {option}.")
-			option = word
-			listing = settings.setdefault(WORDS[word], [])
-		elif word in NUMBERS:
-			if i == len(words) or (value := to_int(words[i])) is None:
-				raise BadInput(f"Give a number after {word}.")
-			settings[NUMBERS[word]] = value
-			i += 1
-			listing = None
-		elif word in RANGES:
-			value = words[i] if i < len(words) else ""
-			if not value or not RANGE.fullmatch(value):
-				raise BadInput(f"Give a number or a range after {word}: 2, 0..2, ..1 or 1..")
-			settings[RANGES[word]] = value
-			i += 1
-			listing = None
-		elif word in CHOICES:
-			key, allowed = CHOICES[word]
-			value = words[i].lower() if i < len(words) else ""
-			if value not in allowed:
-				raise BadInput(f"Say {", ".join(allowed[:-1])} or {allowed[-1]} after {word}.")
-			settings[key] = value
-			i += 1
-			listing = None
-		elif word in FLAGS:
-			key, value = FLAGS[word]
-			settings[key] = value
-			listing = None
-		elif word.startswith("-") or listing is None:
-			raise BadInput(f"'{word}' isn't something new takes: 'help' lists what it does.")
-		else:
-			listing.append(word)
-	if listing is not None and not listing:
-		raise BadInput(f"Say which after {option}.")
-	if people == 1 and not settings.get("bots"):
+	settings = vars(NEW_PARSER.parse_args(words))
+	if settings["players"] == 1 and not settings.get("bots"):
 		settings["bots"] = [DEFAULT_BOT]
-	settings["players"] = people
 	return settings
 
 
