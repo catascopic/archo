@@ -143,11 +143,11 @@ internal fun asked(game: Game, choice: BuyChoice) = Asked(
 	}
 }
 
-internal fun asked(choice: OptionChoice) = Asked(Ask.Option(choice.labels.map(::markup), choice.subject?.let(::seenCard))) { reply ->
+internal fun asked(choice: OptionChoice) = Asked(Ask.Option(choice.labels.map(::markup), choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value) })) { reply ->
 	reply.expect<ClientMessage.Option>("an option").index.also { if (it !in choice.options.indices) bad("There's no option $it") }
 }
 
-internal fun asked(choice: OptionChoice, count: Int) = Asked(Ask.Options(choice.labels.map(::markup), count, choice.subject?.let(::seenCard))) { reply ->
+internal fun asked(choice: OptionChoice, count: Int) = Asked(Ask.Options(choice.labels.map(::markup), count, choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value) })) { reply ->
 	val indexes = reply.expect<ClientMessage.Options>("options").indexes
 	if (indexes.size != count || indexes.toSet().size != count) bad("Choose $count different options")
 	if (indexes.any { it !in choice.options.indices }) bad("There are only ${choice.options.size} options")

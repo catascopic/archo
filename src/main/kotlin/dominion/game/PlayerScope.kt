@@ -1297,7 +1297,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject)
 		val index = ask { it.chooseOption(game, player, choice) }
 		require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }
-		if (inLog) game.record(GameEvent.OptionsChosen(player.id, listOf(choice.labels[index])))
+		if (inLog) game.record(GameEvent.OptionsChosen(player.id, listOf(choice.labels[index]), listOf(options[index])))
 		return options[index]
 	}
 
@@ -1362,7 +1362,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		require(chosen.size == count && chosen.toSet().size == count && chosen.all { it in options.indices }) {
 			"$player chose options $chosen for \"$prompt\"; needed $count different ones of ${options.size}"
 		}
-		game.record(GameEvent.OptionsChosen(player.id, chosen.sorted().map { choice.labels[it] }))
+		game.record(GameEvent.OptionsChosen(player.id, chosen.sorted().map { choice.labels[it] }, chosen.sorted().map { options[it] }))
 		return chosen.sorted().map { options[it] }
 	}
 

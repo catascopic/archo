@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 23
+const val PROTOCOL_VERSION = 24
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -408,15 +408,19 @@ sealed interface Ask {
 		val wording: Wording? = null,
 	) : Ask
 
-	/** Choose one of [options]. Reply with [ClientMessage.Option]. */
+	/**
+	 * Choose one of [options], the card's own words for each. [keys] says what each is, at the same place,
+	 * for a client with words of its own ([OptionKey]); the card a choice is from is in its keys.
+	 * Reply with [ClientMessage.Option].
+	 */
 	@Serializable
 	@SerialName("option")
-	data class Option(val options: List<String>, val subject: SeenCard? = null) : Ask
+	data class Option(val options: List<String>, val subject: SeenCard? = null, val keys: List<OptionKey> = emptyList()) : Ask
 
 	/** Choose [count] different ones of [options], together. Reply with [ClientMessage.Options]. */
 	@Serializable
 	@SerialName("options")
-	data class Options(val options: List<String>, val count: Int, val subject: SeenCard? = null) : Ask
+	data class Options(val options: List<String>, val count: Int, val subject: SeenCard? = null, val keys: List<OptionKey> = emptyList()) : Ask
 
 	/** Yes or no, where yes does [purpose] to [card]. Reply with [ClientMessage.YesNo]. */
 	@Serializable
@@ -616,7 +620,13 @@ sealed interface EventData {
 
 	@Serializable
 	@SerialName("optionsChosen")
-	data class OptionsChosen(val player: Int, val options: List<String>, val cards: List<String> = emptyList()) : EventData
+	data class OptionsChosen(
+		val player: Int,
+		val options: List<String>,
+		val cards: List<String> = emptyList(),
+		/** What each option is ([OptionKey]), for a client with words of its own. */
+		val keys: List<OptionKey> = emptyList(),
+	) : EventData
 
 	@Serializable
 	@SerialName("cardNamed")

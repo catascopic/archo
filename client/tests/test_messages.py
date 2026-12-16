@@ -94,6 +94,16 @@ class ReadingTheView(unittest.TestCase):
 		self.assertEqual((0, 1, "for +$1", "Bob", "hand", None), (wording.min, wording.max, wording.suffix, wording.done_by, wording.to, wording.verb))
 		self.assertEqual(((), (), None, None), (wording.allowed.except_types, wording.allowed.where, wording.allowed.names, wording.allowed.not_type))
 
+	def test_an_option_question_says_what_each_option_is(self):
+		keys = [{"kind": "choice", "name": "COINS", "card": "Minion", "group": "Choice"}, {"kind": "yesNo", "name": "no"}, {"kind": "none"}]
+		ask = ask_from_json({"type": "option", "options": ["+$2", "No", "None"], "keys": keys})
+		self.assertEqual(("choice", "COINS", "Minion", "Choice"), (ask.keys[0].kind, ask.keys[0].name, ask.keys[0].card, ask.keys[0].group))
+		self.assertEqual((("yesNo", "no", None, None)), (ask.keys[1].kind, ask.keys[1].name, ask.keys[1].card, ask.keys[1].group))
+		self.assertEqual("none", ask.keys[2].kind)
+		several = ask_from_json({"type": "options", "options": ["a", "b"], "count": 1, "keys": keys[:2]})
+		self.assertEqual(2, len(several.keys))
+		self.assertEqual((), ask_from_json({"type": "option", "options": ["a"]}).keys, "an older server sends none")
+
 	def test_the_wording_is_left_out_when_the_card_worded_the_prompt_and_any_number_is_none(self):
 		bare = {"type": "cards", "purpose": "BUY", "options": [], "min": 0, "max": 1, "optional": False}
 		self.assertIsNone(ask_from_json(bare).wording)

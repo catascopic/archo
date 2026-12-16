@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 23
+PROTOCOL_VERSION = 24
 
 
 class BadMessage(Exception):
@@ -311,13 +311,29 @@ class CardsAsk(FromJson):
 
 
 @dataclass(frozen=True)
+class OptionKey(FromJson):
+	"""
+	What an option is, besides its label: kind is "choice" (one of a card's own choices: name the constant, group
+	the kind of choice, card the card), "card" or "pile" (by name), "yesNo" (name "yes" or "no"), "none" or "other".
+	"""
+
+	DESCRIPTION = "option key"
+
+	kind: str
+	name: str | None = None
+	card: str | None = None
+	group: str | None = None
+
+
+@dataclass(frozen=True)
 class OptionAsk(FromJson):
-	"""Choose one of the options, by its index."""
+	"""Choose one of the options, by its index; keys say what each is, at the same place."""
 
 	DESCRIPTION = "option question"
 
 	options: tuple[str, ...]
 	subject: SeenCard | None = None
+	keys: tuple[OptionKey, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -329,6 +345,7 @@ class OptionsAsk(FromJson):
 	options: tuple[str, ...]
 	count: int
 	subject: SeenCard | None = None
+	keys: tuple[OptionKey, ...] = ()
 
 
 @dataclass(frozen=True)

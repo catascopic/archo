@@ -145,7 +145,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.Drew -> EventData.Drew(event.player.index, event.count)
 	is GameEvent.LookedAt -> EventData.LookedAt(event.player.index, event.count)
 	is GameEvent.BonusGiven -> EventData.BonusGiven(event.player.index, event.bonus.name.lowercase(), event.amount)
-	is GameEvent.OptionsChosen -> EventData.OptionsChosen(event.player.index, event.options.map(::markup), cardsMentioned(game, event.options))
+	is GameEvent.OptionsChosen -> EventData.OptionsChosen(event.player.index, event.options.map(::markup), cardsMentioned(game, event.options), event.values.map(::optionKey))
 	is GameEvent.CardNamed -> EventData.CardNamed(event.player.index, event.card.name)
 	is GameEvent.VpTokensTaken -> EventData.VpTokensTaken(event.player.index, event.amount, event.total, event.from, event.landmark)
 	is GameEvent.VpMoved -> EventData.VpMoved(event.player.index, event.pile, event.landmark, event.total)

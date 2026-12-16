@@ -127,7 +127,7 @@ sealed interface GameEvent {
 	 * (to choose none would give away holding one), and not a plain yes or no, whose effect, if
 	 * any, is in the log already (Chancellor).
 	 */
-	data class OptionsChosen(val player: PlayerId, val options: List<String>) : GameEvent
+	data class OptionsChosen(val player: PlayerId, val options: List<String>, val values: List<Any?> = emptyList()) : GameEvent
 
 	/** [player] named [card] (Wishing Well, War Chest, Contraband). */
 	data class CardNamed(val player: PlayerId, val card: CardDef) : GameEvent
