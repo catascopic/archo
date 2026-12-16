@@ -327,7 +327,7 @@ object Footpad : KingdomCard("Footpad", 5, CardType.ATTACK), Action {
 		GameRule.GlobalAbilities(about = FOOTPAD_EFFECT) {
 			whenGains(
 				player, about = "draws a card",
-				condition = { turn.phase.isActionPhase }
+				condition = { turn.phase == Phase.ACTION }
 			) { draw(1) }
 		},
 	)

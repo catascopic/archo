@@ -122,7 +122,6 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.PhaseStarted -> EventData.PhaseStarted(
 		event.player.index,
 		when (event.phase) {
-			Phase.START -> "start"
 			Phase.ACTION -> "action"
 			Phase.BUY -> "buy"
 			Phase.CLEAN_UP -> "cleanUp"

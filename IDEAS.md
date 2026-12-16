@@ -1391,7 +1391,7 @@ by what each part needed from the engine:
      the `GainLimit` that spending that many allows (see "Prompts worded from the choice"). Butcher's spent
      Coffers still give +$1 each, as spending always does ("Each spent token gives you +$").
    - `GameRule.Setup` gives Baker's starting Coffers; `GameRule.GlobalAbilities` gives Footpad's draw on a
-     gain in an Action phase (`Phase.isActionPhase`: the start of the turn counts).
+     gain in an Action phase (the start of the turn is in it: see "No start phase" under Empires).
    Bots: a Butcher spends just enough to gain the best card it wants. Plaza's discard is a plain
    discard to the bot, so it discards only Victory cards and Curses, which a Treasure never is:
    it keeps its Coppers (that waits for the guide to each card above). Once the game will end after this turn (`Game.isOver` during the Buy phase),
@@ -2098,3 +2098,8 @@ rule for the whole game. Rounds, by what each needs:
      `Game.currentTurn` stays nullable, for what's worked out at any moment: costs (Peddler, the
      Estate token), the table view sent to remote players (in the lobby, between turns, after the
      game), and the bots. Tests that gain or discard outside a `CardTest` begin a turn first.
+   - No start phase. The start of the turn isn't a phase in the rules but a moment at the
+     beginning of the Action phase, when start-of-turn abilities happen (§ III, "Basic timing
+     rules"); the `TurnStarting` occurrences are that moment. So `Phase` is only Action, Buy and
+     Clean-up, a turn begins in its Action phase (and logs it starting before the start-of-turn
+     abilities), and there's no "counts as the Action phase" to ask (Footpad).

@@ -34,16 +34,13 @@ data class BidOption(val amount: Int?)
 /** The high bid in [PlayerScope.eachPlayerBids]: [bidder] bid [amount] Debt. */
 data class Bid(val bidder: Player, val amount: Int)
 
-/** The parts of a turn. [START] is the start of the turn, before the Action phase. */
+/**
+ * The phases of a turn. The start of the turn isn't one: it's a moment at the beginning of the
+ * Action phase, when start-of-turn abilities happen (Rules § III, "Basic timing rules"), so a turn
+ * begins in [ACTION] and its start is the [Occurrence.TurnStarting] occurrences.
+ */
 enum class Phase {
-	START, ACTION, BUY, CLEAN_UP;
-
-	/**
-	 * Whether this counts as the Action phase for a card that cares (Footpad: "when you gain a
-	 * card in an Action phase"). The start of the turn does: start-of-turn abilities happen at
-	 * the start of the Action phase (Rules § III, "Basic timing rules").
-	 */
-	val isActionPhase: Boolean get() = this == START || this == ACTION
+	ACTION, BUY, CLEAN_UP;
 }
 
 /**
@@ -79,7 +76,7 @@ class TurnRecord internal constructor(
 	 * phase goes back to the Action phase, and another Buy phase follows), so each time it's set
 	 * counts as a new phase, numbered: what a gain was in.
 	 */
-	var phase = Phase.START
+	var phase = Phase.ACTION
 		// A setter of its own: `field` is the property's stored value, like a Java field behind a setter.
 		internal set(value) {
 			field = value
@@ -87,11 +84,11 @@ class TurnRecord internal constructor(
 			latestOf[value] = phaseNumber
 		}
 
-	/** The number of the phase the turn is in: 1 for the start of the turn, then 1 more each phase. */
+	/** The number of the phase the turn is in: 1 for its first Action phase, then 1 more each phase. */
 	private var phaseNumber = 1
 
 	/** The number of the latest time each phase came this turn. */
-	private val latestOf = mutableMapOf(Phase.START to 1)
+	private val latestOf = mutableMapOf(Phase.ACTION to 1)
 
 	/** Who played what, in order: other players can play cards on this turn too (Pirate). */
 	private val playLog = mutableListOf<Pair<Player, Card>>()
@@ -350,20 +347,23 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	}
 
 	/**
-	 * Ends this player's ongoing abilities (Lighthouse's protection), then resolves what was set
-	 * up to happen first at the start of this turn (Donate), then what was set up for the start of
-	 * this turn (Durations), in the order the player chooses.
+	 * The start of the turn, at the beginning of its Action phase (the turn is in it from the
+	 * first): ends this player's ongoing abilities (Lighthouse's protection), then resolves what
+	 * was set up to happen first at the start of this turn (Donate), then what was set up for the
+	 * start of this turn (Durations), in the order the player chooses.
 	 */
 	internal suspend fun startOfTurn() {
-		record.phase = Phase.START
+		game.record(GameEvent.PhaseStarted(player.id, Phase.ACTION))
 		game.abilities.endAtStartOfTurn(player)
 		game.respondTo(Occurrence.TurnStartingFirst(player))
 		game.respondTo(Occurrence.TurnStarting(player))
 	}
 
-	/** Plays Action cards while there are Actions. Back from the Buy phase (Villa), it's already the Action phase. */
+	/**
+	 * Plays Action cards while there are Actions. The turn is already in its Action phase: from
+	 * its start, or back from the Buy phase (Villa).
+	 */
 	internal suspend fun actionPhase() {
-		if (record.phase != Phase.ACTION) enter(Phase.ACTION)
 		while (actions > 0) {
 			val action = you.chooseCard("Play an Action card", you.hand, Purpose.PLAY, optional = true) { game.isType(it, CardType.ACTION) }
 				?: break

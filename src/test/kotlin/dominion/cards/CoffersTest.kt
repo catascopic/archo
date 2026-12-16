@@ -313,8 +313,8 @@ class FootpadTest : CardTest(players = 3, kingdom = listOf(Footpad)) {
 	}
 
 	@Test
-	fun `the start of the turn counts as the Action phase`() {
-		assertEquals(Phase.START, turn.phase)
+	fun `the start of the turn is in the Action phase`() {
+		assertEquals(Phase.ACTION, turn.phase)
 		game.put(alice.deck, Copper)
 		runBlocking { alice.gains(Silver) }
 		assertEquals(1, alice.hand.size)

@@ -500,7 +500,7 @@ at the start of your turn; Not optional "if you do".* (`CornucopiaGuildsTest`)
   Under Possession the possessed player gains nothing, so gets nothing.
 - **Footpad's rule is in every game it's in**, whether anyone has a Footpad: anyone who gains a
   card in an Action phase, on anyone's turn, draws a card, one per card gained. The start of a
-  turn counts as its Action phase; the Buy phase doesn't. Soothsayer's victims draw twice. A card
+  turn is in its Action phase; the Buy phase isn't. Soothsayer's victims draw twice. A card
   gained onto the deck can be the card drawn.
 
 ### Overpaying
