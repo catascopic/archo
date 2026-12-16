@@ -172,6 +172,27 @@ class Cards(unittest.TestCase):
 		chose = {"event": {"type": "optionsChosen", "player": 0, "options": ["Gain a Silver"], "cards": ["Silver"]}}
 		self.assertIn(screen.paint("Silver"), lines_of(chose, colors=True)[0])
 
+	def test_cards_put_onto_a_deck_are_logged_whoever_chose_to_put_them_there(self):
+		looking, deck = zone_ref("MOMENTARY", "looking at", 0), zone_ref("DECK", "deck", 0)
+		line = lines_of(moved("Copper", looking, deck, "PUT"))[0]
+		self.assertIn("Copper", line)
+		self.assertIn("deck", line)
+		self.assertTrue(line.strip().startswith("You"), "the viewer's own, as 'You'")
+
+	def test_cards_put_onto_a_deck_that_this_player_couldnt_see_are_just_a_card(self):
+		others = moved(None, zone_ref("HAND", "hand", 1), zone_ref("DECK", "deck", 1), "PUT")
+		line = lines_of(others)[0]
+		self.assertIn("Ann", line)
+		self.assertIn("a card", line)
+		self.assertNotIn("Copper", line)
+
+	def test_a_card_put_on_the_bottom_of_a_deck_says_so_and_the_top_doesnt(self):
+		hand, deck = zone_ref("HAND", "hand", 0), zone_ref("DECK", "deck", 0)
+		bottom = lines_of(moved("Copper", hand, deck, "PUT", placement="bottom"))[0]
+		top = lines_of(moved("Copper", hand, deck, "PUT"))[0]
+		self.assertIn("bottom", bottom)
+		self.assertNotIn("bottom", top)
+
 	def test_there_are_no_color_codes_if_colors_are_off(self):
 		self.assertNotIn("\x1b", "".join(lines_of(turn_started(), played("Copper"), bought("Silver"))))
 

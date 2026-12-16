@@ -332,6 +332,14 @@ class EventRenderer:
 				# Taking cards back from a face-down mat: everyone sees how many, only the owner which.
 				if source["kind"] == "MAT" and source.get("faceDown") and in_hand:
 					return f"{INDENT}{say("put", "puts")} {card} from {self.zone(source)} into {self.zone(target)}"
+				# Anything else put on a deck, whoever chose it (Cartographer's cards put back, Harbinger's): a card that
+				# wasn't seen is "a card", and the line is as long as the player's own, so a choice made for them is still logged.
+				if target["kind"] == "DECK":
+					where = {
+						"top": f"onto {self.zone(target)}",
+						"bottom": f"onto the bottom of {self.zone(target)}",
+					}.get(event["placement"], f"into {self.zone(target)}")
+					return f"{INDENT}{say("put", "puts")} {card} {where}"
 				return None
 			case "SET_ASIDE":
 				if is_face_down_mat:
