@@ -52,16 +52,17 @@ private fun cardsById(ids: List<Int>, options: List<Card>): List<Card> {
 	return chosen
 }
 
-internal fun asked(game: Game, choice: CardChoice) = Asked(
+internal fun asked(game: Game, choice: CardChoice) = offeredCards(game, choice.options).let { offered -> Asked(
 	Ask.Cards(
 		purpose = choice.purpose.name,
-		options = choice.options.map { OfferedCard(it.id, it.def.name, zoneRef(game, game.zoneOf(it)!!)) },
+		options = offered.cards,
 		min = choice.min,
 		max = choice.max,
 		optional = choice.optional,
 		subject = choice.subject?.let(::seenCard),
 		rule = choice.rule?.let(::ruleName),
 		wording = choice.wording?.let(::wordingInfo),
+		zone = offered.zone,
 	),
 ) { reply ->
 	val chosen = cardsById(reply.expect<ClientMessage.Cards>("cards").cards, choice.options)
@@ -69,6 +70,15 @@ internal fun asked(game: Game, choice: CardChoice) = Asked(
 	if (!fits) bad("Choose ${if (choice.optional) "none, or " else ""}${choice.min} to ${choice.max} cards")
 	choice.rule?.problemWith(chosen)?.let(::bad)
 	chosen
+} }
+
+/** Cards offered, and the one zone they're all in, if they are: then no card says its own. */
+private class Offered(val zone: ZoneRef?, val cards: List<OfferedCard>)
+
+private fun offeredCards(game: Game, cards: List<Card>): Offered {
+	val zones = cards.map { zoneRef(game, game.zoneOf(it)!!) }
+	val shared = zones.distinct().singleOrNull()
+	return Offered(shared, cards.mapIndexed { i, card -> OfferedCard(card.id, card.def.name, if (shared == null) zones[i] else null) })
 }
 
 /** What a prompt was worded from, as the protocol says it ([Wording]). */
@@ -130,8 +140,9 @@ private fun ruleName(rule: CardRule): String = when (rule) {
 /** A card from the Supply by id, or an Event by name, or neither to stop: one of what's offered, and not both. */
 internal fun asked(game: Game, choice: BuyChoice) = Asked(
 	Ask.Buy(
-		cards = choice.cards.map { OfferedCard(it.id, it.def.name, zoneRef(game, game.zoneOf(it)!!)) },
+		cards = offeredCards(game, choice.cards).cards,
 		events = choice.events.map { OfferedEvent(it.name) },
+		zone = offeredCards(game, choice.cards).zone,
 	),
 ) { reply ->
 	val buy = reply.expect<ClientMessage.Buy>("buy")

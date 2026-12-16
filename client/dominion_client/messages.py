@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 25
+PROTOCOL_VERSION = 26
 
 
 class BadMessage(Exception):
@@ -122,7 +122,7 @@ class OfferedCard(FromJson):
 
 	id: int
 	name: str
-	zone: ZoneRef
+	zone: ZoneRef | None = None  # only where the question's cards aren't all in one zone; see with_zones
 
 
 @dataclass(frozen=True)
@@ -244,6 +244,16 @@ class PlayerView(FromJson):
 # name for what the choice is for ("TRASH", "BLOCK_GAIN"). subject is the card it's about, if any.
 
 
+def with_zones(cards: tuple[OfferedCard, ...], shared: ZoneRef | None) -> tuple[OfferedCard, ...]:
+	"""
+	The cards, each with its zone: the server says it once for the question where they're all in one
+	zone, and for each card only where they aren't, but the rest of the client wants it on each.
+	"""
+	if shared is None:
+		return cards
+	return tuple(dataclasses.replace(card, zone=shared) for card in cards)
+
+
 @dataclass(frozen=True)
 class CostConstraint(FromJson):
 	"""A limit on cost: relation is "upTo", "exactly", "lessThan" (against limit) or "between" (low to high, in $)."""
@@ -308,6 +318,10 @@ class CardsAsk(FromJson):
 	subject: SeenCard | None = None
 	rule: str | None = None
 	wording: Wording | None = None
+	zone: ZoneRef | None = None  # where all the options are, if they're all in one zone
+
+	def __post_init__(self):
+		object.__setattr__(self, "options", with_zones(self.options, self.zone))
 
 
 @dataclass(frozen=True)
@@ -422,6 +436,10 @@ class BuyAsk(FromJson):
 
 	cards: tuple[OfferedCard, ...]
 	events: tuple[OfferedEvent, ...]
+	zone: ZoneRef | None = None  # where all the cards are (the Supply)
+
+	def __post_init__(self):
+		object.__setattr__(self, "cards", with_zones(self.cards, self.zone))
 
 
 type Ask = CardsAsk | OptionAsk | OptionsAsk | YesNoAsk | AmountAsk | PaymentAsk | NameAsk | OrderAsk | BuyAsk

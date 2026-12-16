@@ -94,6 +94,19 @@ class ReadingTheView(unittest.TestCase):
 		self.assertEqual((0, 1, "for +$1", "Bob", "hand", None), (wording.min, wording.max, wording.suffix, wording.done_by, wording.to, wording.verb))
 		self.assertEqual(((), (), None, None), (wording.allowed.except_types, wording.allowed.where, wording.allowed.names, wording.allowed.not_type))
 
+	def test_a_question_says_where_all_its_cards_are_once(self):
+		hand = {"kind": "HAND", "name": "hand", "owner": 0}
+		discard = {"kind": "DISCARD", "name": "discard pile", "owner": 0}
+		bare = lambda id_, name, zone=None: dict({"id": id_, "name": name}, **({"zone": zone} if zone else {}))
+		ask = ask_from_json({"type": "cards", "purpose": "TRASH", "min": 0, "max": 1, "optional": False, "zone": hand,
+			"options": [bare(1, "Copper"), bare(2, "Estate")]})
+		self.assertEqual(["HAND", "HAND"], [option.zone.kind for option in ask.options])
+		mixed = ask_from_json({"type": "cards", "purpose": "TRASH", "min": 0, "max": 1, "optional": False,
+			"options": [bare(1, "Copper", hand), bare(2, "Estate", discard)]})
+		self.assertEqual(["HAND", "DISCARD"], [option.zone.kind for option in mixed.options])
+		buy = ask_from_json({"type": "buy", "events": [], "zone": {"kind": "SUPPLY", "name": "Supply"}, "cards": [bare(5, "Silver")]})
+		self.assertEqual("SUPPLY", buy.cards[0].zone.kind)
+
 	def test_an_amount_question_says_what_it_is_for(self):
 		bid = ask_from_json({"type": "amount", "least": 3, "most": 40, "canPass": True, "purpose": "bid", "highBid": 2, "highBidder": 1})
 		self.assertEqual(("bid", 2, 1), (bid.purpose, bid.high_bid, bid.high_bidder))

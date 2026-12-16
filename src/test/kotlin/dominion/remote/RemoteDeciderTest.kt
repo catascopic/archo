@@ -78,7 +78,8 @@ class RemoteDeciderTest : CardTest(players = 3) {
 		assertEquals(0, question.player)
 		val ask = assertIs<Ask.Cards>(question.ask)
 		assertEquals(listOf("Copper"), ask.options.map { it.name })
-		assertEquals(ZoneKind.HAND, ask.options.single().zone.kind)
+		assertEquals(ZoneKind.HAND, ask.zone?.kind)
+		assertNull(ask.options.single().zone, "the question says where they all are")
 		val bobSeen = question.view.players[1]
 		assertNull(bobSeen.hand, "Alice doesn't see Bob's hand")
 		assertNull(bobSeen.deckSize, "nor how many cards are in his deck")

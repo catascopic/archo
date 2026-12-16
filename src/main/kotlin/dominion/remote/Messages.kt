@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 25
+const val PROTOCOL_VERSION = 26
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -406,6 +406,8 @@ sealed interface Ask {
 		val subject: SeenCard? = null,
 		val rule: String? = null,
 		val wording: Wording? = null,
+		/** Where all of [options] are, if they're all in one zone; if not, each says its own. */
+		val zone: ZoneRef? = null,
 	) : Ask
 
 	/**
@@ -464,7 +466,7 @@ sealed interface Ask {
 	 */
 	@Serializable
 	@SerialName("buy")
-	data class Buy(val cards: List<OfferedCard>, val events: List<OfferedEvent>) : Ask
+	data class Buy(val cards: List<OfferedCard>, val events: List<OfferedEvent>, val zone: ZoneRef? = null) : Ask
 
 	/** Put [cards] in order, top first. Reply with [ClientMessage.Cards], all of them. */
 	@Serializable
@@ -512,9 +514,12 @@ data class SpecInfo(
 @Serializable
 data class CostConstraint(val relation: String, val limit: CostInfo? = null, val low: Int? = null, val high: Int? = null)
 
-/** A card offered in a choice: which, and where it is. */
+/**
+ * A card offered in a choice: which, and where it is, if that isn't where the question says all
+ * of them are ([Ask.Cards.zone]): only Hermit's, from two zones, say it each.
+ */
 @Serializable
-data class OfferedCard(val id: Int, val name: String, val zone: ZoneRef)
+data class OfferedCard(val id: Int, val name: String, val zone: ZoneRef? = null)
 
 /** An Event offered to buy: its name. */
 @Serializable

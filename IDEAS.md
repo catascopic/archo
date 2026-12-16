@@ -223,6 +223,12 @@ those. The `OptionsChosen` event has the same `keys`, for the log. The engine ne
 choice's value was already there, and the keys are made from it when it's sent (`OptionKeys.kt`). The labels
 and the prompt stay, as the fallback. Still unstructured: the hand-written name prompts.
 
+**Where the cards are is on the question (protocol 26).** `Ask.Cards` and `Ask.Buy` have `zone`, where all
+of the options are, when they're all in one (nearly always); an `OfferedCard` then has no `zone`. Where they
+aren't (Hermit: the discard pile or the hand), there's no question `zone` and each card says its own. The
+Python client puts the question's zone on each card as it reads the message (`with_zones`), so the rest of it
+is as it was.
+
 **Amounts and payments have a purpose (protocol 25).** `Ask.Amount` has `purpose` ("bid", "payDebt",
 "spendCoffers", or "other" for one without), and for a bid the `highBid` so far and the seat that made it
 (`highBidder`), none if no one has bid; what a bid is for (Mountain Pass's VP) is only in the prompt.
