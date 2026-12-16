@@ -283,7 +283,7 @@ object Adventurer : KingdomCard("Adventurer", 6), Action {
 object Chancellor : KingdomCard("Chancellor", 3), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
-		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?")) putDeckIntoDiscardPile()
+		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?", Chancellor)) putDeckIntoDiscardPile()
 	}
 }
 

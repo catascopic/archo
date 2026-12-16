@@ -169,6 +169,8 @@ data class OptionChoice(
 	val prompt: String,
 	val options: List<Option>,
 	val subject: Card? = null,
+	/** The card asking, where its options don't say (a yes or no: Chancellor's), for a client to word the question by. */
+	val asker: CardDef? = null,
 ) {
 	val labels: List<String> get() = options.map { it.label }
 }

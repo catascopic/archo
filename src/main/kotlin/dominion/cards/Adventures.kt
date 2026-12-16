@@ -316,7 +316,7 @@ object Messenger : KingdomCard("Messenger", 4), Action, WhenGainThis {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(2)
-		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?")) putDeckIntoDiscardPile()
+		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?", Messenger)) putDeckIntoDiscardPile()
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {

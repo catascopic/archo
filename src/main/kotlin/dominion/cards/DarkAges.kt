@@ -514,7 +514,7 @@ object Sage : KingdomCard("Sage", 3), Action {
 object Scavenger : KingdomCard("Scavenger", 4), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
-		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?")) putDeckIntoDiscardPile()
+		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?", Scavenger)) putDeckIntoDiscardPile()
 		putOnDeck(AnyCard, from = discardPile)
 	}
 }

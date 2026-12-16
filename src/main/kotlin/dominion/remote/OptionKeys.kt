@@ -18,7 +18,7 @@ import kotlinx.serialization.Serializable
  *    two), and [card] the card (or Event or Landmark) it belongs to, if it's in one. Together
  *    they name the option for good: `Minion`, `Choice`, `COINS`.
  *  - `"card"`: a card, by [name]; `"pile"`: a Supply pile, by [name].
- *  - `"yesNo"`: [name] is `"yes"` or `"no"`.
+ *  - `"yesNo"`: [name] is `"yes"` or `"no"`, and [card] the card asking.
  *  - `"none"`: none of the above, where that's an option (a Reaction not revealed).
  *  - `"other"`: anything else, which a client can show only by its label (an Embargo token to use).
  */
@@ -34,7 +34,7 @@ private val OWNERS: Map<Class<*>, String> by lazy {
 }
 
 /** The key of an option's [value], the thing the card code chose it by ([dominion.game.Option.value]). */
-internal fun optionKey(value: Any?): OptionKey = when (value) {
+internal fun optionKey(value: Any?, asker: CardDef? = null): OptionKey = when (value) {
 	null -> OptionKey("none")
 	// An enum constant can have a body, which makes its class a subclass of the enum: the enum is then the superclass.
 	is Enum<*> -> {
@@ -45,6 +45,6 @@ internal fun optionKey(value: Any?): OptionKey = when (value) {
 	is CardDef -> OptionKey("card", name = value.name)
 	is SupplyPile -> OptionKey("pile", name = value.name)
 	is PileForToken -> OptionKey("pile", name = value.pile.name)
-	is Boolean -> OptionKey("yesNo", name = if (value) "yes" else "no")
+	is Boolean -> OptionKey("yesNo", name = if (value) "yes" else "no", card = asker?.name)
 	else -> OptionKey("other")
 }

@@ -223,6 +223,12 @@ those. The `OptionsChosen` event has the same `keys`, for the log. The engine ne
 choice's value was already there, and the keys are made from it when it's sent (`OptionKeys.kt`). The labels
 and the prompt stay, as the fallback. Still unstructured: the hand-written name prompts.
 
+**Yes and no says who's asking.** A yes/no that isn't about a card (`mayDo` is: it has its purpose and card) is
+an option question, so its `yesNo` keys carry the `card` asking (`yesNo(prompt, asker)`: Chancellor, Messenger,
+Scavenger's "put your deck into your discard pile"). A card's own "choose one" is not numbered (`Minion-1`):
+its key is the card, the enum's name and the constant's, which don't change if a choice is added or
+reordered, and say what the choice is.
+
 **Where the cards are is on the question (protocol 26).** `Ask.Cards` and `Ask.Buy` have `zone`, where all
 of the options are, when they're all in one (nearly always); an `OfferedCard` then has no `zone`. Where they
 aren't (Hermit: the discard pile or the hand), there's no question `zone` and each card says its own. The

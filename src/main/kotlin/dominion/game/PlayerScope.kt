@@ -1291,10 +1291,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		prompt: String = "Choose one",
 		subject: Card? = null,
 		inLog: Boolean = true,
+		asker: CardDef? = null,
 		label: (T) -> String = ::labelOf,
 	): T {
 		require(options.isNotEmpty()) { "Nothing to choose from for \"$prompt\"" }
-		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject)
+		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject, asker)
 		val index = ask { it.chooseOption(game, player, choice) }
 		require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }
 		if (inLog) game.record(GameEvent.OptionsChosen(player.id, listOf(choice.labels[index]), listOf(options[index])))
@@ -1338,8 +1339,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun mayPutOnDeck(card: Tracked): Boolean =
 		game.isTrackable(card) && mayDo(Purpose.TOP_DECK, card.card) && putOnDeck(card)
 
-	suspend fun yesNo(prompt: String, subject: Card? = null): Boolean =
-		choose(listOf(true, false), prompt, subject, inLog = false) { if (it) "Yes" else "No" }
+	suspend fun yesNo(prompt: String, asker: CardDef, subject: Card? = null): Boolean =
+		choose(listOf(true, false), prompt, subject, inLog = false, asker = asker) { if (it) "Yes" else "No" }
 
 	/**
 	 * "Choose two: …; the choices must be different" (Pawn, Courtier). The player picks [count]

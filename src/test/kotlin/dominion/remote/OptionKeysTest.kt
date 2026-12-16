@@ -25,6 +25,7 @@ class OptionKeysTest : CardTest(players = 2) {
 		assertEquals(OptionKey("pile", name = "Silver"), optionKey(game.supply.pileNamed("Silver")))
 		assertEquals(OptionKey("yesNo", name = "yes"), optionKey(true))
 		assertEquals(OptionKey("yesNo", name = "no"), optionKey(false))
+		assertEquals(OptionKey("yesNo", name = "yes", card = "Chancellor"), optionKey(true, dominion.cards.Chancellor))
 		assertEquals(OptionKey("none"), optionKey(null))
 		assertEquals(OptionKey("other"), optionKey(42))
 	}
