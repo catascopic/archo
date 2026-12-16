@@ -37,8 +37,10 @@ import dominion.game.differentlyNamedCount
 
 internal fun seenCard(card: Card) = SeenCard(card.id, card.def.name)
 
-/** What [def] costs now, Potion included: "$4", "$4P". */
-internal fun costNow(game: Game, def: CardDef): String = "${game.costOf(def)}"
+internal fun costInfo(cost: Cost) = CostInfo(cost.coins, cost.potions, cost.debt)
+
+/** What [def] costs now: $, Potions and Debt. */
+internal fun costNow(game: Game, def: CardDef): CostInfo = costInfo(game.costOf(def))
 
 internal fun zoneRef(game: Game, zone: Zone): ZoneRef {
 	// `?.let` gives the owner's Player, or null for a zone no one owns.
@@ -72,13 +74,13 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	colonies = game.usesColonies,
 	shelters = game.usesShelters,
 	cards = game.cardsInGame.map {
-		CardInfo(it.name, "${it.printedCost}", game.lastingTypesOf(it).map { type -> "$type" }, summaryOf(it))
+		CardInfo(it.name, costInfo(it.printedCost), game.lastingTypesOf(it).map { type -> "$type" }, summaryOf(it))
 	},
 	piles = game.kingdom.filter { it !is KingdomCard }.map { pile ->
-		CardInfo(pile.name, "${pile.printedCost}", pile.types.map { "$it" }, pileSummaryOf(pile))
+		CardInfo(pile.name, costInfo(pile.printedCost), pile.types.map { "$it" }, pileSummaryOf(pile))
 	},
-	events = game.events.map { CardInfo(it.name, "${it.cost}", listOf("Event"), summaryOf(it)) },
-	landmarks = game.landmarks.map { CardInfo(it.name, "", listOf("Landmark"), summaryOf(it)) },
+	events = game.events.map { CardInfo(it.name, costInfo(it.cost), listOf("Event"), summaryOf(it)) },
+	landmarks = game.landmarks.map { CardInfo(it.name, null, listOf("Landmark"), summaryOf(it)) },
 	cheats = cheats,
 	bots = bots,
 	undo = undo,
@@ -131,7 +133,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.OngoingAbilityResolved -> EventData.OngoingAbilityResolved(event.player.index, seenCard(event.card))
 	is GameEvent.MinusTokenChanged -> EventData.MinusTokenChanged(event.player.index, event.token.name, event.on)
 	is GameEvent.Bought ->
-		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it == Cost.ZERO }?.toString())
+		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it == Cost.ZERO }?.let(::costInfo))
 	is GameEvent.EventBought -> EventData.EventBought(event.player.index, event.event.name)
 	is GameEvent.Given -> EventData.Given(event.by.index, event.to.index, event.card.name, event.onDeck)
 	is GameEvent.PileTokenMoved -> EventData.PileTokenMoved(event.player.index, event.token.name, event.pile, event.token.label)

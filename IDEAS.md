@@ -143,6 +143,13 @@ it as such: `Main` sets UTF-8 output in emoji mode, and the generated `dominion.
 `chcp 65001` first (a `doLast` on `startScripts` in build.gradle.kts). `gradlew run` doesn't use
 the .bat, so there the terminal needs `chcp 65001` by hand.
 
+**Costs are numbers on the wire (protocol 17).** The one place the text above stops: a cost
+sent to a client (`CardInfo`, `OfferedCard`, `OfferedEvent`, `PileInfo`, and what a `bought` event
+overpaid) is `CostInfo(coins, potions, debt)`, and none for a Landmark, so a client shows it as it
+likes (the Python client's `Screen.cost`) and never reads "$4P" back. Prose that mentions amounts
+(summaries, prompts, the log's plain lines) is still written the plain way, and is next in line
+for a token markup (planned: `{$2}`, `{P}`, `{D8}`).
+
 **The Python client shows emoji and colors by default** (`--plain`, `-p`, for plain text: `--symbols plain
 --no-colors`; each of those still works alone, and a later option wins: `--plain --colors`). They're
 settings of the client's `Screen` and its command lines (`add_display_options`); `Screen()` itself still
@@ -463,8 +470,8 @@ An example, a Chapel:
 {"type": "question", "id": 12, "player": 0, "prompt": "Trash up to 4 cards from your hand",
  "coffers": 0,
  "ask": {"type": "cards", "purpose": "TRASH", "min": 0, "max": 4, "optional": false,
-         "options": [{"id": 31, "name": "Copper", "cost": "$0", "zone": {"kind": "HAND", "name": "hand", "owner": 0}},
-                     {"id": 35, "name": "Estate", "cost": "$2", "zone": {"kind": "HAND", "name": "hand", "owner": 0}}]},
+         "options": [{"id": 31, "name": "Copper", "cost": {"coins": 0, "potions": 0, "debt": 0}, "zone": {"kind": "HAND", "name": "hand", "owner": 0}},
+                     {"id": 35, "name": "Estate", "cost": {"coins": 2, "potions": 0, "debt": 0}, "zone": {"kind": "HAND", "name": "hand", "owner": 0}}]},
  "view": {"…": "…"}}
 {"type": "cards", "question": 12, "cards": [31, 35]}
 ```

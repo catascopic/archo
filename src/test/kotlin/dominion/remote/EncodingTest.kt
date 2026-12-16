@@ -30,8 +30,8 @@ class EncodingTest : CardTest(players = 2, kingdom = listOf(Village, Bridge, Cha
 	fun `the welcome describes the cards as they are all game, even when sent partway through a turn that changes them`() {
 		aliceInheritsVillage()
 		play(Bridge) // cards cost $1 less this turn
-		assertEquals(CardInfo("Estate", "\$2", listOf("Victory"), welcomed("Estate").summary), welcomed("Estate"), "not a Command Action, nor \$1")
-		assertEquals("\$3", welcomed("Village").cost)
+		assertEquals(CardInfo("Estate", CostInfo(2), listOf("Victory"), welcomed("Estate").summary), welcomed("Estate"), "not a Command Action, nor \$1")
+		assertEquals(CostInfo(3), welcomed("Village").cost)
 		assertEquals(listOf("Treasure", "Curse"), welcomed("Curse").types, "Charlatan makes Curses Treasures all game")
 	}
 

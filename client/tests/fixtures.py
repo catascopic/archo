@@ -4,15 +4,15 @@ from dominion_client.messages import PROTOCOL_VERSION, CardsAsk, OfferedCard
 
 
 CARDS = [
-	{"name": "Copper", "cost": "$0", "types": ["Treasure"], "summary": "$1."},
-	{"name": "Silver", "cost": "$3", "types": ["Treasure"], "summary": "$2."},
-	{"name": "Gold", "cost": "$6", "types": ["Treasure"], "summary": "$3."},
-	{"name": "Crown", "cost": "$5", "types": ["Action", "Treasure"], "summary": "Play an Action twice, or in the Buy phase a Treasure."},
-	{"name": "Spoils", "cost": "$0", "types": ["Treasure"], "summary": "$3. Returns to the Spoils pile when played."},
-	{"name": "Estate", "cost": "$2", "types": ["Victory"], "summary": "1 VP."},
-	{"name": "Smithy", "cost": "$4", "types": ["Action"], "summary": "+3 Cards."},
-	{"name": "Throne Room", "cost": "$4", "types": ["Action"], "summary": "Play an Action twice."},
-	{"name": "Familiar", "cost": "$3P", "types": ["Action", "Attack"], "summary": "+1 Card, +1 Action. Others gain a Curse."},
+	{"name": "Copper", "cost": {"coins": 0, "potions": 0, "debt": 0}, "types": ["Treasure"], "summary": "$1."},
+	{"name": "Silver", "cost": {"coins": 3, "potions": 0, "debt": 0}, "types": ["Treasure"], "summary": "$2."},
+	{"name": "Gold", "cost": {"coins": 6, "potions": 0, "debt": 0}, "types": ["Treasure"], "summary": "$3."},
+	{"name": "Crown", "cost": {"coins": 5, "potions": 0, "debt": 0}, "types": ["Action", "Treasure"], "summary": "Play an Action twice, or in the Buy phase a Treasure."},
+	{"name": "Spoils", "cost": {"coins": 0, "potions": 0, "debt": 0}, "types": ["Treasure"], "summary": "$3. Returns to the Spoils pile when played."},
+	{"name": "Estate", "cost": {"coins": 2, "potions": 0, "debt": 0}, "types": ["Victory"], "summary": "1 VP."},
+	{"name": "Smithy", "cost": {"coins": 4, "potions": 0, "debt": 0}, "types": ["Action"], "summary": "+3 Cards."},
+	{"name": "Throne Room", "cost": {"coins": 4, "potions": 0, "debt": 0}, "types": ["Action"], "summary": "Play an Action twice."},
+	{"name": "Familiar", "cost": {"coins": 3, "potions": 1, "debt": 0}, "types": ["Action", "Attack"], "summary": "+1 Card, +1 Action. Others gain a Curse."},
 ]
 
 
@@ -53,7 +53,7 @@ def view(hand=(), coffers=0, turn=True, debt=0):
 			},
 			{"seat": 1, "name": "Bot", "handSize": 5, "inPlay": [], "zones": [], "vpTokens": 0, "coffers": 0, "score": 3, "tokens": []},
 		],
-		"supply": [{"name": "Silver", "top": {"id": 50, "name": "Silver"}, "cost": "$3", "size": 40, "notes": []}],
+		"supply": [{"name": "Silver", "top": {"id": 50, "name": "Silver"}, "cost": {"coins": 3, "potions": 0, "debt": 0}, "size": 40, "notes": []}],
 		"otherPiles": [],
 		"trash": [],
 		"shared": [],

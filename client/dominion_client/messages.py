@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 16
+PROTOCOL_VERSION = 17
 
 
 class BadMessage(Exception):
@@ -104,6 +104,17 @@ class ZoneRef(FromJson):
 
 
 @dataclass(frozen=True)
+class Cost(FromJson):
+	"""What something costs: $ (coins), Potions and Debt. How it's written is the screen's business."""
+
+	DESCRIPTION = "cost"
+
+	coins: int = 0
+	potions: int = 0
+	debt: int = 0
+
+
+@dataclass(frozen=True)
 class OfferedCard(FromJson):
 	"""A card offered in a choice: which, what it costs now, and where it is."""
 
@@ -111,7 +122,7 @@ class OfferedCard(FromJson):
 
 	id: int
 	name: str
-	cost: str
+	cost: Cost
 	zone: ZoneRef
 
 
@@ -129,7 +140,7 @@ class PileInfo(FromJson):
 
 	name: str
 	top: SeenCard | None
-	cost: str | None
+	cost: Cost | None
 	size: int
 	notes: tuple[str, ...]
 	cards: tuple[str, ...] | None = None
@@ -333,7 +344,7 @@ class OfferedEvent(FromJson):
 	DESCRIPTION = "offered Event"
 
 	name: str
-	cost: str
+	cost: Cost
 
 
 @dataclass(frozen=True)

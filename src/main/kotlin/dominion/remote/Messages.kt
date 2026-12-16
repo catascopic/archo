@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 16
+const val PROTOCOL_VERSION = 17
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -70,13 +70,20 @@ enum class ZoneKind { HAND, DECK, DISCARD, PLAY, TRASH, SUPPLY, PILE, MAT, SET_A
 data class ZoneRef(val kind: ZoneKind, val name: String, val owner: Int? = null, val faceDown: Boolean = false)
 
 /**
- * One card in the game, for a client to look up by name: its printed cost, its types for the
- * whole game, and its summary. The same whenever it's sent, even partway through a turn that
- * changes them: what's different for now comes with each view ([PlayerView.typesNow], a pile's
- * [PileInfo.cost]).
+ * What something costs, as numbers for the client to show as it likes (protocol 17 stopped sending
+ * "$4P"): $ ([coins]), Potions and Debt, as in the engine's `Cost`.
  */
 @Serializable
-data class CardInfo(val name: String, val cost: String, val types: List<String>, val summary: String)
+data class CostInfo(val coins: Int = 0, val potions: Int = 0, val debt: Int = 0)
+
+/**
+ * One card in the game, for a client to look up by name: its printed cost (none for a Landmark), its
+ * types for the whole game, and its summary. The same whenever it's sent, even partway through a
+ * turn that changes them: what's different for now comes with each view ([PlayerView.typesNow], a
+ * pile's [PileInfo.cost]).
+ */
+@Serializable
+data class CardInfo(val name: String, val cost: CostInfo?, val types: List<String>, val summary: String)
 
 /** What the server sends. */
 @Serializable
@@ -428,11 +435,11 @@ sealed interface Ask {
 
 /** A card offered in a choice: which, what it costs now, and where it is. */
 @Serializable
-data class OfferedCard(val id: Int, val name: String, val cost: String, val zone: ZoneRef)
+data class OfferedCard(val id: Int, val name: String, val cost: CostInfo, val zone: ZoneRef)
 
 /** An Event offered to buy: its name and cost. */
 @Serializable
-data class OfferedEvent(val name: String, val cost: String)
+data class OfferedEvent(val name: String, val cost: CostInfo)
 
 /** One event as the player saw it. Clients word the log from the data themselves (protocol 15 stopped sending lines of text). */
 @Serializable
@@ -484,10 +491,10 @@ sealed interface EventData {
 	@SerialName("minusTokenChanged")
 	data class MinusTokenChanged(val player: Int, val token: String, val on: Boolean) : EventData
 
-	/** [overpaid] is how much more than its cost was paid, if any ("$2"). */
+	/** [overpaid] is how much more than its cost was paid, if any. */
 	@Serializable
 	@SerialName("bought")
-	data class Bought(val player: Int, val card: String, val overpaid: String? = null) : EventData
+	data class Bought(val player: Int, val card: String, val overpaid: CostInfo? = null) : EventData
 
 	/** [event] is the Event's name. */
 	@Serializable
@@ -691,7 +698,7 @@ data class ZoneInfo(val zone: ZoneRef, val count: Int, val cards: List<SeenCard>
 data class PileInfo(
 	val name: String,
 	val top: SeenCard?,
-	val cost: String?,
+	val cost: CostInfo?,
 	val size: Int,
 	val notes: List<String>,
 	val cards: List<String>? = null,

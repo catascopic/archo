@@ -4,7 +4,7 @@ import argparse
 import unittest
 
 from dominion_client.client import Client
-from dominion_client.messages import OrderAsk, PlayerView
+from dominion_client.messages import Cost, OrderAsk, PlayerView
 from dominion_client.screen import CardBook, Screen, add_display_options, collapse_repeats, join_bonuses
 
 from .fixtures import CARDS, view
@@ -33,6 +33,36 @@ class DisplayOptions(unittest.TestCase):
 		self.assertEqual(("plain", False), self.parse("--colors", "--plain"))
 
 
+class ShowingCosts(unittest.TestCase):
+	"""A cost is numbers from the server, shown in the screen's symbols without any text being read back."""
+
+	COSTS = [
+		(Cost(4), "$4", "4🪙"),
+		(Cost(0), "$0", "0🪙"),
+		(Cost(4, potions=1), "$4P", "4🪙🧪"),
+		(Cost(0, potions=1), "$0P", "0🪙🧪"),
+		(Cost(0, debt=8), "8D", "8🛑"),
+		(Cost(4, debt=3), "$4 3D", "4🪙 3🛑"),
+	]
+
+	def test_a_cost_is_written_in_plain_text_or_emoji(self):
+		for cost, plain, emoji in self.COSTS:
+			with self.subTest(cost=cost):
+				self.assertEqual(plain, Screen("plain").cost(cost))
+				self.assertEqual(emoji, Screen("emoji").cost(cost))
+
+	def test_no_cost_is_nothing_shown(self):
+		self.assertEqual("", Screen("emoji").cost(None))
+		self.assertEqual("", Screen("plain").cost_of(None))
+
+	def test_a_cost_still_in_json_is_shown_the_same(self):
+		self.assertEqual("4🪙 3🛑", Screen("emoji").cost_of({"coins": 4, "potions": 0, "debt": 3}))
+
+	def test_a_landmark_with_no_cost_is_described_without_one(self):
+		landmark = {"name": "Wall", "types": ["Landmark"], "summary": "-1 VP per card after 15."}
+		self.assertEqual("(Landmark): -1 VP per card after 15.", Screen("plain").about_card(landmark))
+
+
 class Showing(unittest.TestCase):
 	def test_cards_are_listed_by_type_then_cost(self):
 		screen = Screen()
@@ -51,9 +81,9 @@ class Showing(unittest.TestCase):
 
 	def test_cards_with_the_same_dollar_cost_are_listed_most_debt_first(self):
 		book = CardBook([
-			{"name": "Engineer", "cost": "4D", "types": ["Action"]},
-			{"name": "City Quarter", "cost": "8D", "types": ["Action"]},
-			{"name": "Wedding", "cost": "$4 3D", "types": ["Event"]},
+			{"name": "Engineer", "cost": {"coins": 0, "potions": 0, "debt": 4}, "types": ["Action"]},
+			{"name": "City Quarter", "cost": {"coins": 0, "potions": 0, "debt": 8}, "types": ["Action"]},
+			{"name": "Wedding", "cost": {"coins": 4, "potions": 0, "debt": 3}, "types": ["Event"]},
 		])
 		self.assertEqual(["City Quarter", "Engineer"], sorted(["Engineer", "City Quarter"], key=book.sort_key))
 
@@ -119,7 +149,7 @@ class Showing(unittest.TestCase):
 		castles = ["Humble Castle", "Crumbling Castle", "Small Castle", "Small Castle"]
 		table = dict(
 			view(),
-			supply=[{"name": "Castles", "top": {"id": 7, "name": "Humble Castle"}, "cost": "$3", "size": 4, "notes": [], "cards": castles}],
+			supply=[{"name": "Castles", "top": {"id": 7, "name": "Humble Castle"}, "cost": {"coins": 3, "potions": 0, "debt": 0}, "size": 4, "notes": [], "cards": castles}],
 		)
 		client.show_supply(PlayerView.from_json(table))
 		lines = "".join(shown).splitlines()
@@ -140,12 +170,12 @@ class Showing(unittest.TestCase):
 		self.assertEqual("Alms", Screen().paint_event("Alms"))
 		shown = []
 		client = Client(Screen(colors=True, write=shown.append), lambda: None)
-		client.screen.book = CardBook(CARDS, events=[{"name": "Alms", "cost": "$0", "types": [], "summary": ""}])
+		client.screen.book = CardBook(CARDS, events=[{"name": "Alms", "cost": {"coins": 0, "potions": 0, "debt": 0}, "types": [], "summary": ""}])
 		client.show_cards()
 		self.assertIn("\x1b[38;2;160;160;160mAlms\x1b[0m", "".join(shown))
 		# And in the kingdom the welcome shows.
 		shown.clear()
-		client.show_setup({"events": [{"name": "Alms", "cost": "$0"}]})
+		client.show_setup({"events": [{"name": "Alms", "cost": {"coins": 0, "potions": 0, "debt": 0}}]})
 		self.assertIn("\x1b[38;2;160;160;160mAlms\x1b[0m $0", "".join(shown))
 
 	def test_each_question_says_which_cards_have_other_types_for_now(self):
@@ -180,8 +210,8 @@ class Showing(unittest.TestCase):
 	def test_shelters_are_red_and_ruins_brown(self):
 		screen = Screen(colors=True)
 		screen.book = CardBook([
-			{"name": "Hovel", "cost": "$1", "types": ["Reaction", "Shelter"], "summary": ""},
-			{"name": "Ruined Village", "cost": "$0", "types": ["Action", "Ruins"], "summary": ""},
+			{"name": "Hovel", "cost": {"coins": 1, "potions": 0, "debt": 0}, "types": ["Reaction", "Shelter"], "summary": ""},
+			{"name": "Ruined Village", "cost": {"coins": 0, "potions": 0, "debt": 0}, "types": ["Action", "Ruins"], "summary": ""},
 		])
 		self.assertEqual("\x1b[38;2;225;70;60mHovel\x1b[0m", screen.paint("Hovel"))
 		self.assertEqual("\x1b[38;2;150;100;60mRuined Village\x1b[0m", screen.paint("Ruined Village"))

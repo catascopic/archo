@@ -9,6 +9,8 @@ import re
 import sys
 from collections.abc import Callable, Sequence
 
+from .messages import Cost
+
 
 NAME_WIDTH = 18
 
@@ -102,24 +104,6 @@ def collapse_repeats(lines: list[str]) -> list[str]:
 	return result
 
 
-def about_card(card: dict) -> str:
-	"""What 'cards' says of a card after its name, like "($4, Action): +3 Cards." for Smithy, or "(Landmark): …" with no cost."""
-	parts = [part for part in (card["cost"], "-".join(card["types"])) if part]
-	return f"({", ".join(parts)}): {card["summary"]}"
-
-
-def cost_value(cost: str | None) -> tuple[int, int, int]:
-	"""A cost's $, Potions and Debt: '$4P' as (4, 1, 0), '$4 3D' as (4, 0, 3), '8D' as (0, 0, 8)."""
-	money = MONEY.search(cost or "")
-	debt = DEBT.search(cost or "")
-	coins, potions = (int(money.group(1) or 0), len(money.group(2))) if money else (0, 0)
-	return coins, potions, int(debt.group(1)) if debt else 0
-
-
-def cost_text(coins: int, potions: int = 0) -> str:
-	return f"${coins}" + "P" * potions
-
-
 class CardBook:
 	"""
 	The game's cards, from the welcome: each one's printed cost, types and what it does. Also the kingdom's
@@ -141,14 +125,19 @@ class CardBook:
 		"""A card's types now: the welcome's, unless the latest view says they're different for now."""
 		return self.types_now.get(name) or self.by_name.get(name, {}).get("types", [])
 
+	def cost(self, name: str) -> Cost | None:
+		"""A card's printed cost, from the welcome; None for what has none (a Landmark) or isn't known."""
+		data = self.by_name.get(name, {}).get("cost")
+		return Cost.from_json(data) if data else None
+
 	def is_type(self, name: str, card_type: str) -> bool:
 		return card_type in self.types(name)
 
 	def sort_key(self, name: str):
 		"""The order cards are listed in: by type (Actions, then Treasures, ...), then most expensive first."""
 		orders = [TYPE_ORDER.index(t) for t in self.types(name) if t in TYPE_ORDER]
-		coins, potions, debt = cost_value(self.by_name.get(name, {}).get("cost"))
-		return min(orders, default=len(TYPE_ORDER)), -coins, -potions, -debt, name
+		cost = self.cost(name) or Cost()
+		return min(orders, default=len(TYPE_ORDER)), -cost.coins, -cost.potions, -cost.debt, name
 
 	def color(self, name: str) -> tuple[int, int, int]:
 		return color_of_types(self.types(name))
@@ -177,6 +166,34 @@ class Screen:
 			return text
 		coins = MONEY.sub(lambda m: m.group(1) + "🪙" + "🧪" * len(m.group(2)), text)
 		return DEBT.sub(lambda m: m.group(1) + "🛑", coins)
+
+	def coins(self, amount: int) -> str:
+		"""An amount of $: "$3", or "3🪙"."""
+		return f"{amount}🪙" if self.symbols == "emoji" else f"${amount}"
+
+	def cost(self, cost: Cost | None) -> str:
+		"""
+		A cost in this screen's symbols: "$4", "$4P" with a Potion, "8D" with Debt (the $ is left out
+		when it's $0 and there's Debt), "$4 3D" with both; or "4🪙🧪", "8🛑", "4🪙 3🛑". Nothing for no cost.
+		"""
+		if cost is None:
+			return ""
+		emoji = self.symbols == "emoji"
+		parts = []
+		if cost.coins or cost.potions or not cost.debt:
+			parts.append(self.coins(cost.coins) + ("🧪" if emoji else "P") * cost.potions)
+		if cost.debt:
+			parts.append(f"{cost.debt}🛑" if emoji else f"{cost.debt}D")
+		return " ".join(parts)
+
+	def cost_of(self, data: dict | None) -> str:
+		"""The same for a cost still as JSON, in a dictionary's "cost" (the welcome's); nothing if there's none."""
+		return self.cost(Cost.from_json(data) if data else None)
+
+	def about_card(self, card: dict) -> str:
+		"""What 'cards' says of a card after its name, like "($4, Action): +3 Cards." for Smithy, or "(Landmark): …" with no cost."""
+		parts = [part for part in (self.cost_of(card.get("cost")), "-".join(card["types"])) if part]
+		return f"({", ".join(parts)}): {card["summary"]}"
 
 	def line(self, text: str = "") -> None:
 		self.write(self.render(text) + "\n")

@@ -9,7 +9,7 @@ from . import menu
 from .autoplay import SETTINGS, Autoplay
 from .events import EventRenderer
 from .messages import (
-	AmountAsk, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
+	AmountAsk, BuyAsk, CardsAsk, Cost, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
 )
 from .parsing import (
@@ -17,7 +17,7 @@ from .parsing import (
 	written_payment,
 	to_int, tokens,
 )
-from .screen import NAME_WIDTH, CardBook, Screen, about_card, collapse_repeats, cost_text, join_bonuses
+from .screen import NAME_WIDTH, CardBook, Screen, collapse_repeats, join_bonuses
 
 
 class Quit(Exception):
@@ -527,10 +527,10 @@ class Client:
 		"""The kingdom, with costs, then the extra piles ("Bane: Pawn") and whether it's with Colonies or Shelters, as the console game starts."""
 		kingdom = welcome.get("kingdom", [])
 		if kingdom:
-			self.line("Kingdom: " + ", ".join(f"{self.screen.paint(name)} {self.book.by_name.get(name, {}).get("cost", "")}" for name in kingdom))
+			self.line("Kingdom: " + ", ".join(f"{self.screen.paint(name)} {self.screen.cost(self.book.cost(name))}" for name in kingdom))
 		events = welcome.get("events", [])
 		if events:
-			self.line("Events: " + ", ".join(f"{self.screen.paint_event(event["name"])} {event["cost"]}" for event in events))
+			self.line("Events: " + ", ".join(f"{self.screen.paint_event(event["name"])} {self.screen.cost_of(event["cost"])}" for event in events))
 		landmarks = welcome.get("landmarks", [])
 		if landmarks:
 			self.line("Landmarks: " + ", ".join(self.screen.paint_landmark(landmark["name"]) for landmark in landmarks))
@@ -759,7 +759,7 @@ class Client:
 		"""The Buy phase with Events: one list, the Supply's cards and then the Events, chosen by number or name, or Enter to stop."""
 		view, seat = PlayerView.from_json(question["view"]), question["player"]
 		names = [card.name for card in ask.cards] + [event.name for event in ask.events]
-		labels = [self.describe_option(view, [card], True) for card in ask.cards] + [f"{self.screen.paint_event(event.name.ljust(NAME_WIDTH))} {event.cost}  (Event)" for event in ask.events]
+		labels = [self.describe_option(view, [card], True) for card in ask.cards] + [f"{self.screen.paint_event(event.name.ljust(NAME_WIDTH))} {self.screen.cost(event.cost)}  (Event)" for event in ask.events]
 
 		def render() -> None:
 			self.line()
@@ -797,7 +797,7 @@ class Client:
 			return self.screen.paint(name) + note + ("" if len(copies) == 1 else f" x{len(copies)}")
 		pile = next((p for p in view.supply if p.top and p.top.id == copies[0].id), None)
 		left = pile.size if pile else 0
-		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {copies[0].cost}  ({left} left)"
+		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {self.screen.cost(copies[0].cost)}  ({left} left)"
 
 	def choose_option(self, question: dict, ask: OptionAsk) -> dict:
 		options = ask.options
@@ -975,7 +975,7 @@ class Client:
 			ignored = " (more +Actions ignored)" if turn.actions_ignored else ""
 			coffers = f" | Coffers {me.coffers}" if me.coffers > 0 else ""
 			debt = f" | Debt {me.debt}" if me.debt > 0 else ""
-			counters = f"Actions {turn.actions}{ignored} | Buys {turn.buys} | {cost_text(turn.coins, turn.potions)}{coffers}{debt}"
+			counters = f"Actions {turn.actions}{ignored} | Buys {turn.buys} | {self.screen.cost(Cost(turn.coins, turn.potions))}{coffers}{debt}"
 			cheats = "    " + self.screen.warn("Cheats on") if self.cheats else ""
 			self.line(f"{counters}    {self.end_of_game(view)}{cheats}")
 			if me.in_play:
@@ -1059,7 +1059,7 @@ class Client:
 				# An empty pile has no top card to ask, so it's colored by the types the server sends for it.
 				self.line(f"  {self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))} (empty){notes}")
 			else:
-				self.line(f"  {self.screen.paint(top.name, pile.name.ljust(NAME_WIDTH))} {pile.cost}  {pile.size} left{notes}")
+				self.line(f"  {self.screen.paint(top.name, pile.name.ljust(NAME_WIDTH))} {self.screen.cost(pile.cost)}  {pile.size} left{notes}")
 			# A pile of different cards that may be looked through (Castles) has them listed below it, top first.
 			if pile.cards:
 				self.line(f"  {"".ljust(NAME_WIDTH)} {self.screen.in_order(list(pile.cards))}")
@@ -1071,12 +1071,12 @@ class Client:
 			# A pile of one card is that card's color, even used up; a pile of several has no types to color by.
 			name = self.screen.paint_types(pile.types, pile.name.ljust(NAME_WIDTH))
 			if len(set(cards)) == 1:
-				contents = f"{pile.cost}  {pile.size} left"
+				contents = f"{self.screen.cost(pile.cost)}  {pile.size} left"
 			else:
 				contents = self.screen.grouped(cards) or "(empty)"
 			self.line(f"  {name} {contents}  ({", ".join(pile.notes)})")
 		for event in self.book.events:
-			self.line(f"  {self.screen.paint_event(event["name"].ljust(NAME_WIDTH))} {event["cost"]}  (Event)")
+			self.line(f"  {self.screen.paint_event(event["name"].ljust(NAME_WIDTH))} {self.screen.cost_of(event["cost"])}  (Event)")
 		for landmark in self.book.landmarks:
 			vp = view.landmark_vp.get(landmark["name"], 0)
 			self.line(f"  {self.screen.paint_landmark(landmark["name"].ljust(NAME_WIDTH))} (Landmark)" + (f"  {vp} VP" if vp else ""))
@@ -1088,11 +1088,11 @@ class Client:
 	def show_cards(self) -> None:
 		self.line()
 		for card in self.book.cards:
-			self.line(f"  {self.screen.paint(card["name"])} {about_card(card)}")
+			self.line(f"  {self.screen.paint(card["name"])} {self.screen.about_card(card)}")
 		for event in self.book.events:
-			self.line(f"  {self.screen.paint_event(event["name"])} {about_card(event)}")
+			self.line(f"  {self.screen.paint_event(event["name"])} {self.screen.about_card(event)}")
 		for landmark in self.book.landmarks:
-			self.line(f"  {self.screen.paint_landmark(landmark["name"])} {about_card(landmark)}")
+			self.line(f"  {self.screen.paint_landmark(landmark["name"])} {self.screen.about_card(landmark)}")
 
 	def show_card_list(self, labels: list[str], names: list[str]) -> None:
 		"""
@@ -1106,7 +1106,7 @@ class Client:
 		for text, name in zip(numbered, names):
 			card = self.book.by_name.get(name)
 			if self.details and card:
-				text += " " * (column - self.screen.shown_width(text) + 3) + about_card(card)
+				text += " " * (column - self.screen.shown_width(text) + 3) + self.screen.about_card(card)
 			self.line(text)
 
 	def switch_autoplay(self) -> None:

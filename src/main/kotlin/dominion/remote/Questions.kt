@@ -73,7 +73,7 @@ private fun ruleName(rule: CardRule): String = when (rule) {
 internal fun asked(game: Game, choice: BuyChoice) = Asked(
 	Ask.Buy(
 		cards = choice.cards.map { OfferedCard(it.id, it.def.name, costNow(game, it.def), zoneRef(game, game.zoneOf(it)!!)) },
-		events = choice.events.map { OfferedEvent(it.name, "${it.cost}") },
+		events = choice.events.map { OfferedEvent(it.name, costInfo(it.cost)) },
 	),
 ) { reply ->
 	val buy = reply.expect<ClientMessage.Buy>("buy")

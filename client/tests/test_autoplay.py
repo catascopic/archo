@@ -13,13 +13,13 @@ from dominion_client.screen import CardBook, Screen
 
 from .fixtures import CARDS, card_ask, offered, view
 
-COIN = {"name": "Coin of the Realm", "cost": "$2", "types": ["Treasure", "Reserve"], "summary": "$1. To the Tavern mat; call after an Action for +2 Actions."}
-ROYAL_CARRIAGE = {"name": "Royal Carriage", "cost": "$5", "types": ["Action", "Reserve"], "summary": "+1 Action. To the Tavern mat; call to replay an Action."}
+COIN = {"name": "Coin of the Realm", "cost": {"coins": 2, "potions": 0, "debt": 0}, "types": ["Treasure", "Reserve"], "summary": "$1. To the Tavern mat; call after an Action for +2 Actions."}
+ROYAL_CARRIAGE = {"name": "Royal Carriage", "cost": {"coins": 5, "potions": 0, "debt": 0}, "types": ["Action", "Reserve"], "summary": "+1 Action. To the Tavern mat; call to replay an Action."}
 BOOK = CardBook(CARDS + [COIN, ROYAL_CARRIAGE])
 
 
 def on_mat(id_, name):
-	return dict(offered(id_, "Copper"), name=name, cost="$2", zone={"kind": "MAT", "name": "Tavern mat", "owner": 0})
+	return dict(offered(id_, "Copper"), name=name, cost={"coins": 2, "potions": 0, "debt": 0}, zone={"kind": "MAT", "name": "Tavern mat", "owner": 0})
 
 
 def calling(*mat, actions=0, hand=("Smithy",), phase="ACTION", seat=0, types_now=None, actions_ignored=False):

@@ -171,7 +171,7 @@ class EventRenderer:
 			case "minusTokenChanged":
 				return self.minus_token(event)
 			case "bought":
-				overpaid = f", overpaying {event["overpaid"]}" if event.get("overpaid") else ""
+				overpaid = f", overpaying {self.screen.cost_of(event["overpaid"])}" if event.get("overpaid") else ""
 				return f"{INDENT}{self.subject(event["player"], "buy", "buys")} {self.card(event["card"])}{overpaid}"
 			case "eventBought":
 				return f"{INDENT}{self.subject(event["player"], "buy", "buys")} the Event {self.screen.paint_event(event["event"])}"
