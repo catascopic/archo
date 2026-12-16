@@ -288,7 +288,7 @@ def serve_and_play(
 
 def main(argv: list[str] | None = None) -> int:
 	parser = new_parser("Play Dominion against a bot on this machine: builds and starts the server, connects you, and stops it after.")
-	parser.add_argument("-n", "--name", default="You", help="your name (default: You)")
+	parser.add_argument("-n", "--name", default="Player", help="your name (default: Player)")
 	parser.add_argument("-b", "--bot", choices=["big", "balanced"], default="balanced", help="the bot you play against (default: balanced)")
 	args, server_args = parser.parse_known_args(argv)
 	return serve_and_play(server_command(args.bot, server_args, colors=args.colors), args.name, args, server_args)
