@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 18
+PROTOCOL_VERSION = 19
 
 
 class BadMessage(Exception):
@@ -105,7 +105,7 @@ class ZoneRef(FromJson):
 
 @dataclass(frozen=True)
 class Cost(FromJson):
-	"""What something costs: $ (coins), Potions and Debt. How it's written is the screen's business."""
+	"""What something costs: $ (coins), Potions and Debt. The server leaves out a part that's 0 (a cost of nothing is {"coins": 0}). How it's written is the screen's business."""
 
 	DESCRIPTION = "cost"
 

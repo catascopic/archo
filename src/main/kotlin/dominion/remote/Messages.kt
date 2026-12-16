@@ -1,7 +1,11 @@
 package dominion.remote
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 
 /*
@@ -16,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 18
+const val PROTOCOL_VERSION = 19
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -71,10 +75,39 @@ data class ZoneRef(val kind: ZoneKind, val name: String, val owner: Int? = null,
 
 /**
  * What something costs, as numbers for the client to show as it likes (protocol 17 stopped sending
- * "$4P"): $ ([coins]), Potions and Debt, as in the engine's `Cost`.
+ * "$4P"): $ ([coins]), Potions and Debt, as in the engine's `Cost`. Only the parts that aren't 0 are
+ * written (`{"coins":4}`, `{"potions":1}`), except that a cost of nothing is `{"coins":0}`; a part
+ * that's left out is 0.
  */
-@Serializable
+@Serializable(with = CostInfoSerializer::class)
 data class CostInfo(val coins: Int = 0, val potions: Int = 0, val debt: Int = 0)
+
+/** [CostInfo] as it's written: a part that's null isn't (`explicitNulls = false` in [protocolJson] leaves it out). */
+@Serializable
+private class CostInfoWire(val coins: Int? = null, val potions: Int? = null, val debt: Int? = null)
+
+/**
+ * Writes a [CostInfo] through [CostInfoWire], which leaves out what's 0. A `KSerializer` is how a class
+ * says its own way of being turned into JSON and back, where `@Serializable` alone would write every
+ * property; this one hands the work to a stand-in class that has the shape wanted ("surrogate" is the
+ * name for that).
+ */
+object CostInfoSerializer : KSerializer<CostInfo> {
+	override val descriptor: SerialDescriptor = CostInfoWire.serializer().descriptor
+
+	override fun serialize(encoder: Encoder, value: CostInfo) {
+		val nothing = value.coins == 0 && value.potions == 0 && value.debt == 0
+		encoder.encodeSerializableValue(
+			CostInfoWire.serializer(),
+			CostInfoWire(value.coins.takeIf { it != 0 || nothing }, value.potions.takeIf { it != 0 }, value.debt.takeIf { it != 0 }),
+		)
+	}
+
+	override fun deserialize(decoder: Decoder): CostInfo {
+		val wire = decoder.decodeSerializableValue(CostInfoWire.serializer())
+		return CostInfo(wire.coins ?: 0, wire.potions ?: 0, wire.debt ?: 0)
+	}
+}
 
 /**
  * One card in the game, for a client to look up by name: its printed cost (none for a Landmark), its

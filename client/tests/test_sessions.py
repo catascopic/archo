@@ -370,12 +370,12 @@ class Sessions(unittest.TestCase):
 		self.assertNotIn("+3 Cards.", shown_after(reads, shown, 2), "turned off again")
 
 	def test_with_events_the_buy_question_lists_cards_then_events_and_takes_one(self):
-		events = [{"name": "Alms", "cost": {"coins": 0, "potions": 0, "debt": 0}}, {"name": "Expedition", "cost": {"coins": 3, "potions": 0, "debt": 0}}]
+		events = [{"name": "Alms", "cost": {"coins": 0}}, {"name": "Expedition", "cost": {"coins": 3}}]
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Buy a card (you have $3)", "coffers": 0,
 					"ask": {"type": "buy", "cards": [offered(50, "Silver", "SUPPLY")], "events": events}, "view": view()}
 		welcome = dict(WELCOME, events=[
-			{"name": "Alms", "cost": {"coins": 0, "potions": 0, "debt": 0}, "types": ["Event"], "summary": "Gain a card costing up to $4."},
-			{"name": "Expedition", "cost": {"coins": 3, "potions": 0, "debt": 0}, "types": ["Event"], "summary": "Draw 2 more in Clean-up."},
+			{"name": "Alms", "cost": {"coins": 0}, "types": ["Event"], "summary": "Gain a card costing up to $4."},
+			{"name": "Expedition", "cost": {"coins": 3}, "types": ["Event"], "summary": "Draw 2 more in Clean-up."},
 		])
 
 		def script(server):
@@ -405,7 +405,7 @@ class Sessions(unittest.TestCase):
 	def test_the_supply_and_cards_listings_end_with_the_events(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)
-		fair = {"name": "Travelling Fair", "cost": {"coins": 2, "potions": 0, "debt": 0}, "types": ["Event"], "summary": "+2 Buys."}
+		fair = {"name": "Travelling Fair", "cost": {"coins": 2}, "types": ["Event"], "summary": "+2 Buys."}
 		client.screen.book = CardBook(CARDS, [], [fair])
 		client.show_supply(PlayerView.from_json(view()))
 		supply = "".join(shown).strip().splitlines()
@@ -435,8 +435,8 @@ class Sessions(unittest.TestCase):
 		client = Client(Screen(write=shown.append), lambda: None)
 		client.screen.book = CardBook(CARDS)
 		supply = [
-			{"name": "Silver", "top": {"id": 1, "name": "Silver"}, "cost": {"coins": 3, "potions": 0, "debt": 0}, "size": 40, "notes": []},
-			{"name": "Ruins", "top": {"id": 2, "name": "Survivors"}, "cost": {"coins": 0, "potions": 0, "debt": 0}, "size": 10, "notes": []},
+			{"name": "Silver", "top": {"id": 1, "name": "Silver"}, "cost": {"coins": 3}, "size": 40, "notes": []},
+			{"name": "Ruins", "top": {"id": 2, "name": "Survivors"}, "cost": {"coins": 0}, "size": 10, "notes": []},
 		]
 		client.show_supply(PlayerView.from_json(dict(view(), supply=supply)))
 		text = "".join(shown)
@@ -446,7 +446,7 @@ class Sessions(unittest.TestCase):
 	def test_the_kingdom_shows_a_pile_that_isnt_a_card_with_its_cost(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)
-		knights = {"name": "Knights", "cost": {"coins": 5, "potions": 0, "debt": 0}, "types": ["Action", "Attack", "Knight"], "summary": "Ten different Knights."}
+		knights = {"name": "Knights", "cost": {"coins": 5}, "types": ["Action", "Attack", "Knight"], "summary": "Ten different Knights."}
 		client.screen.book = CardBook(CARDS, [knights])
 		client.show_setup({"kingdom": ["Smithy", "Knights"]})
 		self.assertTrue(lines_with("".join(shown), "Smithy $4", "Knights $5"))
@@ -795,7 +795,7 @@ class Cheating(unittest.TestCase):
 	DISCARD_DECK = Undoing.DISCARD_DECK
 
 	def test_with_cheats_on_give_sends_who_to_and_the_card_and_says_cheats_are_on(self):
-		gold = {"name": "Gold", "cost": {"coins": 6, "potions": 0, "debt": 0}, "types": ["Treasure"], "summary": "$3"}
+		gold = {"name": "Gold", "cost": {"coins": 6}, "types": ["Treasure"], "summary": "$3"}
 		welcome = WELCOME | {"players": ["Max", "Bot 2"], "cards": CARDS + [gold], "cheats": True}
 
 		def script(server):

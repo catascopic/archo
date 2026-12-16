@@ -269,8 +269,8 @@ class Cards(unittest.TestCase):
 
 class Amounts(unittest.TestCase):
 	def test_an_overpayment_is_in_the_symbols_chosen(self):
-		plain = lines_of(turn_started(), bought("Silver", overpaid={"coins": 2, "potions": 0, "debt": 0}))[1]
-		emoji = lines_of(turn_started(), bought("Silver", overpaid={"coins": 2, "potions": 0, "debt": 0}), symbols="emoji")[1]
+		plain = lines_of(turn_started(), bought("Silver", overpaid={"coins": 2}))[1]
+		emoji = lines_of(turn_started(), bought("Silver", overpaid={"coins": 2}), symbols="emoji")[1]
 		self.assertIn("$2", plain)
 		self.assertIn("2🪙", emoji)
 		self.assertNotIn("$", emoji)
@@ -284,7 +284,7 @@ class Amounts(unittest.TestCase):
 		self.assertNotIn("+", lines_of(takes)[0])
 
 	def test_a_potion_and_debt_are_in_the_symbols_chosen(self):
-		over = lines_of(turn_started(), bought("Familiar", overpaid={"coins": 1, "potions": 1, "debt": 0}), symbols="emoji")[1]
+		over = lines_of(turn_started(), bought("Familiar", overpaid={"coins": 1, "potions": 1}), symbols="emoji")[1]
 		self.assertIn("🧪", over)
 		paid = {"event": {"type": "debtPaidOff", "player": 0, "amount": 4, "left": 2}}
 		self.assertIn("4", lines_of(paid)[0])

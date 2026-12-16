@@ -480,8 +480,8 @@ An example, a Chapel:
 {"type": "question", "id": 12, "player": 0, "prompt": "Trash up to 4 cards from your hand",
  "coffers": 0,
  "ask": {"type": "cards", "purpose": "TRASH", "min": 0, "max": 4, "optional": false,
-         "options": [{"id": 31, "name": "Copper", "cost": {"coins": 0, "potions": 0, "debt": 0}, "zone": {"kind": "HAND", "name": "hand", "owner": 0}},
-                     {"id": 35, "name": "Estate", "cost": {"coins": 2, "potions": 0, "debt": 0}, "zone": {"kind": "HAND", "name": "hand", "owner": 0}}]},
+         "options": [{"id": 31, "name": "Copper", "cost": {"coins": 0}, "zone": {"kind": "HAND", "name": "hand", "owner": 0}},
+                     {"id": 35, "name": "Estate", "cost": {"coins": 2}, "zone": {"kind": "HAND", "name": "hand", "owner": 0}}]},
  "view": {"…": "…"}}
 {"type": "cards", "question": 12, "cards": [31, 35]}
 ```
