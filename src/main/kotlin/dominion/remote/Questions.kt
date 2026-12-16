@@ -8,7 +8,13 @@ import dominion.game.PaymentChoice
 import dominion.game.Purchase
 import dominion.game.Card
 import dominion.game.CardChoice
+import dominion.game.ANY_NUMBER
 import dominion.game.CardRule
+import dominion.game.CardSpec
+import dominion.game.CardWording
+import dominion.game.CostLimit
+import dominion.game.CostRange
+import dominion.game.CostRelation
 import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.OptionChoice
@@ -55,6 +61,7 @@ internal fun asked(game: Game, choice: CardChoice) = Asked(
 		optional = choice.optional,
 		subject = choice.subject?.let(::seenCard),
 		rule = choice.rule?.let(::ruleName),
+		wording = choice.wording?.let(::wordingInfo),
 	),
 ) { reply ->
 	val chosen = cardsById(reply.expect<ClientMessage.Cards>("cards").cards, choice.options)
@@ -62,6 +69,57 @@ internal fun asked(game: Game, choice: CardChoice) = Asked(
 	if (!fits) bad("Choose ${if (choice.optional) "none, or " else ""}${choice.min} to ${choice.max} cards")
 	choice.rule?.problemWith(chosen)?.let(::bad)
 	chosen
+}
+
+/** What a prompt was worded from, as the protocol says it ([Wording]). */
+internal fun wordingInfo(wording: CardWording) = Wording(
+	allowed = specInfo(wording.what),
+	min = wording.min,
+	max = wording.max.takeIf { it != ANY_NUMBER },
+	verb = wording.verb,
+	suffix = wording.suffix,
+	doneBy = wording.doneBy,
+	to = wording.to,
+)
+
+/** A spec as data: the kind of card, then each qualifier where it belongs ([SpecInfo]). */
+internal fun specInfo(spec: CardSpec): SpecInfo {
+	val head = spec.headPart
+	val qualifiers = spec.qualifierParts
+	return SpecInfo(
+		types = when (head) {
+			is CardSpec.OfType -> listOf("${head.type}")
+			is CardSpec.OfAnyType -> head.types.map { "$it" }
+			else -> null
+		},
+		notType = (head as? CardSpec.NotOfType)?.type?.let { "$it" },
+		names = when (head) {
+			is CardSpec.Named -> listOf(head.card.name)
+			is CardSpec.AnyNamed -> head.cards.map { it.name }
+			else -> null
+		},
+		pile = when (head) {
+			is CardSpec.FromPile -> head.pile.name
+			is CardSpec.FromSupplyPile -> head.pile.name
+			else -> null
+		},
+		costs = qualifiers.mapNotNull {
+			when (it) {
+				is CostLimit -> CostConstraint(relationName(it.relation), limit = costInfo(it.limit))
+				is CostRange -> CostConstraint("between", low = it.low, high = it.high)
+				else -> null
+			}
+		},
+		except = qualifiers.filterIsInstance<CardSpec.Except>().map { it.card.name },
+		exceptTypes = qualifiers.filterIsInstance<CardSpec.ExceptTypes>().flatMap { it.types.map { type -> "$type" } },
+		where = qualifiers.filterIsInstance<CardSpec.Where>().map { it.description },
+	)
+}
+
+private fun relationName(relation: CostRelation) = when (relation) {
+	CostRelation.UP_TO -> "upTo"
+	CostRelation.EXACTLY -> "exactly"
+	CostRelation.LESS -> "lessThan"
 }
 
 /** A rule's name in the protocol (see [Ask.Cards.rule]). */

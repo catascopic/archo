@@ -202,6 +202,19 @@ cost tokens), so a question's cards cost what the view of that question says. Th
 file as `encyclopedia.py` (a copy in the `dominion.pyz`, made by `make_pyz.py`; from the source folders, the
 project's `data/encyclopedia.json`), and shows a card's text from it, its paragraphs divided by " / ".
 
+**Structured prompts, a card choice's first (protocol 23).** A card question (`Ask.Cards`) has `wording`, what the
+engine's own prompt was worded from, for a client with words of its own: `allowed`, a `SpecInfo` (the
+`CardSpec` as data: `types` any of, `notType`, `names`, or `pile`, then `costs` (`upTo`, `exactly`,
+`lessThan`, `between`), `except`, `exceptTypes` and `where`, the last in the server's words), `min` and
+`max` as the card asked (no `max` is any number: the ask's own `min` and `max` are what can be
+picked), `verb` where the card's isn't the purpose's, `suffix` ("for +1 Action"), `doneBy` (a player's
+name, for a choice made for them) and, for a gain, `to` ("hand", "deck", "deckBottom"; none is the
+discard pile). Where the cards are comes from the options' zone. `wording` is left out where a card
+wrote the prompt itself (the Buy phase's "you have $5"); the `prompt` stays as the fallback. The
+Python client doesn't use `wording` yet, since it shows the prompt. Still unstructured: an option
+question's words and its options' labels (a card's own text; to come, with the card and the option's name),
+the amounts and payments (to get a purpose), and the hand-written yes/no and name prompts.
+
 **The Python client shows emoji and colors by default** (`--plain`, `-p`, for plain text: `--symbols plain
 --no-colors`; each of those still works alone, and a later option wins: `--plain --colors`). They're
 settings of the client's `Screen` and its command lines (`add_display_options`); `Screen()` itself still

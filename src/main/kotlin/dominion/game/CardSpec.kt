@@ -76,6 +76,12 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	 */
 	fun where(description: String, test: (CardDef) -> Boolean): CardSpec = CardSpec(head, qualifiers + Where(description, test))
 
+	/** What the spec is made of, for a client to word it itself: see [CardWording]. */
+	internal val headPart: Head get() = head
+
+	/** The qualifiers, in the order they were added. */
+	internal val qualifierParts: List<Qualifier> get() = qualifiers
+
 	/** The noun phrase, without an article: "Treasure other than Copper", "cards costing up to $4". */
 	fun noun(plural: Boolean = false): String =
 		(listOf(head.noun(plural)) + qualifiers.map { it.description }).joinToString(" ")

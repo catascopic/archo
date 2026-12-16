@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 22
+PROTOCOL_VERSION = 23
 
 
 class BadMessage(Exception):
@@ -52,8 +52,8 @@ def field_types(cls: type) -> dict[str, type]:
 
 
 def camel_case(name: str) -> str:
-	"""'in_play' as 'inPlay'."""
-	first, *rest = name.split("_")
+	"""'in_play' as 'inPlay'; a trailing _ (for a Python keyword, 'except_') is left off."""
+	first, *rest = name.rstrip("_").split("_")
 	return first + "".join(word.capitalize() for word in rest)
 
 
@@ -245,6 +245,52 @@ class PlayerView(FromJson):
 
 
 @dataclass(frozen=True)
+class CostConstraint(FromJson):
+	"""A limit on cost: relation is "upTo", "exactly", "lessThan" (against limit) or "between" (low to high, in $)."""
+
+	DESCRIPTION = "cost constraint"
+
+	relation: str
+	limit: Cost | None = None
+	low: int | None = None
+	high: int | None = None
+
+
+@dataclass(frozen=True)
+class SpecInfo(FromJson):
+	"""
+	Which cards a choice allows: a kind of card (at most one of types, not_type, names and pile; none means
+	any card), then qualifiers that narrow it. A client that words the prompt itself reads this.
+	"""
+
+	DESCRIPTION = "card spec"
+
+	types: tuple[str, ...] | None = None
+	not_type: str | None = None
+	names: tuple[str, ...] | None = None
+	pile: str | None = None
+	costs: tuple[CostConstraint, ...] = ()
+	except_: tuple[str, ...] = ()  # "except" in the JSON: a trailing _ is for a name Python won't have
+	except_types: tuple[str, ...] = ()
+	where: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Wording(FromJson):
+	"""What a card choice's prompt is worded from: which cards, how many were asked for (max None is any number), and what the card adds."""
+
+	DESCRIPTION = "wording"
+
+	allowed: SpecInfo
+	min: int
+	max: int | None = None
+	verb: str | None = None
+	suffix: str | None = None
+	done_by: str | None = None
+	to: str | None = None
+
+
+@dataclass(frozen=True)
 class CardsAsk(FromJson):
 	"""
 	Choose between min and max of the options, or none if optional. Reply with the options' ids.
@@ -261,6 +307,7 @@ class CardsAsk(FromJson):
 	optional: bool
 	subject: SeenCard | None = None
 	rule: str | None = None
+	wording: Wording | None = None
 
 
 @dataclass(frozen=True)

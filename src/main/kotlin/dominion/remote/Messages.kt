@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 22
+const val PROTOCOL_VERSION = 23
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -405,6 +405,7 @@ sealed interface Ask {
 		val optional: Boolean,
 		val subject: SeenCard? = null,
 		val rule: String? = null,
+		val wording: Wording? = null,
 	) : Ask
 
 	/** Choose one of [options]. Reply with [ClientMessage.Option]. */
@@ -456,6 +457,46 @@ sealed interface Ask {
 	@SerialName("order")
 	data class Order(val cards: List<SeenCard>) : Ask
 }
+
+/**
+ * What a card choice's prompt is worded from, so a client can word it its own way (the prompt is
+ * still sent, as the server words it): which cards are [allowed], how many were asked for, and what
+ * the card adds. `min` to `max` as the card asked: `max` is left out for any number, and isn't
+ * how many there are to pick from (the ask's own `min` and `max` are). The words are:
+ * the purpose's verb or [verb], the count and the cards ("a Treasure other than Copper", "up to 2 cards",
+ * "any number of Coppers"), where they are (the options' zone), and the [suffix]; for a choice
+ * another player will carry out, [doneBy] is their name ("Choose a card from Bob's hand for Bob to discard");
+ * for a gain, [to] is where the card goes: "hand", "deck" or "deckBottom", left out for the discard pile.
+ */
+@Serializable
+data class Wording(val allowed: SpecInfo, val min: Int, val max: Int? = null, val verb: String? = null, val suffix: String? = null, val doneBy: String? = null, val to: String? = null)
+
+/**
+ * Which cards a choice allows (see [dominion.game.CardSpec]): a kind of card, then qualifiers. Of the
+ * kinds, at most one is given and none means any card: any of the `types` ("Action", "Treasure": any of
+ * them), a card that isn't of the `notType`, any of the `names`, or any card of a pile that has several
+ * different cards (`pile`). The qualifiers narrow it: `costs` (all of them must hold), `except` (cards
+ * left out by name), `exceptTypes` (types left out), and `where`, other conditions in the server's words.
+ * Types are as the game has them now, so with Charlatan a Curse is a Treasure.
+ */
+@Serializable
+data class SpecInfo(
+	val types: List<String>? = null,
+	val notType: String? = null,
+	val names: List<String>? = null,
+	val pile: String? = null,
+	val costs: List<CostConstraint> = emptyList(),
+	val except: List<String> = emptyList(),
+	val exceptTypes: List<String> = emptyList(),
+	val where: List<String> = emptyList(),
+)
+
+/**
+ * A limit on cost: `relation` is "upTo" (nothing above `limit` in any part), "exactly", "lessThan"
+ * (not above, and not equal), or "between" (`low` to `high` in $, ends included, as Graverobber says it).
+ */
+@Serializable
+data class CostConstraint(val relation: String, val limit: CostInfo? = null, val low: Int? = null, val high: Int? = null)
 
 /** A card offered in a choice: which, and where it is. */
 @Serializable

@@ -83,10 +83,32 @@ data class CardChoice(
 	 * an answer: the engine refuses it, and a decider that knows the rule never gives one.
 	 */
 	val rule: CardRule? = null,
+	/**
+	 * What the prompt was worded from, so a client can word it its own way; null when the card
+	 * wrote the prompt itself (the Buy phase's "you have $5").
+	 */
+	val wording: CardWording? = null,
 ) {
 	/** Whether [chosen] keeps [rule], however many there are. */
 	fun keepsRule(chosen: List<Card>): Boolean = rule?.problemWith(chosen) == null
 }
+
+/**
+ * What a choice of cards' prompt is worded from, besides its [Purpose] and who is asked: which cards
+ * it allows ([what]), how many were asked for ([min] to [max], where [ANY_NUMBER] is any number: not
+ * how many there are to pick from), the card's own [verb] where it isn't the purpose's, a [suffix] the card
+ * adds ("for +1 Action"), and the player ([doneBy]) who'll do it when it isn't the one asked. A gain
+ * says where the card goes ([to]: "hand", "deck" or "deckBottom"; nothing for the discard pile).
+ */
+data class CardWording(
+	val what: CardSpec,
+	val min: Int,
+	val max: Int,
+	val verb: String? = null,
+	val suffix: String? = null,
+	val doneBy: String? = null,
+	val to: String? = null,
+)
 
 /**
  * Something the cards chosen together must be, as data rather than code, so every decider can

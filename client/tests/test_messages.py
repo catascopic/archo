@@ -79,6 +79,28 @@ class ReadingTheView(unittest.TestCase):
 		self.assertEqual(("MAT", 2, False, ["Island"]), (first.zone.kind, first.count, first.face_down, [c.name for c in first.cards]))
 		self.assertEqual((3, True, None), (second.count, second.face_down, second.cards))
 
+	def test_a_cards_question_says_what_its_prompt_is_worded_from(self):
+		ask = ask_from_json({
+			"type": "cards", "purpose": "TRASH", "options": [offered(1, "Copper")], "min": 0, "max": 1, "optional": False,
+			"wording": {
+				"allowed": {"types": ["Treasure"], "except": ["Copper"], "costs": [{"relation": "upTo", "limit": {"coins": 4}}]},
+				"min": 0, "max": 1, "suffix": "for +$1", "doneBy": "Bob", "to": "hand",
+			},
+		})
+		wording = ask.wording
+		self.assertEqual(("Treasure",), wording.allowed.types)
+		self.assertEqual(("Copper",), wording.allowed.except_)
+		self.assertEqual(("upTo", Cost(coins=4)), (wording.allowed.costs[0].relation, wording.allowed.costs[0].limit))
+		self.assertEqual((0, 1, "for +$1", "Bob", "hand", None), (wording.min, wording.max, wording.suffix, wording.done_by, wording.to, wording.verb))
+		self.assertEqual(((), (), None, None), (wording.allowed.except_types, wording.allowed.where, wording.allowed.names, wording.allowed.not_type))
+
+	def test_the_wording_is_left_out_when_the_card_worded_the_prompt_and_any_number_is_none(self):
+		bare = {"type": "cards", "purpose": "BUY", "options": [], "min": 0, "max": 1, "optional": False}
+		self.assertIsNone(ask_from_json(bare).wording)
+		any_number = ask_from_json(dict(bare, wording={"allowed": {}, "min": 0}))
+		self.assertIsNone(any_number.wording.max)
+		self.assertEqual(((), None), (any_number.wording.allowed.costs, any_number.wording.allowed.types))
+
 	def test_types_now_are_read_by_name_and_none_when_left_out(self):
 		self.assertEqual({}, PlayerView.from_json(view()).types_now)
 		inherited = PlayerView.from_json(dict(view(), typesNow={"Estate": ["Action", "Victory", "Command"]}))

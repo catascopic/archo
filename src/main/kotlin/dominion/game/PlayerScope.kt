@@ -968,7 +968,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			if (most == 0) return emptyList()
 			val mayChooseNone = pick.optional && least > 0
 			val text = pick.promptText()
-			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone, pick.rule)
+			val wording = pick.wording ?: if (pick.prompt == null) CardWording(pick.what, pick.min, pick.max, pick.verb, pick.suffix, pick.doneBy) else null
+			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone, pick.rule, wording)
 			val chosen = when (val answer = game.deciderFor(player).chooseCards(game, player, choice)) {
 				is Answer.Chosen -> answer.value
 				is Answer.Instead -> {
@@ -1046,9 +1047,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		optional: Boolean,
 		subject: Card? = null,
 		thenGain: GainLimit? = null,
+		wording: CardWording? = null,
 		filter: (Card) -> Boolean = { true },
 	): Card? =
-		chooseOne(CardPick(AnyCard, from, purpose, optional = optional, subject = subject, thenGain = thenGain, prompt = { prompt }, filter = filter))
+		chooseOne(CardPick(AnyCard, from, purpose, optional = optional, subject = subject, thenGain = thenGain, prompt = { prompt }, wording = wording, filter = filter))
 
 	/**
 	 * Asks this player to choose between [min] and [max] cards from [from] that [what] allows, with
@@ -1120,10 +1122,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		prompt: String,
 		purpose: Purpose,
 		optional: Boolean = false,
+		wording: CardWording? = null,
 		filter: (CardDef) -> Boolean,
 	): CardDef? {
 		val available = game.supply.topCards
-		return chooseCard(prompt, available, purpose, optional) { filter(it.def) }?.def
+		return chooseCard(prompt, available, purpose, optional, wording = wording) { filter(it.def) }?.def
 	}
 
 	/**
@@ -1136,7 +1139,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		optional: Boolean = false,
 	): Tracked? {
 		val prompt = choicePrompt(Purpose.GAIN, what, 1, 1, optional, after = toWhere(dest))
-		val choice = chooseFromSupply(prompt, Purpose.GAIN, optional) { what.matches(game, it) } ?: return null
+		val wording = CardWording(what, if (optional) 0 else 1, 1, to = when {
+			dest === hand -> "hand"
+			dest === deck -> "deck"
+			dest === deck.onBottom -> "deckBottom"
+			else -> null
+		})
+		val choice = chooseFromSupply(prompt, Purpose.GAIN, optional, wording) { what.matches(game, it) } ?: return null
 		return gain(choice, dest)
 	}
 
@@ -1437,6 +1446,8 @@ internal data class CardPick(
 	val filter: (Card) -> Boolean = { true },
 	/** Who'll do [purpose] to the cards chosen, if it's another player: see [choicePrompt]. */
 	val doneBy: String? = null,
+	/** What the choice is worded from, when [prompt] is made from it by the caller (a gain's). */
+	val wording: CardWording? = null,
 ) {
 	/** The prompt as it reads now. `?.invoke()` calls a lambda that may be null. */
 	fun promptText(): String = prompt?.invoke() ?: choicePrompt(purpose, what, min, max, optional, source, suffix = suffix, verb = verb, doneBy = doneBy)
