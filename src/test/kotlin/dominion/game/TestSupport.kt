@@ -17,6 +17,8 @@ class ScriptedDecider : Decider {
 	private class Order(val defs: List<CardDef>) : Step
 	private class PickOptions(val labels: List<String>) : Step
 	private class Name(val def: CardDef) : Step
+	private class PickAmount(val amount: Int?) : Step
+	private class Pay(val amount: Cost) : Step
 	private class Spend(val count: Int) : Step
 	private class PayOff(val count: Int) : Step
 	private class Give(val gift: Answer.Give) : Step
@@ -42,6 +44,21 @@ class ScriptedDecider : Decider {
 	/** The next option choice: the option with exactly this text, like "+\$2". */
 	fun option(label: String) {
 		steps += PickOption(label = label)
+	}
+
+	/** The next "how many?" question (Butcher's Coffers, paying off Debt, a bid): [amount]. */
+	fun amount(amount: Int) {
+		steps += PickAmount(amount)
+	}
+
+	/** The next "how many?" question, passing (a bid). */
+	fun pass() {
+		steps += PickAmount(null)
+	}
+
+	/** The next "how much $?" question (overpaying): [amount], like `Cost(2)` or `Cost(0, 1)` for a Potion. */
+	fun pay(amount: Cost) {
+		steps += Pay(amount)
 	}
 
 	/** The next choose-several question (Pawn): the options with exactly these texts. */
@@ -117,6 +134,20 @@ class ScriptedDecider : Decider {
 			choice.labels.indexOf(label).takeIf { it >= 0 }
 				?: throw AssertionError("No option \"$label\" for \"${choice.prompt}\": ${choice.labels}")
 		})
+	}
+
+	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int?> {
+		spending()?.let { return it }
+		val amount = next<PickAmount>(player, choice.prompt).amount
+		if (!choice.allows(amount)) throw AssertionError("${amount ?: "Passing"} doesn't answer \"${choice.prompt}\": ${choice.range}")
+		return Answer.Chosen(amount)
+	}
+
+	override suspend fun choosePayment(game: Game, player: Player, choice: PaymentChoice): Answer<Cost> {
+		spending()?.let { return it }
+		val amount = next<Pay>(player, choice.prompt).amount
+		if (!choice.allows(amount)) throw AssertionError("$amount doesn't answer \"${choice.prompt}\": up to ${choice.most}")
+		return Answer.Chosen(amount)
 	}
 
 	override suspend fun nameCard(game: Game, player: Player, choice: NameChoice): Answer<CardDef> =

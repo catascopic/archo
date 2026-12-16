@@ -7,7 +7,6 @@ import dominion.game.CardTest
 import dominion.game.Cost
 import dominion.game.DebtPayment
 import dominion.game.GameEvent
-import dominion.game.Option
 import dominion.game.Player
 import dominion.game.PlayerScope
 import dominion.game.Purpose
@@ -103,7 +102,7 @@ class DebtTest : CardTest(players = 3, kingdom = listOf(Engineer, CityQuarter, R
 	@Test
 	fun `with Debt, Alice is asked to pay it off before she buys, and can buy with the $ left`() {
 		alice.takesDebt(2)
-		alice.script.option("2")
+		alice.script.amount(2)
 		alice.script.pick(Silver)
 		buyPhase(coins = 5)
 		assertEquals(0, alice.debt)
@@ -115,7 +114,7 @@ class DebtTest : CardTest(players = 3, kingdom = listOf(Engineer, CityQuarter, R
 	@Test
 	fun `while she still has Debt she can't buy anything, so she isn't asked`() {
 		alice.takesDebt(3)
-		alice.script.option("2") // all her $
+		alice.script.amount(2) // all her $
 		buyPhase(coins = 2)
 		assertEquals(1, alice.debt)
 		assertEquals(0, turn.coins)
@@ -125,7 +124,7 @@ class DebtTest : CardTest(players = 3, kingdom = listOf(Engineer, CityQuarter, R
 	@Test
 	fun `she can choose to pay off nothing, and then buys nothing`() {
 		alice.takesDebt(1)
-		alice.script.option("0")
+		alice.script.amount(0)
 		buyPhase(coins = 4)
 		assertEquals(1, alice.debt)
 		assertEquals(4, turn.coins)
@@ -180,7 +179,7 @@ class DebtTest : CardTest(players = 3, kingdom = listOf(Engineer, CityQuarter, R
 	fun `the last thing in her turn, she may pay off Debt with the $ she has left`() {
 		alice.takesDebt(5)
 		turn.record.coins = 3
-		alice.script.option("3")
+		alice.script.amount(3)
 		runBlocking { turn.cleanUp() }
 		assertEquals(2, alice.debt)
 	}
@@ -191,7 +190,7 @@ class DebtTest : CardTest(players = 3, kingdom = listOf(Engineer, CityQuarter, R
 	fun `the bot pays off all the Debt it can`() = runBlocking {
 		alice.takesDebt(5)
 		turn.record.coins = 3
-		val choice = AmountChoice("Pay off how much Debt?", (0..3).map { Option("$it", DebtPayment(it)) })
+		val choice = AmountChoice("Pay off how much Debt?", 0..3, meaning = ::DebtPayment)
 		assertEquals(3, HeuristicBot().chooseAmount(game, alice, choice).chosen())
 	}
 

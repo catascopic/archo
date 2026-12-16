@@ -10,10 +10,12 @@ import dominion.game.BuyChoice
 import dominion.game.Card
 import dominion.game.CardChoice
 import dominion.game.CardDef
+import dominion.game.Cost
 import dominion.game.Decider
 import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.OptionChoice
+import dominion.game.PaymentChoice
 import dominion.game.Player
 import dominion.game.PlayerId
 import dominion.game.Purchase
@@ -51,7 +53,9 @@ class ProtocolRoundTripTest {
 	@Suppress("UNCHECKED_CAST") // the answer's type follows from the kind of question
 	private fun replyTo(ask: Ask, value: Any?): ClientMessage.Reply = when (ask) {
 		is Ask.Cards, is Ask.Order -> ClientMessage.Cards(1, (value as List<Card>).map { it.id })
-		is Ask.Option, is Ask.Amount -> ClientMessage.Option(1, value as Int)
+		is Ask.Option -> ClientMessage.Option(1, value as Int)
+		is Ask.Amount -> ClientMessage.Amount(1, value as Int?)
+		is Ask.Payment -> (value as Cost).let { ClientMessage.Payment(1, it.coins, it.potions) }
 		is Ask.Options -> ClientMessage.Options(1, value as List<Int>)
 		is Ask.YesNo -> ClientMessage.YesNo(1, value as Boolean)
 		is Ask.Name -> ClientMessage.Name(1, (value as CardDef).name)
@@ -88,6 +92,9 @@ class ProtocolRoundTripTest {
 
 		override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice) =
 			roundTrip(game, player, choice.prompt, asked(choice)) { bot.chooseAmount(game, player, choice) }
+
+		override suspend fun choosePayment(game: Game, player: Player, choice: PaymentChoice) =
+			roundTrip(game, player, choice.prompt, asked(choice)) { bot.choosePayment(game, player, choice) }
 
 		override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice) =
 			roundTrip(game, player, choice.prompt, asked(game, choice)) { bot.chooseBuy(game, player, choice) }

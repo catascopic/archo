@@ -3,6 +3,8 @@ package dominion.cli
 import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.BuyChoice
+import dominion.game.Cost
+import dominion.game.PaymentChoice
 import dominion.game.Purchase
 import dominion.game.Card
 import dominion.game.CardChoice
@@ -144,15 +146,20 @@ class LoggingDecider(private val inner: Decider, private val log: GameLog) : Dec
 		return inner.orderCards(game, player, prompt, cards)
 	}
 
+	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int?> {
+		log.catchUp(game)
+		return inner.chooseAmount(game, player, choice)
+	}
+
+	override suspend fun choosePayment(game: Game, player: Player, choice: PaymentChoice): Answer<Cost> {
+		log.catchUp(game)
+		return inner.choosePayment(game, player, choice)
+	}
+
 	// These have default bodies in Decider that ask another question; the inner decider may override them (bots do).
 	override suspend fun confirm(game: Game, player: Player, choice: YesNoChoice): Answer<Boolean> {
 		log.catchUp(game)
 		return inner.confirm(game, player, choice)
-	}
-
-	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int> {
-		log.catchUp(game)
-		return inner.chooseAmount(game, player, choice)
 	}
 
 	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> {

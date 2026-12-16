@@ -111,6 +111,17 @@ class Showing(unittest.TestCase):
 		self.assertEqual(["Victory"], list(client.book.types("Estate")), "back to the welcome's")
 		self.assertEqual("Copper, Estate", client.screen.grouped(["Copper", "Estate"]))
 
+	def test_amounts_are_replied_as_typed(self):
+		typed = iter(["1p", "pass"])
+		client = Client(Screen(write=lambda _: None), lambda: next(typed))
+		client.screen.book = CardBook(CARDS)
+
+		def ask(ask: dict) -> dict:
+			return client.handle({"type": "question", "id": 1, "player": 0, "prompt": "?", "coffers": 0, "ask": ask, "view": view()})
+
+		self.assertEqual({"coins": 1, "potions": 1}, {k: v for k, v in ask({"type": "payment", "coins": 3, "potions": 1}).items() if k in ("coins", "potions")})
+		self.assertEqual({"type": "amount", "amount": None}, {k: v for k, v in ask({"type": "amount", "least": 0, "most": 40, "canPass": True}).items() if k in ("type", "amount")})
+
 	def test_shelters_are_red_and_ruins_brown(self):
 		screen = Screen(colors=True)
 		screen.book = CardBook([

@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 10
+const val PROTOCOL_VERSION = 11
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -251,10 +251,20 @@ sealed interface ClientMessage {
 	@SerialName("cards")
 	data class Cards(override val question: Int, val cards: List<Int>, override val timeline: Int = 0) : Reply
 
-	/** One option, by its index ([Ask.Option], [Ask.Amount]). */
+	/** One option, by its index ([Ask.Option]). */
 	@Serializable
 	@SerialName("option")
 	data class Option(override val question: Int, val index: Int, override val timeline: Int = 0) : Reply
+
+	/** A number ([Ask.Amount]), or null to pass where that's allowed. */
+	@Serializable
+	@SerialName("amount")
+	data class Amount(override val question: Int, val amount: Int?, override val timeline: Int = 0) : Reply
+
+	/** An amount of $ and Potions ([Ask.Payment]). */
+	@Serializable
+	@SerialName("payment")
+	data class Payment(override val question: Int, val coins: Int, val potions: Int = 0, override val timeline: Int = 0) : Reply
 
 	/** Several options, by index ([Ask.Options]). */
 	@Serializable
@@ -340,10 +350,21 @@ sealed interface Ask {
 	@SerialName("yesNo")
 	data class YesNo(val purpose: String, val card: SeenCard) : Ask
 
-	/** How much: one of [amounts], the first always none. Reply with [ClientMessage.Option]. */
+	/**
+	 * How many: a number from [least] to [most], or with [canPass], null to pass (a bid, where
+	 * passing isn't bidding 0). Reply with [ClientMessage.Amount].
+	 */
 	@Serializable
 	@SerialName("amount")
-	data class Amount(val amounts: List<String>, val subject: SeenCard? = null) : Ask
+	data class Amount(val least: Int, val most: Int, val canPass: Boolean = false, val subject: SeenCard? = null) : Ask
+
+	/**
+	 * How much $ and Potions to pay (to overpay): from none up to [coins] $ and [potions]
+	 * Potions, each. Reply with [ClientMessage.Payment].
+	 */
+	@Serializable
+	@SerialName("payment")
+	data class Payment(val coins: Int, val potions: Int, val subject: SeenCard? = null) : Ask
 
 	/** Name a card, any card; [suggestions] are those that could make a difference. [about] is the seat it affects. Reply with [ClientMessage.Name]. */
 	@Serializable

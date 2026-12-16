@@ -26,6 +26,7 @@ import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.BuyChoice
 import dominion.game.Cost
+import dominion.game.PaymentChoice
 import dominion.game.Purchase
 import dominion.game.Card
 import dominion.game.CardChoice
@@ -386,27 +387,38 @@ class ConsoleDeciderTest {
 	}
 
 	/** Overpaying with $3 and a Potion to spare, as `chooseOverpayment` would ask it. */
-	private val overpay = AmountChoice(
-		"Overpay for Masterpiece?",
-		(0..1).flatMap { potions -> (0..3).map { coins -> Cost(coins, potions) } }.map { Option(it.toString(), it) },
-	)
+	private val overpay = PaymentChoice("Overpay for Masterpiece?", most = Cost(3, 1))
 
 	@Test
-	fun `an amount is typed as it's written, with or without the $`() = runBlocking {
+	fun `an amount of $ is typed as it's written, with or without the $`() = runBlocking {
 		val console = console("2", "\$3", "1p", "P", "")
-		assertEquals(Cost(2), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
-		assertEquals(Cost(3), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
-		assertEquals(Cost(1, 1), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
-		assertEquals(Cost(0, 1), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
-		assertEquals(0, console.chooseAmount(game, alice, overpay).chosen(), "Enter is none")
-		assertContains(output, "Overpay for Masterpiece? (\$0 to \$3P; Enter: \$0)")
+		assertEquals(Cost(2), console.choosePayment(game, alice, overpay).chosen())
+		assertEquals(Cost(3), console.choosePayment(game, alice, overpay).chosen())
+		assertEquals(Cost(1, 1), console.choosePayment(game, alice, overpay).chosen())
+		assertEquals(Cost(0, 1), console.choosePayment(game, alice, overpay).chosen())
+		assertEquals(Cost.ZERO, console.choosePayment(game, alice, overpay).chosen(), "Enter is none")
 	}
 
 	@Test
-	fun `an amount out of range is refused, and asked again`() = runBlocking {
-		val coffers = AmountChoice("Spend how many Coffers?", (0..2).map { Option("$it", it) })
+	fun `an amount of $ beyond the most, in $ or Potions, is refused, and asked again`() = runBlocking {
+		val console = console("4", "PP", "x", "3P")
+		assertEquals(Cost(3, 1), console.choosePayment(game, alice, overpay).chosen())
+	}
+
+	@Test
+	fun `a number out of range is refused, and asked again`() = runBlocking {
+		val coffers = AmountChoice("Spend how many Coffers?", 0..2)
 		assertEquals(1, console("5", "1").chooseAmount(game, alice, coffers).chosen())
-		assertContains(output, "Type an amount from 0 to 2.")
+		assertEquals(0, console("").chooseAmount(game, alice, coffers).chosen(), "Enter is the least")
+	}
+
+	@Test
+	fun `a bid can be passed, by name or with Enter, but only where passing is allowed`() = runBlocking {
+		val bid = AmountChoice("Bid Debt?", 0..40, canPass = true)
+		assertEquals(null, console("pass").chooseAmount(game, alice, bid).chosen())
+		assertEquals(null, console("").chooseAmount(game, alice, bid).chosen())
+		assertEquals(0, console("0").chooseAmount(game, alice, bid).chosen(), "bidding 0 isn't passing")
+		assertEquals(2, console("pass", "2").chooseAmount(game, alice, AmountChoice("Pay off how much Debt?", 0..3)).chosen())
 	}
 
 	@Test

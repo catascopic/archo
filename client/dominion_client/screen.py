@@ -21,14 +21,14 @@ TYPE_ORDER = [
 
 # Name colors (--colors): the first of these types a card has decides its color; any other card is gray.
 TYPE_COLORS = [
-	("Treasure", (240, 200, 40)),
 	("Shelter", (225, 70, 60)),
 	("Victory", (70, 190, 90)),
-	("Curse", (170, 90, 200)),
-	("Ruins", (150, 100, 60)),
+	("Treasure", (240, 200, 40)),
 	("Reaction", (80, 140, 240)),
+	("Ruins", (150, 100, 60)),
 	("Reserve", (210, 180, 140)),
 	("Duration", (240, 140, 40)),
+	("Curse", (170, 90, 200)),
 ]
 ACTION_COLOR = (160, 160, 160)
 

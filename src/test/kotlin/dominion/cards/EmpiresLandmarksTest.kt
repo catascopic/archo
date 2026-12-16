@@ -371,9 +371,9 @@ class DefiledShrineTest : CardTest(players = 2, kingdom = listOf(Village, Farmer
 class MountainPassTest : CardTest(players = 3, landmarks = listOf(MountainPass)) {
 	@Test
 	fun `the first to gain a Province has each player bid, from their left round to them, and the high bidder gets 8 VP and the Debt`() {
-		carol.script.option("pass")
-		alice.script.option("2")
-		bob.script.option("pass")
+		carol.script.pass()
+		alice.script.amount(2)
+		bob.script.pass()
 		runBlocking { bob.gains(Province) }
 		assertEquals(listOf(carol.id, alice.id, bob.id), game.log.filterIsInstance<GameEvent.BidMade>().map { it.player })
 		assertEquals(8, alice.vpTokens)
@@ -383,9 +383,9 @@ class MountainPassTest : CardTest(players = 3, landmarks = listOf(MountainPass))
 
 	@Test
 	fun `each bid must beat the last, and the gainer, last, can outbid everyone`() {
-		bob.script.option("3")
-		carol.script.option("pass")
-		alice.script.option("4")
+		bob.script.amount(3)
+		carol.script.pass()
+		alice.script.amount(4)
 		runBlocking { alice.gains(Province) }
 		assertEquals(8, alice.vpTokens)
 		assertEquals(4, alice.debt)
@@ -394,9 +394,9 @@ class MountainPassTest : CardTest(players = 3, landmarks = listOf(MountainPass))
 
 	@Test
 	fun `only the first Province starts an auction, even when everyone passed`() {
-		bob.script.option("pass")
-		carol.script.option("pass")
-		alice.script.option("pass")
+		bob.script.pass()
+		carol.script.pass()
+		alice.script.pass()
 		runBlocking {
 			alice.gains(Province)
 			bob.gains(Province)

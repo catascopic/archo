@@ -7,6 +7,7 @@ import dominion.cards.Spoils
 import dominion.game.AmountChoice
 import dominion.game.BuyChoice
 import dominion.game.Event
+import dominion.game.PaymentChoice
 import dominion.game.Purchase
 import dominion.game.Answer
 import dominion.game.Bonus
@@ -207,31 +208,50 @@ class ConsoleDecider(
 		}
 	}
 
-	/**
-	 * Reads the amount typed, as it's written: "2" or "$2", "1P" or "$1P", "P" for a Potion alone.
-	 * Enter is none. No numbered list: with amounts, "2" meaning the second option would be a trap.
-	 */
-	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int> {
+	/** Reads the number typed, or "pass" where passing is allowed. Enter is the least, or passing. */
+	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int?> {
 		catchUp(game, player)
-		val labels = choice.amounts.map { it.label }
-		val range = "${labels.first()} to ${labels.last()}"
+		val range = "${choice.range.first} to ${choice.range.last}" + if (choice.canPass) ", or pass" else ""
+		val enter = if (choice.canPass) "pass" else "${choice.range.first}"
 		return ask(game, player, render = {
 			line()
-			line("${choice.prompt} ($range; Enter: ${labels.first()})")
+			line("${choice.prompt} ($range; Enter: $enter)")
 		}) { text ->
-			if (text.isEmpty()) return@ask 0
-			labels.indexOfFirst { amountKey(it) == amountKey(text) }.takeIf { it >= 0 }
-				?: bad("Type an amount from $range.")
+			when {
+				text.isEmpty() -> if (choice.canPass) null else choice.range.first
+				choice.canPass && text.equals("pass", ignoreCase = true) -> null
+				else -> text.toIntOrNull()?.takeIf { it in choice.range } ?: bad("Type a number from $range.")
+			}
 		}
 	}
 
 	/**
-	 * An amount reduced to its digits and Potions, so "$2" and "2" match, and "p" matches "$0P".
-	 * `filter` on a String keeps the characters the test is true for.
+	 * Reads the amount typed, as it's written: "2" or "$2", "1P" or "$1P", "P" for a Potion alone.
+	 * Enter is none. No list of every amount: with Potions it would be long, and "2" meaning the
+	 * second one would be a trap.
 	 */
-	private fun amountKey(text: String): String {
-		val key = text.uppercase().filter { it.isDigit() || it == 'P' }
-		return if (key.startsWith("P")) "0$key" else key
+	override suspend fun choosePayment(game: Game, player: Player, choice: PaymentChoice): Answer<Cost> {
+		catchUp(game, player)
+		val range = "\$0 to ${choice.most}"
+		return ask(game, player, render = {
+			line()
+			line("${choice.prompt} ($range; Enter: \$0)")
+		}) { text ->
+			if (text.isEmpty()) return@ask Cost.ZERO
+			parsePayment(text)?.takeIf(choice::allows) ?: bad("Type an amount from $range.")
+		}
+	}
+
+	/**
+	 * An amount as it's written, "$2", "1P", "P", with or without the "$", or null if it isn't one.
+	 * `Regex.matchEntire` matches the whole text, as Java's `Matcher.matches` does; `destructured`
+	 * takes its groups apart, like unpacking a tuple in Python.
+	 */
+	private fun parsePayment(text: String): Cost? {
+		val match = Regex("""\$?(\d*)(P*)""").matchEntire(text.uppercase().replace(" ", "")) ?: return null
+		val (coins, potions) = match.destructured
+		if (coins.isEmpty() && potions.isEmpty()) return null
+		return Cost(coins.ifEmpty { "0" }.toIntOrNull() ?: return null, potions.length)
 	}
 
 	override suspend fun chooseOptions(game: Game, player: Player, choice: OptionChoice, count: Int): Answer<List<Int>> {

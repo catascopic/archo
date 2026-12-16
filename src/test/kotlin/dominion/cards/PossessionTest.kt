@@ -196,7 +196,7 @@ class PossessionTest {
 		game.put(bob.hand, Silver)
 		alicePlays(Possession)
 		alice.script.pick(Silver)
-		alice.script.option("2") // asked before Bob's buy, since with Debt he can't buy
+		alice.script.amount(2) // asked before Bob's buy, since with Debt he can't buy
 		alice.script.pickNothing()
 
 		playTurn()

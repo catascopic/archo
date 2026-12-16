@@ -92,14 +92,22 @@ and where a card goes when that's the point (Island's mat).
    deck instead)".
  - `putOnDeckInOrder(cards)` asks "Put them onto your deck in any order".
  - `spendAnyCoffers` asks "Spend how many Coffers?", an amount from 0 to 3 (see below). The
-   card gives what each number leads to, as data (Butcher: `{ GainLimit(+it) }`), which is each
-   option's value, so a bot judges the options by the gain they allow, with nothing Butcher's.
- - "How much?" questions (how much to overpay, how many Coffers Butcher spends) are an
-   `AmountChoice`, asked through `Decider.chooseAmount`: options from none up, each labelled with
-   the amount as written ("$2", "$1P", "3") and valued by what it means (a `Cost` to overpay, a
-   `GainLimit`). Its default asks it as an ordinary option choice, so bots and test scripts answer
-   as before; the console reads the amount typed ("2", "$2", "1P", "P"; Enter is none) instead of
-   numbering a list, where "2" meaning "$1" was a trap.
+   card gives what each number leads to, as data (Butcher: `{ GainLimit(+it) }`), which is the
+   question's `meaning`, so a bot judges the numbers by the gain they allow, with nothing Butcher's.
+ - "How many?" and "how much?" questions are asked as a limit and answered with an amount, not as a
+   list of every amount to pick one of by index:
+   - `AmountChoice` (`Decider.chooseAmount`): a number in a `range`, or with `canPass`, null to pass
+     (a bid, where passing isn't bidding 0). How many Coffers Butcher spends, how much Debt to pay
+     off, a bid. Its `meaning` is what each number means to a bot, as an option's value is: a
+     `GainLimit` (Butcher), a `DebtPayment`, a `BidOption`.
+   - `PaymentChoice` (`Decider.choosePayment`): an amount of $ and Potions, a `Cost`, up to `most` in
+     each (how much to overpay). As a list it was every $ amount once for each number of Potions,
+     which every reader turned back into a range ("$0 to $3P"); the bot works out the amounts it
+     wants from `most` (Stonemason's exact costs).
+   Each checks an answer with `allows`, which the engine, the remote replies and the test scripts
+   (`amount(2)`, `pass()`, `pay(Cost(2))`) all use. The consoles read the amount typed ("2", "$2",
+   "1P", "P"; Enter is none, or passing) rather than numbering a list, where "2" meaning "$1" was a
+   trap.
  - Card code still gives what a choice pays for itself, after the choice: Baron's
    `val estate = discard(named(Estate), from = hand, optional = true, suffix = "for +$4 …")`, then
    `if (estate != null) plusCoins(4) else gain(Estate)`. We tried a `Payoff` value instead
@@ -414,7 +422,8 @@ How each `Decider` call is asked and answered:
 | `chooseOption` | `option` | labels, `subject` | `option` |
 | `chooseOptions` | `options` | labels, `count`, `subject` | `options` |
 | `confirm` | `yesNo` | `purpose`, the card it's about | `yesNo` |
-| `chooseAmount` | `amount` | labels ("$2", "3"), `subject` | `option` |
+| `chooseAmount` | `amount` | `least`, `most`, `canPass`, `subject` | `amount`: a number, or null to pass |
+| `choosePayment` | `payment` | the most `coins` and `potions`, `subject` | `payment`: `coins`, `potions` |
 | `nameCard` | `name` | why, about whom, suggested card names | `name`: any card's, any case |
 | `orderCards` | `order` | the cards | `cards`: all their ids, top first |
 
@@ -423,7 +432,8 @@ Types aren't sent with each card offered: the `welcome` has them, and the `view`
 what's different for now. Types go by name, since every copy of a card has the same ones.
 
 Protocol 3 added `typesNow` and made the `welcome`'s costs and types the lasting ones (before,
-the costs and types right then).
+the costs and types right then). Protocol 11 made `amount` a range answered with a number (it was
+labels answered by index) and added `payment` for overpaying.
 
 **A choice's rule** (protocol 4). A card question offers the cards where they are, so a graphical
 client can have them clicked on the table rather than picked from a list. When the cards chosen
@@ -1959,7 +1969,7 @@ rule for the whole game. Rounds, by what each needs:
    - Paying off is `Answer.PayOffDebt`, an `Instead` answer like `SpendCoffers`, at any question
      on your own turn, up to `Game.debtPayableBy` (your Debt or your $, whichever is less). Since
      there's no buy question while you have Debt, the Buy phase asks how much to pay off before
-     each buy (`offerToPayOffDebt`, an amount question whose options are `DebtPayment`s); and
+     each buy (`offerToPayOffDebt`, an amount question whose numbers mean `DebtPayment`s); and
      Clean-up asks once more at the very end, for Capital's Debt. Neither asks without Debt and $.
    - Capital's Debt is `WhenDiscardThisFromPlay`, beside `WhenDiscardThis` and `Traveller`: a
      mandatory response to a discard from play, in Clean-up too.
@@ -2066,8 +2076,8 @@ rule for the whole game. Rounds, by what each needs:
      `BuyPhaseStarting`, right as the Buy phase starts), `atEndOfEachTurn`, and `whenTrashes`
      (Tomb: when a given player trashes a card, which `whenTrashed` couldn't say).
    - Mountain Pass's auction is `eachPlayerBids(most = 40, prize)`: a general "each player in turn
-     order bids or passes" that gives the high `Bid`. Each bid is a choice of amounts (`BidOption`)
-     above the high bid so far.
+     order bids or passes" that gives the high `Bid`. Each bid is an amount question (each number
+     a `BidOption` to a bot) above the high bid so far, which can be passed.
    - Obelisk's pile, chosen at setup, is a game extension (`Obelisk.ChosenPile`) that shows in the
      game's notes. `Game.atRandom` picks from the game's own `Random`, so a seed gives the same pile.
    - Scoring: `ScoringScope.total()` adds the Landmarks', and the end of the game shows "N from

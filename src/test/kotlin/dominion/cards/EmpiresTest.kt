@@ -176,7 +176,7 @@ class EmpiresTest : CardTest(
 		assertEquals(6, turn.coins)
 		assertEquals(2, turn.buys)
 		turn.record.coins = 4
-		alice.script.option("4")
+		alice.script.amount(4)
 		cleanUp()
 		assertTrue(Capital in alice.discard.defs())
 		assertTrue(game.log.any { it is GameEvent.DebtTaken && it.amount == 6 })

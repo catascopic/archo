@@ -2,7 +2,9 @@
 
 import unittest
 
-from dominion_client.parsing import BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, pick_index, range_hint
+from dominion_client.parsing import (
+	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, pick_index, range_hint,
+)
 
 from .fixtures import card, cards_ask, grouped_by_name
 
@@ -104,15 +106,26 @@ class ReadingWhatsTyped(unittest.TestCase):
 		self.assertNotIn("Enter", exactly_two, "none isn't an answer")
 		self.assertIn("Enter", range_hint(cards_ask(options, 1, 1, optional=True), False), "declining is")
 
-	def test_amounts_are_typed_as_written(self):
-		labels = ["$0", "$1", "$2", "$0P", "$1P"]
-		self.assertEqual(0, parse_amount("", labels))
-		self.assertEqual(2, parse_amount("2", labels))
-		self.assertEqual(2, parse_amount("$2", labels))
-		self.assertEqual(3, parse_amount("p", labels))
-		self.assertEqual(4, parse_amount("1P", labels))
-		with self.assertRaisesRegex(BadInput, r"from \$0 to \$1P"):
-			parse_amount("5", labels)
+	def test_payments_are_typed_as_written_up_to_the_most_in_each(self):
+		self.assertEqual((0, 0), parse_payment("", 2, 1), "Enter is none")
+		self.assertEqual((2, 0), parse_payment("2", 2, 1))
+		self.assertEqual((2, 0), parse_payment("$2", 2, 1))
+		self.assertEqual((0, 1), parse_payment("p", 2, 1))
+		self.assertEqual((1, 1), parse_payment("1P", 2, 1))
+		for beyond in ("3", "PP", "$", "x"):
+			with self.assertRaises(BadInput, msg=beyond):
+				parse_payment(beyond, 2, 1)
+
+	def test_numbers_in_range_and_passing_only_where_allowed(self):
+		self.assertEqual(0, parse_amount("", 0, 3, False), "Enter is the least")
+		self.assertEqual(3, parse_amount("3", 0, 3, False))
+		with self.assertRaises(BadInput):
+			parse_amount("4", 0, 3, False)
+		with self.assertRaises(BadInput):
+			parse_amount("pass", 0, 3, False)
+		self.assertIsNone(parse_amount("", 0, 40, True), "Enter passes")
+		self.assertIsNone(parse_amount("pass", 0, 40, True))
+		self.assertEqual(0, parse_amount("0", 0, 40, True), "bidding 0 isn't passing")
 
 	def test_options_and_orders_by_number(self):
 		self.assertEqual([2, 0], parse_options("3 1", ["a", "b", "c"], 2))

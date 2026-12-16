@@ -8,11 +8,12 @@ from collections.abc import Callable, Sequence
 from . import menu
 from .autoplay import SETTINGS, Autoplay
 from .messages import (
-	AmountAsk, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
+	AmountAsk, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
 )
 from .parsing import (
-	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_yes_no, pick_index, range_hint,
+	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, parse_yes_no, pick_index, range_hint,
+	written_payment,
 	to_int, tokens,
 )
 from .screen import NAME_WIDTH, CardBook, Screen, about_card, collapse_repeats, cost_text, join_bonuses
@@ -547,6 +548,8 @@ class Client:
 				return self.ask_yes_no(question, default, lambda yes: self.reply(question, "yesNo", yes=yes))
 			case AmountAsk():
 				return self.choose_amount(question, ask)
+			case PaymentAsk():
+				return self.choose_payment(question, ask)
 			case NameAsk():
 				return self.name_card(question, ask)
 			case OrderAsk():
@@ -680,14 +683,30 @@ class Client:
 		return self.ask(question, render, lambda text: self.reply(question, "options", indexes=parse_options(text, options, count)))
 
 	def choose_amount(self, question: dict, ask: AmountAsk) -> dict:
-		"""No numbered list: with amounts, "2" meaning the second option would be a trap."""
-		labels = ask.amounts
+		"""A number typed, or "pass" where passing is allowed (a bid)."""
+		passing = ", or pass" if ask.can_pass else ""
+		enter = "pass" if ask.can_pass else ask.least
 
 		def render() -> None:
 			self.line()
-			self.line(f"{question["prompt"]} ({labels[0]} to {labels[-1]}; Enter: {labels[0]})")
+			self.line(f"{question["prompt"]} ({ask.least} to {ask.most}{passing}; Enter: {enter})")
 
-		return self.ask(question, render, lambda text: self.reply(question, "option", index=parse_amount(text, labels)))
+		return self.ask(question, render, lambda text: self.reply(
+			question, "amount", amount=parse_amount(text, ask.least, ask.most, ask.can_pass),
+		))
+
+	def choose_payment(self, question: dict, ask: PaymentAsk) -> dict:
+		"""An amount of $ typed as it's written ("2", "$2", "1P"): no list of every amount, which with Potions would be long."""
+
+		def render() -> None:
+			self.line()
+			self.line(f"{question["prompt"]} ($0 to {written_payment(ask.coins, ask.potions)}; Enter: $0)")
+
+		def reply(text: str) -> dict:
+			coins, potions = parse_payment(text, ask.coins, ask.potions)
+			return self.reply(question, "payment", coins=coins, potions=potions)
+
+		return self.ask(question, render, reply)
 
 	def name_card(self, question: dict, ask: NameAsk) -> dict:
 		suggestions = ask.suggestions

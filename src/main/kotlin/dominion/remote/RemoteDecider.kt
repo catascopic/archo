@@ -3,6 +3,8 @@ package dominion.remote
 import dominion.cli.EventFormatter
 import dominion.game.AmountChoice
 import dominion.game.BuyChoice
+import dominion.game.Cost
+import dominion.game.PaymentChoice
 import dominion.game.Purchase
 import dominion.game.Answer
 import dominion.game.Card
@@ -190,7 +192,10 @@ class RemoteDecider(
 	override suspend fun confirm(game: Game, player: Player, choice: YesNoChoice): Answer<Boolean> =
 		ask(game, player, choice.prompt, asked(choice))
 
-	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int> =
+	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int?> =
+		ask(game, player, choice.prompt, asked(choice))
+
+	override suspend fun choosePayment(game: Game, player: Player, choice: PaymentChoice): Answer<Cost> =
 		ask(game, player, choice.prompt, asked(choice))
 
 	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> =

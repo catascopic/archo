@@ -3,11 +3,11 @@ package dominion.game
 /** The four bonuses printed in bold on cards. */
 enum class Bonus { CARDS, ACTIONS, BUYS, COINS }
 
-/** An amount of Debt to pay off, as an option a bot can tell from others ([PlayerScope.offerToPayOffDebt]). */
+/** An amount of Debt to pay off, as what a number means, for a bot ([AmountChoice.meaning], [PlayerScope.offerToPayOffDebt]). */
 data class DebtPayment(val count: Int)
 
-/** A bid of [amount] Debt, or null to pass, as an option a bot can tell from others ([PlayerScope.eachPlayerBids]). */
-data class BidOption(val amount: Int?)
+/** A bid of [amount] Debt, as what a number means, for a bot ([AmountChoice.meaning], [PlayerScope.eachPlayerBids]). */
+data class BidOption(val amount: Int)
 
 /** The high bid in [PlayerScope.eachPlayerBids]: [bidder] bid [amount] Debt. */
 data class Bid(val bidder: Player, val amount: Int)

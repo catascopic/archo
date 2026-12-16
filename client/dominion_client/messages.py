@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 10
+PROTOCOL_VERSION = 11
 
 
 class BadMessage(Exception):
@@ -281,11 +281,24 @@ class YesNoAsk(FromJson):
 
 @dataclass(frozen=True)
 class AmountAsk(FromJson):
-	"""How much: one of the amounts, as written ("$2"), the first always none. Reply with its index."""
+	"""How many: a number from least to most, or if can_pass, None to pass (a bid, where passing isn't bidding 0)."""
 
 	DESCRIPTION = "amount question"
 
-	amounts: tuple[str, ...]
+	least: int
+	most: int
+	can_pass: bool = False
+	subject: SeenCard | None = None
+
+
+@dataclass(frozen=True)
+class PaymentAsk(FromJson):
+	"""How much $ and Potions to pay (to overpay): from none up to coins $ and potions Potions, each."""
+
+	DESCRIPTION = "payment question"
+
+	coins: int
+	potions: int
 	subject: SeenCard | None = None
 
 
@@ -329,10 +342,10 @@ class BuyAsk(FromJson):
 	events: tuple[OfferedEvent, ...]
 
 
-type Ask = CardsAsk | OptionAsk | OptionsAsk | YesNoAsk | AmountAsk | NameAsk | OrderAsk | BuyAsk
+type Ask = CardsAsk | OptionAsk | OptionsAsk | YesNoAsk | AmountAsk | PaymentAsk | NameAsk | OrderAsk | BuyAsk
 ASK_KINDS: dict[str, type[FromJson]] = {
 	"cards": CardsAsk, "option": OptionAsk, "options": OptionsAsk, "yesNo": YesNoAsk, "amount": AmountAsk, "name": NameAsk, "order": OrderAsk,
-	"buy": BuyAsk,
+	"payment": PaymentAsk, "buy": BuyAsk,
 }
 
 

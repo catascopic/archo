@@ -167,20 +167,36 @@ def parse_yes_no(text: str, default: bool | None) -> bool:
 	raise BadInput("Type y or n.")
 
 
-def amount_key(text: str) -> str:
-	"""An amount reduced to its digits and Potions, so "$2" and "2" match, and "p" matches "$0P"."""
-	key = "".join(c for c in text.upper() if c.isdigit() or c == "P")
-	return "0" + key if key.startswith("P") else key
+def written_payment(coins: int, potions: int) -> str:
+	"""An amount of $ and Potions as it's written: "$2", "$1P", "$0P"."""
+	return f"${coins}{"P" * potions}"
 
 
-def parse_amount(text: str, labels: Sequence[str]) -> int:
-	"""Which amount was typed, as it's written ("2", "$2", "1P", "P"); Enter is the first, none."""
+def parse_amount(text: str, least: int, most: int, can_pass: bool) -> int | None:
+	"""The number typed, or None for "pass" where passing is allowed; Enter is the least, or passing."""
 	if text == "":
-		return 0
-	for index, label in enumerate(labels):
-		if amount_key(label) == amount_key(text):
-			return index
-	raise BadInput(f"Type an amount from {labels[0]} to {labels[-1]}.")
+		return None if can_pass else least
+	if can_pass and text.lower() == "pass":
+		return None
+	number = to_int(text)
+	if number is None or not least <= number <= most:
+		raise BadInput(f"Type a number from {least} to {most}{", or pass" if can_pass else ""}.")
+	return number
+
+
+def parse_payment(text: str, coins: int, potions: int) -> tuple[int, int]:
+	"""
+	The amount of $ and Potions typed, as it's written ("2", "$2", "1P", "P" for a Potion alone),
+	as ($, Potions), up to coins and potions; Enter is none.
+	"""
+	if text == "":
+		return 0, 0
+	match = re.fullmatch(r"\$?(\d*)(P*)", text.upper().replace(" ", ""))
+	if match is not None and match.group(0) != "" and match.group(0) != "$":
+		paid = int(match.group(1) or 0), len(match.group(2))
+		if paid[0] <= coins and paid[1] <= potions:
+			return paid
+	raise BadInput(f"Type an amount from $0 to {written_payment(coins, potions)}.")
 
 
 def parse_numbers(text: str, count: int, example: str) -> list[int]:

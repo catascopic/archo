@@ -160,12 +160,34 @@ data class OptionChoice(
 data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: Card)
 
 /**
- * "How much?": one of [amounts], from none up (how much to overpay, how many Coffers Butcher
- * spends). Each option's label is the amount as it's written ("$2", "$1P", "3"), so a person can
- * type it, and its value is what it means, for a bot (a [Cost] to overpay, a [GainLimit]). The first
- * is always none. [subject] is the card it's about. See [Decider.chooseAmount].
+ * "How many?": a number in [range], or, with [canPass], none at all (passing, when bidding, isn't
+ * the same as bidding 0). How many Coffers Butcher spends, how much Debt to pay off, a bid of Debt.
+ * [meaning] is what each number means, for a bot to judge it by, as an option's value is: a
+ * [GainLimit] (Butcher), a [DebtPayment], a [BidOption]. [subject] is the card it's about. See
+ * [Decider.chooseAmount].
+ *
+ * Not a data class: it holds a function, and two functions are equal only if they're the same one.
  */
-data class AmountChoice(val prompt: String, val amounts: List<Option>, val subject: Card? = null)
+class AmountChoice(
+	val prompt: String,
+	val range: IntRange,
+	val canPass: Boolean = false,
+	val subject: Card? = null,
+	val meaning: (Int) -> Any = { it },
+) {
+	/** Whether [amount] answers this: a number in [range], or null for passing if that's allowed. */
+	fun allows(amount: Int?): Boolean = if (amount == null) canPass else amount in range
+}
+
+/**
+ * "How much?" in $ and Potions: from nothing up to [most], in each (how much to overpay). It's
+ * asked as a limit, not as a list of every amount, which with Potions would be each $ amount
+ * once for each number of Potions. [subject] is the card it's about. See [Decider.choosePayment].
+ */
+data class PaymentChoice(val prompt: String, val most: Cost, val subject: Card? = null) {
+	/** Whether [paid] answers this: no more $ or Potions than [most], and no Debt. */
+	fun allows(paid: Cost): Boolean = paid.coins in 0..most.coins && paid.potions in 0..most.potions && paid.debt == 0
+}
 
 /**
  * The limit on the gain of a "remodel" card: trash a card, then gain one costing up to the
@@ -308,14 +330,11 @@ interface Decider {
 		}
 	}
 
-	/**
-	 * Chooses an amount by its index in [AmountChoice.amounts]. By default it's asked as an
-	 * option choice with the same options, so a bot judges their values as it would any option's,
-	 * and a test script picks one by its label (`option("$2")`). The console overrides it to read
-	 * the amount typed, rather than a number from a list, which for amounts is easy to confuse.
-	 */
-	suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int> =
-		chooseOption(game, player, OptionChoice(choice.prompt, choice.amounts, choice.subject))
+	/** Chooses a number that [choice] allows, or null to pass where it may be passed. */
+	suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int?>
+
+	/** Chooses an amount of $ and Potions that [choice] allows: nothing, up to its most. */
+	suspend fun choosePayment(game: Game, player: Player, choice: PaymentChoice): Answer<Cost>
 
 	/**
 	 * What to buy, in a game with Events: a card, an Event, or null to stop buying. (In a game

@@ -1,10 +1,12 @@
 package dominion.bots
 
 import dominion.cards.Altar
+import dominion.game.AmountChoice
 import dominion.game.AttackReaction
 import dominion.game.BidOption
 import dominion.game.BuyChoice
 import dominion.game.Cost
+import dominion.game.PaymentChoice
 import dominion.game.Purchase
 import dominion.game.CardDef
 import dominion.game.CardType
@@ -129,6 +131,12 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> =
 		Answer.Chosen(pickOption(game, player, choice))
+
+	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int?> =
+		Answer.Chosen(pickAmount(game, player, choice))
+
+	override suspend fun choosePayment(game: Game, player: Player, choice: PaymentChoice): Answer<Cost> =
+		Answer.Chosen(choice.subject?.let { overpayment(game, player, it, choice.most) } ?: Cost.ZERO)
 
 	/** In a game with Events: a card as it buys any, and with no card worth buying, an Event if [buyRules] wants one. */
 	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> {
@@ -345,8 +353,6 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		if (Squire.Choice.SILVER in values) {
 			return values.indexOf(if (actionScore(game, player) >= 6) Squire.Choice.ACTIONS else Squire.Choice.SILVER)
 		}
-		// How much to overpay ([overpayment]): the only question whose options are costs.
-		if (values.all { it is Cost } && subject != null) return overpayment(game, player, subject, values.map { it as Cost })
 		// Crystal Ball: trash junk, play what can be played, discard Victory cards, else put it back.
 		if (CrystalBall.Choice.TRASH in values && subject != null) {
 			val pick = when {
@@ -366,15 +372,6 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			val wantsIt = gainPriority(game, player, subject.def) > 0
 			return values.indexOf(if (wantsIt) Jester.Choice.YOU_GAIN else Jester.Choice.THEY_GAIN)
 		}
-		// Spending Coffers for a better gain (Butcher), each option the gain it allows: spend just
-		// enough to gain the best card it wants (the first option of any
-		// that tie is the one spending fewest), or none if there's no such card.
-		if (values.all { it is GainLimit } && subject != null) {
-			fun bestGain(limit: GainLimit): Int = game.supply.topCards
-				.filter { limit.allows(game, subject.def, it.def) }
-				.maxOfOrNull { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
-			return values.indices.maxBy { bestGain(values[it] as GainLimit) }
-		}
 		// A pile for one of its Adventures tokens (Pathfinding, Teacher): the one it has most cards
 		// from, which the token helps most, and among those the one it wants most to buy.
 		if (values.all { it is PileForToken }) {
@@ -391,10 +388,6 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			val next = TEACHER_TOKENS.firstOrNull { it in values && tokens?.pileOf(it) == null } ?: PileToken.PLUS_CARD
 			return values.indexOf(next).coerceAtLeast(0)
 		}
-		// Paying off Debt: all it can, since $ left at the end of the turn is lost, and with Debt it can't buy.
-		if (values.all { it is DebtPayment }) return values.lastIndex
-		// Mountain Pass: +8 VP is worth a little more than a Duchy, so the least it may bid, up to 6 Debt.
-		if (values.all { it is BidOption }) return values.indexOfFirst { (it as BidOption).amount.let { bid -> bid != null && bid <= MOST_BID } }.coerceAtLeast(0)
 		// Embargo: the Curse pile, where a token can't hurt the bot. Embargoing well needs to
 		// know what the others want.
 		if (values.all { it is SupplyPile }) return values.indexOfFirst { (it as SupplyPile).name == Curse.name }.coerceAtLeast(0)
@@ -402,20 +395,43 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		return values.indices.maxBy { optionScore(choice.options[it], actionScore, player) } // the first of any ties
 	}
 
+	/** A number for [choice], by what the numbers mean ([AmountChoice.meaning]); the least, for one it doesn't know. */
+	private fun pickAmount(game: Game, player: Player, choice: AmountChoice): Int? {
+		val range = choice.range
+		val subject = choice.subject
+		return when (choice.meaning(range.first)) {
+			// Spending Coffers for a better gain (Butcher), each number the gain it allows: spend just
+			// enough to gain the best card it wants (`maxBy` keeps the first of any that tie, the one
+			// spending fewest), or none if there's no such card.
+			is GainLimit -> {
+				fun bestGain(limit: GainLimit): Int = game.supply.topCards
+					.filter { subject != null && limit.allows(game, subject.def, it.def) }
+					.maxOfOrNull { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
+				range.maxBy { bestGain(choice.meaning(it) as GainLimit) }
+			}
+			// Paying off Debt: all it can, since $ left at the end of the turn is lost, and with Debt it can't buy.
+			is DebtPayment -> range.last
+			// Mountain Pass: +8 VP is worth a little more than a Duchy, so the least it may bid, up to 6 Debt.
+			is BidOption -> range.firstOrNull { it <= MOST_BID } ?: if (choice.canPass) null else range.first
+			else -> range.first
+		}
+	}
+
 	/**
-	 * Which of [amounts] to overpay for [card] (none is first). Stonemason: the amount that gains
-	 * 2 of the best Action it wants, if any. Anything else: all the $ left, but only on the last
-	 * Buy, so that the other Buys keep theirs; never a Potion.
+	 * How much to overpay for [card], up to [most]. Stonemason: the amount that gains 2 of the
+	 * best Action it wants, if any. Anything else: all the $ left, but only on the last Buy, so
+	 * that the other Buys keep theirs; never a Potion.
 	 */
-	private fun overpayment(game: Game, player: Player, card: Card, amounts: List<Cost>): Int {
+	private fun overpayment(game: Game, player: Player, card: Card, most: Cost): Cost {
 		if (card.def == Stonemason) {
 			fun bestAction(amount: Cost): Int = game.supply.topCards
 				.filter { (ActionCard costing exactly(amount)).matches(game, it.def) }
 				.maxOfOrNull { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
-			return amounts.indices.maxBy { bestAction(amounts[it]) } // the first of any ties: none, if nothing's wanted
+			val amounts = (0..most.potions).flatMap { potions -> (0..most.coins).map { coins -> Cost(coins, potions) } }
+			return amounts.maxBy { bestAction(it) } // the first of any ties: none, if nothing's wanted
 		}
 		val lastBuy = (game.currentTurn?.buys ?: 1) <= 1
-		return if (lastBuy) amounts.indices.filter { amounts[it].potions == 0 }.maxBy { amounts[it].coins } else 0
+		return if (lastBuy) Cost(most.coins) else Cost.ZERO
 	}
 
 	/** The [count] best-sounding options, by the same scores as [pickOption]. */

@@ -18,7 +18,8 @@ internal fun randomReply(question: ServerMessage.Question, random: Random): Clie
 		is Ask.Option -> ClientMessage.Option(id, random.nextInt(ask.options.size), timeline)
 		is Ask.Options -> ClientMessage.Options(id, ask.options.indices.shuffled(random).take(ask.count), timeline)
 		is Ask.YesNo -> ClientMessage.YesNo(id, random.nextBoolean(), timeline)
-		is Ask.Amount -> ClientMessage.Option(id, random.nextInt(ask.amounts.size), timeline)
+		is Ask.Amount -> ClientMessage.Amount(id, if (ask.canPass && random.nextInt(4) == 0) null else random.nextInt(ask.least, ask.most + 1), timeline)
+		is Ask.Payment -> ClientMessage.Payment(id, random.nextInt(ask.coins + 1), random.nextInt(ask.potions + 1), timeline)
 		is Ask.Name -> ClientMessage.Name(id, ask.suggestions.randomOrNull(random) ?: "Copper", timeline)
 		is Ask.Order -> ClientMessage.Cards(id, ask.cards.shuffled(random).map { it.id }, timeline)
 		is Ask.Buy -> when (random.nextInt(3)) {

@@ -4,7 +4,7 @@ import unittest
 from dataclasses import FrozenInstanceError
 
 from dominion_client.messages import (
-	AmountAsk, BadMessage, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PileInfo, PlayerView, YesNoAsk,
+	AmountAsk, BadMessage, BuyAsk, CardsAsk, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PileInfo, PlayerView, YesNoAsk,
 	ask_from_json,
 )
 
@@ -113,7 +113,9 @@ class ReadingQuestions(unittest.TestCase):
 		yes_no = ask_from_json({"type": "yesNo", "purpose": "PLAY", "card": {"id": 4, "name": "Spoils"}})
 		self.assertEqual(YesNoAsk("PLAY", yes_no.card), yes_no)
 		self.assertEqual("Spoils", yes_no.card.name)
-		self.assertEqual(AmountAsk(("$0", "$1")), ask_from_json({"type": "amount", "amounts": ["$0", "$1"]}))
+		self.assertEqual(AmountAsk(0, 3), ask_from_json({"type": "amount", "least": 0, "most": 3}))
+		self.assertEqual(AmountAsk(1, 40, can_pass=True), ask_from_json({"type": "amount", "least": 1, "most": 40, "canPass": True}))
+		self.assertEqual(PaymentAsk(3, 1), ask_from_json({"type": "payment", "coins": 3, "potions": 1}))
 		self.assertEqual(NameAsk("WISH", 0, ("Gold",)), ask_from_json({"type": "name", "why": "WISH", "about": 0, "suggestions": ["Gold"]}))
 		order = ask_from_json({"type": "order", "cards": [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Estate"}]})
 		self.assertEqual([1, 2], [c.id for c in order.cards])

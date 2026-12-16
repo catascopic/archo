@@ -5,8 +5,7 @@ import dominion.cli.EventFormatter
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.Cost
-import dominion.game.Option
-import dominion.game.OptionChoice
+import dominion.game.PaymentChoice
 import dominion.game.PlayerScope
 import dominion.game.chosen
 import dominion.game.defs
@@ -43,7 +42,7 @@ class OverpayTest : CardTest(
 	fun `buying a card that allows it asks how much to overpay, and the overpay ability uses the amount`() {
 		turn.record.coins = 5
 		alice.script.pick(Masterpiece)
-		alice.script.option("\$2")
+		alice.script.pay(Cost(2))
 		runBlocking { turn.buyPhase() }
 		assertEquals(0, turn.coins)
 		assertEquals(2, count(Silver))
@@ -63,7 +62,7 @@ class OverpayTest : CardTest(
 	fun `overpaying nothing gives nothing`() {
 		turn.record.coins = 5
 		alice.script.pick(Masterpiece)
-		alice.script.option("\$0")
+		alice.script.pay(Cost.ZERO)
 		runBlocking { turn.buyPhase() }
 		assertEquals(2, turn.coins)
 		assertEquals(0, count(Silver))
@@ -75,7 +74,7 @@ class OverpayTest : CardTest(
 		turn.record.coins = 3
 		alice.script.pick(Masterpiece)
 		alice.script.spendCoffers(2)
-		alice.script.option("\$2")
+		alice.script.pay(Cost(2))
 		runBlocking { turn.buyPhase() }
 		assertEquals(2, count(Silver))
 	}
@@ -91,7 +90,7 @@ class OverpayTest : CardTest(
 		turn.record.coins = 2
 		turn.record.potions = 1
 		alice.script.pick(Stonemason)
-		alice.script.option("\$0P")
+		alice.script.pay(Cost(0, 1))
 		alice.script.pick(Transmute)
 		alice.script.pick(Transmute)
 		runBlocking { turn.buyPhase() }
@@ -255,9 +254,8 @@ class OverpayTest : CardTest(
 	// ---- The bot ----
 
 	private fun botOverpays(card: CardDef, upTo: Int): Cost {
-		val amounts = (0..upTo).map { Cost(it) }
-		val choice = OptionChoice("?", amounts.map { Option(it.toString(), it) }, subject = game.supply.pileFor(card)!!.top)
-		return amounts[runBlocking { HeuristicBot().chooseOption(game, alice, choice).chosen() }]
+		val choice = PaymentChoice("?", most = Cost(upTo), subject = game.supply.pileFor(card)!!.top)
+		return runBlocking { HeuristicBot().choosePayment(game, alice, choice).chosen() }
 	}
 
 	@Test

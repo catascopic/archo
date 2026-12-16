@@ -455,16 +455,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** This player's bid, from [allowed], or null to pass. See [eachPlayerBids]. */
 	private suspend fun chooseBid(allowed: IntRange, prize: String, high: Bid?): Int? {
-		val options = listOf(Option("pass", BidOption(null))) + allowed.map { Option("$it", BidOption(it)) }
 		val highest = high?.let { "the high bid is ${it.amount} Debt, by ${if (it.bidder == player) "you" else it.bidder.name}" }
 			?: "no one has bid yet"
 		val prompt = "Bid Debt for $prize? (${allowed.first} to ${allowed.last}, or pass; $highest)"
+		val choice = AmountChoice(prompt, allowed, canPass = true, meaning = ::BidOption)
 		while (true) {
-			when (val answer = game.deciderFor(player).chooseAmount(game, player, AmountChoice(prompt, options))) {
+			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
 				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {
-					require(answer.value in options.indices) { "$player chose option ${answer.value} of ${options.size} for \"$prompt\"" }
-					return (options[answer.value].value as BidOption).amount
+					require(choice.allows(answer.value)) { "$player can't bid ${answer.value} for \"$prompt\"" }
+					return answer.value
 				}
 			}
 		}
@@ -551,19 +551,19 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * do it at, though they may at any time in their turn: before each buy, since with Debt
 	 * nothing can be bought, and as the last thing in their turn, since Capital's Debt comes in
 	 * Clean-up and $ lasts all turn. Not asked without Debt and $ for it. Its options are
-	 * [DebtPayment]s, from none up.
+	 * from none up, each a [DebtPayment] to a bot.
 	 */
 	internal suspend fun offerToPayOffDebt() {
 		while (true) {
 			val most = payableDebt
 			if (most == 0) return
-			val options = (0..most).map { Option("$it", DebtPayment(it)) }
 			val prompt = "Pay off how much Debt? (you have ${player.debt} Debt and ${Cost(turn.coins)})"
-			when (val answer = game.deciderFor(player).chooseAmount(game, player, AmountChoice(prompt, options))) {
+			val choice = AmountChoice(prompt, 0..most, meaning = ::DebtPayment)
+			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
 				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {
 					val count = answer.value
-					require(count in 0..most) { "$player chose option $count of ${most + 1} for \"$prompt\"" }
+					require(count != null && choice.allows(count)) { "$player can't pay off $count Debt for \"$prompt\"" }
 					if (count > 0) payOffDebt(count)
 					return
 				}
@@ -603,23 +603,21 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * "Spend any number of Coffers" for a better gain (Butcher): asks how many, from none to all
 	 * this player may spend now, spends them, and returns how many. Each still gives +$1, as
 	 * spending always does. [thenGain] is what the gain that follows allows for each number,
-	 * measured from [subject] (Butcher's trashed card). It's each option's value, not words: the
-	 * options are just the numbers, and a bot reads the limits to judge them. If the player spends
-	 * some the usual way instead, the options are made again for what's left, and those don't
-	 * count for the card. Not asked when none can be spent.
+	 * measured from [subject] (Butcher's trashed card): what each number means to a bot, which
+	 * reads the limits to judge them. If the player spends some the usual way instead, it's asked
+	 * again for what's left, and those don't count for the card. Not asked when none can be spent.
 	 */
 	suspend fun spendAnyCoffers(subject: Card, thenGain: (coffers: Int) -> GainLimit): Int {
 		while (true) {
 			val most = game.coffersSpendableBy(player)
 			if (most == 0) return 0
-			val options = (0..most).map { Option("$it", thenGain(it)) }
 			val prompt = "Spend how many Coffers?"
-			val choice = AmountChoice(prompt, options, subject)
+			val choice = AmountChoice(prompt, 0..most, subject = subject, meaning = thenGain)
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
 				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {
 					val count = answer.value
-					require(count in 0..most) { "$player chose option $count of ${most + 1} for \"$prompt\"" }
+					require(count != null && choice.allows(count)) { "$player can't spend $count Coffers for \"$prompt\"" }
 					if (count > 0) spendCoffers(count)
 					return count
 				}
@@ -847,8 +845,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * How much to overpay for [card], which is being bought ([Overpay]): from
 	 * nothing up to all the $ and Potions left beyond its cost. Not asked when nothing is left
 	 * over, nor while someone else controls this player (Possession), since then they gain
-	 * nothing and the overpay ability can't happen. Spending Coffers here is allowed, and makes
-	 * the options again.
+	 * nothing and the overpay ability can't happen. Spending Coffers here is allowed, and then
+	 * it's asked again, with more to spare.
 	 */
 	internal suspend fun chooseOverpayment(card: Card): Cost {
 		if (game.controllerOf(player) != null) return Cost.ZERO
@@ -858,14 +856,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val sparePotions = turn.potions - cost.potions
 			// Coffers not yet spent count too: they can be spent at this question.
 			if (spareCoins == 0 && sparePotions == 0 && spendableCoffers == 0) return Cost.ZERO
-			val options = (0..sparePotions).flatMap { potions -> (0..spareCoins).map { coins -> Cost(coins, potions) } }
 			val prompt = "Overpay for ${card.def}? (it costs $cost; you have ${Cost(turn.coins, turn.potions)})"
-			val choice = AmountChoice(prompt, options.map { Option(it.toString(), it) }, subject = card)
-			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
+			val choice = PaymentChoice(prompt, most = Cost(spareCoins, sparePotions), subject = card)
+			when (val answer = game.deciderFor(player).choosePayment(game, player, choice)) {
 				is Answer.Instead -> doInstead(answer)
 				is Answer.Chosen -> {
-					require(answer.value in options.indices) { "$player chose option ${answer.value} of ${options.size} for \"$prompt\"" }
-					return options[answer.value]
+					require(choice.allows(answer.value)) { "$player can't overpay ${answer.value} for \"$prompt\"" }
+					return answer.value
 				}
 			}
 		}

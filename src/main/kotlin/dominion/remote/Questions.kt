@@ -3,6 +3,8 @@ package dominion.remote
 import dominion.cards.EVERY_CARD
 import dominion.game.AmountChoice
 import dominion.game.BuyChoice
+import dominion.game.Cost
+import dominion.game.PaymentChoice
 import dominion.game.Purchase
 import dominion.game.Card
 import dominion.game.CardChoice
@@ -98,8 +100,16 @@ internal fun asked(choice: YesNoChoice) = Asked(Ask.YesNo(choice.purpose.name, s
 	reply.expect<ClientMessage.YesNo>("yes or no").yes
 }
 
-internal fun asked(choice: AmountChoice) = Asked(Ask.Amount(choice.amounts.map { it.label }, choice.subject?.let(::seenCard))) { reply ->
-	reply.expect<ClientMessage.Option>("an option").index.also { if (it !in choice.amounts.indices) bad("There's no option $it") }
+internal fun asked(choice: AmountChoice) =
+	Asked(Ask.Amount(choice.range.first, choice.range.last, choice.canPass, choice.subject?.let(::seenCard))) { reply ->
+		reply.expect<ClientMessage.Amount>("an amount").amount.also {
+			if (!choice.allows(it)) bad(if (it == null) "You can't pass" else "Choose from ${choice.range.first} to ${choice.range.last}")
+		}
+	}
+
+internal fun asked(choice: PaymentChoice) = Asked(Ask.Payment(choice.most.coins, choice.most.potions, choice.subject?.let(::seenCard))) { reply ->
+	val payment = reply.expect<ClientMessage.Payment>("an amount of \$")
+	Cost(payment.coins, payment.potions).also { if (!choice.allows(it)) bad("Pay from \$0 to ${choice.most}") }
 }
 
 /** Any card may be named, so a name is looked up among every card there is, not only the suggestions. */

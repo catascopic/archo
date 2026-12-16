@@ -2,13 +2,12 @@ package dominion.cards
 
 import dominion.bots.HeuristicBot
 import dominion.cli.EventFormatter
+import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.CardChoice
 import dominion.game.CardTest
 import dominion.game.GainLimit
 import dominion.game.MinusCoinToken
-import dominion.game.Option
-import dominion.game.OptionChoice
 import dominion.game.Phase
 import dominion.game.PlayerScope
 import dominion.game.Player
@@ -170,7 +169,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		alice.takesCoffers(1) // with Butcher's 2, she has 3
 		game.put(alice.hand, Silver)
 		alice.script.pick(Silver)
-		alice.script.option("3")
+		alice.script.amount(3)
 		alice.script.pick(Gold)
 		play(Butcher)
 		assertTrue(Silver in game.trash)
@@ -183,7 +182,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	fun `Butcher may spend no Coffers, and then gains a card costing up to the trashed card's cost`() {
 		game.put(alice.hand, Silver)
 		alice.script.pick(Silver)
-		alice.script.option("0")
+		alice.script.amount(0)
 		alice.script.pick(Silver)
 		play(Butcher)
 		assertTrue(Silver in alice.discard)
@@ -205,7 +204,7 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 		game.put(alice.hand, Estate)
 		alice.script.pick(Estate)
 		alice.script.spendCoffers(1)
-		alice.script.option("1") // no "2" any more
+		alice.script.amount(1) // 2 is no longer allowed
 		alice.script.pick(Silver)
 		play(Butcher)
 		assertTrue(Silver in alice.discard)
@@ -274,15 +273,14 @@ class CoffersTest : CardTest(players = 3, kingdom = listOf(Butcher, ThroneRoom, 
 	fun `the bot spends just enough Coffers at Butcher to gain the best card it can`() = runBlocking {
 		alice.takesCoffers(3)
 		val gold = game.put(alice.hand, Gold).single()
-		val choice = OptionChoice("?", (0..3).map { Option("Spend $it", GainLimit(+it)) }, subject = gold)
-		assertEquals(2, HeuristicBot().chooseOption(game, alice, choice).chosen(), "a Province, at \$8")
+		val choice = AmountChoice("?", 0..3, subject = gold) { GainLimit(+it) }
+		assertEquals(2, HeuristicBot().chooseAmount(game, alice, choice).chosen(), "a Province, at \$8")
 	}
 }
 
 /**
  * Footpad, whose rule is in every game it's in: whoever gains a card in an Action phase draws a
- * card. These tests' turn is still starting, which counts as the Action phase, unless a test
- * moves it on.
+ * card. These tests' turn is in its Action phase, where it starts, unless a test moves it on.
  *
  * Rules: Footpad's Card Reference entry; Basic timing rules (start of turn).
  */
