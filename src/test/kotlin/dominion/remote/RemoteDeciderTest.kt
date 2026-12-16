@@ -13,6 +13,8 @@ import dominion.game.BuyChoice
 import dominion.game.CardChoice
 import dominion.game.CardRule
 import dominion.game.CardTest
+import dominion.game.Option
+import dominion.game.OptionChoice
 import dominion.game.PlayerScope
 import dominion.game.Purchase
 import dominion.game.Purpose
@@ -117,6 +119,16 @@ class RemoteDeciderTest : CardTest(players = 3) {
 		assertEquals("Gold is chosen twice, but the cards must have different names.", next<ServerMessage.Rejected>().reason)
 		fromClient.send(ClientMessage.Cards(question.id, listOf(otherGold, silver)))
 		assertEquals(Answer.Chosen(listOf(choice.options[1], choice.options[2])), answer.await())
+	}
+
+	@Test
+	fun `a question says which cards its prompt and options mention, for the client to color`() = runBlocking {
+		val choice = OptionChoice("What do you do with Gold?", listOf(Option("Gain a Silver", 0), Option("Do nothing", 1)))
+		val answer = async { remote.chooseOption(game, alice, choice) }
+		val question = next<ServerMessage.Question>()
+		assertEquals(listOf("Gold", "Silver"), question.cards)
+		fromClient.send(ClientMessage.Option(question.id, 1))
+		assertEquals(Answer.Chosen(1), answer.await())
 	}
 
 	@Test

@@ -3,8 +3,8 @@ The game's log, worded here: each event the server sends (its data, as that play
 text, with card names in color. Amounts of $, Potions and Debt are written the plain way ("+$3", "$4P"),
 which Screen.line then shows in the chosen symbols.
 
-What the server sent in words before ("text") is no longer used. The wording is the same as the Kotlin
-project's EventFormatter's, which this was ported from, and it keeps what that did: which events get a
+The server sends no text for events (protocol 15): this is where they are worded. It was ported from the
+Kotlin project's EventFormatter, since deleted, and keeps what that did: which events get a
 line is decided from the data a player sees alone, so whether there's a line can't give away a card they
 didn't see; and what every turn does anyway (Clean-up's discards and draw, the hands before the first
 turn) is left out.
@@ -150,7 +150,7 @@ class EventRenderer:
 			case "bonusGiven":
 				return f"{INDENT}{self.subject(event["player"], "get", "gets")} {self.bonus(event["bonus"], event["amount"])}"
 			case "optionsChosen":
-				return f"{INDENT}{self.subject(event["player"], "choose", "chooses")}: {" and ".join(event["options"])}"
+				return f"{INDENT}{self.subject(event["player"], "choose", "chooses")}: {self.screen.paint_in(" and ".join(event["options"]), event.get("cards", []))}"
 			case "cardNamed":
 				return f"{INDENT}{self.subject(event["player"], "name", "names")} {self.card(event["card"])}"
 			case "vpTokensTaken":

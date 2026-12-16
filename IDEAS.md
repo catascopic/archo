@@ -143,11 +143,21 @@ it as such: `Main` sets UTF-8 output in emoji mode, and the generated `dominion.
 `chcp 65001` first (a `doLast` on `startScripts` in build.gradle.kts). `gradlew run` doesn't use
 the .bat, so there the terminal needs `chcp 65001` by hand.
 
+**The Python client shows emoji and colors by default** (`--plain`, `-p`, for plain text: `--symbols plain
+--no-colors`; each of those still works alone, and a later option wins: `--plain --colors`). They're
+settings of the client's `Screen` and its command lines (`add_display_options`); `Screen()` itself still
+defaults to plain, so tests don't have to ask. The Kotlin `demo`'s own `--symbols` and `--colors` default
+to plain, as they were.
+
 **Card name colors are the console's too (done).** Same idea as the symbols: text holds plain
 names, and `--colors` wraps a card's name in an ANSI 24-bit color where the console *lists cards*
 (`cli/NameColors.kt`): the kingdom line, the hand and other zones (`grouped`), the option lines and
 the Supply. Log messages and prompts stay plain, so nothing searches text for names (an earlier
-regex version did, and was dropped). The color comes from the card's *printed* types, first match
+regex version did, and was dropped). Since protocol 16 a question and a `optionsChosen` event carry
+`cards`: the names of the game's cards that their prompt and options mention (`cardsMentioned`, found
+on the server, once, in a closed list of names, as whole words), and a client colors those names where
+they are in the text. So a choice of piles (Ferry, Embargo), "Gain a Silver" and a prompt like "Where
+in your deck should Copper go?" are colored, and the client still never looks through text for names. The color comes from the card's *printed* types, first match
 in this order: Treasure, Victory, Curse, (Shelter, Night), Reaction, Reserve, Duration, Action.
 `NameKind` already holds the colors for the non-card things (Event, Landmark, Project, …) for when
 they exist; Shelter and Night wait for their `CardType`s. Action's gray is close to the default
@@ -265,14 +275,14 @@ once: several show only how many, Rules § "Discarding cards").
 move they couldn't see becomes a `GameEvent.UnseenMove`, which has no card in it. Both kinds are
 a `GameEvent.CardMove`. It follows `TurnStarted.controlledBy`, so during a turn someone else
 controls (Possession), the controller sees what that turn's player sees. With no viewer, it's
-what someone watching sees: only what's open to everyone. `EventFormatter` words only what
-`Sight` gives it, "a card" for an unseen move, and decides which moves get a line from that
+what someone watching sees: only what's open to everyone. A client words only what
+`Sight` gives it (the Python client's `EventRenderer`; the Kotlin `EventFormatter` did, until protocol 15), "a card" for an unseen move, and decides which moves get a line from that
 alone, so a line can't give a card away by being there or not. That replaced its hand-written
 redaction (Pearl Diver, face-down mats, passing, setting aside) and its two memory variables
 (`justGained` became `fromTop`; Pearl Diver's put-back is matched by the zone the card went to).
 Changes the log shows: several cards discarded at once (Militia) are "Bob discards a card x2",
 Library's set-aside cards are named for everyone (they're face up), and the bots' demo no
-longer names passed cards (it's someone watching). Tests: `SightTest`, `EventFormatterTest`.
+longer names passed cards (it's someone watching). Tests: `SightTest`, and the Python client's `test_events.py`.
 
 **Done: choices.** A choice among a card's options goes into the log as an event of its own,
 `GameEvent.OptionsChosen` ("Bob chooses: +1 Card and +$1"), recorded by `PlayerScope.choose`
@@ -283,7 +293,7 @@ plainer words (Chancellor); and Jester's "who gains a copy", which the gain show
 cards need no event: what's done with the cards is already a move in the log.
 
 **Done: draws and bonuses.** A draw is one move per card, then a `GameEvent.Drew` with how
-many (public), recorded by `Game.draw`. `EventFormatter` keeps the drawn cards as `Sight` gave
+many (public), recorded by `Game.draw`. The client's `EventRenderer` keeps the drawn cards as `Sight` gave
 them, a name or nothing, and words them at the `Drew`: "You draw Silver, Gold", "Bob draws 2
 cards". A shuffle in the middle comes first, as its own line. +Actions, +Buys and +$ are a
 `GameEvent.BonusGiven` each, after this turn's changes (`Turn.giveBonus`); +Cards isn't, since
@@ -291,9 +301,8 @@ the draw says it, and neither is a Treasure's own $ (`produceCoins`), since play
 it. A `GameEvent.PhaseStarted` marks each phase, so the log can leave out what every turn does:
 Clean-up's discards and its draw of the next hand (the hands drawn before the first turn too).
 That also let the log show the turn player's own discards (Cellar), which it used to leave out
-along with Clean-up's. `joinBonuses` joins a player's bonuses in a row into one line, "Bob gets
-+2 Actions, +1 Buy, +$2", by the lines' text, as `collapseRepeats` does with repeats; the Python
-client does the same to the lines it's sent.
+along with Clean-up's. The Python client joins a player's bonuses in a row into one line (`join_bonuses`:
+"Bob gets +2 Actions, +1 Buy, +$2"), by the lines' text, as `collapse_repeats` does with repeats.
 
 **Done: looking at cards.** Cards a player looks at go into a `LookingAtZone`, which only they
 see, and `lookAtFromDeck` records a `GameEvent.LookedAt` with how many after the moves, just as
@@ -331,10 +340,10 @@ player sees it. Every answer is checked by the engine as it is now, so a client,
 dishonest, can't make an illegal move.
 
 **Each message is data with its text already written.** The server words everything, as the
-console does now (`EventFormatter`, prompts, card summaries), and also sends the data it's worded
+console does now (prompts, card summaries), and also sends the data it's worded
 from. A first client just prints the text; a better one uses the data (colors by type, tab
 completion, clicking a card) without having to word anything itself, so wording stays in one place.
-(The log has since moved the other way: see "The log is worded by the client", below.)
+(Not the log: its lines are worded by the client, since protocol 15. See "The log is worded by the client", below.)
 
 **Naming things.** Players by their seat (`PlayerId`). Cards by their `Card.id`, but only while
 the viewer can see them: a card that moves where they can't see it is "a card", with no id, so a
@@ -384,7 +393,7 @@ From the server (`ServerMessage`):
   one player thinks, everyone else sees what has happened and who they're waiting for. Not for
   bots, which answer at once. A player who comes back is told too.
 - `events`: what just happened, as this player saw it: each event's data (`EventData`), with
-  hidden cards left out (see "What the engine needs first"), and its line of text.
+  hidden cards left out (see "What the engine needs first"). No text: clients word the log (protocol 15).
 - `question`: a numbered question: for whom (a seat: someone else's during a turn you control),
   its prompt, how many Coffers could be spent instead, how much Debt could be paid off instead
   (`debt`, protocol 7), what's asked (`ask`, below), and a fresh
@@ -479,11 +488,9 @@ hand is only a size, and deck and discard pile sizes go only to their owner.
 Hiding cards in the log's *text* isn't enough once the data is sent too: the events themselves
 must be cut down for each viewer, by the rules in "The log: what each player sees" above. So that
 plan comes first, as data: a visibility on zones, and a step that turns an event into what one
-viewer may know of it ("Bob draws 2 cards", no names, no ids). `EventFormatter` then words those
-cut-down events, for the console and for the protocol alike, so the two can't disagree about
-what a player saw. Done: `Sight`. The console's `EventFormatter` keeps a `Sight` of its own;
-`RemoteDecider` has one `Sight` and gives the formatter what it saw (`describeSeen`), so the text
-and the data it sends come from the same place.
+viewer may know of it ("Bob draws 2 cards", no names, no ids). A client then words those
+cut-down events, so it can't say more than the player saw. Done: `Sight`; `RemoteDecider` has one,
+and sends the data it makes.
 
 ### The server's parts
 
@@ -654,10 +661,10 @@ Decided along the way:
     header says so, since these files now show hidden cards. `undone` no longer replays anything into
     a formatter. `GameLog`'s unused `viewerSeat` option went.
   - The demo prints the same lines, and the card tests that checked the log's wording now check the
-    events (a typed `GameEvent` in `game.log`, or for what a player sees of one, `Sight`), so only
-    `EventFormatterTest`, which tests the formatter itself, still uses it. `text` is still sent
-    (`RemoteDecider`). Next: drop `text` from `SeenEvent`, then delete `EventFormatter`,
-    `EventFormatterTest`, `joinBonuses` and `collapseRepeats`.
+    events (a typed `GameEvent` in `game.log`, or for what a player sees of one, `Sight`), so
+    nothing used the formatter but the server's `text`. That's gone (protocol 15: `SeenEvent` is just
+    the event's data), with `EventFormatter`, its test, `joinBonuses` and `collapseRepeats`. The wording
+    is the Python client's alone, and a web client would word the data its own way.
 - **Saving games.** A game is its settings, its seed and the replies taken, everyone's, in order:
   playing it again from those gives the game as it was (which is how undo already works). So a
   server can save each game as that, as it goes, and bring games back after a restart by

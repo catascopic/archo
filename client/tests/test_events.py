@@ -166,6 +166,12 @@ class Cards(unittest.TestCase):
 		self.assertIn(screen.paint("Estate"), lines[2])
 		self.assertNotEqual(screen.paint("Copper"), screen.paint("Estate"), "a Treasure and a Victory card are different colors")
 
+	def test_the_cards_a_choice_mentions_are_in_color(self):
+		screen = Screen(colors=True)
+		screen.book = CardBook(CARDS)
+		chose = {"event": {"type": "optionsChosen", "player": 0, "options": ["Gain a Silver"], "cards": ["Silver"]}}
+		self.assertIn(screen.paint("Silver"), lines_of(chose, colors=True)[0])
+
 	def test_there_are_no_color_codes_if_colors_are_off(self):
 		self.assertNotIn("\x1b", "".join(lines_of(turn_started(), played("Copper"), bought("Silver"))))
 

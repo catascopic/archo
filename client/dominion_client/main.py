@@ -9,7 +9,7 @@ from . import autoplay
 from .client import Client, Quit
 from .connection import Connection, ConnectionLost
 from .messages import PROTOCOL_VERSION
-from .screen import Screen
+from .screen import Screen, add_display_options
 
 
 DEFAULT_PORT = 7777
@@ -98,11 +98,7 @@ def main(argv: list[str] | None = None) -> int:
 	parser.add_argument("server", nargs="?", default="localhost", help=f"host or host:port (default: localhost:{DEFAULT_PORT})")
 	parser.add_argument("-n", "--name", help="your name, to join a game (on a hub, to create or join one)")
 	parser.add_argument("-t", "--token", help="the token you were given, to come back to your place in a game")
-	parser.add_argument(
-		"-y", "--symbols", choices=["plain", "emoji"], default="plain",
-		help="how to show $, Potions and Debt: plain (+$3, the default) or emoji",
-	)
-	parser.add_argument("-k", "--colors", action="store_true", help="color card names by type")
+	add_display_options(parser)
 	args = parser.parse_args(argv)
 	if not args.name and not args.token:
 		parser.error("give --name to join a game, or --token to come back to one")

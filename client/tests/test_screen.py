@@ -1,12 +1,36 @@
 """How things are shown."""
 
+import argparse
 import unittest
 
 from dominion_client.client import Client
-from dominion_client.messages import PlayerView
-from dominion_client.screen import CardBook, Screen, collapse_repeats, join_bonuses
+from dominion_client.messages import OrderAsk, PlayerView
+from dominion_client.screen import CardBook, Screen, add_display_options, collapse_repeats, join_bonuses
 
 from .fixtures import CARDS, view
+
+
+class DisplayOptions(unittest.TestCase):
+	"""Emoji and colors are what's shown unless the command line says plain text."""
+
+	def parse(self, *argv):
+		parser = argparse.ArgumentParser()
+		add_display_options(parser)
+		args = parser.parse_args(list(argv))
+		return args.symbols, args.colors
+
+	def test_emoji_and_colors_are_the_default(self):
+		self.assertEqual(("emoji", True), self.parse())
+
+	def test_plain_turns_both_off(self):
+		self.assertEqual(("plain", False), self.parse("--plain"))
+		self.assertEqual(("plain", False), self.parse("-p"))
+
+	def test_each_can_still_be_chosen_alone_and_a_later_option_wins(self):
+		self.assertEqual(("plain", True), self.parse("--symbols", "plain"))
+		self.assertEqual(("emoji", False), self.parse("--no-colors"))
+		self.assertEqual(("plain", True), self.parse("--plain", "--colors"))
+		self.assertEqual(("plain", False), self.parse("--colors", "--plain"))
 
 
 class Showing(unittest.TestCase):
@@ -37,6 +61,37 @@ class Showing(unittest.TestCase):
 		screen = Screen(colors=True)
 		screen.book = CardBook(CARDS)
 		self.assertEqual("\x1b[38;2;240;200;40mCopper\x1b[0m", screen.paint("Copper"))
+
+	def test_the_names_a_question_mentions_are_painted_where_they_are_in_the_text(self):
+		screen = Screen(colors=True)
+		screen.book = CardBook(CARDS)
+		self.assertEqual(f"Gain a {screen.paint("Copper")} or an {screen.paint("Estate")}", screen.paint_in("Gain a Copper or an Estate", ["Estate", "Copper"]))
+		self.assertEqual("Coppersmith", screen.paint_in("Coppersmith", ["Copper"]), "a name is a whole word")
+		self.assertEqual("Gain a Copper", Screen().paint_in("Gain a Copper", ["Copper"]), "plain with colors off")
+		self.assertEqual("Gain a Copper", screen.paint_in("Gain a Copper", []), "only the names it's told")
+
+	def test_a_question_s_options_and_prompt_have_the_cards_they_mention_painted(self):
+		shown = []
+		client = Client(Screen(colors=True, write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS)
+		question = {"prompt": "Move your token to a pile", "cards": ["Silver", "Copper"]}
+		client.show_options(["Silver", "Copper", "Skip"], question)
+		text = "".join(shown)
+		self.assertIn(client.screen.paint("Silver"), text)
+		self.assertIn(client.screen.paint("Copper"), text)
+		self.assertIn("Skip", text.replace(client.screen.paint("Silver"), "").replace(client.screen.paint("Copper"), ""))
+		self.assertEqual("Gold: " + client.screen.paint("Silver"), client.prompt({"prompt": "Gold: Silver", "cards": ["Silver"]}))
+
+	def test_cards_to_put_back_in_an_order_are_painted(self):
+		shown = []
+		client = Client(Screen(colors=True, write=shown.append), lambda: "")
+		client.screen.book = CardBook(CARDS)
+		question = {"id": 1, "player": 0, "prompt": "Put these back on your deck in any order", "coffers": 0, "view": view()}
+		ask = OrderAsk.from_json({"cards": [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Estate"}]})
+		client.order_cards(question, ask)
+		text = "".join(shown)
+		self.assertIn(client.screen.paint("Copper"), text)
+		self.assertIn(client.screen.paint("Estate"), text)
 
 	def test_used_up_piles_keep_their_color(self):
 		shown = []

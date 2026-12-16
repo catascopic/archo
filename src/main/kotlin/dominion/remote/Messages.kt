@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 14
+const val PROTOCOL_VERSION = 16
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -161,6 +161,8 @@ sealed interface ServerMessage {
 	 * A question for this player, numbered [id]: what to decide ([ask]), for whom ([player], a seat:
 	 * someone else's, during a turn this player controls), how many Coffers they could spend and
 	 * how much Debt they could pay off instead of answering, and the table as they see it now.
+	 * [cards] are the names of the game's cards that the prompt and the options mention, for a client
+	 * to color (protocol 16).
 	 * [timeline] is the timeline it's asked
 	 * in: 0 at first, and one more with each undo, which plays the game again. The reply says it
 	 * back ([ClientMessage.Reply.timeline]).
@@ -176,6 +178,7 @@ sealed interface ServerMessage {
 		val view: PlayerView,
 		val timeline: Int = 0,
 		val debt: Int = 0,
+		val cards: List<String> = emptyList(),
 	) : ServerMessage
 
 	/** A reply to question [question] couldn't be used, and why. The question still stands, unless it's an old one. */
@@ -431,9 +434,9 @@ data class OfferedCard(val id: Int, val name: String, val cost: String, val zone
 @Serializable
 data class OfferedEvent(val name: String, val cost: String)
 
-/** One event as the player saw it: its data, and its line of the log, if it has one. */
+/** One event as the player saw it. Clients word the log from the data themselves (protocol 15 stopped sending lines of text). */
 @Serializable
-data class SeenEvent(val event: EventData, val text: String? = null)
+data class SeenEvent(val event: EventData)
 
 /** What happened, as data: one kind for each of the engine's events ([dominion.game.GameEvent]). Players are seats. */
 @Serializable
@@ -541,7 +544,7 @@ sealed interface EventData {
 
 	@Serializable
 	@SerialName("optionsChosen")
-	data class OptionsChosen(val player: Int, val options: List<String>) : EventData
+	data class OptionsChosen(val player: Int, val options: List<String>, val cards: List<String> = emptyList()) : EventData
 
 	@Serializable
 	@SerialName("cardNamed")

@@ -1,6 +1,5 @@
 package dominion.remote
 
-import dominion.cli.EventFormatter
 import dominion.game.AmountChoice
 import dominion.game.BuyChoice
 import dominion.game.Cost
@@ -85,9 +84,6 @@ class RemoteDecider(
 	private val viewer = PlayerId(seat)
 	private val sight = Sight(viewer)
 
-	/** Made with the first events, since it needs the game. */
-	private var formatter: EventFormatter? = null
-
 	/** How many of the game's events have been sent. */
 	private var sent = 0
 
@@ -162,10 +158,10 @@ class RemoteDecider(
 	 */
 	fun ended(game: Game): List<ServerMessage> = sentSoFar(game) + gameOver(game, viewer)
 
-	/** The welcome, and the events sent so far, seen again from the start, with a new Sight and formatter, since both keep track as they go. */
+	/** The welcome, and the events sent so far, seen again from the start, with a new Sight, since it keeps track as it goes. */
 	private fun sentSoFar(game: Game): List<ServerMessage> = buildList {
 		add(welcome(game, viewer, cheats, bots, undoRule))
-		val events = seenEvents(game, 0 until sent, Sight(viewer), EventFormatter(game, viewer))
+		val events = seenEvents(game, 0 until sent, Sight(viewer))
 		if (events.isNotEmpty()) add(ServerMessage.Events(events))
 	}
 
@@ -248,7 +244,13 @@ class RemoteDecider(
 		catchUp(game)
 		val coffers = game.coffersSpendableBy(player)
 		val debt = game.debtPayableBy(player)
-		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight), timeline, debt)
+		val options = when (val ask = asked.ask) {
+			is Ask.Option -> ask.options
+			is Ask.Options -> ask.options
+			else -> emptyList()
+		}
+		val cards = cardsMentioned(game, listOf(prompt) + options)
+		val question = ServerMessage.Question(id, player.id.index, prompt, coffers, asked.ask, playerView(game, sight), timeline, debt, cards)
 		waiting = question
 		outgoing.send(question)
 		val answer = receiveReply(question, read)
@@ -319,22 +321,18 @@ class RemoteDecider(
 	}
 
 	/**
-	 * Sends every event since the last time, each as this player saw it, with its line of the log.
+	 * Sends every event since the last time, each as this player saw it.
 	 * Muted, they're only counted as sent (and seen, since [sight] keeps track): the player has.
 	 */
 	private suspend fun catchUp(game: Game) {
-		val formatter = formatter ?: EventFormatter(game, viewer).also { formatter = it }
-		val events = seenEvents(game, sent until game.log.size, sight, formatter)
+		val events = seenEvents(game, sent until game.log.size, sight)
 		sent = game.log.size
 		if (events.isNotEmpty() && !muted) outgoing.send(ServerMessage.Events(events))
 	}
 
-	/** The game's events at [indexes], as [sight] sees them, each with its line of the log. */
-	private fun seenEvents(game: Game, indexes: IntRange, sight: Sight, formatter: EventFormatter): List<SeenEvent> =
-		indexes.map { index ->
-			val seen = sight.see(game.log[index])
-			SeenEvent(eventData(game, seen), formatter.describeSeen(seen))
-		}
+	/** The game's events at [indexes], as [sight] sees them. */
+	private fun seenEvents(game: Game, indexes: IntRange, sight: Sight): List<SeenEvent> =
+		indexes.map { index -> SeenEvent(eventData(game, sight.see(game.log[index]))) }
 }
 
 /**

@@ -1357,9 +1357,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		return chosen.sorted().map { options[it] }
 	}
 
-	/** Puts [cards] onto the deck in an order the player chooses. */
+	/**
+	 * Puts [cards] onto the deck in an order the player chooses. Not asked when there's nothing to
+	 * choose: one card, or cards that are all the same (copies of one card can't be told apart, so
+	 * every order is the same deck).
+	 */
 	suspend fun putOnDeckInOrder(cards: List<Card>, prompt: String = "Put them onto your deck in any order") {
-		val order = if (cards.size <= 1) cards else ask { it.orderCards(game, player, prompt, cards) }
+		val order = if (cards.map { it.def }.distinct().size <= 1) cards else ask { it.orderCards(game, player, prompt, cards) }
 		require(order.size == cards.size && order.toSet() == cards.toSet()) { "$player's order isn't a rearrangement of $cards" }
 		for (card in order.asReversed()) putOnDeck(card) // last one put down ends up on top
 	}

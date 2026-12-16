@@ -148,6 +148,8 @@ Each has a test; the test name is given where it isn't obvious.
 ### Choices and "if you do"
 *Rules: Resolving effects: Effects contingent on other effects.*
 
+- **Putting cards onto the deck in any order** asks nothing when there's no order to choose: one
+  card, or cards that are all the same card (copies can't be told apart). `BaseSetTest` (Sentry).
 - **Pawn and Courtier**: choose all options first, then do them in the order the card lists them.
 - **Mill** with 1 card in hand: you may discard it, but get no $. It is one decision (discard 2,
   or none: `optional` on a card choice), and with an empty hand nothing is asked. **Trading Post** with 1 card:
@@ -1201,7 +1203,7 @@ Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words
-it (`EventFormatterTest`).
+it (the Python client's `test_events.py`).
 
 - **A player sees which card moved if they could see it where it was or where it went**: a zone
   open to everyone (the Supply, the trash, play, mats, cards set aside face up or revealed), or

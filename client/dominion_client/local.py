@@ -46,7 +46,7 @@ from .client import Client
 from .connection import Connection
 from .main import read_console_line, run
 from .messages import PROTOCOL_VERSION
-from .screen import Screen
+from .screen import Screen, add_display_options
 
 # The Kotlin project: this file is in client/dominion_client/ inside it.
 PROJECT = Path(__file__).resolve().parents[2]
@@ -236,8 +236,7 @@ def new_parser(description: str) -> argparse.ArgumentParser:
 	building = parser.add_mutually_exclusive_group()
 	building.add_argument("--build", action="store_true", help="build the server even if nothing it's built from seems to have changed")
 	building.add_argument("--no-build", action="store_true", help="don't build the server, even if something has changed: use the one last built")
-	parser.add_argument("-y", "--symbols", choices=["plain", "emoji"], default="plain", help="how to show $, Potions and Debt")
-	parser.add_argument("-k", "--colors", action="store_true", help="color card names by type")
+	add_display_options(parser)
 	return parser
 
 

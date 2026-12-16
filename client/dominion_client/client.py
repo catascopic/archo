@@ -576,9 +576,13 @@ class Client:
 
 	reply = staticmethod(reply_to)
 
-	def show_options(self, options: Sequence[str]) -> None:
+	def prompt(self, question: dict) -> str:
+		"""The question's prompt, with the cards it mentions in color."""
+		return self.screen.paint_in(question["prompt"], question.get("cards", []))
+
+	def show_options(self, options: Sequence[str], question: dict) -> None:
 		for i, option in enumerate(options):
-			self.line(f"  {i + 1}) {option}")
+			self.line(f"  {i + 1}) {self.screen.paint_in(option, question.get("cards", []))}")
 
 	def ask(self, question: dict, render: Callable[[], None], parse: Callable[[str], dict]) -> dict:
 		"""
@@ -734,7 +738,7 @@ class Client:
 
 		forced = forced_answer(ask, grouped)
 		if forced is not None:
-			self.line(f"{question["prompt"]}: {", ".join(option.name for option in forced)}")
+			self.line(f"{self.prompt(question)}: {", ".join(option.name for option in forced)}")
 			return reply(forced)
 		# Playing Treasures, where Enter plays them all. Not a lone Action-Treasure (Crown) in the
 		# Action phase: that's playing an Action, and Enter plays none.
@@ -745,7 +749,7 @@ class Client:
 		def render() -> None:
 			self.line()
 			self.show_status(view, seat)
-			self.line(f"{question["prompt"]} {range_hint(ask, play_all)}")
+			self.line(f"{self.prompt(question)} {range_hint(ask, play_all)}")
 			shown = [self.describe_option(view, copies, from_supply, note) for copies, note in zip(grouped, notes)]
 			self.show_card_list(shown, [copies[0].name for copies in grouped])
 
@@ -760,7 +764,7 @@ class Client:
 		def render() -> None:
 			self.line()
 			self.show_status(view, seat)
-			self.line(f"{question["prompt"]} (pick a card or an Event, or Enter for none)")
+			self.line(f"{self.prompt(question)} (pick a card or an Event, or Enter for none)")
 			self.show_card_list(labels, names)
 
 		def parse(text: str) -> dict:
@@ -807,8 +811,8 @@ class Client:
 
 		def render() -> None:
 			self.line()
-			self.line(question["prompt"])
-			self.show_options(options)
+			self.line(self.prompt(question))
+			self.show_options(options, question)
 
 		return self.ask(question, render, lambda text: reply(pick_index(text, options)))
 
@@ -818,7 +822,7 @@ class Client:
 
 		def render() -> None:
 			self.line()
-			self.line(f"{question["prompt"]} ({hint})")
+			self.line(f"{self.prompt(question)} ({hint})")
 
 		return self.ask(question, render, lambda text: reply(parse_yes_no(text, default)))
 
@@ -828,8 +832,8 @@ class Client:
 
 		def render() -> None:
 			self.line()
-			self.line(f"{question["prompt"]} (pick {count}, e.g. \"{example}\")")
-			self.show_options(options)
+			self.line(f"{self.prompt(question)} (pick {count}, e.g. \"{example}\")")
+			self.show_options(options, question)
 
 		return self.ask(question, render, lambda text: self.reply(question, "options", indexes=parse_options(text, options, count)))
 
@@ -840,7 +844,7 @@ class Client:
 
 		def render() -> None:
 			self.line()
-			self.line(f"{question["prompt"]} ({ask.least} to {ask.most}{passing}; Enter: {enter})")
+			self.line(f"{self.prompt(question)} ({ask.least} to {ask.most}{passing}; Enter: {enter})")
 
 		return self.ask(question, render, lambda text: self.reply(
 			question, "amount", amount=parse_amount(text, ask.least, ask.most, ask.can_pass),
@@ -851,7 +855,7 @@ class Client:
 
 		def render() -> None:
 			self.line()
-			self.line(f"{question["prompt"]} ($0 to {written_payment(ask.coins, ask.potions)}; Enter: $0)")
+			self.line(f"{self.prompt(question)} ($0 to {written_payment(ask.coins, ask.potions)}; Enter: $0)")
 
 		def reply(text: str) -> dict:
 			coins, potions = parse_payment(text, ask.coins, ask.potions)
@@ -865,7 +869,7 @@ class Client:
 
 		def render() -> None:
 			self.line()
-			self.line(f"{question["prompt"]} (type any card's name; 'supply' shows the Supply)")
+			self.line(f"{self.prompt(question)} (type any card's name; 'supply' shows the Supply)")
 
 		return self.ask(question, render, lambda text: self.reply(question, "name", name=parse_name(text, suggestions, known)))
 
@@ -874,8 +878,8 @@ class Client:
 
 		def render() -> None:
 			self.line()
-			self.line(f"{question["prompt"]}: list the numbers from the top card down (Enter keeps this order)")
-			self.show_card_list([card.name for card in cards], [card.name for card in cards])
+			self.line(f"{self.prompt(question)}: list the numbers from the top card down (Enter keeps this order)")
+			self.show_card_list([self.screen.paint(card.name) for card in cards], [card.name for card in cards])
 
 		def parse(text: str) -> dict:
 			order = parse_order(text, len(cards))

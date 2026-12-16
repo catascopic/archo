@@ -4,12 +4,37 @@ cards' costs and types as the welcome and the latest view say (CardBook), and th
 tidied up.
 """
 
+import argparse
 import re
 import sys
 from collections.abc import Callable, Sequence
 
 
 NAME_WIDTH = 18
+
+
+class Plain(argparse.Action):
+	"""--plain: plain text, which is --symbols plain and --no-colors. Later options still say otherwise (--plain --colors)."""
+
+	def __init__(self, option_strings, dest, **kwargs):
+		super().__init__(option_strings, dest, nargs=0, default=argparse.SUPPRESS, **kwargs)
+
+	def __call__(self, parser, namespace, values, option_string=None):
+		namespace.symbols = "plain"
+		namespace.colors = False
+
+
+def add_display_options(parser: argparse.ArgumentParser) -> None:
+	"""
+	How things are shown, for every way of starting the client: emoji for $, Potions and Debt and
+	colored card names, unless --plain says plain text (args.symbols and args.colors are then set).
+	"""
+	parser.add_argument(
+		"-y", "--symbols", choices=["plain", "emoji"], default="emoji",
+		help="how to show $, Potions and Debt: emoji (the default) or plain (+$3)",
+	)
+	parser.add_argument("-k", "--colors", action=argparse.BooleanOptionalAction, default=True, help="color card names by type (the default; --no-colors turns it off)")
+	parser.add_argument("-p", "--plain", action=Plain, help="plain text: no colors, and +$3 for $ (the same as --symbols plain --no-colors)")
 
 
 # The card types in the order they're printed on a card, which is how the server lists cards: by
@@ -172,6 +197,16 @@ class Screen:
 			return text
 		red, green, blue = self.book.color(name)
 		return f"\x1b[38;2;{red};{green};{blue}m{text}\x1b[0m"
+
+	def paint_in(self, text: str, names: Sequence[str]) -> str:
+		"""
+		text with each of these card names in it (the ones the server says it mentions) painted as a card's, if colors
+		are on. Whole words only, the longest name first, and in one pass, so a name inside another isn't painted twice.
+		"""
+		if not self.colors or not names:
+			return text
+		pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True)) + r")(?!\w)")
+		return pattern.sub(lambda match: self.paint(match.group()), text)
 
 	def paint_types(self, types: Sequence[str] | None, text: str) -> str:
 		"""text in the color of something with these types (a pile, even a used-up one), if colors are on and there are types."""

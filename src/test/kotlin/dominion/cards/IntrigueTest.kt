@@ -429,8 +429,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 		game.put(bob.deck, Gold, Gold)
 		game.put(bob.hand, SecretChamber, Estate, Estate, Copper)
 		bob.script.pick(SecretChamber)
-		bob.script.pick(Estate, Estate)  // back onto the deck...
-		bob.script.order(Estate, Estate) // ...in this order
+		bob.script.pick(Estate, Estate)  // back onto the deck, in no question of order: they're the same card
 		bob.script.pickNothing()         // Secret Chamber could be revealed again; Bob is done
 		bob.script.pick(Copper)          // Militia: down to 3 from 4
 

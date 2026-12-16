@@ -276,6 +276,16 @@ class BaseSetTest : CardTest() {
 	}
 
 	@Test
+	fun `cards put back that are all the same card aren't asked about, since there's no order to choose`() {
+		game.put(alice.deck, Estate, Copper, Copper, Copper) // the top 2 Coppers go back
+		alice.script.pickNothing() // trash
+		alice.script.pickNothing() // discard
+		play(Sentry) // no `order` scripted: asking would fail the test
+
+		assertEquals(listOf(Estate, Copper, Copper), alice.deck.defs())
+	}
+
+	@Test
 	fun `Sentry can trash one card and discard the other`() {
 		game.put(alice.deck, Silver, Estate, Curse, Copper)
 		alice.script.pick(Curse)
