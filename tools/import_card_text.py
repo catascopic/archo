@@ -119,6 +119,22 @@ def wiki_texts(html_file: Path) -> tuple[dict[str, list[str]], dict[str, set[str
 	return texts, unknown
 
 
+def written(value, indent: str = "", one_line: bool = False) -> str:
+	"""The file's text: JSON indented by two spaces, with "cost" and "types" on one line (as `dominion encyclopedia` writes it)."""
+	if isinstance(value, (dict, list)) and not value:
+		return "{}" if isinstance(value, dict) else "[]"
+	if isinstance(value, dict):
+		if one_line:
+			return "{ " + ", ".join(f"{json.dumps(k)}: {written(v, '', True)}" for k, v in value.items()) + " }"
+		items = [f"{indent}  {json.dumps(k)}: {written(v, indent + '  ', k in ('cost', 'types'))}" for k, v in value.items()]
+		return "{\n" + ",\n".join(items) + "\n" + indent + "}"
+	if isinstance(value, list):
+		if one_line:
+			return "[" + ", ".join(written(v, '', True) for v in value) + "]"
+		return "[\n" + ",\n".join(f"{indent}  {written(v, indent + '  ')}" for v in value) + "\n" + indent + "]"
+	return json.dumps(value, ensure_ascii=False)
+
+
 def arrays_of(sets: list[dict]):
 	"""The lists of entries in an encyclopedia: each set's cards, events and landmarks, and those in its `removed`."""
 	for section in sets:
@@ -151,7 +167,7 @@ def main() -> int:
 				filled += 1
 			else:
 				missing.append(entry["name"])
-	args.file.write_text(json.dumps(encyclopedia, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+	args.file.write_text(written(encyclopedia) + "\n", encoding="utf-8", newline="\n")
 	print(f"Filled in the text of {filled} entries.")
 	if missing:
 		print(f"Not in the wiki's list, so with no text: {', '.join(missing)}")

@@ -5,6 +5,7 @@ import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.ALL_LANDMARKS
 import dominion.cards.EVERY_CARD
 import dominion.cards.Potion
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -44,7 +45,7 @@ class EncyclopediaTest {
 
 	@Test
 	fun `a card's entry has what a client needs`() {
-		assertEquals("""{"name":"Border Village","slug":"border_village","cost":{"coins":6},"types":["Action"],"text":["+1 Card\n+2 Actions","When you gain this, gain a cheaper card."]}""",
+		assertEquals("""{"name":"Border Village","cost":{"coins":6},"types":["Action"],"text":["+1 Card\n+2 Actions","When you gain this, gain a cheaper card."]}""",
 			entry("Border Village").toString())
 		assertEquals("Knights", entry("Sir Michael")["pile"]!!.jsonPrimitive.content, "a card in a pile of another name says which")
 		assertEquals(listOf("{$1}"), entry("Copper")["text"]!!.jsonArray.map { it.jsonPrimitive.content }, "a Treasure's $ is in its text, as printed")
@@ -53,6 +54,15 @@ class EncyclopediaTest {
 		assertEquals(2, entry("Moat")["text"]!!.jsonArray.size, "a dividing line starts a new string")
 		assertEquals(null, entry("Wall")["cost"], "a Landmark has no cost")
 		assertEquals("""{"debt":8}""", entry("City Quarter")["cost"].toString(), "a cost with only Debt")
+	}
+
+	@Test
+	fun `the file is written with a cost and types on one line, and reads back the same`() {
+		val moat = entry("Moat")
+		val text = encyclopediaText(moat, "      ")
+		assertTrue("""  "cost": { "coins": 2 },""" in text && """  "types": ["Action", "Reaction"],""" in text, text)
+		assertEquals(moat, Json.parseToJsonElement(text))
+		assertEquals(file, Json.parseToJsonElement(encyclopediaText(file)))
 	}
 
 	@Test

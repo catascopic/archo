@@ -174,7 +174,7 @@ clients aren't using it yet; the welcome still sends `cost`, `types` and `summar
 for each set (`{"set": "Base", "cards": [...], "removed": {"cards": [...]}}`; `Basic` is Copper to
 Curse), with `cards`, `events` and `landmarks`, those it has, and `removed`, an object of the same
 arrays for what its 2nd edition removed (an object, not a list of cards, so a removed Event or
-Landmark has a place too). An entry has `name`, `slug`, `cost` (as `CostInfo` writes it; no cost for a
+Landmark has a place too). An entry has `name` (a client makes the slug from it, as `Slugs.kt` does), `cost` (as `CostInfo` writes it; no cost for a
 Landmark), `types` (the printed ones, in printed order), `pile` (only for a card in a pile of another
 name: Sir Michael in Knights), and `text`: a list with a string for each side of the card's dividing
 line (so most cards have one, and Moat two), a line break inside one "\n", with the same tokens as the

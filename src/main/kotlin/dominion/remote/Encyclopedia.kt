@@ -58,13 +58,12 @@ import java.nio.file.Path
  * edition removed (only `cards`, so far):
  *
  *     { "set": "Hinterlands",
- *       "cards": [ { "name": "Border Village", "slug": "border_village", "cost": { "coins": 6 },
- *                    "types": ["Action"],
+ *       "cards": [ { "name": "Border Village", "cost": { "coins": 6 }, "types": ["Action"],
  *                    "text": ["+1 Card\n+2 Actions", "When you gain this, gain a cheaper card."] }, ... ],
  *       "removed": { "cards": [ ... ] } }
  *
  * Each entry has:
- *   name, slug     the name, and the key made from it ([slugOf])
+ *   name           the name; a client makes the card's slug from it, as [slugOf] does
  *   cost           the printed cost, as [CostInfo] writes it; an Event's too, a Landmark has none
  *   types          the printed types, in the order printed on the card; an Event's is ["Event"]
  *   pile           only for a card in a pile of a different name (Sir Michael: "Knights")
@@ -117,10 +116,29 @@ private const val LANDMARKS = "landmarks"
 private const val REMOVED = "removed"
 
 private val fileJson = Json {
-	prettyPrint = true
-	prettyPrintIndent = "  "
 	explicitNulls = false
 	encodeDefaults = true
+}
+
+/** The keys whose values are written on one line, however long. */
+private val ON_ONE_LINE = setOf("cost", "types")
+
+/**
+ * The file's text for [element]: indented by two spaces, like pretty-printed JSON, except that the
+ * values of [ON_ONE_LINE] (`"cost": { "coins": 2 }`) stay on a line. The library's own pretty printer
+ * can't do that, so this writes the text; reading it back is the library's plain JSON parser.
+ */
+internal fun encyclopediaText(element: JsonElement, indent: String = "", oneLine: Boolean = false): String = when {
+	element is JsonObject && element.isEmpty() -> "{}"
+	element is JsonArray && element.isEmpty() -> "[]"
+	element is JsonObject && oneLine ->
+		element.entries.joinToString(", ", "{ ", " }") { (key, value) -> "${JsonPrimitive(key)}: ${encyclopediaText(value, "", true)}" }
+	element is JsonArray && oneLine -> element.joinToString(", ", "[", "]") { encyclopediaText(it, "", true) }
+	element is JsonObject -> element.entries.joinToString(",\n", "{\n", "\n$indent}") { (key, value) ->
+		"$indent  ${JsonPrimitive(key)}: ${encyclopediaText(value, "$indent  ", key in ON_ONE_LINE)}"
+	}
+	element is JsonArray -> element.joinToString(",\n", "[\n", "\n$indent]") { "$indent  ${encyclopediaText(it, "$indent  ")}" }
+	else -> element.toString()
 }
 
 /** The cards of [piles], each with the pile's name if it's in a pile of another name (Sir Michael), then the [loose] ones. */
@@ -130,7 +148,6 @@ private fun inOrder(piles: List<KingdomPile>, loose: List<CardDef>): List<Pair<C
 /** One card's entry: [texts] has each card's `text`, by name; a card without any has none yet. */
 private fun entry(card: CardDef, pile: String?, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
 	put("name", card.name)
-	put("slug", slugOf(card.name))
 	put("cost", fileJson.encodeToJsonElement(costInfo(card.printedCost)))
 	put("types", buildJsonArray { CardType.inPrintedOrder(card.types).forEach { add(JsonPrimitive("$it")) } })
 	pile?.let { put("pile", it) }
@@ -139,7 +156,6 @@ private fun entry(card: CardDef, pile: String?, texts: Map<String, List<String>>
 
 private fun entry(event: Event, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
 	put("name", event.name)
-	put("slug", slugOf(event.name))
 	put("cost", fileJson.encodeToJsonElement(costInfo(event.cost)))
 	put("types", buildJsonArray { add(JsonPrimitive("Event")) })
 	put("text", textArray(texts[event.name]))
@@ -147,7 +163,6 @@ private fun entry(event: Event, texts: Map<String, List<String>>): JsonObject = 
 
 private fun entry(landmark: Landmark, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
 	put("name", landmark.name)
-	put("slug", slugOf(landmark.name))
 	put("types", buildJsonArray { add(JsonPrimitive("Landmark")) })
 	put("text", textArray(texts[landmark.name]))
 }
@@ -199,7 +214,7 @@ fun writeEncyclopedia(path: Path): Pair<Int, Int> {
 	val texts = if (Files.exists(path)) textsIn(fileJson.parseToJsonElement(Files.readString(path)).jsonArray) else emptyMap()
 	val file = encyclopedia(texts)
 	Files.createDirectories(path.toAbsolutePath().parent)
-	Files.writeString(path, fileJson.encodeToString(JsonElement.serializer(), file) + "\n")
+	Files.writeString(path, encyclopediaText(file) + "\n")
 	val entries = entriesOf(file)
 	return entries.size to entries.count { it["text"]!!.jsonArray.isEmpty() }
 }
