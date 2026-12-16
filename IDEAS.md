@@ -170,16 +170,18 @@ slug, so it would keep its old name for `slugOf` if that ever happens.
 
 **The encyclopedia (`data/encyclopedia.json`).** Every card, Event and Landmark in one file a client reads
 itself, so the server needn't send each card's cost, types and text (done on the server's side: the
-clients aren't using it yet; the welcome still sends `cost`, `types` and `summary`). It's one object with a
-key for each set, named as `--expansions` names them (`BaseSet`, `CornucopiaGuilds`, ...; `Basic` is
-Copper to Curse), each with `cards`, `firstEdition` (what its 2nd edition removed), `events` and
-`landmarks`, those it has. An entry has `name`, `slug`, `cost` (as `CostInfo` writes it; no cost for a
+clients aren't using it yet; the welcome still sends `cost`, `types` and `summary`). It's an array with an object
+for each set (`{"set": "Base", "cards": [...], "removed": {"cards": [...]}}`; `Basic` is Copper to
+Curse), with `cards`, `events` and `landmarks`, those it has, and `removed`, an object of the same
+arrays for what its 2nd edition removed (an object, not a list of cards, so a removed Event or
+Landmark has a place too). An entry has `name`, `slug`, `cost` (as `CostInfo` writes it; no cost for a
 Landmark), `types` (the printed ones, in printed order), `pile` (only for a card in a pile of another
-name: Sir Michael in Knights), `coinValue` and `victoryPoints` (only when not 0, so Gardens has none),
-and `text`: a list of paragraphs, a dividing line and a `<p>` each starting a new one, a line break inside
-one "\n", with the same tokens as the server's text plus `{VP}` and, for the Debt token itself, `{D}`. No
-bold or other markup; the dividing line isn't kept (a paragraph is all a client gets), so a client that
-wants the rule can't draw it, which can be added as a field if it's wanted.
+name: Sir Michael in Knights), and `text`: a list with a string for each side of the card's dividing
+line (so most cards have one, and Moat two), a line break inside one "\n", with the same tokens as the
+server's text plus `{VP}` and, for the Debt token itself, `{D}`. No bold or other markup. A Treasure's
+$ and a Victory card's VP are in its text as printed, with no `coinValue` or `victoryPoints` field
+(the text is what's shown; a client that counts reads the game's state, not this). The dividing line
+itself isn't kept beyond the split.
 Everything but `text` is made from the card definitions (`Encyclopedia.kt`), checked by `EncyclopediaTest`,
 and written again by `dominion encyclopedia`; the text was imported once from the wiki's list of cards
 (`resources/cards.html`, with `tools/import_card_text.py`, which says what it couldn't match) and is the

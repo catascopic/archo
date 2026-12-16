@@ -7,8 +7,8 @@ then on: this leaves a card that has text alone, unless --force says to replace 
 	python tools/import_card_text.py --force          replaces every card's text
 	python tools/import_card_text.py --file F --html H
 
-The text of a card is a list of paragraphs: a dividing line and a <p> each start a new one, and a
-line break (<br>) inside one is "\\n". Bold and italics are dropped. The icons become tokens, as in
+The text of a card is a list of paragraphs, one for each side of its dividing line (<hr>), with a line
+break (<br>, or a <p>) inside one as "\\n". Bold and italics are dropped. The icons become tokens, as in
 the text the server sends: {$2} for $ (from the icon's alt text, "$2"), {P} for a Potion, {D8} for
 Debt, and {VP} for a Victory point. Run from the Kotlin project's folder (dominion/).
 """
@@ -25,7 +25,8 @@ PROJECT = Path(__file__).resolve().parent.parent
 DEFAULT_FILE = PROJECT / "data" / "encyclopedia.json"
 DEFAULT_HTML = PROJECT.parent / "resources" / "cards.html"
 
-LINE_BREAK = "\x00"  # stands for a <br> until the spaces are tidied
+LINE_BREAK = "\x00"  # stands for a <br> or a <p> until the spaces are tidied
+DIVIDER = "\x01"  # stands for the dividing line
 
 # A card the wiki's list has under another name: Intrigue's 2nd edition renamed Harem as Farm, and the list
 # has the row's name as both, run together.
@@ -37,7 +38,6 @@ class TextParser(HTMLParser):
 
 	def __init__(self):
 		super().__init__(convert_charrefs=True)
-		self.paragraphs: list[str] = []
 		self.current: list[str] = []
 		self.spans: list[bool] = []  # for each <span> open: whether it's hidden (the icon's text, shown to a screen reader only)
 		self.unknown_icons: set[str] = set()
@@ -46,16 +46,12 @@ class TextParser(HTMLParser):
 	def hidden(self) -> bool:
 		return any(self.spans)
 
-	def flush(self) -> None:
-		self.paragraphs.append("".join(self.current))
-		self.current = []
-
 	def handle_starttag(self, tag, attrs):
 		attributes = dict(attrs)
 		match tag:
-			case "p" | "hr":
-				self.flush()
-			case "br":
+			case "hr":
+				self.current.append(DIVIDER)
+			case "p" | "br":
 				self.current.append(LINE_BREAK)
 			case "span":
 				self.spans.append("font-size: 0" in (attributes.get("style") or ""))
@@ -65,7 +61,7 @@ class TextParser(HTMLParser):
 
 	def handle_endtag(self, tag):
 		if tag == "p":
-			self.flush()
+			self.current.append(LINE_BREAK)
 		elif tag == "span" and self.spans:
 			self.spans.pop()
 
@@ -92,14 +88,13 @@ def paragraphs_of(cell: str) -> tuple[list[str], set[str]]:
 	parser = TextParser()
 	parser.feed(cell)
 	parser.close()
-	parser.flush()
 	result = []
-	for paragraph in parser.paragraphs:
+	for part in "".join(parser.current).split(DIVIDER):
 		# A minus sign is an en dash or a minus before a number or an amount ("\u2013{$1}", "\u20131 Card"): -
-		paragraph = paragraph.replace("\u200a", "").replace("\u2212", "-").replace("\u2019", "'")
-		paragraph = re.sub("\u2013(?=\\{|\\d)", "-", paragraph)
-		paragraph = re.sub(r"[ \t\r\n\xa0\u2009]+", " ", paragraph)
-		lines = [line.strip() for line in paragraph.split(LINE_BREAK)]
+		part = part.replace("\u200a", "").replace("\u2212", "-").replace("\u2019", "'")
+		part = re.sub("\u2013(?=\\{|\\d)", "-", part)
+		part = re.sub(r"[ \t\r\n\xa0\u2009]+", " ", part)
+		lines = [line.strip() for line in part.split(LINE_BREAK)]
 		text = "\n".join(line for line in lines if line)
 		if text:
 			result.append(text)
@@ -124,6 +119,16 @@ def wiki_texts(html_file: Path) -> tuple[dict[str, list[str]], dict[str, set[str
 	return texts, unknown
 
 
+def arrays_of(sets: list[dict]):
+	"""The lists of entries in an encyclopedia: each set's cards, events and landmarks, and those in its `removed`."""
+	for section in sets:
+		for value in section.values():
+			if isinstance(value, list):
+				yield value
+			elif isinstance(value, dict):
+				yield from arrays_of([value])
+
+
 def main() -> int:
 	parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
 	parser.add_argument("--file", type=Path, default=DEFAULT_FILE, help="the encyclopedia (default: data/encyclopedia.json)")
@@ -134,19 +139,18 @@ def main() -> int:
 	encyclopedia = json.loads(args.file.read_text(encoding="utf-8"))
 	texts, unknown = wiki_texts(args.html)
 	filled, missing, icons = 0, [], set()
-	for sections in encyclopedia.values():
-		for entries in sections.values():
-			for entry in entries:
-				if entry["text"] and not args.force:
-					continue
-				source = ALIASES.get(entry["name"], entry["name"])
-				found = texts.get(source)
-				if found:
-					entry["text"] = found
-					icons |= unknown[source]
-					filled += 1
-				else:
-					missing.append(entry["name"])
+	for entries in arrays_of(encyclopedia):
+		for entry in entries:
+			if entry["text"] and not args.force:
+				continue
+			source = ALIASES.get(entry["name"], entry["name"])
+			found = texts.get(source)
+			if found:
+				entry["text"] = found
+				icons |= unknown[source]
+				filled += 1
+			else:
+				missing.append(entry["name"])
 	args.file.write_text(json.dumps(encyclopedia, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 	print(f"Filled in the text of {filled} entries.")
 	if missing:

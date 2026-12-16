@@ -35,8 +35,6 @@ import dominion.game.Cost
 import dominion.game.Event
 import dominion.game.KingdomPile
 import dominion.game.Landmark
-import dominion.game.Scored
-import dominion.game.Treasure
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -55,24 +53,26 @@ import java.nio.file.Path
 /*
  * The encyclopedia: a file (`data/encyclopedia.json`) with every card, Event and Landmark as a client
  * may want to show it, which a client reads itself, so the server needn't send each card's cost,
- * types and text. It is one JSON object with a key for each set (named as `--expansions` names them),
- * holding the arrays `cards`, `firstEdition` (the cards its 2nd edition removed), `events` and
- * `landmarks`, those that it has:
+ * types and text. It is a JSON array with an object for each set, holding the arrays `cards`,
+ * `events` and `landmarks`, those that it has, and `removed`, with the same arrays for what its 2nd
+ * edition removed (only `cards`, so far):
  *
- *     "Hinterlands": { "cards": [ { "name": "Border Village", "slug": "border_village",
- *         "cost": { "coins": 6 }, "types": ["Action"],
- *         "text": ["+1 Card\n+2 Actions", "When you gain this, gain a cheaper card."] } ], … }
+ *     { "set": "Hinterlands",
+ *       "cards": [ { "name": "Border Village", "slug": "border_village", "cost": { "coins": 6 },
+ *                    "types": ["Action"],
+ *                    "text": ["+1 Card\n+2 Actions", "When you gain this, gain a cheaper card."] }, ... ],
+ *       "removed": { "cards": [ ... ] } }
  *
  * Each entry has:
  *   name, slug     the name, and the key made from it ([slugOf])
  *   cost           the printed cost, as [CostInfo] writes it; an Event's too, a Landmark has none
  *   types          the printed types, in the order printed on the card; an Event's is ["Event"]
  *   pile           only for a card in a pile of a different name (Sir Michael: "Knights")
- *   coinValue      only for a Treasure with $ of its own: what it's worth in play before its effect
- *   victoryPoints  only for a card worth a fixed number of VP (Estate 1, Curse -1)
- *   text           the card's words, a string for each paragraph (a dividing line, and a new
- *                  paragraph, start a new string; a line break inside one is "\n"), with amounts in
- *                  tokens ({$2}, {P}, {D8}) and {VP}, as in the text the server sends ([markup])
+ *   text           the card's words, as printed: a string for each part of the card the dividing
+ *                  line sets apart (so most have one), with a line break inside one as "\n". Amounts
+ *                  are tokens ({$2}, {P}, {D8}, the Debt token {D}) and {VP}, as in the text the
+ *                  server sends ([markup]). A Treasure's $ and a Victory card's VP are in it, as
+ *                  printed, and not repeated in a field of their own.
  *
  * Everything but `text` is made from the card definitions here, so it can't differ from them: a test
  * checks the file, and `dominion encyclopedia` writes it again, leaving each card's `text` alone.
@@ -82,7 +82,7 @@ import java.nio.file.Path
 
 /** One set's cards, in the order the file lists them. */
 private class SetContents(
-	val key: String,
+	val name: String,
 	val cards: List<KingdomPile> = emptyList(),
 	/** Cards with no pile of their own to belong to: what comes with a Kingdom card, or what's basic. */
 	val loose: List<CardDef> = emptyList(),
@@ -94,27 +94,27 @@ private class SetContents(
 
 private val SETS = listOf(
 	SetContents("Basic", loose = BASIC_CARDS),
-	SetContents("BaseSet", BASE_SET, firstEdition = BASE_SET_FIRST_EDITION),
+	SetContents("Base", BASE_SET, firstEdition = BASE_SET_FIRST_EDITION),
 	SetContents("Intrigue", INTRIGUE, firstEdition = INTRIGUE_FIRST_EDITION),
 	SetContents("Seaside", SEASIDE, firstEdition = SEASIDE_FIRST_EDITION),
 	SetContents("Prosperity", PROSPERITY, loose = COLONY_CARDS, firstEdition = PROSPERITY_FIRST_EDITION),
 	SetContents("Alchemy", ALCHEMY, loose = listOf(Potion)),
 	SetContents(
-		"CornucopiaGuilds", CORNUCOPIA_GUILDS, loose = REWARDS,
+		"Cornucopia & Guilds", CORNUCOPIA_GUILDS, loose = REWARDS,
 		firstEdition = CORNUCOPIA_GUILDS_FIRST_EDITION, looseFirstEdition = PRIZES,
 	),
 	SetContents("Hinterlands", HINTERLANDS, firstEdition = HINTERLANDS_FIRST_EDITION),
-	SetContents("DarkAges", DARK_AGES, loose = DARK_AGES_NON_SUPPLY + RUINS + SHELTERS),
+	SetContents("Dark Ages", DARK_AGES, loose = DARK_AGES_NON_SUPPLY + RUINS + SHELTERS),
 	SetContents("Adventures", ADVENTURES, loose = TRAVELLER_UPGRADES, events = ADVENTURES_EVENTS),
 	SetContents("Empires", EMPIRES, events = EMPIRES_EVENTS, landmarks = EMPIRES_LANDMARKS),
 	SetContents("Preview", PREVIEW),
 )
 
-/** The file's name for its arrays: what [SetContents] has, as the file calls it. */
+/** The file's names for the arrays of a set (and of its `removed`). */
 private const val CARDS = "cards"
-private const val FIRST_EDITION = "firstEdition"
 private const val EVENTS = "events"
 private const val LANDMARKS = "landmarks"
+private const val REMOVED = "removed"
 
 private val fileJson = Json {
 	prettyPrint = true
@@ -134,8 +134,6 @@ private fun entry(card: CardDef, pile: String?, texts: Map<String, List<String>>
 	put("cost", fileJson.encodeToJsonElement(costInfo(card.printedCost)))
 	put("types", buildJsonArray { CardType.inPrintedOrder(card.types).forEach { add(JsonPrimitive("$it")) } })
 	pile?.let { put("pile", it) }
-	(card as? Treasure)?.coinValue?.takeIf { it != 0 }?.let { put("coinValue", it) }
-	(card as? Scored)?.victoryPoints?.takeIf { it != 0 }?.let { put("victoryPoints", it) }
 	put("text", textArray(texts[card.name]))
 }
 
@@ -161,24 +159,36 @@ private fun textArray(paragraphs: List<String>?): JsonArray = buildJsonArray { p
  * for one that isn't there). `Pair<CardDef, String?>` is a card and its pile's name, if it has a
  * pile of another name.
  */
-internal fun encyclopedia(texts: Map<String, List<String>>): JsonObject = buildJsonObject {
+internal fun encyclopedia(texts: Map<String, List<String>>): JsonArray = buildJsonArray {
 	for (set in SETS) {
-		val sections = listOf(
-			CARDS to inOrder(set.cards, set.loose).map { (card, pile) -> entry(card, pile, texts) },
-			FIRST_EDITION to inOrder(set.firstEdition, set.looseFirstEdition).map { (card, pile) -> entry(card, pile, texts) },
-			EVENTS to set.events.map { entry(it, texts) },
-			LANDMARKS to set.landmarks.map { entry(it, texts) },
-		).filter { it.second.isNotEmpty() }
-		put(set.key, buildJsonObject { for ((section, entries) in sections) put(section, JsonArray(entries)) })
+		fun cards(piles: List<KingdomPile>, loose: List<CardDef>) = inOrder(piles, loose).map { (card, pile) -> entry(card, pile, texts) }
+		val removed = cards(set.firstEdition, set.looseFirstEdition)
+		add(buildJsonObject {
+			put("set", set.name)
+			val arrays = listOf(
+				CARDS to cards(set.cards, set.loose),
+				EVENTS to set.events.map { entry(it, texts) },
+				LANDMARKS to set.landmarks.map { entry(it, texts) },
+			)
+			for ((key, entries) in arrays) if (entries.isNotEmpty()) put(key, JsonArray(entries))
+			if (removed.isNotEmpty()) put(REMOVED, buildJsonObject { put(CARDS, JsonArray(removed)) })
+		})
 	}
 }
 
-/** Every entry in an encyclopedia [file], in the order it lists them. */
-internal fun entriesOf(file: JsonObject): List<JsonObject> =
-	file.values.flatMap { set -> set.jsonObject.values.flatMap { entries -> entries.jsonArray.map { it.jsonObject } } }
+/** Every entry in an encyclopedia [file], in the order it lists them: a set's, then those it removed. */
+internal fun entriesOf(file: JsonArray): List<JsonObject> = file.flatMap { set -> arraysIn(set.jsonObject) }
+
+private fun arraysIn(set: JsonObject): List<JsonObject> = set.values.flatMap { value ->
+	when (value) {
+		is JsonArray -> value.map { it.jsonObject }
+		is JsonObject -> arraysIn(value)
+		else -> emptyList() // the set's name
+	}
+}
 
 /** The `text` of each entry in an encyclopedia [file], by name: what to keep when it's made again. */
-internal fun textsIn(file: JsonObject): Map<String, List<String>> =
+internal fun textsIn(file: JsonArray): Map<String, List<String>> =
 	entriesOf(file).associate { it["name"]!!.jsonPrimitive.content to it["text"]!!.jsonArray.map { paragraph -> paragraph.jsonPrimitive.content } }
 
 /**
@@ -186,7 +196,7 @@ internal fun textsIn(file: JsonObject): Map<String, List<String>> =
  * already. Gives how many entries there are, and how many of them have no text.
  */
 fun writeEncyclopedia(path: Path): Pair<Int, Int> {
-	val texts = if (Files.exists(path)) textsIn(fileJson.parseToJsonElement(Files.readString(path)).jsonObject) else emptyMap()
+	val texts = if (Files.exists(path)) textsIn(fileJson.parseToJsonElement(Files.readString(path)).jsonArray) else emptyMap()
 	val file = encyclopedia(texts)
 	Files.createDirectories(path.toAbsolutePath().parent)
 	Files.writeString(path, fileJson.encodeToString(JsonElement.serializer(), file) + "\n")
@@ -195,4 +205,4 @@ fun writeEncyclopedia(path: Path): Pair<Int, Int> {
 }
 
 /** Reads an encyclopedia file. */
-internal fun readEncyclopedia(path: Path): JsonObject = fileJson.parseToJsonElement(Files.readString(path)).jsonObject
+internal fun readEncyclopedia(path: Path): JsonArray = fileJson.parseToJsonElement(Files.readString(path)).jsonArray

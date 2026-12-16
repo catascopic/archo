@@ -5,7 +5,7 @@ import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.ALL_LANDMARKS
 import dominion.cards.EVERY_CARD
 import dominion.cards.Potion
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
  */
 class EncyclopediaTest {
 	private val path = Path.of("data", "encyclopedia.json")
-	private val file: JsonObject by lazy { readEncyclopedia(path) }
+	private val file: JsonArray by lazy { readEncyclopedia(path) }
 	private val entries by lazy { entriesOf(file) }
 	private fun entry(name: String) = entries.single { it["name"]!!.jsonPrimitive.content == name }
 
@@ -47,9 +47,10 @@ class EncyclopediaTest {
 		assertEquals("""{"name":"Border Village","slug":"border_village","cost":{"coins":6},"types":["Action"],"text":["+1 Card\n+2 Actions","When you gain this, gain a cheaper card."]}""",
 			entry("Border Village").toString())
 		assertEquals("Knights", entry("Sir Michael")["pile"]!!.jsonPrimitive.content, "a card in a pile of another name says which")
-		assertEquals(2, entry("Silver")["coinValue"]!!.jsonPrimitive.content.toInt())
-		assertEquals(-1, entry("Curse")["victoryPoints"]!!.jsonPrimitive.content.toInt())
-		assertEquals(null, entry("Gardens")["victoryPoints"], "no number for a card worth what it counts")
+		assertEquals(listOf("{$1}"), entry("Copper")["text"]!!.jsonArray.map { it.jsonPrimitive.content }, "a Treasure's $ is in its text, as printed")
+		assertEquals(null, entry("Copper")["coinValue"])
+		assertEquals(listOf("+4 Cards\n+1 Buy\nEach other player draws a card."), entry("Council Room")["text"]!!.jsonArray.map { it.jsonPrimitive.content }, "one string, but for a dividing line")
+		assertEquals(2, entry("Moat")["text"]!!.jsonArray.size, "a dividing line starts a new string")
 		assertEquals(null, entry("Wall")["cost"], "a Landmark has no cost")
 		assertEquals("""{"debt":8}""", entry("City Quarter")["cost"].toString(), "a cost with only Debt")
 	}

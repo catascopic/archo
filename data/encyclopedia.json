@@ -1,5 +1,6 @@
-{
-  "Basic": {
+[
+  {
+    "set": "Basic",
     "cards": [
       {
         "name": "Copper",
@@ -10,7 +11,6 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 1,
         "text": [
           "{$1}"
         ]
@@ -24,7 +24,6 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 2,
         "text": [
           "{$2}"
         ]
@@ -38,7 +37,6 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 3,
         "text": [
           "{$3}"
         ]
@@ -52,7 +50,6 @@
         "types": [
           "Victory"
         ],
-        "victoryPoints": 1,
         "text": [
           "1{VP}"
         ]
@@ -66,7 +63,6 @@
         "types": [
           "Victory"
         ],
-        "victoryPoints": 3,
         "text": [
           "3{VP}"
         ]
@@ -80,7 +76,6 @@
         "types": [
           "Victory"
         ],
-        "victoryPoints": 6,
         "text": [
           "6{VP}"
         ]
@@ -94,14 +89,14 @@
         "types": [
           "Curse"
         ],
-        "victoryPoints": -1,
         "text": [
           "-1{VP}"
         ]
       }
     ]
   },
-  "BaseSet": {
+  {
+    "set": "Base",
     "cards": [
       {
         "name": "Artisan",
@@ -113,8 +108,7 @@
           "Action"
         ],
         "text": [
-          "Gain a card to your hand costing up to {$5}.",
-          "Put a card from your hand onto your deck."
+          "Gain a card to your hand costing up to {$5}.\nPut a card from your hand onto your deck."
         ]
       },
       {
@@ -155,8 +149,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "Discard any number of cards. +1 Card per card discarded."
+          "+1 Action\nDiscard any number of cards. +1 Card per card discarded."
         ]
       },
       {
@@ -182,8 +175,7 @@
           "Action"
         ],
         "text": [
-          "+4 Cards\n+1 Buy",
-          "Each other player draws a card."
+          "+4 Cards\n+1 Buy\nEach other player draws a card."
         ]
       },
       {
@@ -222,8 +214,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Look through your discard pile. You may put a card from it onto your deck."
+          "+1 Card\n+1 Action\nLook through your discard pile. You may put a card from it onto your deck."
         ]
       },
       {
@@ -275,8 +266,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "The first time you play a Silver this turn, +{$1}."
+          "+1 Card\n+1 Action\nThe first time you play a Silver this turn, +{$1}."
         ]
       },
       {
@@ -290,8 +280,7 @@
           "Attack"
         ],
         "text": [
-          "+{$2}",
-          "Each other player discards down to 3 cards in hand."
+          "+{$2}\nEach other player discards down to 3 cards in hand."
         ]
       },
       {
@@ -345,8 +334,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action\n+{$1}",
-          "Discard a card per empty Supply pile."
+          "+1 Card\n+1 Action\n+{$1}\nDiscard a card per empty Supply pile."
         ]
       },
       {
@@ -372,8 +360,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Look at the top 2 cards of your deck. Trash and/or discard any number of them. Put the rest back on top in any order."
+          "+1 Card\n+1 Action\nLook at the top 2 cards of your deck. Trash and/or discard any number of them. Put the rest back on top in any order."
         ]
       },
       {
@@ -412,8 +399,7 @@
           "Action"
         ],
         "text": [
-          "+{$2}",
-          "Discard the top card of your deck. If it's an Action card, you may play it."
+          "+{$2}\nDiscard the top card of your deck. If it's an Action card, you may play it."
         ]
       },
       {
@@ -440,8 +426,7 @@
           "Attack"
         ],
         "text": [
-          "+2 Cards",
-          "Each other player gains a Curse."
+          "+2 Cards\nEach other player gains a Curse."
         ]
       },
       {
@@ -458,92 +443,93 @@
         ]
       }
     ],
-    "firstEdition": [
-      {
-        "name": "Adventurer",
-        "slug": "adventurer",
-        "cost": {
-          "coins": 6
+    "removed": {
+      "cards": [
+        {
+          "name": "Adventurer",
+          "slug": "adventurer",
+          "cost": {
+            "coins": 6
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "Reveal cards from your deck until you reveal 2 Treasure cards. Put those Treasure cards into your hand and discard the other revealed cards."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "Reveal cards from your deck until you reveal 2 Treasure cards. Put those Treasure cards into your hand and discard the other revealed cards."
-        ]
-      },
-      {
-        "name": "Chancellor",
-        "slug": "chancellor",
-        "cost": {
-          "coins": 3
+        {
+          "name": "Chancellor",
+          "slug": "chancellor",
+          "cost": {
+            "coins": 3
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+{$2}\nYou may immediately put your deck into your discard pile."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+{$2}",
-          "You may immediately put your deck into your discard pile."
-        ]
-      },
-      {
-        "name": "Feast",
-        "slug": "feast",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Feast",
+          "slug": "feast",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "Trash this card. Gain a card costing up to {$5}."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "Trash this card. Gain a card costing up to {$5}."
-        ]
-      },
-      {
-        "name": "Spy",
-        "slug": "spy",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Spy",
+          "slug": "spy",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "+1 Card\n+1 Action\nEach player (including you) reveals the top card of their deck and either discards it or puts it back, your choice."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "+1 Card\n+1 Action",
-          "Each player (including you) reveals the top card of their deck and either discards it or puts it back, your choice."
-        ]
-      },
-      {
-        "name": "Thief",
-        "slug": "thief",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Thief",
+          "slug": "thief",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "Each other player reveals the top 2 cards of their deck. If they revealed any Treasure cards, they trash one of them that you choose. You may gain any or all of these trashed cards. They discard the other revealed cards."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "Each other player reveals the top 2 cards of their deck. If they revealed any Treasure cards, they trash one of them that you choose. You may gain any or all of these trashed cards. They discard the other revealed cards."
-        ]
-      },
-      {
-        "name": "Woodcutter",
-        "slug": "woodcutter",
-        "cost": {
-          "coins": 3
-        },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+1 Buy\n+{$2}"
-        ]
-      }
-    ]
+        {
+          "name": "Woodcutter",
+          "slug": "woodcutter",
+          "cost": {
+            "coins": 3
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+1 Buy\n+{$2}"
+          ]
+        }
+      ]
+    }
   },
-  "Intrigue": {
+  {
+    "set": "Intrigue",
     "cards": [
       {
         "name": "Baron",
@@ -555,8 +541,7 @@
           "Action"
         ],
         "text": [
-          "+1 Buy",
-          "You may discard an Estate for +{$4}. If you don't, gain an Estate."
+          "+1 Buy\nYou may discard an Estate for +{$4}. If you don't, gain an Estate."
         ]
       },
       {
@@ -569,8 +554,7 @@
           "Action"
         ],
         "text": [
-          "+1 Buy\n+{$1}",
-          "This turn, cards (everywhere) cost {$1} less."
+          "+1 Buy\n+{$1}\nThis turn, cards (everywhere) cost {$1} less."
         ]
       },
       {
@@ -583,8 +567,7 @@
           "Action"
         ],
         "text": [
-          "+{$2}",
-          "If you've played 3 or more Actions this turn (counting this), +1 Card and +1 Action."
+          "+{$2}\nIf you've played 3 or more Actions this turn (counting this), +1 Card and +1 Action."
         ]
       },
       {
@@ -610,8 +593,7 @@
           "Action"
         ],
         "text": [
-          "+3 Cards",
-          "Put a card from your hand onto your deck."
+          "+3 Cards\nPut a card from your hand onto your deck."
         ]
       },
       {
@@ -625,8 +607,7 @@
           "Reaction"
         ],
         "text": [
-          "+2 Cards",
-          "If you have 5 or fewer cards in hand (after drawing), +2 Actions.",
+          "+2 Cards\nIf you have 5 or fewer cards in hand (after drawing), +2 Actions.",
           "When another player plays an Attack card, you may first reveal this from a hand of 5 or more cards, to draw 2 cards then discard 3."
         ]
       },
@@ -653,8 +634,6 @@
           "Treasure",
           "Victory"
         ],
-        "coinValue": 2,
-        "victoryPoints": 2,
         "text": [
           "{$2}",
           "2{VP}"
@@ -670,8 +649,7 @@
           "Action"
         ],
         "text": [
-          "Gain a card costing up to {$4}.\nIf the gained card is an…",
-          "Action card, +1 Action\nTreasure card, +{$1}\nVictory card, +1 Card"
+          "Gain a card costing up to {$4}.\nIf the gained card is an…\nAction card, +1 Action\nTreasure card, +{$1}\nVictory card, +1 Card"
         ]
       },
       {
@@ -684,8 +662,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "Choose one: Trash an Action card from the Supply; or gain an Action card from the trash."
+          "+1 Action\nChoose one: Trash an Action card from the Supply; or gain an Action card from the trash."
         ]
       },
       {
@@ -698,8 +675,7 @@
           "Action"
         ],
         "text": [
-          "+2 Cards",
-          "Each player with any cards in hand passes one to the next such player to their left, at once. Then you may trash a card from your hand."
+          "+2 Cards\nEach player with any cards in hand passes one to the next such player to their left, at once. Then you may trash a card from your hand."
         ]
       },
       {
@@ -712,10 +688,8 @@
           "Action",
           "Victory"
         ],
-        "victoryPoints": 1,
         "text": [
-          "+1 Card\n+1 Action",
-          "You may discard 2 cards. If you do, +{$2}.",
+          "+1 Card\n+1 Action\nYou may discard 2 cards. If you do, +{$2}.",
           "1{VP}"
         ]
       },
@@ -729,8 +703,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+2 Actions",
-          "You may trash this for +{$2}."
+          "+1 Card\n+2 Actions\nYou may trash this for +{$2}."
         ]
       },
       {
@@ -744,8 +717,7 @@
           "Attack"
         ],
         "text": [
-          "+1 Action",
-          "Choose one: +{$2}; or discard your hand, +4 Cards, and each other player with at least 5 cards in hand discards their hand and draws 4 cards."
+          "+1 Action\nChoose one: +{$2}; or discard your hand, +4 Cards, and each other player with at least 5 cards in hand discards their hand and draws 4 cards."
         ]
       },
       {
@@ -758,7 +730,6 @@
           "Action",
           "Victory"
         ],
-        "victoryPoints": 2,
         "text": [
           "Choose one: +3 Cards; or +2 Actions.",
           "2{VP}"
@@ -774,8 +745,7 @@
           "Action"
         ],
         "text": [
-          "+3 Cards",
-          "Reveal the top 4 cards of your deck. Put the Victory cards and Curses into your hand. Put the rest back in any order."
+          "+3 Cards\nReveal the top 4 cards of your deck. Put the Victory cards and Curses into your hand. Put the rest back in any order."
         ]
       },
       {
@@ -815,8 +785,7 @@
           "Action"
         ],
         "text": [
-          "+2 Cards\n+1 Action",
-          "Take a card from your hand and put it anywhere in your deck."
+          "+2 Cards\n+1 Action\nTake a card from your hand and put it anywhere in your deck."
         ]
       },
       {
@@ -829,8 +798,7 @@
           "Action"
         ],
         "text": [
-          "+2 Actions",
-          "Reveal your hand. If you have no Action cards in hand, +2 Cards."
+          "+2 Actions\nReveal your hand. If you have no Action cards in hand, +2 Cards."
         ]
       },
       {
@@ -857,8 +825,7 @@
           "Attack"
         ],
         "text": [
-          "+{$2}",
-          "Each other player trashes the top card of their deck and gains a card with the same cost that you choose."
+          "+{$2}\nEach other player trashes the top card of their deck and gains a card with the same cost that you choose."
         ]
       },
       {
@@ -872,8 +839,7 @@
           "Attack"
         ],
         "text": [
-          "+3 Cards",
-          "Each other player either discards 2 cards or gains a Curse to their hand, their choice. (They may pick an option they can't do.)"
+          "+3 Cards\nEach other player either discards 2 cards or gains a Curse to their hand, their choice. (They may pick an option they can't do.)"
         ]
       },
       {
@@ -899,8 +865,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Trash a card from your hand. Gain a card costing exactly {$1} more than it."
+          "+1 Card\n+1 Action\nTrash a card from your hand. Gain a card costing exactly {$1} more than it."
         ]
       },
       {
@@ -913,101 +878,100 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Name a card, then reveal the top card of your deck. If you named it, put it into your hand."
+          "+1 Card\n+1 Action\nName a card, then reveal the top card of your deck. If you named it, put it into your hand."
         ]
       }
     ],
-    "firstEdition": [
-      {
-        "name": "Coppersmith",
-        "slug": "coppersmith",
-        "cost": {
-          "coins": 4
+    "removed": {
+      "cards": [
+        {
+          "name": "Coppersmith",
+          "slug": "coppersmith",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "Copper produces an extra {$1} this turn."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "Copper produces an extra {$1} this turn."
-        ]
-      },
-      {
-        "name": "Great Hall",
-        "slug": "great_hall",
-        "cost": {
-          "coins": 3
+        {
+          "name": "Great Hall",
+          "slug": "great_hall",
+          "cost": {
+            "coins": 3
+          },
+          "types": [
+            "Action",
+            "Victory"
+          ],
+          "text": [
+            "+1 Card\n+1 Action",
+            "1{VP}"
+          ]
         },
-        "types": [
-          "Action",
-          "Victory"
-        ],
-        "victoryPoints": 1,
-        "text": [
-          "+1 Card\n+1 Action",
-          "1{VP}"
-        ]
-      },
-      {
-        "name": "Saboteur",
-        "slug": "saboteur",
-        "cost": {
-          "coins": 5
+        {
+          "name": "Saboteur",
+          "slug": "saboteur",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "Each other player reveals cards from the top of their deck until revealing one costing {$3} or more. They trash that card and may gain a card costing at most {$2} less than it. They discard the other revealed cards."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "Each other player reveals cards from the top of their deck until revealing one costing {$3} or more. They trash that card and may gain a card costing at most {$2} less than it. They discard the other revealed cards."
-        ]
-      },
-      {
-        "name": "Scout",
-        "slug": "scout",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Scout",
+          "slug": "scout",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+1 Action\nReveal the top 4 cards of your deck. Put the revealed Victory cards into your hand. Put the other cards on top of your deck in any order."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+1 Action",
-          "Reveal the top 4 cards of your deck. Put the revealed Victory cards into your hand. Put the other cards on top of your deck in any order."
-        ]
-      },
-      {
-        "name": "Secret Chamber",
-        "slug": "secret_chamber",
-        "cost": {
-          "coins": 2
+        {
+          "name": "Secret Chamber",
+          "slug": "secret_chamber",
+          "cost": {
+            "coins": 2
+          },
+          "types": [
+            "Action",
+            "Reaction"
+          ],
+          "text": [
+            "Discard any number of cards. +{$1} per card discarded.",
+            "When another player plays an Attack card, you may reveal this from your hand. If you do, +2 Cards, then put 2 cards from your hand on top of your deck."
+          ]
         },
-        "types": [
-          "Action",
-          "Reaction"
-        ],
-        "text": [
-          "Discard any number of cards. +{$1} per card discarded.",
-          "When another player plays an Attack card, you may reveal this from your hand. If you do, +2 Cards, then put 2 cards from your hand on top of your deck."
-        ]
-      },
-      {
-        "name": "Tribute",
-        "slug": "tribute",
-        "cost": {
-          "coins": 5
-        },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "The player to your left reveals then discards the top 2 cards of their deck. For each differently named card revealed, if it is an…",
-          "Action Card, +2 Actions\nTreasure Card, +{$2}\nVictory Card, +2 Cards"
-        ]
-      }
-    ]
+        {
+          "name": "Tribute",
+          "slug": "tribute",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "The player to your left reveals then discards the top 2 cards of their deck. For each differently named card revealed, if it is an…\nAction Card, +2 Actions\nTreasure Card, +{$2}\nVictory Card, +2 Cards"
+          ]
+        }
+      ]
+    }
   },
-  "Seaside": {
+  {
+    "set": "Seaside",
     "cards": [
       {
         "name": "Haven",
@@ -1020,8 +984,7 @@
           "Duration"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Set aside a card from your hand face down (under this). At the start of your next turn, put it into your hand."
+          "+1 Card\n+1 Action\nSet aside a card from your hand face down (under this). At the start of your next turn, put it into your hand."
         ]
       },
       {
@@ -1035,8 +998,7 @@
           "Duration"
         ],
         "text": [
-          "+1 Action\n+{$1}",
-          "At the start of your next turn, +{$1}. Until then, when another player plays an Attack card, it doesn't affect you."
+          "+1 Action\n+{$1}\nAt the start of your next turn, +{$1}. Until then, when another player plays an Attack card, it doesn't affect you."
         ]
       },
       {
@@ -1049,8 +1011,7 @@
           "Action"
         ],
         "text": [
-          "+2 Actions",
-          "Choose one: Put the top card of your deck face down on your Native Village mat (you may look at those cards at any time); or put all the cards from your mat into your hand."
+          "+2 Actions\nChoose one: Put the top card of your deck face down on your Native Village mat (you may look at those cards at any time); or put all the cards from your mat into your hand."
         ]
       },
       {
@@ -1063,7 +1024,6 @@
           "Treasure",
           "Duration"
         ],
-        "coinValue": 1,
         "text": [
           "Now and at the start of your next turn:\n{$1}\n+1 Buy"
         ]
@@ -1079,8 +1039,7 @@
           "Duration"
         ],
         "text": [
-          "+2 Actions\n+{$1}",
-          "At the start of your next turn: +1 Action and +{$1}."
+          "+2 Actions\n+{$1}\nAt the start of your next turn: +1 Action and +{$1}."
         ]
       },
       {
@@ -1093,8 +1052,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "Look at the top 3 cards of your deck. Trash one of them. Discard one of them. Put the other one back on top of your deck."
+          "+1 Action\nLook at the top 3 cards of your deck. Trash one of them. Discard one of them. Put the other one back on top of your deck."
         ]
       },
       {
@@ -1108,8 +1066,7 @@
           "Duration"
         ],
         "text": [
-          "Until your next turn, when the player to your right gains a card, +1 Card.",
-          "At the start of your next turn, +1 Card."
+          "Until your next turn, when the player to your right gains a card, +1 Card.\nAt the start of your next turn, +1 Card."
         ]
       },
       {
@@ -1122,8 +1079,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Reveal the top card of your deck. If you have a copy of it in play, put it into your hand."
+          "+1 Card\n+1 Action\nReveal the top card of your deck. If you have a copy of it in play, put it into your hand."
         ]
       },
       {
@@ -1149,8 +1105,7 @@
           "Action"
         ],
         "text": [
-          "+3 Cards\n+1 Action",
-          "Discard 3 cards."
+          "+3 Cards\n+1 Action\nDiscard 3 cards."
         ]
       },
       {
@@ -1165,8 +1120,7 @@
           "Attack"
         ],
         "text": [
-          "Gain a card costing up to {$4}, setting it aside.",
-          "At the start of your next turn, put it into your hand. While it's set aside, when another player gains a copy of it on their turn, they gain a Curse."
+          "Gain a card costing up to {$4}, setting it aside.\nAt the start of your next turn, put it into your hand. While it's set aside, when another player gains a copy of it on their turn, they gain a Curse."
         ]
       },
       {
@@ -1180,8 +1134,7 @@
           "Duration"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "At the start of your next turn, +1 Card."
+          "+1 Card\n+1 Action\nAt the start of your next turn, +1 Card."
         ]
       },
       {
@@ -1195,8 +1148,7 @@
           "Attack"
         ],
         "text": [
-          "+{$2}",
-          "Each other player discards a Copper (or reveals a hand with no Copper)."
+          "+{$2}\nEach other player discards a Copper (or reveals a hand with no Copper)."
         ]
       },
       {
@@ -1209,7 +1161,6 @@
           "Action",
           "Victory"
         ],
-        "victoryPoints": 2,
         "text": [
           "Put this and a card from your hand onto your Island mat.",
           "2{VP}"
@@ -1226,9 +1177,7 @@
           "Duration"
         ],
         "text": [
-          "+1 Action",
-          "Once this turn, when you gain a Duration card, you may play it.",
-          "At the start of your next turn, +{$2} and you may trash a card from your hand."
+          "+1 Action\nOnce this turn, when you gain a Duration card, you may play it.\nAt the start of your next turn, +{$2} and you may trash a card from your hand."
         ]
       },
       {
@@ -1241,8 +1190,7 @@
           "Action"
         ],
         "text": [
-          "+1 Buy",
-          "Trash a card from your hand. +{$1} per {$1} it costs."
+          "+1 Buy\nTrash a card from your hand. +{$1} per {$1} it costs."
         ]
       },
       {
@@ -1256,8 +1204,7 @@
           "Duration"
         ],
         "text": [
-          "+3 Cards\n+1 Action",
-          "At the start of your next turn, discard 2 cards."
+          "+3 Cards\n+1 Action\nAt the start of your next turn, discard 2 cards."
         ]
       },
       {
@@ -1298,8 +1245,7 @@
           "Attack"
         ],
         "text": [
-          "+{$2}",
-          "At the start of your next turn, +1 Card. Until then, each other player trashes the first Silver or Gold they play each turn."
+          "+{$2}\nAt the start of your next turn, +1 Card. Until then, each other player trashes the first Silver or Gold they play each turn."
         ]
       },
       {
@@ -1358,9 +1304,7 @@
           "Attack"
         ],
         "text": [
-          "+2 Cards",
-          "Each other player gains a Curse.",
-          "At the start of your next turn, +2 Cards, then discard 2 cards."
+          "+2 Cards\nEach other player gains a Curse.\nAt the start of your next turn, +2 Cards, then discard 2 cards."
         ]
       },
       {
@@ -1406,122 +1350,121 @@
         ]
       }
     ],
-    "firstEdition": [
-      {
-        "name": "Ambassador",
-        "slug": "ambassador",
-        "cost": {
-          "coins": 3
+    "removed": {
+      "cards": [
+        {
+          "name": "Ambassador",
+          "slug": "ambassador",
+          "cost": {
+            "coins": 3
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "Reveal a card from your hand. Return up to 2 copies of it from your hand to the Supply. Then each other player gains a copy of it."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "Reveal a card from your hand. Return up to 2 copies of it from your hand to the Supply. Then each other player gains a copy of it."
-        ]
-      },
-      {
-        "name": "Embargo",
-        "slug": "embargo",
-        "cost": {
-          "coins": 2
+        {
+          "name": "Embargo",
+          "slug": "embargo",
+          "cost": {
+            "coins": 2
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+{$2}\nTrash this to add an Embargo token to a Supply pile. (For the rest of the game, when a player buys a card from that pile, they gain a Curse.)"
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+{$2}",
-          "Trash this to add an Embargo token to a Supply pile. (For the rest of the game, when a player buys a card from that pile, they gain a Curse.)"
-        ]
-      },
-      {
-        "name": "Explorer",
-        "slug": "explorer",
-        "cost": {
-          "coins": 5
+        {
+          "name": "Explorer",
+          "slug": "explorer",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "You may reveal a Province from your hand. If you do, gain a Gold to your hand. If you don't, gain a Silver to your hand."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "You may reveal a Province from your hand. If you do, gain a Gold to your hand. If you don't, gain a Silver to your hand."
-        ]
-      },
-      {
-        "name": "Ghost Ship",
-        "slug": "ghost_ship",
-        "cost": {
-          "coins": 5
+        {
+          "name": "Ghost Ship",
+          "slug": "ghost_ship",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "+2 Cards\nEach other player with 4 or more cards in hand puts cards from their hand onto their deck until they have 3 cards in hand."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "+2 Cards",
-          "Each other player with 4 or more cards in hand puts cards from their hand onto their deck until they have 3 cards in hand."
-        ]
-      },
-      {
-        "name": "Navigator",
-        "slug": "navigator",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Navigator",
+          "slug": "navigator",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+{$2}\nLook at the top 5 cards of your deck. Either discard them all, or put them back in any order."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+{$2}",
-          "Look at the top 5 cards of your deck. Either discard them all, or put them back in any order."
-        ]
-      },
-      {
-        "name": "Pearl Diver",
-        "slug": "pearl_diver",
-        "cost": {
-          "coins": 2
+        {
+          "name": "Pearl Diver",
+          "slug": "pearl_diver",
+          "cost": {
+            "coins": 2
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+1 Card\n+1 Action\nLook at the bottom card of your deck. You may put it on top."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+1 Card\n+1 Action",
-          "Look at the bottom card of your deck. You may put it on top."
-        ]
-      },
-      {
-        "name": "Pirate Ship",
-        "slug": "pirate_ship",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Pirate Ship",
+          "slug": "pirate_ship",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "Choose one: +{$1} per Coin token on your Pirate Ship mat; or each other player reveals the top 2 cards of their deck, trashes one of those Treasures that you choose, and discards the rest, and then if anyone trashed a Treasure, you add a Coin token to your Pirate Ship mat."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "Choose one: +{$1} per Coin token on your Pirate Ship mat; or each other player reveals the top 2 cards of their deck, trashes one of those Treasures that you choose, and discards the rest, and then if anyone trashed a Treasure, you add a Coin token to your Pirate Ship mat."
-        ]
-      },
-      {
-        "name": "Sea Hag",
-        "slug": "sea_hag",
-        "cost": {
-          "coins": 4
-        },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "Each other player discards the top card of their deck, then gains a Curse onto their deck."
-        ]
-      }
-    ]
+        {
+          "name": "Sea Hag",
+          "slug": "sea_hag",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "Each other player discards the top card of their deck, then gains a Curse onto their deck."
+          ]
+        }
+      ]
+    }
   },
-  "Prosperity": {
+  {
+    "set": "Prosperity",
     "cards": [
       {
         "name": "Anvil",
@@ -1532,10 +1475,8 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 1,
         "text": [
-          "{$1}",
-          "You may discard a Treasure to gain a card costing up to {$4}."
+          "{$1}\nYou may discard a Treasure to gain a card costing up to {$4}."
         ]
       },
       {
@@ -1563,8 +1504,7 @@
           "Action"
         ],
         "text": [
-          "+{$1}\n+1{VP}",
-          "Trash a card from your hand. +1{VP} per {$2} it costs (round down). Each other player may trash a card from their hand."
+          "+{$1}\n+1{VP}\nTrash a card from your hand. +1{VP} per {$2} it costs (round down). Each other player may trash a card from their hand."
         ]
       },
       {
@@ -1579,8 +1519,7 @@
           "Reaction"
         ],
         "text": [
-          "+{$2}",
-          "Each other player with 5 or more cards in hand puts one onto their deck.",
+          "+{$2}\nEach other player with 5 or more cards in hand puts one onto their deck.",
           "At the start of your turn, you may play this from your hand."
         ]
       },
@@ -1619,10 +1558,8 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 1,
         "text": [
-          "{$1}",
-          "This turn, Actions cost {$2} less."
+          "{$1}\nThis turn, Actions cost {$2} less."
         ]
       },
       {
@@ -1635,9 +1572,7 @@
           "Treasure"
         ],
         "text": [
-          "+1 Buy",
-          "This turn, when you gain a card, you may put it onto your deck.",
-          "You may play a Treasure from your hand twice."
+          "+1 Buy\nThis turn, when you gain a card, you may put it onto your deck.\nYou may play a Treasure from your hand twice."
         ]
       },
       {
@@ -1664,8 +1599,7 @@
           "Attack"
         ],
         "text": [
-          "+{$3}",
-          "Each other player gains a Curse.",
+          "+{$3}\nEach other player gains a Curse.",
           "In games using this, Curse is also a Treasure worth {$1}."
         ]
       },
@@ -1679,8 +1613,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+2 Actions",
-          "If there are one or more empty Supply piles, +1 Card. If there are two or more, +1 Buy and +{$1}."
+          "+1 Card\n+2 Actions\nIf there are one or more empty Supply piles, +1 Card. If there are two or more, +1 Buy and +{$1}."
         ]
       },
       {
@@ -1692,10 +1625,8 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 2,
         "text": [
-          "{$2}\n+1 Buy",
-          "This turn, when you gain an Action card, +1{VP}."
+          "{$2}\n+1 Buy\nThis turn, when you gain an Action card, +1{VP}."
         ]
       },
       {
@@ -1707,10 +1638,8 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 1,
         "text": [
-          "{$1}",
-          "Look at the top card of your deck. You may trash it, discard it, or, if it's an Action or Treasure, play it."
+          "{$1}\nLook at the top card of your deck. You may trash it, discard it, or, if it's an Action or Treasure, play it."
         ]
       },
       {
@@ -1751,8 +1680,7 @@
           "Attack"
         ],
         "text": [
-          "+3 Cards",
-          "Each other player reveals the top 3 cards of their deck, discards the Actions and Treasures, and puts the rest back in any order they choose."
+          "+3 Cards\nEach other player reveals the top 3 cards of their deck, discards the Actions and Treasures, and puts the rest back in any order they choose."
         ]
       },
       {
@@ -1765,9 +1693,7 @@
           "Action"
         ],
         "text": [
-          "+2 Cards",
-          "Discard any number of cards for +{$1} each.",
-          "Each other player may discard 2 cards, to draw a card."
+          "+2 Cards\nDiscard any number of cards for +{$1} each.\nEach other player may discard 2 cards, to draw a card."
         ]
       },
       {
@@ -1806,10 +1732,8 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 2,
         "text": [
-          "{$2}",
-          "This turn, when you gain a Victory card, if you bought it, gain a Gold."
+          "{$2}\nThis turn, when you gain a Victory card, if you bought it, gain a Gold."
         ]
       },
       {
@@ -1887,7 +1811,6 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 5,
         "text": [
           "{$5}"
         ]
@@ -1901,150 +1824,141 @@
         "types": [
           "Victory"
         ],
-        "victoryPoints": 10,
         "text": [
           "10{VP}"
         ]
       }
     ],
-    "firstEdition": [
-      {
-        "name": "Contraband",
-        "slug": "contraband",
-        "cost": {
-          "coins": 5
+    "removed": {
+      "cards": [
+        {
+          "name": "Contraband",
+          "slug": "contraband",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Treasure"
+          ],
+          "text": [
+            "{$3}\n+1 Buy\nThe player to your left names a card. You can't buy that card this turn."
+          ]
         },
-        "types": [
-          "Treasure"
-        ],
-        "coinValue": 3,
-        "text": [
-          "{$3}\n+1 Buy",
-          "The player to your left names a card. You can't buy that card this turn."
-        ]
-      },
-      {
-        "name": "Counting House",
-        "slug": "counting_house",
-        "cost": {
-          "coins": 5
+        {
+          "name": "Counting House",
+          "slug": "counting_house",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "Look through your discard pile, reveal any number of Coppers from it, and put them into your hand."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "Look through your discard pile, reveal any number of Coppers from it, and put them into your hand."
-        ]
-      },
-      {
-        "name": "Goons",
-        "slug": "goons",
-        "cost": {
-          "coins": 6
+        {
+          "name": "Goons",
+          "slug": "goons",
+          "cost": {
+            "coins": 6
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "+1 Buy\n+{$2}\nEach other player discards down to 3 cards in hand.",
+            "While you have this in play, when you buy a card, +1{VP}."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "+1 Buy\n+{$2}",
-          "Each other player discards down to 3 cards in hand.",
-          "While you have this in play, when you buy a card, +1{VP}."
-        ]
-      },
-      {
-        "name": "Loan",
-        "slug": "loan",
-        "cost": {
-          "coins": 3
+        {
+          "name": "Loan",
+          "slug": "loan",
+          "cost": {
+            "coins": 3
+          },
+          "types": [
+            "Treasure"
+          ],
+          "text": [
+            "{$1}\nReveal cards from your deck until you reveal a Treasure. Discard it or trash it. Discard the other cards."
+          ]
         },
-        "types": [
-          "Treasure"
-        ],
-        "coinValue": 1,
-        "text": [
-          "{$1}",
-          "Reveal cards from your deck until you reveal a Treasure. Discard it or trash it. Discard the other cards."
-        ]
-      },
-      {
-        "name": "Mountebank",
-        "slug": "mountebank",
-        "cost": {
-          "coins": 5
+        {
+          "name": "Mountebank",
+          "slug": "mountebank",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "+{$2}\nEach other player may discard a Curse. If they don't, they gain a Curse and a Copper."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "+{$2}",
-          "Each other player may discard a Curse. If they don't, they gain a Curse and a Copper."
-        ]
-      },
-      {
-        "name": "Royal Seal",
-        "slug": "royal_seal",
-        "cost": {
-          "coins": 5
+        {
+          "name": "Royal Seal",
+          "slug": "royal_seal",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Treasure"
+          ],
+          "text": [
+            "{$2}",
+            "While you have this in play, when you gain a card, you may put that card onto your deck."
+          ]
         },
-        "types": [
-          "Treasure"
-        ],
-        "coinValue": 2,
-        "text": [
-          "{$2}",
-          "While you have this in play, when you gain a card, you may put that card onto your deck."
-        ]
-      },
-      {
-        "name": "Talisman",
-        "slug": "talisman",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Talisman",
+          "slug": "talisman",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Treasure"
+          ],
+          "text": [
+            "{$1}",
+            "While you have this in play, when you buy a non-Victory card costing {$4} or less, gain a copy of it."
+          ]
         },
-        "types": [
-          "Treasure"
-        ],
-        "coinValue": 1,
-        "text": [
-          "{$1}",
-          "While you have this in play, when you buy a non-Victory card costing {$4} or less, gain a copy of it."
-        ]
-      },
-      {
-        "name": "Trade Route",
-        "slug": "trade_route",
-        "cost": {
-          "coins": 3
+        {
+          "name": "Trade Route",
+          "slug": "trade_route",
+          "cost": {
+            "coins": 3
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+1 Buy\nTrash a card from your hand. +{$1} per Coin token on the Trade Route mat.",
+            "Setup: Add a Coin token to each Victory Supply pile; move that token to the Trade Route mat when a card is gained from the pile."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+1 Buy",
-          "Trash a card from your hand. +{$1} per Coin token on the Trade Route mat.",
-          "Setup: Add a Coin token to each Victory Supply pile; move that token to the Trade Route mat when a card is gained from the pile."
-        ]
-      },
-      {
-        "name": "Venture",
-        "slug": "venture",
-        "cost": {
-          "coins": 5
-        },
-        "types": [
-          "Treasure"
-        ],
-        "coinValue": 1,
-        "text": [
-          "{$1}",
-          "Reveal cards from your deck until you reveal a Treasure. Discard the other cards. Play that Treasure."
-        ]
-      }
-    ]
+        {
+          "name": "Venture",
+          "slug": "venture",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Treasure"
+          ],
+          "text": [
+            "{$1}\nReveal cards from your deck until you reveal a Treasure. Discard the other cards. Play that Treasure."
+          ]
+        }
+      ]
+    }
   },
-  "Alchemy": {
+  {
+    "set": "Alchemy",
     "cards": [
       {
         "name": "Transmute",
@@ -2056,8 +1970,7 @@
           "Action"
         ],
         "text": [
-          "Trash a card from your hand. If it is an…",
-          "Action card, gain a Duchy\nTreasure card, gain a Transmute\nVictory card, gain a Gold"
+          "Trash a card from your hand. If it is an…\nAction card, gain a Duchy\nTreasure card, gain a Transmute\nVictory card, gain a Gold"
         ]
       },
       {
@@ -2084,8 +1997,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Reveal the top 4 cards of your deck. Put the Coppers and Potions into your hand. Put the rest back in any order."
+          "+1 Card\n+1 Action\nReveal the top 4 cards of your deck. Put the Coppers and Potions into your hand. Put the rest back in any order."
         ]
       },
       {
@@ -2098,8 +2010,7 @@
           "Action"
         ],
         "text": [
-          "+1 Buy\n+{$1}",
-          "Once this turn, when you discard a Treasure from play, you may put it onto your deck."
+          "+1 Buy\n+{$1}\nOnce this turn, when you discard a Treasure from play, you may put it onto your deck."
         ]
       },
       {
@@ -2114,8 +2025,7 @@
           "Attack"
         ],
         "text": [
-          "+1 Action",
-          "Each player (including you) reveals the top card of their deck and either discards it or puts it back, your choice. Then reveal cards from your deck until revealing one that isn't an Action. Put all of those revealed cards into your hand."
+          "+1 Action\nEach player (including you) reveals the top card of their deck and either discards it or puts it back, your choice. Then reveal cards from your deck until revealing one that isn't an Action. Put all of those revealed cards into your hand."
         ]
       },
       {
@@ -2129,8 +2039,7 @@
           "Action"
         ],
         "text": [
-          "+2 Actions",
-          "You may gain an Action card costing up to {$5}."
+          "+2 Actions\nYou may gain an Action card costing up to {$5}."
         ]
       },
       {
@@ -2144,8 +2053,7 @@
           "Action"
         ],
         "text": [
-          "+2 Cards\n+1 Action",
-          "At the start of Clean-up this turn, if you have a Potion in play, you may put this onto your deck."
+          "+2 Cards\n+1 Action\nAt the start of Clean-up this turn, if you have a Potion in play, you may put this onto your deck."
         ]
       },
       {
@@ -2160,8 +2068,7 @@
           "Attack"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Each other player gains a Curse."
+          "+1 Card\n+1 Action\nEach other player gains a Curse."
         ]
       },
       {
@@ -2202,8 +2109,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "Trash a card from your hand. +1 Card per {$1} it costs. +2 Cards if it has {P} in its cost."
+          "+1 Action\nTrash a card from your hand. +1 Card per {$1} it costs. +2 Cards if it has {P} in its cost."
         ]
       },
       {
@@ -2235,7 +2141,8 @@
       }
     ]
   },
-  "CornucopiaGuilds": {
+  {
+    "set": "Cornucopia & Guilds",
     "cards": [
       {
         "name": "Candlestick Maker",
@@ -2274,8 +2181,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "You may discard a card for +1 Action. You may discard a card for +1 Buy."
+          "+1 Card\n+1 Action\nYou may discard a card for +1 Action. You may discard a card for +1 Buy."
         ]
       },
       {
@@ -2302,8 +2208,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card",
-          "You may trash a card from your hand.",
+          "+1 Card\nYou may trash a card from your hand.",
           "Overpay: Play this once per {$1} overpaid."
         ]
       },
@@ -2317,8 +2222,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "Reveal your hand. If the revealed cards all have different names, +3 Cards. Otherwise, +1 Card."
+          "+1 Action\nReveal your hand. If the revealed cards all have different names, +3 Cards. Otherwise, +1 Card."
         ]
       },
       {
@@ -2331,8 +2235,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+{$1}",
-          "You may play an Action card from your hand that you don't have a copy of in play."
+          "+1 Card\n+{$1}\nYou may play an Action card from your hand that you don't have a copy of in play."
         ]
       },
       {
@@ -2345,8 +2248,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "Reveal the top 3 cards of your deck. The player to your left chooses one of them. Discard that card and put the rest into your hand."
+          "+1 Action\nReveal the top 3 cards of your deck. The player to your left chooses one of them. Discard that card and put the rest into your hand."
         ]
       },
       {
@@ -2373,8 +2275,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Reveal the top card of your deck. If it's an Action, play it.",
+          "+1 Card\n+1 Action\nReveal the top card of your deck. If it's an Action, play it.",
           "Overpay: Per {$1} overpaid, put any card from your discard pile onto your deck."
         ]
       },
@@ -2388,8 +2289,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+2 Actions",
-          "You may discard a Treasure for +1 Coffers."
+          "+1 Card\n+2 Actions\nYou may discard a Treasure for +1 Coffers."
         ]
       },
       {
@@ -2416,8 +2316,7 @@
           "Attack"
         ],
         "text": [
-          "+2 Cards",
-          "Discard 2 cards. Each other player gains a Curse unless they reveal a Bane from their hand.",
+          "+2 Cards\nDiscard 2 cards. Each other player gains a Curse unless they reveal a Bane from their hand.",
           "Setup: Add an extra Kingdom card pile costing {$2} or {$3} to the Supply. Its cards are Banes."
         ]
       },
@@ -2445,8 +2344,7 @@
           "Action"
         ],
         "text": [
-          "+2 Coffers",
-          "You may trash a card from your hand, to gain a card, costing up to {$1} more than it per Coffers you spend."
+          "+2 Coffers\nYou may trash a card from your hand, to gain a card, costing up to {$1} more than it per Coffers you spend."
         ]
       },
       {
@@ -2472,8 +2370,7 @@
           "Action"
         ],
         "text": [
-          "+2 Cards\n+1 Action",
-          "Discard a card.",
+          "+2 Cards\n+1 Action\nDiscard a card.",
           "Setup: Choose an unused Kingdom card pile costing {$3} or {$4}. Gain one when you gain a Ferryman."
         ]
       },
@@ -2488,8 +2385,7 @@
           "Attack"
         ],
         "text": [
-          "+2 Coffers",
-          "Each other player discards down to 3 cards in hand.",
+          "+2 Coffers\nEach other player discards down to 3 cards in hand.",
           "In games using this, when you gain a card in an Action phase, +1 Card."
         ]
       },
@@ -2516,8 +2412,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Reveal your hand. Reveal cards from your deck until you reveal a card that isn't a copy of one in your hand. Put it into your hand and discard the rest."
+          "+1 Card\n+1 Action\nReveal your hand. Reveal cards from your deck until you reveal a card that isn't a copy of one in your hand. Put it into your hand and discard the rest."
         ]
       },
       {
@@ -2531,8 +2426,7 @@
           "Attack"
         ],
         "text": [
-          "+{$2}",
-          "Each other player discards the top card of their deck. If it's a Victory card they gain a Curse; otherwise they gain a copy of the discarded card or you do, your choice."
+          "+{$2}\nEach other player discards the top card of their deck. If it's a Victory card they gain a Curse; otherwise they gain a copy of the discarded card or you do, your choice."
         ]
       },
       {
@@ -2545,8 +2439,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action\n+{$1}",
-          "You may set aside a Province from your hand to gain any Reward to your hand. Discard the Province in Clean-up."
+          "+1 Card\n+1 Action\n+{$1}\nYou may set aside a Province from your hand to gain any Reward to your hand. Discard the Province in Clean-up."
         ]
       },
       {
@@ -2572,8 +2465,7 @@
           "Action"
         ],
         "text": [
-          "+1 Buy\n+{$1}",
-          "At the end of your Buy phase this turn, +1 Coffers per card you gained in it."
+          "+1 Buy\n+{$1}\nAt the end of your Buy phase this turn, +1 Coffers per card you gained in it."
         ]
       },
       {
@@ -2615,9 +2507,7 @@
           "Reward"
         ],
         "text": [
-          "You may play a non-Reward Action from your hand twice.",
-          "You may play a non-Reward Treasure from your hand twice.",
-          "(This is not in the Supply.)"
+          "You may play a non-Reward Action from your hand twice.\nYou may play a non-Reward Treasure from your hand twice.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -2631,8 +2521,7 @@
           "Reward"
         ],
         "text": [
-          "Choose two different options: +2 Cards; +2 Actions; +{$2}; gain 4 Silvers.",
-          "(This is not in the Supply.)"
+          "Choose two different options: +2 Cards; +2 Actions; +{$2}; gain 4 Silvers.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -2647,10 +2536,8 @@
           "Reward"
         ],
         "text": [
-          "+2 Actions\n+2 Buys",
-          "Gain a Gold.",
-          "Worth 1{VP} per Gold you have.",
-          "(This is not in the Supply.)"
+          "+2 Actions\n+2 Buys\nGain a Gold.",
+          "Worth 1{VP} per Gold you have.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -2664,8 +2551,7 @@
           "Reward"
         ],
         "text": [
-          "+1 Card per differently named Action card you have in play.",
-          "(This is not in the Supply.)"
+          "+1 Card per differently named Action card you have in play.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -2679,9 +2565,7 @@
           "Reward"
         ],
         "text": [
-          "+2 Coffers",
-          "+{$1} per Coffers you have.",
-          "(This is not in the Supply.)"
+          "+2 Coffers\n+{$1} per Coffers you have.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -2695,212 +2579,198 @@
           "Reward"
         ],
         "text": [
-          "+1 Buy",
-          "This turn, cards cost {$2} less.",
-          "(This is not in the Supply.)"
+          "+1 Buy\nThis turn, cards cost {$2} less.\n(This is not in the Supply.)"
         ]
       }
     ],
-    "firstEdition": [
-      {
-        "name": "Doctor",
-        "slug": "doctor",
-        "cost": {
-          "coins": 3
+    "removed": {
+      "cards": [
+        {
+          "name": "Doctor",
+          "slug": "doctor",
+          "cost": {
+            "coins": 3
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "Name a card. Reveal the top 3 cards of your deck. Trash the matches. Put the rest back in any order.",
+            "Overpay: Per {$1} overpaid, look at the top card of your deck; trash it, discard it, or put it back."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "Name a card. Reveal the top 3 cards of your deck. Trash the matches. Put the rest back in any order.",
-          "Overpay: Per {$1} overpaid, look at the top card of your deck; trash it, discard it, or put it back."
-        ]
-      },
-      {
-        "name": "Farming Village",
-        "slug": "farming_village",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Farming Village",
+          "slug": "farming_village",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+2 Actions\nReveal cards from your deck until you reveal a Treasure or Action card. Put that card into your hand and discard the rest."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+2 Actions",
-          "Reveal cards from your deck until you reveal a Treasure or Action card. Put that card into your hand and discard the rest."
-        ]
-      },
-      {
-        "name": "Fortune Teller",
-        "slug": "fortune_teller",
-        "cost": {
-          "coins": 3
+        {
+          "name": "Fortune Teller",
+          "slug": "fortune_teller",
+          "cost": {
+            "coins": 3
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "+{$2}\nEach other player reveals cards from the top of their deck until they reveal a Victory card or a Curse. They put it on top and discard the rest."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "+{$2}",
-          "Each other player reveals cards from the top of their deck until they reveal a Victory card or a Curse. They put it on top and discard the rest."
-        ]
-      },
-      {
-        "name": "Harvest",
-        "slug": "harvest",
-        "cost": {
-          "coins": 5
+        {
+          "name": "Harvest",
+          "slug": "harvest",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "Reveal the top 4 cards of your deck, then discard them. +{$1} per differently named card revealed."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "Reveal the top 4 cards of your deck, then discard them. +{$1} per differently named card revealed."
-        ]
-      },
-      {
-        "name": "Horse Traders",
-        "slug": "horse_traders",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Horse Traders",
+          "slug": "horse_traders",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action",
+            "Reaction"
+          ],
+          "text": [
+            "+1 Buy\n+{$3}\nDiscard 2 cards.",
+            "When another player plays an Attack card, you may first set this aside from your hand. If you do, then at the start of your next turn, +1 Card and return this to your hand."
+          ]
         },
-        "types": [
-          "Action",
-          "Reaction"
-        ],
-        "text": [
-          "+1 Buy\n+{$3}",
-          "Discard 2 cards.",
-          "When another player plays an Attack card, you may first set this aside from your hand. If you do, then at the start of your next turn, +1 Card and return this to your hand."
-        ]
-      },
-      {
-        "name": "Masterpiece",
-        "slug": "masterpiece",
-        "cost": {
-          "coins": 3
+        {
+          "name": "Masterpiece",
+          "slug": "masterpiece",
+          "cost": {
+            "coins": 3
+          },
+          "types": [
+            "Treasure"
+          ],
+          "text": [
+            "{$1}",
+            "Overpay: Gain a Silver per {$1} overpaid."
+          ]
         },
-        "types": [
-          "Treasure"
-        ],
-        "coinValue": 1,
-        "text": [
-          "{$1}",
-          "Overpay: Gain a Silver per {$1} overpaid."
-        ]
-      },
-      {
-        "name": "Taxman",
-        "slug": "taxman",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Taxman",
+          "slug": "taxman",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "You may trash a Treasure from your hand. Each other player with 5 or more cards in hand discards a copy of it (or reveals they can't). Gain a Treasure onto your deck costing up to {$3} more than it."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "You may trash a Treasure from your hand. Each other player with 5 or more cards in hand discards a copy of it (or reveals they can't). Gain a Treasure onto your deck costing up to {$3} more than it."
-        ]
-      },
-      {
-        "name": "Tournament",
-        "slug": "tournament",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Tournament",
+          "slug": "tournament",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+1 Action\nEach player may reveal a Province from their hand. If you do, discard it and gain any Prize (from the Prize pile) or a Duchy, onto your deck. If no-one else does, +1 Card and +{$1}."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+1 Action",
-          "Each player may reveal a Province from their hand. If you do, discard it and gain any Prize (from the Prize pile) or a Duchy, onto your deck. If no-one else does, +1 Card and +{$1}."
-        ]
-      },
-      {
-        "name": "Bag of Gold",
-        "slug": "bag_of_gold",
-        "cost": {
-          "coins": 0
+        {
+          "name": "Bag of Gold",
+          "slug": "bag_of_gold",
+          "cost": {
+            "coins": 0
+          },
+          "types": [
+            "Action",
+            "Prize"
+          ],
+          "text": [
+            "+1 Action\nGain a Gold onto your deck.\n(This is not in the Supply.)"
+          ]
         },
-        "types": [
-          "Action",
-          "Prize"
-        ],
-        "text": [
-          "+1 Action",
-          "Gain a Gold onto your deck.",
-          "(This is not in the Supply.)"
-        ]
-      },
-      {
-        "name": "Diadem",
-        "slug": "diadem",
-        "cost": {
-          "coins": 0
+        {
+          "name": "Diadem",
+          "slug": "diadem",
+          "cost": {
+            "coins": 0
+          },
+          "types": [
+            "Treasure",
+            "Prize"
+          ],
+          "text": [
+            "{$2}\n+{$1} per unused Action you have (Action, not Action card).\n(This is not in the Supply.)"
+          ]
         },
-        "types": [
-          "Treasure",
-          "Prize"
-        ],
-        "coinValue": 2,
-        "text": [
-          "{$2}",
-          "+{$1} per unused Action you have (Action, not Action card).",
-          "(This is not in the Supply.)"
-        ]
-      },
-      {
-        "name": "Followers",
-        "slug": "followers",
-        "cost": {
-          "coins": 0
+        {
+          "name": "Followers",
+          "slug": "followers",
+          "cost": {
+            "coins": 0
+          },
+          "types": [
+            "Action",
+            "Attack",
+            "Prize"
+          ],
+          "text": [
+            "+2 Cards\nGain an Estate. Each other player gains a Curse and discards down to 3 cards in hand.\n(This is not in the Supply.)"
+          ]
         },
-        "types": [
-          "Action",
-          "Attack",
-          "Prize"
-        ],
-        "text": [
-          "+2 Cards",
-          "Gain an Estate. Each other player gains a Curse and discards down to 3 cards in hand.",
-          "(This is not in the Supply.)"
-        ]
-      },
-      {
-        "name": "Princess",
-        "slug": "princess",
-        "cost": {
-          "coins": 0
+        {
+          "name": "Princess",
+          "slug": "princess",
+          "cost": {
+            "coins": 0
+          },
+          "types": [
+            "Action",
+            "Prize"
+          ],
+          "text": [
+            "+1 Buy\nThis turn, cards cost {$2} less.\n(This is not in the Supply.)"
+          ]
         },
-        "types": [
-          "Action",
-          "Prize"
-        ],
-        "text": [
-          "+1 Buy",
-          "This turn, cards cost {$2} less.",
-          "(This is not in the Supply.)"
-        ]
-      },
-      {
-        "name": "Trusty Steed",
-        "slug": "trusty_steed",
-        "cost": {
-          "coins": 0
-        },
-        "types": [
-          "Action",
-          "Prize"
-        ],
-        "text": [
-          "Choose two: +2 Cards; or +2 Actions; or +{$2}; or gain 4 Silvers and put your deck into your discard pile. The choices must be different.",
-          "(This is not in the Supply.)"
-        ]
-      }
-    ]
+        {
+          "name": "Trusty Steed",
+          "slug": "trusty_steed",
+          "cost": {
+            "coins": 0
+          },
+          "types": [
+            "Action",
+            "Prize"
+          ],
+          "text": [
+            "Choose two: +2 Cards; or +2 Actions; or +{$2}; or gain 4 Silvers and put your deck into your discard pile. The choices must be different.\n(This is not in the Supply.)"
+          ]
+        }
+      ]
+    }
   },
-  "Hinterlands": {
+  {
+    "set": "Hinterlands",
     "cards": [
       {
         "name": "Crossroads",
@@ -2954,8 +2824,7 @@
           "Reaction"
         ],
         "text": [
-          "+2 Cards",
-          "If you have 5 or fewer cards in hand, +2 Cards.",
+          "+2 Cards\nIf you have 5 or fewer cards in hand, +2 Cards.",
           "When another player plays an Attack, you may first play this from your hand."
         ]
       },
@@ -2969,8 +2838,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action\n+{$1}",
-          "Discard a card."
+          "+1 Card\n+1 Action\n+{$1}\nDiscard a card."
         ]
       },
       {
@@ -2983,8 +2851,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "This turn, you may put one of your Action cards onto your deck when you discard it from play."
+          "+1 Card\n+1 Action\nThis turn, you may put one of your Action cards onto your deck when you discard it from play."
         ]
       },
       {
@@ -2997,7 +2864,6 @@
           "Victory",
           "Reaction"
         ],
-        "victoryPoints": 2,
         "text": [
           "2{VP}",
           "When you discard this other than during Clean-up, you may reveal it to gain a Gold."
@@ -3113,8 +2979,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Look at the top 4 cards of your deck. Discard any number of them, then put the rest back in any order."
+          "+1 Card\n+1 Action\nLook at the top 4 cards of your deck. Discard any number of them, then put the rest back in any order."
         ]
       },
       {
@@ -3127,10 +2992,8 @@
           "Treasure",
           "Attack"
         ],
-        "coinValue": 2,
         "text": [
-          "{$2}\n+1 Buy",
-          "The third time you gain an Action this turn, each other player gains a Curse."
+          "{$2}\n+1 Buy\nThe third time you gain an Action this turn, each other player gains a Curse."
         ]
       },
       {
@@ -3143,8 +3006,7 @@
           "Action"
         ],
         "text": [
-          "+{$2}",
-          "This turn, when you gain a card, if you bought it, gain a cheaper non-Victory card."
+          "+{$2}\nThis turn, when you gain a card, if you bought it, gain a cheaper non-Victory card."
         ]
       },
       {
@@ -3157,8 +3019,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "This turn, cards cost {$1} less."
+          "+1 Card\n+1 Action\nThis turn, cards cost {$1} less."
         ]
       },
       {
@@ -3171,8 +3032,7 @@
           "Action"
         ],
         "text": [
-          "+2 Cards\n+2 Actions",
-          "Discard 2 cards.",
+          "+2 Cards\n+2 Actions\nDiscard 2 cards.",
           "When you gain this, reveal any number of Action cards from your discard pile and shuffle them into your deck."
         ]
       },
@@ -3187,8 +3047,7 @@
           "Attack"
         ],
         "text": [
-          "+3 Cards\n+1 Buy",
-          "Each other player draws a card, then discards down to 3 cards in hand."
+          "+3 Cards\n+1 Buy\nEach other player draws a card, then discards down to 3 cards in hand."
         ]
       },
       {
@@ -3201,8 +3060,7 @@
           "Action"
         ],
         "text": [
-          "+1 Buy\n+{$7}",
-          "-{$1} per card in your hand (you can't go below {$0}).",
+          "+1 Buy\n+{$7}\n-{$1} per card in your hand (you can't go below {$0}).",
           "When you gain this, trash up to 2 cards from your hand."
         ]
       },
@@ -3229,8 +3087,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "You may discard a card to gain an Action card costing as much as it or less."
+          "+1 Card\n+1 Action\nYou may discard a card to gain an Action card costing as much as it or less."
         ]
       },
       {
@@ -3244,8 +3101,7 @@
           "Attack"
         ],
         "text": [
-          "+4 Cards",
-          "Discard 2 cards, revealed. If they're both Actions, each other player gains a Curse."
+          "+4 Cards\nDiscard 2 cards, revealed. If they're both Actions, each other player gains a Curse."
         ]
       },
       {
@@ -3271,150 +3127,145 @@
         "types": [
           "Victory"
         ],
-        "victoryPoints": 2,
         "text": [
           "2{VP}",
           "When you gain this, trash a card from your hand and gain a non-Farmland card costing exactly {$2} more than it."
         ]
       }
     ],
-    "firstEdition": [
-      {
-        "name": "Cache",
-        "slug": "cache",
-        "cost": {
-          "coins": 5
+    "removed": {
+      "cards": [
+        {
+          "name": "Cache",
+          "slug": "cache",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Treasure"
+          ],
+          "text": [
+            "{$3}",
+            "When you gain this, gain 2 Coppers."
+          ]
         },
-        "types": [
-          "Treasure"
-        ],
-        "coinValue": 3,
-        "text": [
-          "{$3}",
-          "When you gain this, gain 2 Coppers."
-        ]
-      },
-      {
-        "name": "Duchess",
-        "slug": "duchess",
-        "cost": {
-          "coins": 2
+        {
+          "name": "Duchess",
+          "slug": "duchess",
+          "cost": {
+            "coins": 2
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+{$2}\nEach player (including you) looks at the top card of their deck and may discard it.",
+            "In games using this, when you gain a Duchy, you may gain a Duchess."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+{$2}",
-          "Each player (including you) looks at the top card of their deck and may discard it.",
-          "In games using this, when you gain a Duchy, you may gain a Duchess."
-        ]
-      },
-      {
-        "name": "Embassy",
-        "slug": "embassy",
-        "cost": {
-          "coins": 5
+        {
+          "name": "Embassy",
+          "slug": "embassy",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+5 Cards\nDiscard 3 cards.",
+            "When you gain this, each other player gains a Silver."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+5 Cards",
-          "Discard 3 cards.",
-          "When you gain this, each other player gains a Silver."
-        ]
-      },
-      {
-        "name": "Ill-Gotten Gains",
-        "slug": "ill_gotten_gains",
-        "cost": {
-          "coins": 5
+        {
+          "name": "Ill-Gotten Gains",
+          "slug": "ill_gotten_gains",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Treasure"
+          ],
+          "text": [
+            "{$1}\nYou may gain a Copper to your hand.",
+            "When you gain this, each other player gains a Curse."
+          ]
         },
-        "types": [
-          "Treasure"
-        ],
-        "coinValue": 1,
-        "text": [
-          "{$1}",
-          "You may gain a Copper to your hand.",
-          "When you gain this, each other player gains a Curse."
-        ]
-      },
-      {
-        "name": "Mandarin",
-        "slug": "mandarin",
-        "cost": {
-          "coins": 5
+        {
+          "name": "Mandarin",
+          "slug": "mandarin",
+          "cost": {
+            "coins": 5
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+{$3}\nPut a card from your hand onto your deck.",
+            "When you gain this, put all Treasures you have in play onto your deck in any order."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+{$3}",
-          "Put a card from your hand onto your deck.",
-          "When you gain this, put all Treasures you have in play onto your deck in any order."
-        ]
-      },
-      {
-        "name": "Noble Brigand",
-        "slug": "noble_brigand",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Noble Brigand",
+          "slug": "noble_brigand",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "+{$1}\nEach other player reveals the top 2 cards of their deck, trashes a revealed Silver or Gold you choose, discards the rest, and gains a Copper if they didn't reveal a Treasure. You gain the trashed cards.",
+            "When you buy this, do its attack."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "+{$1}",
-          "Each other player reveals the top 2 cards of their deck, trashes a revealed Silver or Gold you choose, discards the rest, and gains a Copper if they didn't reveal a Treasure. You gain the trashed cards.",
-          "When you buy this, do its attack."
-        ]
-      },
-      {
-        "name": "Nomad Camp",
-        "slug": "nomad_camp",
-        "cost": {
-          "coins": 4
+        {
+          "name": "Nomad Camp",
+          "slug": "nomad_camp",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Action"
+          ],
+          "text": [
+            "+1 Buy\n+{$2}",
+            "This is gained onto your deck (instead of to your discard pile)."
+          ]
         },
-        "types": [
-          "Action"
-        ],
-        "text": [
-          "+1 Buy\n+{$2}",
-          "This is gained onto your deck (instead of to your discard pile)."
-        ]
-      },
-      {
-        "name": "Oracle",
-        "slug": "oracle",
-        "cost": {
-          "coins": 3
+        {
+          "name": "Oracle",
+          "slug": "oracle",
+          "cost": {
+            "coins": 3
+          },
+          "types": [
+            "Action",
+            "Attack"
+          ],
+          "text": [
+            "Each player (including you) reveals the top 2 cards of their deck, and discards them or puts them back, your choice (they choose the order). Then, +2 Cards."
+          ]
         },
-        "types": [
-          "Action",
-          "Attack"
-        ],
-        "text": [
-          "Each player (including you) reveals the top 2 cards of their deck, and discards them or puts them back, your choice (they choose the order). Then, +2 Cards."
-        ]
-      },
-      {
-        "name": "Silk Road",
-        "slug": "silk_road",
-        "cost": {
-          "coins": 4
-        },
-        "types": [
-          "Victory"
-        ],
-        "text": [
-          "Worth 1{VP} for every 4 Victory cards you have (round down)."
-        ]
-      }
-    ]
+        {
+          "name": "Silk Road",
+          "slug": "silk_road",
+          "cost": {
+            "coins": 4
+          },
+          "types": [
+            "Victory"
+          ],
+          "text": [
+            "Worth 1{VP} for every 4 Victory cards you have (round down)."
+          ]
+        }
+      ]
+    }
   },
-  "DarkAges": {
+  {
+    "set": "Dark Ages",
     "cards": [
       {
         "name": "Altar",
@@ -3466,8 +3317,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+2 Actions",
-          "Gain a Spoils."
+          "+1 Card\n+2 Actions\nGain a Spoils."
         ]
       },
       {
@@ -3509,8 +3359,7 @@
           "Action"
         ],
         "text": [
-          "Choose one: Discard 2 cards; or put a card from your hand onto your deck; or gain a Copper.",
-          "Choose one: +{$3}; or trash your hand; or gain a Duchy."
+          "Choose one: Discard 2 cards; or put a card from your hand onto your deck; or gain a Copper.\nChoose one: +{$3}; or trash your hand; or gain a Duchy."
         ]
       },
       {
@@ -3522,10 +3371,8 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 1,
         "text": [
-          "{$1}\n+1 Buy",
-          "You may play a non-Duration Treasure from your hand twice. Trash it."
+          "{$1}\n+1 Buy\nYou may play a non-Duration Treasure from your hand twice. Trash it."
         ]
       },
       {
@@ -3540,8 +3387,7 @@
           "Looter"
         ],
         "text": [
-          "+2 Cards",
-          "Each other player gains a Ruins. You may play a Cultist from your hand.",
+          "+2 Cards\nEach other player gains a Ruins. You may play a Cultist from your hand.",
           "When you trash this, +3 Cards."
         ]
       },
@@ -3584,8 +3430,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action\n+1 Buy",
-          "Trash a card from your hand, then +{$1} per differently named Treasure in the trash."
+          "+1 Action\n+1 Buy\nTrash a card from your hand, then +{$1} per differently named Treasure in the trash."
         ]
       },
       {
@@ -3652,9 +3497,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Reveal the top card of your deck; you may discard it. Either way, if it is an…",
-          "Action card, +1 Action\nTreasure card, +{$1}\nVictory card, +1 Card"
+          "+1 Card\n+1 Action\nReveal the top card of your deck; you may discard it. Either way, if it is an…\nAction card, +1 Action\nTreasure card, +{$1}\nVictory card, +1 Card"
         ]
       },
       {
@@ -3667,8 +3510,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action\n+{$1}",
-          "Trash a card from your hand."
+          "+1 Card\n+1 Action\n+{$1}\nTrash a card from your hand."
         ]
       },
       {
@@ -3700,7 +3542,6 @@
           "Victory"
         ],
         "pile": "Knights",
-        "victoryPoints": 2,
         "text": [
           "Each other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this.",
           "2{VP}"
@@ -3719,8 +3560,7 @@
         ],
         "pile": "Knights",
         "text": [
-          "+2 Actions",
-          "Each other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this."
+          "+2 Actions\nEach other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this."
         ]
       },
       {
@@ -3752,8 +3592,7 @@
         ],
         "pile": "Knights",
         "text": [
-          "+{$2}",
-          "Each other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this."
+          "+{$2}\nEach other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this."
         ]
       },
       {
@@ -3769,8 +3608,7 @@
         ],
         "pile": "Knights",
         "text": [
-          "+1 Card\n+1 Action",
-          "Each other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this."
+          "+1 Card\n+1 Action\nEach other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this."
         ]
       },
       {
@@ -3786,8 +3624,7 @@
         ],
         "pile": "Knights",
         "text": [
-          "+2 Cards",
-          "Each other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this."
+          "+2 Cards\nEach other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this."
         ]
       },
       {
@@ -3803,8 +3640,7 @@
         ],
         "pile": "Knights",
         "text": [
-          "+2 Buys",
-          "Each other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this."
+          "+2 Buys\nEach other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest. If a Knight is trashed by this, trash this."
         ]
       },
       {
@@ -3880,8 +3716,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action\n+{$2}",
-          "Name a card, then reveal the top card of your deck. If you named it, put it into your hand."
+          "+1 Action\n+{$2}\nName a card, then reveal the top card of your deck. If you named it, put it into your hand."
         ]
       },
       {
@@ -3908,8 +3743,7 @@
           "Action"
         ],
         "text": [
-          "+{$4}",
-          "Reveal your hand. -{$1} per Treasure card in your hand. (You can't go below {$0}.)"
+          "+{$4}\nReveal your hand. -{$1} per Treasure card in your hand. (You can't go below {$0}.)"
         ]
       },
       {
@@ -3935,8 +3769,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Gain a Rats. Trash a card from your hand other than a Rats (or reveal a hand of all Rats).",
+          "+1 Card\n+1 Action\nGain a Rats. Trash a card from your hand other than a Rats (or reveal a hand of all Rats).",
           "When you trash this, +1 Card."
         ]
       },
@@ -3950,8 +3783,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "Name a card. Reveal cards from your deck until you reveal a Victory card you did not name. Discard the rest, trash the Victory card, and gain a Victory card costing up to {$3} more than it."
+          "+1 Action\nName a card. Reveal cards from your deck until you reveal a Victory card you did not name. Discard the rest, trash the Victory card, and gain a Victory card costing up to {$3} more than it."
         ]
       },
       {
@@ -3965,8 +3797,7 @@
           "Attack"
         ],
         "text": [
-          "+{$2}",
-          "If there are any cards in the trash costing from {$3} to {$6}, gain one of them. Otherwise, each other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest."
+          "+{$2}\nIf there are any cards in the trash costing from {$3} to {$6}, gain one of them. Otherwise, each other player reveals the top 2 cards of their deck, trashes one of them costing from {$3} to {$6}, and discards the rest."
         ]
       },
       {
@@ -3979,8 +3810,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "Reveal cards from the top of your deck until you reveal one costing {$3} or more. Put that card into your hand and discard the rest."
+          "+1 Action\nReveal cards from the top of your deck until you reveal one costing {$3} or more. Put that card into your hand and discard the rest."
         ]
       },
       {
@@ -3993,8 +3823,7 @@
           "Action"
         ],
         "text": [
-          "+{$2}",
-          "You may put your deck into your discard pile. Put a card from your discard pile onto your deck."
+          "+{$2}\nYou may put your deck into your discard pile. Put a card from your discard pile onto your deck."
         ]
       },
       {
@@ -4007,8 +3836,7 @@
           "Action"
         ],
         "text": [
-          "+{$1}",
-          "Choose one: +2 Actions; or +2 Buys; or gain a Silver.",
+          "+{$1}\nChoose one: +2 Actions; or +2 Buys; or gain a Silver.",
           "When you trash this, gain an Attack card."
         ]
       },
@@ -4022,8 +3850,7 @@
           "Action"
         ],
         "text": [
-          "+1 Buy",
-          "Discard any number of cards, then draw that many. Then discard any number of cards for +{$1} each."
+          "+1 Buy\nDiscard any number of cards, then draw that many. Then discard any number of cards for +{$1} each."
         ]
       },
       {
@@ -4037,8 +3864,7 @@
           "Attack"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Each other player discards down to 4 cards in hand.",
+          "+1 Card\n+1 Action\nEach other player discards down to 4 cards in hand.",
           "When you play another Attack card with this in play, you may first trash this, to gain a Mercenary."
         ]
       },
@@ -4052,8 +3878,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Reveal the top card of your deck. If it's a Curse, Ruins, Shelter, or Victory card, put it into your hand."
+          "+1 Card\n+1 Action\nReveal the top card of your deck. If it's a Curse, Ruins, Shelter, or Victory card, put it into your hand."
         ]
       },
       {
@@ -4066,8 +3891,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+2 Actions",
-          "Reveal the top 3 cards of your deck. Put the Action cards back in any order and discard the rest."
+          "+1 Card\n+2 Actions\nReveal the top 3 cards of your deck. Put the Action cards back in any order and discard the rest."
         ]
       },
       {
@@ -4080,9 +3904,7 @@
           "Action"
         ],
         "text": [
-          "+2 Actions",
-          "Return this to the Madman pile. If you do, +1 Card per card in your hand.",
-          "(This is not in the Supply.)"
+          "+2 Actions\nReturn this to the Madman pile. If you do, +1 Card per card in your hand.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -4096,8 +3918,7 @@
           "Attack"
         ],
         "text": [
-          "You may trash 2 cards from your hand. If you did, +2 Cards, +{$2}, and each other player discards down to 3 cards in hand.",
-          "(This is not in the Supply.)"
+          "You may trash 2 cards from your hand. If you did, +2 Cards, +{$2}, and each other player discards down to 3 cards in hand.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -4109,11 +3930,8 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 3,
         "text": [
-          "{$3}",
-          "When you play this, return it to the Spoils pile.",
-          "(This is not in the Supply.)"
+          "{$3}\nWhen you play this, return it to the Spoils pile.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -4231,7 +4049,8 @@
       }
     ]
   },
-  "Adventures": {
+  {
+    "set": "Adventures",
     "cards": [
       {
         "name": "Amulet",
@@ -4257,8 +4076,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action\n+{$1}",
-          "Discard any number of cards. You may gain a card onto your deck, costing exactly {$1} per card discarded."
+          "+1 Card\n+1 Action\n+{$1}\nDiscard any number of cards. You may gain a card onto your deck, costing exactly {$1} per card discarded."
         ]
       },
       {
@@ -4288,8 +4106,7 @@
           "Reaction"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "At the start of your next turn, +{$1}.",
+          "+1 Card\n+1 Action\nAt the start of your next turn, +{$1}.",
           "When another player plays an Attack card, you may first play this from your hand."
         ]
       },
@@ -4303,10 +4120,8 @@
           "Treasure",
           "Reserve"
         ],
-        "coinValue": 1,
         "text": [
-          "{$1}",
-          "Put this on your Tavern mat.",
+          "{$1}\nPut this on your Tavern mat.",
           "After you play an Action card, you may call this, for +2 Actions."
         ]
       },
@@ -4337,8 +4152,7 @@
           "Duration"
         ],
         "text": [
-          "+1 Action",
-          "Now and at the start of your next turn: +2 Cards, then discard 2 Cards."
+          "+1 Action\nNow and at the start of your next turn: +2 Cards, then discard 2 Cards."
         ]
       },
       {
@@ -4367,8 +4181,7 @@
           "Duration"
         ],
         "text": [
-          "+2 Cards",
-          "Set aside up to 2 cards from your hand face down (under this). At the start of your next turn, put them into your hand."
+          "+2 Cards\nSet aside up to 2 cards from your hand face down (under this). At the start of your next turn, put them into your hand."
         ]
       },
       {
@@ -4396,8 +4209,7 @@
           "Reserve"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Put this on your Tavern mat.",
+          "+1 Card\n+1 Action\nPut this on your Tavern mat.",
           "At the start of your turn, you may call this, to discard your hand and draw 5 cards."
         ]
       },
@@ -4413,8 +4225,7 @@
           "Attack"
         ],
         "text": [
-          "At the start of your next turn: +3 Cards.",
-          "Until then, when any other player gains a card they bought, they put their hand onto their deck in any order."
+          "At the start of your next turn: +3 Cards.\nUntil then, when any other player gains a card they bought, they put their hand onto their deck in any order."
         ]
       },
       {
@@ -4455,8 +4266,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Reveal the top card of your deck. If it's a Treasure, put it into your hand. If it's an Action or Victory card, gain a Magpie."
+          "+1 Card\n+1 Action\nReveal the top card of your deck. If it's a Treasure, put it into your hand. If it's an Action or Victory card, gain a Magpie."
         ]
       },
       {
@@ -4469,8 +4279,7 @@
           "Action"
         ],
         "text": [
-          "+1 Buy\n+{$2}",
-          "You may put your deck into your discard pile.",
+          "+1 Buy\n+{$2}\nYou may put your deck into your discard pile.",
           "When this is the first card you gain in your Buy phase, gain a card costing up to {$4}, and each other player gains a copy of it."
         ]
       },
@@ -4541,8 +4350,7 @@
           "Action"
         ],
         "text": [
-          "+1 Buy",
-          "Turn your Journey token over (it starts face up). Then if it's face up, +5 Cards."
+          "+1 Buy\nTurn your Journey token over (it starts face up). Then if it's face up, +5 Cards."
         ]
       },
       {
@@ -4556,8 +4364,7 @@
           "Reserve"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "Put this on your Tavern mat.",
+          "+1 Card\n+1 Action\nPut this on your Tavern mat.",
           "At the start of your turn, you may call this, to trash a card from your hand."
         ]
       },
@@ -4571,8 +4378,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "Trash this or a card from your hand. Look at one card from the top of your deck per {$1} the trashed card costs. Put one of them into your hand and discard the rest."
+          "+1 Action\nTrash this or a card from your hand. Look at one card from the top of your deck per {$1} the trashed card costs. Put one of them into your hand and discard the rest."
         ]
       },
       {
@@ -4585,10 +4391,8 @@
           "Treasure",
           "Attack"
         ],
-        "coinValue": 2,
         "text": [
-          "{$2}",
-          "Each other player puts their -1 Card token on their deck."
+          "{$2}\nEach other player puts their -1 Card token on their deck."
         ]
       },
       {
@@ -4602,8 +4406,7 @@
           "Reserve"
         ],
         "text": [
-          "+1 Action",
-          "Put this on your Tavern mat.",
+          "+1 Action\nPut this on your Tavern mat.",
           "After you play an Action card, if it's still in play, you may call this, to replay that Action."
         ]
       },
@@ -4617,8 +4420,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "Play up to 3 Treasures from your hand. Then, +1 Card, and pay all of your {$} for +1 Card per {$1} you paid."
+          "+1 Action\nPlay up to 3 Treasures from your hand. Then, +1 Card, and pay all of your {$} for +1 Card per {$1} you paid."
         ]
       },
       {
@@ -4633,8 +4435,7 @@
           "Attack"
         ],
         "text": [
-          "At the start of your next turn: +{$3}.",
-          "Until then, when any other player gains a card they bought, they gain a Curse."
+          "At the start of your next turn: +{$3}.\nUntil then, when any other player gains a card they bought, they gain a Curse."
         ]
       },
       {
@@ -4648,8 +4449,7 @@
           "Reserve"
         ],
         "text": [
-          "+1 Action",
-          "Put this on your Tavern mat.",
+          "+1 Action\nPut this on your Tavern mat.",
           "At the start of your turn, you may call this, to trash a card from your hand, and gain a card to your hand costing up to {$1} more than it."
         ]
       },
@@ -4662,10 +4462,8 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 2,
         "text": [
-          "{$2}",
-          "Gain a Gold and a Copper."
+          "{$2}\nGain a Gold and a Copper."
         ]
       },
       {
@@ -4679,8 +4477,7 @@
           "Reserve"
         ],
         "text": [
-          "+1 Buy\n+{$4}",
-          "Put this on your Tavern mat.",
+          "+1 Buy\n+{$4}\nPut this on your Tavern mat.",
           "At the end of your Buy phase, if you have at least {$2} unspent, you may discard this from your Tavern mat."
         ]
       },
@@ -4695,10 +4492,8 @@
           "Traveller"
         ],
         "text": [
-          "+1 Action\n+{$1}",
-          "Gain a Silver per card the player to your right gained on their last turn.",
-          "When you discard this from play, you may exchange it for a Warrior.",
-          "(This is not in the Supply.)"
+          "+1 Action\n+{$1}\nGain a Silver per card the player to your right gained on their last turn.",
+          "When you discard this from play, you may exchange it for a Warrior.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -4713,10 +4508,8 @@
           "Traveller"
         ],
         "text": [
-          "+2 Cards",
-          "For each Traveller you have in play (including this), each other player discards the top card of their deck and trashes it if it costs {$3} or {$4}.",
-          "When you discard this from play, you may exchange it for a Hero.",
-          "(This is not in the Supply.)"
+          "+2 Cards\nFor each Traveller you have in play (including this), each other player discards the top card of their deck and trashes it if it costs {$3} or {$4}.",
+          "When you discard this from play, you may exchange it for a Hero.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -4730,10 +4523,8 @@
           "Traveller"
         ],
         "text": [
-          "+{$2}",
-          "Gain a Treasure.",
-          "When you discard this from play, you may exchange it for a Champion.",
-          "(This is not in the Supply.)"
+          "+{$2}\nGain a Treasure.",
+          "When you discard this from play, you may exchange it for a Champion.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -4747,9 +4538,7 @@
           "Duration"
         ],
         "text": [
-          "+1 Action",
-          "For the rest of the game, when another player plays an Attack, it doesn't affect you, and when you play an Action card, you first get +1 Action.",
-          "(This is not in the Supply.)"
+          "+1 Action\nFor the rest of the game, when another player plays an Attack, it doesn't affect you, and when you play an Action card, you first get +1 Action.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -4764,10 +4553,8 @@
           "Traveller"
         ],
         "text": [
-          "+{$2}",
-          "+{$1} per other Attack you have in play. Each other player with 4 or more cards in hand discards a card.",
-          "When you discard this from play, you may exchange it for a Fugitive.",
-          "(This is not in the Supply.)"
+          "+{$2}\n+{$1} per other Attack you have in play. Each other player with 4 or more cards in hand discards a card.",
+          "When you discard this from play, you may exchange it for a Fugitive.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -4781,8 +4568,7 @@
           "Traveller"
         ],
         "text": [
-          "+2 Cards\n+1 Action",
-          "Discard a card."
+          "+2 Cards\n+1 Action\nDiscard a card."
         ]
       },
       {
@@ -4797,8 +4583,7 @@
         ],
         "text": [
           "You may play an Action card from your hand twice. Gain a copy of it.",
-          "When you discard this from play, you may exchange it for a Teacher.",
-          "(This is not in the Supply.)"
+          "When you discard this from play, you may exchange it for a Teacher.\n(This is not in the Supply.)"
         ]
       },
       {
@@ -4813,8 +4598,7 @@
         ],
         "text": [
           "Put this on your Tavern mat.",
-          "At the start of your turn, you may call this, to move your +1 Card, +1 Action, +1 Buy, or +{$1} token to an Action Supply pile you have no tokens on (when you play a card from that pile, you first get that bonus.)",
-          "(This is not in the Supply.)"
+          "At the start of your turn, you may call this, to move your +1 Card, +1 Action, +1 Buy, or +{$1} token to an Action Supply pile you have no tokens on (when you play a card from that pile, you first get that bonus.)\n(This is not in the Supply.)"
         ]
       }
     ],
@@ -5024,8 +4808,7 @@
           "Event"
         ],
         "text": [
-          "+1 Buy",
-          "Look at the top 5 cards of your deck. Discard 3 and put the rest back in any order."
+          "+1 Buy\nLook at the top 5 cards of your deck. Discard 3 and put the rest back in any order."
         ]
       },
       {
@@ -5077,13 +4860,13 @@
           "Event"
         ],
         "text": [
-          "+2 Buys",
-          "When you gain a card this turn, you may put it onto your deck."
+          "+2 Buys\nWhen you gain a card this turn, you may put it onto your deck."
         ]
       }
     ]
   },
-  "Empires": {
+  {
+    "set": "Empires",
     "cards": [
       {
         "name": "Archive",
@@ -5096,8 +4879,7 @@
           "Duration"
         ],
         "text": [
-          "+1 Action",
-          "Set aside the top 3 cards of your deck face down (you may look at them). Now and at the start of your next two turns, put one into your hand."
+          "+1 Action\nSet aside the top 3 cards of your deck face down (you may look at them). Now and at the start of your next two turns, put one into your hand."
         ]
       },
       {
@@ -5109,7 +4891,6 @@
         "types": [
           "Treasure"
         ],
-        "coinValue": 6,
         "text": [
           "{$6}\n+1 Buy",
           "When you discard this from play, +{D6}."
@@ -5127,7 +4908,6 @@
           "Castle"
         ],
         "pile": "Castles",
-        "coinValue": 1,
         "text": [
           "{$1}",
           "Worth 1{VP} per Castle you have."
@@ -5144,7 +4924,6 @@
           "Castle"
         ],
         "pile": "Castles",
-        "victoryPoints": 1,
         "text": [
           "1{VP}",
           "When you gain or trash this, +1{VP} and gain a Silver."
@@ -5162,7 +4941,6 @@
           "Castle"
         ],
         "pile": "Castles",
-        "victoryPoints": 2,
         "text": [
           "Trash this or a Castle from your hand. If you do, gain a Castle.",
           "2{VP}"
@@ -5179,7 +4957,6 @@
           "Castle"
         ],
         "pile": "Castles",
-        "victoryPoints": 2,
         "text": [
           "2{VP}",
           "When you gain this during your turn, gain a Gold, and each other player with 5 or more cards in hand puts 2 of them onto their deck."
@@ -5197,7 +4974,6 @@
           "Castle"
         ],
         "pile": "Castles",
-        "victoryPoints": 3,
         "text": [
           "Discard any number of Victory cards, revealed. +{$2} per card discarded.",
           "3{VP}"
@@ -5214,7 +4990,6 @@
           "Castle"
         ],
         "pile": "Castles",
-        "victoryPoints": 4,
         "text": [
           "4{VP}",
           "When you gain this, gain a Duchy or 3 Estates."
@@ -5231,7 +5006,6 @@
           "Castle"
         ],
         "pile": "Castles",
-        "victoryPoints": 5,
         "text": [
           "5{VP}",
           "When you gain this, reveal your hand. +1{VP} per Victory card in your hand and/or in play."
@@ -5264,8 +5038,7 @@
         ],
         "pile": "Catapult/Rocks",
         "text": [
-          "+{$1}",
-          "Trash a card from your hand. If it costs {$3} or more, each other player gains a Curse. If it's a Treasure, each other player discards down to 3 cards in hand."
+          "+{$1}\nTrash a card from your hand. If it costs {$3} or more, each other player gains a Curse. If it's a Treasure, each other player discards down to 3 cards in hand."
         ]
       },
       {
@@ -5278,7 +5051,6 @@
           "Treasure"
         ],
         "pile": "Catapult/Rocks",
-        "coinValue": 1,
         "text": [
           "{$1}",
           "When you gain or trash this: If it's your Buy phase, gain a Silver onto your deck, otherwise gain a Silver to your hand."
@@ -5294,8 +5066,7 @@
           "Action"
         ],
         "text": [
-          "+1 Action",
-          "+1 Card, revealing it. The player to your left reveals the top card of their deck. If your card costs more, +{$1} and +1{VP}."
+          "+1 Action\n+1 Card, revealing it. The player to your left reveals the top card of their deck. If your card costs more, +{$1} and +1{VP}."
         ]
       },
       {
@@ -5321,8 +5092,7 @@
           "Action"
         ],
         "text": [
-          "+2 Actions",
-          "Reveal your hand. +1 Card per Action card revealed."
+          "+2 Actions\nReveal your hand. +1 Card per Action card revealed."
         ]
       },
       {
@@ -5336,8 +5106,7 @@
           "Treasure"
         ],
         "text": [
-          "If it's your Action phase, you may play an Action from your hand twice.",
-          "If it's your Buy phase, you may play a Treasure from your hand twice."
+          "If it's your Action phase, you may play an Action from your hand twice.\nIf it's your Buy phase, you may play a Treasure from your hand twice."
         ]
       },
       {
@@ -5351,8 +5120,7 @@
         ],
         "pile": "Encampment/Plunder",
         "text": [
-          "+2 Cards\n+2 Actions",
-          "You may reveal a Gold or Plunder from your hand. If you do not, set this aside, and return it to its pile at the start of Clean-up."
+          "+2 Cards\n+2 Actions\nYou may reveal a Gold or Plunder from your hand. If you do not, set this aside, and return it to its pile at the start of Clean-up."
         ]
       },
       {
@@ -5365,10 +5133,8 @@
           "Treasure"
         ],
         "pile": "Encampment/Plunder",
-        "coinValue": 2,
         "text": [
-          "{$2}",
-          "+1{VP}"
+          "{$2}\n+1{VP}"
         ]
       },
       {
@@ -5383,8 +5149,7 @@
           "Attack"
         ],
         "text": [
-          "Until your next turn, the first time each other player plays an Action card on their turn, they get +1 Card and +1 Action instead of following its instructions.",
-          "At the start of your next turn, +2 Cards"
+          "Until your next turn, the first time each other player plays an Action card on their turn, they get +1 Card and +1 Action instead of following its instructions.\nAt the start of your next turn, +2 Cards"
         ]
       },
       {
@@ -5411,8 +5176,7 @@
           "Gathering"
         ],
         "text": [
-          "+1 Buy",
-          "If there are 4{VP} or more on the Farmers' Market pile, take them and trash this. Otherwise, add 1{VP} to the pile and then +{$1} per 1{VP} on the pile."
+          "+1 Buy\nIf there are 4{VP} or more on the Farmers' Market pile, take them and trash this. Otherwise, add 1{VP} to the pile and then +{$1} per 1{VP} on the pile."
         ]
       },
       {
@@ -5425,8 +5189,7 @@
           "Action"
         ],
         "text": [
-          "+3 Cards\n+1 Action",
-          "Discard 2 cards.",
+          "+3 Cards\n+1 Action\nDiscard 2 cards.",
           "When you gain this, +1 Buy."
         ]
       },
@@ -5441,8 +5204,7 @@
         ],
         "pile": "Gladiator/Fortune",
         "text": [
-          "+{$2}",
-          "Reveal a card from your hand. The player to your left may reveal a copy from their hand. If they don't, +{$1} and trash a Gladiator from its pile."
+          "+{$2}\nReveal a card from your hand. The player to your left may reveal a copy from their hand. If they don't, +{$1} and trash a Gladiator from its pile."
         ]
       },
       {
@@ -5457,8 +5219,7 @@
         ],
         "pile": "Gladiator/Fortune",
         "text": [
-          "+1 Buy",
-          "Double your {$} if you haven't yet this turn.",
+          "+1 Buy\nDouble your {$} if you haven't yet this turn.",
           "When you gain this, gain a Gold per Gladiator you have in play."
         ]
       },
@@ -5472,8 +5233,7 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+1 Action",
-          "This turn, when you gain a Victory card, +1{VP}."
+          "+1 Card\n+1 Action\nThis turn, when you gain a Victory card, +1{VP}."
         ]
       },
       {
@@ -5487,8 +5247,7 @@
           "Attack"
         ],
         "text": [
-          "+{$3}",
-          "You may reveal a Gold from your hand. If you do, each other player discards down to 2 cards in hand, then draws a card."
+          "+{$3}\nYou may reveal a Gold from your hand. If you do, each other player discards down to 2 cards in hand, then draws a card."
         ]
       },
       {
@@ -5516,8 +5275,7 @@
         ],
         "pile": "Patrician/Emporium",
         "text": [
-          "+1 Card\n+1 Action",
-          "Reveal the top card of your deck. If it costs {$5} or more, put it into your hand."
+          "+1 Card\n+1 Action\nReveal the top card of your deck. If it costs {$5} or more, put it into your hand."
         ]
       },
       {
@@ -5545,8 +5303,7 @@
           "Action"
         ],
         "text": [
-          "+5 Cards",
-          "Reveal your hand; discard the Coppers."
+          "+5 Cards\nReveal your hand; discard the Coppers."
         ]
       },
       {
@@ -5559,8 +5316,7 @@
           "Action"
         ],
         "text": [
-          "Trash a card from your hand. If it's an…",
-          "Action card, +2 Cards and +2 Actions\nTreasure card, +{$2}\nVictory card, +2{VP}"
+          "Trash a card from your hand. If it's an…\nAction card, +2 Cards and +2 Actions\nTreasure card, +{$2}\nVictory card, +2{VP}"
         ]
       },
       {
@@ -5574,8 +5330,7 @@
         ],
         "pile": "Settlers/Bustling Village",
         "text": [
-          "+1 Card\n+1 Action",
-          "You may reveal a Copper from your discard pile and put it into your hand."
+          "+1 Card\n+1 Action\nYou may reveal a Copper from your discard pile and put it into your hand."
         ]
       },
       {
@@ -5589,8 +5344,7 @@
         ],
         "pile": "Settlers/Bustling Village",
         "text": [
-          "+1 Card\n+3 Actions",
-          "You may reveal a Settlers from your discard pile and put it into your hand."
+          "+1 Card\n+3 Actions\nYou may reveal a Settlers from your discard pile and put it into your hand."
         ]
       },
       {
@@ -5604,8 +5358,7 @@
           "Gathering"
         ],
         "text": [
-          "+1{VP}",
-          "Trash from 1 to 3 differently named cards from your hand. Add 1{VP} to the Temple pile.",
+          "+1{VP}\nTrash from 1 to 3 differently named cards from your hand. Add 1{VP} to the Temple pile.",
           "When you gain this, take the {VP} from the Temple pile."
         ]
       },
@@ -5701,8 +5454,7 @@
           "Event"
         ],
         "text": [
-          "+1 Buy",
-          "Gain a Silver."
+          "+1 Buy\nGain a Silver."
         ]
       },
       {
@@ -5754,8 +5506,7 @@
           "Event"
         ],
         "text": [
-          "+1{VP}",
-          "Trash a Victory card from the Supply."
+          "+1{VP}\nTrash a Victory card from the Supply."
         ]
       },
       {
@@ -5796,8 +5547,7 @@
           "Event"
         ],
         "text": [
-          "+1{VP}",
-          "Gain a Gold."
+          "+1{VP}\nGain a Gold."
         ]
       },
       {
@@ -6036,7 +5786,8 @@
       }
     ]
   },
-  "Preview": {
+  {
+    "set": "Preview",
     "cards": [
       {
         "name": "Snowy Village",
@@ -6048,10 +5799,9 @@
           "Action"
         ],
         "text": [
-          "+1 Card\n+4 Actions\n+1 Buy",
-          "Ignore any further +Actions you get this turn."
+          "+1 Card\n+4 Actions\n+1 Buy\nIgnore any further +Actions you get this turn."
         ]
       }
     ]
   }
-}
+]
