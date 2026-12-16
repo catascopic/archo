@@ -1587,12 +1587,6 @@
         "text": [
           "Joust's Rewards, not in the Supply: two of each, one with 2 players."
         ]
-      },
-      {
-        "name": "Prizes",
-        "text": [
-          "Five Prizes, not in the Supply: only Tournament gains them."
-        ]
       }
     ],
     "removed": {
@@ -1707,6 +1701,14 @@
           "pile": "Prizes",
           "text": [
             "Choose two: +2 Cards; or +2 Actions; or +{$2}; or gain 4 Silvers and put your deck into your discard pile. The choices must be different.\n(This is not in the Supply.)"
+          ]
+        }
+      ],
+      "piles": [
+        {
+          "name": "Prizes",
+          "text": [
+            "Five Prizes, not in the Supply: only Tournament gains them."
           ]
         }
       ]

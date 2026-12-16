@@ -96,6 +96,8 @@ private class SetContents(
 	val extraPiles: List<ExtraPile> = emptyList(),
 	val firstEdition: List<KingdomPile> = emptyList(),
 	val looseFirstEdition: List<CardDef> = emptyList(),
+	/** The piles outside the kingdom of what the 2nd edition removed (the Prizes). */
+	val removedPiles: List<ExtraPile> = emptyList(),
 	val events: List<Event> = emptyList(),
 	val landmarks: List<Landmark> = emptyList(),
 )
@@ -126,8 +128,8 @@ private val SETS = listOf(
 	SetContents("Prosperity", PROSPERITY, loose = COLONY_CARDS, firstEdition = PROSPERITY_FIRST_EDITION),
 	SetContents("Alchemy", ALCHEMY, loose = listOf(Potion)),
 	SetContents(
-		"Cornucopia & Guilds", CORNUCOPIA_GUILDS, loose = REWARDS, extraPiles = listOf(REWARDS_PILE, PRIZES_PILE),
-		firstEdition = CORNUCOPIA_GUILDS_FIRST_EDITION, looseFirstEdition = PRIZES,
+		"Cornucopia & Guilds", CORNUCOPIA_GUILDS, loose = REWARDS, extraPiles = listOf(REWARDS_PILE),
+		firstEdition = CORNUCOPIA_GUILDS_FIRST_EDITION, looseFirstEdition = PRIZES, removedPiles = listOf(PRIZES_PILE),
 	),
 	SetContents("Hinterlands", HINTERLANDS, firstEdition = HINTERLANDS_FIRST_EDITION),
 	SetContents("Dark Ages", DARK_AGES, loose = DARK_AGES_NON_SUPPLY + RUINS + SHELTERS, extraPiles = listOf(RUINS_PILE)),
@@ -229,7 +231,11 @@ internal fun encyclopedia(texts: Map<String, List<String>>): JsonArray = buildJs
 				LANDMARKS to set.landmarks.map { entry(it, texts) },
 			)
 			for ((key, entries) in arrays) if (entries.isNotEmpty()) put(key, JsonArray(entries))
-			if (removed.isNotEmpty()) put(REMOVED, buildJsonObject { put(CARDS, JsonArray(removed)) })
+			val removedPiles = set.removedPiles.map { entry(it, texts) }
+			if (removed.isNotEmpty() || removedPiles.isNotEmpty()) put(REMOVED, buildJsonObject {
+				if (removed.isNotEmpty()) put(CARDS, JsonArray(removed))
+				if (removedPiles.isNotEmpty()) put(PILES, JsonArray(removedPiles))
+			})
 		})
 	}
 }
