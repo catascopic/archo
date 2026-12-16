@@ -7,6 +7,7 @@ import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardSpec
 import dominion.game.CardType
+import dominion.game.Cost
 import dominion.game.GainLimit
 import dominion.game.GameRule
 import dominion.game.KingdomCard
@@ -15,7 +16,6 @@ import dominion.game.Labeled
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.Overpay
-import dominion.game.Overpayment
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
@@ -63,7 +63,7 @@ object Farrier : KingdomCard("Farrier", 2), Action, Overpay {
 		plusBuys(1)
 	}
 
-	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Cost) {
 		val cards = overpaid.coins
 		if (cards > 0) atEndOfThisTurn(card.card, about = "+$cards ${if (cards == 1) "Card" else "Cards"}") { draw(cards) }
 	}
@@ -92,8 +92,8 @@ object Stonemason : KingdomCard("Stonemason", 2), Action, Overpay {
 		repeat(2) { gainCardFor(trashed, cheaper) }
 	}
 
-	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
-		repeat(2) { gainCard(ActionCard costing exactly(overpaid.amount)) }
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Cost) {
+		repeat(2) { gainCard(ActionCard costing exactly(overpaid)) }
 	}
 }
 
@@ -110,7 +110,7 @@ object Infirmary : KingdomCard("Infirmary", 3), Action, Overpay {
 		trashFromHand(0, 1)
 	}
 
-	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Cost) {
 		if (overpaid.coins > 0) playNow(card, times = overpaid.coins)
 	}
 }
@@ -187,7 +187,7 @@ object Herald : KingdomCard("Herald", 4), Action, Overpay {
 		if (top.isAction) play(top) else putOnDeck(top)
 	}
 
-	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Cost) {
 		val chosen = chooseCards(AnyCard, discardPile, Purpose.TOP_DECK, min = overpaid.coins, max = overpaid.coins)
 		putOnDeckInOrder(chosen)
 	}
@@ -570,7 +570,7 @@ object Doctor : KingdomCard("Doctor", 3), Action, Overpay {
 		putBackInAnyOrder(revealed)
 	}
 
-	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Cost) {
 		repeat(overpaid.coins) {
 			val top = lookAtTopOfDeck() ?: return
 			when (choose(Choice.entries, "You look at your top card, ${top.def}: what do you do with it?", subject = top)) {
@@ -625,7 +625,7 @@ object Tournament : KingdomCard("Tournament", 4), Action {
 object Masterpiece : KingdomCard("Masterpiece", 3), Treasure, Overpay {
 	override val coinValue = 1
 
-	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment) {
+	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Cost) {
 		repeat(overpaid.coins) { gain(Silver) }
 	}
 }

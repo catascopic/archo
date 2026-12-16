@@ -2,6 +2,7 @@ package dominion.cli
 
 import dominion.game.Bonus
 import dominion.game.CommonToken
+import dominion.game.Cost
 import dominion.game.Deck
 import dominion.game.FaceDownMat
 import dominion.game.FaceUpZone
@@ -78,7 +79,7 @@ class EventFormatter(private val game: Game, private val viewer: PlayerId? = nul
 					else "  ${subject(event.player, "remove", "removes")} ${their(event.player)} -1 Card token, drawing one card fewer"
 			}
 			is GameEvent.Bought ->
-				"  ${subject(event.player, "buy", "buys")} ${event.card}" + if (event.overpaid.isNone) "" else ", overpaying ${event.overpaid}"
+				"  ${subject(event.player, "buy", "buys")} ${event.card}" + if (event.overpaid == Cost.ZERO) "" else ", overpaying ${event.overpaid}"
 			is GameEvent.EventBought -> "  ${subject(event.player, "buy", "buys")} the Event ${event.event}"
 			// "Max cheats: Gold into their hand", "You cheat: Chapel onto Bot's deck".
 			is GameEvent.Given -> {

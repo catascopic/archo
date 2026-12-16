@@ -4,6 +4,7 @@ import dominion.cards.Altar
 import dominion.game.AttackReaction
 import dominion.game.BidOption
 import dominion.game.BuyChoice
+import dominion.game.Cost
 import dominion.game.Purchase
 import dominion.game.CardDef
 import dominion.game.CardType
@@ -95,7 +96,6 @@ import dominion.game.NameFor
 import dominion.game.GameEvent
 import dominion.game.Option
 import dominion.game.OptionChoice
-import dominion.game.Overpayment
 import dominion.game.Player
 import dominion.game.Purpose
 import dominion.game.SupplyPile
@@ -345,8 +345,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		if (Squire.Choice.SILVER in values) {
 			return values.indexOf(if (actionScore(game, player) >= 6) Squire.Choice.ACTIONS else Squire.Choice.SILVER)
 		}
-		// How much to overpay ([overpayment]).
-		if (values.all { it is Overpayment } && subject != null) return overpayment(game, player, subject, values.map { it as Overpayment })
+		// How much to overpay ([overpayment]): the only question whose options are costs.
+		if (values.all { it is Cost } && subject != null) return overpayment(game, player, subject, values.map { it as Cost })
 		// Crystal Ball: trash junk, play what can be played, discard Victory cards, else put it back.
 		if (CrystalBall.Choice.TRASH in values && subject != null) {
 			val pick = when {
@@ -407,10 +407,10 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * 2 of the best Action it wants, if any. Anything else: all the $ left, but only on the last
 	 * Buy, so that the other Buys keep theirs; never a Potion.
 	 */
-	private fun overpayment(game: Game, player: Player, card: Card, amounts: List<Overpayment>): Int {
+	private fun overpayment(game: Game, player: Player, card: Card, amounts: List<Cost>): Int {
 		if (card.def == Stonemason) {
-			fun bestAction(amount: Overpayment): Int = game.supply.topCards
-				.filter { (ActionCard costing exactly(amount.amount)).matches(game, it.def) }
+			fun bestAction(amount: Cost): Int = game.supply.topCards
+				.filter { (ActionCard costing exactly(amount)).matches(game, it.def) }
 				.maxOfOrNull { gainPriority(game, player, it.def) }?.coerceAtLeast(0) ?: 0
 			return amounts.indices.maxBy { bestAction(amounts[it]) } // the first of any ties: none, if nothing's wanted
 		}

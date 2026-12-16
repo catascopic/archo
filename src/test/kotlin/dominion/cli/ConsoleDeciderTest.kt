@@ -25,6 +25,7 @@ import dominion.cards.YoungWitch
 import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.BuyChoice
+import dominion.game.Cost
 import dominion.game.Purchase
 import dominion.game.Card
 import dominion.game.CardChoice
@@ -34,7 +35,6 @@ import dominion.game.NameChoice
 import dominion.game.NameFor
 import dominion.game.Option
 import dominion.game.OptionChoice
-import dominion.game.Overpayment
 import dominion.game.Player
 import dominion.game.PlayerScope
 import dominion.game.Purpose
@@ -388,16 +388,16 @@ class ConsoleDeciderTest {
 	/** Overpaying with $3 and a Potion to spare, as `chooseOverpayment` would ask it. */
 	private val overpay = AmountChoice(
 		"Overpay for Masterpiece?",
-		(0..1).flatMap { potions -> (0..3).map { coins -> Overpayment(coins, potions) } }.map { Option(it.toString(), it) },
+		(0..1).flatMap { potions -> (0..3).map { coins -> Cost(coins, potions) } }.map { Option(it.toString(), it) },
 	)
 
 	@Test
 	fun `an amount is typed as it's written, with or without the $`() = runBlocking {
 		val console = console("2", "\$3", "1p", "P", "")
-		assertEquals(Overpayment(2), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
-		assertEquals(Overpayment(3), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
-		assertEquals(Overpayment(1, 1), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
-		assertEquals(Overpayment(0, 1), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
+		assertEquals(Cost(2), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
+		assertEquals(Cost(3), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
+		assertEquals(Cost(1, 1), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
+		assertEquals(Cost(0, 1), overpay.amounts[console.chooseAmount(game, alice, overpay).chosen()].value)
 		assertEquals(0, console.chooseAmount(game, alice, overpay).chosen(), "Enter is none")
 		assertContains(output, "Overpay for Masterpiece? (\$0 to \$3P; Enter: \$0)")
 	}

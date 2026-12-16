@@ -11,6 +11,7 @@ import dominion.cli.summaryOf
 import dominion.game.Bonus
 import dominion.game.Card
 import dominion.game.CardDef
+import dominion.game.Cost
 import dominion.game.Deck
 import dominion.game.FaceDownMat
 import dominion.game.FaceDownZone
@@ -111,7 +112,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.OngoingAbilityResolved -> EventData.OngoingAbilityResolved(event.player.index, seenCard(event.card))
 	is GameEvent.MinusTokenChanged -> EventData.MinusTokenChanged(event.player.index, event.token.name, event.on)
 	is GameEvent.Bought ->
-		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it.isNone }?.toString())
+		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it == Cost.ZERO }?.toString())
 	is GameEvent.EventBought -> EventData.EventBought(event.player.index, event.event.name)
 	is GameEvent.Given -> EventData.Given(event.by.index, event.to.index, event.card.name, event.onDeck)
 	is GameEvent.PileTokenMoved -> EventData.PileTokenMoved(event.player.index, event.token.name, event.pile)

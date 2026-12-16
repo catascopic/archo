@@ -59,7 +59,7 @@ sealed interface Occurrence {
 		val gained: Tracked,
 		val from: Zone,
 		val bought: Boolean = false,
-		val overpaid: Overpayment = Overpayment.NONE,
+		val overpaid: Cost = Cost.ZERO,
 		val itsWhenGainTriggers: Boolean = true,
 	) : Occurrence {
 		override val firstPlayer: Player get() = gainer

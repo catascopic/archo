@@ -40,6 +40,15 @@ data class Cost(val coins: Int, val potions: Int = 0, val debt: Int = 0) {
 		val debtPart = if (debt > 0) "${debt}D" else null
 		return listOfNotNull(coinsPart, debtPart).joinToString(" ")
 	}
+
+	/**
+	 * A `companion object` holds what belongs to the class rather than to one value of it, like
+	 * Java's `static`: `Cost.ZERO`.
+	 */
+	companion object {
+		/** $0: nothing overpaid, for one ([Overpay]). */
+		val ZERO = Cost(0)
+	}
 }
 
 /**

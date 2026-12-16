@@ -4,9 +4,9 @@ import dominion.bots.HeuristicBot
 import dominion.cli.EventFormatter
 import dominion.game.CardDef
 import dominion.game.CardTest
+import dominion.game.Cost
 import dominion.game.Option
 import dominion.game.OptionChoice
-import dominion.game.Overpayment
 import dominion.game.PlayerScope
 import dominion.game.chosen
 import dominion.game.defs
@@ -31,7 +31,7 @@ class OverpayTest : CardTest(
 	kingdom = listOf(Masterpiece, Stonemason, Herald, Farrier, Infirmary, Doctor, Village, Watchtower, Transmute),
 ) {
 	/** Alice gains [card] as if she had just bought it, overpaying [overpaid]. */
-	private fun buyWithOverpay(card: CardDef, overpaid: Overpayment) {
+	private fun buyWithOverpay(card: CardDef, overpaid: Cost) {
 		runBlocking { PlayerScope(game, alice).gainBought(card, overpaid) }
 	}
 
@@ -125,7 +125,7 @@ class OverpayTest : CardTest(
 	fun `overpaying for Stonemason gains 2 Action cards costing exactly the amount, which can differ`() {
 		alice.script.pick(Village)
 		alice.script.pick(Infirmary)
-		buyWithOverpay(Stonemason, Overpayment(3))
+		buyWithOverpay(Stonemason, Cost(3))
 		assertEquals(listOf<CardDef>(Stonemason, Village, Infirmary), alice.discard.defs())
 	}
 
@@ -153,7 +153,7 @@ class OverpayTest : CardTest(
 		game.put(alice.discard, Gold, Estate)
 		alice.script.pick(Gold, Herald)
 		alice.script.order(Herald, Gold)
-		buyWithOverpay(Herald, Overpayment(2))
+		buyWithOverpay(Herald, Cost(2))
 		assertEquals(listOf<CardDef>(Gold, Herald), alice.deck.defs(), "bottom to top")
 		assertEquals(listOf<CardDef>(Estate), alice.discard.defs())
 	}
@@ -161,7 +161,7 @@ class OverpayTest : CardTest(
 	@Test
 	fun `with fewer cards in the discard pile than $ overpaid, Herald puts back all of them`() {
 		alice.script.pick(Herald) // all there is
-		buyWithOverpay(Herald, Overpayment(3))
+		buyWithOverpay(Herald, Cost(3))
 		assertEquals(listOf<CardDef>(Herald), alice.deck.defs())
 	}
 
@@ -181,7 +181,7 @@ class OverpayTest : CardTest(
 	@Test
 	fun `overpaying for Farrier draws a card per $1 at the end of the turn, after the new hand`() {
 		game.put(alice.deck, *Array(10) { Copper })
-		buyWithOverpay(Farrier, Overpayment(2))
+		buyWithOverpay(Farrier, Cost(2))
 		assertTrue(alice.hand.isEmpty(), "not yet")
 		runBlocking { turn.cleanUp() }
 		assertEquals(7, alice.hand.size)
@@ -205,7 +205,7 @@ class OverpayTest : CardTest(
 		game.put(alice.hand, Estate, Curse)
 		alice.script.pick(Estate) // the first play's trash
 		alice.script.pick(Curse) // the second's
-		buyWithOverpay(Infirmary, Overpayment(2))
+		buyWithOverpay(Infirmary, Cost(2))
 		assertTrue(Infirmary in alice.inPlay)
 		assertEquals(2, turn.timesPlayed(Infirmary))
 		assertEquals(listOf<CardDef>(Copper, Copper), alice.hand.defs())
@@ -216,7 +216,7 @@ class OverpayTest : CardTest(
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
 		alice.script.yes() // trash it
-		buyWithOverpay(Infirmary, Overpayment(1))
+		buyWithOverpay(Infirmary, Cost(1))
 		assertTrue(Infirmary in game.trash)
 		assertEquals(0, turn.timesPlayed(Infirmary))
 	}
@@ -238,7 +238,7 @@ class OverpayTest : CardTest(
 		alice.script.option("Put it back") // the Estate
 		alice.script.option("Discard it") // the same Estate again
 		alice.script.option("Trash it") // the Curse under it
-		buyWithOverpay(Doctor, Overpayment(3))
+		buyWithOverpay(Doctor, Cost(3))
 		assertEquals(listOf<CardDef>(Curse), game.trash.defs())
 		assertTrue(Estate in alice.discard)
 		assertEquals(listOf<CardDef>(Silver), alice.deck.defs())
@@ -254,8 +254,8 @@ class OverpayTest : CardTest(
 
 	// ---- The bot ----
 
-	private fun botOverpays(card: CardDef, upTo: Int): Overpayment {
-		val amounts = (0..upTo).map { Overpayment(it) }
+	private fun botOverpays(card: CardDef, upTo: Int): Cost {
+		val amounts = (0..upTo).map { Cost(it) }
 		val choice = OptionChoice("?", amounts.map { Option(it.toString(), it) }, subject = game.supply.pileFor(card)!!.top)
 		return amounts[runBlocking { HeuristicBot().chooseOption(game, alice, choice).chosen() }]
 	}
@@ -263,15 +263,15 @@ class OverpayTest : CardTest(
 	@Test
 	fun `the bot overpays all it has left on its last Buy, and nothing while it has more`() {
 		turn.record.buys = 1
-		assertEquals(Overpayment(3), botOverpays(Masterpiece, upTo = 3))
+		assertEquals(Cost(3), botOverpays(Masterpiece, upTo = 3))
 		turn.record.buys = 2
-		assertEquals(Overpayment.NONE, botOverpays(Masterpiece, upTo = 3))
+		assertEquals(Cost.ZERO, botOverpays(Masterpiece, upTo = 3))
 	}
 
 	@Test
 	fun `the bot overpays for Stonemason only what gains Actions it wants`() {
 		game.put(alice.deck, *Array(10) { Copper }) // room in the deck for a terminal
-		assertEquals(Overpayment.NONE, botOverpays(Stonemason, upTo = 2), "no \$1 Action, and no \$2 one it wants")
-		assertEquals(Overpayment(3), botOverpays(Stonemason, upTo = 3), "for Infirmary or Doctor")
+		assertEquals(Cost.ZERO, botOverpays(Stonemason, upTo = 2), "no \$1 Action, and no \$2 one it wants")
+		assertEquals(Cost(3), botOverpays(Stonemason, upTo = 3), "for Infirmary or Doctor")
 	}
 }

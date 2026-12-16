@@ -162,7 +162,7 @@ data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: Card)
 /**
  * "How much?": one of [amounts], from none up (how much to overpay, how many Coffers Butcher
  * spends). Each option's label is the amount as it's written ("$2", "$1P", "3"), so a person can
- * type it, and its value is what it means, for a bot (an [Overpayment], a [GainLimit]). The first
+ * type it, and its value is what it means, for a bot (a [Cost] to overpay, a [GainLimit]). The first
  * is always none. [subject] is the card it's about. See [Decider.chooseAmount].
  */
 data class AmountChoice(val prompt: String, val amounts: List<Option>, val subject: Card? = null)

@@ -3,28 +3,6 @@ package dominion.game
 /** The four bonuses printed in bold on cards. */
 enum class Bonus { CARDS, ACTIONS, BUYS, COINS }
 
-/**
- * What a player paid beyond a card's cost when buying it, for a card that allows it ("$4+":
- * [Overpay]): [coins], and [potions], since a Potion can be overpaid too (Rules §
- * IV, "Overpaying"). Shown as a cost: "$2", "$0P".
- */
-data class Overpayment(val coins: Int, val potions: Int = 0) {
-	val isNone: Boolean get() = coins == 0 && potions == 0
-
-	/** How much was overpaid, as a cost: Stonemason gains Actions costing exactly this. */
-	val amount: Cost get() = Cost(coins, potions)
-
-	override fun toString() = "$amount"
-
-	/**
-	 * A `companion object` holds what belongs to the class rather than to one value of it, like
-	 * Java's `static`: `Overpayment.NONE`.
-	 */
-	companion object {
-		val NONE = Overpayment(0)
-	}
-}
-
 /** An amount of Debt to pay off, as an option a bot can tell from others ([PlayerScope.offerToPayOffDebt]). */
 data class DebtPayment(val count: Int)
 
@@ -424,7 +402,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 				}
 				(purchase as Purchase.OfCard?)?.card
 			} ?: break
-			val overpaid = if (choice.def is Overpay) you.chooseOverpayment(choice) else Overpayment.NONE
+			val overpaid = if (choice.def is Overpay) you.chooseOverpayment(choice) else Cost.ZERO
 			val cost = game.costOf(choice.def)
 			record.buys -= 1
 			record.coins -= cost.coins + overpaid.coins

@@ -96,7 +96,7 @@ and where a card goes when that's the point (Island's mat).
    option's value, so a bot judges the options by the gain they allow, with nothing Butcher's.
  - "How much?" questions (how much to overpay, how many Coffers Butcher spends) are an
    `AmountChoice`, asked through `Decider.chooseAmount`: options from none up, each labelled with
-   the amount as written ("$2", "$1P", "3") and valued by what it means (an `Overpayment`, a
+   the amount as written ("$2", "$1P", "3") and valued by what it means (a `Cost` to overpay, a
    `GainLimit`). Its default asks it as an ordinary option choice, so bots and test scripts answer
    as before; the console reads the amount typed ("2", "$2", "1P", "P"; Enter is none) instead of
    numbering a list, where "2" meaning "$1" was a trap.
@@ -1403,7 +1403,8 @@ by what each part needed from the engine:
    - The `Overpay` card interface: a card has `whenOverpaid`, run from its when-gain ability,
      which it has only when bought with something overpaid. `overpayMovesThis` says the ability
      moves the card (Infirmary plays it), so it can lose track of it.
-   - `Overpayment` (coins and Potions). The Buy phase asks for it (`chooseOverpayment`) before
+   - What's overpaid is a `Cost` ($ and Potions; `Cost.ZERO` for nothing, and Stonemason gains
+     Actions costing exactly it). The Buy phase asks for it (`chooseOverpayment`) before
      paying, and `GameEvent.Bought` and `Occurrence.CardGained` carry it. The question is skipped
      under Possession, and when there's nothing to spare and no Coffers to spend.
    - `atEndOfThisTurn` (Farrier), and `playNow` with `times` (Infirmary).

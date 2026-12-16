@@ -458,11 +458,11 @@ interface Overpay : Trigger {
 	 */
 	val overpayMovesThis: Boolean get() = false
 
-	/** The overpay ability. Inside, `this` is the buyer's scope, [card] is this card, and [overpaid] isn't none. */
-	suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Overpayment)
+	/** The overpay ability. Inside, `this` is the buyer's scope, [card] is this card, and [overpaid], as a cost ("$2", "$0P": a Potion can be overpaid too), isn't $0. */
+	suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Cost)
 
 	override fun PlayerScope.onCardGained(occurrence: Occurrence.CardGained, card: Card): Response? =
-		if (occurrence.gained.card == card && occurrence.gainer == player && !occurrence.overpaid.isNone) {
+		if (occurrence.gained.card == card && occurrence.gainer == player && occurrence.overpaid != Cost.ZERO) {
 			val gained = occurrence.gained
 			val overpaid = occurrence.overpaid
 			Response(card, mandatory = true, needs = if (overpayMovesThis) listOf(gained) else emptyList()) {

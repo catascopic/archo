@@ -220,7 +220,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * bought (Hoard), and carries what was [overpaid] for it, for its overpay ability.
 	 */
 	@OptIn(BypassesTriggers::class)
-	internal suspend fun gainBought(card: CardDef, overpaid: Overpayment = Overpayment.NONE): Tracked? {
+	internal suspend fun gainBought(card: CardDef, overpaid: Cost = Cost.ZERO): Tracked? {
 		if (controllerGains { gain(card) }) return null
 		val from = game.supply.pileFor(card) ?: return null
 		return afterGaining(game.gain(player, card), from, bought = true, overpaid)
@@ -243,7 +243,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		gained: Card?,
 		from: Zone,
 		bought: Boolean = false,
-		overpaid: Overpayment = Overpayment.NONE,
+		overpaid: Cost = Cost.ZERO,
 		itsWhenGainTriggers: Boolean = true,
 	): Tracked? {
 		val tracked = game.track(gained ?: return null)
@@ -850,15 +850,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * nothing and the overpay ability can't happen. Spending Coffers here is allowed, and makes
 	 * the options again.
 	 */
-	internal suspend fun chooseOverpayment(card: Card): Overpayment {
-		if (game.controllerOf(player) != null) return Overpayment.NONE
+	internal suspend fun chooseOverpayment(card: Card): Cost {
+		if (game.controllerOf(player) != null) return Cost.ZERO
 		while (true) {
 			val cost = costOf(card.def)
 			val spareCoins = turn.coins - cost.coins
 			val sparePotions = turn.potions - cost.potions
 			// Coffers not yet spent count too: they can be spent at this question.
-			if (spareCoins == 0 && sparePotions == 0 && spendableCoffers == 0) return Overpayment.NONE
-			val options = (0..sparePotions).flatMap { potions -> (0..spareCoins).map { coins -> Overpayment(coins, potions) } }
+			if (spareCoins == 0 && sparePotions == 0 && spendableCoffers == 0) return Cost.ZERO
+			val options = (0..sparePotions).flatMap { potions -> (0..spareCoins).map { coins -> Cost(coins, potions) } }
 			val prompt = "Overpay for ${card.def}? (it costs $cost; you have ${Cost(turn.coins, turn.potions)})"
 			val choice = AmountChoice(prompt, options.map { Option(it.toString(), it) }, subject = card)
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
