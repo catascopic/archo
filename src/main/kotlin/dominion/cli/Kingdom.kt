@@ -110,6 +110,12 @@ private fun <T : Any> readNames(names: List<String>, exactly: (String) -> T?, by
  * With none to deal (an empty [landscapePool], or 2 named), it's [buildKingdom]: the same
  * shuffle, so seeds replay as before for pools without them. With the kingdom all named,
  * [random] isn't touched and none are dealt.
+ *
+ * With [limits] (`--events`, `--landmarks`, `--landscapes`), the counts are decided first, then
+ * the cards dealt: a total in what's allowed, split between Events and Landmarks within what's
+ * allowed for each, all at random. Those games are dealt differently from the above, so a seed
+ * deals the same kingdom only with the same limits.
+ * @throws IllegalArgumentException if the limits can't be met ([landscapeCounts]).
  */
 fun buildKingdom(
 	chosen: List<KingdomPile>,
@@ -118,7 +124,9 @@ fun buildKingdom(
 	landscapePool: List<Landscape>,
 	random: Random,
 	size: Int = 10,
+	limits: LandscapeLimits = LandscapeLimits.NONE,
 ): KingdomNames {
+	if (!limits.isNone) return buildKingdomWithLimits(chosen, chosenLandscapes, pool, landscapePool, random, size, limits)
 	val landscapesWanted = MAX_LANDSCAPES - chosenLandscapes.size
 	val missing = size - chosen.size
 	if (landscapePool.isEmpty() || landscapesWanted <= 0 || missing <= 0) {
@@ -135,6 +143,30 @@ fun buildKingdom(
 		}
 	}
 	return kingdomNames(inKingdomOrder(chosen + piles), chosenLandscapes + landscapes)
+}
+
+/** [buildKingdom] with [limits] given: how many of each landscape card first, then which. */
+private fun buildKingdomWithLimits(
+	chosen: List<KingdomPile>,
+	chosenLandscapes: List<Landscape>,
+	pool: List<KingdomPile>,
+	landscapePool: List<Landscape>,
+	random: Random,
+	size: Int,
+	limits: LandscapeLimits,
+): KingdomNames {
+	val namedEvents = chosenLandscapes.filterIsInstance<Event>()
+	val namedLandmarks = chosenLandscapes.filterIsInstance<Landmark>()
+	val freeEvents = landscapePool.filterIsInstance<Event>() - namedEvents.toSet()
+	val freeLandmarks = landscapePool.filterIsInstance<Landmark>() - namedLandmarks.toSet()
+	val counts = landscapeCounts(limits, namedEvents.size, namedLandmarks.size, freeEvents.size, freeLandmarks.size)
+	val total = random.nextInt(counts.total.first, counts.total.last + 1)
+	// The Events: as few as the Landmarks can't make up for, as many as leave the Landmarks their least.
+	val eventRange = maxOf(counts.events.first, total - counts.landmarks.last)..minOf(counts.events.last, total - counts.landmarks.first)
+	val eventCount = random.nextInt(eventRange.first, eventRange.last + 1)
+	val events = freeEvents.shuffled(random).take(eventCount - namedEvents.size)
+	val landmarks = freeLandmarks.shuffled(random).take(total - eventCount - namedLandmarks.size)
+	return kingdomNames(buildKingdom(chosen, pool, random, size), chosenLandscapes + events + landmarks)
 }
 
 private fun kingdomNames(piles: List<KingdomPile>, landscapes: List<Landscape>) =

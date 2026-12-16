@@ -25,6 +25,7 @@ import dominion.cli.LoggingDecider
 import dominion.cli.NameColors
 import dominion.cli.Symbols
 import dominion.cli.KingdomNames
+import dominion.cli.LandscapeLimits
 import dominion.cli.resultLines
 import dominion.game.Game
 import dominion.game.Seat
@@ -68,6 +69,12 @@ Whether to play with Platinum and Colony is random, more likely the more Prosper
 the kingdom (never with none), unless --colonies or --no-colonies says. So is whether to start with
 Shelters instead of Estates, by the Dark Ages cards, unless --shelters or --no-shelters says.
 
+A random game deals up to 2 landscape cards (Events and Landmarks) along with the kingdom. --events,
+--landmarks and --landscapes (Events and Landmarks together) set how many, each a number or a range:
+--events 1 is exactly 1, --events 0..2 anywhere from 0 to 2, --landmarks ..1 at most 1, --landscapes 1..
+at least 1. Ones you name with --cards count. With --landscapes, its range is final; without it, the
+limit is 2, or what --events and --landmarks ask for if that's more.
+
 --expansions takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds,
 Hinterlands, DarkAges and Preview, and random cards come only from the ones named. Without it, they come from
 all but Preview.
@@ -110,6 +117,13 @@ internal class SetupOptions : OptionGroup() {
 
 	val withoutShelters by option("--no-shelters", help = "Start with Estates, not Shelters.").flag()
 
+	// Each is a number or a range, kept as typed: "2" (exactly 2), "0..2", "..1" (at most 1), "1.." (at least 1).
+	val eventCount by option("--events", metavar = "N", help = "How many Events a random game has: a number, or a range (0..2, ..1, 1..). Events you name count.")
+
+	val landmarkCount by option("--landmarks", metavar = "N", help = "How many Landmarks a random game has: a number, or a range (0..2, ..1, 1..).")
+
+	val landscapeCount by option("--landscapes", metavar = "N", help = "How many Events and Landmarks together: a number, or a range. Without it, up to 2 (more only if --events and --landmarks ask).")
+
 	val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
 		.path(canBeFile = false)
 
@@ -120,7 +134,11 @@ internal class SetupOptions : OptionGroup() {
 	fun settings(players: Int = 1, bots: List<String> = emptyList(), cheats: Boolean = false, undo: UndoRule = UndoRule.FREE) = GameSettings(
 		cards = cardWords, expansions = expansionWords, preview = preview, colonies = colonies(), shelters = shelters(),
 		seed = seed, players = players, bots = bots, cheats = cheats, undo = undo,
+		events = eventCount, landmarks = landmarkCount, landscapes = landscapeCount,
 	)
+
+	/** The limits on landscape cards given, checked against the cards named and the pool ([GameSettings.checkedLandscapeLimits]). */
+	fun landscapeLimits(): LandscapeLimits = settings().checkedLandscapeLimits()
 
 	/** The cards, Events and Landmarks named with --cards. */
 	fun cards(): KingdomNames = settings().kingdomNames()
@@ -166,6 +184,8 @@ private class Options(
 	val logDir: Path,
 	/** The setup options given besides the seed ([SetupOptions.setupWords]), for the title. */
 	val setupWords: String,
+	/** How many Events and Landmarks were asked for (--events, --landmarks, --landscapes). */
+	val limits: LandscapeLimits,
 )
 
 /**
@@ -210,7 +230,7 @@ private class DominionCommand : CliktCommand() {
 		return Options(
 			demo = demoFlag || demoWord != null, seed = setup.seed, cards = setup.cards(), bots = botWords.map(BotKind::named),
 			pool = setup.pool(), colonies = colonies, shelters = setup.shelters(), symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
-			logDir = setup.logDir(), setupWords = setup.setupWords(),
+			logDir = setup.logDir(), setupWords = setup.setupWords(), limits = setup.landscapeLimits(),
 		)
 	}
 }
@@ -387,7 +407,7 @@ private suspend fun watch(options: Options) {
 	if (options.symbols == Symbols.EMOJI) System.setOut(PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8))
 	val seed = options.seed ?: newSeed()
 	val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
-	val setup = setUp(options.cards, options.pool, options.colonies, options.shelters, random)
+	val setup = setUp(options.cards, options.pool, options.colonies, options.shelters, random, options.limits)
 	val seedText = seedText(seed, options.setupWords)
 	// No --bot: Big Money against balanced. One name: that bot in both seats.
 	val alice = options.bots.getOrElse(0) { BotKind.BIG }

@@ -48,12 +48,19 @@ class NewGame(unittest.TestCase):
 		}, parse_new(words))
 		self.assertEqual({"colonies": False, "shelters": False, "bots": ["balanced"], "players": 1}, parse_new(["-N", "--no-shelters"]))
 
+	def test_how_many_events_and_landmarks_is_a_number_or_a_range_sent_as_typed(self):
+		self.assertEqual(
+			{"events": "1", "landmarks": "0..2", "landscapes": "..2", "players": 2},
+			parse_new(["2", "--events", "1", "--landmarks", "0..2", "--landscapes", "..2"]),
+		)
+		self.assertEqual({"events": "1..", "cards": ["smithy"], "players": 1, "bots": ["balanced"]}, parse_new(["--events", "1..", "-c", "smithy"]))
+
 	def test_who_has_to_allow_an_undo(self):
 		self.assertEqual({"undo": "majority", "players": 3}, parse_new(["3", "-u", "Majority"]))
 		self.assertEqual({"undo": "unanimous", "players": 2}, parse_new(["2", "--undo", "unanimous"]))
 
 	def test_words_that_dont_make_settings_are_refused(self):
-		for words in (["-c"], ["-c", "-b", "big"], ["-s"], ["-s", "x"], ["--bogus"], ["smithy"], ["7"], ["0"], ["2", "3"], ["-u"], ["-u", "most"]):
+		for words in (["-c"], ["-c", "-b", "big"], ["-s"], ["-s", "x"], ["--bogus"], ["smithy"], ["7"], ["0"], ["2", "3"], ["-u"], ["-u", "most"], ["--events"], ["--events", "lots"], ["--landmarks", "1...2"], ["--landscapes", "-1"], ["--events", "-c", "smithy"]):
 			with self.subTest(words=words), self.assertRaises(BadInput):
 				parse_new(words)
 

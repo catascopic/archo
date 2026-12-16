@@ -2152,6 +2152,17 @@ rule for the whole game. Rounds, by what each needs:
      `--cards` names either, `--expansions` brings an expansion's, and a random game gets up to 2
      of them together (`MAX_LANDSCAPES`, was `MAX_EVENTS`; `parseExpansionLandscapes`, was
      `parseExpansionEvents`, now for either).
+   - `--events`, `--landmarks` and `--landscapes` (LandscapeLimits.kt) set how many, each a
+     number or a range as a string kept as typed (`CountRange`: "2", "0..2", "..1", "1.."; `..`
+     rather than `-`, which would look like an option). `--landscapes` limits the total, the others
+     their own kind; named cards count. The counts are decided first, then the cards: a total
+     within the limits, then Events within what's left for Landmarks. With none given the old deal
+     (a shuffle of the cards and landscapes together, up to 2) is untouched, so old seeds replay;
+     with any, the deal is different, so `setupWords` shows them and they go with the seed.
+     Without `--landscapes`, the most is 2, or what `--events`/`--landmarks` need if that's more
+     (`--events 3` deals 3); with it, its range is final, and an open end goes as far as 2 (or its
+     own minimum). Limits no game can meet (more named than allowed, more than the pool has) are
+     refused when the game is set up (`GameSettings.checkedLandscapeLimits`).
    - The VP on a Landmark are kept by the game (`Game.vpOn`), and in the scopes `takeVp(2, from =
      Arena)` (all of them with no amount) and `moveVp(from = pile, to = Aqueduct)`. Taking from a
      Landmark with too few takes what's there.

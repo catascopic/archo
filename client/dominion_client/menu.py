@@ -4,6 +4,8 @@ typed to create one or join one, read as the message to send. Creating takes the
 `host` take (`new 2 -b big -c smithy`), which are `dominion serve`'s.
 """
 
+import re
+
 from .parsing import BadInput, to_int, tokens
 
 
@@ -11,6 +13,10 @@ from .parsing import BadInput, to_int, tokens
 # settings ("GameSettings", in the Kotlin project's remote/GameSettings.kt).
 WORDS = {"-c": "cards", "--cards": "cards", "-x": "expansions", "--expansions": "expansions", "-b": "bots", "--bot": "bots"}
 NUMBERS = {"-s": "seed", "--seed": "seed"}
+# Options that take how many of something: a number, or a range with an end left out ("2", "0..2", "..1", "1..").
+# The server reads it, so it's sent as typed.
+RANGES = {"--events": "events", "--landmarks": "landmarks", "--landscapes": "landscapes"}
+RANGE = re.compile(r"\d*(\.\.\d*)?")
 # Options that take one word from a list: who has to allow an undo.
 CHOICES = {"-u": ("undo", ("free", "majority", "unanimous")), "--undo": ("undo", ("free", "majority", "unanimous"))}
 FLAGS = {
@@ -31,7 +37,8 @@ HELP = [
 	"  new 2                   for 2 people: you, and someone who joins (-b adds bots)",
 	"  new -c smithy village   with those cards, and the rest random: a word each (throneroom)",
 	"                          also: -x for expansions, -s for a seed, -C for Colonies, --shelters,",
-	"                          -p for preview cards, --cheat",
+	"                          -p for preview cards, --cheat, and how many Events and Landmarks:",
+	"                          --events 1, --landmarks 0..1, --landscapes ..2 (a number or a range)",
 	"  new 3 -u majority       undo only if most of the people allow it (or unanimous: everyone)",
 	"  join 1                  join game 1 (or just 1)",
 	"  Enter                   the games again",
@@ -66,6 +73,13 @@ def parse_new(words: list[str]) -> dict:
 			if i == len(words) or (value := to_int(words[i])) is None:
 				raise BadInput(f"Give a number after {word}.")
 			settings[NUMBERS[word]] = value
+			i += 1
+			listing = None
+		elif word in RANGES:
+			value = words[i] if i < len(words) else ""
+			if not value or not RANGE.fullmatch(value):
+				raise BadInput(f"Give a number or a range after {word}: 2, 0..2, ..1 or 1..")
+			settings[RANGES[word]] = value
 			i += 1
 			listing = None
 		elif word in CHOICES:

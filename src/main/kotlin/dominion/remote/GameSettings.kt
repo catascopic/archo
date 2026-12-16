@@ -14,7 +14,10 @@ import dominion.cards.EXPANSION_LANDMARKS
 import dominion.cards.PREVIEW
 import dominion.cards.PROSPERITY
 import dominion.cards.PROSPERITY_FIRST_EDITION
+import dominion.cli.CountRange
 import dominion.cli.KingdomNames
+import dominion.cli.LandscapeLimits
+import dominion.cli.landscapeCounts
 import dominion.cli.NameColors
 import dominion.cli.buildKingdom
 import dominion.cli.chooseExtraPiles
@@ -62,7 +65,35 @@ data class GameSettings(
 	val bots: List<String> = emptyList(),
 	val cheats: Boolean = false,
 	val undo: UndoRule = UndoRule.FREE,
+	val events: String? = null,
+	val landmarks: String? = null,
+	val landscapes: String? = null,
 ) {
+	/**
+	 * How many Events, Landmarks and landscape cards in all the game is to have, as typed ("2",
+	 * "0..2", "..1": [CountRange]); null is not asking. Checked against [cards] and [pool] by
+	 * [prepare], so asking for what no game can have is refused there.
+	 */
+	fun landscapeLimits(): LandscapeLimits = reading {
+		LandscapeLimits(events?.let(CountRange::parse), landmarks?.let(CountRange::parse), landscapes?.let(CountRange::parse))
+	}
+
+	/** [landscapeLimits], checked: that the cards named and the pool allow a game with them. */
+	fun checkedLandscapeLimits(): LandscapeLimits {
+		val limits = landscapeLimits()
+		if (!limits.isNone) {
+			val named = kingdomNames()
+			val pool = pool()
+			reading {
+				landscapeCounts(
+					limits, named.events.size, named.landmarks.size,
+					(pool.events - named.events.toSet()).size, (pool.landmarks - named.landmarks.toSet()).size,
+				)
+			}
+		}
+		return limits
+	}
+
 	/** The cards, Events and Landmarks named in [cards]. */
 	fun kingdomNames(): KingdomNames = reading {
 		parseKingdomNames(cards, ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS)
@@ -91,6 +122,10 @@ data class GameSettings(
 		"--no-colonies".takeIf { colonies == false },
 		"--shelters".takeIf { shelters == true },
 		"--no-shelters".takeIf { shelters == false },
+		// Each as the range reads back, so "1..2 " and "1..2" come out the same.
+		events?.let { "--events " + CountRange.parse(it) },
+		landmarks?.let { "--landmarks " + CountRange.parse(it) },
+		landscapes?.let { "--landscapes " + CountRange.parse(it) },
 	).joinToString(" ")
 
 	/** [names] as they're typed: a word each ("Lost City" as LostCity), split where a comma separates names. */
@@ -105,7 +140,7 @@ data class GameSettings(
 		if (players !in 1..6) throw BadSettings("A game is for 1 to 6 people connecting, not $players.")
 		if (players + bots.size !in PLAYER_COUNTS) throw BadSettings("Dominion is for 2 to 6 players, not ${players + bots.size}.")
 		val botKinds = reading { bots.map(BotKind::named) }
-		return PreparedGame(this, seed ?: newSeed(), kingdomNames(), pool(), botKinds)
+		return PreparedGame(this, seed ?: newSeed(), kingdomNames(), pool(), botKinds, checkedLandscapeLimits())
 	}
 }
 
@@ -157,6 +192,7 @@ class PreparedGame internal constructor(
 	private val cards: KingdomNames,
 	private val pool: Pool,
 	private val bots: List<BotKind>,
+	private val limits: LandscapeLimits = LandscapeLimits.NONE,
 ) {
 	/** The kingdom, its Events, Colonies and Shelters, and the extra piles, as the seed deals them. */
 	val setup: Setup = setUp(Random(seed))
@@ -169,7 +205,7 @@ class PreparedGame internal constructor(
 	 */
 	fun newRandom(): Random = Random(seed).also { setUp(it) }
 
-	private fun setUp(random: Random) = setUp(cards, pool, settings.colonies, settings.shelters, random)
+	private fun setUp(random: Random) = setUp(cards, pool, settings.colonies, settings.shelters, random, limits)
 
 	/** The bots' seats, each with a new bot: "Bot", or with several, "Bot 1", "Bot 2". */
 	fun botSeats(): List<Seat> = bots.mapIndexed { i, bot -> Seat(if (bots.size == 1) "Bot" else "Bot ${i + 1}", bot.make()) }
@@ -221,8 +257,15 @@ class Setup(
  * Colonies and with Shelters (if [colonies] or [shelters] doesn't say, by chance), and the extra
  * piles its cards ask for, chosen with [random].
  */
-internal fun setUp(cards: KingdomNames, pool: Pool, colonies: Boolean?, shelters: Boolean?, random: Random): Setup {
-	val dealt = buildKingdom(cards.piles, cards.landscapes, pool.piles, pool.events + pool.landmarks, random)
+internal fun setUp(
+	cards: KingdomNames,
+	pool: Pool,
+	colonies: Boolean?,
+	shelters: Boolean?,
+	random: Random,
+	limits: LandscapeLimits = LandscapeLimits.NONE,
+): Setup {
+	val dealt = buildKingdom(cards.piles, cards.landscapes, pool.piles, pool.events + pool.landmarks, random, limits = limits)
 	val kingdom = dealt.piles
 	val withColonies = colonies ?: decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
 	val withShelters = shelters ?: decideShelters(kingdom, random)

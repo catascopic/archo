@@ -51,6 +51,29 @@ class GameSettingsTest {
 	}
 
 	@Test
+	fun `--events, --landmarks and --landscapes set how many, and the same seed deals the same ones`() {
+		val settings = GameSettings(bots = listOf("big"), events = "1", landmarks = "0", seed = 5)
+		val setup = settings.prepare().setup
+		assertEquals(1, setup.events.size)
+		assertTrue(setup.landmarks.isEmpty())
+		assertEquals(setup.events, settings.prepare().setup.events)
+		assertEquals(setup.events, settings.prepare().let { it.newRandom(); it.setup.events }, "as undo plays it again")
+		assertEquals(2, GameSettings(bots = listOf("big"), landscapes = "2", seed = 9).prepare().setup.let { it.events.size + it.landmarks.size })
+		assertEquals("--events 1 --landmarks 0", settings.setupWords())
+		assertEquals("--landscapes ..2", GameSettings(landscapes = " ..2 ").setupWords())
+	}
+
+	@Test
+	fun `a count that isn't one, or that no game can have, is refused`() {
+		val bots = listOf("big")
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, events = "lots").prepare() }
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, events = "3", landscapes = "..2").prepare() }
+		// Landmarks are in the pool only with Empires' cards or a named one; with Base alone, none.
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, expansions = listOf("base"), landmarks = "1").prepare() }
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, cards = listOf("alms", "ball"), events = "..1").prepare() }
+	}
+
+	@Test
 	fun `each newRandom gives the same numbers, for undo, which plays the game again from the start`() {
 		val prepared = GameSettings(bots = listOf("big")).prepare { 12 }
 		assertEquals(List(5) { prepared.newRandom().nextInt() }.toSet().size, 1)

@@ -28,6 +28,7 @@ import dominion.cards.ThroneRoom
 import dominion.cards.Witch
 import dominion.cards.WolfDen
 import dominion.cli.asOneWord
+import dominion.game.Landscape
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -197,6 +198,81 @@ class KingdomTest {
 		assertTrue(dealt.any { it.landmarks.isNotEmpty() } && dealt.any { it.events.isNotEmpty() && it.landmarks.isNotEmpty() })
 		val withArena = buildKingdom(emptyList(), listOf(Arena), CURRENT_KINGDOM_CARDS, ALL_EVENTS + ALL_LANDMARKS, Random(1))
 		assertEquals(Arena, withArena.landmarks.first())
+	}
+
+	// ---- --events, --landmarks, --landscapes ----
+
+	@Test
+	fun `a count is a number, or a range with either end left out`() {
+		assertEquals(CountRange(2, 2), CountRange.parse("2"))
+		assertEquals(CountRange(0, 2), CountRange.parse("0..2"))
+		assertEquals(CountRange(0, 1), CountRange.parse("..1"))
+		assertEquals(CountRange(1, null), CountRange.parse("1.."))
+		assertEquals(CountRange(1, 3), CountRange.parse(" 1..3 "))
+		for (text in listOf("", "x", "-1", "2..1", "1..2..3", "1...2", "a..b", "1.5")) {
+			assertFailsWith<IllegalArgumentException>(text) { CountRange.parse(text) }
+		}
+		// As typed back, each reads as the same range.
+		for (text in listOf("2", "0..2", "..1", "1..", "1..3")) assertEquals(CountRange.parse(text), CountRange.parse(CountRange.parse(text).toString()))
+	}
+
+	private val landscapePool = ALL_EVENTS + ALL_LANDMARKS
+
+	private fun dealt(seed: Int, named: List<Landscape> = emptyList(), limits: LandscapeLimits) =
+		buildKingdom(emptyList(), named, CURRENT_KINGDOM_CARDS, landscapePool, Random(seed), limits = limits)
+
+	@Test
+	fun `a number asks for exactly that many Events, a range for any number in it`() {
+		val exactly = (1..60).map { dealt(it, limits = LandscapeLimits(events = CountRange.parse("2"))) }
+		assertTrue(exactly.all { it.events.size == 2 && it.piles.size == 10 })
+		val within = (1..200).map { dealt(it, limits = LandscapeLimits(events = CountRange.parse("0..2"))).events.size }
+		assertEquals(setOf(0, 1, 2), within.toSet())
+	}
+
+	@Test
+	fun `Landmarks and the total are limited the same way`() {
+		val landmarks = (1..100).map { dealt(it, limits = LandscapeLimits(landmarks = CountRange.parse("1.."))) }
+		assertTrue(landmarks.all { it.landmarks.isNotEmpty() && it.landscapes.size <= 2 }, "at least one, and the 2 as always")
+		val none = (1..50).map { dealt(it, limits = LandscapeLimits(landscapes = CountRange.parse("0"))) }
+		assertTrue(none.all { it.landscapes.isEmpty() })
+		val three = (1..50).map { dealt(it, limits = LandscapeLimits(landscapes = CountRange.parse("3"))) }
+		assertTrue(three.all { it.landscapes.size == 3 }, "the 2 is only what's dealt when nothing says more")
+		val mixed = (1..200).map { dealt(it, limits = LandscapeLimits(events = CountRange.parse("..1"), landscapes = CountRange.parse("2"))) }
+		assertTrue(mixed.all { it.events.size <= 1 && it.landscapes.size == 2 })
+		assertTrue(mixed.any { it.events.isEmpty() } && mixed.any { it.events.size == 1 }, "either split turns up")
+	}
+
+	@Test
+	fun `asking for more Events than the 2 deals them, if it's the Events that ask`() {
+		val dealt = dealt(1, limits = LandscapeLimits(events = CountRange.parse("3")))
+		assertEquals(3, dealt.events.size)
+		assertTrue(dealt.landmarks.isEmpty())
+	}
+
+	@Test
+	fun `named Events and Landmarks count towards the limits`() {
+		for (seed in 1..40) {
+			val one = dealt(seed, named = listOf(Alms), limits = LandscapeLimits(events = CountRange.parse("1")))
+			assertEquals(listOf(Alms), one.events)
+			val two = dealt(seed, named = listOf(Alms), limits = LandscapeLimits(events = CountRange.parse("2")))
+			assertEquals(2, two.events.size)
+			assertEquals(Alms, two.events.first())
+			assertEquals(listOf(Alms, Arena), dealt(seed, named = listOf(Alms, Arena), limits = LandscapeLimits(landscapes = CountRange.parse("2"))).landscapes)
+		}
+	}
+
+	@Test
+	fun `a game's limits are checked against the cards named and the pool`() {
+		fun counts(limits: LandscapeLimits, events: Int = 0, landmarks: Int = 0, freeEvents: Int = 5, freeLandmarks: Int = 5) =
+			landscapeCounts(limits, events, landmarks, freeEvents, freeLandmarks)
+		// More named than the limit allows, more asked than there are, and totals no split can make.
+		assertFailsWith<IllegalArgumentException> { counts(LandscapeLimits(events = CountRange.parse("..1")), events = 2) }
+		assertFailsWith<IllegalArgumentException> { counts(LandscapeLimits(landmarks = CountRange.parse("2")), freeLandmarks = 0) }
+		assertFailsWith<IllegalArgumentException> { counts(LandscapeLimits(events = CountRange.parse("3"), landscapes = CountRange.parse("..2"))) }
+		assertFailsWith<IllegalArgumentException> { counts(LandscapeLimits(landscapes = CountRange.parse("4..")), freeEvents = 1, freeLandmarks = 1) }
+		// And ones that can be met: the total's bounds are what the kinds allow together.
+		assertEquals(0..2, counts(LandscapeLimits()).total)
+		assertEquals(1..2, counts(LandscapeLimits(landscapes = CountRange.parse("1.."), events = CountRange.parse("..1"), landmarks = CountRange.parse("..1"))).total)
 	}
 
 	@Test
