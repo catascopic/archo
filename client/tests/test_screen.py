@@ -121,7 +121,7 @@ class Showing(unittest.TestCase):
 		self.assertIn(client.screen.paint("Silver"), text)
 		self.assertIn(client.screen.paint("Copper"), text)
 		self.assertIn("Skip", text.replace(client.screen.paint("Silver"), "").replace(client.screen.paint("Copper"), ""))
-		self.assertEqual("Gold: " + client.screen.paint("Silver"), client.prompt({"prompt": "Gold: Silver", "cards": ["Silver"], "view": view(), "player": 0}, ask_from_json({"type": "option", "options": ["a"]})))
+		self.assertEqual("Gold: " + client.screen.paint("Silver"), client.prompt({"prompt": "Gold: Silver", "cards": ["Silver"], "view": view(), "player": 0}, ask_from_json({"type": "option", "options": ["a"], "ownPrompt": True})))
 
 	def test_cards_to_put_back_in_an_order_are_painted(self):
 		shown = []

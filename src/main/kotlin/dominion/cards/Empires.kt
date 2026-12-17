@@ -947,7 +947,7 @@ object MountainPass : Landmark("Mountain Pass") {
 				condition = { gained -> gained.card.def == Province && game.extensions.get<Used>() == null },
 			) {
 				game.extensions.getOrPut(::Used)
-				val high = eachPlayerBids(40, prize = "+8 VP (Mountain Pass)") ?: return@whenGains
+				val high = eachPlayerBids(40, prize = "+8 VP (Mountain Pass)", asker = MountainPass.name) ?: return@whenGains
 				val winner = scopeOf(high.bidder)
 				winner.plusVp(8)
 				winner.plusDebt(high.amount)

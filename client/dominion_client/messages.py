@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 33
+PROTOCOL_VERSION = 34
 
 
 class BadMessage(Exception):
@@ -367,6 +367,22 @@ class Wording(FromJson):
 	suffix: str | None = None
 	done_by: str | None = None
 	to: str | None = None
+	down_to: int | None = None  # discarding down to this hand size
+
+
+@dataclass(frozen=True)
+class ReactingTo(FromJson):
+	"""
+	What set off a response window: kind is what happened ("attackPlayed", "cardPlayed", "cardBought", "cardGained",
+	"cardTrashed", "cardDiscarded", "turnStarting", "buyPhaseStarting", "buyPhaseEnded", "cleanUpStarting", "turnEnding",
+	"turnEnded"), player the seat whose doing or turn it was, and cards what it was about.
+	"""
+
+	DESCRIPTION = "reacting to"
+
+	kind: str
+	player: int
+	cards: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -375,6 +391,8 @@ class CardsAsk(FromJson):
 	Choose between min and max of the options, or none if optional. Reply with the options' ids.
 	rule is what the cards chosen must also be together, or None for nothing more:
 	"differentNames" (Pilgrimage) is no two with the same name. See parsing.rule_problem.
+	step is which of the engine's own questions it is, if it is one: "actionPhase", "treasures", "buy", "playFirst",
+	"discardOrPutBack" or "react" (with reacting_to).
 	"""
 
 	DESCRIPTION = "cards question"
@@ -388,6 +406,8 @@ class CardsAsk(FromJson):
 	rule: str | None = None
 	wording: Wording | None = None
 	zone: ZoneRef | None = None  # where all the options are, if they're all in one zone
+	step: str | None = None
+	reacting_to: ReactingTo | None = None
 
 	def __post_init__(self):
 		object.__setattr__(self, "options", with_zones(self.options, self.zone))
@@ -410,18 +430,24 @@ class OptionKey(FromJson):
 
 @dataclass(frozen=True)
 class OptionAsk(FromJson):
-	"""Choose one of the options, by its index; keys say what each is, at the same place."""
+	"""
+	Choose one of the options, by its index; keys say what each is, at the same place. The prompt is "Choose one"
+	unless own_prompt: the card asking wrote its own. step "react" is a response window's, with reacting_to.
+	"""
 
 	DESCRIPTION = "option question"
 
 	options: tuple[str, ...]
 	subject: SeenCard | None = None
 	keys: tuple[OptionKey, ...] = ()
+	own_prompt: bool = False
+	step: str | None = None
+	reacting_to: ReactingTo | None = None
 
 
 @dataclass(frozen=True)
 class OptionsAsk(FromJson):
-	"""Choose count different ones of the options, together, by their indexes."""
+	"""Choose count different ones of the options, together, by their indexes. The prompt is "Choose two" (for 2) unless own_prompt."""
 
 	DESCRIPTION = "options question"
 
@@ -429,6 +455,7 @@ class OptionsAsk(FromJson):
 	count: int
 	subject: SeenCard | None = None
 	keys: tuple[OptionKey, ...] = ()
+	own_prompt: bool = False
 
 
 @dataclass(frozen=True)
@@ -451,9 +478,10 @@ class AmountAsk(FromJson):
 	most: int
 	can_pass: bool = False
 	subject: SeenCard | None = None
-	purpose: str = "other"  # "bid", "payDebt", "spendCoffers" or "other"
+	purpose: str = "other"  # "bid", "payDebt", "spendCoffers", "deckPlace" or "other"
 	high_bid: int | None = None  # for a bid, the high bid so far, and the seat that made it
 	high_bidder: int | None = None
+	card: str | None = None  # what's asking, where the purpose doesn't say: a bid's (Mountain Pass)
 
 
 @dataclass(frozen=True)
@@ -482,11 +510,12 @@ class NameAsk(FromJson):
 
 @dataclass(frozen=True)
 class OrderAsk(FromJson):
-	"""Put the cards in order, top first."""
+	"""Put the cards in order, top first. purpose is "topDeck", "putBack" or "other" (a card's own prompt)."""
 
 	DESCRIPTION = "order question"
 
 	cards: tuple[SeenCard, ...]
+	purpose: str = "other"
 
 
 @dataclass(frozen=True)

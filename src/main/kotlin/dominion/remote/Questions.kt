@@ -17,7 +17,10 @@ import dominion.game.CostRange
 import dominion.game.CostRelation
 import dominion.game.Game
 import dominion.game.NameChoice
+import dominion.game.Occasion
 import dominion.game.OptionChoice
+import dominion.game.OrderPurpose
+import dominion.game.Step
 import dominion.game.YesNoChoice
 
 /*
@@ -63,6 +66,8 @@ internal fun asked(game: Game, choice: CardChoice) = offeredCards(game, choice.o
 		rule = choice.rule?.let(::ruleName),
 		wording = choice.wording?.let(::wordingInfo),
 		zone = offered.zone,
+		step = choice.step?.let(::stepName),
+		reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
 	),
 ) { reply ->
 	val chosen = cardsById(reply.expect<ClientMessage.Cards>("cards").cards, choice.options)
@@ -91,7 +96,21 @@ internal fun wordingInfo(wording: CardWording) = Wording(
 	suffix = wording.suffix?.let(::markup),
 	doneBy = wording.doneBy,
 	to = wording.to,
+	downTo = wording.downTo,
 )
+
+/** A [Step]'s name in the protocol ([Ask.Cards.step]). */
+private fun stepName(step: Step): String = when (step) {
+	Step.ActionPhase -> "actionPhase"
+	Step.Treasures -> "treasures"
+	Step.Buy -> "buy"
+	Step.PlayFirst -> "playFirst"
+	Step.DiscardOrPutBack -> "discardOrPutBack"
+	is Step.React -> "react"
+}
+
+/** What set off a response window, as the protocol says it ([ReactingTo]). */
+private fun reactingTo(occasion: Occasion) = ReactingTo(occasion.kind.wireName(), occasion.by.index, occasion.cards.map { it.name })
 
 /** A spec as data: the kind of card, then each qualifier where it belongs ([SpecInfo]). */
 internal fun specInfo(spec: CardSpec): SpecInfo {
@@ -155,11 +174,17 @@ internal fun asked(game: Game, choice: BuyChoice) = Asked(
 	}
 }
 
-internal fun asked(choice: OptionChoice) = Asked(Ask.Option(choice.labels.map(::markup), choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) })) { reply ->
+internal fun asked(choice: OptionChoice) = Asked(Ask.Option(
+	choice.labels.map(::markup), choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) },
+	ownPrompt = choice.ownPrompt, step = choice.step?.let(::stepName), reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
+)) { reply ->
 	reply.expect<ClientMessage.Option>("an option").index.also { if (it !in choice.options.indices) bad("There's no option $it") }
 }
 
-internal fun asked(choice: OptionChoice, count: Int) = Asked(Ask.Options(choice.labels.map(::markup), count, choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) })) { reply ->
+internal fun asked(choice: OptionChoice, count: Int) = Asked(Ask.Options(
+	choice.labels.map(::markup), count, choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) },
+	ownPrompt = choice.ownPrompt,
+)) { reply ->
 	val indexes = reply.expect<ClientMessage.Options>("options").indexes
 	if (indexes.size != count || indexes.toSet().size != count) bad("Choose $count different options")
 	if (indexes.any { it !in choice.options.indices }) bad("There are only ${choice.options.size} options")
@@ -174,6 +199,7 @@ internal fun asked(choice: AmountChoice) =
 	Asked(Ask.Amount(
 	choice.range.first, choice.range.last, choice.canPass, choice.subject?.let(::seenCard),
 	purpose = choice.purpose.wireName(), highBid = choice.highBid?.amount, highBidder = choice.highBid?.bidder?.id?.index,
+	card = choice.asker,
 )) { reply ->
 		reply.expect<ClientMessage.Amount>("an amount").amount.also {
 			if (!choice.allows(it)) bad(if (it == null) "You can't pass" else "Choose from ${choice.range.first} to ${choice.range.last}")
@@ -191,7 +217,7 @@ internal fun asked(choice: NameChoice) = Asked(Ask.Name(choice.why.name, choice.
 	(choice.suggestions + EVERY_CARD).firstOrNull { it.name.equals(name, ignoreCase = true) } ?: bad("There's no card called \"$name\"")
 }
 
-internal fun askedOrder(cards: List<Card>) = Asked(Ask.Order(cards.map(::seenCard))) { reply ->
+internal fun askedOrder(cards: List<Card>, purpose: OrderPurpose) = Asked(Ask.Order(cards.map(::seenCard), purpose.wireName())) { reply ->
 	val order = cardsById(reply.expect<ClientMessage.Cards>("cards").cards, cards)
 	if (order.size != cards.size) bad("Put all ${cards.size} cards in order")
 	order

@@ -244,6 +244,26 @@ kingdoms), apart from what it fixed: a Supply choice's piles are one zone, and a
 tokens. Qualifiers are worded in a fixed order (cost, other than, isn't, then a card's own), where the Kotlin does it in
 the order the card gave them; no card has two kinds yet.
 
+**The engine's own questions say which they are (protocol 34).** The questions the engine asks of its
+own accord, not a card's, had only the server's words; now each carries what a client words it from, and the
+client is where players' words come from, with card-specific words to follow into `encyclopedia.json` (shared
+data, so no client repeats them). A card question has a `step` for the turn's own and the like: "actionPhase",
+"treasures", "buy" (the $ is in the view's turn), "playFirst", "discardOrPutBack" (Spy's: whose card is the zone's
+owner), and "react", a response window's, with `reactingTo` (what happened, whose, and the cards: "Bot played
+Militia. Reveal a Reaction?"); a window among things that aren't all cards (an Embargo token) is an option question
+with the same `step` and `reactingTo`. In the engine a `Step` is a sealed interface on `CardChoice` and
+`OptionChoice`, given by `chooseCard`'s and `chooseCards`' `step`; `Step.React` carries an `Occasion`, plain data made
+from the occurrences, so no choice holds a `Play`. An option question says `ownPrompt` when the card wrote its own;
+otherwise the prompt is "Choose one", or "Choose two" for `Ask.Options` (so `choose` and `chooseSeveral` take a
+nullable prompt, null for the plain one). Putting cards in order has a `purpose` ("topDeck", "putBack", or "other" for
+a card's own), through `Decider.orderCards`; a bid names its `card` (Mountain Pass); discarding down has `downTo` in
+its `wording`; and trashing or discarding from the hand by number alone (Chapel, `discardFromHand`) now sends its
+`wording`, as other card questions do, rather than a prompt made from it. In 40 random served games the client worded
+4,475 of 4,510 questions itself (and Changeling's exchange too, once it had words for it), the same as the server's
+words but for one (Necromancer's own "face up in the trash"); 4,080 of them it couldn't word before. Left to the
+server's words: card questions with words of the card's own (a `source`, a prompt), and option questions with
+`ownPrompt`.
+
 **Where the cards are is on the question (protocol 26).** `Ask.Cards` and `Ask.Buy` have `zone`, where all
 of the options are, when they're all in one (nearly always); an `OfferedCard` then has no `zone`. Where they
 aren't (Hermit: the discard pile or the hand), there's no question `zone` and each card says its own. The

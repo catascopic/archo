@@ -448,15 +448,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/**
 	 * "Each player bids once, up to [most] Debt, ending with you" (Mountain Pass): from the player
 	 * to this one's left round to this one, each bids more Debt than the highest bid so far, or
-	 * passes. The first bid can be none. [prize] says what for, in the question. Returns the high
-	 * bid, or null if everyone passed.
+	 * passes. The first bid can be none. [prize] says what for, in the question, and [asker] is
+	 * what's asking (Mountain Pass), for a client that words it. Returns the high bid, or null if
+	 * everyone passed.
 	 */
-	suspend fun eachPlayerBids(most: Int, prize: String): Bid? {
+	suspend fun eachPlayerBids(most: Int, prize: String, asker: String? = null): Bid? {
 		var high: Bid? = null
 		for (bidder in game.playersAfter(player) + player) {
 			val lowest = high?.let { it.amount + 1 } ?: 0
 			if (lowest > most) break
-			val amount = scopeOf(bidder).chooseBid(lowest..most, prize, high)
+			val amount = scopeOf(bidder).chooseBid(lowest..most, prize, high, asker)
 			game.record(GameEvent.BidMade(bidder.id, amount))
 			if (amount != null) high = Bid(bidder, amount)
 		}
@@ -464,11 +465,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** This player's bid, from [allowed], or null to pass. See [eachPlayerBids]. */
-	private suspend fun chooseBid(allowed: IntRange, prize: String, high: Bid?): Int? {
+	private suspend fun chooseBid(allowed: IntRange, prize: String, high: Bid?, asker: String?): Int? {
 		val highest = high?.let { "the high bid is ${it.amount} Debt, by ${if (it.bidder == player) "you" else it.bidder.name}" }
 			?: "no one has bid yet"
 		val prompt = "Bid Debt for $prize? (${allowed.first} to ${allowed.last}, or pass; $highest)"
-		val choice = AmountChoice(prompt, allowed, canPass = true, meaning = ::BidOption, purpose = AmountPurpose.BID, highBid = high)
+		val choice = AmountChoice(prompt, allowed, canPass = true, meaning = ::BidOption, purpose = AmountPurpose.BID, highBid = high, asker = asker)
 		while (true) {
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
 				is Answer.Instead -> doInstead(answer)
@@ -653,8 +654,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		max: Int = min,
 		optional: Boolean = false,
 		suffix: String? = null,
-		prompt: String = choicePrompt(Purpose.DISCARD, AnyCard, min, max, optional, sourceOf(hand), suffix = suffix),
-	): List<Card> = discardAll(chooseCards(CardPick(AnyCard, hand, Purpose.DISCARD, min, max, optional, prompt = { prompt })))
+		prompt: String? = null,
+	): List<Card> = discardAll(chooseCards(CardPick(
+		AnyCard, hand, Purpose.DISCARD, min, max, optional, suffix = suffix, source = sourceOf(hand), prompt = prompt?.let { { it } },
+	)))
 
 	/** Sets the top card of the deck aside in [dest] (shuffling first if needed), unseen: Native Village. */
 	fun setAsideFromDeck(dest: Zone): Card? =
@@ -706,7 +709,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		val own = chooser.player == player
 		val toDiscard = chooser.chooseCard(
 			"Discard ${if (own) "your" else "$player's"} revealed card? (Enter puts it back)",
-			revealed, if (own) Purpose.DISCARD else Purpose.DISCARD_FOR_OPPONENT, optional = true)
+			revealed, if (own) Purpose.DISCARD else Purpose.DISCARD_FOR_OPPONENT, optional = true, step = Step.DiscardOrPutBack)
 		if (toDiscard != null) discard(toDiscard)
 		for (card in revealed.toList()) putOnDeck(card)
 	}
@@ -943,7 +946,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * If there aren't enough options, they choose as many as they can. With [optional] they may
 	 * also choose none at all, even though [min] is above 0 ("you may discard 2 cards"); with
 	 * `min = 0` it changes nothing. [rule] is what the cards chosen together must also be
-	 * ([CardRule.DifferentNames]); it can lower how many can be chosen.
+	 * ([CardRule.DifferentNames]); it can lower how many can be chosen. [step] is for the engine's own
+	 * questions ([Step]), which a client words itself.
 	 */
 	suspend fun chooseCards(
 		prompt: String,
@@ -955,8 +959,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		subject: Card? = null,
 		thenGain: GainLimit? = null,
 		rule: CardRule? = null,
+		step: Step? = null,
 		filter: (Card) -> Boolean = { true },
-	): List<Card> = chooseCards(CardPick(AnyCard, from, purpose, min, max, optional, subject, thenGain, prompt = { prompt }, rule = rule, filter = filter))
+	): List<Card> = chooseCards(CardPick(AnyCard, from, purpose, min, max, optional, subject, thenGain, prompt = { prompt }, rule = rule, filter = filter, step = step))
 
 	/**
 	 * Asks the question [pick] describes: the one place a choice of cards is asked, which every
@@ -972,7 +977,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val mayChooseNone = pick.optional && least > 0
 			val text = pick.promptText()
 			val wording = pick.wording ?: if (pick.prompt == null) CardWording(pick.what, pick.min, pick.max, pick.verb, pick.suffix, pick.doneBy) else null
-			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone, pick.rule, wording)
+			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone, pick.rule, wording, pick.step)
 			val chosen = when (val answer = game.deciderFor(player).chooseCards(game, player, choice)) {
 				is Answer.Chosen -> answer.value
 				is Answer.Instead -> {
@@ -1042,7 +1047,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		}
 	}
 
-	/** Asks for one card. Returns null if [optional] and the player declines, or if there's nothing to choose. */
+	/**
+	 * Asks for one card. Returns null if [optional] and the player declines, or if there's nothing
+	 * to choose. [step] is for the engine's own questions ([Step]), which a client words itself.
+	 */
 	suspend fun chooseCard(
 		prompt: String,
 		from: Iterable<Card>,
@@ -1051,9 +1059,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		subject: Card? = null,
 		thenGain: GainLimit? = null,
 		wording: CardWording? = null,
+		step: Step? = null,
 		filter: (Card) -> Boolean = { true },
 	): Card? =
-		chooseOne(CardPick(AnyCard, from, purpose, optional = optional, subject = subject, thenGain = thenGain, prompt = { prompt }, wording = wording, filter = filter))
+		chooseOne(CardPick(AnyCard, from, purpose, optional = optional, subject = subject, thenGain = thenGain, prompt = { prompt }, wording = wording, filter = filter, step = step))
 
 	/**
 	 * Asks this player to choose between [min] and [max] cards from [from] that [what] allows, with
@@ -1275,10 +1284,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * "trash a card", `trashFromHand(0, 1)` for "you may trash a card". When the card names a kind
 	 * of card or uses the trashed card afterwards, use the other `trashFromHand`, of a spec.
 	 */
-	suspend fun trashFromHand(min: Int, max: Int = min, prompt: String = trashPrompt(min, max)): List<Card> =
-		trashAll(chooseCards(prompt, hand, Purpose.TRASH, min, max))
-
-	private fun trashPrompt(min: Int, max: Int): String = choicePrompt(Purpose.TRASH, AnyCard, min, max, source = sourceOf(hand))
+	suspend fun trashFromHand(min: Int, max: Int = min, prompt: String? = null): List<Card> =
+		trashAll(chooseCards(CardPick(AnyCard, hand, Purpose.TRASH, min, max, source = sourceOf(hand), prompt = prompt?.let { { it } })))
 
 	/**
 	 * Asks this player to choose one of [options], and returns it. The options can be anything:
@@ -1291,16 +1298,18 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	suspend fun <T> choose(
 		options: List<T>,
-		prompt: String = "Choose one",
+		prompt: String? = null,
 		subject: Card? = null,
 		inLog: Boolean = true,
 		asker: CardDef? = null,
 		label: (T) -> String = ::labelOf,
-	): T {
-		require(options.isNotEmpty()) { "Nothing to choose from for \"$prompt\"" }
-		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, subject, asker)
+	): T = choose(options, OptionChoice(prompt ?: "Choose one", options.map { Option(label(it), it) }, subject, asker, ownPrompt = prompt != null), inLog)
+
+	/** Asks [choice], whose options are [options] in order, and returns the one chosen. See the other [choose]. */
+	internal suspend fun <T> choose(options: List<T>, choice: OptionChoice, inLog: Boolean): T {
+		require(options.isNotEmpty()) { "Nothing to choose from for \"${choice.prompt}\"" }
 		val index = ask { it.chooseOption(game, player, choice) }
-		require(index in options.indices) { "$player chose option $index of ${options.size} for \"$prompt\"" }
+		require(index in options.indices) { "$player chose option $index of ${options.size} for \"${choice.prompt}\"" }
 		if (inLog) game.record(GameEvent.OptionsChosen(player.id, listOf(choice.labels[index]), listOf(options[index])))
 		return options[index]
 	}
@@ -1356,16 +1365,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun <T> chooseSeveral(
 		options: List<T>,
 		count: Int,
-		// A default can use the parameters before it: here, [count].
-		prompt: String = "Choose ${inWords(count)}",
+		prompt: String? = null,
 		label: (T) -> String = ::labelOf,
 	): List<T> {
 		if (count <= 0) return emptyList()
 		if (count >= options.size) return options // no choice to make
-		val choice = OptionChoice(prompt, options.map { Option(label(it), it) })
+		val choice = OptionChoice(prompt ?: "Choose ${inWords(count)}", options.map { Option(label(it), it) }, ownPrompt = prompt != null)
 		val chosen = ask { it.chooseOptions(game, player, choice, count) }
 		require(chosen.size == count && chosen.toSet().size == count && chosen.all { it in options.indices }) {
-			"$player chose options $chosen for \"$prompt\"; needed $count different ones of ${options.size}"
+			"$player chose options $chosen for \"${choice.prompt}\"; needed $count different ones of ${options.size}"
 		}
 		game.record(GameEvent.OptionsChosen(player.id, chosen.sorted().map { choice.labels[it] }, chosen.sorted().map { options[it] }))
 		return chosen.sorted().map { options[it] }
@@ -1376,8 +1384,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * choose: one card, or cards that are all the same (copies of one card can't be told apart, so
 	 * every order is the same deck).
 	 */
-	suspend fun putOnDeckInOrder(cards: List<Card>, prompt: String = "Put them onto your deck in any order") {
-		val order = if (cards.map { it.def }.distinct().size <= 1) cards else ask { it.orderCards(game, player, prompt, cards) }
+	suspend fun putOnDeckInOrder(cards: List<Card>, prompt: String? = null) =
+		putOnDeckInOrder(cards, prompt ?: "Put them onto your deck in any order", if (prompt == null) OrderPurpose.TOP_DECK else OrderPurpose.OTHER)
+
+	private suspend fun putOnDeckInOrder(cards: List<Card>, prompt: String, purpose: OrderPurpose) {
+		val order = if (cards.map { it.def }.distinct().size <= 1) cards else ask { it.orderCards(game, player, prompt, cards, purpose) }
 		require(order.size == cards.size && order.toSet() == cards.toSet()) { "$player's order isn't a rearrangement of $cards" }
 		// One move of all of them, the last put down ending up on top: the log tells it as one.
 		game.moveAll(order.asReversed(), deck)
@@ -1385,7 +1396,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** Puts [cards] that were revealed or looked at back onto the deck, in the order the player chooses (Sentry's "the rest"). */
 	suspend fun putBackInAnyOrder(cards: Iterable<Card>) =
-		putOnDeckInOrder(cards.toList(), prompt = "Put them back onto your deck in any order")
+		putOnDeckInOrder(cards.toList(), "Put them back onto your deck in any order", OrderPurpose.PUT_BACK)
 
 	/** A small count as a word, for prompts ("Choose two"); larger ones as digits. */
 	private fun inWords(count: Int): String =
@@ -1396,7 +1407,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun discardDownTo(handSize: Int) {
 		val excess = hand.size - handSize
 		if (excess <= 0) return
-		discardFromHand(excess, prompt = "Discard down to $handSize cards in hand")
+		val wording = CardWording(AnyCard, excess, excess, downTo = handSize)
+		discardAll(chooseCards(CardPick(AnyCard, hand, Purpose.DISCARD, excess, excess, prompt = { "Discard down to $handSize cards in hand" }, wording = wording)))
 	}
 
 	override fun toString() = player.name
@@ -1453,6 +1465,8 @@ internal data class CardPick(
 	val doneBy: String? = null,
 	/** What the choice is worded from, when [prompt] is made from it by the caller (a gain's). */
 	val wording: CardWording? = null,
+	/** Which of the engine's own questions this is, when it is one: see [Step]. */
+	val step: Step? = null,
 ) {
 	/** The prompt as it reads now. `?.invoke()` calls a lambda that may be null. */
 	fun promptText(): String = prompt?.invoke() ?: choicePrompt(purpose, what, min, max, optional, source, suffix = suffix, verb = verb, doneBy = doneBy)

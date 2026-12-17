@@ -91,9 +91,11 @@ data class CardChoice(
 	val rule: CardRule? = null,
 	/**
 	 * What the prompt was worded from, so a client can word it its own way; null when the card
-	 * wrote the prompt itself (the Buy phase's "you have $5").
+	 * wrote the prompt itself, or when it's one of the engine's own questions ([step]).
 	 */
 	val wording: CardWording? = null,
+	/** Which of the engine's own questions this is (the Buy phase's), for a client to word; null for a card's. */
+	val step: Step? = null,
 ) {
 	/** Whether [chosen] keeps [rule], however many there are. */
 	fun keepsRule(chosen: List<Card>): Boolean = rule?.problemWith(chosen) == null
@@ -114,6 +116,8 @@ data class CardWording(
 	val suffix: String? = null,
 	val doneBy: String? = null,
 	val to: String? = null,
+	/** For discarding down: the hand size to discard down to ("discard down to 3 cards in hand"). */
+	val downTo: Int? = null,
 )
 
 /**
@@ -177,6 +181,13 @@ data class OptionChoice(
 	val subject: Card? = null,
 	/** The card asking, where its options don't say (a yes or no: Chancellor's), for a client to word the question by. */
 	val asker: CardDef? = null,
+	/**
+	 * Whether the card asking wrote [prompt] itself (Crystal Ball's "what do you do with it?"),
+	 * rather than its being the plain "Choose one" (or "Choose two"), which a client can say itself.
+	 */
+	val ownPrompt: Boolean = false,
+	/** Which of the engine's own questions this is (a reaction's, among things that aren't cards), or null. */
+	val step: Step? = null,
 ) {
 	val labels: List<String> get() = options.map { it.label }
 }
@@ -191,6 +202,48 @@ data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: Card)
 
 /** What an [AmountChoice] is for. */
 enum class AmountPurpose { BID, PAY_DEBT, SPEND_COFFERS, DECK_PLACE, OTHER }
+
+/**
+ * Which of the engine's own questions a card or option choice is: those it words itself, not
+ * from a [CardWording], so that a client can word them its own way. A card's question has none.
+ *
+ * `sealed`, as [GameRule] is: every kind is declared here, so a `when` over them must cover each.
+ * Most are `data object`s, a singleton whose `toString()` is its name; [React] is a class, since
+ * it carries what's being reacted to.
+ */
+sealed interface Step {
+	/** The Action phase's "play an Action card", or not. */
+	data object ActionPhase : Step
+
+	/** The Buy phase's "play Treasures". */
+	data object Treasures : Step
+
+	/** The Buy phase's "buy a card", with the $ the player has. */
+	data object Buy : Step
+
+	/** Which of several cards to play first, when they're played in any order ([Play.playInAnyOrder]). */
+	data object PlayFirst : Step
+
+	/** Discard a revealed top card, or put it back (Spy, Scrying Pool's own). */
+	data object DiscardOrPutBack : Step
+
+	/** In a response window: which ability resolves next, or whether to use one at all, on [occasion]. */
+	data class React(val occasion: Occasion) : Step
+}
+
+/**
+ * What set off a response window, as a question tells it: what [kind] of thing happened, whose
+ * turn or doing it was ([by]), and the [cards] it was about (the Attack played, the cards trashed).
+ */
+data class Occasion(val kind: Kind, val by: PlayerId, val cards: List<CardDef> = emptyList()) {
+	enum class Kind {
+		ATTACK_PLAYED, CARD_PLAYED, CARD_BOUGHT, CARD_GAINED, CARD_TRASHED, CARD_DISCARDED,
+		TURN_STARTING, BUY_PHASE_STARTING, BUY_PHASE_ENDED, CLEAN_UP_STARTING, TURN_ENDING, TURN_ENDED,
+	}
+}
+
+/** What putting cards in order is for, so a client can word it: onto the deck, back onto it, or a card's own. */
+enum class OrderPurpose { TOP_DECK, PUT_BACK, OTHER }
 
 /**
  * "How many?": a number in [range], or, with [canPass], none at all (passing, when bidding, isn't
@@ -210,6 +263,8 @@ class AmountChoice(
 	val purpose: AmountPurpose = AmountPurpose.OTHER,
 	/** For a bid, the high bid so far. */
 	val highBid: Bid? = null,
+	/** What's asking, by name, where the purpose doesn't say (a bid's: Mountain Pass). */
+	val asker: String? = null,
 	val meaning: (Int) -> Any = { it },
 ) {
 	/** Whether [amount] answers this: a number in [range], or null for passing if that's allowed. */
@@ -358,8 +413,12 @@ interface Decider {
 	/** Names a card (Wishing Well, War Chest, Contraband): any card, not only a suggested one. */
 	suspend fun nameCard(game: Game, player: Player, choice: NameChoice): Answer<CardDef>
 
-	/** Orders the same cards, from the one that should end up on top downwards. */
-	suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>): Answer<List<Card>>
+	/**
+	 * Orders the same cards, from the one that should end up on top downwards. [purpose] says what
+	 * for, for a client to word. A default for an interface function's parameter is said here,
+	 * and an implementation can't say one of its own.
+	 */
+	suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>, purpose: OrderPurpose = OrderPurpose.OTHER): Answer<List<Card>>
 
 	/**
 	 * Answers a yes/no question about a card: true for yes. By default it's asked as an option

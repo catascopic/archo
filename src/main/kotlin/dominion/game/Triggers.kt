@@ -397,6 +397,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		is Occurrence.TurnEnding -> "End of your turn. Choose which ability resolves next"
 		is Occurrence.TurnEnded -> "End of your turn. Choose which ability resolves next"
 	}
+	val step = Step.React(occasionOf(occurrences))
 	// The card the choice is about, for bots: only when there's just the one.
 	val subject = occurrences.singleOrNull()?.let {
 		when (it) {
@@ -417,11 +418,32 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		val options: List<Offer?> = offers.distinctBy { it.response.source ?: it.response.label } +
 			if (mustChoose) emptyList() else listOf(null)
 		// Not logged: choosing none of the responses could give away a Reaction in hand.
-		return choose(options, prompt, subject, inLog = false) { it?.response?.label ?: "None" }
+		val choice = OptionChoice(prompt, options.map { Option(it?.response?.label ?: "None", it) }, subject, step = step)
+		return choose(options, choice, inLog = false)
 	}
-	val card = chooseCard(prompt, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject)
+	val card = chooseCard(prompt, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject, step = step)
 		?: return null
 	return offers.first { it.response.source == card }
+}
+
+/** What a batch of [occurrences], all of a kind, are, as a question tells it ([Step.React]). */
+private fun occasionOf(occurrences: List<Occurrence>): Occasion {
+	val first = occurrences.first()
+	val by = first.firstPlayer.id
+	return when (first) {
+		is Occurrence.AttackPlayed -> Occasion(Occasion.Kind.ATTACK_PLAYED, by, listOf(first.attack.card.def))
+		is Occurrence.CardPlayed -> Occasion(Occasion.Kind.CARD_PLAYED, by, listOf(first.play.card.def))
+		is Occurrence.CardBought -> Occasion(Occasion.Kind.CARD_BOUGHT, by, listOf(first.bought.def))
+		is Occurrence.CardGained -> Occasion(Occasion.Kind.CARD_GAINED, by, listOf(first.gained.card.def))
+		is Occurrence.CardTrashed -> Occasion(Occasion.Kind.CARD_TRASHED, by, occurrences.flatMap { it.subjects }.map { it.def })
+		is Occurrence.CardDiscarded -> Occasion(Occasion.Kind.CARD_DISCARDED, by, occurrences.flatMap { it.subjects }.map { it.def })
+		is Occurrence.TurnStartingFirst, is Occurrence.TurnStarting -> Occasion(Occasion.Kind.TURN_STARTING, by)
+		is Occurrence.BuyPhaseStarting -> Occasion(Occasion.Kind.BUY_PHASE_STARTING, by)
+		is Occurrence.BuyPhaseEnded -> Occasion(Occasion.Kind.BUY_PHASE_ENDED, by)
+		is Occurrence.CleanUpStarting -> Occasion(Occasion.Kind.CLEAN_UP_STARTING, by)
+		is Occurrence.TurnEnding -> Occasion(Occasion.Kind.TURN_ENDING, by)
+		is Occurrence.TurnEnded -> Occasion(Occasion.Kind.TURN_ENDED, by)
+	}
 }
 
 /** "You", or the other player's name, to start a prompt. */

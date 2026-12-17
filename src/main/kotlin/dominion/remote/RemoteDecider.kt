@@ -1,5 +1,6 @@
 package dominion.remote
 
+import dominion.game.OrderPurpose
 import dominion.game.AmountChoice
 import dominion.game.BuyChoice
 import dominion.game.Cost
@@ -201,8 +202,8 @@ class RemoteDecider(
 	override suspend fun nameCard(game: Game, player: Player, choice: NameChoice): Answer<CardDef> =
 		ask(game, player, choice.prompt, asked(choice))
 
-	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>): Answer<List<Card>> =
-		ask(game, player, prompt, askedOrder(cards))
+	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>, purpose: OrderPurpose): Answer<List<Card>> =
+		ask(game, player, prompt, askedOrder(cards, purpose))
 
 	override suspend fun confirm(game: Game, player: Player, choice: YesNoChoice): Answer<Boolean> =
 		ask(game, player, choice.prompt, asked(choice))

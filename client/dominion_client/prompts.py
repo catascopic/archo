@@ -1,14 +1,17 @@
 """
 The question's words, made here from what the server says the question is, rather than read from the
-server's English prompt: which cards, how many, what for, and where. The server's prompt stays as the
-fallback for what can't be worded from data: a card's own prompt (the Buy phase's "you have $5", a bid
-for a Prize), and its option questions, whose labels are the cards' own text.
+server's English prompt: which cards, how many, what for, and where, or which of the engine's own questions
+it is (its step: the Action phase's, a reaction's). The server's prompt stays as the fallback for what can't
+be worded from data: a card's own prompt, and its option questions' prompts, whose labels are the cards' own text.
 
 Each wording gives its text, with amounts in tokens as everything is ("{$4}"), and the names of the cards
 in it, for painting. The Kotlin it follows is `choicePrompt` and `phrasing` in CardSpec.kt.
 """
 
-from .messages import AmountAsk, Ask, CardsAsk, CostConstraint, Cost, NameAsk, OptionAsk, PaymentAsk, PlayerView, SpecInfo, YesNoAsk, ZoneRef
+from .messages import (
+	AmountAsk, Ask, BuyAsk, CardsAsk, CostConstraint, Cost, NameAsk, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, ReactingTo,
+	SpecInfo, YesNoAsk, ZoneRef,
+)
 
 type Worded = tuple[str, list[str]]
 
@@ -32,6 +35,7 @@ PHRASING: dict[str, tuple[str, str | None]] = {
 	"TAKE_INTO_HAND": ("Take", "into your hand"),
 	"LEAVE_IN_DISCARD": ("Leave", "in your discard pile"),
 	"REACT": ("Reveal", None),
+	"EXCHANGE": ("Exchange", "for a Changeling"),  # a yes or no only (Changeling's)
 }
 
 # Where a gain goes, when it isn't the discard pile.
@@ -39,6 +43,12 @@ GAIN_TO = {"hand": "to your hand", "deck": "onto your deck", "deckBottom": "to t
 
 # The yes/no that isn't about a card, by the card that asks it.
 YES_NO_QUESTIONS = {name: "Put your deck into your discard pile?" for name in ("Chancellor", "Messenger", "Scavenger")}
+
+# Putting cards in order, by what for.
+ORDER_QUESTIONS = {"topDeck": "Put them onto your deck in any order", "putBack": "Put them back onto your deck in any order"}
+
+# A small count as a word: "Choose two".
+COUNT_WORDS = ("none", "one", "two", "three", "four", "five", "six")
 
 # Naming a card, by why.
 NAME_QUESTIONS = {
@@ -148,8 +158,69 @@ def source_of(zone: ZoneRef | None, view: PlayerView, seat: int, purpose: str) -
 	return None
 
 
+def buy_prompt(view: PlayerView) -> Worded | None:
+	"""The Buy phase's question, with the $ the player has."""
+	if view.turn is None:
+		return None
+	return f"Buy a card (you have {cost_tokens(Cost(view.turn.coins, view.turn.potions))})", []
+
+
+def react_prompt(reacting_to: ReactingTo, must_choose: bool, view: PlayerView, seat: int) -> Worded:
+	"""A response window's question: what happened, then whether to use an ability, or which resolves next."""
+	who = "You" if reacting_to.player == seat else view.players[reacting_to.player].name
+	cards = ", ".join(reacting_to.cards)
+	next_one = "Choose which ability resolves next" if must_choose else "Use an ability?"
+	match reacting_to.kind:
+		case "attackPlayed":
+			return f"{who} played {cards}. Reveal a Reaction?", list(reacting_to.cards)
+		case "cardPlayed":
+			happened = f"{who} played {cards}"
+		case "cardBought":
+			happened = f"{who} bought {cards}"
+		case "cardGained":
+			happened = f"{who} gained {cards}"
+		case "cardTrashed":
+			happened = f"{who} trashed {cards}"
+		case "cardDiscarded":
+			happened = f"{who} discarded {cards}"
+		case "turnStarting":
+			happened = "Start of your turn"
+		case "buyPhaseStarting":
+			happened = "Start of your Buy phase"
+		case "buyPhaseEnded":
+			happened = "End of your Buy phase"
+		case "cleanUpStarting":
+			happened, next_one = "Start of your Clean-up", "Choose which ability resolves next"
+		case _:  # "turnEnding", "turnEnded", or one this client doesn't know
+			happened, next_one = "End of your turn", "Choose which ability resolves next"
+	return f"{happened}. {next_one}", list(reacting_to.cards)
+
+
+def step_prompt(ask: CardsAsk, view: PlayerView, seat: int) -> Worded | None:
+	"""The engine's own card questions, by their step."""
+	match ask.step:
+		case "actionPhase":
+			return "Play an Action card", []
+		case "treasures":
+			return "Play Treasures", []
+		case "buy":
+			return buy_prompt(view)
+		case "playFirst":
+			return "Play which card first?", []
+		case "discardOrPutBack" if ask.zone is not None and ask.zone.owner is not None:
+			whose = "your" if ask.purpose == "DISCARD" else view.players[ask.zone.owner].name + "'s"
+			return f"Discard {whose} revealed card? (Enter puts it back)", []
+		case "react" if ask.reacting_to is not None:
+			return react_prompt(ask.reacting_to, ask.min > 0, view, seat)
+	return None
+
+
 def cards_prompt(ask: CardsAsk, view: PlayerView, seat: int) -> Worded | None:
+	if ask.step is not None:
+		return step_prompt(ask, view, seat)
 	wording = ask.wording
+	if wording is not None and wording.down_to is not None:
+		return f"Discard down to {wording.down_to} cards in hand", []
 	if wording is None or ask.purpose not in PHRASING:
 		return None
 	if ask.zone is None and len({(option.zone.kind, option.zone.owner) for option in ask.options}) > 1:
@@ -174,11 +245,20 @@ def yes_no_prompt(ask: YesNoAsk) -> Worded | None:
 	return " ".join(part for part in (verb, ask.card.name, after) if part) + "?", [ask.card.name]
 
 
-def option_prompt(ask: OptionAsk) -> Worded | None:
-	"""A yes or no that isn't about a card: by the card that asks."""
-	if len(ask.keys) != 2 or any(key.kind != "yesNo" for key in ask.keys) or ask.keys[0].card not in YES_NO_QUESTIONS:
+def option_prompt(ask: OptionAsk, view: PlayerView, seat: int) -> Worded | None:
+	"""A response window's, a yes or no that isn't about a card (by the card that asks), or the plain "Choose one"."""
+	if ask.step == "react" and ask.reacting_to is not None:
+		return react_prompt(ask.reacting_to, all(key.kind != "none" for key in ask.keys), view, seat)
+	if len(ask.keys) == 2 and all(key.kind == "yesNo" for key in ask.keys) and ask.keys[0].card in YES_NO_QUESTIONS:
+		return YES_NO_QUESTIONS[ask.keys[0].card], []
+	return None if ask.own_prompt else ("Choose one", [])
+
+
+def options_prompt(ask: OptionsAsk) -> Worded | None:
+	"""The plain "Choose two", unless the card wrote its own."""
+	if ask.own_prompt:
 		return None
-	return YES_NO_QUESTIONS[ask.keys[0].card], []
+	return "Choose " + (COUNT_WORDS[ask.count] if ask.count < len(COUNT_WORDS) else str(ask.count)), []
 
 
 def amount_prompt(ask: AmountAsk, view: PlayerView, seat: int) -> Worded | None:
@@ -188,7 +268,17 @@ def amount_prompt(ask: AmountAsk, view: PlayerView, seat: int) -> Worded | None:
 			return "Spend how many Coffers?", []
 		case "payDebt" if view.turn is not None:
 			return f"Pay off how much Debt? (you have {player.debt} Debt and {{${view.turn.coins}}})", []
-	return None  # a bid is for something the question doesn't say (Mountain Pass's +8 VP): the server's words
+		case "deckPlace" if ask.subject is not None:
+			name = ask.subject.name
+			return f"Put {name} under how many cards of your deck? (0 is on top, {ask.most} is the bottom)", [name]
+		case "bid" if ask.card is not None:
+			if ask.high_bid is None or ask.high_bidder is None:
+				high = "no one has bid yet"
+			else:
+				by = "you" if ask.high_bidder == seat else view.players[ask.high_bidder].name
+				high = f"the high bid is {ask.high_bid} Debt, by {by}"
+			return f"Bid Debt for {ask.card}? ({high})", [ask.card]
+	return None
 
 
 def payment_prompt(ask: PaymentAsk, view: PlayerView, cost: Cost | None) -> Worded | None:
@@ -212,7 +302,13 @@ def worded(ask: Ask, view: PlayerView, seat: int, cost_of=lambda name: None) -> 
 		case YesNoAsk():
 			return yes_no_prompt(ask)
 		case OptionAsk():
-			return option_prompt(ask)
+			return option_prompt(ask, view, seat)
+		case OptionsAsk():
+			return options_prompt(ask)
+		case OrderAsk():
+			return (ORDER_QUESTIONS[ask.purpose], []) if ask.purpose in ORDER_QUESTIONS else None
+		case BuyAsk():
+			return buy_prompt(view)
 		case AmountAsk():
 			return amount_prompt(ask, view, seat)
 		case PaymentAsk():

@@ -87,10 +87,12 @@ class OtherQuestions(unittest.TestCase):
 		self.assertEqual("Trash Mining Village?", say(ask))
 		ask = ask_from_json({"type": "yesNo", "purpose": "TOP_DECK", "card": {"id": 1, "name": "Treasury"}})
 		self.assertEqual("Put Treasury onto your deck?", say(ask))
+		ask = ask_from_json({"type": "yesNo", "purpose": "EXCHANGE", "card": {"id": 1, "name": "Silver"}})
+		self.assertEqual("Exchange Silver for a Changeling?", say(ask))
 
 	def test_a_yes_or_no_that_isnt_about_a_card_is_worded_by_the_card_asking(self):
 		def option(card):
-			return ask_from_json({"type": "option", "options": ["Yes", "No"], "keys": [
+			return ask_from_json({"type": "option", "options": ["Yes", "No"], "ownPrompt": True, "keys": [
 				{"kind": "yesNo", "name": "yes", "card": card}, {"kind": "yesNo", "name": "no", "card": card}]})
 
 		self.assertEqual("Put your deck into your discard pile?", say(option("Chancellor")))
@@ -112,7 +114,13 @@ class OtherQuestions(unittest.TestCase):
 		with_coins = view(debt=5)
 		with_coins["turn"]["coins"] = 3
 		self.assertEqual("Pay off how much Debt? (you have 5 Debt and {$3})", say(debt, the_view=with_coins))
-		self.assertIsNone(say(ask_from_json({"type": "amount", "least": 0, "most": 40, "canPass": True, "purpose": "bid"})), "what a bid is for isn't said")
+		self.assertIsNone(say(ask_from_json({"type": "amount", "least": 0, "most": 40, "canPass": True, "purpose": "bid"})), "with nothing asking, the server's")
+		bid = {"type": "amount", "least": 0, "most": 40, "canPass": True, "purpose": "bid", "card": "Mountain Pass"}
+		self.assertEqual("Bid Debt for Mountain Pass? (no one has bid yet)", say(ask_from_json(bid)))
+		self.assertEqual("Bid Debt for Mountain Pass? (the high bid is 5 Debt, by Bot)", say(ask_from_json({**bid, "highBid": 5, "highBidder": 1})))
+		self.assertEqual("Bid Debt for Mountain Pass? (the high bid is 5 Debt, by you)", say(ask_from_json({**bid, "highBid": 5, "highBidder": 0})))
+		place = ask_from_json({"type": "amount", "least": 0, "most": 4, "purpose": "deckPlace", "subject": {"id": 1, "name": "Gold"}})
+		self.assertEqual("Put Gold under how many cards of your deck? (0 is on top, 4 is the bottom)", say(place))
 		with_coins["turn"]["coins"] = 3
 		pay = ask_from_json({"type": "payment", "coins": 2, "potions": 0, "subject": {"id": 1, "name": "Gold"}})
 		self.assertEqual("Overpay for Gold? (it costs {$6}; you have {$3})", say(pay, the_view=with_coins, cost_of=lambda name: Cost(6)))
@@ -127,3 +135,66 @@ class OtherQuestions(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+def step_ask(step, purpose="PLAY", min_=0, zone=None, reacting_to=None):
+	return ask_from_json({
+		"type": "cards", "purpose": purpose, "min": min_, "max": 1, "optional": False, "options": [], "step": step,
+		"zone": zone, "reactingTo": reacting_to,
+	})
+
+
+class EngineQuestions(unittest.TestCase):
+	"""The questions the engine asks of its own accord, worded from which they are."""
+
+	def test_the_turns_questions_are_worded_by_their_step(self):
+		self.assertEqual("Play an Action card", say(step_ask("actionPhase")))
+		self.assertEqual("Play Treasures", say(step_ask("treasures")))
+		self.assertEqual("Play which card first?", say(step_ask("playFirst")))
+		with_coins = view()
+		with_coins["turn"]["coins"], with_coins["turn"]["potions"] = 5, 1
+		self.assertEqual("Buy a card (you have {$5}{P})", say(step_ask("buy", purpose="BUY"), the_view=with_coins))
+		buy_with_events = ask_from_json({"type": "buy", "cards": [], "events": []})
+		self.assertEqual("Buy a card (you have {$5}{P})", say(buy_with_events, the_view=with_coins))
+
+	def test_spys_question_says_whose_revealed_card(self):
+		own = step_ask("discardOrPutBack", "DISCARD", zone={"kind": "MOMENTARY", "name": "revealed", "owner": 0})
+		self.assertEqual("Discard your revealed card? (Enter puts it back)", say(own))
+		theirs = step_ask("discardOrPutBack", "DISCARD_FOR_OPPONENT", zone={"kind": "MOMENTARY", "name": "revealed", "owner": 1})
+		self.assertEqual("Discard Bot's revealed card? (Enter puts it back)", say(theirs))
+
+	def test_a_reaction_says_what_its_a_reaction_to(self):
+		def react(kind, player=1, cards=(), min_=0):
+			return say(step_ask("react", "REACT", min_=min_, reacting_to={"kind": kind, "player": player, "cards": list(cards)}))
+
+		self.assertEqual("Bot played Militia. Reveal a Reaction?", react("attackPlayed", cards=["Militia"]))
+		self.assertEqual("You played Smithy. Use an ability?", react("cardPlayed", player=0, cards=["Smithy"]))
+		self.assertEqual("Bot gained Silver. Use an ability?", react("cardGained", cards=["Silver"]))
+		self.assertEqual("You trashed Copper, Estate. Choose which ability resolves next", react("cardTrashed", player=0, cards=["Copper", "Estate"], min_=1))
+		self.assertEqual("Start of your turn. Use an ability?", react("turnStarting", player=0))
+		self.assertEqual("Start of your Clean-up. Choose which ability resolves next", react("cleanUpStarting", player=0))
+		self.assertEqual("End of your turn. Choose which ability resolves next", react("turnEnded", player=0))
+
+	def test_a_reaction_among_things_that_arent_cards_is_an_option_question(self):
+		reacting_to = {"kind": "cardBought", "player": 0, "cards": ["Silver"]}
+		optional = ask_from_json({"type": "option", "options": ["Embargo", "None"], "step": "react", "reactingTo": reacting_to,
+			"keys": [{"kind": "other"}, {"kind": "none"}]})
+		self.assertEqual("You bought Silver. Use an ability?", say(optional))
+		must = ask_from_json({"type": "option", "options": ["Embargo", "Trade Route"], "step": "react", "reactingTo": reacting_to,
+			"keys": [{"kind": "other"}, {"kind": "other"}]})
+		self.assertEqual("You bought Silver. Choose which ability resolves next", say(must))
+
+	def test_choosing_options_is_worded_unless_the_card_wrote_its_own(self):
+		self.assertEqual("Choose one", say(ask_from_json({"type": "option", "options": ["a", "b"]})))
+		self.assertIsNone(say(ask_from_json({"type": "option", "options": ["a", "b"], "ownPrompt": True})))
+		self.assertEqual("Choose two", say(ask_from_json({"type": "options", "options": ["a", "b", "c"], "count": 2})))
+		self.assertIsNone(say(ask_from_json({"type": "options", "options": ["a", "b", "c"], "count": 2, "ownPrompt": True})))
+
+	def test_discarding_down_and_ordering_are_worded(self):
+		down = cards_ask({"allowed": {}, "min": 2, "max": 2, "downTo": 3}, purpose="DISCARD")
+		self.assertEqual("Discard down to 3 cards in hand", say(down))
+		def order(purpose):
+			return say(ask_from_json({"type": "order", "cards": [], "purpose": purpose}))
+		self.assertEqual("Put them onto your deck in any order", order("topDeck"))
+		self.assertEqual("Put them back onto your deck in any order", order("putBack"))
+		self.assertIsNone(order("other"), "a card's own words: the server's")

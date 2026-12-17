@@ -4,6 +4,7 @@ import dominion.bots.HeuristicBot
 import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cli.chooseExtraPiles
+import dominion.game.OrderPurpose
 import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.BuyChoice
@@ -84,8 +85,8 @@ class ProtocolRoundTripTest {
 		override suspend fun nameCard(game: Game, player: Player, choice: NameChoice) =
 			roundTrip(game, player, choice.prompt, asked(choice)) { bot.nameCard(game, player, choice) }
 
-		override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>) =
-			roundTrip(game, player, prompt, askedOrder(cards)) { bot.orderCards(game, player, prompt, cards) }
+		override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>, purpose: OrderPurpose) =
+			roundTrip(game, player, prompt, askedOrder(cards, purpose)) { bot.orderCards(game, player, prompt, cards, purpose) }
 
 		override suspend fun confirm(game: Game, player: Player, choice: YesNoChoice) =
 			roundTrip(game, player, choice.prompt, asked(choice)) { bot.confirm(game, player, choice) }

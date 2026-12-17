@@ -348,7 +348,9 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 */
 	internal suspend fun actionPhase() {
 		while (actions > 0) {
-			val action = you.chooseCard("Play an Action card", you.hand, Purpose.PLAY, optional = true) { game.isType(it, CardType.ACTION) }
+			val action = you.chooseCard("Play an Action card", you.hand, Purpose.PLAY, optional = true, step = Step.ActionPhase) {
+				game.isType(it, CardType.ACTION)
+			}
 				?: break
 			record.actions -= 1
 			play(action)
@@ -378,7 +380,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		enter(Phase.BUY)
 		game.respondTo(Occurrence.BuyPhaseStarting(player))
 		while (inBuyPhase) {
-			val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY) { game.isType(it, CardType.TREASURE) }
+			val treasures = you.chooseCards("Play Treasures", you.hand, Purpose.PLAY, step = Step.Treasures) { game.isType(it, CardType.TREASURE) }
 			if (treasures.isEmpty()) break
 			for (treasure in treasures) {
 				if (treasure in you.hand && inBuyPhase) play(treasure)
@@ -396,7 +398,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			}
 			// A game without Events asks as it always has, a choice of cards; one with them, a choice of either.
 			val choice = if (game.events.isEmpty()) {
-				you.chooseCards(CardPick(AnyCard, game.supply.topCards, Purpose.BUY, max = 1, prompt = prompt, filter = canAfford)).singleOrNull()
+				you.chooseCards(CardPick(AnyCard, game.supply.topCards, Purpose.BUY, max = 1, prompt = prompt, filter = canAfford, step = Step.Buy)).singleOrNull()
 			} else {
 				val purchase = you.chooseBuy(prompt, cards = { game.supply.topCards.filter(canAfford) }, events = {
 					game.events.filter { it.cost.coins <= coins && game.canBuy(player, it) }

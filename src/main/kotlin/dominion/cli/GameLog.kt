@@ -1,5 +1,6 @@
 package dominion.cli
 
+import dominion.game.OrderPurpose
 import dominion.game.AmountChoice
 import dominion.game.Answer
 import dominion.game.BuyChoice
@@ -135,9 +136,9 @@ class LoggingDecider(private val inner: Decider, private val log: GameLog) : Dec
 		return inner.nameCard(game, player, choice)
 	}
 
-	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>): Answer<List<Card>> {
+	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>, purpose: OrderPurpose): Answer<List<Card>> {
 		log.catchUp(game)
-		return inner.orderCards(game, player, prompt, cards)
+		return inner.orderCards(game, player, prompt, cards, purpose)
 	}
 
 	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int?> {

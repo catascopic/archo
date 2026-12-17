@@ -12,6 +12,7 @@ import dominion.cards.TheSeasGift
 import dominion.cards.TheSkysGift
 import dominion.cards.TheSwampsGift
 import dominion.cards.TheWindsGift
+import dominion.game.OrderPurpose
 import dominion.game.AmountChoice
 import dominion.game.AttackReaction
 import dominion.game.BidOption
@@ -191,7 +192,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	override suspend fun nameCard(game: Game, player: Player, choice: NameChoice): Answer<CardDef> =
 		Answer.Chosen(pickName(game, choice))
 
-	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>): Answer<List<Card>> =
+	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>, purpose: OrderPurpose): Answer<List<Card>> =
 		Answer.Chosen(cards.sortedByDescending { game.priceOf(it.def) })
 
 	/** Whether buying [card] would leave $ enough to pay off the Debt in its cost straight away (none needs nothing). */

@@ -201,7 +201,7 @@ class Play internal constructor(
 			if (left.isEmpty()) return
 			val options = left.map { it.card }
 			val next = if (options.distinctBy { it.def }.size == 1) options.first()
-				else chooseCard("Play which card first?", options, Purpose.PLAY, optional = false)!!
+				else chooseCard("Play which card first?", options, Purpose.PLAY, optional = false, step = Step.PlayFirst)!!
 			left.removeAll { it.card == next }
 			play(next)
 		}

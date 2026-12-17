@@ -134,8 +134,12 @@ class ScriptedDecider : Decider {
 			?: throw AssertionError("No option \"${step.label}\" for \"${choice.prompt}\": ${choice.labels}"))
 	}
 
+	/** Every choose-several question asked so far (Pawn's). */
+	val severalChoices = mutableListOf<OptionChoice>()
+
 	override suspend fun chooseOptions(game: Game, player: Player, choice: OptionChoice, count: Int): Answer<List<Int>> {
 		spending()?.let { return it }
+		severalChoices += choice
 		return Answer.Chosen(next<PickOptions>(player, choice.prompt).labels.map { label ->
 			choice.labels.indexOf(label).takeIf { it >= 0 }
 				?: throw AssertionError("No option \"$label\" for \"${choice.prompt}\": ${choice.labels}")
@@ -163,8 +167,14 @@ class ScriptedDecider : Decider {
 	override suspend fun nameCard(game: Game, player: Player, choice: NameChoice): Answer<CardDef> =
 		spending() ?: Answer.Chosen(next<Name>(player, choice.prompt).def)
 
-	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>): Answer<List<Card>> =
-		spending() ?: Answer.Chosen(pickMatching(next<Order>(player, prompt).defs, cards, prompt))
+	/** What each ordering asked so far was for. */
+	val orderPurposes = mutableListOf<OrderPurpose>()
+
+	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>, purpose: OrderPurpose): Answer<List<Card>> {
+		spending()?.let { return it }
+		orderPurposes += purpose
+		return Answer.Chosen(pickMatching(next<Order>(player, prompt).defs, cards, prompt))
+	}
 
 	/** Every buy question with Events asked so far, so a test can check what was offered. */
 	val buyChoices = mutableListOf<BuyChoice>()
