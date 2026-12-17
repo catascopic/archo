@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 34
+const val PROTOCOL_VERSION = 35
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -222,7 +222,9 @@ sealed interface ServerMessage {
 	 * someone else's, during a turn this player controls), how many Coffers they could spend and
 	 * how much Debt they could pay off instead of answering, and the table as they see it now.
 	 * [cards] are the names of the game's cards that the prompt and the options mention, for a client
-	 * to color (protocol 16).
+	 * to color (protocol 16). [asker] (since protocol 35) is the name of what's asking: the card being
+	 * played or whose ability or Reaction is resolving, the Event, Landmark, Boon, Hex or State; none for
+	 * the engine's own questions (the turn's, a response window's).
 	 * [timeline] is the timeline it's asked
 	 * in: 0 at first, and one more with each undo, which plays the game again. The reply says it
 	 * back ([ClientMessage.Reply.timeline]).
@@ -239,6 +241,7 @@ sealed interface ServerMessage {
 		val timeline: Int = 0,
 		val debt: Int = 0,
 		val cards: List<String> = emptyList(),
+		val asker: String? = null,
 	) : ServerMessage
 
 	/** A reply to question [question] couldn't be used, and why. The question still stands, unless it's an old one. */

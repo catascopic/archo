@@ -1,6 +1,7 @@
 """One player's side of a game: what the server sends, shown, and its questions answered by the person at the keyboard."""
 
 import queue
+import re
 import signal
 import threading
 from collections.abc import Callable, Sequence
@@ -636,11 +637,15 @@ class Client:
 	def prompt(self, question: dict, ask: Ask) -> str:
 		"""
 		The question's prompt, with the cards it mentions in color: worded here from the question's data where
-		there is enough (prompts.py), otherwise the server's own words.
+		there is enough (prompts.py), otherwise the server's own words. It starts with what's asking (the card
+		being played, the Reaction, the Hex: "Remodel: Trash a card from your hand"), unless it names it already.
 		"""
 		view, seat = PlayerView.from_json(question["view"]), question["player"]
 		made = worded(ask, view, seat, self.book.cost)
 		text, cards = made if made is not None else (question["prompt"], question.get("cards", []))
+		asker = question.get("asker")
+		if asker is not None and not re.search(rf"(?<!\w){re.escape(asker)}(?!\w)", text):
+			text, cards = f"{asker}: {text}", [*cards, asker]
 		return self.screen.paint_in(text, cards)
 
 	def show_options(self, options: Sequence[str], question: dict) -> None:

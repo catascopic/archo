@@ -245,6 +245,27 @@ class Game(
 	 * `buildMap { }` makes a map by running the block on a new mutable one, then hands it back
 	 * read-only. Like `mutableMapOf`, it keeps the order entries were first put in.
 	 */
+	/**
+	 * What's resolving now, innermost last: a card being played, an ability or Reaction resolving,
+	 * an Event bought, a Boon or Hex received. Null in it is the engine itself, a response window's
+	 * question. What asks a question is the last ([asker]), so a client can name it ("Remodel").
+	 * `ArrayDeque` is Kotlin's own double-ended queue, used here as a stack, like Java's `ArrayDeque`.
+	 */
+	private val resolvingNow = ArrayDeque<CardShaped?>()
+
+	/** What's asking any question asked now: what's resolving innermost, or null for the engine (the turn's own questions). */
+	internal val asker: CardShaped? get() = resolvingNow.lastOrNull()
+
+	/** Runs [block] with [thing] resolving, the [asker] of what it asks. `finally` takes it off however [block] ends. */
+	internal suspend fun <T> resolving(thing: CardShaped?, block: suspend () -> T): T {
+		resolvingNow.addLast(thing)
+		try {
+			return block()
+		} finally {
+			resolvingNow.removeLast()
+		}
+	}
+
 	internal val rulesFrom: Map<GameRule, String> = buildMap {
 		for (pile in kingdom + extraPiles.values) {
 			for (rule in rulesOf(pile)) putIfAbsent(rule, pile.name)

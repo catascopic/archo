@@ -9,12 +9,17 @@ import dominion.cards.Militia
 import dominion.cards.Moat
 import dominion.cards.MountainPass
 import dominion.cards.Pawn
+import dominion.cards.Remodel
 import dominion.cards.Sentry
 import dominion.cards.Silver
 import dominion.cards.Spy
+import dominion.cards.ThroneRoom
+import dominion.cards.Watchtower
+import dominion.cards.Witch
 import dominion.cards.Village
 import dominion.game.AmountChoice
 import dominion.game.AmountPurpose
+import dominion.game.CardShaped
 import dominion.game.CardTest
 import dominion.game.OrderPurpose
 import dominion.game.Step
@@ -32,7 +37,7 @@ import kotlin.test.assertTrue
  * The questions the engine asks of its own accord, not a card's (the turn's, a response window's,
  * discarding down): each says which it is, or what it's worded from, so a client can word it.
  */
-class QuestionStepsTest : CardTest(players = 2) {
+class QuestionStepsTest : CardTest(players = 3) {
 	@Test
 	fun `the Action phase's, the Treasures' and the buy question say which they are, with no wording`() = runBlocking {
 		game.put(alice.hand, Village)
@@ -128,6 +133,46 @@ class QuestionStepsTest : CardTest(players = 2) {
 		assertEquals(listOf(OrderPurpose.PUT_BACK), alice.script.orderPurposes)
 		assertEquals("putBack", (askedOrder(listOf(), OrderPurpose.PUT_BACK).ask as Ask.Order).purpose)
 		assertEquals("topDeck", (askedOrder(listOf(), OrderPurpose.TOP_DECK).ask as Ask.Order).purpose)
+	}
+
+	@Test
+	fun `a card's questions name it as their asker, and the turn's own name nothing`() {
+		game.put(alice.hand, Village)
+		alice.script.pickNothing()
+		runBlocking { turn.actionPhase() }
+		game.put(alice.hand, Estate)
+		alice.script.pick(Estate)
+		alice.script.pick(Silver)
+		play(Remodel)
+
+		assertEquals(listOf<CardShaped?>(null, Remodel, Remodel), alice.script.askers)
+	}
+
+	@Test
+	fun `a card played by another asks as itself, and the one playing it as itself`() {
+		game.put(alice.hand, Remodel, Estate)
+		alice.script.pick(Remodel)
+		alice.script.pick(Estate)
+		alice.script.pick(Silver)
+		play(ThroneRoom)
+
+		assertEquals(listOf<CardShaped?>(ThroneRoom, Remodel, Remodel), alice.script.askers, "Remodel's second play has nothing to trash")
+	}
+
+	@Test
+	fun `an Attack's victims are asked by it, a response window by nothing, and a Reaction's own question by the Reaction`() {
+		game.put(bob.hand, Moat, Copper, Copper, Copper, Copper)
+		bob.script.pickNothing() // doesn't reveal Moat
+		bob.script.pick(Copper, Copper)
+		play(Militia)
+		assertEquals(listOf<CardShaped?>(null, Militia), bob.script.askers)
+
+		game.put(carol.hand, Watchtower)
+		carol.script.pick(Watchtower) // reveals it when gaining Witch's Curse
+		carol.script.yes()            // trashes the Curse
+		bob.script.pickNothing()      // Bob's Moat, again
+		play(Witch)
+		assertEquals(listOf<CardShaped?>(null, Watchtower), carol.script.askers)
 	}
 
 	@Test

@@ -448,16 +448,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/**
 	 * "Each player bids once, up to [most] Debt, ending with you" (Mountain Pass): from the player
 	 * to this one's left round to this one, each bids more Debt than the highest bid so far, or
-	 * passes. The first bid can be none. [prize] says what for, in the question, and [asker] is
-	 * what's asking (Mountain Pass), for a client that words it. Returns the high bid, or null if
-	 * everyone passed.
+	 * passes. The first bid can be none. [asker] is what's asking (Mountain Pass), which the
+	 * question names as what the bid is for. Returns the high bid, or null if everyone passed.
 	 */
-	suspend fun eachPlayerBids(most: Int, prize: String, asker: CardShaped? = null): Bid? {
+	suspend fun eachPlayerBids(most: Int, asker: CardShaped): Bid? {
 		var high: Bid? = null
 		for (bidder in game.playersAfter(player) + player) {
 			val lowest = high?.let { it.amount + 1 } ?: 0
 			if (lowest > most) break
-			val amount = scopeOf(bidder).chooseBid(lowest..most, prize, high, asker)
+			val amount = scopeOf(bidder).chooseBid(lowest..most, high, asker)
 			game.record(GameEvent.BidMade(bidder.id, amount))
 			if (amount != null) high = Bid(bidder, amount)
 		}
@@ -465,10 +464,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** This player's bid, from [allowed], or null to pass. See [eachPlayerBids]. */
-	private suspend fun chooseBid(allowed: IntRange, prize: String, high: Bid?, asker: CardShaped?): Int? {
+	private suspend fun chooseBid(allowed: IntRange, high: Bid?, asker: CardShaped): Int? {
 		val highest = high?.let { "the high bid is ${it.amount} Debt, by ${if (it.bidder == player) "you" else it.bidder.name}" }
 			?: "no one has bid yet"
-		val prompt = "Bid Debt for $prize? (${allowed.first} to ${allowed.last}, or pass; $highest)"
+		val prompt = "Bid Debt for ${asker.name}? ($highest)"
 		val choice = AmountChoice(prompt, allowed, canPass = true, meaning = ::BidOption, purpose = AmountPurpose.BID, highBid = high, asker = asker)
 		while (true) {
 			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
@@ -1105,11 +1104,12 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/**
 	 * Where [from] is, for a prompt: "from your hand", "from Bob's hand", or for cards set aside by
 	 * [revealFromDeck], "you revealed" or "Bob revealed", and by [lookAtFromDeck], "you're looking
-	 * at". Nothing for zones a prompt needn't name.
+	 * at". Nothing for zones a prompt needn't name. Cards picked out of a zone (the Action cards face
+	 * up in the trash: Necromancer) are from the zone they're all in, as a question sent says.
 	 */
 	private fun sourceOf(from: Iterable<Card>): String? {
 		if (from is SupplyTopCards) return "from ${from.describe()}"
-		if (from !is Zone) return null
+		if (from !is Zone) return from.map { game.zoneOf(it) }.distinct().singleOrNull()?.let(::sourceOf)
 		// `?.let(game::player)`: the zone's owner, if it has one. `game::player` is a function reference.
 		val owner = from.owner?.let(game::player)
 		return when {

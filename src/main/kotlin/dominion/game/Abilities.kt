@@ -504,6 +504,8 @@ class Ability internal constructor(
 	 * one kept in [Abilities], which is the same object all along.
 	 */
 	private val sameAs: SameAbility? = null,
+	/** What asks any question this asks as it resolves: its card's definition, or what said it (a State, a Landmark). */
+	internal val asker: CardShaped? = source?.card?.def,
 ) {
 	/** Whether it's kept in [Abilities] (a play set it up), rather than worked out afresh each time. */
 	internal val isKept: Boolean get() = sameAs == null
@@ -601,7 +603,7 @@ class Ability internal constructor(
 	internal fun response(game: Game, needs: List<Tracked> = emptyList(), resolve: suspend () -> Unit) =
 		Response(
 			source?.card, mandatory = true, needs = needs, ability = sameAs ?: this, label = name,
-			orderCantMatter = orderCantMatter,
+			orderCantMatter = orderCantMatter, asker = asker,
 		) {
 			if ((does as? Triggered)?.once == true) game.abilities.remove(this)
 			resolve()
@@ -730,13 +732,18 @@ internal fun Game.abilitiesInEffect(): List<Ability> {
 			val here = track(card)
 			// `with(card.def)` makes the card's definition a receiver, so its member extension
 			// `whileInPlay` can be called on the scope, as the window calls a Trigger's methods.
-			abilitiesSaid(player, here, Lifetime.WhileRemains(here), card.def.name, from = card) { with(card.def) { whileInPlay() } }
+			abilitiesSaid(player, here, Lifetime.WhileRemains(here), card.def.name, from = card, asker = card.def) { with(card.def) { whileInPlay() } }
 		}
 	}
 	// A `Map` can be gone through as entries, and `(rule, card)` takes each entry apart.
+	// What a rule came from, as something that can ask (Mountain Pass): a Kingdom card, an Event or a Landmark.
+	// `filterIsInstance` keeps the ones of a type: a split pile (Knights) isn't one card.
+	val sources = (kingdom + extraPiles.values).filterIsInstance<CardShaped>() + events + landmarks
 	val fromRules = rulesFrom.flatMap { (rule, source) ->
 		if (rule !is GameRule.GlobalAbilities) emptyList()
-		else players.flatMap { player -> abilitiesSaid(player, null, Lifetime.Unlimited, rule.name ?: source, from = rule, say = rule.setUp) }
+		else players.flatMap { player ->
+			abilitiesSaid(player, null, Lifetime.Unlimited, rule.name ?: source, from = rule, asker = sources.find { it.name == source }, say = rule.setUp)
+		}
 	}
 	// Each player's tokens on Supply piles, from where they are now (Pathfinding, Ferry, Plan).
 	val fromTokens = players.flatMap { player ->
@@ -747,7 +754,7 @@ internal fun Game.abilitiesInEffect(): List<Ability> {
 	// The States each player has (Deluded, Lost in the Woods), as they hold them now.
 	val fromStates = players.flatMap { player ->
 		player.states.flatMap { state ->
-			abilitiesSaid(player, null, Lifetime.Unlimited, state.name, from = state) { with(state) { whileHeld() } }
+			abilitiesSaid(player, null, Lifetime.Unlimited, state.name, from = state, asker = state) { with(state) { whileHeld() } }
 		}
 	}
 	return abilities.inEffect(this) + printed + fromRules + fromTokens + fromStates
@@ -765,6 +772,7 @@ private fun Game.abilitiesSaid(
 	lifetime: Lifetime,
 	name: String,
 	from: Any,
+	asker: CardShaped? = null,
 	say: OngoingScope.() -> Unit,
 ): List<Ability> {
 	val found = mutableListOf<Ability>()
@@ -776,7 +784,7 @@ private fun Game.abilitiesSaid(
 		check((does as? Triggered)?.once != true) { "$name: an ability worked out afresh each time can't happen just once" }
 		val index = saidFor.getOrDefault(subject, 0)
 		saidFor[subject] = index + 1
-		found += Ability(owner, source, lifetime, does, now, about, name, sameAs = SameAbility(from, owner, subject, index))
+		found += Ability(owner, source, lifetime, does, now, about, name, sameAs = SameAbility(from, owner, subject, index), asker = asker)
 	}.say()
 	return found
 }

@@ -379,6 +379,7 @@ class MountainPassTest : CardTest(players = 3, landmarks = listOf(MountainPass))
 		assertEquals(8, alice.vpTokens)
 		assertEquals(2, alice.debt)
 		assertEquals(0, bob.debt)
+		assertEquals(listOf<dominion.game.CardShaped?>(MountainPass), alice.script.askers, "the Landmark asks")
 	}
 
 	@Test

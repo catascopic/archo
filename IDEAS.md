@@ -265,6 +265,24 @@ words but for one (Necromancer's own "face up in the trash"); 4,080 of them it c
 server's words: card questions with words of the card's own (a `source`, a prompt), and option questions with
 `ownPrompt`.
 
+**Every question names what's asking it (protocol 35), and samples keep the wordings together.** `Question.asker` is
+the name of what's resolving innermost when it's asked: the card being played (Remodel, not the Throne Room that
+plays it, once it does), the card whose ability or Reaction resolves (Watchtower), the Event, the Boon or Hex, or
+the Landmark or State whose ability it is (Mountain Pass, Deluded); none for the engine's own questions (the turn's,
+and a response window's: "Reveal a Reaction?" is the engine's, though Moat is offered). `Game` keeps a stack of what's
+resolving (`Game.resolving`), pushed where card code is run: a play's instructions, an Event bought, a Boon or Hex
+received, a response resolving; an `Ability` and a `Response` carry their `asker`. The Python client starts the prompt
+with it ("Remodel: Trash a card from your hand"), unless the prompt names it already.
+
+Wording on the client risks the two wordings drifting apart, so `dominion prompt-samples` plays 60 bot games (fixed
+seeds, random kingdoms from everything) and writes the first question of each kind and prompt, as sent but without the
+piles, to `data/prompt-samples.jsonl`; the client's `tests/test_prompt_samples.py` checks it words each as the server
+does, wherever it words one. Write the samples again after changing a wording on either side. Its first run found
+five differences, each settled the client's way, which took words out of card code: the reaction to an Attack says
+"You played" to the player who played it; a `where` clause comes after the cost (Locusts); Exorcist and Necromancer
+lost their own `source`s (cards picked out of a zone are from that zone, as a question sent says); and the bid names
+its asker in place of a `prize`. The client words 366 of the 386 samples itself.
+
 **Where the cards are is on the question (protocol 26).** `Ask.Cards` and `Ask.Buy` have `zone`, where all
 of the options are, when they're all in one (nearly always); an `OfferedCard` then has no `zone`. Where they
 aren't (Hermit: the discard pile or the hand), there's no question `zone` and each card says its own. The

@@ -344,6 +344,7 @@ class NocturneHexesTest : CardTest(
 		alice.script.pick(Estate, Estate)
 		receives(Poverty)
 		assertEquals(3, alice.hand.size)
+		assertEquals(listOf<dominion.game.CardShaped?>(Poverty), alice.script.askers, "the Hex asks")
 	}
 
 	@Test

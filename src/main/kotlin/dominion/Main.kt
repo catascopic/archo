@@ -40,6 +40,7 @@ import dominion.remote.PreparedGame
 import dominion.remote.Setup
 import dominion.remote.setUp
 import dominion.remote.writeEncyclopedia
+import dominion.remote.writePromptSamples
 import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.IOException
@@ -414,7 +415,8 @@ private inline fun <T> readingWords(read: () -> T): T = try {
 
 /**
  * `dominion serve …` hosts one game, `dominion hub …` any number; `dominion demo …` watches two bots play;
- * `dominion encyclopedia [FILE]` writes the encyclopedia of cards for clients ([writeEncyclopedia]) again.
+ * `dominion encyclopedia [FILE]` writes the encyclopedia of cards for clients ([writeEncyclopedia]) again;
+ * `dominion prompt-samples [FILE]` the questions a client's tests word ([writePromptSamples]).
  */
 fun main(args: Array<String>) {
 	when (args.firstOrNull()) {
@@ -423,6 +425,10 @@ fun main(args: Array<String>) {
 		"encyclopedia" -> {
 			val (entries, withoutText) = writeEncyclopedia(Path.of(args.getOrElse(1) { "data/encyclopedia.json" }))
 			println("Wrote $entries entries, $withoutText of them without text.")
+		}
+		"prompt-samples" -> {
+			val written = writePromptSamples(Path.of(args.getOrElse(1) { "data/prompt-samples.jsonl" }))
+			println("Wrote $written questions.")
 		}
 		else -> DominionCommand().main(args)
 	}

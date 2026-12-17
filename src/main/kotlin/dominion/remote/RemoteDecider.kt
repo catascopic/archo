@@ -247,15 +247,7 @@ class RemoteDecider(
 		}
 		beforeAsking(game)
 		catchUp(game)
-		val coffers = game.coffersSpendableBy(player)
-		val debt = game.debtPayableBy(player)
-		val options = when (val ask = asked.ask) {
-			is Ask.Option -> ask.options
-			is Ask.Options -> ask.options
-			else -> emptyList()
-		}
-		val cards = cardsMentioned(game, listOf(prompt) + options)
-		val question = ServerMessage.Question(id, player.id.index, markup(prompt), coffers, asked.ask, playerView(game, sight), timeline, debt, cards)
+		val question = questionMessage(game, player, sight, id, prompt, asked.ask, timeline)
 		waiting = question
 		outgoing.send(question)
 		val answer = receiveReply(question, read)
@@ -344,6 +336,23 @@ class RemoteDecider(
 	/** The game's events at [indexes], as [sight] sees them. */
 	private fun seenEvents(game: Game, indexes: IntRange, sight: Sight): List<SeenEvent> =
 		indexes.map { index -> SeenEvent(eventData(game, sight.see(game.log[index]))) }
+}
+
+/**
+ * The message that asks [player] [ask], numbered [id], with the table as [sight] sees it now; [prompt]
+ * is the server's own words for it. What [RemoteDecider] sends, and what `dominion prompt-samples`
+ * records ([writePromptSamples]).
+ */
+internal fun questionMessage(game: Game, player: Player, sight: Sight, id: Int, prompt: String, ask: Ask, timeline: Int = 0): ServerMessage.Question {
+	val options = when (ask) {
+		is Ask.Option -> ask.options
+		is Ask.Options -> ask.options
+		else -> emptyList()
+	}
+	return ServerMessage.Question(
+		id, player.id.index, markup(prompt), game.coffersSpendableBy(player), ask, playerView(game, sight), timeline,
+		game.debtPayableBy(player), cardsMentioned(game, listOf(prompt) + options), game.asker?.name,
+	)
 }
 
 /**

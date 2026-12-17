@@ -82,9 +82,13 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	/** The qualifiers, in the order they were added. */
 	internal val qualifierParts: List<Qualifier> get() = qualifiers
 
-	/** The noun phrase, without an article: "Treasure other than Copper", "cards costing up to $4". */
+	/**
+	 * The noun phrase, without an article: "Treasure other than Copper", "cards costing up to $4".
+	 * A [where]'s words come last, however it was built ("a card costing less than $6 sharing a type
+	 * with Gold": Locusts), as a client words it. `sortedBy` keeps the order of those it ranks the same.
+	 */
 	fun noun(plural: Boolean = false): String =
-		(listOf(head.noun(plural)) + qualifiers.map { it.description }).joinToString(" ")
+		(listOf(head.noun(plural)) + qualifiers.sortedBy { it is Where }.map { it.description }).joinToString(" ")
 
 	/** One of these, with its article: "a Treasure", "an Action card". */
 	fun one(): String = withArticle(noun())

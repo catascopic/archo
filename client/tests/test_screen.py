@@ -123,6 +123,16 @@ class Showing(unittest.TestCase):
 		self.assertIn("Skip", text.replace(client.screen.paint("Silver"), "").replace(client.screen.paint("Copper"), ""))
 		self.assertEqual("Gold: " + client.screen.paint("Silver"), client.prompt({"prompt": "Gold: Silver", "cards": ["Silver"], "view": view(), "player": 0}, ask_from_json({"type": "option", "options": ["a"], "ownPrompt": True})))
 
+	def test_a_prompt_starts_with_what_s_asking_unless_it_names_it(self):
+		client = Client(Screen(colors=True, write=lambda text: None), lambda: None)
+		client.screen.book = CardBook(CARDS)
+		ask = ask_from_json({"type": "option", "options": ["a"], "ownPrompt": True})
+		question = {"prompt": "Trash a card", "view": view(), "player": 0}
+		self.assertEqual(client.screen.paint("Remodel") + ": Trash a card", client.prompt({**question, "asker": "Remodel"}, ask))
+		self.assertEqual("Trash a card", client.prompt(question, ask), "the engine's own questions name nothing")
+		named = {**question, "prompt": "Reveal Moat?", "cards": ["Moat"], "asker": "Moat"}
+		self.assertEqual("Reveal " + client.screen.paint("Moat") + "?", client.prompt(named, ask), "named once")
+
 	def test_cards_to_put_back_in_an_order_are_painted(self):
 		shown = []
 		client = Client(Screen(colors=True, write=shown.append), lambda: "")

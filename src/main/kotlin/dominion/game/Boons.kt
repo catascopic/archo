@@ -233,7 +233,7 @@ fun PlayerScope.takeBoon(): Boon? = boonPlaces.take(game, player)
 /** Receives [boon], wherever it is: does what it says. Receiving doesn't move it (Druid's stay set aside). */
 suspend fun PlayerScope.receive(boon: Boon) {
 	game.record(GameEvent.BoonReceived(player.id, boon))
-	with(boon) { BoonScope(game, player, boon).effect() }
+	game.resolving(boon) { with(boon) { BoonScope(game, player, boon).effect() } }
 }
 
 /** Done receiving [boon], which this player took: it's discarded, unless it says to keep it until Clean-up. */
@@ -274,5 +274,5 @@ suspend fun PlayerScope.othersReceiveNextHex() {
 /** Receives [hex], which someone took: does what it says. Receiving doesn't move it. */
 suspend fun PlayerScope.receive(hex: Hex) {
 	game.record(GameEvent.HexReceived(player.id, hex))
-	with(hex) { HexScope(game, player, hex).effect() }
+	game.resolving(hex) { with(hex) { HexScope(game, player, hex).effect() } }
 }

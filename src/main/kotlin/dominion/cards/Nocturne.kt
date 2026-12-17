@@ -202,7 +202,7 @@ object Exorcist : KingdomCard("Exorcist", 4), Night {
 	override suspend fun Play.effect() {
 		val trashed = trashFromHand(AnyCard) ?: return
 		val spirits = inGamesUsingThis.mapNotNull { game.pile(it)?.top }
-		val spirit = chooseCard(SpiritCard costing lessThan(trashed.def), spirits, Purpose.GAIN, optional = false, source = "from the Spirit piles")
+		val spirit = chooseCard(SpiritCard costing lessThan(trashed.def), spirits, Purpose.GAIN, optional = false)
 			?: return
 		gain(spirit)
 	}
@@ -307,7 +307,8 @@ object Necromancer : KingdomCard("Necromancer", 4), Action {
 	override suspend fun Play.effect() {
 		val faceDown = turn.extensions.getOrPut(::FaceDown)
 		val faceUp = game.trash.filter { it !in faceDown.cards }
-		val chosen = chooseCard(ActionCard except CardType.DURATION, faceUp, Purpose.PLAY, optional = false, source = "face up in the trash")
+		// Only the cards face up are offered, which says enough.
+		val chosen = chooseCard(ActionCard except CardType.DURATION, faceUp, Purpose.PLAY, optional = false)
 			?: return
 		faceDown.cards += chosen
 		playLeavingIt(chosen)

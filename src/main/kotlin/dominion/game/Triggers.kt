@@ -184,6 +184,8 @@ class Response(
 	 * [Ability.orderCantMatter].
 	 */
 	internal val orderCantMatter: Boolean = false,
+	/** What asks any question it asks as it resolves: its card's definition, or the ability's ([Ability.asker]). */
+	internal val asker: CardShaped? = source?.def,
 	val resolve: suspend () -> Unit,
 ) {
 
@@ -285,7 +287,8 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 				responses.distinctBy { it.source ?: it.label }.size == 1 ||
 					responses.all { it.orderCantMatter } && responses.distinctBy { it.source?.def ?: it.label }.size == 1
 				) -> offers[0]
-			else -> scope.chooseResponse(occurrences, offers)
+			// The window's own question is the engine's, whatever set it off.
+			else -> resolving(null) { scope.chooseResponse(occurrences, offers) }
 		}
 		if (chosen == null) {
 			i += 1 // this player is done, unless someone after them does something
@@ -294,7 +297,7 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
 				used += chosen.key
 				triggered.getValue(scope.player).remove(chosen.key)
 			}
-			chosen.response.resolve()
+			resolving(chosen.response.asker) { chosen.response.resolve() }
 			now = null // something happened, so what anyone could respond with may have changed
 			i = 0
 		}
@@ -382,7 +385,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 	val next = if (mustChoose) "Choose which ability resolves next" else "Use an ability?"
 	val occurrence = occurrences.first()
 	val prompt = when (occurrence) {
-		is Occurrence.AttackPlayed -> "${occurrence.attack.player} played ${occurrence.attack.card.def}. Reveal a Reaction?"
+		is Occurrence.AttackPlayed -> "${who(occurrence.attack.player)} played ${occurrence.attack.card.def}. Reveal a Reaction?"
 		is Occurrence.CardPlayed -> "You played ${occurrence.play.card.def}. $next"
 		is Occurrence.CardBought -> "${who(occurrence.buyer)} bought ${occurrence.bought.def}. $next"
 		// Someone else's gain can set off your abilities too (Monkey), and so can their trashing

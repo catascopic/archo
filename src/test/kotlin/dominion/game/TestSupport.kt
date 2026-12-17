@@ -113,11 +113,15 @@ class ScriptedDecider : Decider {
 	/** The prompt of every question answered so far, in order (not those a Coffers spend put off). */
 	val prompts = mutableListOf<String>()
 
+	/** What was asking each card, option and amount question so far ([Game.asker]), in order. */
+	val askers = mutableListOf<CardShaped?>()
+
 	/** Every card question asked so far, so a test can check what was offered. */
 	val cardChoices = mutableListOf<CardChoice>()
 
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
 		spending()?.let { return it }
+		askers += game.asker
 		cardChoices += choice
 		val step = next<PickCards>(player, choice.prompt)
 		return Answer.Chosen(pickMatching(step.defs, choice.options, choice.prompt))
@@ -128,6 +132,7 @@ class ScriptedDecider : Decider {
 
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> {
 		spending()?.let { return it }
+		askers += game.asker
 		optionChoices += choice
 		val step = next<PickOption>(player, choice.prompt)
 		return Answer.Chosen(step.index ?: choice.labels.indexOf(step.label).takeIf { it >= 0 }
@@ -139,6 +144,7 @@ class ScriptedDecider : Decider {
 
 	override suspend fun chooseOptions(game: Game, player: Player, choice: OptionChoice, count: Int): Answer<List<Int>> {
 		spending()?.let { return it }
+		askers += game.asker
 		severalChoices += choice
 		return Answer.Chosen(next<PickOptions>(player, choice.prompt).labels.map { label ->
 			choice.labels.indexOf(label).takeIf { it >= 0 }
@@ -151,6 +157,7 @@ class ScriptedDecider : Decider {
 
 	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int?> {
 		spending()?.let { return it }
+		askers += game.asker
 		amountChoices += choice
 		val amount = next<PickAmount>(player, choice.prompt).amount
 		if (!choice.allows(amount)) throw AssertionError("${amount ?: "Passing"} doesn't answer \"${choice.prompt}\": ${choice.range}")

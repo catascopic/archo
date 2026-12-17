@@ -278,7 +278,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 				game.respondTo(Occurrence.AttackPlayed(play))
 			}
 			val instructions = instructionsFor(play)
-			play.instructions()
+			game.resolving(card.def) { play.instructions() }
 			game.respondTo(Occurrence.CardPlayed(play))
 			PlayOutcome(play.thisCard, play.setUpHere.toList())
 		}
@@ -446,7 +446,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		record.recordEventBought(event)
 		game.record(GameEvent.EventBought(player.id, event))
 		you.plusDebt(event.cost.debt)
-		with(event) { EventScope(this@Turn, event).effect() }
+		game.resolving(event) { with(event) { EventScope(this@Turn, event).effect() } }
 	}
 
 	/**
