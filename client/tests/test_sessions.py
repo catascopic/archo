@@ -479,6 +479,31 @@ class Sessions(unittest.TestCase):
 		self.assertNotIn("VP", supply[-1], "none on Wall")
 		self.assertTrue(lines_with(cards[-1], "Wall", "(Landmark):", "first 15"), cards)
 
+	def test_the_boons_are_shown_with_the_supply_the_status_and_the_cards(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS, boons=["The Sea's Gift", "The Field's Gift"])
+		table = view()
+		table["players"][1]["boons"] = ["The Field's Gift"]
+		table["boons"] = {"deckSize": 9, "discardSize": 2, "discardTop": "The Sea's Gift", "setAside": ["The Sun's Gift"]}
+		client.show_supply(PlayerView.from_json(table))
+		supply = "".join(shown).strip().splitlines()
+		self.assertTrue(lines_with(supply[-1], "9", "2", "The Sea's Gift", "The Sun's Gift"), supply)
+		shown.clear()
+		client.show_full_status(PlayerView.from_json(table), 0)
+		self.assertTrue(lines_with("".join(shown), "Bot", "The Field's Gift"), "in front of Bot")
+		shown.clear()
+		client.show_cards()
+		cards = "".join(shown).strip().splitlines()
+		self.assertTrue(lines_with(cards[-1], "The Field's Gift", "+1 Action"), cards)
+
+	def test_a_game_without_boons_shows_none(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS)
+		client.show_supply(PlayerView.from_json(view()))
+		self.assertNotIn("Boons", "".join(shown))
+
 	def test_the_supply_names_the_card_on_top_of_a_pile_named_otherwise(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)

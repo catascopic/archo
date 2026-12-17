@@ -3,6 +3,7 @@ package dominion.remote
 import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_LANDMARKS
 import dominion.cards.EVERY_CARD
+import dominion.game.Boon
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.PileForToken
@@ -17,7 +18,7 @@ import kotlinx.serialization.Serializable
  *    constant ("COINS"), [group] the enum's name ("Choice": a card with two kinds of choice has
  *    two), and [card] the card (or Event or Landmark) it belongs to, if it's in one. Together
  *    they name the option for good: `Minion`, `Choice`, `COINS`.
- *  - `"card"`: a card, by [name]; `"pile"`: a Supply pile, by [name].
+ *  - `"card"`: a card, by [name]; `"pile"`: a Supply pile, by [name]; `"boon"`: a Boon, by [name] (Druid's).
  *  - `"yesNo"`: [name] is `"yes"` or `"no"`, and [card] the card asking.
  *  - `"none"`: none of the above, where that's an option (a Reaction not revealed).
  *  - `"other"`: anything else, which a client can show only by its label (an Embargo token to use).
@@ -46,5 +47,6 @@ internal fun optionKey(value: Any?, asker: CardDef? = null): OptionKey = when (v
 	is SupplyPile -> OptionKey("pile", name = value.name)
 	is PileForToken -> OptionKey("pile", name = value.pile.name)
 	is Boolean -> OptionKey("yesNo", name = if (value) "yes" else "no", card = asker?.name)
+	is Boon -> OptionKey("boon", name = value.name)
 	else -> OptionKey("other")
 }

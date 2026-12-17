@@ -1,9 +1,21 @@
 package dominion.bots
 
 import dominion.cards.Altar
+import dominion.cards.BlessedVillage
+import dominion.cards.Pixie
+import dominion.cards.TheEarthsGift
+import dominion.cards.TheFieldsGift
+import dominion.cards.TheForestsGift
+import dominion.cards.TheMountainsGift
+import dominion.cards.TheRiversGift
+import dominion.cards.TheSeasGift
+import dominion.cards.TheSkysGift
+import dominion.cards.TheSwampsGift
+import dominion.cards.TheWindsGift
 import dominion.game.AmountChoice
 import dominion.game.AttackReaction
 import dominion.game.BidOption
+import dominion.game.Boon
 import dominion.game.BuyChoice
 import dominion.game.Cost
 import dominion.game.PaymentChoice
@@ -37,6 +49,7 @@ import dominion.cards.Courser
 import dominion.cards.Crown
 import dominion.cards.CrystalBall
 import dominion.cards.Curse
+import dominion.cards.CursedGold
 import dominion.cards.DeathCart
 import dominion.cards.DevilsWorkshop
 import dominion.cards.Exorcist
@@ -160,6 +173,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	override suspend fun confirm(game: Game, player: Player, choice: YesNoChoice): Answer<Boolean> =
 		Answer.Chosen(when (choice.purpose) {
 			Purpose.TOP_DECK -> worthTopDecking(game, player, choice.card)
+			// Pixie: given up only for a Boon worth having twice, which it has just discarded.
+			Purpose.TRASH if choice.card.def == Pixie -> game.boons?.discardTop in BOONS_WORTH_A_PIXIE
 			Purpose.TRASH -> isJunk(game, player, choice.card.def) || surplus(game, player, choice.card.def) > 0
 			// The top card of its deck (Jack of All Trades): discarded unless it's worth drawing.
 			Purpose.DISCARD -> !worthTopDecking(game, player, choice.card)
@@ -402,7 +417,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		// know what the others want.
 		if (values.all { it is SupplyPile }) return values.indexOfFirst { (it as SupplyPile).name == Curse.name }.coerceAtLeast(0)
 		val actionScore = actionScore(game, player)
-		return values.indices.maxBy { optionScore(choice.options[it], actionScore, player) } // the first of any ties
+		return values.indices.maxBy { optionScore(game, choice.options[it], actionScore, player) } // the first of any ties
 	}
 
 	/** A number for [choice], by what the numbers mean ([AmountChoice.meaning]); the least, for one it doesn't know. */
@@ -447,10 +462,10 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	/** The [count] best-sounding options, by the same scores as [pickOption]. */
 	private fun pickOptions(game: Game, player: Player, choice: OptionChoice, count: Int): List<Int> {
 		val actionScore = actionScore(game, player)
-		return choice.options.indices.sortedByDescending { optionScore(choice.options[it], actionScore, player) }.take(count) // stable: ties keep card order
+		return choice.options.indices.sortedByDescending { optionScore(game, choice.options[it], actionScore, player) }.take(count) // stable: ties keep card order
 	}
 
-	private fun optionScore(option: Option, actionScore: Int, player: Player): Int {
+	private fun optionScore(game: Game, option: Option, actionScore: Int, player: Player): Int {
 		// Native Village: take the mat's cards back once there are a few, else keep stashing.
 		if (option.value == NativeVillage.Choice.TAKE) {
 			// `get`, not `getOrPut`: looking shouldn't make a mat. No mat yet means nothing on it.
@@ -459,7 +474,25 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		}
 		// Pirate Ship: raid until the mat makes $3, then take the money.
 		if (option.value == PirateShip.Choice.RAID) return if (player.extensions.getOrPut(PirateShip::Mat).tokens < 3) 5 else -1
+		// Druid: the Boon it likes best.
+		(option.value as? Boon)?.let { return boonScore(it) }
+		// Blessed Village: a Boon of +Actions, +Buy, $ or cards is wasted outside its own Action phase, so it waits.
+		if (option.value == BlessedVillage.Choice.NEXT_TURN) {
+			val boon = game.boons?.inFrontOf(player)?.lastOrNull()
+			val inOwnActionPhase = game.currentTurn?.let { it.player == player && it.phase == Phase.ACTION } == true
+			return if (boon in BOONS_FOR_THE_ACTION_PHASE && !inOwnActionPhase) 2 else 0
+		}
+		if (option.value == BlessedVillage.Choice.NOW) return 1
 		return labelScore(option.label, actionScore)
+	}
+
+	/** How much the bot likes receiving [boon], for Druid's choice: gains and money first. */
+	private fun boonScore(boon: Boon): Int = when (boon) {
+		TheMountainsGift -> 6
+		TheFieldsGift, TheForestsGift -> 5
+		TheSeasGift, TheRiversGift -> 4
+		TheSkysGift, TheEarthsGift, TheSwampsGift -> 3
+		else -> 1
 	}
 
 	/** How good an option sounds, from its wording ("+2 Actions", "Gain a Gold"). */
@@ -623,7 +656,10 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * The $ is counted as printed, so Treasures that do more than make $ (Venture, Bank) are guesses.
 	 */
 	private fun treasuresToPlay(game: Game, player: Player, options: List<Card>): List<Card> {
-		val all = options.filter { it.def != Investment || investmentWorthPlaying(game, player) }.sortedBy { treasureOrder(it.def) }
+		val all = options
+			.filter { it.def != Investment || investmentWorthPlaying(game, player) }
+			.filter { it.def != CursedGold || cursedGoldWorthPlaying(game, player, options) }
+			.sortedBy { treasureOrder(it.def) }
 		val coppers = options.filter { it.def == Copper }
 		return if (coppers.isNotEmpty() && holdsCoppersFor(game, player, options)) all - coppers.toSet() else all
 	}
@@ -634,6 +670,19 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 */
 	private fun investmentWorthPlaying(game: Game, player: Player): Boolean =
 		hasJunkToTrash(game, player, Investment) || cashesInInvestment(game, player)
+
+	/**
+	 * Cursed Gold gains a Curse, so it's worth playing only if its $3 buys a card the bot wants more
+	 * than any the rest of its money buys. Out of its own turn (no buying), it plays it.
+	 */
+	private fun cursedGoldWorthPlaying(game: Game, player: Player, treasures: List<Card>): Boolean {
+		val turn = game.currentTurn?.takeIf { it.player == player } ?: return true
+		val without = turn.coins + treasures.filter { it.def != CursedGold }.sumOf { game.baseCoinValueOf(it.def) ?: 0 }
+		fun bestFor(coins: Int): Int = game.supply.topCards.map { it.def }
+			.filter { game.costOf(it).coins <= coins && game.costOf(it).potions <= turn.potions && game.canBuy(player, it) }
+			.maxOfOrNull { gainPriority(game, player, it) } ?: 0
+		return bestFor(without + (game.baseCoinValueOf(CursedGold) ?: 0)) > bestFor(without)
+	}
 
 	/** Investment's VP are worth losing it for at 3 or more, or 1 or more near the end. */
 	private fun cashesInInvestment(game: Game, player: Player): Boolean {
@@ -905,6 +954,12 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 		/** The tokens Teacher moves, in the order the bot puts them out. */
 		val TEACHER_TOKENS: List<PileToken> = listOf(PileToken.PLUS_CARD, PileToken.PLUS_ACTION, PileToken.PLUS_COIN, PileToken.PLUS_BUY)
+
+		/** The Boons Pixie trashes itself to receive twice: two Silvers, or twice the money. */
+		val BOONS_WORTH_A_PIXIE: Set<Boon> = setOf(TheMountainsGift, TheFieldsGift, TheForestsGift)
+
+		/** The Boons that are worth more received in the bot's own Action phase than in its Buy phase. */
+		val BOONS_FOR_THE_ACTION_PHASE: Set<Boon> = setOf(TheFieldsGift, TheForestsGift, TheSeasGift, TheWindsGift)
 
 		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader, Altar, Forager, JunkDealer, Rats, Exorcist)
 

@@ -1,6 +1,7 @@
 package dominion.bots
 
 import dominion.cards.Altar
+import dominion.cards.Cemetery
 import dominion.cards.Changeling
 import dominion.game.CardDef
 import dominion.game.CardType
@@ -46,6 +47,7 @@ import dominion.cards.Estate
 import dominion.cards.Footpad
 import dominion.cards.Gold
 import dominion.cards.Hoard
+import dominion.cards.Idol
 import dominion.cards.Investment
 import dominion.cards.JackOfAllTrades
 import dominion.cards.Jester
@@ -227,6 +229,7 @@ object BalancedBuyRules : BuyRules {
 			Province -> 100
 			Platinum -> 70
 			Duchy if nearEnd(game, 4) -> 60
+			Cemetery if nearEnd(game, 4) -> 30 // 2 VP for $4, where a Duchy is out of reach
 			Bank -> 55 // only at $7, where it usually beats Gold in a deck of money
 			Gold -> 50
 			Estate if nearEnd(game, 2) -> 20
@@ -239,6 +242,7 @@ object BalancedBuyRules : BuyRules {
 			Collection if copiesOwned < 2 -> 13 // a Silver with +1 Buy, and VP for the Actions it buys
 			Anvil if copiesOwned < 2 -> 11 // $1, and a Copper discarded for a Silver or a $4 Action
 			Venture -> 12 // a Silver that finds another Treasure
+			Idol if copiesOwned < 2 -> 12 // $2, and a Boon or a Curse for the others
 			Plunder -> 12 // a Silver that scores
 			Rocks -> 11 // a Silver that brings another
 			RoyalSeal -> 11 // a Silver that can put good gains on the deck

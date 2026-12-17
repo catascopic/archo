@@ -32,8 +32,8 @@ val ALL_KINGDOM_CARDS: List<KingdomPile> = buildList {
 /**
  * The cards that aren't Kingdom cards or basic cards: those that come with a Kingdom card, in
  * piles outside the Supply (Joust's Rewards, Tournament's Prizes, Dark Ages' Spoils, Madman and
- * Mercenary, Adventures' Traveller upgrades, Nocturne's Spirits) or in it (the Ruins, with a Looter), and the Shelters, which some
- * games start with instead of Estates.
+ * Mercenary, Adventures' Traveller upgrades, Nocturne's Spirits and Wishes) or in it (the Ruins, with a Looter), the Zombies,
+ * and what some games start with: the Shelters instead of Estates, the Heirlooms instead of Coppers.
  */
 val NON_KINGDOM_CARDS: List<CardDef> = REWARDS + PRIZES + DARK_AGES_NON_SUPPLY + TRAVELLER_UPGRADES + RUINS + SHELTERS + NOCTURNE_NON_SUPPLY
 
@@ -93,10 +93,12 @@ val EXPANSION_LANDMARKS: Map<String, List<Landmark>> = mapOf("Empires" to EMPIRE
  * What a card type brings to a game where any Kingdom card has it, as [KingdomPile.inGamesUsingThis]
  * does for one pile: "If any Kingdom card has the type Looter, include a Ruins pile" (Rules §
  * "Special setup"). By printed type: what changes a card's types during a game doesn't change
- * its pile's. Later sets add more (Fate: the Boons; Doom: the Hexes; Liaison: an Ally).
+ * its pile's. Fate brings the Boons, and the Will-o'-Wisps for The Swamp's Gift; later sets add more
+ * (Doom: the Hexes; Liaison: an Ally).
  */
 val RULES_BY_TYPE: Map<CardType, List<GameRule>> = mapOf(
 	CardType.LOOTER to listOf(Ruins),
+	CardType.FATE to listOf(Boons, WillOWisp.Pile),
 )
 
 /**

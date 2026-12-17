@@ -214,4 +214,16 @@ sealed interface GameEvent {
 	data class DeckPutIntoDiscardPile(val player: PlayerId, val count: Int) : GameEvent
 
 	data class Shuffled(val player: PlayerId, val cardCount: Int) : GameEvent
+
+	/** [player] took [boon] from the Boon deck: it's in front of them until they've received it. */
+	data class BoonTaken(val player: PlayerId, val boon: Boon) : GameEvent
+
+	/** [player] received [boon]: what it does follows. */
+	data class BoonReceived(val player: PlayerId, val boon: Boon) : GameEvent
+
+	/** [player] discarded [boon] to the Boon discard pile, from in front of them, or from the deck (Pixie). */
+	data class BoonDiscarded(val player: PlayerId, val boon: Boon) : GameEvent
+
+	/** The Boon discard pile was shuffled into a new Boon deck of [count]. */
+	data class BoonsShuffled(val count: Int) : GameEvent
 }

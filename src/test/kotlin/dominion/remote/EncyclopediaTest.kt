@@ -3,6 +3,7 @@ package dominion.remote
 import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.ALL_LANDMARKS
+import dominion.cards.BOONS
 import dominion.cards.EVERY_CARD
 import dominion.cards.Potion
 import dominion.game.KingdomCard
@@ -35,9 +36,9 @@ class EncyclopediaTest {
 	}
 
 	@Test
-	fun `every card, Event and Landmark is in it once, with its text`() {
+	fun `every card, Event, Landmark and Boon is in it once, with its text`() {
 		val inGame = (EVERY_CARD.map { it.name } + ALL_KINGDOM_CARDS.flatMap { it.kinds.map { card -> card.name } } +
-			ALL_EVENTS.map { it.name } + ALL_LANDMARKS.map { it.name } + Potion.name +
+			ALL_EVENTS.map { it.name } + ALL_LANDMARKS.map { it.name } + BOONS.map { it.name } + Potion.name +
 			ALL_KINGDOM_CARDS.filter { it !is KingdomCard }.map { it.name } + listOf("Ruins", "Prizes", "Rewards")).toSet()
 		val names = entries.map { it["name"]!!.jsonPrimitive.content }
 		assertEquals(inGame, names.toSet(), "the cards in the game and in the file")
@@ -55,6 +56,7 @@ class EncyclopediaTest {
 		assertEquals(listOf("+4 Cards\n+1 Buy\nEach other player draws a card."), entry("Council Room")["text"]!!.jsonArray.map { it.jsonPrimitive.content }, "one string, but for a dividing line")
 		assertEquals(2, entry("Moat")["text"]!!.jsonArray.size, "a dividing line starts a new string")
 		assertEquals(null, entry("Wall")["cost"], "a Landmark has no cost")
+		assertEquals("""{"name":"The Sea's Gift","types":["Boon"],"text":["+1 Card"]}""", entry("The Sea's Gift").toString(), "nor a Boon")
 		assertEquals("""{"debt":8}""", entry("City Quarter")["cost"].toString(), "a cost with only Debt")
 	}
 

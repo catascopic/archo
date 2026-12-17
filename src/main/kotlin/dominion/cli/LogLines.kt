@@ -89,6 +89,10 @@ class LogLines(private val game: Game) {
 		is GameEvent.DeckPutIntoDiscardPile ->
 			"  ${name(event.player)} puts their deck (${count(event.count, "card")}) into their discard pile"
 		is GameEvent.Shuffled -> "  ${name(event.player)} shuffles (${count(event.cardCount, "card")})"
+		is GameEvent.BoonTaken -> "  ${name(event.player)} takes ${event.boon}"
+		is GameEvent.BoonReceived -> "  ${name(event.player)} receives ${event.boon}"
+		is GameEvent.BoonDiscarded -> "  ${name(event.player)} discards ${event.boon}"
+		is GameEvent.BoonsShuffled -> "  The Boons are shuffled (${count(event.count, "Boon")})"
 	}
 
 	/**

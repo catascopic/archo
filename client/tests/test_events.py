@@ -37,7 +37,24 @@ def discarded(name, player=0):
 	return moved(name, zone_ref("HAND", "hand", player), zone_ref("DISCARD", "discard pile", player), "DISCARD")
 
 
+def boon(kind, name, player=0):
+	return {"event": {"type": kind, "player": player, "boon": name}}
+
+
 class Lines(unittest.TestCase):
+	def test_a_boon_taken_and_received_has_a_line_each_and_its_discard_none(self):
+		lines = lines_of(boon("boonTaken", "The Sea's Gift", 1), boon("boonReceived", "The Sea's Gift", 1), boon("boonDiscarded", "The Sea's Gift", 1))
+		self.assertEqual(2, len(lines))
+		self.assertTrue(all("Ann" in line and "The Sea's Gift" in line for line in lines))
+
+	def test_a_boon_discarded_from_the_deck_without_being_taken_has_a_line(self):
+		lines = lines_of(boon("boonDiscarded", "The Mountain's Gift"))
+		self.assertEqual(1, len(lines))
+		self.assertIn("The Mountain's Gift", lines[0])
+
+	def test_the_boons_being_shuffled_has_a_line(self):
+		self.assertEqual(1, len(lines_of({"event": {"type": "boonsShuffled", "count": 12}})))
+
 	def test_a_turn_starts_with_whose_it_is(self):
 		mine, hers = lines_of(turn_started(1, 0), viewer=0), lines_of(turn_started(2, 1), viewer=0)
 		self.assertIn("1", mine[0])

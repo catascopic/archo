@@ -71,7 +71,19 @@ enum class CardType(private val label: String) {
 	 * Nocturne: the three cards Necromancer's setup puts in the trash (Zombie Apprentice, Zombie
 	 * Mason, Zombie Spy). They belong to no pile. Printed last: "Action–Zombie".
 	 */
-	ZOMBIE("Zombie");
+	ZOMBIE("Zombie"),
+
+	/**
+	 * Nocturne: a card a Kingdom card puts in every starting deck instead of a Copper (Pasture),
+	 * belonging to no pile. See [GameRule.Heirloom]. Printed last: "Treasure–Victory–Heirloom".
+	 */
+	HEIRLOOM("Heirloom"),
+
+	/**
+	 * Nocturne: cards that receive Boons (Bard), which bring the Boon deck into the game. Printed
+	 * last: "Treasure–Attack–Fate" (Idol).
+	 */
+	FATE("Fate");
 
 	override fun toString() = label
 
@@ -87,6 +99,7 @@ enum class CardType(private val label: String) {
 		private val PRINTED_ORDER = listOf(
 			ACTION, TREASURE, NIGHT, DURATION, ATTACK, TRAVELLER, RESERVE, KNIGHT, VICTORY, CASTLE, CURSE,
 			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER, GATHERING, SPIRIT, ZOMBIE,
+			HEIRLOOM, FATE,
 		)
 
 		init {
@@ -203,7 +216,7 @@ abstract class CardDef(
 /**
  * Something a card changes for the whole game, wherever the cards it's about are, when it's in
  * the game. See [KingdomPile.inGamesUsingThis]. More kinds will come with the cards that need them
- * (Boons for Druid).
+ * (Hexes for the Doom cards).
  */
 sealed interface GameRule {
 	/**
@@ -282,6 +295,22 @@ sealed interface GameRule {
 	 */
 	class ExtraKingdomPile(val name: String, val inSupply: Boolean, val allows: (KingdomPile) -> Boolean) : GameRule {
 		override fun toString() = name
+	}
+
+	/**
+	 * "Heirloom: [card]" (Nocturne: Shepherd's Pasture): every player starts with [card] instead of
+	 * one of their 7 Coppers (Rules § I, "Special setup"). An Heirloom belongs to no pile, as a
+	 * Shelter doesn't, so nothing can return or exchange one. A `data class`, so two rules for the
+	 * same card are one.
+	 */
+	data class Heirloom(val card: CardDef) : GameRule
+
+	/**
+	 * The Boon deck (Nocturne): [boons], shuffled face down, which "receive a Boon" takes from. The
+	 * Fate type brings it (Rules § I, "Special setup"). See [BoonPlaces].
+	 */
+	class BoonDeck(val boons: List<Boon>) : GameRule {
+		override fun toString() = "Boons"
 	}
 }
 

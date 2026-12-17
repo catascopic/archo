@@ -74,6 +74,7 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	cards = game.cardsInGame.map { it.name },
 	events = game.events.map { it.name },
 	landmarks = game.landmarks.map { it.name },
+	boons = game.boons?.all?.map { it.name }.orEmpty(),
 	cheats = cheats,
 	bots = bots,
 	undo = undo,
@@ -176,6 +177,10 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.Revealed -> EventData.Revealed(event.player.index, event.cards.map(::seenCard), event.wholeHand)
 	is GameEvent.DeckPutIntoDiscardPile -> EventData.DeckPutIntoDiscardPile(event.player.index, event.count)
 	is GameEvent.Shuffled -> EventData.Shuffled(event.player.index, event.cardCount)
+	is GameEvent.BoonTaken -> EventData.BoonTaken(event.player.index, event.boon.name)
+	is GameEvent.BoonReceived -> EventData.BoonReceived(event.player.index, event.boon.name)
+	is GameEvent.BoonDiscarded -> EventData.BoonDiscarded(event.player.index, event.boon.name)
+	is GameEvent.BoonsShuffled -> EventData.BoonsShuffled(event.count)
 }
 
 /**
@@ -217,6 +222,7 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 				score = game.score(player),
 				debt = player.debt,
 				tokens = player.extensions.shown().map(::markup),
+				boons = game.boons?.inFrontOf(player)?.map { it.name }.orEmpty(),
 			)
 		},
 		supply = game.supply.piles.map { pile ->
@@ -241,6 +247,7 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 		typesNow = typesNow(game),
 		costsNow = costsNow(game),
 		landmarkVp = game.landmarks.associate { it.name to game.vpOn(it) },
+		boons = game.boons?.let { BoonsInfo(it.deckSize, it.discardSize, it.discardTop?.name, it.setAside.map { boon -> boon.name }) },
 	)
 }
 

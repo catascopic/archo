@@ -9,7 +9,7 @@ from . import menu
 from .autoplay import SETTINGS, Autoplay
 from .events import EventRenderer
 from .messages import (
-	Ask, AmountAsk, BuyAsk, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
+	Ask, AmountAsk, BoonsInfo, BuyAsk, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
 )
 from .prompts import worded
@@ -426,7 +426,7 @@ class Client:
 		if setup is not None and setup["seed"] != self.lobby_seed:
 			self.lobby_seed = setup["seed"]
 			cards = [*setup["kingdom"], *setup.get("extraPiles", {}).values()]
-			self.screen.book = CardBook(cards, setup.get("events", []), setup.get("landmarks", []))
+			self.screen.book = CardBook(cards, setup.get("events", []), setup.get("landmarks", []), boons=setup.get("boons", []))
 			self.line()
 			self.show_setup(setup)
 			self.line()
@@ -545,7 +545,7 @@ class Client:
 			self.line(f"Your last {taken_back} decision(s) are taken back too.")
 
 	def welcome(self, message: dict) -> None:
-		self.screen.book = CardBook(message["cards"], message.get("events", []), message.get("landmarks", []))
+		self.screen.book = CardBook(message["cards"], message.get("events", []), message.get("landmarks", []), boons=message.get("boons", []))
 		self.players = message["players"]
 		self.you = message["you"]
 		self.cheats = message.get("cheats", False)
@@ -583,6 +583,8 @@ class Client:
 			self.line("Landmarks: " + ", ".join(self.screen.paint_landmark(landmark) for landmark in landmarks))
 		for pile, card in welcome.get("extraPiles", {}).items():
 			self.line(f"{pile}: {self.screen.paint(card)}")
+		if welcome.get("boons"):
+			self.line("With Boons.")
 		if welcome.get("colonies"):
 			self.line("With Platinum and Colony.")
 		if welcome.get("shelters"):
@@ -1094,6 +1096,8 @@ class Client:
 				self.line(f"{whose} {zone.zone.name}: {contents}")
 			for text in each.tokens:
 				self.line(f"{whose} {text}")
+			if each.boons:
+				self.line(f"{whose} Boons: {", ".join(map(self.screen.paint_boon, each.boons))}")
 			if each.vp_tokens > 0:
 				self.line(f"{whose} VP tokens: {each.vp_tokens}")
 			if each.coffers > 0:
@@ -1137,6 +1141,14 @@ class Client:
 		for landmark in self.book.landmarks:
 			vp = view.landmark_vp.get(landmark, 0)
 			self.line(f"  {self.screen.paint_landmark(landmark.ljust(NAME_WIDTH))} (Landmark)" + (f"  {vp} VP" if vp else ""))
+		if view.boons is not None:
+			self.line(f"  {self.boons_line(view.boons)}")
+
+	def boons_line(self, boons: BoonsInfo) -> str:
+		"""'Boons: 9 in the deck, 2 discarded (The Sea's Gift on top); set aside: …', where the Boons are."""
+		top = f" ({self.screen.paint_boon(boons.discard_top)} on top)" if boons.discard_top else ""
+		aside = f"; set aside: {", ".join(map(self.screen.paint_boon, boons.set_aside))}" if boons.set_aside else ""
+		return f"Boons: {boons.deck_size} in the deck, {boons.discard_size} discarded{top}{aside}"
 
 	def show_trash(self, view: PlayerView) -> None:
 		self.line()
@@ -1150,6 +1162,8 @@ class Client:
 			self.line(f"  {self.screen.paint_event(event)} {self.screen.about_card(event)}")
 		for landmark in self.book.landmarks:
 			self.line(f"  {self.screen.paint_landmark(landmark)} {self.screen.about_card(landmark)}")
+		for boon in self.book.boons:
+			self.line(f"  {self.screen.paint_boon(boon)} {self.screen.about_card(boon)}")
 
 	def show_card_list(self, labels: list[str], names: list[str]) -> None:
 		"""

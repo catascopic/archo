@@ -151,7 +151,8 @@ class Game(
 	private val random: Random = Random.Default,
 	/**
 	 * What each player starts with, if not the usual: 7 Coppers and 3 Estates, or with Shelters
-	 * ([usesShelters]) the 3 Shelters instead of the Estates.
+	 * ([usesShelters]) the 3 Shelters instead of the Estates, and each Heirloom the kingdom brings
+	 * ([GameRule.Heirloom]) instead of a Copper.
 	 */
 	startingDeck: List<CardDef>? = null,
 	/**
@@ -295,6 +296,15 @@ class Game(
 	private val nonSupplyHomes: Map<String, NonSupplyPile> =
 		nonSupplyPiles.values.flatMap { pile -> pile.map { it.def.name to pile } }.toMap()
 
+	/**
+	 * Where each Boon is, in a game with a Fate card ([GameRule.BoonDeck]); null in other games.
+	 * Made, and the deck shuffled, before the cards' setup runs, which may set some aside (Druid).
+	 */
+	val boons: BoonPlaces? = rules.filterIsInstance<GameRule.BoonDeck>().firstOrNull()?.let { BoonPlaces(it.boons, it.boons.shuffled(random)) }
+
+	/** [items] in a random order, by the game's own [random], so a seed sets it (the Boon deck, shuffled again). */
+	internal fun <T> shuffled(items: List<T>): List<T> = items.shuffled(random)
+
 	/** The piles outside the Supply (Joust's Rewards, Ferryman's pile), in the order the rules asked for them. */
 	val pilesOutsideSupply: List<NonSupplyPile> get() = nonSupplyPiles.values.toList()
 
@@ -336,8 +346,9 @@ class Game(
 
 	init {
 		for (rule in rules) if (rule is GameRule.Setup) with(rule) { runSetup() }
+		val heirlooms = rules.filterIsInstance<GameRule.Heirloom>().map { it.card }
 		for (player in players) {
-			(startingDeck ?: (List(7) { Copper } + if (usesShelters) SHELTERS else List(3) { Estate }))
+			(startingDeck ?: (List(7 - heirlooms.size) { Copper } + heirlooms + if (usesShelters) SHELTERS else List(3) { Estate }))
 				.forEach { createCard(it, player.deck) }
 			shuffleDeck(player)
 			draw(player, 5)
@@ -349,7 +360,7 @@ class Game(
 	 * during setup and none after. Worked out once, here, after `init` has made the starting
 	 * decks, and fixed from then on, so a pile that runs out (the Rewards all gained) still has its
 	 * card here. In the order the cards were made: the Supply's piles, the piles outside it, then
-	 * cards that are only in the starting decks (Shelters). A shuffled pile only partly dealt
+	 * cards that are only in the starting decks (Heirlooms, Shelters). A shuffled pile only partly dealt
 	 * (Ruins) has every kind it could have had here, so the list doesn't give away which kinds were
 	 * left out. The `cards` command lists these, and naming a card suggests them.
 	 */
@@ -599,7 +610,7 @@ class Game(
 			when (rule) {
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
 				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile,
-				is GameRule.ShuffledSupplyPile -> null
+				is GameRule.ShuffledSupplyPile, is GameRule.Heirloom, is GameRule.BoonDeck -> null
 			}
 		}
 		if (added.isEmpty()) return card.types
@@ -970,7 +981,8 @@ class Game(
 					val defs = dealt(kingdomPile)
 					piles[rule] = NonSupplyPile(kingdomPile.name, typesOfOne(defs)).also { pile -> defs.forEach { createCard(it, pile) } }
 				}
-				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.ShuffledSupplyPile -> {}
+				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.ShuffledSupplyPile,
+				is GameRule.Heirloom, is GameRule.BoonDeck -> {}
 			}
 		}
 		return piles

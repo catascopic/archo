@@ -55,7 +55,8 @@ internal fun describe(rule: GameRule, source: String): String? {
 	val what = when (rule) {
 		is GameRule.AlsoTreasure -> "${pluralOf(rule.card.name)} are also Treasures that make \$${rule.coins}"
 		is GameRule.GlobalAbilities -> rule.about
-		is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile, is GameRule.ShuffledSupplyPile -> null
+		is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile, is GameRule.ShuffledSupplyPile,
+		is GameRule.Heirloom, is GameRule.BoonDeck -> null
 	}
 	// `?.let { }` runs the block only when `what` isn't null; otherwise the result is null.
 	return what?.let { "All game: ${it.capitalized()} ($source)" }

@@ -1266,6 +1266,69 @@ Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
   trash is optional, and gives nothing without it; Zombie Spy looks (doesn't reveal) and its
   player chooses.
 
+#### Nocturne's Heirlooms
+(`NocturneHeirloomsTest`)
+
+- **Each Kingdom card with an Heirloom in the game puts the Heirloom in every starting deck,
+  instead of a Copper**: two such cards, two Heirlooms and 5 Coppers. "In the game" includes an
+  extra pile: Secret Cave as Young Witch's Bane brings Magic Lamp. *Special setup (Nocturne).*
+- **An Heirloom belongs to no pile**, so nothing can return or exchange it. *Special setup;
+  Exchanging.*
+- **The Heirlooms bring the piles they gain from**: Secret Cave the 12 Wishes for Magic Lamp,
+  Cemetery the 6 Ghosts for Haunted Mirror. *Special setup.*
+- **Shepherd's Victory cards are revealed as they're discarded**, any number, Treasure–Victory
+  ones (Pasture) too, for +2 Cards each.
+- **Secret Cave sets up +$3 only if 3 cards were discarded**: with 1 or 2 in hand, choosing to
+  discard them discards them for nothing. Setting up nothing, it leaves play this turn. Throne
+  Room + Secret Cave discarding 3 only once gives +$3 once, and both stay in play. *Secret Cave.*
+- **Pooka can't trash Cursed Gold**, and gives nothing without trashing. Cursed Gold's $3 comes
+  even with no Curse left. *Cursed Gold.*
+- **Cemetery's trashing is up to 4, all at once**, and may be none. *Cemetery.*
+- **Haunted Mirror's when-trash is its trasher's**: they may discard an Action card from their
+  hand to gain a Ghost, once. It resolves before the rest of what trashed it (Pooka's +4 Cards).
+  *Haunted Mirror; "Do X to".*
+- **Pasture is a Treasure–Victory card**, $1 and 1 VP per Estate (by name, so not an Overgrown
+  Estate).
+- **Magic Lamp counts the cards in play that are the only copy of theirs, itself included**, and
+  with 6 or more trashes itself; only if it was trashed does it gain 3 Wishes. *Magic Lamp;
+  Effect when moved from play.*
+- **Wish returns itself to its pile, and only if it went gains a card costing up to $6 to the
+  hand**: Throne Room + Wish gives +1 Action twice but gains once. *Wish.*
+
+#### Nocturne's Boons
+*Rules: Boons and Hexes; Special setup; each card's entry.* `NocturneBoonsTest`.
+
+- **A Fate card brings the 12 Boons and the Will-o'-Wisp pile**, for The Swamp's Gift; a game
+  without one has no Boons. *Special setup.*
+- **The Boon deck is reshuffled from its discard pile when it runs out**, and nobody may look
+  through the discard pile: only its top Boon is shown. *Boons and Hexes.*
+- **Receiving a Boon: it's taken, done, then discarded**, unless it says to keep it until
+  Clean-up. Then it stays in front of its player until the first Clean-up that comes, another
+  player's too, and is discarded there. *Boons and Hexes.*
+- **The River's Gift draws at the end of the turn, after the Clean-up draw**, for whoever
+  received it, whoever's turn it is. *The River's Gift.*
+- **The Sky's Gift gains a Gold only if 3 cards were discarded**: with fewer in hand, they're
+  discarded for nothing. *The Sky's Gift.*
+- **The Earth's Gift discards a Treasure to gain a card costing up to $4**, the cap known as the
+  Treasure is chosen. *"Do X to".*
+- **Blessed Village's Boon is received now or at the start of the next turn**; till then it's
+  in front of its player, and a "keep" Boon received then is kept until that turn's Clean-up.
+  *Blessed Village.*
+- **Druid receives a set-aside Boon without moving it**: the 3 stay set aside all game (9 in the
+  deck), and none is kept until Clean-up. *Druid.*
+- **Pixie discards the top Boon, and receives it twice only if it trashed itself**: Throne Room +
+  Pixie trashes it on the first play, so the second play discards the next Boon and receives
+  nothing. *Pixie.*
+- **Tracker's ability lasts the turn and comes before its Boon**, so a card the Boon gains can go
+  onto the deck. *Tracker.*
+- **Sacred Grove's Boon may be received by each other player**, in turn order, unless it gives
+  +$1 (The Field's and Forest's Gifts); it's discarded once, after all of them. A River's Gift
+  received this way draws for that player at the end of the turn. *Sacred Grove.*
+- **Idol counts the Idols in play, itself included**: odd receives a Boon, even makes the others
+  gain a Curse. It's an Attack either way, so Moat can be revealed when it's played. *Idol.*
+- **Pixie and Tracker bring their Heirlooms**, Goat and Pouch, into the starting decks in place
+  of Coppers. *Special setup.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

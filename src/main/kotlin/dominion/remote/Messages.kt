@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 31
+const val PROTOCOL_VERSION = 32
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -190,6 +190,8 @@ sealed interface ServerMessage {
 		val events: List<String> = emptyList(),
 		/** The names of the game's Landmarks (Empires). */
 		val landmarks: List<String> = emptyList(),
+		/** The names of the game's Boons (Nocturne), all twelve in a game with a Fate card (since protocol 32). */
+		val boons: List<String> = emptyList(),
 		/** Whether cheats are on (`--cheat`): any player can [ClientMessage.Give] a card. */
 		val cheats: Boolean = false,
 		/** The seats of the bots: the other seats are people, who can keep the game waiting. */
@@ -778,6 +780,26 @@ sealed interface EventData {
 	@Serializable
 	@SerialName("shuffled")
 	data class Shuffled(val player: Int, val count: Int) : EventData
+
+	/** [player] took the Boon [boon] from the Boon deck, to receive (since protocol 32, as are the other Boon events). */
+	@Serializable
+	@SerialName("boonTaken")
+	data class BoonTaken(val player: Int, val boon: String) : EventData
+
+	/** [player] received the Boon [boon]: what it does comes next. */
+	@Serializable
+	@SerialName("boonReceived")
+	data class BoonReceived(val player: Int, val boon: String) : EventData
+
+	/** [player] discarded the Boon [boon] to the Boon discard pile, from in front of them or from the deck (Pixie). */
+	@Serializable
+	@SerialName("boonDiscarded")
+	data class BoonDiscarded(val player: Int, val boon: String) : EventData
+
+	/** The Boon discard pile was shuffled into a new Boon deck of [count]. */
+	@Serializable
+	@SerialName("boonsShuffled")
+	data class BoonsShuffled(val count: Int) : EventData
 }
 
 /**
@@ -815,7 +837,17 @@ data class PlayerView(
 	val costsNow: Map<String, CostInfo> = emptyMap(),
 	/** The VP on each of the game's Landmarks, by name (Arena: 12), in the welcome's order. */
 	val landmarkVp: Map<String, Int> = emptyMap(),
+	/** Where the Boons are, in a game with them (since protocol 32). */
+	val boons: BoonsInfo? = null,
 )
+
+/**
+ * The Boons that aren't in front of a player: how many are in the face-down deck and the face-up
+ * discard pile, which nobody may look through, so only its top one ([discardTop]) is shown; and
+ * those set aside for Druid ([setAside]), face up.
+ */
+@Serializable
+data class BoonsInfo(val deckSize: Int, val discardSize: Int, val discardTop: String? = null, val setAside: List<String> = emptyList())
 
 /**
  * The turn being played: whose, its number, its phase, and its counters, which everyone sees;
@@ -862,6 +894,8 @@ data class PlayerInfo(
 	val debt: Int = 0,
 	/** What cards keep for them, in words ("Pirate Ship mat: 1 token"). */
 	val tokens: List<String>,
+	/** The Boons in front of them: taken and not yet received, or kept until Clean-up (since protocol 32). */
+	val boons: List<String> = emptyList(),
 )
 
 /** A mat or cards set aside, with its cards if the viewer may see them, how many there are, which anyone may, and whether it's face down. */

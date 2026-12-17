@@ -3648,6 +3648,15 @@
     "set": "Nocturne",
     "cards": [
       {
+        "name": "Druid",
+        "cost": { "coins": 2 },
+        "types": ["Action", "Fate"],
+        "text": [
+          "+1 Buy\nReceive one of the set-aside Boons (leaving it there).",
+          "Setup: Set aside the top 3 Boons face up."
+        ]
+      },
+      {
         "name": "Faithful Hound",
         "cost": { "coins": 2 },
         "types": ["Action", "Reaction"],
@@ -3671,6 +3680,22 @@
         "types": ["Night"],
         "text": [
           "For each card you've gained this turn, you may trash a card from your hand or a Copper you have in play."
+        ]
+      },
+      {
+        "name": "Pixie",
+        "cost": { "coins": 2 },
+        "types": ["Action", "Fate"],
+        "text": [
+          "+1 Card\n+1 Action\nDiscard the top Boon. You may trash this to receive that Boon twice.\nHeirloom: Goat"
+        ]
+      },
+      {
+        "name": "Tracker",
+        "cost": { "coins": 2 },
+        "types": ["Action", "Fate"],
+        "text": [
+          "+{$1}\nThis turn, when you gain a card, you may put it onto your deck. Receive a Boon.\nHeirloom: Pouch"
         ]
       },
       {
@@ -3698,6 +3723,40 @@
         "text": [
           "Look at the top 5 cards of your deck, discard any number, and put the rest back in any order.",
           "This is gained to your hand (instead of your discard pile)."
+        ]
+      },
+      {
+        "name": "Secret Cave",
+        "cost": { "coins": 3 },
+        "types": ["Action", "Duration"],
+        "text": [
+          "+1 Card\n+1 Action\nYou may discard 3 cards. If you did, then at the start of your next turn, +{$3}.\nHeirloom: Magic Lamp"
+        ]
+      },
+      {
+        "name": "Bard",
+        "cost": { "coins": 4 },
+        "types": ["Action", "Fate"],
+        "text": [
+          "+{$2}\nReceive a Boon."
+        ]
+      },
+      {
+        "name": "Blessed Village",
+        "cost": { "coins": 4 },
+        "types": ["Action", "Fate"],
+        "text": [
+          "+1 Card\n+2 Actions",
+          "When you gain this, take a Boon. Receive it now or at the start of your next turn."
+        ]
+      },
+      {
+        "name": "Cemetery",
+        "cost": { "coins": 4 },
+        "types": ["Victory"],
+        "text": [
+          "2{VP}",
+          "When you gain this, trash up to 4 cards from your hand.\nHeirloom: Haunted Mirror"
         ]
       },
       {
@@ -3734,6 +3793,14 @@
         ]
       },
       {
+        "name": "Shepherd",
+        "cost": { "coins": 4 },
+        "types": ["Action"],
+        "text": [
+          "+1 Action\nDiscard any number of Victory cards, revealing them. +2 Cards per card discarded.\nHeirloom: Pasture"
+        ]
+      },
+      {
         "name": "Cobbler",
         "cost": { "coins": 5 },
         "types": ["Night", "Duration"],
@@ -3756,6 +3823,30 @@
         "text": [
           "At the start of your next turn, +2 Cards.",
           "This is gained to your hand (instead of your discard pile)."
+        ]
+      },
+      {
+        "name": "Idol",
+        "cost": { "coins": 5 },
+        "types": ["Treasure", "Attack", "Fate"],
+        "text": [
+          "{$2}\nIf you have an odd number of Idols in play (counting this), receive a Boon; otherwise, each other player gains a Curse."
+        ]
+      },
+      {
+        "name": "Pooka",
+        "cost": { "coins": 5 },
+        "types": ["Action"],
+        "text": [
+          "You may trash a Treasure other than Cursed Gold from your hand, for +4 Cards.\nHeirloom: Cursed Gold"
+        ]
+      },
+      {
+        "name": "Sacred Grove",
+        "cost": { "coins": 5 },
+        "types": ["Action", "Fate"],
+        "text": [
+          "+1 Buy\n+{$3}\nReceive a Boon. If it doesn't give +{$1}, each other player may receive it."
         ]
       },
       {
@@ -3799,6 +3890,14 @@
         ]
       },
       {
+        "name": "Wish",
+        "cost": { "coins": 0 },
+        "types": ["Action"],
+        "text": [
+          "+1 Action\nReturn this to its pile. If you did, gain a card to your hand costing up to {$6}.\n(This is not in the Supply.)"
+        ]
+      },
+      {
         "name": "Zombie Apprentice",
         "cost": { "coins": 3 },
         "types": ["Action", "Zombie"],
@@ -3820,6 +3919,142 @@
         "types": ["Action", "Zombie"],
         "text": [
           "+1 Card\n+1 Action\nLook at the top card of your deck. Discard it or put it back."
+        ]
+      },
+      {
+        "name": "Pasture",
+        "cost": { "coins": 2 },
+        "types": ["Treasure", "Victory", "Heirloom"],
+        "text": [
+          "{$1}",
+          "Worth 1{VP} per Estate you have."
+        ]
+      },
+      {
+        "name": "Magic Lamp",
+        "cost": { "coins": 0 },
+        "types": ["Treasure", "Heirloom"],
+        "text": [
+          "{$1}\nIf there are at least 6 cards that you have exactly 1 copy of in play (counting this), trash this. If you did, gain 3 Wishes."
+        ]
+      },
+      {
+        "name": "Cursed Gold",
+        "cost": { "coins": 4 },
+        "types": ["Treasure", "Heirloom"],
+        "text": [
+          "{$3}\nGain a Curse."
+        ]
+      },
+      {
+        "name": "Haunted Mirror",
+        "cost": { "coins": 0 },
+        "types": ["Treasure", "Heirloom"],
+        "text": [
+          "{$1}",
+          "When you trash this, you may discard an Action card, to gain a Ghost."
+        ]
+      },
+      {
+        "name": "Goat",
+        "cost": { "coins": 2 },
+        "types": ["Treasure", "Heirloom"],
+        "text": [
+          "{$1}\nYou may trash a card from your hand."
+        ]
+      },
+      {
+        "name": "Pouch",
+        "cost": { "coins": 2 },
+        "types": ["Treasure", "Heirloom"],
+        "text": [
+          "{$1}\n+1 Buy"
+        ]
+      }
+    ],
+    "boons": [
+      {
+        "name": "The Earth's Gift",
+        "types": ["Boon"],
+        "text": [
+          "You may discard a Treasure to gain a card costing up to {$4}."
+        ]
+      },
+      {
+        "name": "The Field's Gift",
+        "types": ["Boon"],
+        "text": [
+          "+1 Action\n+{$1}\n(Keep this until Clean-up.)"
+        ]
+      },
+      {
+        "name": "The Flame's Gift",
+        "types": ["Boon"],
+        "text": [
+          "You may trash a card from your hand."
+        ]
+      },
+      {
+        "name": "The Forest's Gift",
+        "types": ["Boon"],
+        "text": [
+          "+1 Buy\n+{$1}\n(Keep this until Clean-up.)"
+        ]
+      },
+      {
+        "name": "The Moon's Gift",
+        "types": ["Boon"],
+        "text": [
+          "Look through your discard pile. You may put a card from it onto your deck."
+        ]
+      },
+      {
+        "name": "The Mountain's Gift",
+        "types": ["Boon"],
+        "text": [
+          "Gain a Silver."
+        ]
+      },
+      {
+        "name": "The River's Gift",
+        "types": ["Boon"],
+        "text": [
+          "+1 Card at the end of this turn.\n(Keep this until Clean-up.)"
+        ]
+      },
+      {
+        "name": "The Sea's Gift",
+        "types": ["Boon"],
+        "text": [
+          "+1 Card"
+        ]
+      },
+      {
+        "name": "The Sky's Gift",
+        "types": ["Boon"],
+        "text": [
+          "You may discard 3 cards to gain a Gold."
+        ]
+      },
+      {
+        "name": "The Sun's Gift",
+        "types": ["Boon"],
+        "text": [
+          "Look at the top 4 cards of your deck. Discard any number of them and put the rest back in any order."
+        ]
+      },
+      {
+        "name": "The Swamp's Gift",
+        "types": ["Boon"],
+        "text": [
+          "Gain a Will-o'-Wisp."
+        ]
+      },
+      {
+        "name": "The Wind's Gift",
+        "types": ["Boon"],
+        "text": [
+          "+2 Cards\nDiscard 2 cards."
         ]
       }
     ]

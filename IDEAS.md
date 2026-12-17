@@ -2361,7 +2361,7 @@ rule for the whole game. Rounds, by what each needs:
 
 ## Nocturne
 
-Being built in rounds: rounds 1 and 2 are done. The set has had no new edition, only errata (Crypt and Tracker in
+Being built in rounds: rounds 1 to 4 are done. The set has had no new edition, only errata (Crypt and Tracker in
 2022; Necromancer's and Idol's texts reworded without changing them), so it goes in one file,
 cards/Nocturne.kt, as the cards read now. It's 33 Kingdom cards; 8 cards outside the Supply in
 5 piles (Imp, Ghost, Will-o'-Wisp, Wish, Bat) and 3 Zombies that start in the trash; 7 Heirlooms;
@@ -2467,6 +2467,21 @@ Empires rounds did.
    - Secret Cave stays in play only if you discarded 3. That already follows from whether an
      ability was set up.
    - Wish returns itself to its pile, and gains a card to your hand only if it did.
+
+   **Done.** As built:
+   - No `heirloom` property: "Heirloom: Pasture" is a game rule, `GameRule.Heirloom(Pasture)`, in
+     the Kingdom card's `inGamesUsingThis`. So it comes into the game as every other rule does,
+     from an extra pile too (Secret Cave as Young Witch's Bane), and the game takes a Copper out of
+     each starting deck for each one. The same list brings the pile its Heirloom gains from:
+     Secret Cave the Wishes, Cemetery the Ghosts.
+   - The Heirlooms are listed with the cards outside the Supply (`HEIRLOOMS`, in
+     `NOCTURNE_NON_SUPPLY`) for the encyclopedia, as the Shelters are with Dark Ages'.
+   - Magic Lamp counts with `groupingBy`, in the card: no other card needs "exactly one copy in
+     play" yet.
+   - Nothing new in the protocol: the questions are ones it has. The client got the new type in
+     its type order.
+   - The bots play Cursed Gold only when its $3 buys a card they want more than the rest of their
+     money does, and the Balanced bot buys Cemetery near the end, as a cheaper Duchy.
 4. **Boons.** The Boon deck, the 12 Boons, and the Fate cards that need nothing else: Bard,
    Blessed Village, Druid, Pixie with Goat, Tracker with Pouch, Sacred Grove, and Idol. New:
    - `Boon`, a definition like `Event`: a name and an ability, run in a `BoonScope` (a
@@ -2493,6 +2508,26 @@ Empires rounds did.
      Boon taken, received and discarded. The encyclopedia gets Boons as a kind of their own.
    - The bots: the Boons' choices (The Earth's Gift, The Sky's Gift, The Moon's Gift, The Sun's
      Gift), Druid's pick, and whether Pixie trashes itself.
+
+   **Done.** As built:
+   - `Boon` is in `game/Boons.kt`, with `BoonScope` and `BoonPlaces`, the Boons' places, which
+     `Game.boons` holds in a game with a `GameRule.BoonDeck` (null otherwise). The Boons
+     themselves are in `Nocturne.kt`, after the cards. A Boon received with nothing kept goes
+     straight to the discard pile; one taken first (`takeBoon`) waits in front of its player for
+     `receive` and `finishWith`, which keeps it until Clean-up or discards it.
+   - One Boon can be received by several players at once (Sacred Grove): it stays in front of
+     the player who took it, and is discarded once, by them.
+   - The Fate type brings `Boons` and `WillOWisp.Pile` through `RULES_BY_TYPE`, as Looters bring
+     Ruins.
+   - Druid receives with `receive` alone, never taking the Boon, so it's never in front of anyone
+     and a "keep" Boon isn't kept.
+   - The River's Gift's draw is an `AtEndOfTurn` ability for the receiver, whoever's turn it is,
+     so it works for another player via Sacred Grove.
+   - Protocol 32: `boons` in the welcome, `PlayerView.boons` (`BoonsInfo`), `PlayerInfo.boons`,
+     and four events (taken, received, discarded, shuffled). Druid's choice is an option of a
+     Boon, with an `OptionKey` of kind "boon". The client words the events, without a line for
+     the discard of a Boon it already named.
+   - `BoonPlaces.stack` arranges the deck for tests.
 5. **Hexes and States.** The Hex deck, the 12 Hexes, the 5 States, and the Doom cards: Cursed
    Village, Leprechaun, Skulk, Tormentor, Vampire with Bat, and Werewolf; also Fool with Lucky
    Coin, which needs the State Lost in the Woods. New:

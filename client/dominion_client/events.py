@@ -41,6 +41,8 @@ class EventRenderer:
 		self.group: tuple[tuple, list[str | None], dict] | None = None
 		# Where the card last taken from the bottom of a deck went (Pearl Diver), so where it goes next can be shown.
 		self.looking_from_bottom: dict | None = None
+		# The Boons taken and not yet discarded: discarding one of those goes without saying.
+		self.boons_taken: list[str] = []
 
 	def describe(self, seen: dict) -> str | None:
 		"""The line for one event in the server's "events" list ({"event": {...}, ...}), or None if it isn't worth one."""
@@ -258,6 +260,19 @@ class EventRenderer:
 				)
 			case "shuffled":
 				return f"{INDENT}{self.subject(event["player"], "shuffle", "shuffles")}"
+			case "boonTaken":
+				self.boons_taken.append(event["boon"])
+				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {self.screen.paint_boon(event["boon"])}"
+			case "boonReceived":
+				return f"{INDENT}{self.subject(event["player"], "receive", "receives")} {self.screen.paint_boon(event["boon"])}"
+			case "boonDiscarded":
+				if event["boon"] in self.boons_taken:
+					self.boons_taken.remove(event["boon"])
+					return None
+				# The top of the deck, not taken first (Pixie).
+				return f"{INDENT}{self.subject(event["player"], "discard", "discards")} {self.screen.paint_boon(event["boon"])} from the Boon deck"
+			case "boonsShuffled":
+				return f"{INDENT}The Boons are shuffled ({event["count"]})"
 			case "move":
 				return self.move(event)
 		return None  # a kind of event this client doesn't know (it may be older than the server)

@@ -853,6 +853,53 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
+	 * At the start of this player's next turn, they do [effect] (Blessed Village's Boon, when its
+	 * gainer chooses then). Like [atEndOfThisTurn], an ability no play set up, about [card], which
+	 * the log names when it happens; it needs nothing of the card, wherever it is by then. Inside
+	 * [effect], use only its receiver (see [Ability]).
+	 */
+	fun atStartOfNextTurn(card: Card, about: String, effect: suspend TriggerScope.() -> Unit) {
+		game.abilities.add(Ability(player, game.track(card), Lifetime.Unlimited, AtStartOfNextTurn(first = false, effect), turn.number, about))
+	}
+
+	// ---- Boons (Nocturne) ----
+
+	/** Where the game's Boons are: there are none in a game without a Fate card, where nothing asks. */
+	private val boonPlaces: BoonPlaces get() = game.boons ?: error("There are no Boons in this game")
+
+	/**
+	 * "Receive a Boon": take the top one, receive it, then discard it, or keep it until Clean-up if
+	 * it says to ([finishWith]). Returns it, or null if there was none to take.
+	 */
+	suspend fun receiveBoon(): Boon? {
+		val boon = takeBoon() ?: return null
+		receive(boon)
+		finishWith(boon)
+		return boon
+	}
+
+	/**
+	 * "Take a Boon": the top one (the discard pile is shuffled into a new deck if it's empty), which
+	 * stays in front of this player until they [finishWith] it. Null if there's none to take.
+	 */
+	fun takeBoon(): Boon? = boonPlaces.take(game, player)
+
+	/** Receives [boon], wherever it is: does what it says. Receiving doesn't move it (Druid's stay set aside). */
+	suspend fun receive(boon: Boon) {
+		game.record(GameEvent.BoonReceived(player.id, boon))
+		with(boon) { BoonScope(game, player, boon).effect() }
+	}
+
+	/** Done receiving [boon], which this player took: it's discarded, unless it says to keep it until Clean-up. */
+	fun finishWith(boon: Boon) = boonPlaces.finish(game, player, boon)
+
+	/** Discards the top Boon of the deck, face up, and returns it (Pixie). Null if there's none. */
+	fun discardTopBoon(): Boon? = boonPlaces.discardTop(game, player)
+
+	/** The Boons set aside at setup (Druid's), which stay there. */
+	val setAsideBoons: List<Boon> get() = boonPlaces.setAside
+
+	/**
 	 * How much to overpay for [card], which is being bought ([Overpay]): from
 	 * nothing up to all the $ and Potions left beyond its cost. Not asked when nothing is left
 	 * over, nor while someone else controls this player (Possession), since then they gain

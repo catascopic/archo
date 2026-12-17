@@ -46,6 +46,7 @@ def add_display_options(parser: argparse.ArgumentParser) -> None:
 TYPE_ORDER = [
 	"Action", "Treasure", "Night", "Duration", "Attack", "Traveller", "Reserve", "Knight", "Victory", "Castle", "Curse", "Reaction",
 	"Command", "Prize", "Reward", "Ruins", "Shelter", "Looter", "Gathering", "Spirit", "Zombie",
+	"Heirloom",
 ]
 
 # Name colors (--colors): the first of these types a card has decides its color; any other card is gray.
@@ -61,6 +62,7 @@ TYPE_COLORS = [
 	("Curse", (170, 90, 200)),
 ]
 ACTION_COLOR = (160, 160, 160)
+BOON_COLOR = (235, 215, 150)  # a Boon has no card types; a pale gold, like the sky on its card
 
 
 def color_of_types(types: Sequence[str]) -> tuple[int, int, int]:
@@ -109,7 +111,7 @@ def collapse_repeats(lines: list[str]) -> list[str]:
 
 class CardBook:
 	"""
-	The game's cards, by name, from the welcome: the cards, Events and Landmarks in it. What each is, as
+	The game's cards, by name, from the welcome: the cards, Events, Landmarks and Boons in it. What each is, as
 	printed, is the encyclopedia's (its cost, types and text), which also has the kingdom's piles that
 	aren't cards (Knights), by name, for showing the kingdom, though they aren't listed with the cards.
 	types_now and costs_now are the latest view's: the cards whose types or cost are different for now.
@@ -117,25 +119,26 @@ class CardBook:
 
 	def __init__(
 		self, cards: list[str], events: list[str] | None = None, landmarks: list[str] | None = None,
-		encyclopedia: Encyclopedia | None = None,
+		encyclopedia: Encyclopedia | None = None, boons: list[str] | None = None,
 	):
 		self.cards = cards
 		self.events = events or []
 		self.landmarks = landmarks or []
-		self.names = [*cards, *self.events, *self.landmarks]
+		self.boons = boons or []
+		self.names = [*cards, *self.events, *self.landmarks, *self.boons]
 		self.encyclopedia = encyclopedia or default_encyclopedia()
 		self.types_now: dict[str, tuple[str, ...]] = {}
 		self.costs_now: dict[str, Cost] = {}
 
 	def knows(self, name: str) -> bool:
-		"""Whether this is a card, Event, Landmark or pile that can be described."""
+		"""Whether this is a card, Event, Landmark, Boon or pile that can be described."""
 		return name in self.names or name in self.encyclopedia
 
 	def printed_types(self, name: str) -> Sequence[str]:
 		return self.encyclopedia.types(name)
 
 	def printed_cost(self, name: str) -> Cost | None:
-		"""A card's printed cost; None for what has none (a Landmark) or isn't known."""
+		"""A card's printed cost; None for what has none (a Landmark, a Boon) or isn't known."""
 		return self.encyclopedia.cost(name)
 
 	def types(self, name: str) -> Sequence[str]:
@@ -269,6 +272,10 @@ class Screen:
 	def paint_landmark(self, text: str) -> str:
 		"""text, a Landmark's name, in the Victory cards' green, if colors are on."""
 		return self.paint_types(("Victory",), text)
+
+	def paint_boon(self, text: str) -> str:
+		"""text, a Boon's name, in a pale gold, if colors are on."""
+		return f"\x1b[38;2;{BOON_COLOR[0]};{BOON_COLOR[1]};{BOON_COLOR[2]}m{text}\x1b[0m" if self.colors else text
 
 	def warn(self, text: str) -> str:
 		"""text that should stand out (cheats are on), in bold red if colors are on."""

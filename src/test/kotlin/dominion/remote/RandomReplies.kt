@@ -11,9 +11,12 @@ internal fun randomReply(question: ServerMessage.Question, random: Random): Clie
 	val timeline = question.timeline
 	return when (val ask = question.ask) {
 		is Ask.Cards -> {
-			val most = minOf(ask.max, ask.options.size)
+			// With "differentNames" (Pilgrimage), one card of each name at most.
+			val differentNames = ask.rule == "differentNames"
+			val most = minOf(ask.max, if (differentNames) ask.options.distinctBy { it.name }.size else ask.options.size)
 			val count = if (ask.min > most || ask.optional && random.nextInt(4) == 0) 0 else random.nextInt(ask.min, most + 1)
-			ClientMessage.Cards(id, ask.options.shuffled(random).take(count).map { it.id }, timeline)
+			val shuffled = ask.options.shuffled(random)
+			ClientMessage.Cards(id, (if (differentNames) shuffled.distinctBy { it.name } else shuffled).take(count).map { it.id }, timeline)
 		}
 		is Ask.Option -> ClientMessage.Option(id, random.nextInt(ask.options.size), timeline)
 		is Ask.Options -> ClientMessage.Options(id, ask.options.indices.shuffled(random).take(ask.count), timeline)

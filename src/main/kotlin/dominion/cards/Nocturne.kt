@@ -1,6 +1,9 @@
 package dominion.cards
 
 import dominion.game.Action
+import dominion.game.Boon
+import dominion.game.BoonScope
+import dominion.game.Labeled
 import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Card
@@ -20,6 +23,12 @@ import dominion.game.Tracked
 import dominion.game.TreasureCard
 import dominion.game.WhenDiscardThis
 import dominion.game.Purpose
+import dominion.game.ScoringScope
+import dominion.game.Treasure
+import dominion.game.Victory
+import dominion.game.VictoryCard
+import dominion.game.WhenGainThis
+import dominion.game.WhenTrashThis
 import dominion.game.Zone
 import dominion.game.attack
 import dominion.game.ofType
@@ -27,8 +36,9 @@ import dominion.game.upTo
 
 // Nocturne (2017, with the errata since), added in rounds: see IDEAS.md, "Nocturne". Round 1 is
 // the Night phase and the Night cards that need nothing more, with the three Spirits two of them
-// gain; round 2 the Actions that need little, Changeling, and Necromancer with its Zombies. Boons,
-// Hexes, States and Heirlooms come in later rounds.
+// gain; round 2 the Actions that need little, Changeling, and Necromancer with its Zombies; round 3
+// the Kingdom cards with Heirlooms that need no Boons or Hexes; round 4 the Boons, and the Fate
+// cards that need nothing more. Hexes and States come later.
 
 // ---- Night cards gained to your hand ----
 // "This is gained to your hand (instead of your discard pile)": only a gain to the discard pile
@@ -286,12 +296,188 @@ object Necromancer : KingdomCard("Necromancer", 4), Action {
 	}
 }
 
+// ---- Kingdom cards with Heirlooms (round 3) ----
+// Each brings its Heirloom into every starting deck, instead of a Copper (`GameRule.Heirloom`), and
+// with it any pile the Heirloom gains from: Magic Lamp's Wishes, Haunted Mirror's Ghosts.
+
+/** +1 Action. Discard any number of Victory cards, revealing them, for +2 Cards each. Heirloom: Pasture. */
+object Shepherd : KingdomCard("Shepherd", 4), Action {
+	override val inGamesUsingThis = listOf(GameRule.Heirloom(Pasture))
+
+	override suspend fun Play.effect() {
+		plusActions(1)
+		val victoryCards = chooseCards(VictoryCard, hand, Purpose.DISCARD)
+		reveal(victoryCards)
+		plusCards(2 * discardAll(victoryCards).size)
+	}
+}
+
+/**
+ * +1 Card, +1 Action. You may discard 3 cards; only if you discarded 3 (not all of a smaller hand),
+ * +$3 at the start of your next turn. Setting up nothing, it leaves play this turn (*Secret Cave*).
+ * Heirloom: Magic Lamp.
+ */
+object SecretCave : KingdomCard("Secret Cave", 3, CardType.DURATION), Action {
+	override val inGamesUsingThis = listOf(GameRule.Heirloom(MagicLamp), Wish.Pile)
+
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		if (discardFromHand(3, optional = true).size == 3) atStartOfNextTurn { plusCoins(3) }
+	}
+}
+
+/**
+ * You may trash a Treasure from your hand, other than Cursed Gold, for +4 Cards. Heirloom: Cursed
+ * Gold.
+ */
+object Pooka : KingdomCard("Pooka", 5), Action {
+	override val inGamesUsingThis = listOf(GameRule.Heirloom(CursedGold))
+
+	override suspend fun Play.effect() {
+		trashFromHand(TreasureCard except CursedGold, optional = true) ?: return
+		plusCards(4)
+	}
+}
+
+/**
+ * 2 VP. When you gain it, trash up to 4 cards from your hand, all at once (*Cemetery*). Heirloom:
+ * Haunted Mirror.
+ */
+object Cemetery : KingdomCard("Cemetery", 4), Victory, WhenGainThis {
+	override val inGamesUsingThis = listOf(GameRule.Heirloom(HauntedMirror), Ghost.Pile)
+
+	override val victoryPoints = 2
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		trashFromHand(0, 4)
+	}
+}
+
+// ---- Fate cards (round 4) ----
+// The Fate type brings the Boon deck into the game, and with it the Will-o'-Wisps for The Swamp's
+// Gift: see `RULES_BY_TYPE`.
+
+/** +$2. Receive a Boon. */
+object Bard : KingdomCard("Bard", 4, CardType.FATE), Action {
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		receiveBoon()
+	}
+}
+
+/**
+ * +1 Card, +2 Actions. When you gain it, take a Boon, and receive it now or at the start of your
+ * next turn; till then it stays in front of you (*Blessed Village*). Received then, a Boon kept
+ * until Clean-up stays till that turn's.
+ */
+object BlessedVillage : KingdomCard("Blessed Village", 4, CardType.FATE), Action, WhenGainThis {
+	enum class Choice(override val label: String) : Labeled {
+		NOW("Receive it now"),
+		NEXT_TURN("Receive it at the start of your next turn"),
+	}
+
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(2)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		val boon = takeBoon() ?: return
+		when (choose(Choice.entries, prompt = "You took $boon")) {
+			Choice.NOW -> {
+				receive(boon)
+				finishWith(boon)
+			}
+			Choice.NEXT_TURN -> atStartOfNextTurn(card.card, about = "receives $boon") {
+				receive(boon)
+				finishWith(boon)
+			}
+		}
+	}
+}
+
+/**
+ * +1 Buy. Receive one of the three Boons set aside at setup, which stays there: it's never in
+ * front of you, so one that says to keep it until Clean-up isn't kept (*Druid*).
+ */
+object Druid : KingdomCard("Druid", 2, CardType.FATE), Action {
+	override val inGamesUsingThis = listOf(GameRule.Setup { boons?.setAside(3) })
+
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		if (setAsideBoons.isEmpty()) return
+		receive(choose(setAsideBoons, prompt = "Receive one of the set-aside Boons"))
+	}
+}
+
+/**
+ * +1 Card, +1 Action. Discard the top Boon; you may trash this to receive that Boon twice, where
+ * it lies in the discard pile. Only if it was trashed: played again by Throne Room, it can't be
+ * (*Pixie*). Heirloom: Goat.
+ */
+object Pixie : KingdomCard("Pixie", 2, CardType.FATE), Action {
+	override val inGamesUsingThis = listOf(GameRule.Heirloom(Goat))
+
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		val boon = discardTopBoon() ?: return
+		if (canMoveSelf && mayDo(Purpose.TRASH, card, "Trash Pixie to receive $boon twice?") && trashSelf()) repeat(2) { receive(boon) }
+	}
+}
+
+/**
+ * +$1. For the rest of this turn, when you gain a card, you may put it onto your deck: the Boon's
+ * gain too, since it's received after (*Tracker*, the 2022 version). Receive a Boon. Heirloom: Pouch.
+ */
+object Tracker : KingdomCard("Tracker", 2, CardType.FATE), Action {
+	override val inGamesUsingThis = listOf(GameRule.Heirloom(Pouch))
+
+	override suspend fun Play.effect() {
+		plusCoins(1)
+		thisTurn { whenGains(player, about = "may put each gained card onto the deck", movesGainedCard = true) { gained -> mayPutOnDeck(gained) } }
+		receiveBoon()
+	}
+}
+
+/**
+ * +1 Buy, +$3. Receive a Boon; unless it gives +$1 (The Field's and Forest's Gifts), each other
+ * player, in turn order, may receive it too, before it's discarded (*Sacred Grove*).
+ */
+object SacredGrove : KingdomCard("Sacred Grove", 5, CardType.FATE), Action {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		plusCoins(3)
+		val boon = takeBoon() ?: return
+		receive(boon)
+		if (!boon.givesCoin) {
+			for (other in others) if (other.yesNo("Receive $boon?", asker = SacredGrove)) other.receive(boon)
+		}
+		finishWith(boon)
+	}
+}
+
+/**
+ * $2. With an odd number of Idols in play, this one included, receive a Boon; otherwise each
+ * other player gains a Curse. It's an Attack either way, so Moat can be revealed when it's played
+ * (*Idol*).
+ */
+object Idol : KingdomCard("Idol", 5, CardType.ATTACK, CardType.FATE), Treasure {
+	override val coinValue = 2
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		if (inPlay.count { it.def == Idol } % 2 == 1) receiveBoon() else attack { gain(Curse) }
+	}
+}
+
 /** The Nocturne Kingdom cards we have so far. */
 val NOCTURNE: List<KingdomPile> = listOf(
-	FaithfulHound, Guardian, Monastery,
-	Changeling, GhostTown, NightWatchman,
-	Conclave, DevilsWorkshop, Exorcist, Necromancer,
-	Cobbler, Crypt, DenOfSin, TragicHero,
+	Druid, FaithfulHound, Guardian, Monastery, Pixie, Tracker,
+	Changeling, GhostTown, NightWatchman, SecretCave,
+	Bard, BlessedVillage, Cemetery, Conclave, DevilsWorkshop, Exorcist, Necromancer, Shepherd,
+	Cobbler, Crypt, DenOfSin, Idol, Pooka, SacredGrove, TragicHero,
 	Raider,
 )
 
@@ -343,6 +529,211 @@ object WillOWisp : CardDef("Will-o'-Wisp", 0, CardType.SPIRIT), Action {
 	}
 }
 
+// ---- Wish ----
+
+/**
+ * +1 Action. Return this to its pile; only if it went, gain a card costing up to $6 to your hand
+ * (*Wish*). Played again by a throne-room, it's back in its pile, so the second play gains nothing.
+ */
+object Wish : CardDef("Wish", 0), Action {
+	val Pile = GameRule.PileOutsideSupply(Wish, 12)
+
+	override suspend fun Play.effect() {
+		plusActions(1)
+		if (returnToPile(thisCard)) gainCardCostingUpTo(6, dest = hand)
+	}
+}
+
+// ---- Heirlooms ----
+// Cards that start in every deck instead of a Copper when their Kingdom card is in the game. They
+// belong to no pile, so returning or exchanging one does nothing, as for a Shelter.
+
+/** A Treasure worth $1, and 1 VP for each Estate you have. */
+object Pasture : CardDef("Pasture", 2, CardType.HEIRLOOM), Treasure, Victory {
+	override val coinValue = 1
+
+	override fun ScoringScope.worth(card: Card) = count(Estate)
+}
+
+/**
+ * $1. Then if 6 or more cards you have in play are the only copy of theirs there, this one
+ * included, trash it, and only if it was trashed, gain 3 Wishes (*Magic Lamp*). Played twice, it
+ * makes $1 both times but is trashed at most once.
+ */
+object MagicLamp : CardDef("Magic Lamp", 0, CardType.HEIRLOOM), Treasure {
+	override val coinValue = 1
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		val onlyCopies = inPlay.groupingBy { it.def }.eachCount().count { (_, copies) -> copies == 1 }
+		if (onlyCopies >= 6 && trashSelf()) repeat(3) { gain(Wish) }
+	}
+}
+
+/** $3. Gain a Curse: the $3 comes even with no Curse left to gain (*Cursed Gold*). */
+object CursedGold : CardDef("Cursed Gold", 4, CardType.HEIRLOOM), Treasure {
+	override val coinValue = 3
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		gain(Curse)
+	}
+}
+
+/**
+ * $1. When you trash it, you may discard an Action card, and if you do, gain a Ghost: once, and
+ * from the Ghost pile, which Cemetery brings into the game with this. Discarding one with no Ghost
+ * left gains nothing.
+ */
+object HauntedMirror : CardDef("Haunted Mirror", 0, CardType.HEIRLOOM), Treasure, WhenTrashThis {
+	override val coinValue = 1
+
+	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
+		val action = chooseCard(ActionCard, hand, Purpose.DISCARD, optional = true, suffix = "to gain a Ghost") ?: return
+		if (discard(action)) gain(Ghost)
+	}
+}
+
+/** $1. You may trash a card from your hand. */
+object Goat : CardDef("Goat", 2, CardType.HEIRLOOM), Treasure {
+	override val coinValue = 1
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		trashFromHand(0, 1)
+	}
+}
+
+/** $1, +1 Buy. */
+object Pouch : CardDef("Pouch", 2, CardType.HEIRLOOM), Treasure {
+	override val coinValue = 1
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		plusBuys(1)
+	}
+}
+
+/** The Heirlooms, which start in the decks of the players in a game with the Kingdom cards that bring them. */
+val HEIRLOOMS: List<CardDef> = listOf(Pasture, MagicLamp, CursedGold, HauntedMirror, Goat, Pouch)
+
+// ---- Boons ----
+// Received, not played: each is an ability in a [BoonScope], whose bonuses are the receiver's on
+// whoever's turn it is. Three say to keep them until Clean-up; the rest are discarded as soon as
+// they've been received.
+
+/** You may discard a Treasure, to gain a card costing up to $4: Anvil's discard. */
+object TheEarthsGift : Boon("The Earth's Gift") {
+	private val upToFour = GainLimit(fixedLimit = 4)
+
+	override suspend fun BoonScope.effect() {
+		val treasure = discard(TreasureCard, from = hand, optional = true, thenGain = upToFour) ?: return
+		gainCardFor(treasure, upToFour)
+	}
+}
+
+/** +1 Action, +$1. Kept until Clean-up. */
+object TheFieldsGift : Boon("The Field's Gift") {
+	override val keptUntilCleanUp = true
+	override val givesCoin = true
+
+	override suspend fun BoonScope.effect() {
+		plusActions(1)
+		plusCoins(1)
+	}
+}
+
+/** You may trash a card from your hand. */
+object TheFlamesGift : Boon("The Flame's Gift") {
+	override suspend fun BoonScope.effect() {
+		trashFromHand(0, 1)
+	}
+}
+
+/** +1 Buy, +$1. Kept until Clean-up. */
+object TheForestsGift : Boon("The Forest's Gift") {
+	override val keptUntilCleanUp = true
+	override val givesCoin = true
+
+	override suspend fun BoonScope.effect() {
+		plusBuys(1)
+		plusCoins(1)
+	}
+}
+
+/** Look through your discard pile; you may put a card from it onto your deck. */
+object TheMoonsGift : Boon("The Moon's Gift") {
+	override suspend fun BoonScope.effect() {
+		putOnDeck(AnyCard, from = discardPile, optional = true)
+	}
+}
+
+/** Gain a Silver. */
+object TheMountainsGift : Boon("The Mountain's Gift") {
+	override suspend fun BoonScope.effect() {
+		gain(Silver)
+	}
+}
+
+/**
+ * +1 Card at the end of this turn, after Clean-up's draw, whoever's turn it is (*The River's
+ * Gift*). Kept until Clean-up.
+ */
+object TheRiversGift : Boon("The River's Gift") {
+	override val keptUntilCleanUp = true
+
+	override suspend fun BoonScope.effect() {
+		atEndOfThisTurn { plusCards(1) }
+	}
+}
+
+/** +1 Card. */
+object TheSeasGift : Boon("The Sea's Gift") {
+	override suspend fun BoonScope.effect() {
+		plusCards(1)
+	}
+}
+
+/** You may discard 3 cards, to gain a Gold: only if 3 were discarded, not all of a smaller hand (*The Sky's Gift*). */
+object TheSkysGift : Boon("The Sky's Gift") {
+	override suspend fun BoonScope.effect() {
+		if (discardFromHand(3, optional = true, suffix = "to gain a Gold").size == 3) gain(Gold)
+	}
+}
+
+/** Look at your top 4 cards; discard any of them, and put the rest back in any order. */
+object TheSunsGift : Boon("The Sun's Gift") {
+	override suspend fun BoonScope.effect() {
+		val looking = lookAtFromDeck(4)
+		discardAll(chooseCards(AnyCard, looking, Purpose.DISCARD))
+		putBackInAnyOrder(looking)
+	}
+}
+
+/** Gain a Will-o'-Wisp, from its pile outside the Supply. */
+object TheSwampsGift : Boon("The Swamp's Gift") {
+	override suspend fun BoonScope.effect() {
+		gain(WillOWisp)
+	}
+}
+
+/** +2 Cards, then discard 2 cards. */
+object TheWindsGift : Boon("The Wind's Gift") {
+	override suspend fun BoonScope.effect() {
+		plusCards(2)
+		discardFromHand(2)
+	}
+}
+
+/** The twelve Boons, in the order they're listed in the rules. */
+val BOONS: List<Boon> = listOf(
+	TheEarthsGift, TheFieldsGift, TheFlamesGift, TheForestsGift, TheMoonsGift, TheMountainsGift,
+	TheRiversGift, TheSeasGift, TheSkysGift, TheSunsGift, TheSwampsGift, TheWindsGift,
+)
+
+/** The Boon deck, which the Fate type brings into a game (see `RULES_BY_TYPE`). */
+val Boons = GameRule.BoonDeck(BOONS)
+
 // ---- Zombies ----
 // Necromancer's setup puts one of each into the trash, where it plays them. They belong to no pile,
 // so nothing can return or exchange one, and a game has only these three.
@@ -377,5 +768,5 @@ object ZombieSpy : CardDef("Zombie Spy", 3, CardType.ZOMBIE), Action {
 /** The three Zombies, which start in the trash when Necromancer is in the game. */
 val ZOMBIES: List<CardDef> = listOf(ZombieApprentice, ZombieMason, ZombieSpy)
 
-/** The cards outside the Supply that Nocturne's cards bring: the Spirits' piles, and the Zombies. */
-val NOCTURNE_NON_SUPPLY: List<CardDef> = listOf(Imp, Ghost, WillOWisp) + ZOMBIES
+/** The cards outside the Supply that Nocturne's cards bring: the Spirits' piles, Wishes, the Zombies, and the Heirlooms. */
+val NOCTURNE_NON_SUPPLY: List<CardDef> = listOf(Imp, Ghost, WillOWisp, Wish) + ZOMBIES + HEIRLOOMS

@@ -475,6 +475,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			val discarder = PlayerScope(game, owner)
 			for (card in leaving) discarder.discard(card)
 		}
+		game.boons?.discardKept(game)
 		you.discardAll(you.hand)
 		val draw = game.modifiers<CleanUpDraw>(owner = player).lastOrNull()?.count ?: 5
 		you.draw(draw + game.modifiers<CleanUpExtraDraw>(owner = player).sumOf { it.count })
