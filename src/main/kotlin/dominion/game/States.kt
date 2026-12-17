@@ -8,7 +8,7 @@ package dominion.game
  * side is a State here, and flipping one over swaps it for the other ([PlayerScope.flipState]).
  *
  * Like a Landmark, each is an immutable `object`: who holds which, the game keeps, in each
- * player's [HeldStates]. Its abilities are worked out from that each time the game looks
+ * player's [Player.states]. Its abilities are worked out from that each time the game looks
  * ([Game.abilitiesInEffect]), as a pile token's are, so they work exactly while it's held.
  */
 abstract class State(val name: String) {
@@ -26,20 +26,4 @@ abstract class State(val name: String) {
 	open fun OngoingScope.whileHeld() {}
 
 	override fun toString() = name
-}
-
-/** The States [held] by one player, in the order taken: a player [Extension]. */
-class HeldStates : Extension {
-	val held: List<State>
-		field = mutableListOf<State>()
-
-	internal fun add(state: State) {
-		held += state
-	}
-
-	internal fun remove(state: State): Boolean = held.remove(state)
-
-	internal fun replace(old: State, new: State) {
-		held[held.indexOf(old)] = new
-	}
 }

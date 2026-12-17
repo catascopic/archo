@@ -2564,7 +2564,7 @@ Empires rounds did.
      Tormentor, Vampire and Werewolf: it takes the Hex, has the Attack's victims receive it
      (`attack { … }`, so Moat and Lighthouse work as for any Attack), and discards it. Cursed
      Village and Leprechaun use `receiveHex()`, which isn't an Attack.
-   - States are `object`s in `Nocturne.kt`, held in a player extension, `HeldStates`; a two-sided
+   - States are `object`s in `Nocturne.kt`, held in a field of `Player`, `states` (at first a player extension, but the engine itself uses it, so it isn't one); a two-sided
      one is two States, swapped by `flipState`. Their abilities are worked out from who holds
      what (`State.whileHeld`), as planned, added to `Game.abilitiesInEffect` after the pile tokens'.
      The States a game has come in as `GameRule.States`: Doom brings Deluded, Envious, Miserable and

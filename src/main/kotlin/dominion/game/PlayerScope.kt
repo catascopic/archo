@@ -948,14 +948,14 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	fun takeState(state: State) {
 		if (has(state)) return
 		val from = if (state.unique) game.holderOf(state) else null
-		from?.extensions?.get<HeldStates>()?.remove(state)
-		player.extensions.getOrPut(::HeldStates).add(state)
+		from?.removeState(state)
+		player.addState(state)
 		game.record(GameEvent.StateTaken(player.id, state, from?.id))
 	}
 
 	/** Returns [state], if this player has it, to the pool (Deluded, Envious). Whether they had it. */
 	fun returnState(state: State): Boolean {
-		if (player.extensions.get<HeldStates>()?.remove(state) != true) return false
+		if (!player.removeState(state)) return false
 		game.record(GameEvent.StateReturned(player.id, state))
 		return true
 	}
@@ -963,7 +963,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** Flips this player's [state] over, to its other side [to] (Miserable to Twice Miserable). */
 	fun flipState(state: State, to: State) {
 		require(has(state)) { "$player doesn't have $state" }
-		player.extensions.getOrPut(::HeldStates).replace(state, to)
+		player.replaceState(state, to)
 		game.record(GameEvent.StateFlipped(player.id, state, to))
 	}
 

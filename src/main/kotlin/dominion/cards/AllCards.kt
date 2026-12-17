@@ -110,7 +110,9 @@ fun rulesOf(pile: KingdomPile): List<GameRule> =
 	(pile.inGamesUsingThis + pile.kinds.flatMap { it.types }.distinct().flatMap { RULES_BY_TYPE[it].orEmpty() }).distinct()
 
 /**
- * Every card there is: those in the Kingdom piles, the [NON_KINGDOM_CARDS], and the basic cards.
- * For naming a card (Wishing Well), which can be any card, in the game or not.
+ * Every card there is: those in the Kingdom piles, the [NON_KINGDOM_CARDS], and the basic cards
+ * (Potion included). For naming a card (Wishing Well), which can be any card, in the game or not.
+ * `AllCardsTest` checks that every card declared is here.
  */
-val EVERY_CARD: List<CardDef> = (ALL_KINGDOM_CARDS.flatMap { it.kinds } + NON_KINGDOM_CARDS + BASIC_CARDS + COLONY_CARDS).distinct()
+val EVERY_CARD: List<CardDef> =
+	(ALL_KINGDOM_CARDS.flatMap { it.kinds } + NON_KINGDOM_CARDS + BASIC_CARDS + COLONY_CARDS + Potion).distinct()

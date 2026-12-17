@@ -40,8 +40,22 @@ class Player internal constructor(
 	 */
 	val extensions = Extensions()
 
-	/** The States this player has (Nocturne), in the order taken. See [HeldStates]. */
-	val states: List<State> get() = extensions.get<HeldStates>()?.held.orEmpty()
+	/**
+	 * The States this player has (Nocturne), in the order taken. Changed only by
+	 * [PlayerScope.takeState], [PlayerScope.returnState] and [PlayerScope.flipState].
+	 */
+	val states: List<State>
+		field = mutableListOf<State>()
+
+	internal fun addState(state: State) {
+		states += state
+	}
+
+	internal fun removeState(state: State): Boolean = states.remove(state)
+
+	internal fun replaceState(old: State, new: State) {
+		states[states.indexOf(old)] = new
+	}
 
 	/** Victory point tokens taken so far (Bishop, Monument): each is worth 1 VP at the end. */
 	var vpTokens = 0
