@@ -16,6 +16,7 @@ import dominion.cards.Survivors
 import dominion.game.CardType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The console's `--colors`: card names in lists are wrapped in their type's color. */
 class NameColorsTest {
@@ -65,8 +66,10 @@ class NameColorsTest {
 			CardType.RUINS to NameKind.RUINS,
 			CardType.REACTION to NameKind.REACTION,
 			CardType.RESERVE to NameKind.RESERVE,
+			CardType.NIGHT to NameKind.NIGHT,
 			CardType.DURATION to NameKind.DURATION,
 		)
+		assertTrue(ALL_KINGDOM_CARDS.flatMap { it.kinds }.any { it.isType(CardType.NIGHT) }, "there are Night cards for this to check")
 		for (card in ALL_KINGDOM_CARDS.flatMap { it.kinds } + SHELTERS + RUINS) {
 			val expected = order.firstOrNull { (type, _) -> card.isType(type) }?.second ?: NameKind.ACTION
 			assertEquals(expected, NameKind.of(card), card.name)

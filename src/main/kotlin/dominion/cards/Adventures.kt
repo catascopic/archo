@@ -383,9 +383,11 @@ object Peasant : KingdomCard("Peasant", 2, CardType.TRAVELLER), Action, Travelle
 
 /**
  * +1 Card, +2 Actions. When you gain this, gain another Port: that one's own when-gain doesn't
- * trigger, so it doesn't bring a third.
+ * trigger, so it doesn't bring a third. Its pile has 12 cards (Rules § I, "Special setup").
  */
 object Port : KingdomCard("Port", 4), Action, WhenGainThis {
+	override val pileSize = 12
+
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(2)

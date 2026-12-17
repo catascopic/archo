@@ -104,6 +104,11 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	}
 
 	@Test
+	fun `Port has a pile of 12`() {
+		assertEquals(12, game.supply.pileNamed(Port.name)!!.size)
+	}
+
+	@Test
 	fun `gaining a Port gains a second one, which doesn't bring a third`() = runBlocking {
 		alice.gains(Port)
 		assertEquals(listOf<CardDef>(Port, Port), alice.discard.defs())

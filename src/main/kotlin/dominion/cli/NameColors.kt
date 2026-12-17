@@ -12,18 +12,17 @@ import dominion.game.Landmark
  * The first ten are the kinds of card, in the order that settles a card with several types: the
  * first one a card has wins, so a Treasure–Victory card is a Treasure. [of] does that. The rest are
  * things that aren't cards; nothing in the game uses them yet, but the palette is kept in one place.
- * Night has no [CardType] yet, so no card is one until it does.
  */
 enum class NameKind(val red: Int, val green: Int, val blue: Int) {
-	TREASURE(240, 200, 40),
 	SHELTER(225, 70, 60),
 	VICTORY(70, 190, 90),
-	CURSE(170, 90, 200),
-	RUINS(150, 100, 60),
-	NIGHT(115, 135, 160),
+	TREASURE(240, 200, 40),
 	REACTION(80, 140, 240),
+	RUINS(150, 100, 60),
 	RESERVE(210, 180, 140),
+	NIGHT(74, 96, 107),
 	DURATION(240, 140, 40),
+	CURSE(170, 90, 200),
 	ACTION(160, 160, 160),
 
 	EVENT(160, 160, 160),
@@ -58,6 +57,7 @@ enum class NameKind(val red: Int, val green: Int, val blue: Int) {
 			CardType.RUINS in types -> RUINS
 			CardType.REACTION in types -> REACTION
 			CardType.RESERVE in types -> RESERVE
+			CardType.NIGHT in types -> NIGHT // before Duration: Ghost Town is a Night–Duration card
 			CardType.DURATION in types -> DURATION
 			else -> ACTION
 		}
