@@ -1,6 +1,12 @@
 package dominion.cards
 
 import dominion.game.Action
+import dominion.game.between
+import dominion.game.Phase
+import dominion.game.OngoingScope
+import dominion.game.State
+import dominion.game.HexScope
+import dominion.game.Hex
 import dominion.game.Boon
 import dominion.game.BoonScope
 import dominion.game.Labeled
@@ -38,7 +44,7 @@ import dominion.game.upTo
 // the Night phase and the Night cards that need nothing more, with the three Spirits two of them
 // gain; round 2 the Actions that need little, Changeling, and Necromancer with its Zombies; round 3
 // the Kingdom cards with Heirlooms that need no Boons or Hexes; round 4 the Boons, and the Fate
-// cards that need nothing more. Hexes and States come later.
+// cards that need nothing more; round 5 the Hexes and States, the Doom cards, and Fool.
 
 // ---- Night cards gained to your hand ----
 // "This is gained to your hand (instead of your discard pile)": only a gain to the discard pile
@@ -472,12 +478,114 @@ object Idol : KingdomCard("Idol", 5, CardType.ATTACK, CardType.FATE), Treasure {
 	}
 }
 
-/** The Nocturne Kingdom cards we have so far. */
+/**
+ * If you aren't the player with Lost in the Woods: take it, take 3 Boons, and receive them in the
+ * order you choose, each kept or discarded as it says once received. With it, nothing: a second
+ * Fool, or Throne Room's second play, does nothing (*Fool*). Heirloom: Lucky Coin.
+ */
+object Fool : KingdomCard("Fool", 3, CardType.FATE), Action {
+	override val inGamesUsingThis = listOf(GameRule.Heirloom(LuckyCoin), GameRule.States(listOf(LostInTheWoods)))
+
+	override suspend fun Play.effect() {
+		if (has(LostInTheWoods)) return
+		takeState(LostInTheWoods)
+		// `mapNotNull` keeps what isn't null: fewer than 3 if the Boons run out.
+		val taken = (1..3).mapNotNull { takeBoon() }.toMutableList()
+		while (taken.isNotEmpty()) {
+			val boon = taken.singleOrNull() ?: choose(taken, prompt = "Receive which Boon next?")
+			taken -= boon
+			receive(boon)
+			finishWith(boon)
+		}
+	}
+}
+
+// ---- Doom cards (round 5) ----
+// The Doom type brings the Hex deck into the game, and the States its Hexes give: see `RULES_BY_TYPE`.
+
+/**
+ * +2 Actions; draw until you have 6 cards in hand. When you gain it, receive a Hex: not an
+ * Attack, so nothing blocks it (*Cursed Village*).
+ */
+object CursedVillage : KingdomCard("Cursed Village", 5, CardType.DOOM), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusActions(2)
+		drawUntil(6)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		receiveHex()
+	}
+}
+
+/**
+ * Gain a Gold. Then, with exactly 7 cards in play, this one included, gain a Wish; otherwise
+ * receive a Hex, not as an Attack (*Leprechaun*).
+ */
+object Leprechaun : KingdomCard("Leprechaun", 3, CardType.DOOM), Action {
+	override val inGamesUsingThis = listOf(Wish.Pile)
+
+	override suspend fun Play.effect() {
+		gain(Gold)
+		if (inPlay.size == 7) gain(Wish) else receiveHex()
+	}
+}
+
+/** +1 Buy. Each other player receives the next Hex. When you gain it, gain a Gold. */
+object Skulk : KingdomCard("Skulk", 4, CardType.ATTACK, CardType.DOOM), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusBuys(1)
+		othersReceiveNextHex()
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		gain(Gold)
+	}
+}
+
+/**
+ * +$2. With no cards in play but this one, gain an Imp; otherwise each other player receives the
+ * next Hex. An Attack either way, so Moat can be revealed (*Tormentor*).
+ */
+object Tormentor : KingdomCard("Tormentor", 5, CardType.ATTACK, CardType.DOOM), Action {
+	override val inGamesUsingThis = listOf(Imp.Pile)
+
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		if (inPlay.all { it == card }) gain(Imp) else othersReceiveNextHex()
+	}
+}
+
+/**
+ * Each other player receives the next Hex. Gain a card costing up to $5 other than a Vampire.
+ * Exchange this for a Bat, if it can be (*Vampire*).
+ */
+object Vampire : KingdomCard("Vampire", 5, CardType.ATTACK, CardType.DOOM), Night {
+	override val inGamesUsingThis = listOf(Bat.Pile)
+
+	override suspend fun Play.effect() {
+		othersReceiveNextHex()
+		gainCard(AnyCard costing upTo(5) except Vampire)
+		exchange(thisCard, Bat)
+	}
+}
+
+/**
+ * In your Night phase, each other player receives the next Hex; otherwise, +3 Cards. An Action, a
+ * Night card and an Attack in any phase, so Moat can be revealed either way (*Werewolf*).
+ */
+object Werewolf : KingdomCard("Werewolf", 5, CardType.ATTACK, CardType.DOOM), Action, Night {
+	override suspend fun Play.effect() {
+		if (isYourTurn(Phase.NIGHT)) othersReceiveNextHex() else plusCards(3)
+	}
+}
+
+/** The Nocturne Kingdom cards we have so far: all of them. */
 val NOCTURNE: List<KingdomPile> = listOf(
 	Druid, FaithfulHound, Guardian, Monastery, Pixie, Tracker,
-	Changeling, GhostTown, NightWatchman, SecretCave,
-	Bard, BlessedVillage, Cemetery, Conclave, DevilsWorkshop, Exorcist, Necromancer, Shepherd,
-	Cobbler, Crypt, DenOfSin, Idol, Pooka, SacredGrove, TragicHero,
+	Changeling, Fool, GhostTown, Leprechaun, NightWatchman, SecretCave,
+	Bard, BlessedVillage, Cemetery, Conclave, DevilsWorkshop, Exorcist, Necromancer, Shepherd, Skulk,
+	Cobbler, Crypt, CursedVillage, DenOfSin, Idol, Pooka, SacredGrove, Tormentor, TragicHero, Vampire, Werewolf,
 	Raider,
 )
 
@@ -614,8 +722,18 @@ object Pouch : CardDef("Pouch", 2, CardType.HEIRLOOM), Treasure {
 	}
 }
 
+/** $1. Gain a Silver, even with none left to gain: the $1 comes anyway. */
+object LuckyCoin : CardDef("Lucky Coin", 4, CardType.HEIRLOOM), Treasure {
+	override val coinValue = 1
+
+	override suspend fun Play.effect() {
+		produceCoins()
+		gain(Silver)
+	}
+}
+
 /** The Heirlooms, which start in the decks of the players in a game with the Kingdom cards that bring them. */
-val HEIRLOOMS: List<CardDef> = listOf(Pasture, MagicLamp, CursedGold, HauntedMirror, Goat, Pouch)
+val HEIRLOOMS: List<CardDef> = listOf(Pasture, MagicLamp, CursedGold, HauntedMirror, Goat, Pouch, LuckyCoin)
 
 // ---- Boons ----
 // Received, not played: each is an ability in a [BoonScope], whose bonuses are the receiver's on
@@ -734,6 +852,189 @@ val BOONS: List<Boon> = listOf(
 /** The Boon deck, which the Fate type brings into a game (see `RULES_BY_TYPE`). */
 val Boons = GameRule.BoonDeck(BOONS)
 
+// ---- Hexes ----
+// Received, as Boons are, each an ability in a [HexScope]; all are discarded once received. Those
+// that give a State take it from the pool.
+
+/**
+ * Put your deck into your discard pile (not discarding, so nothing triggers on it). Look through
+ * it and put 2 Coppers from it onto your deck; with fewer, put what there is and reveal the
+ * discard pile (*Bad Omens*).
+ */
+object BadOmens : Hex("Bad Omens") {
+	override suspend fun HexScope.effect() {
+		putDeckIntoDiscardPile()
+		val coppers = discardPile.filter { it.def == Copper }.take(2)
+		for (copper in coppers) putOnDeck(copper)
+		if (coppers.size < 2 && !discardPile.isEmpty()) reveal(discardPile.toList())
+	}
+}
+
+/** If you have neither Deluded nor Envious, take Deluded. */
+object Delusion : Hex("Delusion") {
+	override suspend fun HexScope.effect() {
+		if (!has(Deluded) && !has(Envious)) takeState(Deluded)
+	}
+}
+
+/** If you have neither Deluded nor Envious, take Envious. */
+object Envy : Hex("Envy") {
+	override suspend fun HexScope.effect() {
+		if (!has(Deluded) && !has(Envious)) takeState(Envious)
+	}
+}
+
+/** Reveal your top 3 cards; discard the Actions, and shuffle the rest into your deck, even if that's none. */
+object Famine : Hex("Famine") {
+	override suspend fun HexScope.effect() {
+		val revealed = revealFromDeck(3)
+		discardAll(revealed.filter { it.isAction })
+		shuffleIntoDeck(revealed.toList())
+	}
+}
+
+/** With 5 or more cards in hand, discard an Action or a Treasure, or reveal a hand with neither. */
+object Fear : Hex("Fear") {
+	override suspend fun HexScope.effect() {
+		if (hand.size < 5) return
+		val actionOrTreasure = ActionCard or TreasureCard
+		if (hand.none { actionOrTreasure.matches(game, it) }) revealHand() else discard(actionOrTreasure, from = hand)
+	}
+}
+
+/** Gain a Copper onto your deck. */
+object Greed : Hex("Greed") {
+	override suspend fun HexScope.effect() {
+		gain(Copper, dest = deck)
+	}
+}
+
+/** With 4 or more cards in hand, put one of them onto your deck. */
+object Haunting : Hex("Haunting") {
+	override suspend fun HexScope.effect() {
+		if (hand.size >= 4) putOnDeck(AnyCard, from = hand)
+	}
+}
+
+/**
+ * Trash your top card. A Copper or an Estate (by name): gain a Curse. Anything else: gain a card
+ * costing less than it that shares a type with it (*Locusts*: a "remodel").
+ */
+object Locusts : Hex("Locusts") {
+	override suspend fun HexScope.effect() {
+		val trashed = trashFromDeck() ?: return
+		if (trashed.def == Copper || trashed.def == Estate) {
+			gain(Curse)
+			return
+		}
+		val types = game.typesOf(trashed.def)
+		val sharing = AnyCard.where("sharing a type with ${trashed.def}") { other -> game.typesOf(other).any { it in types } }
+		gainCard(sharing costing lessThan(trashed.def))
+	}
+}
+
+/** Your first Misery: take Miserable. After that, flip it over to Twice Miserable; with that, nothing more. */
+object Misery : Hex("Misery") {
+	override suspend fun HexScope.effect() {
+		when {
+			has(TwiceMiserable) -> {}
+			has(Miserable) -> flipState(Miserable, TwiceMiserable)
+			else -> takeState(Miserable)
+		}
+	}
+}
+
+/** Gain a Curse to your hand. */
+object Plague : Hex("Plague") {
+	override suspend fun HexScope.effect() {
+		gain(Curse, dest = hand)
+	}
+}
+
+/** Discard down to 3 cards in hand. */
+object Poverty : Hex("Poverty") {
+	override suspend fun HexScope.effect() {
+		discardDownTo(3)
+	}
+}
+
+/** Reveal cards from your deck until one costing $3 or $4; trash it, and discard the rest. */
+object War : Hex("War") {
+	override suspend fun HexScope.effect() {
+		val dig = digFor { (AnyCard costing between(3, 4)).matches(game, it) }
+		for (found in dig.found) trash(found)
+		discardAll(dig.others)
+	}
+}
+
+/** The twelve Hexes, in the order they're listed in the rules. */
+val HEXES: List<Hex> = listOf(BadOmens, Delusion, Envy, Famine, Fear, Greed, Haunting, Locusts, Misery, Plague, Poverty, War)
+
+/** The Hex deck, which the Doom type brings into a game (see `RULES_BY_TYPE`). */
+val Hexes = GameRule.HexDeck(HEXES)
+
+// ---- States ----
+// Held in front of a player; their abilities work while they have them (see [State.whileHeld]).
+
+/**
+ * At the start of each of your turns, you may discard a card to receive a Boon. Only one: Fool
+ * takes it from whoever has it.
+ */
+object LostInTheWoods : State("Lost in the Woods") {
+	override val unique = true
+
+	override fun OngoingScope.whileHeld() {
+		atStartOfEachTurn("may discard a card to receive a Boon") {
+			if (discardFromHand(1, optional = true, suffix = "to receive a Boon").isNotEmpty()) receiveBoon()
+		}
+	}
+}
+
+/**
+ * At the start of your Buy phase, return this; you can't buy Actions for the rest of the turn. So
+ * taken in your Action phase, it's this turn; otherwise your next (*Deluded*). The other side of
+ * Envious.
+ */
+object Deluded : State("Deluded") {
+	override fun OngoingScope.whileHeld() {
+		atStartOfEachBuyPhase("returns Deluded, and can't buy Actions this turn") {
+			returnState(Deluded)
+			thisTurn(Deluded.name) { forbidBuyingCards(ActionCard) }
+		}
+	}
+}
+
+/**
+ * At the start of your Buy phase, return this; Silver and Gold make $1 for the rest of the turn
+ * (*Envious*). The other side of Deluded.
+ */
+object Envious : State("Envious") {
+	override fun OngoingScope.whileHeld() {
+		atStartOfEachBuyPhase("returns Envious: Silver and Gold make \$1 this turn") {
+			returnState(Envious)
+			thisTurn(Envious.name) {
+				changeCoinValues("Silver and Gold make \$1") { card, value -> if (card.def == Silver || card.def == Gold) 1 else value }
+			}
+		}
+	}
+}
+
+/** −2 VP. Flipped over by a second Misery, it's Twice Miserable. */
+object Miserable : State("Miserable") {
+	override val victoryPoints = -2
+}
+
+/** −4 VP. The other side of Miserable. */
+object TwiceMiserable : State("Twice Miserable") {
+	override val victoryPoints = -4
+}
+
+/** The States in the pool that the Hexes give, which the Doom type brings (see `RULES_BY_TYPE`). */
+val DoomStates = GameRule.States(listOf(Deluded, Envious, Miserable, TwiceMiserable))
+
+/** Nocturne's States, all five. */
+val STATES: List<State> = listOf(LostInTheWoods, Deluded, Envious, Miserable, TwiceMiserable)
+
 // ---- Zombies ----
 // Necromancer's setup puts one of each into the trash, where it plays them. They belong to no pile,
 // so nothing can return or exchange one, and a game has only these three.
@@ -768,5 +1069,16 @@ object ZombieSpy : CardDef("Zombie Spy", 3, CardType.ZOMBIE), Action {
 /** The three Zombies, which start in the trash when Necromancer is in the game. */
 val ZOMBIES: List<CardDef> = listOf(ZombieApprentice, ZombieMason, ZombieSpy)
 
-/** The cards outside the Supply that Nocturne's cards bring: the Spirits' piles, Wishes, the Zombies, and the Heirlooms. */
-val NOCTURNE_NON_SUPPLY: List<CardDef> = listOf(Imp, Ghost, WillOWisp, Wish) + ZOMBIES + HEIRLOOMS
+// ---- Bat ----
+
+/** Trash up to 2 cards from your hand; if you trashed any, exchange this for a Vampire. */
+object Bat : CardDef("Bat", 2), Night {
+	val Pile = GameRule.PileOutsideSupply(Bat, 10)
+
+	override suspend fun Play.effect() {
+		if (trashFromHand(0, 2).isNotEmpty()) exchange(thisCard, Vampire)
+	}
+}
+
+/** The cards outside the Supply that Nocturne's cards bring: the Spirits' piles, Wishes, Bats, the Zombies, and the Heirlooms. */
+val NOCTURNE_NON_SUPPLY: List<CardDef> = listOf(Imp, Ghost, WillOWisp, Wish, Bat) + ZOMBIES + HEIRLOOMS

@@ -83,7 +83,13 @@ enum class CardType(private val label: String) {
 	 * Nocturne: cards that receive Boons (Bard), which bring the Boon deck into the game. Printed
 	 * last: "Treasure–Attack–Fate" (Idol).
 	 */
-	FATE("Fate");
+	FATE("Fate"),
+
+	/**
+	 * Nocturne: cards that give out Hexes (Skulk), which bring the Hex deck, and the States the Hexes
+	 * give, into the game. Printed last: "Action–Night–Attack–Doom" (Werewolf).
+	 */
+	DOOM("Doom");
 
 	override fun toString() = label
 
@@ -99,7 +105,7 @@ enum class CardType(private val label: String) {
 		private val PRINTED_ORDER = listOf(
 			ACTION, TREASURE, NIGHT, DURATION, ATTACK, TRAVELLER, RESERVE, KNIGHT, VICTORY, CASTLE, CURSE,
 			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER, GATHERING, SPIRIT, ZOMBIE,
-			HEIRLOOM, FATE,
+			HEIRLOOM, FATE, DOOM,
 		)
 
 		init {
@@ -311,6 +317,23 @@ sealed interface GameRule {
 	 */
 	class BoonDeck(val boons: List<Boon>) : GameRule {
 		override fun toString() = "Boons"
+	}
+
+	/**
+	 * The Hex deck (Nocturne): [hexes], shuffled face down, which "receive a Hex" takes from. The
+	 * Doom type brings it (Rules § I, "Special setup"). See [HexPlaces].
+	 */
+	class HexDeck(val hexes: List<Hex>) : GameRule {
+		override fun toString() = "Hexes"
+	}
+
+	/**
+	 * [states] are kept available, for the game's cards to give out (Rules § I, "Special setup"):
+	 * the Doom type brings Deluded/Envious and Miserable/Twice Miserable, and Fool Lost in the Woods.
+	 * Nothing is set up: a State is taken as it's needed ([PlayerScope.takeState]).
+	 */
+	class States(val states: List<State>) : GameRule {
+		override fun toString() = "States"
 	}
 }
 

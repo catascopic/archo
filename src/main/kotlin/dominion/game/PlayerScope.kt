@@ -899,6 +899,86 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** The Boons set aside at setup (Druid's), which stay there. */
 	val setAsideBoons: List<Boon> get() = boonPlaces.setAside
 
+	// ---- Hexes (Nocturne) ----
+
+	/** Where the game's Hexes are: there are none in a game without a Doom card, where nothing asks. */
+	private val hexPlaces: HexPlaces get() = game.hexes ?: error("There are no Hexes in this game")
+
+	/**
+	 * "Receive a Hex", not as an Attack (Cursed Village's gain, Leprechaun): take the top one,
+	 * receive it, then discard it. Returns it, or null if there was none to take.
+	 */
+	suspend fun receiveHex(): Hex? {
+		val hex = hexPlaces.take(game, player) ?: return null
+		receive(hex)
+		hexPlaces.discard(game, player, hex)
+		return hex
+	}
+
+	/**
+	 * "Each other player receives the next Hex", an Attack's: this player takes the top Hex, even if
+	 * every other player is unaffected (Moat), then each other player the Attack affects receives
+	 * it in turn, and then this player discards it (Rules § IV, "Boons and Hexes"). Any Reactions
+	 * were revealed when the Attack was played, before this.
+	 */
+	suspend fun othersReceiveNextHex() {
+		val hex = hexPlaces.take(game, player) ?: return
+		attack { receive(hex) }
+		hexPlaces.discard(game, player, hex)
+	}
+
+	/** Receives [hex], which someone took: does what it says. Receiving doesn't move it. */
+	suspend fun receive(hex: Hex) {
+		game.record(GameEvent.HexReceived(player.id, hex))
+		with(hex) { HexScope(game, player, hex).effect() }
+	}
+
+	// ---- States (Nocturne) ----
+
+	/** The States this player has. */
+	val states: List<State> get() = player.states
+
+	/** Whether this player has [state]. */
+	fun has(state: State): Boolean = state in player.states
+
+	/**
+	 * Takes [state]: from the pool, or for one of a kind (Lost in the Woods) from whoever has it.
+	 * Nothing if this player has it already.
+	 */
+	fun takeState(state: State) {
+		if (has(state)) return
+		val from = if (state.unique) game.holderOf(state) else null
+		from?.extensions?.get<HeldStates>()?.remove(state)
+		player.extensions.getOrPut(::HeldStates).add(state)
+		game.record(GameEvent.StateTaken(player.id, state, from?.id))
+	}
+
+	/** Returns [state], if this player has it, to the pool (Deluded, Envious). Whether they had it. */
+	fun returnState(state: State): Boolean {
+		if (player.extensions.get<HeldStates>()?.remove(state) != true) return false
+		game.record(GameEvent.StateReturned(player.id, state))
+		return true
+	}
+
+	/** Flips this player's [state] over, to its other side [to] (Miserable to Twice Miserable). */
+	fun flipState(state: State, to: State) {
+		require(has(state)) { "$player doesn't have $state" }
+		player.extensions.getOrPut(::HeldStates).replace(state, to)
+		game.record(GameEvent.StateFlipped(player.id, state, to))
+	}
+
+	/**
+	 * Sets up abilities that last for the rest of this turn, for an ability no card's play set up:
+	 * a State's (Envious: Silver and Gold make $1), called [name], which the status shows them by.
+	 * As in a play's `thisTurn`, inside [setUp] `this` is an [OngoingScope].
+	 */
+	fun thisTurn(name: String, setUp: OngoingScope.() -> Unit) {
+		val setUpIn = turn.number
+		OngoingScope(game, player, Lifetime.ThisTurn) { does, about, _ ->
+			game.abilities.add(Ability(player, source = null, Lifetime.ThisTurn, does, setUpIn, about, name))
+		}.setUp()
+	}
+
 	/**
 	 * How much to overpay for [card], which is being bought ([Overpay]): from
 	 * nothing up to all the $ and Potions left beyond its cost. Not asked when nothing is left

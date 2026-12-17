@@ -1329,6 +1329,43 @@ Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
 - **Pixie and Tracker bring their Heirlooms**, Goat and Pouch, into the starting decks in place
   of Coppers. *Special setup.*
 
+#### Nocturne's Hexes and States
+*Rules: Boons and Hexes; States and Artifacts; Special setup; each card's entry.* `NocturneHexesTest`, `FoolTest`.
+
+- **A Doom card brings the 12 Hexes and the States they give** (Deluded/Envious, Miserable/Twice
+  Miserable); only Fool brings Lost in the Woods. *Special setup.*
+- **"Each other player receives the next Hex" takes one Hex for all of them**, which each
+  affected player receives in turn and is then discarded once. It's taken even when every other
+  player blocks it with Moat, and discarded. *Boons and Hexes.*
+- **Receiving a Hex from an Attack is part of it; otherwise it isn't**: Moat can't block Cursed
+  Village's or Leprechaun's. *Cursed Village; Leprechaun.*
+- **Tormentor alone in play gains an Imp**; with any other card in play the others receive the
+  Hex. It's an Attack either way. *Tormentor.*
+- **Leprechaun counts the cards in play, itself included, after gaining the Gold**: exactly 7 gains
+  a Wish; otherwise it receives a Hex. *Leprechaun.*
+- **Vampire gains a card costing up to $5 other than a Vampire, then exchanges itself for a Bat**;
+  Bat exchanges itself for a Vampire only if it trashed a card. *Vampire; Bat.*
+- **Werewolf gives the Hex only in its player's Night phase, and draws 3 otherwise**; it's an
+  Attack in any phase, so Moat can be revealed. *Werewolf.*
+- **Bad Omens puts the deck into the discard pile without discarding**, then 2 Coppers from it onto
+  the deck; with fewer, what there is, and the discard pile is revealed. *Bad Omens.*
+- **Delusion and Envy give nothing to a player with Deluded or Envious.** *Delusion; Envy.*
+- **Deluded and Envious are returned at the start of their holder's Buy phase**, and work for the
+  rest of that turn: no buying Actions; Silver and Gold make $1. Taken in the Action phase, that's
+  this turn; on someone else's turn, the holder's next. *Deluded; Envious.*
+- **Famine shuffles the non-Actions into the deck**, even if that's none. *Famine.*
+- **Fear asks only of a hand of 5 or more**, which discards an Action or Treasure or is revealed.
+  Haunting, only of a hand of 4 or more. *Fear.*
+- **Locusts gains a Curse for a Copper or an Estate**, by name; for anything else, a cheaper card
+  sharing a type with it. *Locusts.*
+- **Misery: Miserable (−2 VP), then flipped to Twice Miserable (−4 VP), then nothing.** *Misery.*
+- **War trashes the first card costing $3 or $4 it reveals**, discarding the others. *War.*
+- **Fool, for a player without Lost in the Woods, takes it from whoever has it** and takes 3
+  Boons, received in the order chosen; with it, Fool does nothing, so Throne Room's second play
+  does nothing. *Fool.*
+- **Lost in the Woods may discard a card at the start of each of its holder's turns to receive a
+  Boon.** *Lost in the Woods.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

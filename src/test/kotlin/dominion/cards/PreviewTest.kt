@@ -128,7 +128,8 @@ class PreviewBotGameTest {
 				val cards = game.cardsOf(player).defs()
 				val expected = cards.count { it == Province } * 6 + cards.count { it == Duchy } * 3 +
 					cards.count { it == Estate } - cards.count { it == Curse } +
-					player.tavernMat.count { it.def == DistantLands } * 4 + otherVictoryPoints(game, cards) + player.vpTokens
+					player.tavernMat.count { it.def == DistantLands } * 4 + otherVictoryPoints(game, cards) + player.vpTokens +
+					player.states.sumOf { it.victoryPoints } // Miserable, with a Doom card in the kingdom
 				assertEquals(expected, game.score(player), "$player with $cards")
 			}
 		}

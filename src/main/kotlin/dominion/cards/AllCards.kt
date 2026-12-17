@@ -93,12 +93,13 @@ val EXPANSION_LANDMARKS: Map<String, List<Landmark>> = mapOf("Empires" to EMPIRE
  * What a card type brings to a game where any Kingdom card has it, as [KingdomPile.inGamesUsingThis]
  * does for one pile: "If any Kingdom card has the type Looter, include a Ruins pile" (Rules §
  * "Special setup"). By printed type: what changes a card's types during a game doesn't change
- * its pile's. Fate brings the Boons, and the Will-o'-Wisps for The Swamp's Gift; later sets add more
- * (Doom: the Hexes; Liaison: an Ally).
+ * its pile's. Fate brings the Boons, and the Will-o'-Wisps for The Swamp's Gift; Doom the Hexes, and
+ * the States they give. Later sets add more (Liaison: an Ally).
  */
 val RULES_BY_TYPE: Map<CardType, List<GameRule>> = mapOf(
 	CardType.LOOTER to listOf(Ruins),
 	CardType.FATE to listOf(Boons, WillOWisp.Pile),
+	CardType.DOOM to listOf(Hexes, DoomStates),
 )
 
 /**

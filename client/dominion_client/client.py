@@ -9,7 +9,7 @@ from . import menu
 from .autoplay import SETTINGS, Autoplay
 from .events import EventRenderer
 from .messages import (
-	Ask, AmountAsk, BoonsInfo, BuyAsk, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
+	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
 )
 from .prompts import worded
@@ -426,7 +426,10 @@ class Client:
 		if setup is not None and setup["seed"] != self.lobby_seed:
 			self.lobby_seed = setup["seed"]
 			cards = [*setup["kingdom"], *setup.get("extraPiles", {}).values()]
-			self.screen.book = CardBook(cards, setup.get("events", []), setup.get("landmarks", []), boons=setup.get("boons", []))
+			self.screen.book = CardBook(
+				cards, setup.get("events", []), setup.get("landmarks", []),
+				boons=setup.get("boons", []), hexes=setup.get("hexes", []), states=setup.get("states", []),
+			)
 			self.line()
 			self.show_setup(setup)
 			self.line()
@@ -545,7 +548,10 @@ class Client:
 			self.line(f"Your last {taken_back} decision(s) are taken back too.")
 
 	def welcome(self, message: dict) -> None:
-		self.screen.book = CardBook(message["cards"], message.get("events", []), message.get("landmarks", []), boons=message.get("boons", []))
+		self.screen.book = CardBook(
+			message["cards"], message.get("events", []), message.get("landmarks", []),
+			boons=message.get("boons", []), hexes=message.get("hexes", []), states=message.get("states", []),
+		)
 		self.players = message["players"]
 		self.you = message["you"]
 		self.cheats = message.get("cheats", False)
@@ -585,6 +591,8 @@ class Client:
 			self.line(f"{pile}: {self.screen.paint(card)}")
 		if welcome.get("boons"):
 			self.line("With Boons.")
+		if welcome.get("hexes"):
+			self.line("With Hexes.")
 		if welcome.get("colonies"):
 			self.line("With Platinum and Colony.")
 		if welcome.get("shelters"):
@@ -1098,6 +1106,10 @@ class Client:
 				self.line(f"{whose} {text}")
 			if each.boons:
 				self.line(f"{whose} Boons: {", ".join(map(self.screen.paint_boon, each.boons))}")
+			if each.hexes:
+				self.line(f"{whose} Hex: {", ".join(map(self.screen.paint_hex, each.hexes))}")
+			if each.states:
+				self.line(f"{whose} States: {", ".join(map(self.screen.paint_state, each.states))}")
 			if each.vp_tokens > 0:
 				self.line(f"{whose} VP tokens: {each.vp_tokens}")
 			if each.coffers > 0:
@@ -1143,12 +1155,19 @@ class Client:
 			self.line(f"  {self.screen.paint_landmark(landmark.ljust(NAME_WIDTH))} (Landmark)" + (f"  {vp} VP" if vp else ""))
 		if view.boons is not None:
 			self.line(f"  {self.boons_line(view.boons)}")
+		if view.hexes is not None:
+			self.line(f"  {self.hexes_line(view.hexes)}")
 
 	def boons_line(self, boons: BoonsInfo) -> str:
 		"""'Boons: 9 in the deck, 2 discarded (The Sea's Gift on top); set aside: …', where the Boons are."""
 		top = f" ({self.screen.paint_boon(boons.discard_top)} on top)" if boons.discard_top else ""
 		aside = f"; set aside: {", ".join(map(self.screen.paint_boon, boons.set_aside))}" if boons.set_aside else ""
 		return f"Boons: {boons.deck_size} in the deck, {boons.discard_size} discarded{top}{aside}"
+
+	def hexes_line(self, hexes: HexesInfo) -> str:
+		"""'Hexes: 9 in the deck, 3 discarded (War on top)', where the Hexes are."""
+		top = f" ({self.screen.paint_hex(hexes.discard_top)} on top)" if hexes.discard_top else ""
+		return f"Hexes: {hexes.deck_size} in the deck, {hexes.discard_size} discarded{top}"
 
 	def show_trash(self, view: PlayerView) -> None:
 		self.line()
@@ -1164,6 +1183,10 @@ class Client:
 			self.line(f"  {self.screen.paint_landmark(landmark)} {self.screen.about_card(landmark)}")
 		for boon in self.book.boons:
 			self.line(f"  {self.screen.paint_boon(boon)} {self.screen.about_card(boon)}")
+		for hex_ in self.book.hexes:
+			self.line(f"  {self.screen.paint_hex(hex_)} {self.screen.about_card(hex_)}")
+		for state in self.book.states:
+			self.line(f"  {self.screen.paint_state(state)} {self.screen.about_card(state)}")
 
 	def show_card_list(self, labels: list[str], names: list[str]) -> None:
 		"""

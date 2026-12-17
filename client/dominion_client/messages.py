@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 32
+PROTOCOL_VERSION = 33
 
 
 class BadMessage(Exception):
@@ -201,6 +201,8 @@ class PlayerInfo(FromJson):
 	tokens: tuple[str, ...]
 	debt: int = 0
 	boons: tuple[str, ...] = ()  # in front of them: taken and not received yet, or kept until Clean-up
+	hexes: tuple[str, ...] = ()  # in front of them while it's being received
+	states: tuple[str, ...] = ()  # the States they have, face-up side
 
 
 @dataclass(frozen=True)
@@ -228,13 +230,24 @@ class BoonsInfo(FromJson):
 
 
 @dataclass(frozen=True)
+class HexesInfo(FromJson):
+	"""Where the Hexes are: how many in the deck and the discard pile, and its top one."""
+
+	DESCRIPTION = "Hexes"
+
+	deck_size: int
+	discard_size: int
+	discard_top: str | None = None
+
+
+@dataclass(frozen=True)
 class PlayerView(FromJson):
 	"""
 	The table as one player sees it: the turn, every player, the piles, the trash, and what's in
 	effect. types_now has the cards whose types are different right now from the encyclopedia's,
 	by name (Estates, on the turns of a player with Inheritance's Estate token out), and costs_now
 	those whose cost is (cheaper with Bridge's effect). landmark_vp has the VP on each of the
-	game's Landmarks, by name, and boons where the Boons are, in a game with them.
+	game's Landmarks, by name, and boons and hexes where the Boons and Hexes are, in a game with them.
 	"""
 
 	DESCRIPTION = "view"
@@ -252,6 +265,7 @@ class PlayerView(FromJson):
 	costs_now: dict[str, Cost] = dataclasses.field(default_factory=dict)
 	landmark_vp: dict[str, int] = dataclasses.field(default_factory=dict)
 	boons: BoonsInfo | None = None
+	hexes: HexesInfo | None = None
 
 
 @dataclass(frozen=True)

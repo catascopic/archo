@@ -443,6 +443,15 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Idol to "\$2. With an odd number of Idols in play, receive a Boon; otherwise each other player gains a Curse.",
 	Goat to "\$1. You can trash a card from your hand.",
 	Pouch to "\$1, +1 Buy.",
+	Fool to "If you don't have Lost in the Woods, take it, then take 3 Boons and receive them in any order. Heirloom: Lucky Coin.",
+	LuckyCoin to "\$1. Gain a Silver.",
+	CursedVillage to "+2 Actions. Draw until you have 6 cards in hand. When you gain this, receive a Hex.",
+	Leprechaun to "Gain a Gold. With exactly 7 cards in play, gain a Wish; otherwise receive a Hex.",
+	Skulk to "+1 Buy. Each other player receives the next Hex. When you gain this, gain a Gold.",
+	Tormentor to "+\$2. With no other cards in play, gain an Imp; otherwise each other player receives the next Hex.",
+	Vampire to "Each other player receives the next Hex. Gain a card costing up to \$5 but not a Vampire. Exchange this for a Bat.",
+	Werewolf to "In your Night phase, each other player receives the next Hex; otherwise +3 Cards.",
+	Bat to "Trash up to 2 cards from your hand; if you trashed any, exchange this for a Vampire.",
 
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )

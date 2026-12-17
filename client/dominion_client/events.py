@@ -43,6 +43,8 @@ class EventRenderer:
 		self.looking_from_bottom: dict | None = None
 		# The Boons taken and not yet discarded: discarding one of those goes without saying.
 		self.boons_taken: list[str] = []
+		# The same for the Hexes.
+		self.hexes_taken: list[str] = []
 
 	def describe(self, seen: dict) -> str | None:
 		"""The line for one event in the server's "events" list ({"event": {...}, ...}), or None if it isn't worth one."""
@@ -273,6 +275,26 @@ class EventRenderer:
 				return f"{INDENT}{self.subject(event["player"], "discard", "discards")} {self.screen.paint_boon(event["boon"])} from the Boon deck"
 			case "boonsShuffled":
 				return f"{INDENT}The Boons are shuffled ({event["count"]})"
+			case "hexTaken":
+				self.hexes_taken.append(event["hex"])
+				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {self.screen.paint_hex(event["hex"])}"
+			case "hexReceived":
+				return f"{INDENT}{self.subject(event["player"], "receive", "receives")} {self.screen.paint_hex(event["hex"])}"
+			case "hexDiscarded":
+				if event["hex"] in self.hexes_taken:
+					self.hexes_taken.remove(event["hex"])
+					return None
+				return f"{INDENT}{self.subject(event["player"], "discard", "discards")} {self.screen.paint_hex(event["hex"])}"
+			case "hexesShuffled":
+				return f"{INDENT}The Hexes are shuffled ({event["count"]})"
+			case "stateTaken":
+				source = f" from {self.player(event["from"])}" if event.get("from") is not None else ""
+				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {self.screen.paint_state(event["state"])}{source}"
+			case "stateFlipped":
+				state, to = self.screen.paint_state(event["state"]), self.screen.paint_state(event["to"])
+				return f"{INDENT}{self.subject(event["player"], "flip", "flips")} {state} over to {to}"
+			case "stateReturned":
+				return f"{INDENT}{self.subject(event["player"], "return", "returns")} {self.screen.paint_state(event["state"])}"
 			case "move":
 				return self.move(event)
 		return None  # a kind of event this client doesn't know (it may be older than the server)

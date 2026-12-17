@@ -8,6 +8,7 @@ import dominion.game.AtEndOfEachTurn
 import dominion.game.AtEndOfTurn
 import dominion.game.AtStartOfCleanUp
 import dominion.game.AtStartOfEachBuyPhase
+import dominion.game.AtStartOfEachTurnOf
 import dominion.game.AtStartOfEachTurn
 import dominion.game.AtStartOfNextTurn
 import dominion.game.AtStartOfTurn
@@ -56,7 +57,7 @@ internal fun describe(rule: GameRule, source: String): String? {
 		is GameRule.AlsoTreasure -> "${pluralOf(rule.card.name)} are also Treasures that make \$${rule.coins}"
 		is GameRule.GlobalAbilities -> rule.about
 		is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile, is GameRule.ShuffledSupplyPile,
-		is GameRule.Heirloom, is GameRule.BoonDeck -> null
+		is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck, is GameRule.States -> null
 	}
 	// `?.let { }` runs the block only when `what` isn't null; otherwise the result is null.
 	return what?.let { "All game: ${it.capitalized()} ($source)" }
@@ -101,6 +102,7 @@ private fun whenItWorks(ability: Ability, viewer: Player): String {
 		is AtStartOfEachTurn ->
 			if (lifetime is Lifetime.WhileAnyIn) "At the start of each of $whose turns, while cards remain ${lifetime.zone.name}"
 			else "At the start of each of $whose turns"
+		is AtStartOfEachTurnOf -> "At the start of each of $whose turns"
 		is AtStartOfEachBuyPhase -> "At the start of each of $whose Buy phases"
 		is AtEndOfBuyPhase -> "At the end of $whose Buy phase"
 		is AtStartOfCleanUp -> "At the start of $whose Clean-up"
@@ -129,13 +131,13 @@ private fun whatItDoes(ability: Ability, viewer: Player): String? {
 		is BuyBan -> "${who(owner, viewer)} can't buy ${does.card}"
 		is CleanUpDraw -> "${whose(owner, viewer)} Clean-up draws ${does.count} cards"
 		is CleanUpExtraDraw -> "${whose(owner, viewer)} Clean-up draws ${does.count} more cards"
-		CardBuyingBan -> "${who(owner, viewer)} can't buy cards"
+		is CardBuyingBan -> "${who(owner, viewer)} can't buy ${does.which.noun(plural = true)}"
 		is PlayBonus -> "${says(owner, viewer, "get")} ${bonusText(does.bonus, does.amount)} before each ${does.which.noun(plural = false)} ${says(owner, viewer, "play")}"
 		is PlayerControl -> "${says(does.controller, viewer, "make")} ${whose(does.controlled, viewer)} decisions"
 		is AfterTurn -> "${says(does.taker, viewer, "take")} an extra turn"
 		PlayAtStartOfTurn -> "play ${ability.name}"
 		is CoinValueChange, is BonusChange, is FirstPlayReplaced, is AtStartOfTurn, is AtStartOfNextTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
-		is AtStartOfEachBuyPhase, is AtEndOfEachTurn, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
+		is AtStartOfEachBuyPhase, is AtStartOfEachTurnOf, is AtEndOfEachTurn, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
 	}
 }
 

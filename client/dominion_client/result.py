@@ -54,7 +54,7 @@ def source_lines(sources: Sequence[ScoreSource], score: int, screen: Screen) -> 
 	lines = []
 	for source in ordered:
 		padded = source.name.ljust(name_width)
-		name = {"card": screen.paint(source.name, padded), "landmark": screen.paint_landmark(padded)}.get(source.kind, padded)
+		name = {"card": screen.paint(source.name, padded), "landmark": screen.paint_landmark(padded), "state": screen.paint_state(padded)}.get(source.kind, padded)
 		lines.append(
 			f"  {str(source.count).rjust(count_width)}x {name} ({str(source.each).rjust(each_width)} VP)"
 			f" = {str(source.total).rjust(total_width)}"

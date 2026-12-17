@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 32
+const val PROTOCOL_VERSION = 33
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -192,6 +192,10 @@ sealed interface ServerMessage {
 		val landmarks: List<String> = emptyList(),
 		/** The names of the game's Boons (Nocturne), all twelve in a game with a Fate card (since protocol 32). */
 		val boons: List<String> = emptyList(),
+		/** The names of the game's Hexes (Nocturne), all twelve in a game with a Doom card (since protocol 33). */
+		val hexes: List<String> = emptyList(),
+		/** The names of the States the game's cards may give out (Nocturne), each side of a two-sided one (since protocol 33). */
+		val states: List<String> = emptyList(),
 		/** Whether cheats are on (`--cheat`): any player can [ClientMessage.Give] a card. */
 		val cheats: Boolean = false,
 		/** The seats of the bots: the other seats are people, who can keep the game waiting. */
@@ -308,6 +312,8 @@ enum class ScoreSourceKind {
 	@SerialName("card") CARD,
 	@SerialName("landmark") LANDMARK,
 	@SerialName("vpTokens") VP_TOKENS,
+	/** A State that scores (Miserable), since protocol 33. */
+	@SerialName("state") STATE,
 }
 
 /** What a player sends. */
@@ -800,6 +806,41 @@ sealed interface EventData {
 	@Serializable
 	@SerialName("boonsShuffled")
 	data class BoonsShuffled(val count: Int) : EventData
+
+	/** [player] took the Hex [hex] from the Hex deck, for themselves or the others to receive (since protocol 33, as are the other Hex and State events). */
+	@Serializable
+	@SerialName("hexTaken")
+	data class HexTaken(val player: Int, val hex: String) : EventData
+
+	/** [player] received the Hex [hex]: what it does follows. */
+	@Serializable
+	@SerialName("hexReceived")
+	data class HexReceived(val player: Int, val hex: String) : EventData
+
+	/** [player] discarded the Hex [hex], to the Hex discard pile. */
+	@Serializable
+	@SerialName("hexDiscarded")
+	data class HexDiscarded(val player: Int, val hex: String) : EventData
+
+	/** The Hex discard pile was shuffled into a new Hex deck of [count]. */
+	@Serializable
+	@SerialName("hexesShuffled")
+	data class HexesShuffled(val count: Int) : EventData
+
+	/** [player] took the State [state]: from the pool, or from the player in seat [from] (Lost in the Woods). */
+	@Serializable
+	@SerialName("stateTaken")
+	data class StateTaken(val player: Int, val state: String, val from: Int? = null) : EventData
+
+	/** [player] flipped their State [state] over, to [to] (Miserable to Twice Miserable). */
+	@Serializable
+	@SerialName("stateFlipped")
+	data class StateFlipped(val player: Int, val state: String, val to: String) : EventData
+
+	/** [player] returned their State [state] (Deluded, Envious). */
+	@Serializable
+	@SerialName("stateReturned")
+	data class StateReturned(val player: Int, val state: String) : EventData
 }
 
 /**
@@ -839,6 +880,8 @@ data class PlayerView(
 	val landmarkVp: Map<String, Int> = emptyMap(),
 	/** Where the Boons are, in a game with them (since protocol 32). */
 	val boons: BoonsInfo? = null,
+	/** Where the Hexes are, in a game with them (since protocol 33). */
+	val hexes: HexesInfo? = null,
 )
 
 /**
@@ -848,6 +891,10 @@ data class PlayerView(
  */
 @Serializable
 data class BoonsInfo(val deckSize: Int, val discardSize: Int, val discardTop: String? = null, val setAside: List<String> = emptyList())
+
+/** The Hexes that aren't in front of a player, as for the Boons ([BoonsInfo]): how many in the deck and the discard pile, and its top one. */
+@Serializable
+data class HexesInfo(val deckSize: Int, val discardSize: Int, val discardTop: String? = null)
 
 /**
  * The turn being played: whose, its number, its phase, and its counters, which everyone sees;
@@ -896,6 +943,10 @@ data class PlayerInfo(
 	val tokens: List<String>,
 	/** The Boons in front of them: taken and not yet received, or kept until Clean-up (since protocol 32). */
 	val boons: List<String> = emptyList(),
+	/** The Hex in front of them, while it's being received (since protocol 33). */
+	val hexes: List<String> = emptyList(),
+	/** The States they have, face-up side, in the order taken (since protocol 33). */
+	val states: List<String> = emptyList(),
 )
 
 /** A mat or cards set aside, with its cards if the viewer may see them, how many there are, which anyone may, and whether it's face down. */

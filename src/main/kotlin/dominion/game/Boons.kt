@@ -26,6 +26,19 @@ abstract class Boon(val name: String) {
 }
 
 /**
+ * A Hex (Nocturne): a Boon's opposite, an ability a player receives that harms them, from a deck
+ * of its own ([HexPlaces]). The Doom type brings them into a game ([GameRule.HexDeck]). Received
+ * because of an Attack ("each other player receives the next Hex"), it's part of that Attack, so
+ * Moat blocks it; received otherwise (Cursed Village's gain), it isn't one.
+ */
+abstract class Hex(val name: String) {
+	/** What receiving it does. Inside, `this` is the receiver's [HexScope]. */
+	abstract suspend fun HexScope.effect()
+
+	override fun toString() = name
+}
+
+/**
  * What a Boon's ability runs inside: the receiver's [PlayerScope], with a way to set up what
  * happens later, as an ability that is no card's, called by the Boon's name. Its bonuses are the
  * receiver's on whoever's turn it is: on someone else's turn, only +Cards does anything.
@@ -41,76 +54,126 @@ class BoonScope internal constructor(game: Game, player: Player, val boon: Boon)
 	}
 }
 
+/** What a Hex's ability runs inside: the receiver's [PlayerScope], knowing which Hex it is. */
+class HexScope internal constructor(game: Game, player: Player, val hex: Hex) : PlayerScope(game, player)
+
 /**
- * Where each of a game's Boons is. Each is in exactly one place: the face-down deck, its face-up
- * discard pile (only the top one shows: "players may not look through" it), set aside by Druid,
- * or in front of a player. A Boon is in front of a player from when they take it until they've
- * received it, or until Clean-up if it says to keep it ([kept]); Blessed Village keeps one there
- * into the next turn.
+ * A deck of card-shaped things that players receive, Boons or Hexes ([T]), and where each of them
+ * is. Each is in exactly one place: the face-down deck, its face-up discard pile (only the top
+ * one shows: "players may not look through" it), or in front of a player, from when they take it
+ * until it's discarded. When the deck is needed and empty, the discard pile is shuffled into a new
+ * one (Rules § IV, "Boons and Hexes").
+ *
+ * `abstract class CardShapedDeck<T : Any>` is a generic class, like Java's `class Deck<T>`; `: Any`
+ * says [T] can't be a nullable type, so `T?` means "a [T] or null". The two kinds ([BoonPlaces],
+ * [HexPlaces]) say only what's theirs: the events each move is logged as, and what Boons alone do
+ * (keeping one until Clean-up, Druid's set-aside ones).
  *
  * Like the rest of the game's state it holds no reference to the game: what records events, or
  * shuffles, is handed the game.
  */
-class BoonPlaces internal constructor(
-	/** Every Boon in the game, in a fixed order, wherever they are now. */
-	val all: List<Boon>,
-	shuffled: List<Boon>,
+abstract class CardShapedDeck<T : Any> internal constructor(
+	/** Every one in the game, in a fixed order, wherever they are now. */
+	val all: List<T>,
+	shuffled: List<T>,
 ) {
 	/** The deck, top first. */
 	private val deck = ArrayDeque(shuffled)
 
 	/** The discard pile, bottom first, so its top is the last. */
-	private val discardPile = mutableListOf<Boon>()
+	private val discardPile = mutableListOf<T>()
 
-	/** Druid's Boons, set aside face up at setup, which stay there. */
-	val setAside: List<Boon>
-		field = mutableListOf<Boon>()
-
-	/** The Boons in front of each player: taken and not yet received, or kept until Clean-up. */
-	private val inFront = mutableMapOf<PlayerId, MutableList<Boon>>()
-
-	/** Those of the Boons in front of players that are kept until the next Clean-up. */
-	private val kept = mutableSetOf<Boon>()
+	/** The ones in front of each player, in the order taken. `protected`, as in Java: this class's and its subclasses'. */
+	protected val inFront = mutableMapOf<PlayerId, MutableList<T>>()
 
 	val deckSize: Int get() = deck.size
 	val discardSize: Int get() = discardPile.size
 
 	/** The top of the discard pile, which everyone sees, or null if it's empty. */
-	val discardTop: Boon? get() = discardPile.lastOrNull()
+	val discardTop: T? get() = discardPile.lastOrNull()
 
-	/** The Boons in front of [player], in the order they were taken. */
-	fun inFrontOf(player: Player): List<Boon> = inFront[player.id].orEmpty()
+	/** The ones in front of [player], in the order they were taken. */
+	fun inFrontOf(player: Player): List<T> = inFront[player.id].orEmpty()
+
+	/** The event for [player] taking [item] from the deck. */
+	protected abstract fun takenEvent(player: PlayerId, item: T): GameEvent
+
+	/** The event for [player] discarding [item]. */
+	protected abstract fun discardedEvent(player: PlayerId, item: T): GameEvent
+
+	/** The event for the discard pile, [count] of them, being shuffled into a new deck. */
+	protected abstract fun shuffledEvent(count: Int): GameEvent
 
 	/**
 	 * The top of the deck, shuffling the discard pile into a new deck first if it's empty. Null if
-	 * both are empty: every Boon is in front of someone or set aside.
+	 * both are empty: every one is in front of someone (or set aside).
 	 */
-	private fun top(game: Game): Boon? {
+	private fun top(game: Game): T? {
 		if (deck.isEmpty() && discardPile.isNotEmpty()) {
 			deck.addAll(game.shuffled(discardPile))
 			discardPile.clear()
-			game.record(GameEvent.BoonsShuffled(deck.size))
+			game.record(shuffledEvent(deck.size))
 		}
 		return deck.firstOrNull()
 	}
 
-	/** [player] takes the top Boon, which goes in front of them. Null if there's none to take. */
-	internal fun take(game: Game, player: Player): Boon? {
-		val boon = top(game) ?: return null
+	/** [player] takes the top one, which goes in front of them. Null if there's none to take. */
+	internal fun take(game: Game, player: Player): T? {
+		val item = top(game) ?: return null
 		deck.removeFirst()
-		inFront.getOrPut(player.id) { mutableListOf() } += boon
-		game.record(GameEvent.BoonTaken(player.id, boon))
-		return boon
+		inFront.getOrPut(player.id) { mutableListOf() } += item
+		game.record(takenEvent(player.id, item))
+		return item
 	}
 
-	/** [player] discards the top Boon of the deck, face up (Pixie). Null if there's none. */
-	internal fun discardTop(game: Game, player: Player): Boon? {
-		val boon = top(game) ?: return null
+	/** [player] discards the top one of the deck, face up (Pixie). Null if there's none. */
+	internal fun discardTop(game: Game, player: Player): T? {
+		val item = top(game) ?: return null
 		deck.removeFirst()
-		discardPile += boon
-		game.record(GameEvent.BoonDiscarded(player.id, boon))
-		return boon
+		discardPile += item
+		game.record(discardedEvent(player.id, item))
+		return item
 	}
+
+	/** [player] discards [item], which is in front of them. */
+	internal fun discard(game: Game, player: Player, item: T) {
+		check(inFront[player.id]?.remove(item) == true) { "$item isn't in front of $player" }
+		discardPile += item
+		game.record(discardedEvent(player.id, item))
+	}
+
+	/** Takes the top one off the deck for good (Druid's setup), or null if it's empty. */
+	protected fun removeTop(): T? = deck.removeFirstOrNull()
+
+	/**
+	 * Puts [items] on top of the deck, the first on top, from the deck or the discard pile. Nothing
+	 * in the rules does this: it's for tests, to arrange which come next.
+	 */
+	internal fun stack(vararg items: T) {
+		for (item in items.reversed()) {
+			require(deck.remove(item) || discardPile.remove(item)) { "$item isn't in the deck or the discard pile" }
+			deck.addFirst(item)
+		}
+	}
+}
+
+/**
+ * Where each of a game's Boons is: as in any [CardShapedDeck], or set aside by Druid. A Boon is in
+ * front of a player from when they take it until they've received it, or until Clean-up if it
+ * says to keep it ([kept]); Blessed Village keeps one there into the next turn, and Fool has three
+ * there at once.
+ */
+class BoonPlaces internal constructor(all: List<Boon>, shuffled: List<Boon>) : CardShapedDeck<Boon>(all, shuffled) {
+	/** Druid's Boons, set aside face up at setup, which stay there. */
+	val setAside: List<Boon>
+		field = mutableListOf<Boon>()
+
+	/** Those of the Boons in front of players that are kept until the next Clean-up. */
+	private val kept = mutableSetOf<Boon>()
+
+	override fun takenEvent(player: PlayerId, item: Boon) = GameEvent.BoonTaken(player, item)
+	override fun discardedEvent(player: PlayerId, item: Boon) = GameEvent.BoonDiscarded(player, item)
+	override fun shuffledEvent(count: Int) = GameEvent.BoonsShuffled(count)
 
 	/**
 	 * [player] has received [boon], which they took: it's discarded, unless it says to keep it until
@@ -129,25 +192,18 @@ class BoonPlaces internal constructor(
 		kept.clear()
 	}
 
-	private fun discard(game: Game, player: Player, boon: Boon) {
-		inFront.getValue(player.id) -= boon
-		discardPile += boon
-		game.record(GameEvent.BoonDiscarded(player.id, boon))
-	}
-
-	/**
-	 * Puts [boons] on top of the deck, the first on top, from the deck or the discard pile. Nothing
-	 * in the rules does this: it's for tests, to arrange which Boons come next.
-	 */
-	internal fun stack(vararg boons: Boon) {
-		for (boon in boons.reversed()) {
-			require(deck.remove(boon) || discardPile.remove(boon)) { "$boon isn't in the Boon deck or discard pile" }
-			deck.addFirst(boon)
-		}
-	}
-
 	/** Druid's setup: the top [count] Boons are set aside face up for the whole game. */
 	internal fun setAside(count: Int) {
-		repeat(minOf(count, deck.size)) { setAside += deck.removeFirst() }
+		repeat(count) { setAside += removeTop() ?: return }
 	}
+}
+
+/**
+ * Where each of a game's Hexes is, as in any [CardShapedDeck]. A Hex is in front of the player who
+ * took it only while it's being received: by them, or by each other player in turn.
+ */
+class HexPlaces internal constructor(all: List<Hex>, shuffled: List<Hex>) : CardShapedDeck<Hex>(all, shuffled) {
+	override fun takenEvent(player: PlayerId, item: Hex) = GameEvent.HexTaken(player, item)
+	override fun discardedEvent(player: PlayerId, item: Hex) = GameEvent.HexDiscarded(player, item)
+	override fun shuffledEvent(count: Int) = GameEvent.HexesShuffled(count)
 }

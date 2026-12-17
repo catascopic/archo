@@ -37,6 +37,10 @@ def discarded(name, player=0):
 	return moved(name, zone_ref("HAND", "hand", player), zone_ref("DISCARD", "discard pile", player), "DISCARD")
 
 
+def lines_with_all(line, *words):
+	return all(word in line for word in words)
+
+
 def boon(kind, name, player=0):
 	return {"event": {"type": kind, "player": player, "boon": name}}
 
@@ -51,6 +55,27 @@ class Lines(unittest.TestCase):
 		lines = lines_of(boon("boonDiscarded", "The Mountain's Gift"))
 		self.assertEqual(1, len(lines))
 		self.assertIn("The Mountain's Gift", lines[0])
+
+	def test_a_hex_given_to_the_others_has_a_line_for_each_and_its_discard_none(self):
+		lines = lines_of(
+			{"event": {"type": "hexTaken", "player": 0, "hex": "War"}},
+			{"event": {"type": "hexReceived", "player": 1, "hex": "War"}},
+			{"event": {"type": "hexDiscarded", "player": 0, "hex": "War"}},
+		)
+		self.assertEqual(2, len(lines))
+		self.assertIn("Ann", lines[1])
+		self.assertTrue(all("War" in line for line in lines))
+
+	def test_states_taken_flipped_and_returned_have_a_line_each(self):
+		lines = lines_of(
+			{"event": {"type": "stateTaken", "player": 0, "state": "Lost in the Woods", "from": 1}},
+			{"event": {"type": "stateFlipped", "player": 1, "state": "Miserable", "to": "Twice Miserable"}},
+			{"event": {"type": "stateReturned", "player": 1, "state": "Deluded"}},
+		)
+		self.assertEqual(3, len(lines))
+		self.assertTrue(lines_with_all(lines[0], "Lost in the Woods", "Ann"), "taken from Ann")
+		self.assertTrue(lines_with_all(lines[1], "Ann", "Miserable", "Twice Miserable"))
+		self.assertTrue(lines_with_all(lines[2], "Ann", "Deluded"))
 
 	def test_the_boons_being_shuffled_has_a_line(self):
 		self.assertEqual(1, len(lines_of({"event": {"type": "boonsShuffled", "count": 12}})))

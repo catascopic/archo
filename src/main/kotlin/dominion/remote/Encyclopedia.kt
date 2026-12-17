@@ -7,6 +7,8 @@ import dominion.cards.BASE_SET
 import dominion.cards.BASE_SET_FIRST_EDITION
 import dominion.cards.BASIC_CARDS
 import dominion.cards.BOONS
+import dominion.cards.HEXES
+import dominion.cards.STATES
 import dominion.cards.COLONY_CARDS
 import dominion.cards.CORNUCOPIA_GUILDS
 import dominion.cards.CORNUCOPIA_GUILDS_FIRST_EDITION
@@ -34,6 +36,8 @@ import dominion.cards.SHELTERS
 import dominion.cards.TRAVELLER_UPGRADES
 import dominion.cli.pileSummaryOf
 import dominion.game.Boon
+import dominion.game.Hex
+import dominion.game.State
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.Cost
@@ -57,10 +61,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /*
- * The encyclopedia: a file (`data/encyclopedia.json`) with every card, Event, Landmark and Boon as a client
+ * The encyclopedia: a file (`data/encyclopedia.json`) with every card, Event, Landmark, Boon, Hex and State as a client
  * may want to show it, which a client reads itself, so the server needn't send each card's cost,
  * types and text. It is a JSON array with an object for each set, holding the arrays `cards`, `piles`,
- * `events`, `landmarks` and `boons`, those that it has, and `removed`, with the same arrays for what its 2nd
+ * `events`, `landmarks`, `boons`, `hexes` and `states`, those that it has, and `removed`, with the same arrays for what its 2nd
  * edition removed (only `cards`, so far):
  *
  *     { "set": "Hinterlands",
@@ -70,8 +74,8 @@ import java.nio.file.Path
  *
  * Each entry has:
  *   name           the name; a client makes the card's slug from it, as [slugOf] does
- *   cost           the printed cost, as [CostInfo] writes it; an Event's too, a Landmark or Boon has none
- *   types          the printed types, in the order printed on the card; an Event's is ["Event"], a Boon's ["Boon"]
+ *   cost           the printed cost, as [CostInfo] writes it; an Event's too, a Landmark, Boon, Hex or State has none
+ *   types          the printed types, in the order printed on the card; an Event's is ["Event"], a Boon's ["Boon"] (and so on)
  *   pile           only for a card in a pile of a different name (Sir Michael: "Knights"; the Ruins, Prizes
  *                  and Rewards too), which has an entry of its own in `piles`
  *   text           the card's words, as printed: a string for each part of the card the dividing
@@ -105,6 +109,8 @@ private class SetContents(
 	val events: List<Event> = emptyList(),
 	val landmarks: List<Landmark> = emptyList(),
 	val boons: List<Boon> = emptyList(),
+	val hexes: List<Hex> = emptyList(),
+	val states: List<State> = emptyList(),
 )
 
 /** A pile that isn't in the kingdom, but some cards belong to: [types] if all its cards have them, and what it's for. */
@@ -140,7 +146,7 @@ private val SETS = listOf(
 	SetContents("Dark Ages", DARK_AGES, loose = DARK_AGES_NON_SUPPLY + RUINS + SHELTERS, extraPiles = listOf(RUINS_PILE)),
 	SetContents("Adventures", ADVENTURES, loose = TRAVELLER_UPGRADES, events = ADVENTURES_EVENTS),
 	SetContents("Empires", EMPIRES, events = EMPIRES_EVENTS, landmarks = EMPIRES_LANDMARKS),
-	SetContents("Nocturne", NOCTURNE, loose = NOCTURNE_NON_SUPPLY, boons = BOONS),
+	SetContents("Nocturne", NOCTURNE, loose = NOCTURNE_NON_SUPPLY, boons = BOONS, hexes = HEXES, states = STATES),
 	SetContents("Preview", PREVIEW),
 )
 
@@ -149,6 +155,8 @@ private const val CARDS = "cards"
 private const val EVENTS = "events"
 private const val LANDMARKS = "landmarks"
 private const val BOONS_ARRAY = "boons"
+private const val HEXES_ARRAY = "hexes"
+private const val STATES_ARRAY = "states"
 private const val PILES = "piles"
 private const val REMOVED = "removed"
 
@@ -204,10 +212,17 @@ private fun entry(landmark: Landmark, texts: Map<String, List<String>>): JsonObj
 	put("text", textArray(texts[landmark.name]))
 }
 
-private fun entry(boon: Boon, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
-	put("name", boon.name)
-	put("types", buildJsonArray { add(JsonPrimitive("Boon")) })
-	put("text", textArray(texts[boon.name]))
+private fun entry(boon: Boon, texts: Map<String, List<String>>): JsonObject = namedEntry(boon.name, "Boon", texts)
+
+private fun entry(hex: Hex, texts: Map<String, List<String>>): JsonObject = namedEntry(hex.name, "Hex", texts)
+
+private fun entry(state: State, texts: Map<String, List<String>>): JsonObject = namedEntry(state.name, "State", texts)
+
+/** An entry for something card-shaped with no cost: a Boon, Hex or State, whose type is its kind. */
+private fun namedEntry(name: String, type: String, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
+	put("name", name)
+	put("types", buildJsonArray { add(JsonPrimitive(type)) })
+	put("text", textArray(texts[name]))
 }
 
 /** A pile of the kingdom that isn't a card of the same name; [summary] is what the text starts as, if the file has none. */
@@ -243,6 +258,8 @@ internal fun encyclopedia(texts: Map<String, List<String>>): JsonArray = buildJs
 				EVENTS to set.events.map { entry(it, texts) },
 				LANDMARKS to set.landmarks.map { entry(it, texts) },
 				BOONS_ARRAY to set.boons.map { entry(it, texts) },
+				HEXES_ARRAY to set.hexes.map { entry(it, texts) },
+				STATES_ARRAY to set.states.map { entry(it, texts) },
 			)
 			for ((key, entries) in arrays) if (entries.isNotEmpty()) put(key, JsonArray(entries))
 			val removedPiles = set.removedPiles.map { entry(it, texts) }

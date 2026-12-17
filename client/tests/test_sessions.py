@@ -497,6 +497,25 @@ class Sessions(unittest.TestCase):
 		cards = "".join(shown).strip().splitlines()
 		self.assertTrue(lines_with(cards[-1], "The Field's Gift", "+1 Action"), cards)
 
+	def test_the_hexes_and_states_are_shown_with_the_supply_the_status_and_the_cards(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS, hexes=["War", "Misery"], states=["Miserable"])
+		table = view()
+		table["players"][1]["states"] = ["Miserable"]
+		table["hexes"] = {"deckSize": 10, "discardSize": 2, "discardTop": "War"}
+		client.show_supply(PlayerView.from_json(table))
+		supply = "".join(shown).strip().splitlines()
+		self.assertTrue(lines_with(supply[-1], "Hexes", "10", "2", "War"), supply)
+		shown.clear()
+		client.show_full_status(PlayerView.from_json(table), 0)
+		self.assertTrue(lines_with("".join(shown), "Bot", "Miserable"), "Bot's State")
+		shown.clear()
+		client.show_cards()
+		cards = "".join(shown).strip().splitlines()
+		self.assertTrue(lines_with(cards[-2], "Misery", "Miserable"), cards)
+		self.assertTrue(lines_with(cards[-1], "Miserable", "-2"), cards)
+
 	def test_a_game_without_boons_shows_none(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)

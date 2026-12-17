@@ -93,6 +93,13 @@ class LogLines(private val game: Game) {
 		is GameEvent.BoonReceived -> "  ${name(event.player)} receives ${event.boon}"
 		is GameEvent.BoonDiscarded -> "  ${name(event.player)} discards ${event.boon}"
 		is GameEvent.BoonsShuffled -> "  The Boons are shuffled (${count(event.count, "Boon")})"
+		is GameEvent.HexTaken -> "  ${name(event.player)} takes ${event.hex}"
+		is GameEvent.HexReceived -> "  ${name(event.player)} receives ${event.hex}"
+		is GameEvent.HexDiscarded -> "  ${name(event.player)} discards ${event.hex}"
+		is GameEvent.HexesShuffled -> "  The Hexes are shuffled (${event.count} Hex${if (event.count == 1) "" else "es"})"
+		is GameEvent.StateTaken -> "  ${name(event.player)} takes ${event.state}" + (event.from?.let { " from ${name(it)}" } ?: "")
+		is GameEvent.StateFlipped -> "  ${name(event.player)} flips ${event.state} over to ${event.to}"
+		is GameEvent.StateReturned -> "  ${name(event.player)} returns ${event.state}"
 	}
 
 	/**

@@ -226,4 +226,25 @@ sealed interface GameEvent {
 
 	/** The Boon discard pile was shuffled into a new Boon deck of [count]. */
 	data class BoonsShuffled(val count: Int) : GameEvent
+
+	/** [player] took [hex] from the Hex deck: it's in front of them while it's received, by them or by the others. */
+	data class HexTaken(val player: PlayerId, val hex: Hex) : GameEvent
+
+	/** [player] received [hex]: what it says happens to them next. */
+	data class HexReceived(val player: PlayerId, val hex: Hex) : GameEvent
+
+	/** [player] discarded [hex] to the Hex discard pile, from in front of them. */
+	data class HexDiscarded(val player: PlayerId, val hex: Hex) : GameEvent
+
+	/** The Hex discard pile was shuffled into a new Hex deck of [count]. */
+	data class HexesShuffled(val count: Int) : GameEvent
+
+	/** [player] took [state], from the pool, or from [from] if another player had it (Lost in the Woods). */
+	data class StateTaken(val player: PlayerId, val state: State, val from: PlayerId? = null) : GameEvent
+
+	/** [player] flipped their State [state] over, to [to] (Miserable to Twice Miserable). */
+	data class StateFlipped(val player: PlayerId, val state: State, val to: State) : GameEvent
+
+	/** [player] returned [state] to the pool (Deluded, Envious). */
+	data class StateReturned(val player: PlayerId, val state: State) : GameEvent
 }

@@ -2361,7 +2361,7 @@ rule for the whole game. Rounds, by what each needs:
 
 ## Nocturne
 
-Being built in rounds: rounds 1 to 4 are done. The set has had no new edition, only errata (Crypt and Tracker in
+Built in rounds, all five done. The set has had no new edition, only errata (Crypt and Tracker in
 2022; Necromancer's and Idol's texts reworded without changing them), so it goes in one file,
 cards/Nocturne.kt, as the cards read now. It's 33 Kingdom cards; 8 cards outside the Supply in
 5 piles (Imp, Ghost, Will-o'-Wisp, Wish, Bat) and 3 Zombies that start in the trash; 7 Heirlooms;
@@ -2555,6 +2555,34 @@ Empires rounds did.
      taking, flipping and returning States. The client shows a player's States in their status.
    - The bots: the Hexes' choices (Haunting, Fear, Bad Omens, Poverty), whether to use Lost in
      the Woods, and buying Doom cards with their cost to the other players in mind.
+
+   **Done.** As built, it differs from the plan in a few places:
+   - The Boon deck's places became a generic `CardShapedDeck<T>`, with `BoonPlaces` and
+     `HexPlaces` its two kinds; `Hex` and `HexScope` are in `Boons.kt` beside `Boon`, not a file
+     of their own. Hexes are never kept, so a Hex is in front of a player only while it's received.
+   - "Each other player receives the next Hex" is `othersReceiveNextHex()`, the same for Skulk,
+     Tormentor, Vampire and Werewolf: it takes the Hex, has the Attack's victims receive it
+     (`attack { … }`, so Moat and Lighthouse work as for any Attack), and discards it. Cursed
+     Village and Leprechaun use `receiveHex()`, which isn't an Attack.
+   - States are `object`s in `Nocturne.kt`, held in a player extension, `HeldStates`; a two-sided
+     one is two States, swapped by `flipState`. Their abilities are worked out from who holds
+     what (`State.whileHeld`), as planned, added to `Game.abilitiesInEffect` after the pile tokens'.
+     The States a game has come in as `GameRule.States`: Doom brings Deluded, Envious, Miserable and
+     Twice Miserable, and Fool Lost in the Woods.
+   - Deluded's ban is `CardBuyingBan`, now with a `CardSpec` (`AnyCard` for Mission). Envious uses
+     the existing `CoinValueChange` (Coppersmith's), set up for the turn by `PlayerScope.thisTurn(name)`,
+     which sets up abilities for something that isn't a play. Lost in the Woods uses a new
+     `AtStartOfEachTurnOf`, a rule's or State's start-of-turn ability.
+   - Miserable's VP are a `ScoreSource` of a new kind, `STATE`.
+   - Locusts' and Tormentor's needs were met by what's there: a `CardSpec.where` for "shares a type
+     with it", and `inPlay.all { it == card }`. Werewolf asks `isYourTurn(Phase.NIGHT)`.
+   - Protocol 33: the Hexes and States in the welcome, `PlayerView.hexes` (`HexesInfo`), each
+     player's `states` and `hexes`, and seven events (Hex taken, received, discarded, shuffled;
+     State taken, flipped, returned). The encyclopedia has `hexes` and `states` arrays; Envious and
+     Twice Miserable, missing from the wiki's list, have their text written in by hand.
+   - The bots needed nothing new: their general rules answer the Hexes' questions and Lost in the
+     Woods' discard, Fool's order goes by the Boon scores Druid uses, and Night cards (Vampire) are
+     bought by the Night card rule.
 
 Decided before round 1:
 - Only games with a Night card have a Night phase, as the rules say.

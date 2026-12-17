@@ -360,8 +360,8 @@ class OngoingScope internal constructor(
 	/** Your Clean-up draws [count] more cards than it would otherwise (Expedition). */
 	fun drawExtraInCleanUp(count: Int) = setUp(CleanUpExtraDraw(count))
 
-	/** You can't buy cards, only Events (Mission's extra turn). */
-	fun forbidBuyingCards() = setUp(CardBuyingBan)
+	/** You can't buy the cards [which] allows, any by default, though you can buy Events (Mission's extra turn; Deluded: Actions). */
+	fun forbidBuyingCards(which: CardSpec = AnyCard) = setUp(CardBuyingBan(which))
 
 	// ---- Abilities that trigger (see [Triggered]) ----
 
@@ -472,6 +472,12 @@ class OngoingScope internal constructor(
 	 */
 	fun atStartOfEachBuyPhase(about: String, effect: suspend TriggerScope.() -> Unit) =
 		setUp(AtStartOfEachBuyPhase(player, effect), about)
+
+	/**
+	 * At the start of each of [player]'s turns, they do [effect] (Lost in the Woods). For a State's
+	 * or a game rule's ability, like [atEndOfEachTurn].
+	 */
+	fun atStartOfEachTurn(about: String, effect: suspend TriggerScope.() -> Unit) = setUp(AtStartOfEachTurnOf(player, effect), about)
 
 	/**
 	 * After [playedBy] plays a card that [condition] picks out, they do [effect] (Corsair: trash it;

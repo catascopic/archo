@@ -112,8 +112,11 @@ class CleanUpDraw(val count: Int) : Modifier
  */
 class CleanUpExtraDraw(val count: Int) : Modifier
 
-/** The owner can't buy cards at all, though they may still buy Events (Mission's extra turn). See [Game.canBuy]. */
-data object CardBuyingBan : Modifier
+/**
+ * The owner can't buy the cards [which] allows, though they may still gain them other ways, and
+ * buy Events: any card on Mission's extra turn, Action cards while Deluded. See [Game.canBuy].
+ */
+class CardBuyingBan(val which: CardSpec = AnyCard) : Modifier
 
 /**
  * [controller] makes [controlled]'s decisions, and gains what they would gain instead of them
@@ -278,6 +281,19 @@ class AtStartOfEachBuyPhase(private val player: Player, private val effect: susp
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
 		if (occurrence !is Occurrence.BuyPhaseStarting || occurrence.player != player || resolver != player) return null
+		return ability.resolvedBy(player, game) { effect() }
+	}
+}
+
+/**
+ * At the start of each of [player]'s turns, they do [effect] (Lost in the Woods). Not once: a
+ * State's, or a game rule's, every turn. See [OngoingScope.atStartOfEachTurn].
+ */
+class AtStartOfEachTurnOf(private val player: Player, private val effect: suspend TriggerScope.() -> Unit) : Triggered {
+	override val once = false
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
+		if (occurrence !is Occurrence.TurnStarting || occurrence.player != player || resolver != player) return null
 		return ability.resolvedBy(player, game) { effect() }
 	}
 }
@@ -700,7 +716,8 @@ class Abilities internal constructor() {
  * Every ability working right now, whatever it came from: those set up and kept in [Abilities],
  * oldest first; then what's printed on each player's cards in play ([CardDef.whileInPlay]); then
  * what the game's rules give each player ([GameRule.GlobalAbilities]); then what each player's
- * tokens on Supply piles do ([PileTokens]). The trigger window asks these
+ * tokens on Supply piles do ([PileTokens]); then what each player's States do ([State.whileHeld]).
+ * The trigger window asks these
  * for responses, and [modifiers] reads them, so an ability works the same way wherever it's from.
  *
  * The last three kinds aren't kept anywhere: they're worked out now, from where the cards and
@@ -727,7 +744,13 @@ internal fun Game.abilitiesInEffect(): List<Ability> {
 			abilitiesSaid(player, null, Lifetime.Unlimited, token.label, from = token) { pileTokenAbility(token, pile) }
 		}
 	}
-	return abilities.inEffect(this) + printed + fromRules + fromTokens
+	// The States each player has (Deluded, Lost in the Woods), as they hold them now.
+	val fromStates = players.flatMap { player ->
+		player.states.flatMap { state ->
+			abilitiesSaid(player, null, Lifetime.Unlimited, state.name, from = state) { with(state) { whileHeld() } }
+		}
+	}
+	return abilities.inEffect(this) + printed + fromRules + fromTokens + fromStates
 }
 
 /**

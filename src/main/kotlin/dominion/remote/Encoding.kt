@@ -75,6 +75,8 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	events = game.events.map { it.name },
 	landmarks = game.landmarks.map { it.name },
 	boons = game.boons?.all?.map { it.name }.orEmpty(),
+	hexes = game.hexes?.all?.map { it.name }.orEmpty(),
+	states = game.states.map { it.name },
 	cheats = cheats,
 	bots = bots,
 	undo = undo,
@@ -97,6 +99,7 @@ private fun scoreSourceKind(kind: ScoreSource.Kind): ScoreSourceKind = when (kin
 	ScoreSource.Kind.CARD -> ScoreSourceKind.CARD
 	ScoreSource.Kind.LANDMARK -> ScoreSourceKind.LANDMARK
 	ScoreSource.Kind.VP_TOKENS -> ScoreSourceKind.VP_TOKENS
+	ScoreSource.Kind.STATE -> ScoreSourceKind.STATE
 }
 
 /** An event, as [Sight.see] gave it for one player, as data. */
@@ -181,6 +184,13 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.BoonReceived -> EventData.BoonReceived(event.player.index, event.boon.name)
 	is GameEvent.BoonDiscarded -> EventData.BoonDiscarded(event.player.index, event.boon.name)
 	is GameEvent.BoonsShuffled -> EventData.BoonsShuffled(event.count)
+	is GameEvent.HexTaken -> EventData.HexTaken(event.player.index, event.hex.name)
+	is GameEvent.HexReceived -> EventData.HexReceived(event.player.index, event.hex.name)
+	is GameEvent.HexDiscarded -> EventData.HexDiscarded(event.player.index, event.hex.name)
+	is GameEvent.HexesShuffled -> EventData.HexesShuffled(event.count)
+	is GameEvent.StateTaken -> EventData.StateTaken(event.player.index, event.state.name, event.from?.index)
+	is GameEvent.StateFlipped -> EventData.StateFlipped(event.player.index, event.state.name, event.to.name)
+	is GameEvent.StateReturned -> EventData.StateReturned(event.player.index, event.state.name)
 }
 
 /**
@@ -223,6 +233,8 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 				debt = player.debt,
 				tokens = player.extensions.shown().map(::markup),
 				boons = game.boons?.inFrontOf(player)?.map { it.name }.orEmpty(),
+				hexes = game.hexes?.inFrontOf(player)?.map { it.name }.orEmpty(),
+				states = player.states.map { it.name },
 			)
 		},
 		supply = game.supply.piles.map { pile ->
@@ -248,6 +260,7 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 		costsNow = costsNow(game),
 		landmarkVp = game.landmarks.associate { it.name to game.vpOn(it) },
 		boons = game.boons?.let { BoonsInfo(it.deckSize, it.discardSize, it.discardTop?.name, it.setAside.map { boon -> boon.name }) },
+		hexes = game.hexes?.let { HexesInfo(it.deckSize, it.discardSize, it.discardTop?.name) },
 	)
 }
 
