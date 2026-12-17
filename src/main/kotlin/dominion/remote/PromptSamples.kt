@@ -29,7 +29,7 @@ import kotlin.random.Random
 /**
  * Plays [games] games between bots, each with a random kingdom from every card, Event and Landmark,
  * and writes the questions asked in them to [file] as the server would send them, one JSON line
- * each: the first of each kind (ask type and the server's prompt), so the file keeps what a client
+ * each: the first of each kind (ask type, the server's prompt, and an option question's labels), so the file keeps what a client
  * has to word, without the repeats, and the table without its piles. A client's tests check that it words each the way the server
  * does (the Python client's `tests/test_prompt_samples.py`). Returns how many it wrote.
  *
@@ -37,7 +37,7 @@ import kotlin.random.Random
  * [games], from 2 to 4 players.
  */
 fun writePromptSamples(file: Path, games: Int = 60): Int {
-	val samples = linkedMapOf<Pair<String, String>, String>() // (ask type, prompt) to its line, in the order first asked
+	val samples = linkedMapOf<String, String>() // each kind of question to its line, in the order first asked
 	for (seed in 1..games) {
 		val random = Random(seed)
 		val setup = setUp(KingdomNames(emptyList(), emptyList()), Pool(ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS), null, null, random)
@@ -60,7 +60,7 @@ fun writePromptSamples(file: Path, games: Int = 60): Int {
  * passed on to [bot], as if written out by hand. Java would need each one written out; Python's
  * nearest is `__getattr__` forwarding to the wrapped object.
  */
-private class SamplingDecider(private val bot: Decider, private val samples: MutableMap<Pair<String, String>, String>) : Decider by bot {
+private class SamplingDecider(private val bot: Decider, private val samples: MutableMap<String, String>) : Decider by bot {
 	private var sight: Sight? = null
 	private var seen = 0
 	private var id = 0
@@ -70,7 +70,13 @@ private class SamplingDecider(private val bot: Decider, private val samples: Mut
 		while (seen < game.log.size) sight.see(game.log[seen++])
 		val question = questionMessage(game, player, sight, ++id, prompt, asked.ask)
 		// `getOrPut` makes the line only for a question not seen before.
-		samples.getOrPut(asked.ask::class.simpleName.orEmpty() to question.prompt) {
+		val labels = when (val ask = asked.ask) {
+			is Ask.Option -> ask.options
+			is Ask.Options -> ask.options
+			else -> emptyList()
+		}
+		val kind = listOf(asked.ask::class.simpleName.orEmpty(), question.prompt, *labels.toTypedArray()).joinToString("\u0000")
+		samples.getOrPut(kind) {
 			// Without the piles, which no wording reads and which would be most of the file. A data
 			// class's `copy` makes another with only the properties named changed.
 			val view = question.view.copy(supply = emptyList(), otherPiles = emptyList())

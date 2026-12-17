@@ -46,6 +46,10 @@ class Encyclopedia:
 		"""The card's words: a paragraph for each side of its dividing line, with "\\n" between lines inside one."""
 		return list(self.entries.get(name, {}).get("text", ()))
 
+	def option(self, name: str, key: str) -> str | None:
+		"""The words for one of a card's own choices, by its key ("COINS", "First.COPPER"), with placeholders for numbers; None if there are none."""
+		return self.entries.get(name, {}).get("options", {}).get(key) or None
+
 	def pile(self, name: str) -> str | None:
 		"""The name of the pile it's in, for a card in a pile of another name (Sir Michael: "Knights")."""
 		return self.entries.get(name, {}).get("pile")

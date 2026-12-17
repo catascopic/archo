@@ -9,7 +9,7 @@ import dominion.game.Card
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.CardType
-import dominion.game.Labeled
+import dominion.game.WordedChoice
 import dominion.game.MoveReason
 import dominion.game.NameFor
 import dominion.game.Play
@@ -69,11 +69,11 @@ object Courtier : KingdomCard("Courtier", 5), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		ACTION("+1 Action"),
-		BUY("+1 Buy"),
-		COINS("+\$3"),
-		GOLD("Gain a Gold"),
+	enum class Choice : WordedChoice {
+		ACTION,
+		BUY,
+		COINS,
+		GOLD,
 	}
 }
 
@@ -132,9 +132,9 @@ object Lurker : KingdomCard("Lurker", 2), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		TRASH("Trash an Action card from the Supply"),
-		GAIN("Gain an Action card from the trash"),
+	enum class Choice : WordedChoice {
+		TRASH,
+		GAIN,
 	}
 }
 
@@ -196,9 +196,9 @@ object Minion : KingdomCard("Minion", 5, CardType.ATTACK), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		COINS("+\$2"),
-		ATTACK("Discard your hand, +4 Cards; others with 5+ cards in hand discard theirs and draw 4"),
+	enum class Choice : WordedChoice {
+		COINS,
+		ATTACK,
 	}
 }
 
@@ -212,9 +212,9 @@ object Nobles : KingdomCard("Nobles", 6), Action, Victory {
 
 	override val victoryPoints = 2
 
-	enum class Choice(override val label: String) : Labeled {
-		CARDS("+3 Cards"),
-		ACTIONS("+2 Actions"),
+	enum class Choice : WordedChoice {
+		CARDS,
+		ACTIONS,
 	}
 }
 
@@ -239,11 +239,11 @@ object Pawn : KingdomCard("Pawn", 2), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		CARD("+1 Card"),
-		ACTION("+1 Action"),
-		BUY("+1 Buy"),
-		COIN("+\$1"),
+	enum class Choice : WordedChoice {
+		CARD,
+		ACTION,
+		BUY,
+		COIN,
 	}
 }
 
@@ -288,10 +288,10 @@ object Steward : KingdomCard("Steward", 3), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		CARDS("+2 Cards"),
-		COINS("+\$2"),
-		TRASH("Trash 2 cards from your hand"),
+	enum class Choice : WordedChoice {
+		CARDS,
+		COINS,
+		TRASH,
 	}
 }
 
@@ -323,9 +323,9 @@ object Torturer : KingdomCard("Torturer", 5, CardType.ATTACK), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		DISCARD("Discard 2 cards"),
-		CURSE("Gain a Curse to your hand"),
+	enum class Choice : WordedChoice {
+		DISCARD,
+		CURSE,
 	}
 }
 

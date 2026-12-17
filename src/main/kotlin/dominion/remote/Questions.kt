@@ -177,6 +177,7 @@ internal fun asked(game: Game, choice: BuyChoice) = Asked(
 internal fun asked(choice: OptionChoice) = Asked(Ask.Option(
 	choice.labels.map(::markup), choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) },
 	ownPrompt = choice.ownPrompt, step = choice.step?.let(::stepName), reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
+	numbers = choice.numbers,
 )) { reply ->
 	reply.expect<ClientMessage.Option>("an option").index.also { if (it !in choice.options.indices) bad("There's no option $it") }
 }

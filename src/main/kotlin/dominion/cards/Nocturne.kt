@@ -9,7 +9,7 @@ import dominion.game.HexScope
 import dominion.game.Hex
 import dominion.game.Boon
 import dominion.game.BoonScope
-import dominion.game.Labeled
+import dominion.game.WordedChoice
 import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Card
@@ -391,9 +391,9 @@ object Bard : KingdomCard("Bard", 4, CardType.FATE), Action {
  * until Clean-up stays till that turn's.
  */
 object BlessedVillage : KingdomCard("Blessed Village", 4, CardType.FATE), Action, WhenGainThis {
-	enum class Choice(override val label: String) : Labeled {
-		NOW("Receive it now"),
-		NEXT_TURN("Receive it at the start of your next turn"),
+	enum class Choice : WordedChoice {
+		NOW,
+		NEXT_TURN,
 	}
 
 	override suspend fun Play.effect() {

@@ -359,7 +359,13 @@
         "types": ["Action"],
         "text": [
           "Reveal a card from your hand. For each type it has (Action, Attack, etc.), choose one: +1 Action; or +1 Buy; or +{$3}; or gain a Gold. The choices must be different."
-        ]
+        ],
+        "options": {
+          "ACTION": "+1 Action",
+          "BUY": "+1 Buy",
+          "COINS": "+{$3}",
+          "GOLD": "Gain a Gold"
+        }
       },
       {
         "name": "Courtyard",
@@ -409,7 +415,11 @@
         "types": ["Action"],
         "text": [
           "+1 Action\nChoose one: Trash an Action card from the Supply; or gain an Action card from the trash."
-        ]
+        ],
+        "options": {
+          "TRASH": "Trash an Action card from the Supply",
+          "GAIN": "Gain an Action card from the trash"
+        }
       },
       {
         "name": "Masquerade",
@@ -442,7 +452,11 @@
         "types": ["Action", "Attack"],
         "text": [
           "+1 Action\nChoose one: +{$2}; or discard your hand, +4 Cards, and each other player with at least 5 cards in hand discards their hand and draws 4 cards."
-        ]
+        ],
+        "options": {
+          "COINS": "+{$2}",
+          "ATTACK": "Discard your hand, +4 Cards; others with 5+ cards in hand discard theirs and draw 4"
+        }
       },
       {
         "name": "Nobles",
@@ -451,7 +465,11 @@
         "text": [
           "Choose one: +3 Cards; or +2 Actions.",
           "2{VP}"
-        ]
+        ],
+        "options": {
+          "CARDS": "+3 Cards",
+          "ACTIONS": "+2 Actions"
+        }
       },
       {
         "name": "Patrol",
@@ -467,7 +485,13 @@
         "types": ["Action"],
         "text": [
           "Choose two: +1 Card; +1 Action; +1 Buy; +{$1}. The choices must be different."
-        ]
+        ],
+        "options": {
+          "CARD": "+1 Card",
+          "ACTION": "+1 Action",
+          "BUY": "+1 Buy",
+          "COIN": "+{$1}"
+        }
       },
       {
         "name": "Replace",
@@ -499,7 +523,12 @@
         "types": ["Action"],
         "text": [
           "Choose one: +2 Cards; or +{$2}; or trash 2 cards from your hand."
-        ]
+        ],
+        "options": {
+          "CARDS": "+2 Cards",
+          "COINS": "+{$2}",
+          "TRASH": "Trash 2 cards from your hand"
+        }
       },
       {
         "name": "Swindler",
@@ -515,7 +544,11 @@
         "types": ["Action", "Attack"],
         "text": [
           "+3 Cards\nEach other player either discards 2 cards or gains a Curse to their hand, their choice. (They may pick an option they can't do.)"
-        ]
+        ],
+        "options": {
+          "DISCARD": "Discard 2 cards",
+          "CURSE": "Gain a Curse to your hand"
+        }
       },
       {
         "name": "Trading Post",
@@ -622,7 +655,11 @@
         "types": ["Action"],
         "text": [
           "+2 Actions\nChoose one: Put the top card of your deck face down on your Native Village mat (you may look at those cards at any time); or put all the cards from your mat into your hand."
-        ]
+        ],
+        "options": {
+          "STASH": "Put your top card face down on your Native Village mat",
+          "TAKE": "Put the {cards:card} on your Native Village mat into your hand"
+        }
       },
       {
         "name": "Astrolabe",
@@ -860,7 +897,11 @@
           "types": ["Action"],
           "text": [
             "+{$2}\nLook at the top 5 cards of your deck. Either discard them all, or put them back in any order."
-          ]
+          ],
+          "options": {
+            "PUT_BACK": "Put them back in any order",
+            "DISCARD": "Discard them all"
+          }
         },
         {
           "name": "Pearl Diver",
@@ -868,7 +909,11 @@
           "types": ["Action"],
           "text": [
             "+1 Card\n+1 Action\nLook at the bottom card of your deck. You may put it on top."
-          ]
+          ],
+          "options": {
+            "TOP": "Put it on top",
+            "BOTTOM": "Put it back on the bottom"
+          }
         },
         {
           "name": "Pirate Ship",
@@ -876,7 +921,11 @@
           "types": ["Action", "Attack"],
           "text": [
             "Choose one: +{$1} per Coin token on your Pirate Ship mat; or each other player reveals the top 2 cards of their deck, trashes one of those Treasures that you choose, and discards the rest, and then if anyone trashed a Treasure, you add a Coin token to your Pirate Ship mat."
-          ]
+          ],
+          "options": {
+            "COINS": "+{$coins}",
+            "RAID": "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose"
+          }
         },
         {
           "name": "Sea Hag",
@@ -932,7 +981,11 @@
         "types": ["Treasure"],
         "text": [
           "Trash a card from your hand. Choose one: +{$1}; or trash this to reveal your hand for +1{VP} per differently named Treasure there."
-        ]
+        ],
+        "options": {
+          "COINS": "+{$1}",
+          "VP": "Trash this to reveal your hand for +1 VP per differently named Treasure"
+        }
       },
       {
         "name": "Monument",
@@ -997,7 +1050,13 @@
         "types": ["Treasure"],
         "text": [
           "{$1}\nLook at the top card of your deck. You may trash it, discard it, or, if it's an Action or Treasure, play it."
-        ]
+        ],
+        "options": {
+          "PLAY": "Play it",
+          "TRASH": "Trash it",
+          "DISCARD": "Discard it",
+          "PUT_BACK": "Put it back"
+        }
       },
       {
         "name": "Magnate",
@@ -1483,7 +1542,11 @@
         "types": ["Action", "Attack"],
         "text": [
           "+{$2}\nEach other player discards the top card of their deck. If it's a Victory card they gain a Curse; otherwise they gain a copy of the discarded card or you do, your choice."
-        ]
+        ],
+        "options": {
+          "THEY_GAIN": "They gain a copy",
+          "YOU_GAIN": "You gain a copy"
+        }
       },
       {
         "name": "Joust",
@@ -1541,7 +1604,13 @@
         "pile": "Rewards",
         "text": [
           "Choose two different options: +2 Cards; +2 Actions; +{$2}; gain 4 Silvers.\n(This is not in the Supply.)"
-        ]
+        ],
+        "options": {
+          "CARDS": "+2 Cards",
+          "ACTIONS": "+2 Actions",
+          "COINS": "+{$2}",
+          "SILVERS": "Gain 4 Silvers"
+        }
       },
       {
         "name": "Demesne",
@@ -1598,7 +1667,12 @@
           "text": [
             "Name a card. Reveal the top 3 cards of your deck. Trash the matches. Put the rest back in any order.",
             "Overpay: Per {$1} overpaid, look at the top card of your deck; trash it, discard it, or put it back."
-          ]
+          ],
+          "options": {
+            "TRASH": "Trash it",
+            "DISCARD": "Discard it",
+            "PUT_BACK": "Put it back"
+          }
         },
         {
           "name": "Farming Village",
@@ -1701,7 +1775,13 @@
           "pile": "Prizes",
           "text": [
             "Choose two: +2 Cards; or +2 Actions; or +{$2}; or gain 4 Silvers and put your deck into your discard pile. The choices must be different.\n(This is not in the Supply.)"
-          ]
+          ],
+          "options": {
+            "CARDS": "+2 Cards",
+            "ACTIONS": "+2 Actions",
+            "COINS": "+{$2}",
+            "SILVERS": "Gain 4 Silvers and put your deck into your discard pile"
+          }
         }
       ],
       "piles": [
@@ -1740,7 +1820,11 @@
         "types": ["Action"],
         "text": [
           "Trash a card from your hand. Gain two cards onto your deck, with one costing exactly {$1} more than it, and one costing exactly {$1} less than it, in either order."
-        ]
+        ],
+        "options": {
+          "MORE_FIRST": "The one costing {$1} more first",
+          "LESS_FIRST": "The one costing {$1} less first"
+        }
       },
       {
         "name": "Guard Dog",
@@ -1799,7 +1883,11 @@
         "types": ["Action"],
         "text": [
           "You may trash a Treasure from your hand to choose one: +2 Cards and +1 Action; or +1 Buy and +{$2}."
-        ]
+        ],
+        "options": {
+          "CARDS": "+2 Cards, +1 Action",
+          "COINS": "+1 Buy, +{$2}"
+        }
       },
       {
         "name": "Trader",
@@ -1826,7 +1914,11 @@
         "text": [
           "Gain two Silvers or a card costing up to {$4}.",
           "When you discard this other than in Clean-up, you may play it."
-        ]
+        ],
+        "options": {
+          "SILVERS": "Gain two Silvers",
+          "CARD": "Gain a card costing up to {$4}"
+        }
       },
       {
         "name": "Berserker",
@@ -2009,7 +2101,11 @@
           "types": ["Action", "Attack"],
           "text": [
             "Each player (including you) reveals the top 2 cards of their deck, and discards them or puts them back, your choice (they choose the order). Then, +2 Cards."
-          ]
+          ],
+          "options": {
+            "DISCARD": "Discard them",
+            "PUT_BACK": "Put them back"
+          }
         },
         {
           "name": "Silk Road",
@@ -2073,7 +2169,11 @@
         "text": [
           "Look at the top 3 cards of your deck. Choose one: Put them into your hand; or discard them and +3 Cards.",
           "When you trash this, gain a cheaper card."
-        ]
+        ],
+        "options": {
+          "TAKE": "Put them into your hand",
+          "DISCARD": "Discard them, +3 Cards"
+        }
       },
       {
         "name": "Count",
@@ -2081,7 +2181,15 @@
         "types": ["Action"],
         "text": [
           "Choose one: Discard 2 cards; or put a card from your hand onto your deck; or gain a Copper.\nChoose one: +{$3}; or trash your hand; or gain a Duchy."
-        ]
+        ],
+        "options": {
+          "First.DISCARD": "Discard 2 cards",
+          "First.TOP_DECK": "Put a card from your hand onto your deck",
+          "First.COPPER": "Gain a Copper",
+          "Second.COINS": "+{$3}",
+          "Second.TRASH_HAND": "Trash your hand",
+          "Second.DUCHY": "Gain a Duchy"
+        }
       },
       {
         "name": "Counterfeit",
@@ -2141,7 +2249,11 @@
         "types": ["Action"],
         "text": [
           "Choose one: Gain a card from the trash costing from {$3} to {$6}, onto your deck; or trash an Action card from your hand and gain a card costing up to {$3} more than it."
-        ]
+        ],
+        "options": {
+          "GAIN": "Gain a card costing from {$3} to {$6} from the trash, onto your deck",
+          "REMODEL": "Trash an Action card from your hand, and gain a card costing up to {$3} more"
+        }
       },
       {
         "name": "Hermit",
@@ -2158,7 +2270,11 @@
         "text": [
           "+4 Cards",
           "When you trash this, gain a Duchy or 3 Estates."
-        ]
+        ],
+        "options": {
+          "DUCHY": "Gain a Duchy",
+          "ESTATES": "Gain 3 Estates"
+        }
       },
       {
         "name": "Ironmonger",
@@ -2365,7 +2481,12 @@
         "text": [
           "+{$1}\nChoose one: +2 Actions; or +2 Buys; or gain a Silver.",
           "When you trash this, gain an Attack card."
-        ]
+        ],
+        "options": {
+          "ACTIONS": "+2 Actions",
+          "BUYS": "+2 Buys",
+          "SILVER": "Gain a Silver"
+        }
       },
       {
         "name": "Storeroom",
@@ -2467,7 +2588,11 @@
         "pile": "Ruins",
         "text": [
           "Look at the top 2 cards of your deck. Discard them or put them back in any order."
-        ]
+        ],
+        "options": {
+          "DISCARD": "Discard them",
+          "PUT_BACK": "Put them back in any order"
+        }
       },
       {
         "name": "Hovel",
@@ -2522,7 +2647,12 @@
         "types": ["Action", "Duration"],
         "text": [
           "Now and at the start of your next turn, choose one: +{$1}; or trash a card from your hand; or gain a Silver."
-        ]
+        ],
+        "options": {
+          "COINS": "+{$1}",
+          "TRASH": "Trash a card from your hand",
+          "SILVER": "Gain a Silver"
+        }
       },
       {
         "name": "Artificer",
@@ -2657,7 +2787,11 @@
         "types": ["Action"],
         "text": [
           "Choose one: Put a Copper from your hand onto your Tavern mat; or +{$1} per Copper on your Tavern mat."
-        ]
+        ],
+        "options": {
+          "COPPER": "Put a Copper from your hand onto your Tavern mat",
+          "COINS": "+{$coins} (+{$1} per Copper on your Tavern mat)"
+        }
       },
       {
         "name": "Page",
@@ -2944,7 +3078,13 @@
         "types": ["Event"],
         "text": [
           "You may discard an Attack, two Curses, or six cards. If you do, gain a Gold."
-        ]
+        ],
+        "options": {
+          "ATTACK": "Discard an Attack",
+          "CURSES": "Discard 2 Curses",
+          "SIX_CARDS": "Discard 6 cards",
+          "NOTHING": "Discard nothing"
+        }
       },
       {
         "name": "Raid",
@@ -3082,7 +3222,11 @@
         "text": [
           "4{VP}",
           "When you gain this, gain a Duchy or 3 Estates."
-        ]
+        ],
+        "options": {
+          "DUCHY": "Gain a Duchy",
+          "ESTATES": "Gain 3 Estates"
+        }
       },
       {
         "name": "Grand Castle",
@@ -3136,7 +3280,11 @@
         "types": ["Treasure"],
         "text": [
           "Choose one: +1 Buy and +{$2}; or the next time you gain a card this turn, you may also gain a differently named card with the same cost."
-        ]
+        ],
+        "options": {
+          "BUY_AND_COINS": "+1 Buy and +{$2}",
+          "GAIN_ANOTHER": "The next time you gain a card this turn, you may gain a different one with the same cost"
+        }
       },
       {
         "name": "City Quarter",
@@ -3325,7 +3473,11 @@
         "types": ["Action", "Gathering"],
         "text": [
           "Choose one: +3 Cards and add 1{VP} to the Wild Hunt pile; or gain an Estate, and if you do, take the {VP} from the pile."
-        ]
+        ],
+        "options": {
+          "DRAW": "+3 Cards and add 1 VP to the Wild Hunt pile",
+          "ESTATE": "Gain an Estate and take the VP from the Wild Hunt pile"
+        }
       }
     ],
     "piles": [
@@ -3764,7 +3916,11 @@
         "text": [
           "+1 Card\n+2 Actions",
           "When you gain this, take a Boon. Receive it now or at the start of your next turn."
-        ]
+        ],
+        "options": {
+          "NOW": "Receive it now",
+          "NEXT_TURN": "Receive it at the start of your next turn"
+        }
       },
       {
         "name": "Cemetery",

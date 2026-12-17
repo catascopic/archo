@@ -122,7 +122,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 	@Test
 	fun `Wild Hunt's draw adds 1 VP to its pile`() {
 		game.put(alice.deck, Copper, Copper, Copper)
-		alice.script.option(WildHunt.Choice.DRAW.label)
+		alice.script.option(WildHunt.Choice.DRAW)
 		play(WildHunt)
 		assertEquals(3, alice.hand.size)
 		assertEquals(1, pile(WildHunt).count(CommonToken.VP))
@@ -131,7 +131,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 	@Test
 	fun `Wild Hunt's Estate takes the VP from its pile`() {
 		vpOnPileOf(WildHunt, 2)
-		alice.script.option(WildHunt.Choice.ESTATE.label)
+		alice.script.option(WildHunt.Choice.ESTATE)
 		play(WildHunt)
 		assertEquals(listOf<CardDef>(Estate), alice.discard.defs())
 		assertEquals(2, alice.vpTokens)
@@ -142,7 +142,7 @@ class EmpiresTokensTest : CardTest(players = 3, kingdom = listOf(FarmersMarket, 
 	fun `Wild Hunt with no Estate to gain takes no VP`() {
 		vpOnPileOf(WildHunt, 2)
 		while (!pile(Estate).isEmpty()) game.trash(pile(Estate).top!!)
-		alice.script.option(WildHunt.Choice.ESTATE.label)
+		alice.script.option(WildHunt.Choice.ESTATE)
 		play(WildHunt)
 		assertEquals(0, alice.vpTokens)
 		assertEquals(2, pile(WildHunt).count(CommonToken.VP))

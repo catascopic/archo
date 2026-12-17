@@ -12,7 +12,7 @@ import dominion.game.GainLimit
 import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
-import dominion.game.Labeled
+import dominion.game.WordedChoice
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.Phase
@@ -125,9 +125,9 @@ object Catacombs : KingdomCard("Catacombs", 5), Action, WhenTrashThis {
 		gainCard(AnyCard costing lessThan(Catacombs))
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		TAKE("Put them into your hand"),
-		DISCARD("Discard them, +3 Cards"),
+	enum class Choice : WordedChoice {
+		TAKE,
+		DISCARD,
 	}
 }
 
@@ -150,16 +150,16 @@ object Count : KingdomCard("Count", 5), Action {
 		}
 	}
 
-	enum class First(override val label: String) : Labeled {
-		DISCARD("Discard 2 cards"),
-		TOP_DECK("Put a card from your hand onto your deck"),
-		COPPER("Gain a Copper"),
+	enum class First : WordedChoice {
+		DISCARD,
+		TOP_DECK,
+		COPPER,
 	}
 
-	enum class Second(override val label: String) : Labeled {
-		COINS("+\$3"),
-		TRASH_HAND("Trash your hand"),
-		DUCHY("Gain a Duchy"),
+	enum class Second : WordedChoice {
+		COINS,
+		TRASH_HAND,
+		DUCHY,
 	}
 }
 
@@ -269,9 +269,9 @@ object Graverobber : KingdomCard("Graverobber", 5), Action {
 
 	private val upgrade = GainLimit(+3)
 
-	enum class Choice(override val label: String) : Labeled {
-		GAIN("Gain a card costing from \$3 to \$6 from the trash, onto your deck"),
-		REMODEL("Trash an Action card from your hand, and gain a card costing up to \$3 more"),
+	enum class Choice : WordedChoice {
+		GAIN,
+		REMODEL,
 	}
 }
 
@@ -307,9 +307,9 @@ object HuntingGrounds : KingdomCard("Hunting Grounds", 6), Action, WhenTrashThis
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		DUCHY("Gain a Duchy"),
-		ESTATES("Gain 3 Estates"),
+	enum class Choice : WordedChoice {
+		DUCHY,
+		ESTATES,
 	}
 }
 
@@ -534,10 +534,10 @@ object Squire : KingdomCard("Squire", 2), Action, WhenTrashThis {
 		gainCard(ofType(CardType.ATTACK))
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		ACTIONS("+2 Actions"),
-		BUYS("+2 Buys"),
-		SILVER("Gain a Silver"),
+	enum class Choice : WordedChoice {
+		ACTIONS,
+		BUYS,
+		SILVER,
 	}
 }
 
@@ -845,9 +845,9 @@ object Survivors : CardDef("Survivors", 0, CardType.RUINS), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		DISCARD("Discard them"),
-		PUT_BACK("Put them back in any order"),
+	enum class Choice : WordedChoice {
+		DISCARD,
+		PUT_BACK,
 	}
 }
 

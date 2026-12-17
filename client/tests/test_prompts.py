@@ -2,8 +2,9 @@
 
 import unittest
 
+from dominion_client.encyclopedia import Encyclopedia
 from dominion_client.messages import Cost, PlayerView, ask_from_json
-from dominion_client.prompts import cost_tokens, worded
+from dominion_client.prompts import cost_tokens, fill_words, option_labels, worded
 
 from .fixtures import view
 
@@ -198,3 +199,34 @@ class EngineQuestions(unittest.TestCase):
 		self.assertEqual("Put them onto your deck in any order", order("topDeck"))
 		self.assertEqual("Put them back onto your deck in any order", order("putBack"))
 		self.assertIsNone(order("other"), "a card's own words: the server's")
+
+
+class ChoiceWords(unittest.TestCase):
+	"""A card's own choices, worded from its encyclopedia entry's options."""
+
+	BOOK = Encyclopedia([{"set": "Test", "cards": [
+		{"name": "Native Village", "options": {"STASH": "Stash", "TAKE": "Take the {cards:card}"}},
+		{"name": "Count", "options": {"First.COPPER": "Gain a Copper", "Second.COINS": "+{$coins}"}},
+	]}])
+
+	@staticmethod
+	def ask(options: list[str], keys: list[dict], numbers: dict[str, int] | None = None):
+		return ask_from_json({"type": "option", "options": options, "keys": keys, "numbers": numbers or {}})
+
+	def test_numbers_fill_placeholders_with_a_plural_unless_1_and_tokens_stay(self):
+		self.assertEqual("Take the 1 card", fill_words("Take the {cards:card}", {"cards": 1}))
+		self.assertEqual("Take the 0 cards", fill_words("Take the {cards:card}", {"cards": 0}))
+		self.assertEqual("+{$3}, 1{VP}", fill_words("+{$coins}, 1{VP}", {"coins": 3}))
+
+	def test_a_choice_is_looked_up_by_its_card_and_key(self):
+		keys = [{"kind": "choice", "name": "STASH", "card": "Native Village", "group": "Choice"},
+			{"kind": "choice", "name": "TAKE", "card": "Native Village", "group": "Choice"}]
+		self.assertEqual(("Stash", "Take the 2 cards"), option_labels(self.ask(["s", "t"], keys, {"cards": 2}), self.BOOK))
+		count = [{"kind": "choice", "name": "COINS", "card": "Count", "group": "Second"}]
+		self.assertEqual(("+{$4}",), option_labels(self.ask(["x"], count, {"coins": 4}), self.BOOK), "a group not called Choice is in the key")
+
+	def test_anything_else_keeps_the_server_s_words(self):
+		keys = [{"kind": "card", "name": "Gold"}, {"kind": "choice", "name": "NEW", "card": "Native Village", "group": "Choice"},
+			{"kind": "choice", "name": "TAKE", "card": "Native Village", "group": "Choice"}]
+		self.assertEqual(("Gold", "New", "Take it"), option_labels(self.ask(["Gold", "New", "Take it"], keys), self.BOOK),
+			"a card, a choice with no words, and one missing its number")

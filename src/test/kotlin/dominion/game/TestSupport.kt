@@ -13,7 +13,7 @@ import kotlinx.coroutines.runBlocking
 class ScriptedDecider : Decider {
 	private sealed interface Step
 	private class PickCards(val defs: List<CardDef>) : Step
-	private class PickOption(val index: Int? = null, val label: String? = null) : Step
+	private class PickOption(val index: Int? = null, val label: String? = null, val value: Any? = null) : Step
 	private class Order(val defs: List<CardDef>) : Step
 	private class PickOptions(val labels: List<String>) : Step
 	private class Name(val def: CardDef) : Step
@@ -45,6 +45,11 @@ class ScriptedDecider : Decider {
 	/** The next option choice: the option with exactly this text, like "+\$2". */
 	fun option(label: String) {
 		steps += PickOption(label = label)
+	}
+
+	/** Picks the option that is [value] (a card's own choice: `Charm.Choice.GAIN_ANOTHER`), whatever its words. */
+	fun option(value: Enum<*>) {
+		steps += PickOption(value = value)
 	}
 
 	/** The next "how many?" question (Butcher's Coffers, paying off Debt, a bid): [amount]. */
@@ -135,8 +140,13 @@ class ScriptedDecider : Decider {
 		askers += game.asker
 		optionChoices += choice
 		val step = next<PickOption>(player, choice.prompt)
-		return Answer.Chosen(step.index ?: choice.labels.indexOf(step.label).takeIf { it >= 0 }
-			?: throw AssertionError("No option \"${step.label}\" for \"${choice.prompt}\": ${choice.labels}"))
+		val index = when {
+			step.index != null -> step.index
+			step.value != null -> choice.options.indexOfFirst { it.value == step.value }
+			else -> choice.labels.indexOf(step.label)
+		}
+		if (index < 0) throw AssertionError("No option \"${step.label ?: step.value}\" for \"${choice.prompt}\": ${choice.labels}")
+		return Answer.Chosen(index)
 	}
 
 	/** Every choose-several question asked so far (Pawn's). */

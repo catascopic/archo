@@ -397,7 +397,7 @@ class EmpiresSplitPilesTest : CardTest(
 	@Test
 	fun `Sprawling Castle gains a Duchy or 3 Estates`() = runBlocking {
 		uncover("Castles", 8)
-		alice.script.option(SprawlingCastle.Choice.ESTATES.label)
+		alice.script.option(SprawlingCastle.Choice.ESTATES)
 		alice.gains(SprawlingCastle)
 		assertEquals(listOf<CardDef>(SprawlingCastle, Estate, Estate, Estate), alice.discard.defs())
 	}

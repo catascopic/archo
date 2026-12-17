@@ -283,6 +283,20 @@ five differences, each settled the client's way, which took words out of card co
 lost their own `source`s (cards picked out of a zone are from that zone, as a question sent says); and the bid names
 its asker in place of a `prize`. The client words 366 of the 386 samples itself.
 
+**Cards' own words are in the encyclopedia (protocol 36): first, their choices' labels.** A card's choices are an enum
+marked `WordedChoice` (Minion's `Choice`), constants alone; their words are in the card's encyclopedia entry under
+`options`, by key: the constant's name, after the enum's if it isn't `Choice` ("First.COPPER": Count has two). The
+server reads them from the copy of the encyclopedia the build puts in the jar (`CardWords`), so the server, the log
+and every client say the same words, kept in one place, out of the Kotlin. `dominion encyclopedia` writes each card's
+keys from its enums and keeps the words, and a test checks each has some. A label with a number in it has a
+placeholder, filled from the numbers the card gives as it asks (`choose(..., numbers = mapOf("cards" to mat.size))`):
+`{cards}` the number, `{$coins}` as $ (`{$3}`), `{cards:card}` with a noun, plural unless it's 1, which ended Native
+Village's "the 0 card(s)". The numbers go with the question (`Ask.Option.numbers`), and the client words a choice from
+its key the same way (`option_labels`), the server's label as the fallback. Tests pick a card's choice by its value
+(`script.option(Charm.Choice.GAIN_ANOTHER)`); about 90 older ones still pick by the words, which works while the
+words are the same. The prompt samples now tell option questions apart by their labels too, so they hold 64 cards'
+choices, 34 of them different, all worded alike on both sides.
+
 **Where the cards are is on the question (protocol 26).** `Ask.Cards` and `Ask.Buy` have `zone`, where all
 of the options are, when they're all in one (nearly always); an `OfferedCard` then has no `zone`. Where they
 aren't (Hermit: the discard pile or the hand), there's no question `zone` and each card says its own. The

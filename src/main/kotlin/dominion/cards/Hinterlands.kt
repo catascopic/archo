@@ -11,7 +11,7 @@ import dominion.game.CardType
 import dominion.game.Destination
 import dominion.game.GainLimit
 import dominion.game.GameRule
-import dominion.game.Labeled
+import dominion.game.WordedChoice
 import dominion.game.Occurrence
 import dominion.game.Play
 import dominion.game.Player
@@ -99,9 +99,9 @@ object Develop : KingdomCard("Develop", 3), Action {
 	}
 
 	/** Which card to gain first: each holds its two gains, in the order they happen. */
-	enum class Choice(override val label: String, val order: List<GainLimit>) : Labeled {
-		MORE_FIRST("The one costing \$1 more first", listOf(more, less)),
-		LESS_FIRST("The one costing \$1 less first", listOf(less, more)),
+	enum class Choice(val order: List<GainLimit>) : WordedChoice {
+		MORE_FIRST(listOf(more, less)),
+		LESS_FIRST(listOf(less, more)),
 	}
 }
 
@@ -217,9 +217,9 @@ object SpiceMerchant : KingdomCard("Spice Merchant", 4), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		CARDS("+2 Cards, +1 Action"),
-		COINS("+1 Buy, +\$2"),
+	enum class Choice : WordedChoice {
+		CARDS,
+		COINS,
 	}
 }
 
@@ -303,9 +303,9 @@ object Weaver : KingdomCard("Weaver", 4, CardType.REACTION), Action, WhenDiscard
 		playNow(card)
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		SILVERS("Gain two Silvers"),
-		CARD("Gain a card costing up to \$4"),
+	enum class Choice : WordedChoice {
+		SILVERS,
+		CARD,
 	}
 }
 
@@ -673,9 +673,9 @@ object Oracle : KingdomCard("Oracle", 3, CardType.ATTACK), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		DISCARD("Discard them"),
-		PUT_BACK("Put them back"),
+	enum class Choice : WordedChoice {
+		DISCARD,
+		PUT_BACK,
 	}
 }
 

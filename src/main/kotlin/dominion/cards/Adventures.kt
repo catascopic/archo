@@ -26,7 +26,7 @@ import dominion.game.Event
 import dominion.game.Event.Limit
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
-import dominion.game.Labeled
+import dominion.game.WordedChoice
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
@@ -87,10 +87,10 @@ object Amulet : KingdomCard("Amulet", 3, CardType.DURATION), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		COINS("+\$1"),
-		TRASH("Trash a card from your hand"),
-		SILVER("Gain a Silver"),
+	enum class Choice : WordedChoice {
+		COINS,
+		TRASH,
+		SILVER,
 	}
 }
 
@@ -338,20 +338,15 @@ object Messenger : KingdomCard("Messenger", 4), Action, WhenGainThis {
 object Miser : KingdomCard("Miser", 4), Action {
 	override suspend fun Play.effect() {
 		val onMat = tavernMat.count { it.def == Copper }
-		val label = {
-			choice: Choice ->
-			if (choice == Choice.COINS) "+\$$onMat (+\$1 per Copper on your Tavern mat)"
-			else choice.label
-		}
-		when (choose(Choice.entries, label = label)) {
+		when (choose(Choice.entries, numbers = mapOf("coins" to onMat))) {
 			Choice.COPPER -> hand.find(Copper)?.let { game.move(it, tavernMat) }
 			Choice.COINS -> plusCoins(onMat)
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		COPPER("Put a Copper from your hand onto your Tavern mat"),
-		COINS("+\$1 per Copper on your Tavern mat"),
+	enum class Choice : WordedChoice {
+		COPPER,
+		COINS,
 	}
 }
 
@@ -786,11 +781,11 @@ object Pilgrimage : Event("Pilgrimage", 4, Limit.ONCE_PER_TURN) {
  * the one you choose, and gain a Gold only if that was all of it.
  */
 object Quest : Event("Quest", 0) {
-	enum class Choice(override val label: String) : Labeled {
-		ATTACK("Discard an Attack"),
-		CURSES("Discard 2 Curses"),
-		SIX_CARDS("Discard 6 cards"),
-		NOTHING("Discard nothing"),
+	enum class Choice : WordedChoice {
+		ATTACK,
+		CURSES,
+		SIX_CARDS,
+		NOTHING,
 	}
 
 	override suspend fun EventScope.effect() {

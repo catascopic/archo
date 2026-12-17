@@ -10,7 +10,7 @@ import dominion.game.Extension
 import dominion.game.FaceDownMat
 import dominion.game.GameEvent
 import dominion.game.GameRule
-import dominion.game.Labeled
+import dominion.game.WordedChoice
 import dominion.game.Occurrence
 import dominion.game.Phase
 import dominion.game.Play
@@ -259,20 +259,13 @@ object NativeVillage : KingdomCard("Native Village", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(2)
 		val mat = player.extensions.getOrPut { Mat(player.id) }.cards
-		// The words depend on the mat, so they're given here rather than in the enum.
-		val choice = choose(Choice.entries) {
-			when (it) {
-				Choice.STASH -> "Put your top card face down on your Native Village mat"
-				Choice.TAKE -> "Put the ${mat.size} card(s) on your Native Village mat into your hand"
-			}
-		}
-		when (choice) {
+		when (choose(Choice.entries, numbers = mapOf("cards" to mat.size))) {
 			Choice.STASH -> setAsideFromDeck(mat)
 			Choice.TAKE -> putAllIntoHand(mat)
 		}
 	}
 
-	enum class Choice { STASH, TAKE }
+	enum class Choice : WordedChoice { STASH, TAKE }
 }
 
 /**
@@ -572,9 +565,9 @@ object Navigator : KingdomCard("Navigator", 4), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		PUT_BACK("Put them back in any order"),
-		DISCARD("Discard them all"),
+	enum class Choice : WordedChoice {
+		PUT_BACK,
+		DISCARD,
 	}
 }
 
@@ -598,9 +591,9 @@ object PearlDiver : KingdomCard("Pearl Diver", 2), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		TOP("Put it on top"),
-		BOTTOM("Put it back on the bottom"),
+	enum class Choice : WordedChoice {
+		TOP,
+		BOTTOM,
 	}
 }
 
@@ -620,13 +613,7 @@ object PirateShip : KingdomCard("Pirate Ship", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		val mat = player.extensions.getOrPut(::Mat)
 		val tokens = mat.tokens
-		val choice = choose(Choice.entries) {
-			when (it) {
-				Choice.COINS -> "+\$$tokens"
-				Choice.RAID -> "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose"
-			}
-		}
-		when (choice) {
+		when (choose(Choice.entries, numbers = mapOf("coins" to tokens))) {
 			Choice.COINS -> plusCoins(tokens)
 			Choice.RAID -> {
 				var anyTrashed = false
@@ -644,7 +631,7 @@ object PirateShip : KingdomCard("Pirate Ship", 4, CardType.ATTACK), Action {
 		}
 	}
 
-	enum class Choice { COINS, RAID }
+	enum class Choice : WordedChoice { COINS, RAID }
 }
 
 /**

@@ -12,7 +12,7 @@ import dominion.game.CardQueries
 import dominion.game.CardType
 import dominion.game.Extension
 import dominion.game.GameEvent
-import dominion.game.Labeled
+import dominion.game.WordedChoice
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.OngoingScope
@@ -120,11 +120,11 @@ object CrystalBall : KingdomCard("Crystal Ball", 5), Treasure {
 	}
 
 	/** What Crystal Ball can do with the card. Each constant carries the words shown for it. */
-	enum class Choice(override val label: String) : Labeled {
-		PLAY("Play it"),
-		TRASH("Trash it"),
-		DISCARD("Discard it"),
-		PUT_BACK("Put it back"),
+	enum class Choice : WordedChoice {
+		PLAY,
+		TRASH,
+		DISCARD,
+		PUT_BACK,
 	}
 }
 
@@ -384,9 +384,9 @@ object Investment : KingdomCard("Investment", 4), Treasure {
 	private fun CardQueries.differentTreasuresIn(cards: Iterable<Card>): Int =
 		cards.filter { it.isTreasure }.differentlyNamedCount()
 
-	enum class Choice(override val label: String) : Labeled {
-		COINS("+\$1"),
-		VP("Trash this to reveal your hand for +1 VP per differently named Treasure"),
+	enum class Choice : WordedChoice {
+		COINS,
+		VP,
 	}
 }
 

@@ -1290,7 +1290,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/**
 	 * Asks this player to choose one of [options], and returns it. The options can be anything:
 	 * usually the constants of a card's own `Choice` enum, but also cards or Supply piles. Each is
-	 * shown as its [label], which by default is its `toString()`. [subject] is the card the
+	 * shown as its [label]: by default a card's choice as the encyclopedia words it, with [numbers]
+	 * filled in ([labelOf]: Pirate Ship's "+$3" is "+{$coins}" with coins 3), anything else by its `toString()`. [subject] is the card the
 	 * choice is about, if any, so a bot can judge it (Crystal Ball's top card). The prompt is
 	 * "Choose one" unless the card has something to say (what Crystal Ball's top card is).
 	 * The choice goes into the log ([GameEvent.OptionsChosen]) unless [inLog] is false: for one
@@ -1302,8 +1303,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		subject: Card? = null,
 		inLog: Boolean = true,
 		asker: CardShaped? = null,
-		label: (T) -> String = ::labelOf,
-	): T = choose(options, OptionChoice(prompt ?: "Choose one", options.map { Option(label(it), it) }, subject, asker, ownPrompt = prompt != null), inLog)
+		numbers: Map<String, Int> = emptyMap(),
+		label: (T) -> String = { labelOf(it, numbers) },
+	): T = choose(
+		options,
+		OptionChoice(prompt ?: "Choose one", options.map { Option(label(it), it) }, subject, asker, ownPrompt = prompt != null, numbers = numbers),
+		inLog,
+	)
 
 	/** Asks [choice], whose options are [options] in order, and returns the one chosen. See the other [choose]. */
 	internal suspend fun <T> choose(options: List<T>, choice: OptionChoice, inLog: Boolean): T {
@@ -1366,7 +1372,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		options: List<T>,
 		count: Int,
 		prompt: String? = null,
-		label: (T) -> String = ::labelOf,
+		label: (T) -> String = { labelOf(it) },
 	): List<T> {
 		if (count <= 0) return emptyList()
 		if (count >= options.size) return options // no choice to make

@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 
 from dominion_client.encyclopedia import default
-from dominion_client.messages import PlayerView, ask_from_json
-from dominion_client.prompts import worded
+from dominion_client.messages import OptionAsk, OptionsAsk, PlayerView, ask_from_json
+from dominion_client.prompts import option_labels, worded
 
 SAMPLES = Path(__file__).resolve().parent.parent.parent / "data" / "prompt-samples.jsonl"
 
@@ -29,6 +29,19 @@ class PromptSamples(unittest.TestCase):
 			with self.subTest(prompt=question["prompt"]):
 				self.assertEqual(question["prompt"], made[0])
 		self.assertGreater(worded_here, len(lines) * 3 // 4, "most questions are worded here")
+
+	def test_the_client_words_each_card_s_choices_as_the_server_does(self):
+		book = default()
+		choices = 0
+		for line in SAMPLES.read_text(encoding="utf-8").splitlines():
+			question = json.loads(line)
+			ask = ask_from_json(question["ask"])
+			if not isinstance(ask, OptionAsk | OptionsAsk):
+				continue
+			choices += sum(1 for key in ask.keys if key.kind == "choice")
+			with self.subTest(options=ask.options):
+				self.assertEqual(ask.options, option_labels(ask, book))
+		self.assertGreater(choices, 50, "the samples have cards' choices to word")
 
 
 if __name__ == "__main__":

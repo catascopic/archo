@@ -39,6 +39,9 @@ import dominion.game.Boon
 import dominion.game.Hex
 import dominion.game.State
 import dominion.game.CardDef
+import dominion.game.CardShaped
+import dominion.game.WordedChoice
+import dominion.game.wordKey
 import dominion.game.CardType
 import dominion.game.Cost
 import dominion.game.Event
@@ -49,6 +52,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -83,13 +87,18 @@ import java.nio.file.Path
  *                  are tokens ({$2}, {P}, {D8}, the Debt token {D}) and {VP}, as in the text the
  *                  server sends ([markup]). A Treasure's $ and a Victory card's VP are in it, as
  *                  printed, and not repeated in a field of their own.
+ *   options        only for one with choices of its own ([WordedChoice]: Minion's), the label of each, by its key
+ *                  ([wordKey]: "COINS", or "First.COPPER" for an enum not called Choice), with tokens as in `text`
+ *                  and placeholders for numbers the card gives as it asks ([fillWords]: "+{$coins}"). The server
+ *                  reads these too ([CardWords]): they're the only words for them.
  *
  * A `piles` entry has `name`, `cost` and `types` (the Randomizer's, for a kingdom pile of different cards:
  * Knights, Castles, Empires' split piles; the Ruins have types alone, Prizes and Rewards neither) and
  * `text`, which says what's in the pile and starts from the engine's own summary of it.
  *
- * Everything but `text` is made from the card definitions here, so it can't differ from them: a test
- * checks the file, and `dominion encyclopedia` writes it again, leaving each card's `text` alone.
+ * Everything but `text` and the words in `options` is made from the card definitions here, so it can't
+ * differ from them: a test checks the file, and `dominion encyclopedia` writes it again, leaving each
+ * card's words alone, and an option new to the file with none ("").
  * The text was imported once from the Dominion Strategy Wiki's list of cards (resources/cards.html,
  * by tools/import_card_text.py) and is the file's own from then on, to edit by hand.
  */
@@ -190,79 +199,111 @@ internal fun encyclopediaText(element: JsonElement, indent: String = "", oneLine
 private fun inOrder(piles: List<KingdomPile>, loose: List<CardDef>): List<Pair<CardDef, String?>> =
 	piles.flatMap { pile -> pile.kinds.map { it to pile.name.takeIf { name -> name != it.name } } } + loose.map { it to extraPileOf(it) }
 
-/** One card's entry: [texts] has each card's `text`, by name; a card without any has none yet. */
-private fun entry(card: CardDef, pile: String?, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
+/**
+ * The words kept from the file: each entry's `text`, by name, and the words of its `options` (by name,
+ * then key). What isn't there, an entry or option new to the file, has none yet.
+ */
+internal class Words(val texts: Map<String, List<String>>, val options: Map<String, Map<String, String>> = emptyMap())
+
+/** One card's entry, with its words from [words]. */
+private fun entry(card: CardDef, pile: String?, words: Words): JsonObject = buildJsonObject {
 	put("name", card.name)
 	put("cost", fileJson.encodeToJsonElement(costInfo(card.printedCost)))
 	put("types", buildJsonArray { CardType.inPrintedOrder(card.types).forEach { add(JsonPrimitive("$it")) } })
 	pile?.let { put("pile", it) }
-	put("text", textArray(texts[card.name]))
+	put("text", textArray(words.texts[card.name]))
+	putOptions(card, words)
 }
 
-private fun entry(event: Event, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
+private fun entry(event: Event, words: Words): JsonObject = buildJsonObject {
 	put("name", event.name)
 	put("cost", fileJson.encodeToJsonElement(costInfo(event.cost)))
 	put("types", buildJsonArray { add(JsonPrimitive("Event")) })
-	put("text", textArray(texts[event.name]))
+	put("text", textArray(words.texts[event.name]))
+	putOptions(event, words)
 }
 
-private fun entry(landmark: Landmark, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
+private fun entry(landmark: Landmark, words: Words): JsonObject = buildJsonObject {
 	put("name", landmark.name)
 	put("types", buildJsonArray { add(JsonPrimitive("Landmark")) })
-	put("text", textArray(texts[landmark.name]))
+	put("text", textArray(words.texts[landmark.name]))
+	putOptions(landmark, words)
 }
 
-private fun entry(boon: Boon, texts: Map<String, List<String>>): JsonObject = namedEntry(boon.name, "Boon", texts)
+private fun entry(boon: Boon, words: Words): JsonObject = namedEntry(boon, "Boon", words)
 
-private fun entry(hex: Hex, texts: Map<String, List<String>>): JsonObject = namedEntry(hex.name, "Hex", texts)
+private fun entry(hex: Hex, words: Words): JsonObject = namedEntry(hex, "Hex", words)
 
-private fun entry(state: State, texts: Map<String, List<String>>): JsonObject = namedEntry(state.name, "State", texts)
+private fun entry(state: State, words: Words): JsonObject = namedEntry(state, "State", words)
 
 /** An entry for something card-shaped with no cost: a Boon, Hex or State, whose type is its kind. */
-private fun namedEntry(name: String, type: String, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
-	put("name", name)
+private fun namedEntry(thing: CardShaped, type: String, words: Words): JsonObject = buildJsonObject {
+	put("name", thing.name)
 	put("types", buildJsonArray { add(JsonPrimitive(type)) })
-	put("text", textArray(texts[name]))
+	put("text", textArray(words.texts[thing.name]))
+	putOptions(thing, words)
+}
+
+/**
+ * The choices declared in [thing] ([WordedChoice] enums), as the keys of its `options`: each enum's
+ * constants in order, the enums by name (Count's First before its Second). `declaredClasses` is
+ * Java's list of the classes declared inside a class, and `enumConstants` an enum class's constants.
+ */
+internal fun optionKeysOf(thing: CardShaped): List<String> =
+	thing.javaClass.declaredClasses
+		.filter { it.isEnum && WordedChoice::class.java.isAssignableFrom(it) }
+		.sortedBy { it.simpleName }
+		.flatMap { enum -> enum.enumConstants.map { wordKey(it as Enum<*>) } }
+
+/**
+ * Puts [thing]'s `options` into the entry being built, if it has choices: each label from [words], or
+ * none yet (""). A function with a receiver, as `buildJsonObject`'s block has, so it can call `put`.
+ */
+private fun JsonObjectBuilder.putOptions(thing: CardShaped, words: Words) {
+	val keys = optionKeysOf(thing)
+	if (keys.isEmpty()) return
+	val kept = words.options[thing.name].orEmpty()
+	put("options", buildJsonObject { for (key in keys) put(key, kept[key] ?: "") })
 }
 
 /** A pile of the kingdom that isn't a card of the same name; [summary] is what the text starts as, if the file has none. */
-private fun entry(pile: KingdomPile, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
+private fun entry(pile: KingdomPile, words: Words): JsonObject = buildJsonObject {
 	put("name", pile.name)
 	put("cost", fileJson.encodeToJsonElement(costInfo(pile.printedCost)))
 	put("types", buildJsonArray { pile.types.forEach { add(JsonPrimitive("$it")) } })
-	put("text", textArray(texts[pile.name] ?: listOf(markup(pileSummaryOf(pile)))))
+	put("text", textArray(words.texts[pile.name] ?: listOf(markup(pileSummaryOf(pile)))))
 }
 
-private fun entry(pile: ExtraPile, texts: Map<String, List<String>>): JsonObject = buildJsonObject {
+private fun entry(pile: ExtraPile, words: Words): JsonObject = buildJsonObject {
 	put("name", pile.name)
 	pile.types?.let { types -> put("types", buildJsonArray { CardType.inPrintedOrder(types).forEach { add(JsonPrimitive("$it")) } }) }
-	put("text", textArray(texts[pile.name] ?: listOf(pile.summary)))
+	put("text", textArray(words.texts[pile.name] ?: listOf(pile.summary)))
 }
 
 private fun textArray(paragraphs: List<String>?): JsonArray = buildJsonArray { paragraphs.orEmpty().forEach { add(JsonPrimitive(it)) } }
 
 /**
- * The whole encyclopedia, made from the cards, with each card's `text` from [texts] (by name; none
- * for one that isn't there). `Pair<CardDef, String?>` is a card and its pile's name, if it has a
+ * The whole encyclopedia, made from the cards, with each card's words from [words] (none for one
+ * that isn't there). `Pair<CardDef, String?>` is a card and its pile's name, if it has a
  * pile of another name.
  */
-internal fun encyclopedia(texts: Map<String, List<String>>): JsonArray = buildJsonArray {
+internal fun encyclopedia(words: Words): JsonArray = buildJsonArray {
 	for (set in SETS) {
-		fun cards(piles: List<KingdomPile>, loose: List<CardDef>) = inOrder(piles, loose).map { (card, pile) -> entry(card, pile, texts) }
+		fun cards(piles: List<KingdomPile>, loose: List<CardDef>) = inOrder(piles, loose).map { (card, pile) -> entry(card, pile, words) }
 		val removed = cards(set.firstEdition, set.looseFirstEdition)
 		add(buildJsonObject {
 			put("set", set.name)
 			val arrays = listOf(
 				CARDS to cards(set.cards, set.loose),
-				PILES to set.cards.filter { it !is KingdomCard }.map { entry(it, texts) } + set.extraPiles.map { entry(it, texts) },
-				EVENTS to set.events.map { entry(it, texts) },
-				LANDMARKS to set.landmarks.map { entry(it, texts) },
-				BOONS_ARRAY to set.boons.map { entry(it, texts) },
-				HEXES_ARRAY to set.hexes.map { entry(it, texts) },
-				STATES_ARRAY to set.states.map { entry(it, texts) },
+				PILES to set.cards.filter { it !is KingdomCard }.map { entry(it, words) } + set.extraPiles.map { entry(it, words) },
+				EVENTS to set.events.map { entry(it, words) },
+				LANDMARKS to set.landmarks.map { entry(it, words) },
+				BOONS_ARRAY to set.boons.map { entry(it, words) },
+				HEXES_ARRAY to set.hexes.map { entry(it, words) },
+				STATES_ARRAY to set.states.map { entry(it, words) },
 			)
 			for ((key, entries) in arrays) if (entries.isNotEmpty()) put(key, JsonArray(entries))
-			val removedPiles = set.removedPiles.map { entry(it, texts) }
+			val removedPiles = set.removedPiles.map { entry(it, words) }
 			if (removed.isNotEmpty() || removedPiles.isNotEmpty()) put(REMOVED, buildJsonObject {
 				if (removed.isNotEmpty()) put(CARDS, JsonArray(removed))
 				if (removedPiles.isNotEmpty()) put(PILES, JsonArray(removedPiles))
@@ -286,13 +327,22 @@ private fun arraysIn(set: JsonObject): List<JsonObject> = set.values.flatMap { v
 internal fun textsIn(file: JsonArray): Map<String, List<String>> =
 	entriesOf(file).associate { it["name"]!!.jsonPrimitive.content to it["text"]!!.jsonArray.map { paragraph -> paragraph.jsonPrimitive.content } }
 
+/** The words of each entry's `options` in an encyclopedia [file], by name, then key: what to keep when it's made again. */
+internal fun optionsIn(file: JsonArray): Map<String, Map<String, String>> =
+	entriesOf(file).mapNotNull { entry ->
+		entry["options"]?.jsonObject?.let { options -> entry["name"]!!.jsonPrimitive.content to options.mapValues { it.value.jsonPrimitive.content } }
+	}.toMap()
+
+/** The words in an encyclopedia [file], to keep when it's made again. */
+internal fun wordsIn(file: JsonArray): Words = Words(textsIn(file), optionsIn(file))
+
 /**
- * Writes the encyclopedia to [path], keeping the text of each card that's in the file there
+ * Writes the encyclopedia to [path], keeping the words of each card that's in the file there
  * already. Gives how many entries there are, and how many of them have no text.
  */
 fun writeEncyclopedia(path: Path): Pair<Int, Int> {
-	val texts = if (Files.exists(path)) textsIn(fileJson.parseToJsonElement(Files.readString(path)).jsonArray) else emptyMap()
-	val file = encyclopedia(texts)
+	val words = if (Files.exists(path)) wordsIn(fileJson.parseToJsonElement(Files.readString(path)).jsonArray) else Words(emptyMap())
+	val file = encyclopedia(words)
 	Files.createDirectories(path.toAbsolutePath().parent)
 	Files.writeString(path, encyclopediaText(file) + "\n")
 	val entries = entriesOf(file)

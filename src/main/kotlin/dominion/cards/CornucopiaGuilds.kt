@@ -12,7 +12,7 @@ import dominion.game.GainLimit
 import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
-import dominion.game.Labeled
+import dominion.game.WordedChoice
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.Overpay
@@ -385,9 +385,9 @@ object Jester : KingdomCard("Jester", 5, CardType.ATTACK), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		THEY_GAIN("They gain a copy"),
-		YOU_GAIN("You gain a copy"),
+	enum class Choice : WordedChoice {
+		THEY_GAIN,
+		YOU_GAIN,
 	}
 }
 
@@ -506,11 +506,11 @@ object Courser : CardDef("Courser", 0, CardType.REWARD), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		CARDS("+2 Cards"),
-		ACTIONS("+2 Actions"),
-		COINS("+\$2"),
-		SILVERS("Gain 4 Silvers"),
+	enum class Choice : WordedChoice {
+		CARDS,
+		ACTIONS,
+		COINS,
+		SILVERS,
 	}
 }
 
@@ -580,10 +580,10 @@ object Doctor : KingdomCard("Doctor", 3), Action, Overpay {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		TRASH("Trash it"),
-		DISCARD("Discard it"),
-		PUT_BACK("Put it back"),
+	enum class Choice : WordedChoice {
+		TRASH,
+		DISCARD,
+		PUT_BACK,
 	}
 }
 
@@ -779,11 +779,11 @@ object TrustySteed : CardDef("Trusty Steed", 0, CardType.PRIZE), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		CARDS("+2 Cards"),
-		ACTIONS("+2 Actions"),
-		COINS("+\$2"),
-		SILVERS("Gain 4 Silvers and put your deck into your discard pile"),
+	enum class Choice : WordedChoice {
+		CARDS,
+		ACTIONS,
+		COINS,
+		SILVERS,
 	}
 }
 

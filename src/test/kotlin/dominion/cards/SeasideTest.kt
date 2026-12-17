@@ -825,13 +825,13 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 	@Test
 	fun `Native Village stashes the top card face down, then puts everything into the hand`() {
 		game.put(alice.deck, Gold)
-		alice.script.option("Put your top card face down on your Native Village mat")
+		alice.script.option(NativeVillage.Choice.STASH)
 		play(NativeVillage)
 		assertEquals(listOf<CardDef>(Gold), alice.nativeVillageMat().defs())
 		assertTrue(Gold in game.cardsOf(alice).defs(), "still Alice's")
 		assertEquals(3, turn.actions)
 
-		alice.script.option("Put the 1 card(s) on your Native Village mat into your hand")
+		alice.script.option(NativeVillage.Choice.TAKE)
 		play(NativeVillage)
 		assertEquals(listOf<CardDef>(Gold), alice.hand.defs())
 		assertTrue(alice.nativeVillageMat().isEmpty())
@@ -840,7 +840,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 	@Test
 	fun `only Alice sees what she puts on her Native Village mat`() {
 		game.put(alice.deck, Gold)
-		alice.script.option("Put your top card face down on your Native Village mat")
+		alice.script.option(NativeVillage.Choice.STASH)
 		play(NativeVillage)
 		fun puttingOnTheMat(viewer: Player) = game.log.map(Sight(viewer.id)::see).filter { it is GameEvent.CardMove && it.reason == MoveReason.SET_ASIDE }
 		assertTrue(puttingOnTheMat(alice).any { it is GameEvent.Moved && it.card.def == Gold }, "Alice sees the card")

@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 35
+PROTOCOL_VERSION = 36
 
 
 class BadMessage(Exception):
@@ -432,7 +432,8 @@ class OptionKey(FromJson):
 class OptionAsk(FromJson):
 	"""
 	Choose one of the options, by its index; keys say what each is, at the same place. The prompt is "Choose one"
-	unless own_prompt: the card asking wrote its own. step "react" is a response window's, with reacting_to.
+	unless own_prompt: the card asking wrote its own. step "react" is a response window's, with reacting_to. numbers
+	are the numbers in the words of a card's choices, by name (Native Village's "cards"; see option_labels).
 	"""
 
 	DESCRIPTION = "option question"
@@ -443,6 +444,7 @@ class OptionAsk(FromJson):
 	own_prompt: bool = False
 	step: str | None = None
 	reacting_to: ReactingTo | None = None
+	numbers: dict[str, int] = dataclasses.field(default_factory=dict)
 
 
 @dataclass(frozen=True)

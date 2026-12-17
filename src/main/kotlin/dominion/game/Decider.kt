@@ -158,17 +158,24 @@ sealed interface CardRule {
 data class Option(val label: String, val value: Any?)
 
 /**
- * A value that says how it's shown to players as an option: a card's `enum class Choice`, whose
- * constants each carry their wording. [PlayerScope.choose] uses [label] for it; other values
- * (cards, Supply piles, unlabeled enums) are shown by `toString()`. Keeping the wording out of
- * `toString()` leaves that for debugging, where `COINS` says more than a sentence of card text.
+ * A value that says how it's shown to players as an option: the engine's own (a pile token). A
+ * card's own choices aren't these but [WordedChoice]s, worded in the encyclopedia. [PlayerScope.choose]
+ * uses [label] for it; other values (cards, Supply piles) are shown by `toString()`. Keeping the
+ * wording out of `toString()` leaves that for debugging, where `COINS` says more than a sentence.
  */
 interface Labeled {
 	val label: String
 }
 
-/** How [value] is shown as an option, when the code offering it gives no wording of its own. */
-internal fun labelOf(value: Any?): String = (value as? Labeled)?.label ?: value.toString()
+/**
+ * How [value] is shown as an option, when the code offering it gives no wording of its own: a card's
+ * own choice ([WordedChoice]) as its card's entry in the encyclopedia words it, with [numbers] filled in.
+ */
+internal fun labelOf(value: Any?, numbers: Map<String, Int> = emptyMap()): String = when (value) {
+	is Labeled -> value.label
+	is WordedChoice -> CardWords.label(value as Enum<*>, numbers)
+	else -> value.toString()
+}
 
 /**
  * A request to pick one of [options], or several with [Decider.chooseOptions]. [subject] is the
@@ -188,6 +195,8 @@ data class OptionChoice(
 	val ownPrompt: Boolean = false,
 	/** Which of the engine's own questions this is (a reaction's, among things that aren't cards), or null. */
 	val step: Step? = null,
+	/** The numbers the options' words have in them, by name (Native Village's "cards": how many on its mat), for a client that words them. */
+	val numbers: Map<String, Int> = emptyMap(),
 ) {
 	val labels: List<String> get() = options.map { it.label }
 }

@@ -407,7 +407,7 @@ class EmpiresTest : CardTest(
 
 	@Test
 	fun `Charm can give +1 Buy and +$2`() {
-		alice.script.option(Charm.Choice.BUY_AND_COINS.label)
+		alice.script.option(Charm.Choice.BUY_AND_COINS)
 		play(Charm)
 		assertEquals(2, turn.coins)
 		assertEquals(2, turn.buys)
@@ -415,7 +415,7 @@ class EmpiresTest : CardTest(
 
 	@Test
 	fun `Charm lets the next card gained this turn, only, bring a differently named card with the same cost`() {
-		alice.script.option(Charm.Choice.GAIN_ANOTHER.label)
+		alice.script.option(Charm.Choice.GAIN_ANOTHER)
 		play(Charm)
 		alice.script.pick(Silver)
 		alice.script.pick(Village)
@@ -428,7 +428,7 @@ class EmpiresTest : CardTest(
 
 	@Test
 	fun `Charm's extra card may be declined`() {
-		alice.script.option(Charm.Choice.GAIN_ANOTHER.label)
+		alice.script.option(Charm.Choice.GAIN_ANOTHER)
 		play(Charm)
 		alice.script.pick(Silver)
 		alice.script.pickNothing()
@@ -439,7 +439,7 @@ class EmpiresTest : CardTest(
 	@Test
 	fun `two Charms both answer the same gain, and may gain copies of each other`() {
 		repeat(2) {
-			alice.script.option(Charm.Choice.GAIN_ANOTHER.label)
+			alice.script.option(Charm.Choice.GAIN_ANOTHER)
 			play(Charm)
 		}
 		alice.script.pick(Silver)

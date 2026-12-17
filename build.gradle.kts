@@ -28,6 +28,13 @@ kotlin {
 	}
 }
 
+// The encyclopedia goes into the jar, where the server reads the words of cards' own from it
+// (dominion.game.CardWords); the rest of data/ stays out.
+sourceSets.main {
+	resources.srcDir("data")
+	resources.include("encyclopedia.json")
+}
+
 application {
 	mainClass = "dominion.MainKt"
 }

@@ -8,12 +8,58 @@ Each wording gives its text, with amounts in tokens as everything is ("{$4}"), a
 in it, for painting. The Kotlin it follows is `choicePrompt` and `phrasing` in CardSpec.kt.
 """
 
+import re
+
+from .encyclopedia import Encyclopedia
 from .messages import (
-	AmountAsk, Ask, BuyAsk, CardsAsk, CostConstraint, Cost, NameAsk, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, ReactingTo,
-	SpecInfo, YesNoAsk, ZoneRef,
+	AmountAsk, Ask, BuyAsk, CardsAsk, CostConstraint, Cost, NameAsk, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, PlayerView,
+	ReactingTo, SpecInfo, YesNoAsk, ZoneRef,
 )
 
 type Worded = tuple[str, list[str]]
+
+# A placeholder in a choice's words, for a number the card gives: {cards} is the number, {$coins} the number as
+# $ (the token {$3}), {cards:card} the number with a noun, plural unless it's 1. As fillWords in CardWords.kt.
+PLACEHOLDER = re.compile(r"\{(\$?)([a-z]\w*)(?::(\w+))?}")
+
+
+def fill_words(template: str, numbers: dict[str, int]) -> str:
+	"""template with its placeholders filled from numbers: "+{$coins}" with coins 3 is "+{$3}"."""
+	def fill(match: re.Match) -> str:
+		dollar, name, noun = match.groups()
+		number = numbers[name]
+		if dollar:
+			return f"{{${number}}}"
+		if noun:
+			return f"{number} {noun if number == 1 else noun + 's'}"
+		return str(number)
+	return PLACEHOLDER.sub(fill, template)
+
+
+def word_key(key: OptionKey) -> str:
+	"""The key of a card's choice in its encyclopedia entry's options: "COINS", or "First.COPPER" for a kind of choice not called Choice."""
+	return key.name if key.group == "Choice" else f"{key.group}.{key.name}"
+
+
+def option_labels(ask: OptionAsk | OptionsAsk, book: Encyclopedia) -> tuple[str, ...]:
+	"""
+	The options' words: a card's own choice as its card's entry in the encyclopedia words it, with the question's numbers
+	filled in; anything else (or a choice the encyclopedia has no words for) as the server words it.
+	"""
+	numbers = ask.numbers if isinstance(ask, OptionAsk) else {}
+
+	def label(server: str, key: OptionKey | None) -> str:
+		if key is None or key.kind != "choice" or key.card is None or key.name is None:
+			return server
+		template = book.option(key.card, word_key(key))
+		if template is None:
+			return server
+		try:
+			return fill_words(template, numbers)
+		except KeyError:
+			return server  # a number the server didn't send
+	keys = ask.keys if len(ask.keys) == len(ask.options) else (None,) * len(ask.options)
+	return tuple(label(server, key) for server, key in zip(ask.options, keys))
 
 # What a purpose says, and what follows the cards ("onto your deck"); see phrasing() in CardSpec.kt.
 PHRASING: dict[str, tuple[str, str | None]] = {

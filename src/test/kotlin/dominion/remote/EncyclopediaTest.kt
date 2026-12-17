@@ -33,7 +33,7 @@ class EncyclopediaTest {
 
 	@Test
 	fun `the file says what the card definitions say`() {
-		val expected = encyclopedia(textsIn(file))
+		val expected = encyclopedia(wordsIn(file))
 		assertEquals(expected, file, "data/encyclopedia.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
 	}
 
@@ -46,6 +46,19 @@ class EncyclopediaTest {
 		assertEquals(inGame, names.toSet(), "the cards in the game and in the file")
 		assertEquals(emptyList(), names.groupBy { it }.filterValues { it.size > 1 }.keys.toList(), "named twice")
 		assertEquals(emptyList(), entries.filter { it["text"]!!.jsonArray.isEmpty() }.map { it["name"]!!.jsonPrimitive.content }, "no text")
+	}
+
+	@Test
+	fun `every choice of a card's own has words, with only its own tokens and placeholders`() {
+		// Which cards have options, with which keys, is checked with the rest of the file ("says what the card definitions say").
+		val options = optionsIn(file)
+		assertTrue(options.isNotEmpty())
+		assertEquals(emptyList(), options.flatMap { (name, words) -> words.filterValues { it.isBlank() }.keys.map { "$name: $it" } }, "no words yet")
+		// What's in braces is an amount's token ({$2}, {P}, {VP}) or a placeholder ({cards}, {$coins}, {cards:card}).
+		val braces = Regex("""\{([^}]*)}""")
+		val allowed = Regex("""\$\d*|P|VP|D\d*|\$?[a-z]\w*(:\w+)?""")
+		val odd = options.values.flatMap { it.values }.flatMap { braces.findAll(it).map { match -> match.groupValues[1] } }.filterNot(allowed::matches)
+		assertEquals(emptyList(), odd, "only tokens and placeholders in braces")
 	}
 
 	@Test

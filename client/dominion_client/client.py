@@ -13,7 +13,7 @@ from .messages import (
 	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
 )
-from .prompts import worded
+from .prompts import option_labels, worded
 from .parsing import (
 	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, parse_yes_no, pick_index, range_hint,
 	written_payment,
@@ -872,7 +872,7 @@ class Client:
 		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {self.screen.cost(self.book.cost(name))}  ({left} left)"
 
 	def choose_option(self, question: dict, ask: OptionAsk) -> dict:
-		options = ask.options
+		options = option_labels(ask, self.book.encyclopedia)
 
 		def reply(index: int) -> dict:
 			return self.reply(question, "option", index=index)
@@ -899,7 +899,7 @@ class Client:
 		return self.ask(question, render, lambda text: reply(parse_yes_no(text, default)))
 
 	def choose_options(self, question: dict, ask: OptionsAsk) -> dict:
-		options, count = ask.options, ask.count
+		options, count = option_labels(ask, self.book.encyclopedia), ask.count
 		example = " ".join(str(i) for i in range(1, count + 1))
 
 		def render() -> None:

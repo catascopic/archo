@@ -17,7 +17,7 @@ import dominion.game.Extension
 import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
-import dominion.game.Labeled
+import dominion.game.WordedChoice
 import dominion.game.Landmark
 import dominion.game.Phase
 import dominion.game.Play
@@ -108,9 +108,9 @@ object Charm : KingdomCard("Charm", 5), Treasure {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		BUY_AND_COINS("+1 Buy and +\$2"),
-		GAIN_ANOTHER("The next time you gain a card this turn, you may gain a different one with the same cost"),
+	enum class Choice : WordedChoice {
+		BUY_AND_COINS,
+		GAIN_ANOTHER,
 	}
 }
 
@@ -318,9 +318,9 @@ object WildHunt : KingdomCard("Wild Hunt", 5, CardType.GATHERING), Action {
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		DRAW("+3 Cards and add 1 VP to the Wild Hunt pile"),
-		ESTATE("Gain an Estate and take the VP from the Wild Hunt pile"),
+	enum class Choice : WordedChoice {
+		DRAW,
+		ESTATE,
 	}
 }
 
@@ -550,9 +550,9 @@ object SprawlingCastle : CardDef("Sprawling Castle", 8, CardType.CASTLE), Victor
 		}
 	}
 
-	enum class Choice(override val label: String) : Labeled {
-		DUCHY("Gain a Duchy"),
-		ESTATES("Gain 3 Estates"),
+	enum class Choice : WordedChoice {
+		DUCHY,
+		ESTATES,
 	}
 }
 

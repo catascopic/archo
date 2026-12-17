@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 35
+const val PROTOCOL_VERSION = 36
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -514,7 +514,9 @@ sealed interface Ask {
 	 * Reply with [ClientMessage.Option]. The prompt is "Choose one" unless [ownPrompt] (since protocol 34):
 	 * then the card asking wrote its own, which only the question's `prompt` has. [step] "react" is a
 	 * response window's question among things that aren't all cards (an Embargo token's), with
-	 * [reactingTo]; see [Cards].
+	 * [reactingTo]; see [Cards]. [numbers] (since protocol 36) are the numbers in the words of a card's
+	 * choices, by name, for a client that words them from the encyclopedia's `options` (Native Village's
+	 * "cards": how many on its mat).
 	 */
 	@Serializable
 	@SerialName("option")
@@ -525,6 +527,7 @@ sealed interface Ask {
 		val ownPrompt: Boolean = false,
 		val step: String? = null,
 		val reactingTo: ReactingTo? = null,
+		val numbers: Map<String, Int> = emptyMap(),
 	) : Ask
 
 	/**

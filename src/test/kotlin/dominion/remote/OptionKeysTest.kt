@@ -37,7 +37,7 @@ class OptionKeysTest : CardTest(players = 2) {
 		assertEquals(listOf(Minion.Choice.ATTACK, Minion.Choice.COINS).map(::optionKey), ask.keys)
 
 		// Nobles: +3 Cards, or +2 Actions
-		alice.script.option(Nobles.Choice.ACTIONS.label)
+		alice.script.option(Nobles.Choice.ACTIONS)
 		play(Nobles)
 		val chosen = game.log.filterIsInstance<GameEvent.OptionsChosen>().last()
 		assertEquals(listOf(Nobles.Choice.ACTIONS), chosen.values)
