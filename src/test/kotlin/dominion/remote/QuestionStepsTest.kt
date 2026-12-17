@@ -7,6 +7,7 @@ import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Militia
 import dominion.cards.Moat
+import dominion.cards.MountainPass
 import dominion.cards.Pawn
 import dominion.cards.Sentry
 import dominion.cards.Silver
@@ -131,7 +132,7 @@ class QuestionStepsTest : CardTest(players = 2) {
 
 	@Test
 	fun `a bid says what's asking`() {
-		val ask = asked(AmountChoice("?", 0..40, canPass = true, purpose = AmountPurpose.BID, asker = "Mountain Pass")).ask as Ask.Amount
+		val ask = asked(AmountChoice("?", 0..40, canPass = true, purpose = AmountPurpose.BID, asker = MountainPass)).ask as Ask.Amount
 		assertEquals("Mountain Pass", ask.card)
 		assertEquals("bid", ask.purpose)
 		assertNull((asked(AmountChoice("?", 0..3)).ask as Ask.Amount).card)

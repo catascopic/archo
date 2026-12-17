@@ -132,7 +132,7 @@ enum class CardType(private val label: String) {
  * descriptive [extraTypes] (Attack, Curse, …), so the two can never disagree.
  */
 abstract class CardDef(
-	val name: String,
+	override val name: String,
 	/** The $ in the printed cost. */
 	coins: Int,
 	vararg extraTypes: CardType,
@@ -143,7 +143,7 @@ abstract class CardDef(
 	potion: Boolean = false,
 	/** The Debt in the cost (Empires: City Quarter costs 8 Debt and no $; Fortune $8 and 8 Debt). Given by name too: `debt = 8`. */
 	debt: Int = 0,
-) {
+) : CardShaped {
 	/**
 	 * The cost printed on the card, $, Potion and Debt. The three come to the constructor
 	 * separately, so that a card is declared as it reads (`CardDef("Familiar", 3, potion =

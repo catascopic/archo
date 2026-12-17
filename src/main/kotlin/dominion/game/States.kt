@@ -11,7 +11,7 @@ package dominion.game
  * player's [Player.states]. Its abilities are worked out from that each time the game looks
  * ([Game.abilitiesInEffect]), as a pile token's are, so they work exactly while it's held.
  */
-abstract class State(val name: String) {
+abstract class State(override val name: String) : CardShaped {
 	/** Whether there's only one, taken from whoever has it (Lost in the Woods), rather than from the pool. */
 	open val unique: Boolean get() = false
 

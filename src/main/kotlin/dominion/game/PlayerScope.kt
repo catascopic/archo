@@ -452,7 +452,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * what's asking (Mountain Pass), for a client that words it. Returns the high bid, or null if
 	 * everyone passed.
 	 */
-	suspend fun eachPlayerBids(most: Int, prize: String, asker: String? = null): Bid? {
+	suspend fun eachPlayerBids(most: Int, prize: String, asker: CardShaped? = null): Bid? {
 		var high: Bid? = null
 		for (bidder in game.playersAfter(player) + player) {
 			val lowest = high?.let { it.amount + 1 } ?: 0
@@ -465,7 +465,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** This player's bid, from [allowed], or null to pass. See [eachPlayerBids]. */
-	private suspend fun chooseBid(allowed: IntRange, prize: String, high: Bid?, asker: String?): Int? {
+	private suspend fun chooseBid(allowed: IntRange, prize: String, high: Bid?, asker: CardShaped?): Int? {
 		val highest = high?.let { "the high bid is ${it.amount} Debt, by ${if (it.bidder == player) "you" else it.bidder.name}" }
 			?: "no one has bid yet"
 		val prompt = "Bid Debt for $prize? (${allowed.first} to ${allowed.last}, or pass; $highest)"
@@ -1301,7 +1301,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		prompt: String? = null,
 		subject: Card? = null,
 		inLog: Boolean = true,
-		asker: CardDef? = null,
+		asker: CardShaped? = null,
 		label: (T) -> String = ::labelOf,
 	): T = choose(options, OptionChoice(prompt ?: "Choose one", options.map { Option(label(it), it) }, subject, asker, ownPrompt = prompt != null), inLog)
 
@@ -1322,7 +1322,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun nameACard(
 		prompt: String,
 		why: NameFor,
-		asker: CardDef,
+		asker: CardShaped,
 		about: Player = player,
 		suggestions: List<CardDef> = game.cardsInGame,
 	): CardDef {
@@ -1352,7 +1352,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun mayPutOnDeck(card: Tracked): Boolean =
 		game.isTrackable(card) && mayDo(Purpose.TOP_DECK, card.card) && putOnDeck(card)
 
-	suspend fun yesNo(prompt: String, asker: CardDef, subject: Card? = null): Boolean =
+	suspend fun yesNo(prompt: String, asker: CardShaped, subject: Card? = null): Boolean =
 		choose(listOf(true, false), prompt, subject, inLog = false, asker = asker) { if (it) "Yes" else "No" }
 
 	/**

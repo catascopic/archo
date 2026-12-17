@@ -8,9 +8,7 @@ package dominion.game
  * A `sealed interface` can be implemented only in its own package and module, so these two are
  * all the kinds there are, and a `when` over them needs no `else`, as for a Java sealed interface.
  */
-sealed interface Landscape {
-	val name: String
-
+sealed interface Landscape : CardShaped {
 	/**
 	 * What it changes for the whole game when it's in the game: its "Setup:" (Tax, Aqueduct), and
 	 * abilities it gives every player. As for a Kingdom pile ([KingdomPile.inGamesUsingThis]).

@@ -199,7 +199,7 @@ internal fun asked(choice: AmountChoice) =
 	Asked(Ask.Amount(
 	choice.range.first, choice.range.last, choice.canPass, choice.subject?.let(::seenCard),
 	purpose = choice.purpose.wireName(), highBid = choice.highBid?.amount, highBidder = choice.highBid?.bidder?.id?.index,
-	card = choice.asker,
+	card = choice.asker?.name,
 )) { reply ->
 		reply.expect<ClientMessage.Amount>("an amount").amount.also {
 			if (!choice.allows(it)) bad(if (it == null) "You can't pass" else "Choose from ${choice.range.first} to ${choice.range.last}")

@@ -180,7 +180,7 @@ data class OptionChoice(
 	val options: List<Option>,
 	val subject: Card? = null,
 	/** The card asking, where its options don't say (a yes or no: Chancellor's), for a client to word the question by. */
-	val asker: CardDef? = null,
+	val asker: CardShaped? = null,
 	/**
 	 * Whether the card asking wrote [prompt] itself (Crystal Ball's "what do you do with it?"),
 	 * rather than its being the plain "Choose one" (or "Choose two"), which a client can say itself.
@@ -263,8 +263,8 @@ class AmountChoice(
 	val purpose: AmountPurpose = AmountPurpose.OTHER,
 	/** For a bid, the high bid so far. */
 	val highBid: Bid? = null,
-	/** What's asking, by name, where the purpose doesn't say (a bid's: Mountain Pass). */
-	val asker: String? = null,
+	/** What's asking, where the purpose doesn't say (a bid's: Mountain Pass). */
+	val asker: CardShaped? = null,
 	val meaning: (Int) -> Any = { it },
 ) {
 	/** Whether [amount] answers this: a number in [range], or null for passing if that's allowed. */
@@ -488,7 +488,7 @@ data class NameChoice(
 	val about: Player,
 	val suggestions: List<CardDef>,
 	/** The card asking, for a client to word the question by. */
-	val asker: CardDef? = null,
+	val asker: CardShaped? = null,
 )
 
 /** A player joining a game: a name and who makes their decisions. */

@@ -256,7 +256,8 @@ with the same `step` and `reactingTo`. In the engine a `Step` is a sealed interf
 from the occurrences, so no choice holds a `Play`. An option question says `ownPrompt` when the card wrote its own;
 otherwise the prompt is "Choose one", or "Choose two" for `Ask.Options` (so `choose` and `chooseSeveral` take a
 nullable prompt, null for the plain one). Putting cards in order has a `purpose` ("topDeck", "putBack", or "other" for
-a card's own), through `Decider.orderCards`; a bid names its `card` (Mountain Pass); discarding down has `downTo` in
+a card's own), through `Decider.orderCards`; a bid names its `card` (Mountain Pass, a Landmark: so every `asker` is
+now a `CardShaped`, the sealed interface that cards, Events, Landmarks, Boons, Hexes and States share, with their name); discarding down has `downTo` in
 its `wording`; and trashing or discarding from the hand by number alone (Chapel, `discardFromHand`) now sends its
 `wording`, as other card questions do, rather than a prompt made from it. In 40 random served games the client worded
 4,475 of 4,510 questions itself (and Changeling's exchange too, once it had words for it), the same as the server's

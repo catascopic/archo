@@ -9,7 +9,7 @@ package dominion.game
  * Like an [Event], each is an `object`, immutable, whose ability runs in a scope it's handed
  * ([BoonScope]). Unlike an Event, it moves: where each one is, the game keeps ([BoonPlaces]).
  */
-abstract class Boon(val name: String) {
+abstract class Boon(override val name: String) : CardShaped {
 	/**
 	 * "Keep this until Clean-up" (The Field's Gift): received from the deck, it stays in front of
 	 * its player until the first Clean-up that comes, theirs or not, instead of being discarded.
@@ -31,7 +31,7 @@ abstract class Boon(val name: String) {
  * because of an Attack ("each other player receives the next Hex"), it's part of that Attack, so
  * Moat blocks it; received otherwise (Cursed Village's gain), it isn't one.
  */
-abstract class Hex(val name: String) {
+abstract class Hex(override val name: String) : CardShaped {
 	/** What receiving it does. Inside, `this` is the receiver's [HexScope]. */
 	abstract suspend fun HexScope.effect()
 

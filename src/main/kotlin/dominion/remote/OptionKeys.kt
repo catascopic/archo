@@ -6,6 +6,7 @@ import dominion.cards.EVERY_CARD
 import dominion.game.Boon
 import dominion.game.Card
 import dominion.game.CardDef
+import dominion.game.CardShaped
 import dominion.game.PileForToken
 import dominion.game.SupplyPile
 import kotlinx.serialization.Serializable
@@ -31,11 +32,12 @@ data class OptionKey(val kind: String, val name: String? = null, val card: Strin
  * so that an enum declared inside one can say whose it is. `javaClass` is Kotlin's `getClass()`.
  */
 private val OWNERS: Map<Class<*>, String> by lazy {
-	(EVERY_CARD.map { it.javaClass to it.name } + ALL_EVENTS.map { it.javaClass to it.name } + ALL_LANDMARKS.map { it.javaClass to it.name }).toMap()
+	// The three lists' common type is CardShaped, so one `associate` makes the map from all of them.
+	(EVERY_CARD + ALL_EVENTS + ALL_LANDMARKS).associate { it.javaClass to it.name }
 }
 
 /** The key of an option's [value], the thing the card code chose it by ([dominion.game.Option.value]). */
-internal fun optionKey(value: Any?, asker: CardDef? = null): OptionKey = when (value) {
+internal fun optionKey(value: Any?, asker: CardShaped? = null): OptionKey = when (value) {
 	null -> OptionKey("none")
 	// An enum constant can have a body, which makes its class a subclass of the enum: the enum is then the superclass.
 	is Enum<*> -> {
