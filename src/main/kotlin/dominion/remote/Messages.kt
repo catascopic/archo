@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 27
+const val PROTOCOL_VERSION = 28
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -249,10 +249,40 @@ sealed interface ServerMessage {
 	@SerialName("undoRefused")
 	data class UndoRefused(val request: Int, val refusedBy: List<Int> = emptyList()) : ServerMessage
 
-	/** The game is over: the result as the console shows it, and each seat's score. */
+	/**
+	 * The game is over, as data for the client to word: how many [turns] it took, the seats of the
+	 * [winners] (more than one for a tie that's still a tie after the fewest-turns rule), and each
+	 * seat's [results], in seat order. The same for every player.
+	 */
 	@Serializable
 	@SerialName("gameOver")
-	data class GameOver(val lines: List<String>, val scores: List<Int>) : ServerMessage
+	data class GameOver(val turns: Int, val winners: List<Int>, val results: List<PlayerResult>) : ServerMessage {
+		/** Each seat's score, in seat order. (A property without a stored value isn't in the JSON.) */
+		val scores: List<Int> get() = results.map { it.score }
+	}
+}
+
+/**
+ * One player's result: their [score], where each VP of it came from ([sources], in no set order:
+ * the client sorts them), and every card they ended with ([deck], by name, one for each card,
+ * wherever it was).
+ */
+@Serializable
+data class PlayerResult(val score: Int, val sources: List<ScoreSourceInfo>, val deck: List<String>)
+
+/**
+ * One source of a player's VP: [count] of [name], each worth [each] VP, [count] times [each] in all.
+ * [kind] says what a name is, so a client can color it: a card's, a Landmark's, or "VP tokens".
+ */
+@Serializable
+data class ScoreSourceInfo(val name: String, val kind: ScoreSourceKind, val count: Int, val each: Int)
+
+/** What a [ScoreSourceInfo] is a source of. */
+@Serializable
+enum class ScoreSourceKind {
+	@SerialName("card") CARD,
+	@SerialName("landmark") LANDMARK,
+	@SerialName("vpTokens") VP_TOKENS,
 }
 
 /** What a player sends. */
@@ -380,6 +410,15 @@ sealed interface ClientMessage {
 	@Serializable
 	@SerialName("give")
 	data class Give(override val question: Int, val player: Int, val card: String, val deck: Boolean = false, override val timeline: Int = 0) : Reply
+
+	/**
+	 * A cheat, for testing, in a game whose server was started with `--cheat`: end the game, instead
+	 * of answering. It's over when the turn is, as when a pile runs out. The question is then asked
+	 * again, with a new number.
+	 */
+	@Serializable
+	@SerialName("endGame")
+	data class EndGame(override val question: Int, override val timeline: Int = 0) : Reply
 }
 
 /**
@@ -589,6 +628,11 @@ sealed interface EventData {
 	@Serializable
 	@SerialName("given")
 	data class Given(val by: Int, val to: Int, val card: String, val deck: Boolean = false) : EventData
+
+	/** A cheat (`--cheat`): [by] ended the game, which is over when the turn is. */
+	@Serializable
+	@SerialName("endedByCheat")
+	data class EndedByCheat(val by: Int) : EventData
 
 	/**
 	 * [token]: "PLUS_CARD", "PLUS_ACTION", "PLUS_BUY", "PLUS_COIN", "MINUS_COST" or "TRASHING"; [label]: its

@@ -3,11 +3,12 @@ package dominion.cli
 import dominion.game.Game
 import dominion.game.GameEvent
 import dominion.game.Player
+import dominion.game.ScoreSource
 
 /**
  * The text shown when a game ends: how long it took, a boxed announcement of who won, the scores
- * in two columns, then each player's deck. Plain text apart from the card names, which are
- * painted in [colors].
+ * in two columns, then for each player where their VP came from and their deck. Plain text apart
+ * from the card names, which are painted in [colors].
  *
  * [viewer], if given, is the player reading it, who is told "You win!" rather than "You wins!".
  */
@@ -21,21 +22,39 @@ internal fun resultLines(game: Game, colors: NameColors = NameColors.OFF, viewer
 	val nameWidth = game.players.maxOf { it.name.length }
 	val scoreWidth = scores.maxOf { it.second.toString().length }
 	for ((player, score) in scores) {
-		val fromLandmarks = game.scoreFromLandmarks(player)
-		val parts = listOfNotNull(
-			"${player.vpTokens} from VP tokens".takeIf { player.vpTokens > 0 },
-			"$fromLandmarks from Landmarks".takeIf { game.landmarks.isNotEmpty() && fromLandmarks != 0 },
-		)
-		val breakdown = if (parts.isEmpty()) "" else "  (${parts.joinToString()})"
-		add("  ${player.name.padEnd(nameWidth)}  ${score.toString().padStart(scoreWidth)} VP$breakdown")
+		add("  ${player.name.padEnd(nameWidth)}  ${score.toString().padStart(scoreWidth)} VP")
 	}
 
+	// Each player's score by source, then their deck.
 	for (player in game.players) {
 		val cards = game.cardsOf(player)
-		add("")
 		val owner = if (player == viewer) "Your" else "${player.name}'s"
+		add("")
+		add("$owner score:")
+		addAll(sourceLines(game.scoreSources(player), colors))
+		add("")
 		add("$owner deck (${cards.size} cards):")
 		add("  ${grouped(game, cards, colors)}")
+	}
+}
+
+/**
+ * A player's VP by source, one line each: how many, what each is worth and what they come to,
+ * lined up in columns ("Province   4 x  6 VP =  24 VP"), the biggest first. Card names are
+ * painted in [colors].
+ */
+private fun sourceLines(sources: List<ScoreSource>, colors: NameColors): List<String> {
+	if (sources.isEmpty()) return listOf("  (no VP)")
+	val sorted = sources.sortedWith(compareByDescending<ScoreSource> { it.total }.thenBy { it.name })
+	val nameWidth = sorted.maxOf { it.name.length }
+	val countWidth = sorted.maxOf { it.count.toString().length }
+	val eachWidth = sorted.maxOf { it.each.toString().length }
+	val totalWidth = sorted.maxOf { it.total.toString().length }
+	return sorted.map { source ->
+		val padded = source.name.padEnd(nameWidth)
+		val name = if (source.card != null) colors.paint(source.card, padded) else padded
+		"  $name  ${source.count.toString().padStart(countWidth)} x ${source.each.toString().padStart(eachWidth)} VP" +
+			" = ${source.total.toString().padStart(totalWidth)} VP"
 	}
 }
 

@@ -233,7 +233,7 @@ class Sessions(unittest.TestCase):
 		self.assertIn("Trash up to 2 cards", before)
 		self.assertIn(Screen().grouped(["Copper"] * 7 + ["Estate"] * 3), shown_after(reads, shown, 0), "status: the cards you have")
 		self.assertIn("Not those", shown_after(reads, shown, 3), "why the server turned it down")
-		self.assertIn("Max wins!", shown_after(reads, shown, 6))
+		self.assertIn("You win!", shown_after(reads, shown, 6))
 
 	def test_after_a_dropped_connection_it_comes_back_and_shows_nothing_twice(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
@@ -816,6 +816,35 @@ class Cheating(unittest.TestCase):
 		for i in (1, 2):
 			self.assertIn("Bot 2", shown_after(reads, shown, i))
 		self.assertIn("The Throne Room pile is empty", shown_after(reads, shown, 3), "why")
+
+	def test_endgame_sends_the_cheat_and_is_refused_here_without_cheats(self):
+		welcome = WELCOME | {"cheats": True}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, welcome, Undoing.TRASH | {"id": 2})
+			self.assertEqual({"type": "endGame", "question": 2}, c.receive())
+			c.send({"type": "events", "events": [{"event": {"type": "endedByCheat", "by": 0}}]}, self.DISCARD_DECK | {"id": 3})
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, ["endgame", "n"])
+		self.assertEqual(0, status)
+		self.assertEqual(["hello", "endGame", "option"], [message["type"] for message in received])
+		self.assertTrue(lines_with(shown, "cheats", "ends"), "the cheat is in the log")
+
+		def refused(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, self.DISCARD_DECK)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		status, shown, received = session(refused, ["endgame", "y"])
+		self.assertEqual(["hello", "option"], [message["type"] for message in received], "the cheat isn't sent")
 
 	def test_with_cheats_off_give_is_refused_here(self):
 		def script(server):

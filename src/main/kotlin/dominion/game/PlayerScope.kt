@@ -531,6 +531,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		is Answer.SpendCoffers -> spendCoffers(answer.count)
 		is Answer.PayOffDebt -> payOffDebt(answer.count)
 		is Answer.Give -> give(answer)
+		is Answer.EndGame -> game.endByCheat(answer.by)
 	}
 
 	/**

@@ -57,7 +57,13 @@ WELCOME = {
 	"type": "welcome", "protocol": PROTOCOL_VERSION, "you": 0, "players": ["Max", "Ann"], "cards": CARDS,
 	"kingdom": ["Smithy", "Throne Room", "Familiar"], "extraPiles": {"Bane": "Smithy"}, "colonies": True,
 }
-GAME_OVER = {"type": "gameOver", "lines": ["Max wins!"], "scores": [5, 3]}
+GAME_OVER = {
+	"type": "gameOver", "turns": 12, "winners": [0],
+	"results": [
+		{"score": 5, "sources": [{"name": "Estate", "kind": "card", "count": 2, "each": 1}, {"name": "VP tokens", "kind": "vpTokens", "count": 3, "each": 1}], "deck": ["Copper", "Estate", "Estate"]},
+		{"score": 3, "sources": [{"name": "Estate", "kind": "card", "count": 3, "each": 1}], "deck": ["Copper", "Estate", "Estate", "Estate"]},
+	],
+}
 
 
 # Events as the server sends them in "events" (what the player saw, as data): each of these is one entry.

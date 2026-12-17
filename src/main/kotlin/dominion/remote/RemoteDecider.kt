@@ -156,7 +156,7 @@ class RemoteDecider(
 	 * For a player who comes back once the game is over, with a connection the game no longer
 	 * sends to: the welcome, everything that happened, and the result. Call it after [finish].
 	 */
-	fun ended(game: Game): List<ServerMessage> = sentSoFar(game) + gameOver(game, viewer)
+	fun ended(game: Game): List<ServerMessage> = sentSoFar(game) + gameOver(game)
 
 	/** The welcome, and the events sent so far, seen again from the start, with a new Sight, since it keeps track as it goes. */
 	private fun sentSoFar(game: Game): List<ServerMessage> = buildList {
@@ -186,7 +186,7 @@ class RemoteDecider(
 	/** Sends the last events and the result. Call it when the game is over. */
 	suspend fun finish(game: Game) {
 		catchUp(game)
-		outgoing.send(gameOver(game, viewer))
+		outgoing.send(gameOver(game))
 	}
 
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> =
@@ -224,7 +224,11 @@ class RemoteDecider(
 		val id = ++lastQuestion
 		turns[id] = game.turnNumber
 		val read: (ClientMessage.Reply) -> Answer<T> = { reply ->
-			if (reply is ClientMessage.Give) gift(game, reply) else Answer.Chosen(asked.read(reply))
+			when (reply) {
+				is ClientMessage.Give -> gift(game, reply)
+				is ClientMessage.EndGame -> endGame()
+				else -> Answer.Chosen(asked.read(reply))
+			}
 		}
 		catchUp(game)
 		// `removeFirstOrNull` takes the first reply, if there is one: then that's the answer.
@@ -318,6 +322,12 @@ class RemoteDecider(
 			?: throw BadReply("No pile in this game has ${reply.card} on top: only cards from the game's piles can be given (add one with --cards)")
 		val card = pile.top ?: throw BadReply("The ${pile.name} pile is empty")
 		return Answer.Give(viewer, to.id, card, onDeck = reply.deck)
+	}
+
+	/** The cheat that ends the game, once the turn is over. */
+	private fun endGame(): Answer.EndGame {
+		if (!cheats) throw BadReply("Cheats are off: the server was started without --cheat")
+		return Answer.EndGame(viewer)
 	}
 
 	/**

@@ -118,7 +118,7 @@ class ProtocolRoundTripTest {
 			val reply = when (botAnswer) {
 				is Answer.SpendCoffers -> ClientMessage.SpendCoffers(1, botAnswer.count)
 				is Answer.PayOffDebt -> ClientMessage.PayOffDebt(1, botAnswer.count)
-				is Answer.Give -> error("Bots don't cheat")
+				is Answer.Give, is Answer.EndGame -> error("Bots don't cheat")
 				is Answer.Chosen -> replyTo(question.ask, botAnswer.value)
 			}
 			val received = roundTripped<ClientMessage>(reply) as ClientMessage.Reply

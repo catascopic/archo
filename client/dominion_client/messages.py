@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 27
+PROTOCOL_VERSION = 28
 
 
 class BadMessage(Exception):
@@ -238,6 +238,47 @@ class PlayerView(FromJson):
 	types_now: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
 	costs_now: dict[str, Cost] = dataclasses.field(default_factory=dict)
 	landmark_vp: dict[str, int] = dataclasses.field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ScoreSource(FromJson):
+	"""
+	Where some of a player's VP came from: count of name, each worth each VP. kind says what name is:
+	"card", "landmark" or "vpTokens" (the name is then "VP tokens").
+	"""
+
+	DESCRIPTION = "score source"
+
+	name: str
+	kind: str
+	count: int
+	each: int
+
+	@property
+	def total(self) -> int:
+		return self.count * self.each
+
+
+@dataclass(frozen=True)
+class PlayerResult(FromJson):
+	"""One player's result: their score, its sources (in no set order) and every card they ended with, by name."""
+
+	DESCRIPTION = "player result"
+
+	score: int
+	sources: tuple[ScoreSource, ...]
+	deck: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class GameOver(FromJson):
+	"""The end of the game: its length in turns, the seats of the winners, and each seat's result, in seat order."""
+
+	DESCRIPTION = "game over"
+
+	turns: int
+	winners: tuple[int, ...]
+	results: tuple[PlayerResult, ...]
 
 
 # What a question asks, one class for each way the server asks. A purpose or why is the engine's

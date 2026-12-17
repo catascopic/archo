@@ -319,6 +319,12 @@ sealed interface Answer<out T> {
 	 * phase is over). It isn't gained, so nothing that happens on gaining a card happens.
 	 */
 	data class Give(val by: PlayerId, val to: PlayerId, val card: Card, val onDeck: Boolean = false) : Instead
+
+	/**
+	 * A cheat, for testing (`dominion serve --cheat`): [by] ends the game, to see the end of it. It
+	 * ends with the turn being played, as when a pile runs out ([Game.endByCheat]).
+	 */
+	data class EndGame(val by: PlayerId) : Instead
 }
 
 /**

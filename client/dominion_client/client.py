@@ -9,7 +9,7 @@ from . import menu
 from .autoplay import SETTINGS, Autoplay
 from .events import EventRenderer
 from .messages import (
-	Ask, AmountAsk, BuyAsk, CardsAsk, Cost, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
+	Ask, AmountAsk, BuyAsk, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
 )
 from .prompts import worded
@@ -18,6 +18,7 @@ from .parsing import (
 	written_payment,
 	to_int, tokens,
 )
+from .result import result_lines
 from .screen import NAME_WIDTH, CardBook, Screen, collapse_repeats, join_bonuses
 
 
@@ -406,7 +407,7 @@ class Client:
 				return self.answer(self.question, autoplay=False)
 		elif kind == "gameOver":
 			self.line()
-			for text in message["lines"]:
+			for text in result_lines(GameOver.from_json(message), self.players, self.you, self.screen):
 				self.line(text)
 			self.over = True
 		return None
@@ -523,7 +524,7 @@ class Client:
 				who = "most of the other people" if self.undo_rule == "majority" else "everyone else"
 				self.line(f"An undo has to be allowed by {who}: when someone asks, type + to allow it or - to refuse it.")
 			if self.cheats:
-				self.line(self.screen.warn("Cheats are on, for testing: 'give me Gold' or 'give Bot Chapel' puts a card from its pile into a hand; -d puts it onto the deck."))
+				self.line(self.screen.warn("Cheats are on, for testing: 'give me Gold' or 'give Bot Chapel' puts a card from its pile into a hand; -d puts it onto the deck. 'endgame' ends the game with this turn."))
 
 	def show_setup(self, welcome: dict) -> None:
 		"""The kingdom, with costs, then the extra piles ("Bane: Pawn") and whether it's with Colonies or Shelters, as the console game starts."""
@@ -654,6 +655,10 @@ class Client:
 						reply = self.reply(question, "give", player=seat, card=card)
 						if onto_deck:
 							reply["deck"] = True
+					elif words and words[0] == "endgame":
+						if not self.cheats:
+							raise BadInput("Cheats are off: start the server with --cheat to use 'endgame'.")
+						reply = self.reply(question, "endGame")
 					elif words and words[0] == "coffers":
 						reply = self.reply(question, "spendCoffers", count=self.coffers_to_spend(question, view, words[1:]))
 					elif words and words[0] == "debt":
@@ -1170,3 +1175,4 @@ class Client:
 		self.line("  quit     leave the game. Use --token to return")
 		if self.cheats:
 			self.line("  give     cheats are on: put a card from its pile into a hand (\"give me Gold\", \"give Bot Chapel\"); with -d, onto the deck")
+			self.line("  endgame  cheats are on: end the game, when this turn is over")

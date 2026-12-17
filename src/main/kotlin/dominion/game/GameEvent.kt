@@ -103,6 +103,9 @@ sealed interface GameEvent {
 	/** A cheat, for testing ([Answer.Give]): [by] put [card], from its pile, into [to]'s hand, or [onDeck], on top of their deck. */
 	data class Given(val by: PlayerId, val to: PlayerId, val card: CardDef, val onDeck: Boolean = false) : GameEvent
 
+	/** A cheat, for testing ([Answer.EndGame]): [by] ended the game, which is over when this turn is. */
+	data class EndedByCheat(val by: PlayerId) : GameEvent
+
 	/** [player] bought the Event [event]. */
 	data class EventBought(val player: PlayerId, val event: Event) : GameEvent
 

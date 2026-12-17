@@ -22,6 +22,7 @@ class ScriptedDecider : Decider {
 	private class Spend(val count: Int) : Step
 	private class PayOff(val count: Int) : Step
 	private class Give(val gift: Answer.Give) : Step
+	private class EndGame(val by: PlayerId) : Step
 	private class BuyEvent(val event: Event) : Step
 
 	private val steps = ArrayDeque<Step>()
@@ -95,6 +96,11 @@ class ScriptedDecider : Decider {
 	 */
 	fun give(by: Player, to: Player, card: Card, onDeck: Boolean = false) {
 		steps += Give(Answer.Give(by.id, to.id, card, onDeck))
+	}
+
+	/** Instead of answering the next question, whatever it is, cheat: [by] ends the game (with the turn). The engine then asks that question again. */
+	fun endGame(by: Player) {
+		steps += EndGame(by.id)
 	}
 
 	/** The next buy, in a game with Events: [event]. (A card is bought with [pick], and stopping with [pickNothing].) */
@@ -177,6 +183,7 @@ class ScriptedDecider : Decider {
 			is Spend -> Answer.SpendCoffers(step.count)
 			is PayOff -> Answer.PayOffDebt(step.count)
 			is Give -> step.gift
+			is EndGame -> Answer.EndGame(step.by)
 			else -> return null
 		}
 		steps.removeFirst()

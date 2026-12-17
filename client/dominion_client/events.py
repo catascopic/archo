@@ -181,6 +181,8 @@ class EventRenderer:
 				whose = self.their(to) if to in (self.you, event["by"]) else f"{self.player(to)}'s"
 				where = f"onto {whose} deck" if event.get("deck") else f"into {whose} hand"
 				return f"{INDENT}{self.subject(event["by"], "cheat", "cheats")}: {self.card(event["card"])} {where}"
+			case "endedByCheat":
+				return f"{INDENT}{self.subject(event["by"], "cheat", "cheats")}: the game ends with this turn"
 			case "pileTokenMoved":
 				return f"{INDENT}{self.subject(event["player"], "put", "puts")} {self.their(event["player"])} {event["label"]} on the {self.pile(event["pile"])} pile"
 			case "estateTokenMoved":

@@ -30,13 +30,29 @@ class GameResultTest {
 		assertContains(lines[3], "${winner.name} wins!")
 		assertEquals(lines[2], lines[4])
 
-		val scoreRows = lines.filter { it.endsWith(" VP") }
+		val scoreRows = lines.filter { row -> game.players.any { row.trim().startsWith(it.name + " ") } && row.endsWith(" VP") }
 		assertEquals(2, scoreRows.size)
 		// Names are left-justified and scores right-justified, so "VP" lines up.
 		assertEquals(1, scoreRows.map { it.length }.toSet().size, scoreRows.toString())
 
 		val firstDeck = lines.indexOfFirst { it.contains("'s deck (") }
 		assertTrue(firstDeck > lines.indexOf(scoreRows.last()), "decks come after the scores")
+	}
+
+	@Test
+	fun `each player's score is broken down by source, before their deck, adding up to their score`() {
+		val game = finishedGame()
+		val lines = resultLines(game)
+		for (player in game.players) {
+			val sources = game.scoreSources(player)
+			assertEquals(game.score(player), sources.sumOf { it.total })
+			val start = lines.indexOf("${player.name}'s score:")
+			val deck = lines.indexOf("${player.name}'s deck (${game.cardsOf(player).size} cards):")
+			assertTrue(start in 0 until deck, "the breakdown comes before the deck")
+			// One line for each source, none more.
+			assertEquals(sources.size, lines.subList(start + 1, deck - 1).size)
+		}
+		assertTrue(resultLines(game, viewer = game.players[0]).contains("Your score:"))
 	}
 
 	@Test

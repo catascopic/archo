@@ -48,6 +48,7 @@ class LogLines(private val game: Game) {
 		is GameEvent.EventBought -> "  ${name(event.player)} buys the Event ${event.event}"
 		is GameEvent.Given ->
 			"  ${name(event.by)} cheats: ${event.card} ${if (event.onDeck) "onto" else "into"} ${name(event.to)}'s ${if (event.onDeck) "deck" else "hand"}"
+		is GameEvent.EndedByCheat -> "  ${name(event.by)} cheats: the game ends with this turn"
 		is GameEvent.PileTokenMoved -> "  ${name(event.player)} puts the ${event.token.label} on the ${event.pile} pile"
 		is GameEvent.EstateTokenMoved -> "  ${name(event.player)} puts the Estate token on ${event.card}"
 		is GameEvent.EmbargoTokenAdded ->

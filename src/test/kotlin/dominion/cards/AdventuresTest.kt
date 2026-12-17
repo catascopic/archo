@@ -643,6 +643,20 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	}
 
 	@Test
+	fun `the score is listed by source, with copies worth the same together, VP tokens, and nothing worth nothing`() {
+		game.put(alice.tavernMat, DistantLands)
+		game.put(alice.hand, DistantLands) // off the mat: worth nothing, so it's no source
+		game.put(alice.discard, Estate, Estate, Curse, Copper)
+		alice.vpTokens = 3
+		val sources = game.scoreSources(alice)
+		assertEquals(
+			setOf(Triple("VP tokens", 3, 1), Triple("Distant Lands", 1, 4), Triple("Estate", 2, 1), Triple("Curse", 1, -1)),
+			sources.map { Triple(it.name, it.count, it.each) }.toSet(),
+		)
+		assertEquals(game.score(alice), sources.sumOf { it.total })
+	}
+
+	@Test
 	fun `a Distant Lands on the mat still counts as one of your cards`() {
 		play(DistantLands)
 		game.put(alice.discard, Gardens, Copper, Copper, Copper, Copper, Copper, Copper, Copper, Copper)

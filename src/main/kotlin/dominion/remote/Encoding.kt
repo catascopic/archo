@@ -5,8 +5,8 @@ import dominion.cards.Province
 import dominion.cli.inEffect
 import dominion.cli.pileSummaryOf
 import dominion.cli.pileTokenNotes
-import dominion.cli.resultLines
 import dominion.cli.summaryOf
+import dominion.cli.winnersOf
 import dominion.game.Bonus
 import dominion.game.Card
 import dominion.game.CardDef
@@ -24,6 +24,7 @@ import dominion.game.NonSupplyPile
 import dominion.game.Phase
 import dominion.game.Placement
 import dominion.game.PlayerId
+import dominion.game.ScoreSource
 import dominion.game.PlayerMat
 import dominion.game.Sight
 import dominion.game.SupplyPile
@@ -78,9 +79,24 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	undo = undo,
 )
 
-/** The last message to the player in seat [you]: the result, as they'd read it in the console. */
-internal fun gameOver(game: Game, you: PlayerId) =
-	ServerMessage.GameOver(resultLines(game, viewer = game.player(you)).map(::markup), game.players.map(game::score))
+/** The last message to a player: the result, as data, the same for everyone. The client words it. */
+internal fun gameOver(game: Game) = ServerMessage.GameOver(
+	turns = game.turnNumber,
+	winners = winnersOf(game).map { it.id.index },
+	results = game.players.map { player ->
+		PlayerResult(
+			score = game.score(player),
+			sources = game.scoreSources(player).map { ScoreSourceInfo(it.name, scoreSourceKind(it.kind), it.count, it.each) },
+			deck = game.cardsOf(player).map { it.def.name },
+		)
+	},
+)
+
+private fun scoreSourceKind(kind: ScoreSource.Kind): ScoreSourceKind = when (kind) {
+	ScoreSource.Kind.CARD -> ScoreSourceKind.CARD
+	ScoreSource.Kind.LANDMARK -> ScoreSourceKind.LANDMARK
+	ScoreSource.Kind.VP_TOKENS -> ScoreSourceKind.VP_TOKENS
+}
 
 /** An event, as [Sight.see] gave it for one player, as data. */
 /**
@@ -128,6 +144,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it == Cost.ZERO }?.let(::costInfo))
 	is GameEvent.EventBought -> EventData.EventBought(event.player.index, event.event.name)
 	is GameEvent.Given -> EventData.Given(event.by.index, event.to.index, event.card.name, event.onDeck)
+	is GameEvent.EndedByCheat -> EventData.EndedByCheat(event.by.index)
 	is GameEvent.PileTokenMoved -> EventData.PileTokenMoved(event.player.index, event.token.name, event.pile, event.token.label)
 	is GameEvent.EstateTokenMoved -> EventData.EstateTokenMoved(event.player.index, event.card.name)
 	is GameEvent.EmbargoTokenAdded -> EventData.EmbargoTokenAdded(event.player.index, event.pile, event.total)

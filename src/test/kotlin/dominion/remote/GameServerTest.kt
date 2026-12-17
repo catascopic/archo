@@ -275,6 +275,35 @@ class GameServerTest {
 	}
 
 	@Test
+	fun `with cheats on, a player can end the game, and its result comes as data for the client to word`() {
+		runBlocking {
+			val game = async { server(remoteSeats = 1, cheats = true).run({ Random(5) }, ::newGame, turnLimit = 300) }
+			val ann = async(Dispatchers.IO) {
+				client().use { client ->
+					client.hello("Ann")
+					val welcome = client.skipTo<ServerMessage.Welcome>()
+					val first = client.skipTo<ServerMessage.Question>()
+					client.send(ClientMessage.EndGame(first.id))
+					assertEquals(listOf<EventData>(EventData.EndedByCheat(welcome.you)), client.next<ServerMessage.Events>().events.map { it.event })
+					val again = client.next<ServerMessage.Question>()
+					assertEquals(first.id + 1, again.id, "asked again, with a new number")
+					client.send(randomReply(again, Random(3)))
+					client.skipTo<ServerMessage.GameOver>()
+				}
+			}
+			val result = ann.await()
+			assertTrue(game.await().isOver)
+			assertEquals(0, result.turns, "ended before the first turn")
+			assertEquals(listOf(0, 1), result.winners, "no turns taken by either: still tied")
+			for (player in result.results) {
+				assertEquals(3, player.score)
+				assertEquals(ScoreSourceInfo("Estate", ScoreSourceKind.CARD, 3, 1), player.sources.single())
+				assertEquals(10, player.deck.size)
+			}
+		}
+	}
+
+	@Test
 	fun `with cheats off, a give is refused`() {
 		runBlocking {
 			val game = async { server(remoteSeats = 1).run({ Random(5) }, ::newGame, turnLimit = 300) }
@@ -285,6 +314,8 @@ class GameServerTest {
 					assertFalse(welcome.cheats)
 					val first = client.skipTo<ServerMessage.Question>()
 					client.send(ClientMessage.Give(first.id, welcome.you, "Gold"))
+					assertEquals(ServerMessage.Rejected(first.id, "Cheats are off: the server was started without --cheat"), client.next<ServerMessage.Rejected>())
+					client.send(ClientMessage.EndGame(first.id))
 					assertEquals(ServerMessage.Rejected(first.id, "Cheats are off: the server was started without --cheat"), client.next<ServerMessage.Rejected>())
 					client.playRandomly(Random(16), welcome, waiting = first)
 				}

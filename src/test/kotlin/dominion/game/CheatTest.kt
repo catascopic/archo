@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -54,6 +55,16 @@ class CheatTest : CardTest(players = 2, kingdom = listOf(Smithy, Talisman)) {
 		runBlocking { turn.buyPhase() }
 		assertEquals(gold, bob.deck.top)
 		assertTrue(GameEvent.Given(alice.id, bob.id, Gold, onDeck = true) in game.log)
+	}
+
+	@Test
+	fun `ending the game makes it over, as when a pile runs out, and the turn goes on`() {
+		assertFalse(game.isOver)
+		alice.script.endGame(alice) // at the buy, her only question
+		alice.script.pickNothing() // which is asked again
+		runBlocking { turn.buyPhase() }
+		assertTrue(game.isOver)
+		assertTrue(GameEvent.EndedByCheat(alice.id) in game.log, "in everyone's log")
 	}
 
 	@Test

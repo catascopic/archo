@@ -372,9 +372,23 @@ class Game(
 	/** How many empty Supply piles end the game: 3, or 4 with 5 or more players. */
 	val emptyPilesToEnd: Int get() = if (players.size <= 4) 3 else 4
 
+	/** Whether a cheat has ended the game ([endByCheat]). Like the piles running out, it ends the game at the end of the turn. */
+	private var endedByCheat = false
+
+	/**
+	 * A cheat, for testing ([Answer.EndGame]): [by] ends the game, which is over as if a pile had run
+	 * out, so when the turn being played is. (Undo replays the game from the start with the replies,
+	 * the cheat among them, so it comes at the same point again.)
+	 */
+	internal fun endByCheat(by: PlayerId) {
+		record(GameEvent.EndedByCheat(by))
+		endedByCheat = true
+	}
+
 	/** The game ends when the Provinces run out, or the Colonies in a game with them, or [emptyPilesToEnd] Supply piles do. */
 	val isOver: Boolean
-		get() = supply.pileNamed(Province.name)!!.isEmpty() ||
+		get() = endedByCheat ||
+			supply.pileNamed(Province.name)!!.isEmpty() ||
 			supply.pileNamed(Colony.name)?.isEmpty() == true ||
 			supply.emptyPileCount >= emptyPilesToEnd
 
@@ -485,7 +499,10 @@ class Game(
 
 	fun score(player: Player): Int = ScoringScope(this, player).total()
 
-	/** The part of [player]'s [score] the Landmarks give when scoring, for the result's breakdown. */
+	/** Where [player]'s [score] comes from, source by source: see [ScoringScope.sources]. */
+	fun scoreSources(player: Player): List<ScoreSource> = ScoringScope(this, player).sources()
+
+	/** The part of [player]'s [score] the Landmarks give when scoring. */
 	fun scoreFromLandmarks(player: Player): Int = ScoringScope(this, player).fromLandmarks()
 
 	// ---- Values other cards can change ----

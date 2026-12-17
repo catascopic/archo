@@ -519,7 +519,12 @@ From the server (`ServerMessage`):
   their next question will have, and their answers from there on are taken back. Also how many
   of the game's events still stand. The events after those come again as they happen, so a
   client counting events to show none twice counts from there.
-- `gameOver`: the result lines, as the console prints them, and the scores.
+- `gameOver`: the result as data, the same for every player (protocol 28; it was worded lines until
+  then): `turns`, the seats of the `winners` (`winnersOf`), and each seat's `results` (in seat
+  order): `score`, `sources` (`name`, `kind` of "card", "landmark" or "vpTokens", `count`, `each`:
+  from `Game.scoreSources`) and `deck` (card names, one for each card). The Python client words it
+  (`result.py`: the box, the score columns, the sources table, painted); the Kotlin `resultLines`
+  stays for the demo and the log files.
 
 From the client (`ClientMessage`): first a `hello`, with the protocol version it speaks and a
 name to join with, or the token from `seated` to come back. On a hub, then `createGame`, with
@@ -534,7 +539,8 @@ number of a question the player answered: go back to it (below), sent at a quest
 them. Each question has its `timeline` (0, and one more with each undo), and a reply says it back
 (left out, it's 0), so a reply to a question an undo took away is dropped (protocol 5). And `give`, a
 cheat (below), with a seat and a card's name; the `welcome` says whether cheats are on
-(`cheats`), and a cheat is the event `given`.
+(`cheats`), and a cheat is the event `given`. And `endGame`, the other cheat (below): no fields
+beyond the question's; its event is `endedByCheat`.
 
 How each `Decider` call is asked and answered:
 
@@ -1068,6 +1074,12 @@ as something only for testing:
   say "with cheats on", the client says so when the game starts and on every status line, and
   every cheat is in everyone's log. The server refuses a `give` without `--cheat`.
 - The Kotlin console has none of it, as with other new player features.
+- `endgame` is the other cheat: it ends the game, to see the end screen. `Answer.EndGame`, another
+  `Instead`, sets a flag in `Game` (`endByCheat`) that `isOver` includes, so the game is over
+  when the turn being played is, exactly as when the last Province or a third pile goes (the
+  turn isn't cut short, so what it does still happens). It's the event `GameEvent.EndedByCheat`,
+  in everyone's log, and a reply like `give`, so an undo to before it brings the game back and
+  one after it replays it. The server refuses it without `--cheat`.
 
 The same replies with the seed are a whole game's record, so they could also give saving and
 resuming without writing out any game state, and watching a game again.
