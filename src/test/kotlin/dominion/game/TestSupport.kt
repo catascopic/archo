@@ -142,8 +142,12 @@ class ScriptedDecider : Decider {
 		})
 	}
 
+	/** Every "how many?" question asked so far, so a test can check what was offered. */
+	val amountChoices = mutableListOf<AmountChoice>()
+
 	override suspend fun chooseAmount(game: Game, player: Player, choice: AmountChoice): Answer<Int?> {
 		spending()?.let { return it }
+		amountChoices += choice
 		val amount = next<PickAmount>(player, choice.prompt).amount
 		if (!choice.allows(amount)) throw AssertionError("${amount ?: "Passing"} doesn't answer \"${choice.prompt}\": ${choice.range}")
 		return Answer.Chosen(amount)

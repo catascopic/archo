@@ -335,12 +335,28 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/**
 	 * Puts [card] wherever in the deck this player chooses: on top, under any number of cards,
 	 * or on the bottom (Secret Passage; Stash, when shuffled). With an empty deck there's only
-	 * one place, so nothing is asked.
+	 * one place, so nothing is asked. It's asked as "how many cards above it?", an [AmountChoice]
+	 * from 0 (on top) to the deck's size (on the bottom), rather than a list of every place.
 	 */
 	suspend fun putAnywhereInDeck(card: Card): Boolean {
-		val places = (0..deck.size).toList() // how many cards go above it
-		val cardsAbove = if (deck.isEmpty()) 0 else choose(places, "Where in your deck should ${card.def} go?", card) { placeInDeck(it) }
+		val cardsAbove = if (deck.isEmpty()) 0 else chooseCardsAbove(card)
 		return game.move(card, deck.under(cardsAbove))
+	}
+
+	/** How many cards of the deck should go above [card], which is about to be put into it: from none, on top, to all of them. */
+	private suspend fun chooseCardsAbove(card: Card): Int {
+		val prompt = "Put ${card.def} under how many cards of your deck? (0 is on top, ${deck.size} is the bottom)"
+		val choice = AmountChoice(prompt, 0..deck.size, subject = card, purpose = AmountPurpose.DECK_PLACE)
+		while (true) {
+			when (val answer = game.deciderFor(player).chooseAmount(game, player, choice)) {
+				is Answer.Instead -> doInstead(answer)
+				is Answer.Chosen -> {
+					val count = answer.value
+					require(count != null && choice.allows(count)) { "$player can't put $card under $count cards for \"$prompt\"" }
+					return count
+				}
+			}
+		}
 	}
 
 	/** Shuffles [cards] into the deck: they go in, then the whole deck is shuffled, even with none (Inn). */
@@ -348,14 +364,6 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** Puts [card] on the bottom of the deck (Pearl Diver, putting back the card it looked at). */
 	fun putOnBottomOfDeck(card: Card): Boolean = game.move(card, deck.onBottom)
-
-	/** A name for the place in the deck under [cardsAbove] cards. */
-	private fun placeInDeck(cardsAbove: Int): String = when (cardsAbove) {
-		0 -> "On top"
-		deck.size -> "On the bottom"
-		1 -> "Under the top card"
-		else -> "Under the top $cardsAbove cards"
-	}
 
 	/** Returns [card] to the Supply pile it belongs to (Ambassador). False if it has none. */
 	fun returnToSupply(card: Card): Boolean = game.returnToSupply(card)

@@ -52,9 +52,16 @@ class SightTest : CardTest(players = 3) {
 	}
 
 	@Test
-	fun `cards discarded at once are seen only by their owner`() {
+	fun `of cards discarded at once, others see only the last, which lands on top of the discard pile`() {
 		val cards = game.put(alice.hand, Copper, Estate)
-		moves({ you.discardAll(cards) }, alice = listOf(Copper, Estate), others = listOf(null, null))
+		moves({ you.discardAll(cards) }, alice = listOf(Copper, Estate), others = listOf(null, Estate))
+	}
+
+	@Test
+	fun `a second group discarded at once is counted from its own start`() {
+		val first = game.put(alice.hand, Copper, Estate)
+		val second = game.put(alice.hand, Silver, Gold, Copper)
+		moves({ you.discardAll(first); you.discardAll(second) }, alice = listOf(Copper, Estate, Silver, Gold, Copper), others = listOf(null, Estate, null, null, Copper))
 	}
 
 	@Test

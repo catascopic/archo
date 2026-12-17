@@ -1,6 +1,7 @@
 package dominion.cards
 
 import dominion.bots.HeuristicBot
+import dominion.game.AmountPurpose
 import dominion.game.Game
 import dominion.game.Seat
 import dominion.game.CardTest
@@ -152,7 +153,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 		game.put(alice.deck, Estate, Estate, Duchy, Copper, Silver) // Silver on top
 		val topBefore = game.track(alice.deck.toList()[2]) // the Duchy, on top once Silver and Copper are drawn
 		alice.script.pick(Silver)
-		alice.script.option("Under the top card")
+		alice.script.amount(1) // under the top card
 
 		play(SecretPassage)
 
@@ -164,9 +165,22 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	fun `Secret Passage can put the card on the bottom`() {
 		game.put(alice.deck, Estate, Duchy, Copper, Silver) // Silver and Copper are drawn
 		alice.script.pick(Silver)
-		alice.script.option("On the bottom")
+		alice.script.amount(2) // under both cards left: the bottom
 		play(SecretPassage)
 		assertEquals(listOf(Silver, Estate, Duchy), alice.deck.defs())
+	}
+
+	@Test
+	fun `Secret Passage asks how many cards go above it, from none to the whole deck`() {
+		game.put(alice.deck, Estate, Duchy, Copper, Silver)
+		alice.script.pick(Silver)
+		alice.script.amount(0)
+		play(SecretPassage)
+		val choice = alice.script.amountChoices.single()
+		assertEquals(0..2, choice.range)
+		assertEquals(AmountPurpose.DECK_PLACE, choice.purpose)
+		assertEquals(Silver, choice.subject?.def)
+		assertEquals(Silver, alice.deck.top?.def, "none above it: on top")
 	}
 
 	@Test

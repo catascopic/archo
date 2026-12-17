@@ -86,13 +86,26 @@ class EventRenderer:
 			return None
 		# Put down one by one, the first is deepest: they're named from the top, as the player ordered them.
 		named = names[::-1] if last["reason"] == "PUT" else names
-		cards = self.cards([name for name in named if name is not None]) if None not in named else self.counted(len(named))
+		cards = self.group_cards(named)
 		match last["reason"]:
 			case "DISCARD":
 				return None if self.in_clean_up else f"{INDENT}{self.subject(who, "discard", "discards")} {cards}"
 			case "TRASH":
 				return f"{INDENT}{self.subject(who, "trash", "trashes")} {cards}"
 		return f"{INDENT}{self.subject(who, "put", "puts")} {cards} {self.deck_place(last)}"
+
+	def group_cards(self, names: Sequence[str | None]) -> str:
+		"""
+		The cards of a group, as this player saw them: all named, or "3 cards" if none were seen, or the ones they saw
+		and the rest counted ("Estate and 1 other card": the last one discarded is on top of the pile, so seen).
+		"""
+		seen = [name for name in names if name is not None]
+		unseen = len(names) - len(seen)
+		if not unseen:
+			return self.cards(seen)
+		if not seen:
+			return self.counted(unseen)
+		return f"{self.cards(seen)} and {unseen} other card{"" if unseen == 1 else "s"}"
 
 	def deck_place(self, event: dict) -> str:
 		"""Where on a deck a card was put: "onto their deck", "onto the bottom of their deck", or "into their deck"."""

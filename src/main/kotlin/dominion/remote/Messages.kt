@@ -479,7 +479,7 @@ sealed interface Ask {
 		val most: Int,
 		val canPass: Boolean = false,
 		val subject: SeenCard? = null,
-		/** What for: "bid", "payDebt", "spendCoffers", or "other". */
+		/** What for: "bid", "payDebt", "spendCoffers", "deckPlace" (how many cards go above the subject being put into the deck) or "other". */
 		val purpose: String = "other",
 		/** For a bid, the high bid so far and the seat that made it; none if no one has bid. */
 		val highBid: Int? = null,

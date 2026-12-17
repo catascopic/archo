@@ -184,7 +184,7 @@ data class OptionChoice(
 data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: Card)
 
 /** What an [AmountChoice] is for. */
-enum class AmountPurpose { BID, PAY_DEBT, SPEND_COFFERS, OTHER }
+enum class AmountPurpose { BID, PAY_DEBT, SPEND_COFFERS, DECK_PLACE, OTHER }
 
 /**
  * "How many?": a number in [range], or, with [canPass], none at all (passing, when bidding, isn't

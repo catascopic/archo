@@ -217,6 +217,14 @@ class Cards(unittest.TestCase):
 		self.assertEqual(1, len(lines))
 		self.assertIn("2 cards", lines[0])
 
+	def test_cards_discarded_together_name_the_one_this_player_saw_on_top_and_count_the_rest(self):
+		hand, discard = zone_ref("HAND", "hand", 1), zone_ref("DISCARD", "discard pile", 1)
+		lines = lines_of(turn_started(), moved(None, hand, discard, "DISCARD", together=2), moved("Estate", hand, discard, "DISCARD", together=2))[1:]
+		self.assertEqual(1, len(lines))
+		self.assertIn("Estate and 1 other card", lines[0])
+		three = lines_of(turn_started(), *[moved(None, hand, discard, "DISCARD", together=3)] * 2, moved("Estate", hand, discard, "DISCARD", together=3))[1:]
+		self.assertIn("Estate and 2 other cards", three[0])
+
 	def test_the_discards_of_clean_up_still_have_no_line_in_a_group(self):
 		hand, discard = zone_ref("HAND", "hand", 0), zone_ref("DISCARD", "discard pile", 0)
 		cards = [moved("Copper", hand, discard, "DISCARD", together=3)] * 3
