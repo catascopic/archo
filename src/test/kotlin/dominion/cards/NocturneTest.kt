@@ -308,7 +308,7 @@ class NocturneTest : CardTest(
 		play(Exorcist)
 		assertEquals(listOf<CardDef>(Silver), game.trash.defs())
 		assertEquals(listOf<CardDef>(Imp), alice.discard.defs())
-		assertEquals(listOf<CardDef>(Imp, WillOWisp), alice.script.cardChoices.last().options.defs(), "Ghost costs \$4, not less than \$3")
+		assertEquals(listOf<CardDef>(WillOWisp, Imp), alice.script.cardChoices.last().options.defs(), "Ghost costs \$4, not less than \$3")
 	}
 
 	@Test
@@ -322,8 +322,8 @@ class NocturneTest : CardTest(
 	@Test
 	fun `the Spirit piles are outside the Supply, and Exorcist brings all three`() {
 		val names = game.pilesOutsideSupply.map { it.name }
-		assertEquals(listOf("Imp", "Ghost", "Will-o'-Wisp"), names, "Imp once, though Devil's Workshop brings it too")
-		assertEquals(listOf(13, 6, 12), game.pilesOutsideSupply.map { it.size })
+		assertEquals(listOf("Imp", "Will-o'-Wisp", "Ghost"), names, "Imp once, though Devil's Workshop brings it too")
+		assertEquals(listOf(13, 12, 6), game.pilesOutsideSupply.map { it.size })
 		assertTrue(game.supply.piles.none { it.name == "Imp" })
 	}
 

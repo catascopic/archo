@@ -57,7 +57,7 @@ enum class NameKind(val red: Int, val green: Int, val blue: Int) {
 			CardType.RUINS in types -> RUINS
 			CardType.RESERVE in types -> RESERVE
 			CardType.DURATION in types -> DURATION
-			CardType.NIGHT in types -> NIGHT // before Duration: Ghost Town is a Night–Duration card
+			CardType.NIGHT in types -> NIGHT
 			CardType.CURSE in types -> CURSE
 			else -> ACTION
 		}

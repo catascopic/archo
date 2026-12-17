@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.net.ServerSocket
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -83,6 +84,29 @@ class GameServerTest {
 			assertEquals(setOf(ann.welcome.you), ben.waitedFor)
 			assertTrue(ann.questions > 0 && ben.questions > 0)
 			assertTrue("Ann joined (1 of 2)." in said || "Ann joined (2 of 2)." in said)
+		}
+	}
+
+	@Test
+	fun `with a kingdom to choose, a full game waits for its creator, who can have another dealt`() {
+		runBlocking {
+			val dealing = Dealing(GameSettings(players = 1, bots = listOf("big")).prepare { 1 }, newSeed = Random(7)::nextInt)
+			val server = GameServer(listener, 1, listOf(Seat("Bot", HeuristicBot())), say = { said += it }, dealing = dealing)
+			val game = async { server.run({ dealing.prepared.newRandom() }, { seats, random -> dealing.prepared.game(seats, random) }, turnLimit = 300) }
+			val played = withContext(Dispatchers.IO) {
+				client().use { client ->
+					client.hello("Ann")
+					val first = client.skipTo<ServerMessage.Lobby>()
+					assertEquals("Ann", first.creator)
+					assertEquals(0, first.waitingFor)
+					client.send(ClientMessage.Reroll)
+					val second = client.skipTo<ServerMessage.Lobby>()
+					assertTrue(first.setup!!.seed != second.setup!!.seed)
+					client.send(ClientMessage.Start)
+					client.playRandomly(Random(3)).also { assertEquals(second.setup.kingdom, it.welcome.kingdom) }
+				}
+			}
+			assertTrue(game.await().isOver || played.questions > 0)
 		}
 	}
 

@@ -106,6 +106,9 @@ class Client:
 		self.games_shown: list[dict] | None = None
 		self.choosing = False
 		self.choice_sent = False
+		# The name the server seated this player under, and the kingdom the lobby showed last (shown again only when another is dealt).
+		self.seated_as: str | None = None
+		self.lobby_seed: int | None = None
 
 	def line(self, text: str = "") -> None:
 		self.screen.line(text)
@@ -356,6 +359,7 @@ class Client:
 		elif kind == "seated":
 			self.choice_sent = False
 			self.seated = True
+			self.seated_as = message["name"]
 			if self.token is None:
 				if self.can_come_back:
 					self.line(f"You're in as {message["name"]}. If you leave or lose the connection, come back with --token {message["token"]}")
@@ -363,9 +367,7 @@ class Client:
 					self.line(f"You're in as {message["name"]}.")
 			self.token = message["token"]
 		elif kind == "lobby":
-			waiting = message["waitingFor"]
-			here = f"Here: {", ".join(message["players"])}."
-			self.line(f"{here} Waiting for {waiting} more player(s)." if waiting else f"{here} Everyone's here.")
+			return self.lobby(message)
 		elif kind == "error":
 			self.choice_sent = False
 			self.line(f"The server says: {message["reason"]}")
@@ -411,6 +413,48 @@ class Client:
 				self.line(text)
 			self.over = True
 		return None
+
+	def lobby(self, message: dict) -> dict | None:
+		"""
+		Who's here before the game starts. In a game whose kingdom is chosen, the message has the kingdom
+		dealt (shown when it's new) and the creator: once everyone's here, they're asked whether to play it,
+		which gives the message to send, start or reroll; the others are told who they wait for.
+		"""
+		waiting = message["waitingFor"]
+		setup = message.get("setup")
+		creator = message.get("creator")
+		if setup is not None and setup["seed"] != self.lobby_seed:
+			self.lobby_seed = setup["seed"]
+			cards = [*setup["kingdom"], *setup.get("extraPiles", {}).values()]
+			self.screen.book = CardBook(cards, setup.get("events", []), setup.get("landmarks", []))
+			self.line()
+			self.show_setup(setup)
+			self.line()
+		here = f"Here: {", ".join(message["players"])}."
+		self.line(f"{here} Waiting for {waiting} more player(s)." if waiting else f"{here} Everyone's here.")
+		if setup is None or waiting:
+			return None
+		if creator != self.seated_as:
+			self.line(f"Waiting for {creator} to start the game.")
+			return None
+		return self.choose_kingdom()
+
+	def choose_kingdom(self) -> dict:
+		"""Asks the creator of the game whether to play the kingdom shown: the message to send, start or reroll. Quit if they'd rather leave."""
+		while True:
+			self.line("Play this kingdom? (Enter to play it, r for another, q to quit)")
+			self.screen.write("> ")
+			text = self.read()
+			if text is None:
+				raise Quit()
+			match text.strip().lower():
+				case "":
+					return {"type": "start"}
+				case "r":
+					return {"type": "reroll"}
+				case "q" | "quit":
+					raise Quit()
+			self.line("Type nothing to play it, r for another kingdom, or q to quit.")
 
 	def choose_game(self) -> dict:
 		"""

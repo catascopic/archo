@@ -65,6 +65,12 @@ data class GameSettings(
 	val bots: List<String> = emptyList(),
 	val cheats: Boolean = false,
 	val undo: UndoRule = UndoRule.FREE,
+	/**
+	 * Whether the game's creator chooses its kingdom: once everyone is here, they play what was dealt
+	 * or have another dealt ([ClientMessage.Reroll]), and the game starts when they say so ([ClientMessage.Start])
+	 * rather than as soon as it's full. Not with a [seed], which deals one kingdom.
+	 */
+	val reroll: Boolean = false,
 	val events: String? = null,
 	val landmarks: String? = null,
 	val landscapes: String? = null,
@@ -214,6 +220,27 @@ class PreparedGame internal constructor(
 	fun game(seats: List<Seat>, random: Random): Game = setup.game(seats, random)
 }
 
+/**
+ * A game's setup, which can be dealt again until the game starts ([ClientMessage.Reroll]): the
+ * [PreparedGame] now, and what to do for another. A game with a fixed seed has one kingdom, so
+ * [reroll] refuses it. The game takes [prepared] when it starts, so a lambda that reads it then
+ * (not a reference made earlier to the object it was) plays the kingdom last dealt.
+ */
+class Dealing(first: PreparedGame, private val newSeed: () -> Int = Random::nextInt) {
+	var prepared: PreparedGame = first
+		private set
+
+	/** What a lobby shows: the kingdom dealt now, and its seed. */
+	fun info(): SetupInfo = prepared.setup.info(prepared.seed)
+
+	/** Deals another kingdom, and gives null; or, if the settings fix the seed, gives why not. */
+	fun reroll(): String? {
+		if (prepared.settings.seed != null) return "This game's seed is fixed, so it has one kingdom"
+		prepared = prepared.settings.prepare(newSeed)
+		return null
+	}
+}
+
 /** The bots that can be named, with --bot or in [GameSettings.bots]. */
 internal enum class BotKind(val title: String, val make: () -> Decider) {
 	BIG("Big Money bot", ::BigMoneyBot),
@@ -244,6 +271,17 @@ class Setup(
 		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: ${colors.paint(card.types, card.name)}" } +
 		(if (colonies) "\nWith Platinum and Colony." else "") +
 		if (shelters) "\nWith Shelters." else ""
+
+	/** This setup as a client is told it, dealt from [seed]. */
+	fun info(seed: Int) = SetupInfo(
+		kingdom = kingdom.map { it.name },
+		extraPiles = extraPiles.entries.associate { (rule, pile) -> rule.name to pile.name },
+		colonies = colonies,
+		shelters = shelters,
+		events = events.map { it.name },
+		landmarks = landmarks.map { it.name },
+		seed = seed,
+	)
 
 	fun game(seats: List<Seat>, random: Random) =
 		Game(

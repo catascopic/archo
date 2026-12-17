@@ -79,6 +79,12 @@ internal class GameRoom(
 	private val undoRule: UndoRule = UndoRule.FREE,
 	/** How long an undo request waits to be decided, before it's refused. */
 	private val undoTimeout: Duration = 30.seconds,
+	/**
+	 * If there is one, the first player to join, the creator, chooses the kingdom: once everyone is
+	 * here, they send [ClientMessage.Start] to play what's dealt, or [ClientMessage.Reroll] for
+	 * another, and the game starts only then. The lobby shows the kingdom. Without it, the game starts as soon as it's full.
+	 */
+	private val dealing: Dealing? = null,
 ) {
 	init {
 		require(remoteSeats >= 1) { "A server needs a player to connect" }
@@ -293,6 +299,8 @@ internal class GameRoom(
 				remote.connection !== connection -> break
 				message is ClientMessage.Undo -> undo(remote, message.question)
 				message is ClientMessage.UndoVote -> vote(remote, message)
+				message is ClientMessage.Reroll -> chooseKingdom(remote, connection) { reroll() }
+				message is ClientMessage.Start -> chooseKingdom(remote, connection) { start() }
 				message !is ClientMessage.Reply -> connection.send(ServerMessage.Error("You already have a place"))
 				game == null -> connection.send(ServerMessage.Error("The game hasn't started"))
 				else -> remote.incoming.send(message)
@@ -317,6 +325,7 @@ internal class GameRoom(
 		val name = hello.name?.trim().orEmpty()
 		return when {
 			everyoneHere.isCompleted -> refuse(if (over) "The game is over" else "The game has started")
+			remotes.size >= remoteSeats -> refuse("The game is full: its creator is choosing the kingdom")
 			name.isEmpty() -> refuse("Say a name to join, or a token to come back")
 			(remotes.map { it.name } + bots.map { it.name }).any { it.equals(name, ignoreCase = true) } -> refuse("$name is taken")
 			else -> Remote(name, token = tokenPrefix + UUID.randomUUID()).also { remote ->
@@ -351,7 +360,7 @@ internal class GameRoom(
 		val game = game
 		if (game == null) {
 			sendLobby()
-			if (remotes.size == remoteSeats) everyoneHere.complete(Unit)
+			if (remotes.size == remoteSeats && dealing == null) everyoneHere.complete(Unit)
 		} else {
 			// What the decider sent that hasn't been passed on yet is dropped: the replay covers it.
 			while (remote.outgoing.tryReceive().isSuccess) continue
@@ -379,9 +388,44 @@ internal class GameRoom(
 	}
 
 	private fun sendLobby() {
-		val lobby = ServerMessage.Lobby(remotes.map { it.name } + bots.map { it.name }, waitingFor = remoteSeats - remotes.size)
+		val lobby = ServerMessage.Lobby(
+			remotes.map { it.name } + bots.map { it.name }, waitingFor = remoteSeats - remotes.size,
+			setup = dealing?.info(), creator = if (dealing == null) null else remotes.firstOrNull()?.name,
+		)
 		for (remote in remotes) remote.connection?.send(lobby)
 		report()
+	}
+
+	/**
+	 * [remote] chose the kingdom ([ClientMessage.Reroll] or [ClientMessage.Start], which [choose]
+	 * does): refused, with the reason, unless it's the creator of a game whose kingdom is chosen,
+	 * before it has started.
+	 */
+	private fun chooseKingdom(remote: Remote, connection: Connection, choose: () -> String?) {
+		val reason = when {
+			dealing == null -> "The kingdom of this game isn't chosen: it starts when it's full"
+			everyoneHere.isCompleted -> "The game has started"
+			remote !== remotes.firstOrNull() -> "Only the game's creator, ${remotes.first().name}, chooses the kingdom"
+			else -> choose()
+		}
+		if (reason != null) connection.send(ServerMessage.Error(reason))
+	}
+
+	/** Deals another kingdom, and shows it to everyone here; gives why not, if it can't. */
+	private fun reroll(): String? {
+		val checked = checkNotNull(dealing)
+		checked.reroll()?.let { return it }
+		say("The creator dealt another kingdom (seed ${checked.prepared.seed}).")
+		sendLobby()
+		return null
+	}
+
+	/** Starts the game, if everyone is here; gives why not, if not. */
+	private fun start(): String? {
+		val missing = remoteSeats - remotes.size
+		if (missing > 0) return "Wait for ${if (missing == 1) "1 more player" else "$missing more players"} first"
+		everyoneHere.complete(Unit)
+		return null
 	}
 
 	/** Puts everyone in a random order, and makes each remote player's decider, for their seat. */

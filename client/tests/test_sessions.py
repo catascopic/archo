@@ -170,6 +170,61 @@ class Waiting(unittest.TestCase):
 			connection.close()
 
 
+def dealt(seed: int, *kingdom: str) -> dict:
+	"""The kingdom a lobby shows, as dealt from seed."""
+	return {"kingdom": list(kingdom), "extraPiles": {}, "colonies": False, "shelters": False, "events": [], "landmarks": [], "seed": seed}
+
+
+class ChoosingTheKingdom(unittest.TestCase):
+	def hello(self, c):
+		self.assertEqual({"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, c.receive())
+
+	def test_the_creator_is_shown_the_kingdom_once_everyone_is_here_and_deals_another_or_starts(self):
+		def script(server):
+			c = server.accept()
+			self.hello(c)
+			c.send({"type": "seated", "name": "Max", "token": "T1"})
+			# Not everyone is here, so there's nothing to choose yet.
+			c.send({"type": "lobby", "players": ["Max"], "waitingFor": 1, "setup": dealt(1, "Moat"), "creator": "Max"})
+			c.send({"type": "lobby", "players": ["Max", "Ann"], "waitingFor": 0, "setup": dealt(1, "Moat"), "creator": "Max"})
+			self.assertEqual({"type": "reroll"}, c.receive())
+			c.send({"type": "lobby", "players": ["Max", "Ann"], "waitingFor": 0, "setup": dealt(2, "Cellar"), "creator": "Max"})
+			self.assertEqual({"type": "start"}, c.receive())
+			c.send(WELCOME, GAME_OVER)
+			c.close()
+
+		status, shown, _ = session(script, ["yes", "r", ""])
+		self.assertEqual(0, status)
+		self.assertEqual(1, len(lines_with(shown, "Moat")), "a kingdom is shown when it's new, not every time someone joins")
+		self.assertEqual(1, len(lines_with(shown, "Cellar")))
+		self.assertEqual(2, len(lines_with(shown, "play this kingdom")) - 1, "asked again after \"yes\", which isn't an answer, and after another was dealt")
+
+	def test_the_others_see_the_kingdom_and_wait_for_the_creator_without_being_asked(self):
+		def script(server):
+			c = server.accept()
+			self.hello(c)
+			c.send({"type": "seated", "name": "Max", "token": "T1"})
+			c.send({"type": "lobby", "players": ["Ann", "Max"], "waitingFor": 0, "setup": dealt(1, "Moat"), "creator": "Ann"})
+			c.send(WELCOME, GAME_OVER)
+			c.close()
+
+		status, shown, received = session(script, [])
+		self.assertEqual(0, status)
+		self.assertEqual(1, len(lines_with(shown, "Moat")))
+		self.assertTrue(lines_with(shown, "Ann", "start"), "told who they wait for")
+		self.assertEqual(["hello"], [message["type"] for message in received], "nothing sent but the hello")
+
+	def test_quitting_at_the_kingdom_leaves(self):
+		def script(server):
+			c = server.accept()
+			self.hello(c)
+			c.send({"type": "seated", "name": "Max", "token": "T1"})
+			c.send({"type": "lobby", "players": ["Max"], "waitingFor": 0, "setup": dealt(1, "Moat"), "creator": "Max"})
+
+		status, _, received = session(script, ["q"])
+		self.assertEqual(["hello"], [message["type"] for message in received])
+
+
 class Sessions(unittest.TestCase):
 	def test_a_game_from_hello_to_the_result(self):
 		hand = [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Copper"}, {"id": 3, "name": "Estate"}]

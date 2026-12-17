@@ -813,6 +813,19 @@ Decided along the way:
   (`throne room`) are refused, saying to write them as one, rather than read as something else
   (`grand market` would be Grand Market, by its start, and Market). A test checks no two names
   are the same as one word.
+- **The creator chooses the kingdom** (protocol 31, `GameSettings.reroll`, `serve --reroll`). Before,
+  only `dominion_local` could deal another kingdom, by stopping its server and starting one with a new
+  seed, and scraping the kingdom from its output; a hub's game began the moment it was full. Now a game
+  with `reroll` doesn't start when full: the lobby message carries the kingdom dealt (`SetupInfo`, the
+  Welcome's setup fields and the seed) and the creator, the first to join. Once everyone is here the
+  creator sends `start` or `reroll`; everyone else gets an error for either, and nobody joins a full game
+  that hasn't started. A `Dealing` (in `GameSettings.kt`) holds the `PreparedGame` as it is now: the room
+  asks it for another, and the game, the log and the save file's header read it only when the game starts
+  (the log moved to then too: its name has the seed), so an undo replays the kingdom last dealt. A fixed
+  `seed` deals one kingdom, so a reroll is refused (and `serve` won't take both); the Python menu's `new`
+  sets `reroll` unless given `-s`, and `play`/`host` pass `--reroll` to their server. A game brought back
+  from a save never reviews, and the others (tests, `serve` without it) start when full, as before. The
+  one thing the client lacks is a vote: only the creator chooses, while the others wait.
 - **The Kotlin console is retired**, now that the Python client is the standard. Done:
   `ConsoleDecider` and its tests are gone; plain `dominion` says to play with the Python client,
   and `--name`, which only it used, went with it. What it shared stays in `cli/` (event text,

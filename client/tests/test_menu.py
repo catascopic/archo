@@ -34,30 +34,30 @@ def seated_and_over(c):
 
 class NewGame(unittest.TestCase):
 	def test_alone_it_is_against_the_balanced_bot(self):
-		self.assertEqual({"players": 1, "bots": ["balanced"]}, parse_new([]))
+		self.assertEqual({"players": 1, "bots": ["balanced"], "reroll": True}, parse_new([]))
 
 	def test_a_number_first_is_how_many_people_play_with_no_bots_unless_named(self):
-		self.assertEqual({"players": 2}, parse_new(["2"]))
-		self.assertEqual({"players": 3, "bots": ["big"]}, parse_new(["3", "-b", "big"]))
+		self.assertEqual({"players": 2, "reroll": True}, parse_new(["2"]))
+		self.assertEqual({"players": 3, "bots": ["big"], "reroll": True}, parse_new(["3", "-b", "big"]))
 
 	def test_the_options_are_the_servers(self):
 		words = "-c throne room smithy -b big big -s 42 -x base intrigue -C --shelters -p --cheat".split()
 		self.assertEqual({
 			"cards": ["throne", "room", "smithy"], "bots": ["big", "big"], "seed": 42, "expansions": ["base", "intrigue"],
-			"colonies": True, "shelters": True, "preview": True, "cheats": True, "players": 1,
+			"colonies": True, "shelters": True, "preview": True, "cheats": True, "players": 1, "reroll": False,
 		}, parse_new(words))
-		self.assertEqual({"colonies": False, "shelters": False, "bots": ["balanced"], "players": 1}, parse_new(["-N", "--no-shelters"]))
+		self.assertEqual({"colonies": False, "shelters": False, "bots": ["balanced"], "players": 1, "reroll": True}, parse_new(["-N", "--no-shelters"]))
 
 	def test_how_many_events_and_landmarks_is_a_number_or_a_range_sent_as_typed(self):
 		self.assertEqual(
-			{"events": "1", "landmarks": "0..2", "landscapes": "..2", "players": 2},
+			{"events": "1", "landmarks": "0..2", "landscapes": "..2", "players": 2, "reroll": True},
 			parse_new(["2", "--events", "1", "--landmarks", "0..2", "--landscapes", "..2"]),
 		)
-		self.assertEqual({"events": "1..", "cards": ["smithy"], "players": 1, "bots": ["balanced"]}, parse_new(["--events", "1..", "-c", "smithy"]))
+		self.assertEqual({"events": "1..", "cards": ["smithy"], "players": 1, "bots": ["balanced"], "reroll": True}, parse_new(["--events", "1..", "-c", "smithy"]))
 
 	def test_who_has_to_allow_an_undo(self):
-		self.assertEqual({"undo": "majority", "players": 3}, parse_new(["3", "-u", "Majority"]))
-		self.assertEqual({"undo": "unanimous", "players": 2}, parse_new(["2", "--undo", "unanimous"]))
+		self.assertEqual({"undo": "majority", "players": 3, "reroll": True}, parse_new(["3", "-u", "Majority"]))
+		self.assertEqual({"undo": "unanimous", "players": 2, "reroll": True}, parse_new(["2", "--undo", "unanimous"]))
 
 	def test_words_that_dont_make_settings_are_refused(self):
 		for words in (["-c"], ["-c", "-b", "big"], ["-s"], ["-s", "x"], ["--bogus"], ["smithy"], ["7"], ["0"], ["2", "3"], ["-u"], ["-u", "most"], ["--events"], ["--events", "lots"], ["--landmarks", "1...2"], ["--landscapes", "-1"], ["--events", "-c", "smithy"]):
@@ -68,8 +68,8 @@ class NewGame(unittest.TestCase):
 class Choosing(unittest.TestCase):
 	def test_new_and_join(self):
 		listed = [WAITING, PLAYING]
-		self.assertEqual({"type": "createGame", "settings": {"players": 2}}, read_choice("new 2", listed))
-		self.assertEqual({"type": "createGame", "settings": {"players": 1, "bots": ["balanced"]}}, read_choice("NEW", listed))
+		self.assertEqual({"type": "createGame", "settings": {"players": 2, "reroll": True}}, read_choice("new 2", listed))
+		self.assertEqual({"type": "createGame", "settings": {"players": 1, "bots": ["balanced"], "reroll": True}}, read_choice("NEW", listed))
 		self.assertEqual({"type": "joinGame", "game": 1}, read_choice("join 1", listed))
 		self.assertEqual({"type": "joinGame", "game": 1}, read_choice("1", listed))
 
@@ -104,7 +104,7 @@ class MenuSessions(unittest.TestCase):
 
 		status, shown, received = session(script, ["new -b big"])
 		self.assertEqual(0, status)
-		self.assertEqual({"type": "createGame", "settings": {"bots": ["big"], "players": 1}}, received[1])
+		self.assertEqual({"type": "createGame", "settings": {"bots": ["big"], "players": 1, "reroll": True}}, received[1])
 		self.assertIn("1.T", shown, "the token to come back with")
 
 	def test_what_cant_be_chosen_is_caught_and_a_refused_choice_is_chosen_again(self):
@@ -125,7 +125,7 @@ class MenuSessions(unittest.TestCase):
 		self.assertEqual([
 			{"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"},
 			{"type": "joinGame", "game": 1},
-			{"type": "createGame", "settings": {"players": 1, "bots": ["balanced"]}},
+			{"type": "createGame", "settings": {"players": 1, "bots": ["balanced"], "reroll": True}},
 		], received)
 		for i in range(4):
 			self.assertTrue(reply_to(reads, shown, i), f"told why not: {typed[i]}")

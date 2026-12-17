@@ -1,8 +1,8 @@
 """
 A game against a bot on this machine, in one command: builds the Kotlin project if anything it's
-built from has changed, starts its server for one player and a bot, shows the kingdom (Enter
-plays it, r deals another), connects you, and stops the server when you're done, however that is
-(the game ends, quit, Ctrl+C).
+built from has changed, starts its server for one player and a bot, connects you, and stops the
+server when you're done, however that is (the game ends, quit, Ctrl+C). The server's lobby shows
+the kingdom (Enter plays it, r deals another), as it does in any game with --reroll.
 
 	python -m dominion_local.local                          a random kingdom, against the balanced bot
 	python -m dominion_local.local --cards smithy village    those cards in it, and the rest random
@@ -118,7 +118,7 @@ def server_command(bot: str, server_args: list[str], project: Path = PROJECT, co
 	symbols says how it shows $ in it (plain or emoji).
 	"""
 	command = [str(start_script(project)), "serve", "--players", "1", "--bot", bot, "--port", "0", "--stop-when-input-closes"]
-	return command + (["--colors"] if colors else []) + (["--symbols", symbols] if symbols != "plain" else []) + server_args
+	return command + rerolls(server_args) + (["--colors"] if colors else []) + (["--symbols", symbols] if symbols != "plain" else []) + server_args
 
 
 def read_until_ready(lines: Iterator[str]) -> tuple[list[str], int]:
@@ -186,41 +186,19 @@ class Server:
 		self.process.stdout.close()
 
 
-def wants_this_kingdom(read_line: Callable[[], str | None], say: Callable[[str], None]) -> bool | None:
-	"""Asks whether to play the kingdom shown: True to play it, False for another, None to quit."""
-	while True:
-		say("Play this kingdom? (Enter to play it, r for another, q to quit)")
-		answer = read_line()
-		if answer is None:
-			return None
-		match answer.strip().lower():
-			case "":
-				return True
-			case "r":
-				return False
-			case "q":
-				return None
-		say("Type nothing to play it, r for another kingdom, or q to quit.")
+def start_a_server(command: list[str], say: Callable[[str], None]) -> Server:
+	"""
+	Starts the server. The kingdom is shown, and dealt again if the player wants, in the game's
+	lobby, once they've joined (the server has --reroll: see rerolls). ServerFailed if it can't start.
+	"""
+	say("Starting the server...")
+	return Server(command)
 
 
-def start_a_server(command: list[str], ask: bool, read_line: Callable[[], str | None], say: Callable[[str], None]) -> Server | None:
-	"""
-	Starts servers until one has a kingdom the player wants, showing each; with ask False, the
-	first. Gives None if the player quits instead. ServerFailed if one can't start.
-	"""
-	while True:
-		say("Starting the server...")
-		server = Server(command)
-		say("")
-		for line in server.setup:
-			say(line)
-		say("")
-		choice = wants_this_kingdom(read_line, say) if ask else True
-		if choice:
-			return server
-		server.stop()
-		if choice is None:
-			return None
+def rerolls(server_args: list[str]) -> list[str]:
+	"""The server option that lets the player deal another kingdom: none with a seed, which fixes it."""
+	fixed = any(arg in ("-s", "--seed") or arg.startswith("--seed=") for arg in server_args)
+	return [] if fixed else ["--reroll"]
 
 
 def new_parser(description: str) -> argparse.ArgumentParser:
@@ -259,13 +237,9 @@ def serve_and_play(
 
 	settings, problems = autoplay.load()
 	client = Client(Screen(args.symbols, args.colors), read_console_line, settings, can_come_back=False)
-	# A seed fixes the kingdom, so dealing another would deal the same one.
-	ask = not any(arg in ("-s", "--seed") or arg.startswith("--seed=") for arg in server_args)
 	server = None
 	try:
-		server = start_a_server(command, ask, read_console_line, client.line)
-		if server is None:
-			return 0
+		server = start_a_server(command, client.line)
 		before_joining(server, client)
 		for problem in problems:
 			client.line(problem)

@@ -98,6 +98,8 @@ def parse_new(words: list[str]) -> dict:
 	settings = vars(NEW_PARSER.parse_args(words))
 	if settings["players"] == 1 and not settings.get("bots"):
 		settings["bots"] = [DEFAULT_BOT]
+	# The creator sees the kingdom and can have another dealt, unless a seed fixes it.
+	settings["reroll"] = "seed" not in settings
 	return settings
 
 

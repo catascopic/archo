@@ -10,8 +10,8 @@ from pathlib import Path
 
 from dominion_local.host import host_command, how_to_join, parse_command_line
 from dominion_local.local import (
-	WINDOWS, Server, ServerFailed, build, built_mark, needs_building, read_until_ready, server_command, start_a_server,
-	start_script, wants_this_kingdom,
+	WINDOWS, Server, ServerFailed, build, built_mark, needs_building, read_until_ready, rerolls, server_command, start_a_server,
+	start_script,
 )
 
 # A stand-in for the server: says what the real one says first, then waits for its input to close.
@@ -22,12 +22,6 @@ FAKE_SERVER = [sys.executable, "-c", (
 	"print('Waiting for 1 player on port 5555.', flush=True)\n"
 	"sys.stdin.read()\n"
 )]
-
-
-def answers(*lines):
-	"""A read_line that gives these lines, then None (the input ended)."""
-	given = iter(lines)
-	return lambda: next(given, None)
 
 
 class ReadingTheServer(unittest.TestCase):
@@ -43,11 +37,11 @@ class ReadingTheServer(unittest.TestCase):
 
 	def test_the_command_is_for_one_player_and_the_bot_on_any_port_with_the_other_options(self):
 		command = server_command("big", ["--cards", "smithy", "--colonies"])
-		self.assertEqual(["serve", "--players", "1", "--bot", "big", "--port", "0", "--stop-when-input-closes", "--cards", "smithy", "--colonies"], command[1:])
+		self.assertEqual(["serve", "--players", "1", "--bot", "big", "--port", "0", "--stop-when-input-closes", "--reroll", "--cards", "smithy", "--colonies"], command[1:])
 		# With colors, the kingdom it prints, which is shown before the game, is in color too.
-		self.assertEqual(["--stop-when-input-closes", "--colors", "--cards", "smithy"], server_command("big", ["--cards", "smithy"], colors=True)[-4:])
+		self.assertEqual(["--reroll", "--colors", "--cards", "smithy"], server_command("big", ["--cards", "smithy"], colors=True)[-4:])
 		# With emoji, it writes the $ in that kingdom as emoji (the client shows what the server printed as it is).
-		self.assertEqual(["--stop-when-input-closes", "--symbols", "emoji", "--cards", "smithy"], server_command("big", ["--cards", "smithy"], symbols="emoji")[-5:])
+		self.assertEqual(["--reroll", "--symbols", "emoji", "--cards", "smithy"], server_command("big", ["--cards", "smithy"], symbols="emoji")[-5:])
 
 
 class DecidingWhetherToBuild(unittest.TestCase):
@@ -121,19 +115,14 @@ class DecidingWhetherToBuild(unittest.TestCase):
 					self.assertTrue(needs_building(self.project))
 
 
-class ChoosingTheKingdom(unittest.TestCase):
-	def test_enter_plays_it_r_deals_another_and_q_or_the_input_ending_quits(self):
-		said = []
-		self.assertTrue(wants_this_kingdom(answers(""), said.append))
-		self.assertFalse(wants_this_kingdom(answers(" R "), said.append))
-		self.assertIsNone(wants_this_kingdom(answers("q"), said.append))
-		self.assertIsNone(wants_this_kingdom(answers(), said.append))
-
-	def test_anything_else_is_asked_again(self):
-		once, twice = [], []
-		wants_this_kingdom(answers(""), once.append)
-		self.assertTrue(wants_this_kingdom(answers("yes", ""), twice.append), "\"yes\" doesn't answer it: the Enter after does")
-		self.assertGreater(len(twice), len(once), "and the person is told something more")
+class DealingAnother(unittest.TestCase):
+	def test_the_server_can_deal_another_kingdom_unless_a_seed_fixes_it(self):
+		self.assertEqual(["--reroll"], rerolls(["--cards", "smithy"]))
+		for args in (["--seed", "3"], ["-s", "3"], ["--seed=3"]):
+			with self.subTest(args=args):
+				self.assertEqual([], rerolls(args))
+		self.assertIn("--reroll", server_command("big", []))
+		self.assertNotIn("--reroll", server_command("big", ["--seed", "3"]))
 
 
 class RunningTheServer(unittest.TestCase):
@@ -150,28 +139,19 @@ class RunningTheServer(unittest.TestCase):
 			Server([sys.executable, "-c", "print('Error: no card named Smithee.')"])
 		self.assertIn("no card named Smithee", str(failed.exception))
 
-	def test_dealing_another_kingdom_stops_that_server_and_starts_one_more(self):
-		said = []
-		server = start_a_server(FAKE_SERVER, ask=True, read_line=answers("r", ""), say=said.append)
+	def test_starting_a_server_gives_it_running(self):
+		server = start_a_server(FAKE_SERVER, say=lambda line: None)
 		try:
-			self.assertEqual(2, said.count("Kingdom: Smithy, Village"), "each server's kingdom, as it printed it")
 			self.assertIsNone(server.process.poll())
 		finally:
 			server.stop()
-
-	def test_quitting_at_the_kingdom_stops_the_server(self):
-		self.assertIsNone(start_a_server(FAKE_SERVER, ask=True, read_line=answers("q"), say=lambda line: None))
-
-	def test_with_a_seed_it_is_not_asked(self):
-		server = start_a_server(FAKE_SERVER, ask=False, read_line=answers(), say=lambda line: None)
-		server.stop()
 
 
 class Hosting(unittest.TestCase):
 	def test_the_command_is_for_that_many_players_on_the_port_with_the_other_options(self):
 		command = host_command(3, 7777, ["--cards", "smithy", "-b", "big"])
-		self.assertEqual(["serve", "--players", "3", "--port", "7777", "--stop-when-input-closes", "--cards", "smithy", "-b", "big"], command[1:])
-		self.assertEqual(["--stop-when-input-closes", "--colors"], host_command(2, 7777, [], colors=True)[-2:])
+		self.assertEqual(["serve", "--players", "3", "--port", "7777", "--stop-when-input-closes", "--reroll", "--cards", "smithy", "-b", "big"], command[1:])
+		self.assertEqual(["--reroll", "--colors"], host_command(2, 7777, [], colors=True)[-2:])
 
 	def test_the_players_and_name_come_first_and_the_rest_goes_to_the_server(self):
 		args, server_args = parse_command_line(["2", "Alice", "--cards", "smithy", "village", "-kyemoji", "-b", "big"])

@@ -172,13 +172,16 @@ class GameHub(
 			return null
 		}
 		val id = ++lastId
-		val setup = prepared.setup.describe(NameColors.OFF)
+		// The header is written when the game starts, with the kingdom then dealt: a creator may have had another dealt.
+		lateinit var hosted: Hosted
 		val save = saveDir?.let { dir ->
-			val settingsWithSeed = settings.copy(seed = prepared.seed)
-			SaveFile(dir.resolve("game-$id.json"), { people -> SavedLine.Header(id, by, settingsWithSeed, setup, people) }, say)
+			SaveFile(dir.resolve("game-$id.json"), { people ->
+				val dealt = hosted.dealing.prepared
+				SavedLine.Header(id, by, settings.copy(seed = dealt.seed), dealt.setup.describe(NameColors.OFF), people)
+			}, say)
 		}
-		val hosted = host(id, by, prepared, save, restored = null)
-		say("Game $id created by $by. " + setup.lines().first())
+		hosted = host(id, by, prepared, save, restored = null)
+		say("Game $id created by $by. " + prepared.setup.describe(NameColors.OFF).lines().first())
 		sendList()
 		return hosted
 	}
@@ -189,26 +192,35 @@ class GameHub(
 	 */
 	private fun host(id: Int, by: String, prepared: PreparedGame, save: SaveFile?, restored: SavedGame?): Hosted {
 		val settings = prepared.settings
-		val title = "Dominion: game $id, created by $by (seed ${prepared.seed}" +
-			settings.setupWords().let { if (it.isEmpty()) ")" else ", with $it)" } + (if (settings.cheats) ", with cheats on" else "") +
-			if (restored != null) ", brought back from where it was saved" else ""
-		val log = logDir?.let { GameLog.start(it, prepared.seed, listOf(title, prepared.setup.describe(NameColors.OFF))) }
+		val dealing = Dealing(prepared, newSeed)
 		val bots = prepared.botSeats()
 		val room = GameRoom(
 			settings.players, bots,
 			say = { say("Game $id: $it") },
-			undone = { game, player, prompt -> log?.undone(game, "($player undid, back to: $prompt)") },
+			undone = { game, player, prompt -> games[id]?.log?.undone(game, "($player undid, back to: $prompt)") },
 			cheats = settings.cheats,
 			tokenPrefix = "$id.",
 			changed = { state -> changes.trySend(id to state) },
 			record = save,
 			restored = restored,
 			undoRule = settings.undo,
+			// Only a new game's creator chooses its kingdom: one brought back has its people, and played already.
+			dealing = dealing.takeIf { settings.reroll && restored == null },
 		)
-		val hosted = Hosted(id, prepared, room, bots.map { it.name }, save)
+		val hosted = Hosted(id, by, dealing, room, bots.map { it.name }, save, restored != null)
 		games[id] = hosted
-		hosted.job = scope.launch { play(hosted, log) }
+		hosted.job = scope.launch { play(hosted) }
 		return hosted
+	}
+
+	/** Starts [hosted]'s log, once its game starts and so its kingdom is known: its seed names the file. */
+	private fun startLog(hosted: Hosted): GameLog? {
+		val prepared = hosted.prepared
+		val settings = prepared.settings
+		val title = "Dominion: game ${hosted.id}, created by ${hosted.by} (seed ${prepared.seed}" +
+			settings.setupWords().let { if (it.isEmpty()) ")" else ", with $it)" } + (if (settings.cheats) ", with cheats on" else "") +
+			if (hosted.broughtBack) ", brought back from where it was saved" else ""
+		return logDir?.let { GameLog.start(it, prepared.seed, listOf(title, prepared.setup.describe(NameColors.OFF))) }.also { hosted.log = it }
 	}
 
 	/** Brings back the games saved in [saveDir], if any: see [GameHub]. */
@@ -246,26 +258,29 @@ class GameHub(
 	 * Plays [hosted]'s game to its end, logging it to [log], keeps it for [keepAfterOver], and then
 	 * drops it. Stopped (cancelled) before then, it's dropped at once.
 	 */
-	private suspend fun play(hosted: Hosted, log: GameLog?) {
+	private suspend fun play(hosted: Hosted) {
 		var finished = false
 		var failed = false
 		try {
-			val game = hosted.room.run(hosted.prepared::newRandom, { seats, random ->
+			// Read when the game starts, not before: until then its creator may have another kingdom dealt (see [Dealing]).
+			val game = hosted.room.run({ hosted.prepared.newRandom() }, { seats, random ->
+				// Made on the first call, which is the start; an undo plays the game again, with the same log.
+				val log = hosted.log ?: startLog(hosted)
 				val logged = if (log == null) seats else seats.map { Seat(it.name, LoggingDecider(it.decider, log)) }
 				newGame(hosted.prepared, logged, random)
 			}, turnLimit)
 			finished = true
 			hosted.save?.delete()
-			log?.finish(game, resultLines(game))
+			hosted.log?.finish(game, resultLines(game))
 			say("Game ${hosted.id} is over.")
 			delay(keepAfterOver)
 		} catch (e: CancellationException) {
-			if (hosted.abandoned) log?.note("\nThe game was ended: everyone had been gone for $abandonAfter.")
+			if (hosted.abandoned) hosted.log?.note("\nThe game was ended: everyone had been gone for $abandonAfter.")
 			throw e
 		} catch (e: Exception) {
 			// The room has told its players, and the host. Caught here, so the hub goes on.
 			failed = true
-			log?.note("\nThe game stopped: $e")
+			hosted.log?.note("\nThe game stopped: $e")
 		} finally {
 			// Its save file: set aside if it failed, gone if it's over or was ended, and kept if the hub is stopping.
 			when {
@@ -323,7 +338,16 @@ private val SAVE_FILE = Regex("""game-\d+\.json""")
  * A game on the hub: its number, its setup, its room, its bots' names, how the room was last, the
  * coroutine it's played in, and, while everyone in it is gone, the one that will end it.
  */
-private class Hosted(val id: Int, val prepared: PreparedGame, val room: GameRoom, val bots: List<String>, val save: SaveFile?) {
+private class Hosted(
+	val id: Int, val by: String, val dealing: Dealing, val room: GameRoom, val bots: List<String>, val save: SaveFile?,
+	/** Whether it's a saved game brought back, said in its log. */
+	val broughtBack: Boolean,
+) {
+	/** The setup it has now: before it starts, its creator can have another dealt ([Dealing]). */
+	val prepared: PreparedGame get() = dealing.prepared
+
+	/** Its log, started when the game does, once its kingdom is settled. */
+	var log: GameLog? = null
 	var state = RoomState(emptyList(), started = false, over = false)
 	lateinit var job: Job
 	var abandoning: Job? = null

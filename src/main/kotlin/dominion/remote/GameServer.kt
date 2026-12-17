@@ -41,10 +41,12 @@ class GameServer(
 	undoRule: UndoRule = UndoRule.FREE,
 	/** How long an undo request waits to be decided. */
 	undoTimeout: Duration = 30.seconds,
+	/** If given, the first player to join chooses the kingdom, from it: see [GameRoom]. */
+	dealing: Dealing? = null,
 ) {
 	// Constructor parameters without `val` aren't kept as properties: they can only be used while
 	// the object is made, as here.
-	private val room = GameRoom(remoteSeats, bots, say, undone, cheats, undoRule = undoRule, undoTimeout = undoTimeout)
+	private val room = GameRoom(remoteSeats, bots, say, undone, cheats, undoRule = undoRule, undoTimeout = undoTimeout, dealing = dealing)
 
 	/** Where the server's own work runs: taking connections and reading hellos. */
 	private val lane = Dispatchers.Default.limitedParallelism(1, "game server")

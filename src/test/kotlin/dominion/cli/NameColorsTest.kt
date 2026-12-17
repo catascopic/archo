@@ -59,15 +59,15 @@ class NameColorsTest {
 	@Test
 	fun `every card has the color of its highest-priority type`() {
 		val order = listOf(
-			CardType.TREASURE to NameKind.TREASURE,
 			CardType.SHELTER to NameKind.SHELTER,
 			CardType.VICTORY to NameKind.VICTORY,
-			CardType.CURSE to NameKind.CURSE,
-			CardType.RUINS to NameKind.RUINS,
+			CardType.TREASURE to NameKind.TREASURE,
 			CardType.REACTION to NameKind.REACTION,
+			CardType.RUINS to NameKind.RUINS,
 			CardType.RESERVE to NameKind.RESERVE,
-			CardType.NIGHT to NameKind.NIGHT,
 			CardType.DURATION to NameKind.DURATION,
+			CardType.NIGHT to NameKind.NIGHT,
+			CardType.CURSE to NameKind.CURSE,
 		)
 		assertTrue(ALL_KINGDOM_CARDS.flatMap { it.kinds }.any { it.isType(CardType.NIGHT) }, "there are Night cards for this to check")
 		for (card in ALL_KINGDOM_CARDS.flatMap { it.kinds } + SHELTERS + RUINS) {

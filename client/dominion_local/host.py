@@ -1,9 +1,9 @@
 """
 Hosting a game for several people on this machine, in one command: builds the Kotlin project if
 anything it's built from has changed, starts its server for that many players on port 7777, shows
-the kingdom (Enter plays it, r deals another), and joins it as you. The others join it with the
-usual client, which needs only the address: no token, since the server seats whoever comes first,
-until the game is full.
+and joins it as you. The others join it with the usual client, which needs only the address: no
+token, since the server seats whoever comes first, until the game is full. Once they have, you,
+as the first to join, see the kingdom and choose it (Enter plays it, r deals another).
 
 	python -m dominion_local.host 2 Alice                    Alice and one other person
 	python -m dominion_local.host 3 Alice --cards smithy     those cards in it, and the rest random
@@ -14,8 +14,7 @@ this, and `join Bob` joins the game from another console on this machine. From a
 `python dominion.pyz ADDRESS --name Bob`.
 
 The server runs as long as this does, as in a local game (local.py, whose code this shares): when
-you leave, the game ends for everyone. Dealing another kingdom starts a new server, so do it
-before the others join. One server takes one port, so a second game at once needs another
+you leave, the game ends for everyone. One server takes one port, so a second game at once needs another
 (--port).
 
 It works only from the source tree, beside the Kotlin project it builds and runs, so make_pyz.py
@@ -28,13 +27,13 @@ import sys
 
 from dominion_client.client import Client
 from dominion_client.main import DEFAULT_PORT
-from dominion_local.local import PROJECT, Server, new_parser, serve_and_play, start_script
+from dominion_local.local import PROJECT, Server, new_parser, rerolls, serve_and_play, start_script
 
 
 def host_command(players: int, port: int, server_args: list[str], colors: bool = False, symbols: str = "plain") -> list[str]:
 	"""The command that starts the built server for [players] people on [port]; with colors, it colors the kingdom it prints, and symbols says how it shows $ in it."""
 	command = [str(start_script(PROJECT)), "serve", "--players", str(players), "--port", str(port), "--stop-when-input-closes"]
-	return command + (["--colors"] if colors else []) + (["--symbols", symbols] if symbols != "plain" else []) + server_args
+	return command + rerolls(server_args) + (["--colors"] if colors else []) + (["--symbols", symbols] if symbols != "plain" else []) + server_args
 
 
 def how_to_join(port: int, machine: str) -> list[str]:

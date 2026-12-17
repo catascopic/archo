@@ -35,6 +35,7 @@ import dominion.remote.GameServer
 import dominion.remote.GameSettings
 import dominion.remote.UndoRule
 import dominion.remote.Pool
+import dominion.remote.Dealing
 import dominion.remote.PreparedGame
 import dominion.remote.Setup
 import dominion.remote.setUp
@@ -132,9 +133,11 @@ internal class SetupOptions : OptionGroup() {
 	 * These options as [GameSettings], with the rest of a game's settings, which only `dominion serve`
 	 * has options for: [players] who connect, [bots], [cheats] and who has to allow an [undo].
 	 */
-	fun settings(players: Int = 1, bots: List<String> = emptyList(), cheats: Boolean = false, undo: UndoRule = UndoRule.FREE) = GameSettings(
+	fun settings(
+		players: Int = 1, bots: List<String> = emptyList(), cheats: Boolean = false, undo: UndoRule = UndoRule.FREE, reroll: Boolean = false,
+	) = GameSettings(
 		cards = cardWords, expansions = expansionWords, preview = preview, colonies = colonies(), shelters = shelters(),
-		seed = seed, players = players, bots = bots, cheats = cheats, undo = undo,
+		seed = seed, players = players, bots = bots, cheats = cheats, undo = undo, reroll = reroll,
 		events = eventCount, landmarks = landmarkCount, landscapes = landscapeCount,
 	)
 
@@ -273,6 +276,11 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		help = "Who has to allow an undo: nobody (free, the default), more than half the people (majority), or everyone (unanimous).",
 	).enum<UndoRule> { it.name.lowercase() }.default(UndoRule.FREE)
 
+	private val reroll by option(
+		"--reroll",
+		help = "Let the first player to join choose the kingdom: once everyone is here, they play it or have another dealt, and the game starts when they say so. Not with --seed.",
+	).flag()
+
 	private val stopWhenInputCloses by option(
 		"--stop-when-input-closes",
 		help = "Stop the server when its standard input closes: for a program that starts it and should take it down when it ends (the Python client's local game).",
@@ -282,7 +290,8 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 		if (stopWhenInputCloses) stopWhenInputCloses()
 		// Settings that can't make a game (a bad card name) are a usage error here; a server holding
 		// several games will send the reason back instead.
-		val game = readingWords { setup.settings(players, botWords, cheat, undo).prepare(::newSeed) }
+		val game = readingWords { setup.settings(players, botWords, cheat, undo, reroll).prepare(::newSeed) }
+		if (reroll && game.settings.seed != null) throw CliktError("--reroll deals another kingdom, which a --seed fixes: use one or the other.")
 		val listener = try {
 			ServerSocket(port)
 		} catch (e: IOException) {
@@ -293,29 +302,34 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 	}
 
 	/** Waits for the players and plays the game, logging it as someone watching would see it. */
-	private suspend fun serve(listener: ServerSocket, prepared: PreparedGame) {
-		val settings = prepared.settings
+	private suspend fun serve(listener: ServerSocket, first: PreparedGame) {
+		val settings = first.settings
 		val bots = settings.bots.size
-		val title = "Dominion: a game for ${counted(settings.players, "player")} from elsewhere" + (if (bots == 0) "" else " and ${counted(bots, "bot")}") +
+		// With --reroll the kingdom isn't settled until the game starts, so the log is started then (its seed names the file).
+		val dealing = Dealing(first, ::newSeed)
+		fun titleOf(prepared: PreparedGame) = "Dominion: a game for ${counted(settings.players, "player")} from elsewhere" +
+			(if (bots == 0) "" else " and ${counted(bots, "bot")}") +
 			" (${seedText(prepared.seed, settings.setupWords())})" + if (settings.cheats) ", with cheats on" else ""
-		val log = GameLog.start(setup.logDir(), prepared.seed, listOf(title, prepared.setup.describe(NameColors.OFF)))
-		println(title)
+		var log: GameLog? = null
+		println(titleOf(first))
 		if (symbols == Symbols.EMOJI) System.setOut(PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8))
-		println(symbols.render(prepared.setup.describe(if (colors) NameColors.ON else NameColors.OFF)))
+		println(symbols.render(first.setup.describe(if (colors) NameColors.ON else NameColors.OFF)))
 		println("Waiting for ${counted(settings.players, "player")} on port ${listener.localPort}.")
 		// `use` closes the listener when the block ends, however it ends.
 		val game = listener.use {
 			val server = GameServer(
-				it, settings.players, prepared.botSeats(), undone = { game, player, prompt -> log.undone(game, "($player undid, back to: $prompt)") }, cheats = settings.cheats,
-				undoRule = settings.undo,
+				it, settings.players, first.botSeats(), undone = { game, player, prompt -> log?.undone(game, "($player undid, back to: $prompt)") },
+				cheats = settings.cheats, undoRule = settings.undo, dealing = dealing.takeIf { settings.reroll },
 			)
-			// `prepared::newRandom` refers to that object's function, to be called later: a bound
-			// method reference, as in Java.
-			server.run(prepared::newRandom, { seats, random ->
-				prepared.game(seats.map { seat -> Seat(seat.name, LoggingDecider(seat.decider, log)) }, random)
+			// The game plays what was dealt when it starts, which isn't `first` if its creator had another dealt.
+			server.run({ dealing.prepared.newRandom() }, { seats, random ->
+				val prepared = dealing.prepared
+				val started = log ?: GameLog.start(setup.logDir(), prepared.seed, listOf(titleOf(prepared), prepared.setup.describe(NameColors.OFF))).also { log = it }
+				prepared.game(seats.map { seat -> Seat(seat.name, LoggingDecider(seat.decider, started)) }, random)
 			})
 		}
-		log.finish(game, resultLines(game))
+		val finished = checkNotNull(log) { "The game was played, so its log was started" }
+		finished.finish(game, resultLines(game))
 		println()
 		resultLines(game).forEach(::println)
 	}

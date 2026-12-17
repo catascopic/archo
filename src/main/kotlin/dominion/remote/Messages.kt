@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 30
+const val PROTOCOL_VERSION = 31
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -51,6 +51,23 @@ data class GameSummary(
 	val started: Boolean = false,
 	val cheats: Boolean = false,
 	val undo: UndoRule = UndoRule.FREE,
+)
+
+/**
+ * How a game is set up, as data: the [kingdom] (a pile that isn't a card of the same name, Knights,
+ * by its name), the cards chosen for extra piles by what each is for ("Bane" to "Pawn"), the
+ * [events] and [landmarks], whether it's with Platinum and Colony and with Shelters, and the [seed]
+ * that dealt it. The same fields as [ServerMessage.Welcome]'s, which sends them again at the start.
+ */
+@Serializable
+data class SetupInfo(
+	val kingdom: List<String>,
+	val extraPiles: Map<String, String> = emptyMap(),
+	val colonies: Boolean = false,
+	val shelters: Boolean = false,
+	val events: List<String> = emptyList(),
+	val landmarks: List<String> = emptyList(),
+	val seed: Int = 0,
 )
 
 /** A card the player can see: its id in this game, and its name. */
@@ -131,10 +148,16 @@ sealed interface ServerMessage {
 	@SerialName("games")
 	data class Games(val games: List<GameSummary>) : ServerMessage
 
-	/** Before the game: who has joined so far, and how many more players it's waiting for. Sent to each of them whenever it changes. */
+	/**
+	 * Before the game: who has joined so far, and how many more players it's waiting for. Sent to
+	 * each of them whenever it changes. In a game whose kingdom can be chosen ([GameSettings.reroll]),
+	 * it also has the [setup] dealt so far and the [creator], who, once everyone is here
+	 * ([waitingFor] is 0), sends [ClientMessage.Start] to play it or [ClientMessage.Reroll] for
+	 * another; the game starts only then. Both are null in a game that starts as soon as it's full.
+	 */
 	@Serializable
 	@SerialName("lobby")
-	data class Lobby(val players: List<String>, val waitingFor: Int) : ServerMessage
+	data class Lobby(val players: List<String>, val waitingFor: Int, val setup: SetupInfo? = null, val creator: String? = null) : ServerMessage
 
 	/**
 	 * Something the client sent couldn't be used at all: a line that isn't a message, or a hello
@@ -342,6 +365,23 @@ sealed interface ClientMessage {
 	@Serializable
 	@SerialName("createGame")
 	data class CreateGame(val settings: GameSettings) : ClientMessage
+
+	/**
+	 * In the lobby of a game whose kingdom can be chosen, from its creator only: deal another
+	 * ([ServerMessage.Lobby] comes again, with it, to everyone). Refused with [ServerMessage.Error]
+	 * for anyone else, once the game has started, and where the seed was fixed, which deals one kingdom.
+	 */
+	@Serializable
+	@SerialName("reroll")
+	data object Reroll : ClientMessage
+
+	/**
+	 * In the lobby of a game whose kingdom can be chosen, from its creator only, once everyone is
+	 * here: play the kingdom shown. Refused with [ServerMessage.Error] while others are still to come.
+	 */
+	@Serializable
+	@SerialName("start")
+	data object Start : ClientMessage
 
 	/** To a server with several games, after the hello: join game [game] ([GameSummary.id]). Refused, as [CreateGame] is, if it can't be. */
 	@Serializable

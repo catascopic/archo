@@ -13,6 +13,7 @@ import java.net.ServerSocket
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -100,6 +101,64 @@ class GameHubTest {
 		// Once it's over, it's gone from the list.
 		cy.gamesUntil { it.isEmpty() }
 		cy.close()
+	}
+
+	@Test
+	fun `a game's creator chooses its kingdom, dealing another, and the game starts when they say so`() = withHub {
+		val ann = client()
+		ann.menu("Ann")
+		ann.send(ClientMessage.CreateGame(GameSettings(players = 2, reroll = true)))
+		ann.skipTo<ServerMessage.Seated>()
+		val first = ann.skipTo<ServerMessage.Lobby>()
+		assertEquals("Ann", first.creator)
+		assertEquals(1, first.waitingFor)
+		val dealt = checkNotNull(first.setup)
+		assertEquals(10, dealt.kingdom.size)
+
+		// Not yet: someone is still to come. Another kingdom can be dealt meanwhile.
+		ann.send(ClientMessage.Start)
+		ann.skipTo<ServerMessage.Error>()
+		ann.send(ClientMessage.Reroll)
+		val second = checkNotNull(ann.skipTo<ServerMessage.Lobby>().setup)
+		assertNotEquals(dealt.seed, second.seed)
+
+		val ben = client()
+		val listed = ben.menu("Ben").single()
+		assertEquals(second.kingdom, listed.kingdom, "the list shows the kingdom as dealt now")
+		ben.send(ClientMessage.JoinGame(listed.id))
+		ben.skipTo<ServerMessage.Seated>()
+		val full = ben.skipTo<ServerMessage.Lobby>()
+		assertEquals(0, full.waitingFor)
+		assertEquals("Ann", full.creator)
+		assertEquals(0, ann.skipTo<ServerMessage.Lobby>().waitingFor)
+
+		// Only the creator chooses.
+		ben.send(ClientMessage.Reroll)
+		assertTrue("creator" in ben.skipTo<ServerMessage.Error>().reason)
+		ben.send(ClientMessage.Start)
+		ben.skipTo<ServerMessage.Error>()
+
+		ann.send(ClientMessage.Reroll)
+		val third = checkNotNull(ann.skipTo<ServerMessage.Lobby>().setup)
+		assertEquals(third, ben.skipTo<ServerMessage.Lobby>().setup, "everyone is shown it")
+		ann.send(ClientMessage.Start)
+
+		val players = listOf(ann, ben).mapIndexed { i, client -> async(Dispatchers.IO) { client.use { it.playRandomly(Random(i)) } } }
+		val (annPlayed, _) = players.map { it.await() }
+		assertEquals(third.kingdom, annPlayed.welcome.kingdom, "the game is the one last dealt")
+		assertEquals(third.extraPiles, annPlayed.welcome.extraPiles)
+	}
+
+	@Test
+	fun `a fixed seed deals one kingdom, so it can't be dealt again`() = withHub {
+		client().use { ann ->
+			ann.menu("Ann")
+			ann.send(ClientMessage.CreateGame(GameSettings(players = 2, seed = 4, reroll = true)))
+			ann.skipTo<ServerMessage.Seated>()
+			ann.skipTo<ServerMessage.Lobby>()
+			ann.send(ClientMessage.Reroll)
+			assertTrue("seed" in ann.skipTo<ServerMessage.Error>().reason)
+		}
 	}
 
 	@Test
