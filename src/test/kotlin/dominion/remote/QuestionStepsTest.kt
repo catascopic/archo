@@ -108,7 +108,7 @@ class QuestionStepsTest : CardTest(players = 3) {
 
 	@Test
 	fun `an option question says whether the card wrote its own prompt`() {
-		alice.script.options("+1 Card", "+1 Action")
+		alice.script.options(Pawn.Choice.CARD, Pawn.Choice.ACTION)
 		play(Pawn)
 		game.put(alice.deck, Copper)
 		alice.script.yes()

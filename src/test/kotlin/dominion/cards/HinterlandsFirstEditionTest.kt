@@ -246,9 +246,9 @@ class HinterlandsFirstEditionTest : CardTest(
 	fun `Oracle lets Alice choose for everyone, and then she draws 2`() {
 		game.put(alice.deck, Copper, Gold, Silver)
 		game.put(bob.deck, Estate, Gold)
-		alice.script.option("Put them back") // her own
+		alice.script.option(Oracle.Choice.PUT_BACK) // her own
 		alice.script.order(Gold, Silver)
-		alice.script.option("Discard them") // Bob's; Carol has no deck
+		alice.script.option(Oracle.Choice.DISCARD) // Bob's; Carol has no deck
 		play(Oracle)
 		assertEquals(setOf(Gold, Silver), alice.hand.defs().toSet())
 		assertEquals(listOf<CardDef>(Copper), alice.deck.defs())
@@ -261,8 +261,8 @@ class HinterlandsFirstEditionTest : CardTest(
 		game.put(bob.deck, Estate, Gold)
 		game.put(carol.hand, Moat)
 		game.put(carol.deck, Gold, Gold)
-		alice.script.option("Discard them") // her own Coppers
-		alice.script.option("Put them back") // Bob's
+		alice.script.option(Oracle.Choice.DISCARD) // her own Coppers
+		alice.script.option(Oracle.Choice.PUT_BACK) // Bob's
 		bob.script.order(Estate, Gold) // Bob puts the Estate on top
 		carol.script.pick(Moat)
 		play(Oracle)

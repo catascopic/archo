@@ -75,11 +75,11 @@ class TradeRouteTest : CardTest(
 
 	@Test
 	fun `trashing a card from a Victory pile doesn't move its token, nor does gaining it from the trash`() {
-		alice.script.option("Trash an Action card from the Supply")
+		alice.script.option(Lurker.Choice.TRASH)
 		alice.script.pick(GreatHall)
 		play(Lurker)
 		assertTrue(hasToken(GreatHall))
-		alice.script.option("Gain an Action card from the trash")
+		alice.script.option(Lurker.Choice.GAIN)
 		alice.script.pick(GreatHall)
 		play(Lurker)
 		assertTrue(hasToken(GreatHall))

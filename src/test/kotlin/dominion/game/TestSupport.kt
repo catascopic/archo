@@ -15,7 +15,7 @@ class ScriptedDecider : Decider {
 	private class PickCards(val defs: List<CardDef>) : Step
 	private class PickOption(val index: Int? = null, val label: String? = null, val value: Any? = null) : Step
 	private class Order(val defs: List<CardDef>) : Step
-	private class PickOptions(val labels: List<String>) : Step
+	private class PickOptions(val labels: List<String> = emptyList(), val values: List<Any> = emptyList()) : Step
 	private class Name(val def: CardDef) : Step
 	private class PickAmount(val amount: Int?) : Step
 	private class Pay(val amount: Cost) : Step
@@ -42,7 +42,7 @@ class ScriptedDecider : Decider {
 		steps += PickOption(index = 1)
 	}
 
-	/** The next option choice: the option with exactly this text, like "+\$2". */
+	/** The next option choice: the option with exactly this text, like "Gold" (a card's own choice is picked by its value, below). */
 	fun option(label: String) {
 		steps += PickOption(label = label)
 	}
@@ -69,7 +69,12 @@ class ScriptedDecider : Decider {
 
 	/** The next choose-several question (Pawn): the options with exactly these texts. */
 	fun options(vararg labels: String) {
-		steps += PickOptions(labels.toList())
+		steps += PickOptions(labels = labels.toList())
+	}
+
+	/** The next choose-several question (Pawn): the options that are these [values] (`Pawn.Choice.CARD`), whatever their words. */
+	fun options(vararg values: Enum<*>) {
+		steps += PickOptions(values = values.toList())
 	}
 
 	/** The next ordering: [defs] from the one that should end up on top downwards. */
@@ -156,10 +161,11 @@ class ScriptedDecider : Decider {
 		spending()?.let { return it }
 		askers += game.asker
 		severalChoices += choice
-		return Answer.Chosen(next<PickOptions>(player, choice.prompt).labels.map { label ->
-			choice.labels.indexOf(label).takeIf { it >= 0 }
-				?: throw AssertionError("No option \"$label\" for \"${choice.prompt}\": ${choice.labels}")
-		})
+		val step = next<PickOptions>(player, choice.prompt)
+		val indexes = step.labels.map { choice.labels.indexOf(it) } + step.values.map { value -> choice.options.indexOfFirst { it.value == value } }
+		val missing = (step.labels + step.values).filterIndexed { i, _ -> indexes[i] < 0 }
+		if (missing.isNotEmpty()) throw AssertionError("No option $missing for \"${choice.prompt}\": ${choice.labels}")
+		return Answer.Chosen(indexes)
 	}
 
 	/** Every "how many?" question asked so far, so a test can check what was offered. */
@@ -306,3 +312,4 @@ abstract class CardTest(
 	@AfterTest
 	fun nothingPointsBackAtTheGame() = assertNothingPointsBack(game)
 }
+

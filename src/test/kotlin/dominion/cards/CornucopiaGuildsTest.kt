@@ -379,8 +379,8 @@ class CornucopiaGuildsTest : CardTest(players = 3, kingdom = listOf(Farmhands, A
 	fun `for anything else, Jester's player chooses who gains a copy`() {
 		game.put(bob.deck, Silver)
 		game.put(carol.deck, Gold)
-		alice.script.option("They gain a copy") // Bob's Silver
-		alice.script.option("You gain a copy") // Carol's Gold
+		alice.script.option(Jester.Choice.THEY_GAIN) // Bob's Silver
+		alice.script.option(Jester.Choice.YOU_GAIN) // Carol's Gold
 		play(Jester)
 		assertEquals(listOf<CardDef>(Silver, Silver), bob.discard.defs())
 		assertEquals(listOf<CardDef>(Gold), carol.discard.defs())

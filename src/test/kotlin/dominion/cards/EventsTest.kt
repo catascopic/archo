@@ -83,9 +83,9 @@ class EventsTest : CardTest(players = 3, kingdom = listOf(Bridge, Village, Smith
 	fun `an Event can be bought as often as there are Buys, unless it's once per turn`() {
 		alice.script.buy(Borrow) // +1 Buy, so still 2
 		alice.script.buy(Quest)
-		alice.script.option("Discard nothing")
+		alice.script.option(Quest.Choice.NOTHING)
 		alice.script.buy(Quest)
-		alice.script.option("Discard nothing")
+		alice.script.option(Quest.Choice.NOTHING)
 		buyPhase(coins = 0, buys = 2)
 		val (afterBorrow, afterQuest) = alice.script.buyChoices.drop(1)
 		assertFalse(Borrow in afterBorrow.events)
@@ -249,7 +249,7 @@ class EventsTest : CardTest(players = 3, kingdom = listOf(Bridge, Village, Smith
 	fun `Quest gains a Gold for an Attack discarded`() {
 		game.put(alice.hand, Militia, Estate)
 		alice.script.buy(Quest)
-		alice.script.option("Discard an Attack")
+		alice.script.option(Quest.Choice.ATTACK)
 		alice.script.pick(Militia)
 		buyPhase(coins = 0)
 		assertEquals(listOf<CardDef>(Militia, Gold), alice.discard.defs())
@@ -259,7 +259,7 @@ class EventsTest : CardTest(players = 3, kingdom = listOf(Bridge, Village, Smith
 	fun `Quest discards what Curses it can, but gains a Gold only for 2`() {
 		game.put(alice.hand, Curse, Estate)
 		alice.script.buy(Quest)
-		alice.script.option("Discard 2 Curses")
+		alice.script.option(Quest.Choice.CURSES)
 		buyPhase(coins = 0)
 		assertEquals(listOf<CardDef>(Curse), alice.discard.defs())
 	}
@@ -268,10 +268,10 @@ class EventsTest : CardTest(players = 3, kingdom = listOf(Bridge, Village, Smith
 	fun `Quest gains a Gold for 6 cards, but discarding the 5 there are isn't enough`() {
 		game.put(alice.hand, Estate, Estate, Curse, Smithy, Village, Duchy, Estate)
 		alice.script.buy(Quest)
-		alice.script.option("Discard 6 cards")
+		alice.script.option(Quest.Choice.SIX_CARDS)
 		alice.script.pick(Estate, Estate, Curse, Smithy, Village, Duchy)
 		alice.script.buy(Quest)
-		alice.script.option("Discard 6 cards")
+		alice.script.option(Quest.Choice.SIX_CARDS)
 		alice.script.pick(Estate) // all there is left
 		buyPhase(coins = 0, buys = 2)
 		assertEquals(listOf<CardDef>(Estate, Estate, Curse, Smithy, Village, Duchy, Gold, Estate), alice.discard.defs())

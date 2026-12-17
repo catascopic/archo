@@ -192,11 +192,11 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	fun `Miser puts a Copper on the Tavern mat, then pays $1 for each Copper there`() {
 		game.put(alice.hand, Copper, Copper)
 		game.put(alice.tavernMat, DistantLands)
-		alice.script.option("Put a Copper from your hand onto your Tavern mat")
+		alice.script.option(Miser.Choice.COPPER)
 		play(Miser)
-		alice.script.option("Put a Copper from your hand onto your Tavern mat")
+		alice.script.option(Miser.Choice.COPPER)
 		play(Miser)
-		alice.script.option("+\$2 (+\$1 per Copper on your Tavern mat)")
+		alice.script.option(Miser.Choice.COINS)
 		play(Miser)
 		assertEquals(2, turn.coins, "only the Coppers count, not Distant Lands")
 		assertTrue(alice.hand.isEmpty())
@@ -205,7 +205,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	@Test
 	fun `Miser with no Copper in hand puts nothing on the mat`() {
 		game.put(alice.hand, Silver)
-		alice.script.option("Put a Copper from your hand onto your Tavern mat")
+		alice.script.option(Miser.Choice.COPPER)
 		play(Miser)
 		assertTrue(alice.tavernMat.isEmpty())
 		assertEquals(listOf<CardDef>(Silver), alice.hand.defs())
@@ -228,11 +228,11 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	@Test
 	fun `Amulet chooses now and again at the start of the next turn`() {
 		game.put(alice.hand, Estate)
-		alice.script.option("Trash a card from your hand")
+		alice.script.option(Amulet.Choice.TRASH)
 		alice.script.pick(Estate)
 		play(Amulet)
 		assertTrue(Estate in game.trash)
-		alice.script.option("Gain a Silver")
+		alice.script.option(Amulet.Choice.SILVER)
 		nextTurn()
 		assertTrue(Silver in alice.discard)
 		assertEquals(listOf<CardDef>(Amulet), alice.inPlay.defs(), "until this turn's Clean-up")
@@ -333,7 +333,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	@Test
 	fun `Messenger may put the deck into the discard pile`() {
 		game.put(alice.deck, Gold, Gold)
-		alice.script.option("Yes")
+		alice.script.yes()
 		play(Messenger)
 		assertTrue(alice.deck.isEmpty())
 		assertEquals(2, alice.discard.size)

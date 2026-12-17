@@ -419,7 +419,7 @@ class TombTest : CardTest(players = 2, kingdom = listOf(Village), landmarks = li
 
 	@Test
 	fun `trashing a card from the Supply counts (Lurker)`() {
-		alice.script.option("Trash an Action card from the Supply")
+		alice.script.option(Lurker.Choice.TRASH)
 		alice.script.pick(Village)
 		play(Lurker)
 		assertEquals(1, alice.vpTokens)

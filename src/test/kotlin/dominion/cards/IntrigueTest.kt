@@ -56,7 +56,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	fun `Moat is revealed when Minion is played, even if Minion doesn't attack`() {
 		game.put(bob.hand, Moat)
 		bob.script.pick(Moat)
-		alice.script.option("+\$2")
+		alice.script.option(Minion.Choice.COINS)
 
 		play(Minion)
 
@@ -70,7 +70,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 		game.put(bob.deck, Silver, Silver, Silver, Silver)
 		game.put(bob.hand, Estate, Estate, Estate, Estate, Estate)
 		game.put(carol.hand, Estate, Estate, Estate, Estate)
-		alice.script.option("Discard your hand, +4 Cards; others with 5+ cards in hand discard theirs and draw 4")
+		alice.script.option(Minion.Choice.ATTACK)
 
 		play(Minion)
 
@@ -136,12 +136,12 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 
 	@Test
 	fun `Lurker trashes an Action from the Supply, and another gains it back from the trash`() {
-		alice.script.option("Trash an Action card from the Supply")
+		alice.script.option(Lurker.Choice.TRASH)
 		alice.script.pick(Smithy)
 		play(Lurker)
 		assertEquals(listOf(Smithy), game.trash.defs())
 
-		alice.script.option("Gain an Action card from the trash")
+		alice.script.option(Lurker.Choice.GAIN)
 		alice.script.pick(Smithy)
 		play(Lurker)
 		assertEquals(listOf(Smithy), alice.discard.defs())
@@ -207,9 +207,9 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	@Test
 	fun `Torturer lets each victim choose`() {
 		game.put(bob.hand, Copper, Estate, Estate)
-		bob.script.option("Discard 2 cards")
+		bob.script.option(Torturer.Choice.DISCARD)
 		bob.script.pick(Estate, Estate)
-		carol.script.option("Gain a Curse to your hand")
+		carol.script.option(Torturer.Choice.CURSE)
 
 		play(Torturer)
 
@@ -256,7 +256,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	@Test
 	fun `Pawn's two choices`() {
 		game.put(alice.deck, Copper)
-		alice.script.options("+\$1", "+1 Card") // chosen together, in any order
+		alice.script.options(Pawn.Choice.COIN, Pawn.Choice.CARD) // chosen together, in any order
 
 		play(Pawn)
 
@@ -269,7 +269,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	fun `Courtier gives one choice per type of the revealed card`() {
 		game.put(alice.hand, Mill) // Action and Victory: two choices
 		alice.script.pick(Mill)
-		alice.script.options("Gain a Gold", "+\$3")
+		alice.script.options(Courtier.Choice.GOLD, Courtier.Choice.COINS)
 
 		play(Courtier)
 
@@ -280,7 +280,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	@Test
 	fun `Steward can trash 2 cards`() {
 		game.put(alice.hand, Copper, Estate, Gold)
-		alice.script.option("Trash 2 cards from your hand")
+		alice.script.option(Steward.Choice.TRASH)
 		alice.script.pick(Copper, Estate)
 
 		play(Steward)
@@ -290,7 +290,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 
 	@Test
 	fun `Nobles can give +2 Actions`() {
-		alice.script.option("+2 Actions")
+		alice.script.option(Nobles.Choice.ACTIONS)
 		play(Nobles)
 		assertEquals(3, turn.actions)
 	}

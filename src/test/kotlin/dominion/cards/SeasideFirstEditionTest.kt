@@ -168,7 +168,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 	@Test
 	fun `Navigator can discard all 5 cards it looks at`() {
 		game.put(alice.deck, Silver, Copper, Estate, Estate, Copper, Copper)
-		alice.script.option("Discard them all")
+		alice.script.option(Navigator.Choice.DISCARD)
 		play(Navigator)
 		assertEquals(2, turn.coins)
 		assertEquals(5, alice.discard.size)
@@ -178,7 +178,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 	@Test
 	fun `Navigator can put them back in any order, and looks at fewer if that's all there is`() {
 		game.put(alice.deck, Copper, Gold)
-		alice.script.option("Put them back in any order")
+		alice.script.option(Navigator.Choice.PUT_BACK)
 		alice.script.order(Copper, Gold) // Copper on top
 		play(Navigator)
 		assertEquals(listOf<CardDef>(Gold, Copper), alice.deck.defs())
@@ -190,7 +190,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 	@Test
 	fun `Pearl Diver can put the bottom card of the deck on top`() {
 		game.put(alice.deck, Gold, Copper, Copper, Copper)
-		alice.script.option("Put it on top")
+		alice.script.option(PearlDiver.Choice.TOP)
 		play(PearlDiver)
 		assertEquals(2, turn.actions)
 		assertEquals(1, alice.hand.size)
@@ -202,7 +202,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 	@Test
 	fun `Pearl Diver's card is set aside while its player decides, then can go back on the bottom`() {
 		game.put(alice.deck, Gold, Copper, Copper, Copper)
-		alice.script.option("Put it back on the bottom")
+		alice.script.option(PearlDiver.Choice.BOTTOM)
 		play(PearlDiver)
 		assertEquals(listOf<CardDef>(Gold, Copper, Copper), alice.deck.defs())
 		val moves = game.log.filterIsInstance<GameEvent.Moved>().filter { it.card.def == Gold }
@@ -222,7 +222,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 	fun `with an empty deck, Pearl Diver shuffles the discard pile to look at the bottom`() {
 		game.put(alice.deck, Copper)
 		game.put(alice.discard, Gold, Silver)
-		alice.script.option("Put it back on the bottom")
+		alice.script.option(PearlDiver.Choice.BOTTOM)
 		play(PearlDiver)
 		assertEquals(2, alice.deck.size)
 		assertTrue(alice.discard.isEmpty())
@@ -231,7 +231,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 
 	// ---- Pirate Ship ----
 
-	private val raid = "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose"
+	private val raid = PirateShip.Choice.RAID
 
 	@Test
 	fun `Pirate Ship's raid trashes a Treasure Alice chooses and adds one token`() {
@@ -263,7 +263,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 		alice.script.pick(PirateShip)
 		alice.script.option(raid)
 		alice.script.pick(Copper)
-		alice.script.option("+\$1")
+		alice.script.option(PirateShip.Choice.COINS)
 		play(ThroneRoom)
 		assertEquals(1, turn.coins)
 	}

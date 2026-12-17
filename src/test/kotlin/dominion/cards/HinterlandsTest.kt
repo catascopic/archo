@@ -108,7 +108,7 @@ class HinterlandsTest : CardTest(
 	fun `Develop gains a card costing $1 more and one costing $1 less onto the deck, in the chosen order`() {
 		game.put(alice.hand, Silver)
 		alice.script.pick(Silver)
-		alice.script.option("The one costing \$1 less first")
+		alice.script.option(Develop.Choice.LESS_FIRST)
 		alice.script.pick(Moat) // $2 first...
 		alice.script.pick(Smithy) // ...then $4, on top
 		play(Develop)
@@ -308,7 +308,7 @@ class HinterlandsTest : CardTest(
 		game.put(alice.hand, Copper)
 		val actions = turn.actions
 		alice.script.pick(Copper)
-		alice.script.option("+2 Cards, +1 Action")
+		alice.script.option(SpiceMerchant.Choice.CARDS)
 		play(SpiceMerchant)
 		assertEquals(2, alice.hand.size)
 		assertEquals(actions + 1, turn.actions)
@@ -319,7 +319,7 @@ class HinterlandsTest : CardTest(
 		game.put(alice.hand, Copper)
 		val buys = turn.buys
 		alice.script.pick(Copper)
-		alice.script.option("+1 Buy, +\$2")
+		alice.script.option(SpiceMerchant.Choice.COINS)
 		play(SpiceMerchant)
 		assertEquals(buys + 1, turn.buys)
 		assertEquals(2, turn.coins)
@@ -480,10 +480,10 @@ class HinterlandsTest : CardTest(
 
 	@Test
 	fun `Weaver gains two Silvers, or a card costing up to 4`() {
-		alice.script.option("Gain two Silvers")
+		alice.script.option(Weaver.Choice.SILVERS)
 		play(Weaver)
 		assertEquals(listOf<CardDef>(Silver, Silver), alice.discard.defs())
-		alice.script.option("Gain a card costing up to \$4")
+		alice.script.option(Weaver.Choice.CARD)
 		alice.script.pick(Smithy)
 		play(Weaver)
 		assertEquals(listOf<CardDef>(Silver, Silver, Smithy), alice.discard.defs())
@@ -494,7 +494,7 @@ class HinterlandsTest : CardTest(
 		game.put(bob.hand, Weaver, Copper, Copper, Copper)
 		bob.script.pick(Weaver) // Militia: discard it
 		bob.script.pick(Weaver) // play it
-		bob.script.option("Gain two Silvers")
+		bob.script.option(Weaver.Choice.SILVERS)
 		play(Militia)
 		assertEquals(listOf<CardDef>(Weaver), bob.inPlay.defs())
 		assertEquals(listOf<CardDef>(Silver, Silver), bob.discard.defs())

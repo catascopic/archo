@@ -189,7 +189,7 @@ class JoustTest : CardTest(players = 3, kingdom = listOf(Joust, ThroneRoom, Vill
 	@Test
 	fun `Courser does two different things, in the order they're listed`() {
 		game.put(alice.deck, Copper, Copper)
-		alice.script.options("+2 Cards", "Gain 4 Silvers")
+		alice.script.options(Courser.Choice.CARDS, Courser.Choice.SILVERS)
 		play(Courser)
 		assertEquals(2, alice.hand.size)
 		assertEquals(4, alice.discard.count { it.def == Silver })
@@ -392,7 +392,7 @@ class TournamentTest : CardTest(players = 3, kingdom = listOf(Tournament)) {
 	@Test
 	fun `Trusty Steed's Silvers come with the deck going into the discard pile, after the other choice`() {
 		game.put(alice.deck, Copper, Estate)
-		alice.script.options("+2 Actions", "Gain 4 Silvers and put your deck into your discard pile")
+		alice.script.options(TrustySteed.Choice.ACTIONS, TrustySteed.Choice.SILVERS)
 		play(TrustySteed)
 		assertEquals(1 + 2, turn.actions)
 		assertTrue(alice.deck.isEmpty())

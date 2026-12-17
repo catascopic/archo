@@ -88,9 +88,9 @@ class DarkAgesTest : CardTest(
 	@Test
 	fun `Count discards what it can, and the second choice still comes`() {
 		game.put(alice.hand, Estate)
-		alice.script.option("Discard 2 cards")
+		alice.script.option(Count.First.DISCARD)
 		alice.script.pick(Estate)
-		alice.script.option("Gain a Duchy")
+		alice.script.option(Count.Second.DUCHY)
 		play(Count)
 		assertEquals(listOf(Estate, Duchy), alice.discard.defs())
 	}
@@ -98,9 +98,9 @@ class DarkAgesTest : CardTest(
 	@Test
 	fun `Count puts a card onto the deck, then trashes the rest of the hand`() {
 		game.put(alice.hand, Copper, Copper, Estate)
-		alice.script.option("Put a card from your hand onto your deck")
+		alice.script.option(Count.First.TOP_DECK)
 		alice.script.pick(Estate)
-		alice.script.option("Trash your hand")
+		alice.script.option(Count.Second.TRASH_HAND)
 		play(Count)
 		assertEquals(Estate, alice.deck.top?.def)
 		assertEquals(listOf(Copper, Copper), game.trash.defs())
@@ -109,8 +109,8 @@ class DarkAgesTest : CardTest(
 
 	@Test
 	fun `Count gains a Copper, then gives +$3`() {
-		alice.script.option("Gain a Copper")
-		alice.script.option("+\$3")
+		alice.script.option(Count.First.COPPER)
+		alice.script.option(Count.Second.COINS)
 		play(Count)
 		assertEquals(listOf(Copper), alice.discard.defs())
 		assertEquals(3, turn.coins)
@@ -326,7 +326,7 @@ class DarkAgesTest : CardTest(
 	@Test
 	fun `Catacombs can put the cards it looked at into the hand`() {
 		game.put(alice.deck, Estate, Silver, Gold, Copper)
-		alice.script.option("Put them into your hand")
+		alice.script.option(Catacombs.Choice.TAKE)
 		play(Catacombs)
 		assertEquals(setOf(Copper, Gold, Silver), alice.hand.defs().toSet())
 		assertEquals(listOf(Estate), alice.deck.defs())
@@ -335,7 +335,7 @@ class DarkAgesTest : CardTest(
 	@Test
 	fun `Catacombs can discard them and draw 3 others`() {
 		game.put(alice.deck, Duchy, Duchy, Duchy, Copper, Copper, Copper)
-		alice.script.option("Discard them, +3 Cards")
+		alice.script.option(Catacombs.Choice.DISCARD)
 		play(Catacombs)
 		assertEquals(listOf(Copper, Copper, Copper), alice.discard.defs())
 		assertEquals(listOf(Duchy, Duchy, Duchy), alice.hand.defs())
@@ -407,7 +407,7 @@ class DarkAgesTest : CardTest(
 	@Test
 	fun `Graverobber gains a card costing $3 to $6 from the trash onto the deck`() {
 		game.put(game.trash, Copper, Province, Smithy)
-		alice.script.option("Gain a card costing from \$3 to \$6 from the trash, onto your deck")
+		alice.script.option(Graverobber.Choice.GAIN)
 		alice.script.pick(Smithy)
 		play(Graverobber)
 		assertEquals(Smithy, alice.deck.top?.def)
@@ -417,7 +417,7 @@ class DarkAgesTest : CardTest(
 	@Test
 	fun `Graverobber with nothing in range in the trash gains nothing`() {
 		game.put(game.trash, Copper, Province)
-		alice.script.option("Gain a card costing from \$3 to \$6 from the trash, onto your deck")
+		alice.script.option(Graverobber.Choice.GAIN)
 		play(Graverobber)
 		assertTrue(alice.deck.isEmpty())
 	}
@@ -425,7 +425,7 @@ class DarkAgesTest : CardTest(
 	@Test
 	fun `Graverobber can remodel an Action into a card of any type costing up to $3 more`() {
 		game.put(alice.hand, Village)
-		alice.script.option("Trash an Action card from your hand, and gain a card costing up to \$3 more")
+		alice.script.option(Graverobber.Choice.REMODEL)
 		alice.script.pick(Village)
 		alice.script.pick(Gold)
 		play(Graverobber)
@@ -442,7 +442,7 @@ class DarkAgesTest : CardTest(
 		assertEquals(4, alice.hand.size)
 		game.put(alice.hand, HuntingGrounds)
 		alice.script.pick(HuntingGrounds)
-		alice.script.option("Gain 3 Estates")
+		alice.script.option(HuntingGrounds.Choice.ESTATES)
 		play(Chapel)
 		assertEquals(listOf(Estate, Estate, Estate), alice.discard.defs())
 	}
@@ -580,12 +580,12 @@ class DarkAgesTest : CardTest(
 
 	@Test
 	fun `Squire gives +$1 and the choice`() {
-		alice.script.option("Gain a Silver")
+		alice.script.option(Squire.Choice.SILVER)
 		play(Squire)
 		assertEquals(1, turn.coins)
 		assertEquals(listOf(Silver), alice.discard.defs())
 		val buys = turn.buys
-		alice.script.option("+2 Buys")
+		alice.script.option(Squire.Choice.BUYS)
 		play(Squire)
 		assertEquals(buys + 2, turn.buys)
 	}
@@ -1010,11 +1010,11 @@ class DarkAgesTest : CardTest(
 	@Test
 	fun `Survivors discards the top 2 cards, or puts them back in any order`() {
 		game.put(alice.deck, Copper, Estate, Gold, Silver) // Silver on top
-		alice.script.option("Discard them")
+		alice.script.option(Survivors.Choice.DISCARD)
 		play(Survivors)
 		assertEquals(listOf(Silver, Gold), alice.discard.defs())
 
-		alice.script.option("Put them back in any order")
+		alice.script.option(Survivors.Choice.PUT_BACK)
 		alice.script.order(Copper, Estate) // Copper on top
 		play(Survivors)
 		assertEquals(listOf(Copper, Estate), alice.deck.defs().takeLast(2).reversed())

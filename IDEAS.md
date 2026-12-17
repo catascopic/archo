@@ -293,8 +293,9 @@ placeholder, filled from the numbers the card gives as it asks (`choose(..., num
 `{cards}` the number, `{$coins}` as $ (`{$3}`), `{cards:card}` with a noun, plural unless it's 1, which ended Native
 Village's "the 0 card(s)". The numbers go with the question (`Ask.Option.numbers`), and the client words a choice from
 its key the same way (`option_labels`), the server's label as the fallback. Tests pick a card's choice by its value
-(`script.option(Charm.Choice.GAIN_ANOTHER)`); about 90 older ones still pick by the words, which works while the
-words are the same. The prompt samples now tell option questions apart by their labels too, so they hold 64 cards'
+(`script.option(Charm.Choice.GAIN_ANOTHER)`, `script.options(Pawn.Choice.CARD, ...)`), never by its words, so
+rewording a label in the encyclopedia changes no test; only cards (by name) and an ability in a response window are
+still picked by what they're called. The prompt samples now tell option questions apart by their labels too, so they hold 64 cards'
 choices, 34 of them different, all worded alike on both sides.
 
 **Where the cards are is on the question (protocol 26).** `Ask.Cards` and `Ask.Buy` have `zone`, where all

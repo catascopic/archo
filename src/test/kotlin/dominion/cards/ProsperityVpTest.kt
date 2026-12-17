@@ -103,7 +103,7 @@ class ProsperityVpTest : CardTest(
 	fun `Investment trashes a card from hand, then can give +$1`() {
 		game.put(alice.hand, Estate)
 		alice.script.pick(Estate)
-		alice.script.option("+\$1")
+		alice.script.option(Investment.Choice.COINS)
 		play(Investment)
 		assertEquals(1, turn.coins)
 		assertEquals(listOf<CardDef>(Estate), game.trash.defs())
@@ -114,7 +114,7 @@ class ProsperityVpTest : CardTest(
 	fun `Investment can trash itself for +1 VP per differently named Treasure in hand, after the first trash`() {
 		game.put(alice.hand, Copper, Copper, Silver, Gold, Estate)
 		alice.script.pick(Gold) // trashed first, so it doesn't count
-		alice.script.option("Trash this to reveal your hand for +1 VP per differently named Treasure")
+		alice.script.option(Investment.Choice.VP)
 
 		play(Investment)
 
@@ -129,9 +129,9 @@ class ProsperityVpTest : CardTest(
 		game.put(alice.hand, Investment, Estate, Curse, Copper, Silver)
 		alice.script.pick(Investment) // Tiara plays it twice
 		alice.script.pick(Estate)
-		alice.script.option("Trash this to reveal your hand for +1 VP per differently named Treasure")
+		alice.script.option(Investment.Choice.VP)
 		alice.script.pick(Curse)
-		alice.script.option("Trash this to reveal your hand for +1 VP per differently named Treasure")
+		alice.script.option(Investment.Choice.VP)
 
 		play(Tiara)
 
@@ -141,7 +141,7 @@ class ProsperityVpTest : CardTest(
 
 	@Test
 	fun `with an empty hand Investment still asks which to choose`() {
-		alice.script.option("+\$1")
+		alice.script.option(Investment.Choice.COINS)
 		play(Investment)
 		assertEquals(1, turn.coins)
 	}

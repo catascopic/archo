@@ -429,7 +429,7 @@ class CharlatanTest : CardTest(
 	fun `Courtier gives two choices for a revealed Curse`() {
 		game.put(alice.hand, Curse)
 		alice.script.pick(Curse)
-		alice.script.options("+\$3", "+1 Buy")
+		alice.script.options(Courtier.Choice.COINS, Courtier.Choice.BUY)
 		play(Courtier)
 		assertEquals(3, turn.coins)
 	}

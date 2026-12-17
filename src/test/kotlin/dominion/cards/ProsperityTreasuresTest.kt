@@ -35,7 +35,7 @@ class ProsperityTreasuresTest : CardTest(
 	@Test
 	fun `Crystal Ball makes $1 and can play a Treasure from the top of the deck`() {
 		game.put(alice.deck, Gold)
-		alice.script.option("Play it")
+		alice.script.option(CrystalBall.Choice.PLAY)
 		play(CrystalBall)
 		assertEquals(4, turn.coins)
 		assertEquals(listOf<CardDef>(CrystalBall, Gold), alice.inPlay.defs())
@@ -47,7 +47,7 @@ class ProsperityTreasuresTest : CardTest(
 		game.put(alice.deck, Copper, Copper, Gold, Smithy)
 		val actions = turn.actions
 		alice.script.pick(CrystalBall)
-		alice.script.option("Play it") // Smithy, drawing Gold, Copper, Copper
+		alice.script.option(CrystalBall.Choice.PLAY) // Smithy, drawing Gold, Copper, Copper
 		alice.script.pick(Gold, Copper, Copper)
 		alice.script.pickNothing() // buy nothing
 		turn.buyPhase()
@@ -58,9 +58,9 @@ class ProsperityTreasuresTest : CardTest(
 	@Test
 	fun `Crystal Ball can trash, discard or leave the card`() {
 		game.put(alice.deck, Estate, Estate, Estate)
-		alice.script.option("Trash it")
-		alice.script.option("Discard it")
-		alice.script.option("Put it back")
+		alice.script.option(CrystalBall.Choice.TRASH)
+		alice.script.option(CrystalBall.Choice.DISCARD)
+		alice.script.option(CrystalBall.Choice.PUT_BACK)
 		play(CrystalBall)
 		play(CrystalBall)
 		play(CrystalBall)
@@ -72,7 +72,7 @@ class ProsperityTreasuresTest : CardTest(
 	@Test
 	fun `the card Crystal Ball looks at is set aside while its player decides, then put back`() {
 		game.put(alice.deck, Gold)
-		alice.script.option("Put it back")
+		alice.script.option(CrystalBall.Choice.PUT_BACK)
 		play(CrystalBall)
 		val moves = game.log.filterIsInstance<GameEvent.Moved>().filter { it.card.def == Gold }
 		assertEquals(listOf(alice.deck, moves[0].to), moves.map { it.from })
@@ -83,7 +83,7 @@ class ProsperityTreasuresTest : CardTest(
 	@Test
 	fun `Crystal Ball offers to play only an Action or a Treasure`() {
 		game.put(alice.deck, Estate)
-		alice.script.option("Play it") // not offered, so the script fails
+		alice.script.option(CrystalBall.Choice.PLAY) // not offered, so the script fails
 		assertFailsWith<AssertionError> { play(CrystalBall) }
 	}
 

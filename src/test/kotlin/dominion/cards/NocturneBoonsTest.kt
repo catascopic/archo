@@ -90,7 +90,7 @@ class NocturneBoonsTest : CardTest(
 	@Test
 	fun `a Boon kept by a player on someone else's turn is discarded in that turn's Clean-up`() {
 		boons.stack(TheFieldsGift)
-		bob.script.option("Receive it now")
+		bob.script.option(BlessedVillage.Choice.NOW)
 		runBlocking { bob.gains(BlessedVillage) } // on Alice's turn
 		assertEquals(listOf<Boon>(TheFieldsGift), boons.inFrontOf(bob))
 		runBlocking { turn.cleanUp() }
@@ -212,7 +212,7 @@ class NocturneBoonsTest : CardTest(
 	fun `Blessed Village's Boon can be received as it's gained`() {
 		game.put(alice.deck, Copper)
 		boons.stack(TheSeasGift)
-		alice.script.option("Receive it now")
+		alice.script.option(BlessedVillage.Choice.NOW)
 		runBlocking { alice.gains(BlessedVillage) }
 		assertEquals(listOf<CardDef>(Copper), alice.hand.defs())
 		assertTrue(boons.inFrontOf(alice).isEmpty())
@@ -222,7 +222,7 @@ class NocturneBoonsTest : CardTest(
 	fun `Blessed Village's Boon received next turn stays in front of its player until then`() {
 		repeat(6) { game.put(alice.deck, Copper) }
 		boons.stack(TheSeasGift)
-		alice.script.option("Receive it at the start of your next turn")
+		alice.script.option(BlessedVillage.Choice.NEXT_TURN)
 		runBlocking { alice.gains(BlessedVillage) }
 		assertEquals(listOf<Boon>(TheSeasGift), boons.inFrontOf(alice))
 		nextTurn()
@@ -234,7 +234,7 @@ class NocturneBoonsTest : CardTest(
 	@Test
 	fun `a Boon to keep, received from Blessed Village next turn, is kept until that turn's Clean-up`() {
 		boons.stack(TheFieldsGift)
-		alice.script.option("Receive it at the start of your next turn")
+		alice.script.option(BlessedVillage.Choice.NEXT_TURN)
 		runBlocking { alice.gains(BlessedVillage) }
 		val next = nextTurn()
 		assertEquals(2, next.actions)

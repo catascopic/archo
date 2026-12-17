@@ -66,7 +66,7 @@ class PreviewTest : CardTest(
 	fun `Pawn's +1 Action is ignored too`() {
 		game.put(alice.deck, Copper)
 		play(SnowyVillage)
-		alice.script.options("+1 Action", "+1 Buy")
+		alice.script.options(Pawn.Choice.ACTION, Pawn.Choice.BUY)
 		play(Pawn)
 		assertEquals(5, turn.actions)
 		assertEquals(3, turn.buys)

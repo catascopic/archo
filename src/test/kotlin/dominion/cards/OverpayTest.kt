@@ -233,9 +233,9 @@ class OverpayTest : CardTest(
 	@Test
 	fun `overpaying for Doctor looks at the top card once per $1, and one put back is looked at again`() {
 		game.put(alice.deck, Silver, Curse, Estate)
-		alice.script.option("Put it back") // the Estate
-		alice.script.option("Discard it") // the same Estate again
-		alice.script.option("Trash it") // the Curse under it
+		alice.script.option(Doctor.Choice.PUT_BACK) // the Estate
+		alice.script.option(Doctor.Choice.DISCARD) // the same Estate again
+		alice.script.option(Doctor.Choice.TRASH) // the Curse under it
 		buyWithOverpay(Doctor, Cost(3))
 		assertEquals(listOf<CardDef>(Curse), game.trash.defs())
 		assertTrue(Estate in alice.discard)

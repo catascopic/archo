@@ -63,7 +63,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fortress,
 	@Test
 	fun `trashing a card from the Supply is trashing it, but it wasn't anyone's card`() {
 		game.put(alice.hand, MarketSquare)
-		alice.script.option("Trash an Action card from the Supply")
+		alice.script.option(Lurker.Choice.TRASH)
 		alice.script.pick(Fortress)
 		// No question for Market Square: the Fortress wasn't one of Alice's cards. (Market Square 3)
 		play(Lurker)

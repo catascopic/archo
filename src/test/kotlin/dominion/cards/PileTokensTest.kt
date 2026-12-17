@@ -227,7 +227,7 @@ class PileTokensTest : CardTest(
 		play(Teacher)
 		assertEquals(listOf<CardDef>(Teacher), alice.tavernMat.defs())
 		alice.script.pick(Teacher)
-		alice.script.option("+1 Buy token")
+		alice.script.option(PileToken.PLUS_BUY)
 		alice.script.option("Militia")
 		nextTurn()
 		assertEquals(pile(Militia), pileOf(alice, PileToken.PLUS_BUY))
