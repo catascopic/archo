@@ -22,7 +22,7 @@ class PromptSamples(unittest.TestCase):
 		worded_here = 0
 		for line in lines:
 			question = json.loads(line)
-			made = worded(ask_from_json(question["ask"]), PlayerView.from_json(question["view"]), question["player"], book.cost)
+			made = worded(ask_from_json(question["ask"]), PlayerView.from_json(question["view"]), question["player"], book.cost, book)
 			if made is None:
 				continue  # left to the server's words
 			worded_here += 1

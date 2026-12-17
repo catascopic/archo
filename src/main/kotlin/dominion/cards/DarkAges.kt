@@ -13,6 +13,7 @@ import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.WordedChoice
+import dominion.game.CardWord
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.Phase
@@ -202,9 +203,11 @@ object Cultist : KingdomCard("Cultist", 5, CardType.ATTACK, CardType.LOOTER), Ac
  * gain 2 Ruins, one at a time.
  */
 object DeathCart : KingdomCard("Death Cart", 4, CardType.LOOTER), Action, WhenGainThis {
+	enum class Words : CardWord { FOR_COINS }
+
 	override suspend fun Play.effect() {
 		val itself = listOfNotNull(card.takeIf { canMoveSelf })
-		if (trash(ActionCard, from = hand + itself, optional = true, suffix = "for +\$5") != null) plusCoins(5)
+		if (trash(ActionCard, from = hand + itself, optional = true, suffix = Words.FOR_COINS) != null) plusCoins(5)
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
@@ -286,7 +289,7 @@ object Hermit : KingdomCard("Hermit", 3), Action {
 	override val inGamesUsingThis = listOf(Madman.Pile)
 
 	override suspend fun Play.effect() {
-		trash(notOfType(CardType.TREASURE), from = discardPile + hand, optional = true, source = "from your discard pile or hand")
+		trash(notOfType(CardType.TREASURE), from = discardPile + hand, optional = true)
 		gainCard(AnyCard costing upTo(3))
 		atEndOfBuyPhase {
 			if (gainedThisTurn(Phase.BUY).isEmpty()) exchange(thisCard, Madman)
@@ -379,7 +382,7 @@ object Mystic : KingdomCard("Mystic", 5), Action {
 		plusActions(1)
 		plusCoins(2)
 		// As for Wishing Well: any card can be named, and your own cards are the only useful guesses.
-		val named = nameACard("Name a card, hoping it's your top card", NameFor.GUESS, Mystic,
+		val named = nameACard(NameFor.GUESS, Mystic,
 			suggestions = game.cardsOf(player).map { it.def }.distinct())
 		for (card in revealFromDeck(1)) {
 			if (card.def == named) putIntoHand(card) else putOnDeck(card)
@@ -462,7 +465,7 @@ object Rats : KingdomCard("Rats", 4), Action, WhenTrashThis {
 object Rebuild : KingdomCard("Rebuild", 5), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
-		val named = nameACard("Name a card for Rebuild to leave alone", NameFor.SPARE, Rebuild)
+		val named = nameACard(NameFor.SPARE, Rebuild)
 		val dig = digFor { it.isVictory && it.def != named }
 		discardAll(dig.others)
 		val victory = dig.found.singleOrNull() ?: return
@@ -514,7 +517,7 @@ object Sage : KingdomCard("Sage", 3), Action {
 object Scavenger : KingdomCard("Scavenger", 4), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
-		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?", Scavenger)) putDeckIntoDiscardPile()
+		mayPutDeckIntoDiscardPile()
 		putOnDeck(AnyCard, from = discardPile)
 	}
 }
@@ -546,11 +549,13 @@ object Squire : KingdomCard("Squire", 2), Action, WhenTrashThis {
  * number of cards for +$1 each: zero both times is fine.
  */
 object Storeroom : KingdomCard("Storeroom", 3), Action {
+	enum class Words : CardWord { FOR_COINS }
+
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		val discarded = discardFromHand(0, ANY_NUMBER)
 		draw(discarded.size)
-		val forCoins = discardFromHand(0, ANY_NUMBER, suffix = "for +\$1 each")
+		val forCoins = discardFromHand(0, ANY_NUMBER, suffix = Words.FOR_COINS)
 		plusCoins(forCoins.size)
 	}
 }
@@ -604,7 +609,7 @@ object WanderingMinstrel : KingdomCard("Wandering Minstrel", 4), Action {
 		plusCards(1)
 		plusActions(2)
 		val revealed = revealFromDeck(3)
-		putOnDeckInOrder(revealed.filter { it.isAction }, "Put the Action cards back in any order")
+		putBackInAnyOrder(revealed.filter { it.isAction })
 		discardAll(revealed)
 	}
 }

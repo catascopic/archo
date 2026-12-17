@@ -298,6 +298,31 @@ rewording a label in the encyclopedia changes no test; only cards (by name) and 
 still picked by what they're called. The prompt samples now tell option questions apart by their labels too, so they hold 64 cards'
 choices, 34 of them different, all worded alike on both sides.
 
+**No English in card code (protocol 37): cards' questions are general, or the card's own words by key.** The cards'
+own prompts, suffixes, `where` clauses and the rest went, each to the first of these that could say it:
+- *The engine's grammar*, where several cards share a pattern. New purposes: `GAIN_COPY` ("Choose a card you have in
+  play to gain a copy of": Changeling, Mint, Pilgrimage), and `GIVE` says who'll gain ("for Bob to gain": Swindler,
+  which now chooses from the Supply like any card choice). Sources: cards in play are "you have in play", and cards
+  from several of the player's own zones are "from your discard pile or your hand" (Hermit, Raze, Death Cart),
+  counting only the cards the spec allows, as the question offers. `CardRule.DifferentNames` makes them "differently
+  named" (Temple, Pilgrimage). "That you don't have a copy of in play" is a qualifier of its own (`noCopyInPlay`),
+  since Shop, Conclave and Imp share it. A name question is worded from its `NameFor` and asker, as the client already
+  did; a choice to put cards back is `putBackInAnyOrder` (Wandering Minstrel). "Put your deck into your discard pile?"
+  is a step (`mayPutDeckIntoDiscardPile`: Chancellor, Messenger, Scavenger), and Changeling's exchange is a plain
+  `mayDo(EXCHANGE)`.
+- *The card's own words*, for what's truly its own: an enum in the card, `enum class Words : CardWord`, whose
+  constants are keys into its encyclopedia entry's `words`, as choices are into `options`: a suffix (Hamlet's "for +1
+  Action"), a whole prompt (Secret Passage's), an option question's prompt (Crystal Ball's), a `where` (War Chest's).
+  A word that needs values is given them with `with`: `Words.TWICE.with("boon" to boon)`. Besides numbers, a
+  placeholder can be a card (`{card}`: its name) or a player (`{player}`: their name, or "you" to the player asked;
+  `{player:possessive}`: "Bob's" or "your"), so Oracle's prompt is one sentence for both. A `CardWord` is a
+  `CardText`, and so is one given values (a `Phrase`), so the engine takes either wherever words go: `suffix`, `where`,
+  `choose`'s and `chooseCard`'s prompts, `mayDo`'s suffix, `yesNo`. On the wire each is a `Phrase` (the card, the key
+  and the values; players by seat), in `Wording.suffix`, `SpecInfo.where`, the asks' `words`, and `YesNo.suffix`; the
+  server words them from the jar's encyclopedia for its own prompt, and the client from its copy (`phrase_words`).
+The only prompts still written in Kotlin are the engine's own (in `game/`), and the String-taking `chooseCard`s are
+`internal` for those. With this the client words every one of the 401 sample questions itself.
+
 **Where the cards are is on the question (protocol 26).** `Ask.Cards` and `Ask.Buy` have `zone`, where all
 of the options are, when they're all in one (nearly always); an `OfferedCard` then has no `zone`. Where they
 aren't (Hermit: the discard pile or the hand), there's no question `zone` and each card says its own. The

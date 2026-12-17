@@ -641,7 +641,7 @@ class Client:
 		being played, the Reaction, the Hex: "Remodel: Trash a card from your hand"), unless it names it already.
 		"""
 		view, seat = PlayerView.from_json(question["view"]), question["player"]
-		made = worded(ask, view, seat, self.book.cost)
+		made = worded(ask, view, seat, self.book.cost, self.book.encyclopedia)
 		text, cards = made if made is not None else (question["prompt"], question.get("cards", []))
 		asker = question.get("asker")
 		if asker is not None and not re.search(rf"(?<!\w){re.escape(asker)}(?!\w)", text):

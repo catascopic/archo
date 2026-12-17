@@ -16,8 +16,18 @@ def cards_ask(wording, purpose="TRASH", zone="HAND", optional=False, owner=0, na
 	})
 
 
-def say(ask, seat=0, the_view=None, cost_of=lambda name: None):
-	made = worded(ask, PlayerView.from_json(the_view or view()), seat, cost_of)
+# Cards' own words, as the encyclopedia has them.
+BOOK = Encyclopedia([{"cards": [
+	{"name": "Hamlet", "words": {"FOR_ACTION": "for +1 Action"}},
+	{"name": "War Chest", "words": {"NOT_NAMED": "that wasn't named for War Chest this turn"}},
+	{"name": "Oracle", "words": {"PROMPT": "Discard {player:possessive} revealed cards, or put them back?"}},
+	{"name": "Masquerade", "words": {"TO": "to {player}"}},
+	{"name": "Pixie", "words": {"TWICE": "to receive {boon} twice"}},
+]}])
+
+
+def say(ask, seat=0, the_view=None, cost_of=lambda name: None, book=BOOK):
+	made = worded(ask, PlayerView.from_json(the_view or view()), seat, cost_of, book)
 	return None if made is None else made[0]
 
 
@@ -36,7 +46,9 @@ class CardChoices(unittest.TestCase):
 		self.assertEqual("Trash a card costing up to {$4} from your hand", prompt({"costs": [{"relation": "upTo", "limit": {"coins": 4}}]}))
 		self.assertEqual("Trash a card costing less than {$5}{P} from your hand", prompt({"costs": [{"relation": "lessThan", "limit": {"coins": 5, "potions": 1}}]}))
 		self.assertEqual("Trash a card costing from {$3} to {$6} from your hand", prompt({"costs": [{"relation": "between", "low": 3, "high": 6}]}))
-		self.assertEqual("Trash a card that wasn't named this turn from your hand", prompt({"where": ["that wasn't named this turn"]}))
+		self.assertEqual("Trash a card that wasn't named for War Chest this turn from your hand", prompt({"where": [{"card": "War Chest", "key": "NOT_NAMED"}]}))
+		self.assertEqual("Trash an Action card that you don't have a copy of in play from your hand", prompt({"types": ["Action"], "noCopyInPlay": True}))
+		self.assertIsNone(prompt({"where": [{"card": "Some Future Card", "key": "WHERE"}]}), "a card's words this client hasn't got: the server's")
 
 	def test_how_many_is_worded_from_the_counts(self):
 		def prompt(low, high, optional=False):
@@ -55,8 +67,10 @@ class CardChoices(unittest.TestCase):
 		self.assertEqual("Put a card from your hand onto your deck", say(cards_ask(allowed, purpose="TOP_DECK")))
 		self.assertEqual("Return a card from your hand to the Supply", say(cards_ask(allowed, purpose="RETURN_TO_SUPPLY")))
 		self.assertEqual("Choose a card from your hand for Bob to discard", say(cards_ask(dict(allowed, doneBy="Bob"), purpose="DISCARD_FOR_OPPONENT")))
-		self.assertEqual("Trash a card from your hand for +{$1}", say(cards_ask(dict(allowed, suffix="for +{$1}"))))
-		self.assertEqual("Play a card from your hand", say(cards_ask(dict(allowed, verb="Play"))))
+		self.assertEqual("Trash a card from your hand for +1 Action", say(cards_ask(dict(allowed, suffix={"card": "Hamlet", "key": "FOR_ACTION"}))))
+		self.assertEqual("Pass a card from your hand to Bot", say(cards_ask(dict(allowed, suffix={"card": "Masquerade", "key": "TO", "players": {"player": 1}}), purpose="PASS")))
+		self.assertEqual("Choose a card you have in play to gain a copy of", say(cards_ask(allowed, purpose="GAIN_COPY", zone="PLAY", name="play")))
+		self.assertEqual("Choose a card from the Supply for Bob to gain", say(cards_ask(dict(allowed, doneBy="Bob"), purpose="GIVE", zone="SUPPLY", owner=None)))
 		self.assertEqual("Gain a card to your hand", say(cards_ask(dict(allowed, to="hand"), purpose="GAIN", zone="SUPPLY")))
 		self.assertEqual("Gain a card onto your deck", say(cards_ask(dict(allowed, to="deck"), purpose="GAIN", zone="SUPPLY")))
 		self.assertEqual("Gain a card", say(cards_ask(allowed, purpose="GAIN", zone="SUPPLY")))
@@ -70,16 +84,24 @@ class CardChoices(unittest.TestCase):
 		self.assertEqual("Trash a card you're looking at", say(cards_ask(allowed, zone="MOMENTARY", name="looking at")))
 		self.assertEqual("Trash a card", say(cards_ask(allowed, zone="MAT", name="Island mat")))
 
-	def test_the_servers_words_are_kept_where_a_card_wrote_them_or_the_cards_are_in_several_zones(self):
+	def test_cards_in_several_of_your_zones_are_from_each_and_the_card_can_say_more(self):
+		def mixed(owner=0, rule=None, high=1):
+			return ask_from_json({
+				"type": "cards", "purpose": "TRASH", "min": 1, "max": high, "optional": False, "rule": rule,
+				"wording": {"allowed": {}, "min": 1, "max": high},
+				"options": [
+					{"id": 1, "name": "Raze", "zone": {"kind": "PLAY", "name": "play", "owner": 0}},
+					{"id": 2, "name": "Copper", "zone": {"kind": "HAND", "name": "hand", "owner": owner}},
+				],
+			})
+		self.assertEqual("Trash a card from your cards in play or your hand", say(mixed()), "in the options' order")
+		self.assertIsNone(say(mixed(owner=1)), "someone else's too: the server's words")
+		self.assertEqual("Trash 1 to 3 differently named cards from your cards in play or your hand", say(mixed(rule="differentNames", high=3)))
+
+	def test_the_servers_words_are_kept_where_the_client_has_none(self):
 		self.assertIsNone(say(ask_from_json({"type": "cards", "purpose": "BUY", "min": 0, "max": 1, "optional": True, "options": []})))
-		mixed = ask_from_json({
-			"type": "cards", "purpose": "TRASH", "min": 1, "max": 1, "optional": False, "wording": {"allowed": {}, "min": 1, "max": 1},
-			"options": [
-				{"id": 1, "name": "Raze", "zone": {"kind": "PLAY", "name": "play", "owner": 0}},
-				{"id": 2, "name": "Copper", "zone": {"kind": "HAND", "name": "hand", "owner": 0}},
-			],
-		})
-		self.assertIsNone(say(mixed))
+		own = {"type": "cards", "purpose": "TOP_DECK", "min": 1, "max": 1, "optional": False, "options": [], "words": {"card": "Some Future Card", "key": "PROMPT"}}
+		self.assertIsNone(say(ask_from_json(own)), "a card's own words this client hasn't got")
 
 
 class OtherQuestions(unittest.TestCase):
@@ -90,14 +112,25 @@ class OtherQuestions(unittest.TestCase):
 		self.assertEqual("Put Treasury onto your deck?", say(ask))
 		ask = ask_from_json({"type": "yesNo", "purpose": "EXCHANGE", "card": {"id": 1, "name": "Silver"}})
 		self.assertEqual("Exchange Silver for a Changeling?", say(ask))
+		ask = ask_from_json({
+			"type": "yesNo", "purpose": "TRASH", "card": {"id": 1, "name": "Pixie"},
+			"suffix": {"card": "Pixie", "key": "TWICE", "cards": {"boon": "The Sun's Gift"}},
+		})
+		self.assertEqual("Trash Pixie to receive The Sun's Gift twice?", say(ask), "with what the card adds")
 
-	def test_a_yes_or_no_that_isnt_about_a_card_is_worded_by_the_card_asking(self):
-		def option(card):
-			return ask_from_json({"type": "option", "options": ["Yes", "No"], "ownPrompt": True, "keys": [
-				{"kind": "yesNo", "name": "yes", "card": card}, {"kind": "yesNo", "name": "no", "card": card}]})
+	def test_putting_the_deck_into_the_discard_pile_is_the_engine_s_own_question(self):
+		ask = ask_from_json({"type": "option", "options": ["Yes", "No"], "step": "putDeckIntoDiscardPile", "keys": [
+			{"kind": "yesNo", "name": "yes"}, {"kind": "yesNo", "name": "no"}]})
+		self.assertEqual("Put your deck into your discard pile?", say(ask))
 
-		self.assertEqual("Put your deck into your discard pile?", say(option("Chancellor")))
-		self.assertIsNone(say(option("Some Future Card")), "a card the client has no words for: the server's")
+	def test_an_option_question_in_the_card_s_own_words_names_the_player_as_the_one_asked_sees_them(self):
+		ask = ask_from_json({
+			"type": "option", "options": ["Discard", "Put back"], "ownPrompt": True,
+			"words": {"card": "Oracle", "key": "PROMPT", "players": {"player": 1}},
+		})
+		self.assertEqual("Discard Bot's revealed cards, or put them back?", say(ask, seat=0))
+		self.assertEqual("Discard your revealed cards, or put them back?", say(ask, seat=1))
+		self.assertIsNone(say(ask, book=None), "without the encyclopedia: the server's words")
 
 	def test_a_name_is_worded_from_why_and_the_card(self):
 		def ask(why, card):

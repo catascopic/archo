@@ -2,6 +2,8 @@ package dominion.remote
 
 import dominion.game.Game
 import dominion.game.PLAYER_COUNTS
+import dominion.game.Option
+import dominion.game.OptionChoice
 import dominion.game.PlayerScope
 import dominion.game.Seat
 import kotlinx.coroutines.CancellationException
@@ -273,10 +275,9 @@ internal class GameRoom(
 	 */
 	private suspend fun setUpWithCheats(game: Game) {
 		for (remote in remotes.sortedBy { it.seat }) {
+			val prompt = "Cheats are on: set up anything first, like 'give me Village' (or with -d, onto a deck), then Enter to start"
 			PlayerScope(game, game.players[remote.seat]).choose(
-				listOf("Start the game"),
-				prompt = "Cheats are on: set up anything first, like 'give me Village' (or with -d, onto a deck), then Enter to start",
-				inLog = false,
+				listOf("Start the game"), OptionChoice(prompt, listOf(Option("Start the game", "Start the game")), ownPrompt = true), inLog = false,
 			)
 		}
 	}

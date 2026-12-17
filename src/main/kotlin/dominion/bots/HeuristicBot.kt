@@ -251,7 +251,10 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			// Debt stopping it from buying: Debt is $ it has to have, one way or the other.
 			Purpose.BUY ->
 				listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 && paysOffAtOnce(game, it.def) }.maxByOrNull { gainPriority(game, player, it.def) })
-			Purpose.GAIN ->
+			// A copy of a card it has (Changeling, Mint): several only when it may (the copies of differently named cards an Event gives).
+			Purpose.GAIN_COPY if choice.max > 1 ->
+				options.filter { gainPriority(game, player, it.def) > 0 }.distinctBy { it.def }.sortedByDescending { gainPriority(game, player, it.def) }.take(choice.max)
+			Purpose.GAIN, Purpose.GAIN_COPY ->
 				listOfNotNull(options.filter { gainPriority(game, player, it.def) > 0 }.maxByOrNull { gainPriority(game, player, it.def) })
 			// Death Cart: trash junk (a Ruins) for the $5 if there is some, else the Death Cart itself.
 			Purpose.TRASH if options.any { it.def == DeathCart && it in player.inPlay } ->
@@ -949,7 +952,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 
 	private companion object {
 		/** Choices where, made to choose more than it likes, the bot takes the most expensive card rather than the cheapest. */
-		val TAKES_THE_BEST = setOf(Purpose.GAIN, Purpose.BUY, Purpose.DISCARD_FOR_OPPONENT, Purpose.TRASH_FOR_OPPONENT)
+		val TAKES_THE_BEST = setOf(Purpose.GAIN, Purpose.GAIN_COPY, Purpose.BUY, Purpose.DISCARD_FOR_OPPONENT, Purpose.TRASH_FOR_OPPONENT)
 
 		/** Actions that must trash a card from the hand, if there's one. */
 		/** The Reserve cards that can be called (or, Wine Merchant, discarded from the mat). */

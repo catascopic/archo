@@ -10,6 +10,8 @@ import dominion.game.Hex
 import dominion.game.Boon
 import dominion.game.BoonScope
 import dominion.game.WordedChoice
+import dominion.game.CardWord
+import dominion.game.with
 import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Card
@@ -126,7 +128,7 @@ object Cobbler : KingdomCard("Cobbler", 5, CardType.DURATION), Night {
 object Monastery : KingdomCard("Monastery", 2), Night {
 	override suspend fun Play.effect() {
 		repeat(gainedThisTurn().size) {
-			trash(AnyCard, from = hand + inPlay.filter { it.def == Copper }, optional = true, source = "from your hand, or a Copper you have in play")
+			trash(AnyCard, from = hand + inPlay.filter { it.def == Copper }, optional = true)
 				?: return
 		}
 	}
@@ -140,9 +142,7 @@ object Monastery : KingdomCard("Monastery", 2), Night {
  */
 object Crypt : KingdomCard("Crypt", 5, CardType.DURATION), Night {
 	override suspend fun Play.effect() {
-		val treasures = chooseCards("Set aside any number of non-Duration Treasures you have in play", inPlay, Purpose.SET_ASIDE) {
-			it.isTreasure && !it.isDuration
-		}
+		val treasures = chooseCards(TreasureCard except CardType.DURATION, inPlay, Purpose.SET_ASIDE)
 		if (treasures.isEmpty()) return
 		val crypt = newFaceDownZone("set aside with Crypt")
 		for (treasure in treasures) setAside(game.track(treasure), crypt)
@@ -162,11 +162,13 @@ object Crypt : KingdomCard("Crypt", 5, CardType.DURATION), Night {
  * next turn. What's in play is what's there as each of them chooses.
  */
 object Raider : KingdomCard("Raider", 6, CardType.DURATION, CardType.ATTACK), Night {
+	enum class Words : CardWord { COPY }
+
 	override suspend fun Play.effect() {
 		attack {
 			if (hand.size >= 5) {
 				val attackersPlay = attacker.inPlay
-				val copy = AnyCard.where("that's a copy of a card ${attacker.player} has in play") { it in attackersPlay }
+				val copy = AnyCard.where(Words.COPY.with("player" to attacker)) { it in attackersPlay }
 				if (hand.none { copy.matches(game, it) }) revealHand() else discard(copy, from = hand)
 			}
 		}
@@ -273,14 +275,14 @@ object Changeling : KingdomCard("Changeling", 3), Night {
 				player, about = "may exchange it for a Changeling", movesGainedCard = true,
 				condition = { gained -> gained.card.def != Changeling && costOf(gained.card.def).coins >= 3 && game.canExchange(gained, Changeling) },
 			) { gained ->
-				if (mayDo(Purpose.EXCHANGE, gained.card, "Exchange ${gained.card.def} for a Changeling?")) exchange(gained, Changeling)
+				if (mayDo(Purpose.EXCHANGE, gained.card)) exchange(gained, Changeling)
 			}
 		},
 	)
 
 	override suspend fun Play.effect() {
 		trashSelf()
-		val chosen = chooseCard("Choose a card you have in play: you gain a copy of it", inPlay, Purpose.GAIN, optional = false) ?: return
+		val chosen = chooseCard(AnyCard, inPlay, Purpose.GAIN_COPY, optional = false) ?: return
 		gainCopyOf(chosen.def)
 	}
 }
@@ -391,6 +393,8 @@ object Bard : KingdomCard("Bard", 4, CardType.FATE), Action {
  * until Clean-up stays till that turn's.
  */
 object BlessedVillage : KingdomCard("Blessed Village", 4, CardType.FATE), Action, WhenGainThis {
+	enum class Words : CardWord { TOOK }
+
 	enum class Choice : WordedChoice {
 		NOW,
 		NEXT_TURN,
@@ -403,7 +407,7 @@ object BlessedVillage : KingdomCard("Blessed Village", 4, CardType.FATE), Action
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		val boon = takeBoon() ?: return
-		when (choose(Choice.entries, prompt = "You took $boon")) {
+		when (choose(Choice.entries, Words.TOOK.with("boon" to boon))) {
 			Choice.NOW -> {
 				receive(boon)
 				finishWith(boon)
@@ -421,12 +425,14 @@ object BlessedVillage : KingdomCard("Blessed Village", 4, CardType.FATE), Action
  * front of you, so one that says to keep it until Clean-up isn't kept (*Druid*).
  */
 object Druid : KingdomCard("Druid", 2, CardType.FATE), Action {
+	enum class Words : CardWord { PROMPT }
+
 	override val inGamesUsingThis = listOf(GameRule.Setup { boons?.setAside(3) })
 
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		if (setAsideBoons.isEmpty()) return
-		receive(choose(setAsideBoons, prompt = "Receive one of the set-aside Boons"))
+		receive(choose(setAsideBoons, Words.PROMPT))
 	}
 }
 
@@ -436,13 +442,15 @@ object Druid : KingdomCard("Druid", 2, CardType.FATE), Action {
  * (*Pixie*). Heirloom: Goat.
  */
 object Pixie : KingdomCard("Pixie", 2, CardType.FATE), Action {
+	enum class Words : CardWord { TWICE }
+
 	override val inGamesUsingThis = listOf(GameRule.Heirloom(Goat))
 
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
 		val boon = discardTopBoon() ?: return
-		if (canMoveSelf && mayDo(Purpose.TRASH, card, "Trash Pixie to receive $boon twice?") && trashSelf()) repeat(2) { receive(boon) }
+		if (canMoveSelf && mayDo(Purpose.TRASH, card, Words.TWICE.with("boon" to boon)) && trashSelf()) repeat(2) { receive(boon) }
 	}
 }
 
@@ -465,13 +473,15 @@ object Tracker : KingdomCard("Tracker", 2, CardType.FATE), Action {
  * player, in turn order, may receive it too, before it's discarded (*Sacred Grove*).
  */
 object SacredGrove : KingdomCard("Sacred Grove", 5, CardType.FATE), Action {
+	enum class Words : CardWord { RECEIVE }
+
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(3)
 		val boon = takeBoon() ?: return
 		receive(boon)
 		if (!boon.givesCoin) {
-			for (other in others) if (other.yesNo("Receive $boon?", asker = SacredGrove)) other.receive(boon)
+			for (other in others) if (other.yesNo(Words.RECEIVE.with("boon" to boon))) other.receive(boon)
 		}
 		finishWith(boon)
 	}
@@ -497,6 +507,8 @@ object Idol : KingdomCard("Idol", 5, CardType.ATTACK, CardType.FATE), Treasure {
  * Fool, or Throne Room's second play, does nothing (*Fool*). Heirloom: Lucky Coin.
  */
 object Fool : KingdomCard("Fool", 3, CardType.FATE), Action {
+	enum class Words : CardWord { NEXT }
+
 	override val inGamesUsingThis = listOf(GameRule.Heirloom(LuckyCoin), GameRule.States(listOf(LostInTheWoods)))
 
 	override suspend fun Play.effect() {
@@ -505,7 +517,7 @@ object Fool : KingdomCard("Fool", 3, CardType.FATE), Action {
 		// `mapNotNull` keeps what isn't null: fewer than 3 if the Boons run out.
 		val taken = (1..3).mapNotNull { takeBoon() }.toMutableList()
 		while (taken.isNotEmpty()) {
-			val boon = taken.singleOrNull() ?: choose(taken, prompt = "Receive which Boon next?")
+			val boon = taken.singleOrNull() ?: choose(taken, Words.NEXT)
 			taken -= boon
 			receive(boon)
 			finishWith(boon)
@@ -707,10 +719,12 @@ object CursedGold : CardDef("Cursed Gold", 4, CardType.HEIRLOOM), Treasure {
  * left gains nothing.
  */
 object HauntedMirror : CardDef("Haunted Mirror", 0, CardType.HEIRLOOM), Treasure, WhenTrashThis {
+	enum class Words : CardWord { FOR_GHOST }
+
 	override val coinValue = 1
 
 	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
-		val action = chooseCard(ActionCard, hand, Purpose.DISCARD, optional = true, suffix = "to gain a Ghost") ?: return
+		val action = chooseCard(ActionCard, hand, Purpose.DISCARD, optional = true, suffix = Words.FOR_GHOST) ?: return
 		if (discard(action)) gain(Ghost)
 	}
 }
@@ -827,8 +841,10 @@ object TheSeasGift : Boon("The Sea's Gift") {
 
 /** You may discard 3 cards, to gain a Gold: only if 3 were discarded, not all of a smaller hand (*The Sky's Gift*). */
 object TheSkysGift : Boon("The Sky's Gift") {
+	enum class Words : CardWord { FOR_GOLD }
+
 	override suspend fun BoonScope.effect() {
-		if (discardFromHand(3, optional = true, suffix = "to gain a Gold").size == 3) gain(Gold)
+		if (discardFromHand(3, optional = true, suffix = Words.FOR_GOLD).size == 3) gain(Gold)
 	}
 }
 
@@ -934,6 +950,8 @@ object Haunting : Hex("Haunting") {
  * costing less than it that shares a type with it (*Locusts*: a "remodel").
  */
 object Locusts : Hex("Locusts") {
+	enum class Words : CardWord { SHARING }
+
 	override suspend fun HexScope.effect() {
 		val trashed = trashFromDeck() ?: return
 		if (trashed.def == Copper || trashed.def == Estate) {
@@ -941,7 +959,7 @@ object Locusts : Hex("Locusts") {
 			return
 		}
 		val types = game.typesOf(trashed.def)
-		val sharing = AnyCard.where("sharing a type with ${trashed.def}") { other -> game.typesOf(other).any { it in types } }
+		val sharing = AnyCard.where(Words.SHARING.with("card" to trashed)) { other -> game.typesOf(other).any { it in types } }
 		gainCard(sharing costing lessThan(trashed.def))
 	}
 }
@@ -994,11 +1012,13 @@ val Hexes = GameRule.HexDeck(HEXES)
  * takes it from whoever has it.
  */
 object LostInTheWoods : State("Lost in the Woods") {
+	enum class Words : CardWord { FOR_BOON }
+
 	override val unique = true
 
 	override fun OngoingScope.whileHeld() {
 		atStartOfEachTurn("may discard a card to receive a Boon") {
-			if (discardFromHand(1, optional = true, suffix = "to receive a Boon").isNotEmpty()) receiveBoon()
+			if (discardFromHand(1, optional = true, suffix = Words.FOR_BOON).isNotEmpty()) receiveBoon()
 		}
 	}
 }

@@ -74,7 +74,10 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	 * Narrowed by a test the other qualifiers can't say, with the words for it ([description],
 	 * which follows the noun: "that wasn't named for War Chest this turn").
 	 */
-	fun where(description: String, test: (CardDef) -> Boolean): CardSpec = CardSpec(head, qualifiers + Where(description, test))
+	fun where(text: CardText, test: (CardDef) -> Boolean): CardSpec = CardSpec(head, qualifiers + Where(text, test))
+
+	/** Narrowed to cards with no copy, by name, in [inPlay]: "that you don't have a copy of in play" (Shop, Conclave, Imp). */
+	internal fun withNoCopyIn(inPlay: Iterable<Card>): CardSpec = CardSpec(head, qualifiers + NoCopyInPlay(inPlay))
 
 	/** What the spec is made of, for a client to word it itself: see [CardWording]. */
 	internal val headPart: Head get() = head
@@ -180,7 +183,15 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 		override fun matches(game: Game, card: CardDef) = types.none { game.isType(card, it) }
 	}
 
-	internal class Where(override val description: String, val test: (CardDef) -> Boolean) : Qualifier {
+	/** No copy of it in the play area the asking player has: [inPlay]. */
+	internal class NoCopyInPlay(val inPlay: Iterable<Card>) : Qualifier {
+		override val description get() = "that you don't have a copy of in play"
+		override fun matches(game: Game, card: CardDef) = inPlay.none { it.def == card }
+	}
+
+	/** A card's own condition, in its own words ([CardText]: Locusts' "sharing a type with {card}"). */
+	internal class Where(val text: CardText, val test: (CardDef) -> Boolean) : Qualifier {
+		override val description get() = CardWords.say(text)
 		override fun matches(game: Game, card: CardDef) = test(card)
 	}
 }
@@ -254,10 +265,10 @@ internal fun withArticle(noun: String) = (if (noun.first().uppercaseChar() in "A
 internal fun pluralOf(name: String) = "${name}s"
 
 /**
- * A prompt for choosing cards, worded from what the choice is: the verb from [purpose] (or
- * [verb]), how many from [min], [max] and [optional], the cards from [what], where they are from
+ * A prompt for choosing cards, worded from what the choice is: the verb from [purpose], how many from [min], [max] and [optional], the cards from [what], where they are from
  * [source], and anything the card adds ([suffix], "for +1 Action"). So "You may trash a Treasure from
  * your hand", "Put a Victory card from your hand onto your deck", "Discard any number of cards".
+ * Cards that must have different names ([rule]) are "differently named": "Trash 1 to 3 differently named cards".
  * A choice made for another player ([Purpose.DISCARD_FOR_OPPONENT]) says who'll do it, [doneBy]:
  * "Choose a card from Bob's hand for Bob to discard".
  */
@@ -270,34 +281,37 @@ internal fun choicePrompt(
 	source: String? = null,
 	after: String? = null,
 	suffix: String? = null,
-	verb: String? = null,
 	doneBy: String? = null,
+	rule: CardRule? = null,
 ): String {
-	val (purposeVerb, purposeAfter) = phrasing(purpose, doneBy)
-	val count = countOf(what, min, max)
+	val (start, purposeAfter) = phrasing(purpose, doneBy)
+	val count = countOf(what, min, max, rule)
 	val mayChooseNone = optional || (min == 0 && max == 1)
-	val start = verb ?: purposeVerb
 	return listOfNotNull(
 		if (mayChooseNone) "You may ${start.lowercase()}" else start,
 		count, source, after ?: purposeAfter, suffix,
 	).joinToString(" ")
 }
 
-/** A yes/no question about doing [purpose] to [card]: "Trash Mining Village?", "Put Treasury onto your deck?". */
-internal fun yesNoPrompt(purpose: Purpose, card: CardDef): String {
+/**
+ * A yes/no question about doing [purpose] to [card]: "Trash Mining Village?", "Put Treasury onto your deck?",
+ * with what the card adds after it, [suffix] ("Trash Pixie to receive The Sun's Gift twice?").
+ */
+internal fun yesNoPrompt(purpose: Purpose, card: CardDef, suffix: String? = null): String {
 	val (verb, after) = phrasing(purpose)
-	return listOfNotNull(verb, card.name, after).joinToString(" ") + "?"
+	return listOfNotNull(verb, card.name, after, suffix).joinToString(" ") + "?"
 }
 
 /** "a Treasure", "2 cards", "up to 4 cards", "any number of Coppers". */
-private fun countOf(what: CardSpec, min: Int, max: Int): String {
-	fun cards(n: Int) = if (n == 1) what.one() else "$n ${what.noun(plural = true)}"
+private fun countOf(what: CardSpec, min: Int, max: Int, rule: CardRule? = null): String {
+	val plural = (if (rule == CardRule.DifferentNames) "differently named " else "") + what.noun(plural = true)
+	fun cards(n: Int) = if (n == 1) what.one() else "$n $plural"
 	return when {
 		min == max -> cards(max)
-		max == ANY_NUMBER -> if (min == 0) "any number of ${what.noun(plural = true)}" else "at least $min ${what.noun(plural = true)}"
+		max == ANY_NUMBER -> if (min == 0) "any number of $plural" else "at least $min $plural"
 		min == 0 && max == 1 -> cards(1)
 		min == 0 -> "up to ${cards(max)}"
-		else -> "$min to $max ${what.noun(plural = true)}"
+		else -> "$min to $max $plural"
 	}
 }
 
@@ -308,6 +322,7 @@ private fun countOf(what: CardSpec, min: Int, max: Int): String {
 private fun phrasing(purpose: Purpose, doneBy: String? = null): Pair<String, String?> = when (purpose) {
 	Purpose.PLAY -> "Play" to null
 	Purpose.GAIN -> "Gain" to null
+	Purpose.GAIN_COPY -> "Choose" to "to gain a copy of"
 	Purpose.BUY -> "Buy" to null
 	Purpose.TRASH -> "Trash" to null
 	Purpose.TRASH_FOR_OPPONENT -> "Choose" to "for ${doneBy ?: "them"} to trash"
@@ -316,7 +331,7 @@ private fun phrasing(purpose: Purpose, doneBy: String? = null): Pair<String, Str
 	Purpose.TOP_DECK -> "Put" to "onto your deck"
 	Purpose.REVEAL -> "Reveal" to null
 	Purpose.PASS -> "Pass" to null
-	Purpose.GIVE -> "Choose" to null
+	Purpose.GIVE -> "Choose" to "for ${doneBy ?: "them"} to gain"
 	Purpose.SET_ASIDE -> "Set aside" to null
 	Purpose.REMOVE_FROM_DECK -> "Set aside" to null
 	Purpose.INHERIT -> "Set aside" to "with your Estate token"
@@ -324,5 +339,5 @@ private fun phrasing(purpose: Purpose, doneBy: String? = null): Pair<String, Str
 	Purpose.TAKE_INTO_HAND -> "Take" to "into your hand"
 	Purpose.LEAVE_IN_DISCARD -> "Leave" to "in your discard pile"
 	Purpose.REACT -> "Reveal" to null
-	Purpose.EXCHANGE -> "Exchange" to null
+	Purpose.EXCHANGE -> "Exchange" to "for a Changeling"
 }

@@ -1,5 +1,6 @@
 package dominion.game
 
+import dominion.cards.WarChest
 import dominion.bots.HeuristicBot
 import dominion.cards.BandOfMisfits
 import dominion.cards.Caravan
@@ -55,7 +56,7 @@ class CardSpecTest {
 		assertFalse((ActionCard costing lessThan(4)).allows(Smithy))
 		assertTrue(named(Copper).allows(Copper))
 		assertFalse(named(Copper).allows(Silver))
-		assertFalse(AnyCard.where("that isn't Gold") { it != Gold }.allows(Gold))
+		assertFalse(AnyCard.where(WarChest.Words.NOT_NAMED) { it != Gold }.allows(Gold))
 	}
 
 	@Test

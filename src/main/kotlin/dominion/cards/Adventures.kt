@@ -27,6 +27,7 @@ import dominion.game.Event.Limit
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.WordedChoice
+import dominion.game.CardWord
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
@@ -195,11 +196,13 @@ object Duplicate : KingdomCard("Duplicate", 4, CardType.RESERVE), Action, Trigge
 object Gear : KingdomCard("Gear", 3, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
-		val chosen = chooseCards(AnyCard, hand, Purpose.SET_ASIDE, max = 2, suffix = "face down, to take back next turn")
+		val chosen = chooseCards(AnyCard, hand, Purpose.SET_ASIDE, max = 2, suffix = Words.TAKE_BACK)
 		if (chosen.isEmpty()) return
 		val setAside = chosen.map { setAsideFaceDown(it, "set aside with Gear") }
 		atStartOfNextTurn { for (card in setAside) putIntoHand(card) }
 	}
+
+	enum class Words : CardWord { TAKE_BACK }
 }
 
 /**
@@ -276,7 +279,7 @@ object HauntedWoods : KingdomCard("Haunted Woods", 5, CardType.ATTACK, CardType.
 					victim, about = "$victim puts their hand onto their deck on gaining a card they bought",
 					doneBy = victim, onlyIfBought = true,
 				) {
-					if (!hand.isEmpty()) putOnDeckInOrder(hand.toList(), "Put your hand onto your deck in any order")
+					if (!hand.isEmpty()) putOnDeckInOrder(hand.toList())
 				}
 			}
 		}
@@ -320,7 +323,7 @@ object Messenger : KingdomCard("Messenger", 4), Action, WhenGainThis {
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(2)
-		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?", Messenger)) putDeckIntoDiscardPile()
+		mayPutDeckIntoDiscardPile()
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
@@ -427,8 +430,7 @@ object Raze : KingdomCard("Raze", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
 		val options = listOfNotNull(card.takeIf { canMoveSelf }) + hand.toList()
-		val source = if (canMoveSelf) "(this Raze or one from your hand)" else "from your hand"
-		val trashed = chooseCard(AnyCard, options, Purpose.TRASH, optional = !canMoveSelf, source = source)
+		val trashed = chooseCard(AnyCard, options, Purpose.TRASH, optional = !canMoveSelf)
 			?: return
 		if (!trash(trashed)) return
 		val looking = lookAtFromDeck(costOf(trashed.def).coins)
@@ -684,6 +686,8 @@ object Disciple : CardDef("Disciple", 5, CardType.TRAVELLER), Action, Traveller 
 object Teacher : CardDef("Teacher", 6, CardType.RESERVE), Action, Trigger {
 	val Pile = GameRule.PileOutsideSupply(Teacher, 5)
 
+	enum class Words : CardWord { WHICH_TOKEN }
+
 	override suspend fun Play.effect() {
 		moveSelf(tavernMat)
 	}
@@ -691,7 +695,7 @@ object Teacher : CardDef("Teacher", 6, CardType.RESERVE), Action, Trigger {
 	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: Card): Response? =
 		if (occurrence.player == player) {
 			mayCall(card) {
-				val token = choose(PileToken.PLUS, "Move which token to an Action Supply pile with none of your tokens?")
+				val token = choose(PileToken.PLUS, Words.WHICH_TOKEN)
 				moveToken(token, actionSupplyPiles.filter { tokensOn(it).isEmpty() })
 			}
 		} else {
@@ -768,10 +772,7 @@ object Mission : Event("Mission", 4) {
 object Pilgrimage : Event("Pilgrimage", 4, Limit.ONCE_PER_TURN) {
 	override suspend fun EventScope.effect() {
 		if (!turnJourneyTokenOver()) return
-		val chosen = chooseCards(
-			"Choose up to 3 differently named cards you have in play: you gain a copy of each, in the order you name them",
-			inPlay, Purpose.GAIN, max = 3, rule = CardRule.DifferentNames,
-		)
+		val chosen = chooseCards(AnyCard, inPlay, Purpose.GAIN_COPY, max = 3, rule = CardRule.DifferentNames)
 		for (card in chosen) gainCopyOf(card.def)
 	}
 }
@@ -781,6 +782,8 @@ object Pilgrimage : Event("Pilgrimage", 4, Limit.ONCE_PER_TURN) {
  * the one you choose, and gain a Gold only if that was all of it.
  */
 object Quest : Event("Quest", 0) {
+	enum class Words : CardWord { PROMPT }
+
 	enum class Choice : WordedChoice {
 		ATTACK,
 		CURSES,
@@ -789,7 +792,7 @@ object Quest : Event("Quest", 0) {
 	}
 
 	override suspend fun EventScope.effect() {
-		val discarded = when (choose(Choice.entries, "Quest: discard for a Gold?")) {
+		val discarded = when (choose(Choice.entries, Words.PROMPT)) {
 			Choice.ATTACK -> discardAll(chooseCards(ofType(CardType.ATTACK), hand, Purpose.DISCARD, min = 1, max = 1)).size == 1
 			Choice.CURSES -> discardAll(hand.filter { it.def == Curse }.take(2)).size == 2
 			Choice.SIX_CARDS -> discardAll(chooseCards(AnyCard, hand, Purpose.DISCARD, min = 6, max = 6)).size == 6

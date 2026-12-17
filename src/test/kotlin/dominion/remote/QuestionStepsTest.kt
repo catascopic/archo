@@ -2,6 +2,7 @@ package dominion.remote
 
 import dominion.cards.Chancellor
 import dominion.cards.Chapel
+import dominion.cards.Courtier
 import dominion.cards.Copper
 import dominion.cards.Estate
 import dominion.cards.Gold
@@ -110,16 +111,30 @@ class QuestionStepsTest : CardTest(players = 3) {
 	fun `an option question says whether the card wrote its own prompt`() {
 		alice.script.options(Pawn.Choice.CARD, Pawn.Choice.ACTION)
 		play(Pawn)
+		game.put(alice.hand, Copper)
+		alice.script.pick(Copper)
+		alice.script.options(Courtier.Choice.COINS)
+		play(Courtier)
+
+		val (pawn, courtier) = alice.script.severalChoices
+		assertFalse(pawn.ownPrompt, "Pawn's is the plain \"Choose two\"")
+		assertFalse((asked(pawn, 2).ask as Ask.Options).ownPrompt)
+		val sent = asked(courtier, 1).ask as Ask.Options
+		assertTrue(sent.ownPrompt, "Courtier asks its own question")
+		assertEquals(Phrase("Courtier", "PER_TYPE", cards = mapOf("card" to "Copper")), sent.words, "in its own words, with the card revealed")
+	}
+
+	@Test
+	fun `putting the deck into the discard pile is a question of the engine's own, from whichever card asks`() {
 		game.put(alice.deck, Copper)
 		alice.script.yes()
 		play(Chancellor)
 
-		val pawn = alice.script.severalChoices.single()
-		val chancellor = alice.script.optionChoices.single()
-		assertFalse(pawn.ownPrompt, "Pawn's is the plain \"Choose two\"")
-		assertFalse((asked(pawn, 2).ask as Ask.Options).ownPrompt)
-		assertTrue(chancellor.ownPrompt, "Chancellor asks its own question")
-		assertTrue((asked(chancellor).ask as Ask.Option).ownPrompt)
+		val ask = asked(alice.script.optionChoices.single()).ask as Ask.Option
+		assertEquals("putDeckIntoDiscardPile", ask.step)
+		assertFalse(ask.ownPrompt)
+		assertEquals(listOf<CardShaped?>(Chancellor), alice.script.askers)
+		assertTrue(alice.deck.isEmpty(), "yes puts the deck into the discard pile")
 	}
 
 	@Test

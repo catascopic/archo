@@ -645,18 +645,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * "discard 2 cards" and `discardFromHand(0, ANY_NUMBER)` is "any number". With [optional] the
 	 * player may also discard none, even though [min] is above 0: `discardFromHand(2, optional =
 	 * true)` is "you may discard 2 cards", 0 or 2 and nothing between. Returns the discarded
-	 * cards. The prompt is worded from the numbers, with [suffix] after them for what the
-	 * discarding is for ("for +$1 each"), unless [prompt] is given.
+	 * cards. The prompt is worded from the numbers, with [suffix] after them, in the card's own words,
+	 * for what the discarding is for ("for +$1 each": Storeroom's).
 	 */
 	suspend fun discardFromHand(
 		min: Int,
 		max: Int = min,
 		optional: Boolean = false,
-		suffix: String? = null,
-		prompt: String? = null,
-	): List<Card> = discardAll(chooseCards(CardPick(
-		AnyCard, hand, Purpose.DISCARD, min, max, optional, suffix = suffix, source = sourceOf(hand), prompt = prompt?.let { { it } },
-	)))
+		suffix: CardText? = null,
+	): List<Card> = discardAll(chooseCards(CardPick(AnyCard, hand, Purpose.DISCARD, min, max, optional, suffix = suffix, source = sourceOf(hand))))
 
 	/** Sets the top card of the deck aside in [dest] (shuffling first if needed), unseen: Native Village. */
 	fun setAsideFromDeck(dest: Zone): Card? =
@@ -910,7 +907,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * play area is when the spec is checked. A card being played is in play already, so it never
 	 * allows another of itself.
 	 */
-	val actionWithNoCopyInPlay: CardSpec get() = ActionCard.where("that you don't have a copy of in play") { it !in inPlay }
+	val actionWithNoCopyInPlay: CardSpec get() = ActionCard.withNoCopyIn(inPlay)
 
 	/**
 	 * What [card] costs right now (see [Game.costOf]): all of it, $, Potion and Debt. "+$1 per $1
@@ -948,7 +945,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * ([CardRule.DifferentNames]); it can lower how many can be chosen. [step] is for the engine's own
 	 * questions ([Step]), which a client words itself.
 	 */
-	suspend fun chooseCards(
+	internal suspend fun chooseCards(
 		prompt: String,
 		from: Iterable<Card>,
 		purpose: Purpose,
@@ -962,6 +959,18 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		filter: (Card) -> Boolean = { true },
 	): List<Card> = chooseCards(CardPick(AnyCard, from, purpose, min, max, optional, subject, thenGain, prompt = { prompt }, rule = rule, filter = filter, step = step))
 
+	/** Asks for cards, with a prompt in the card's own [words] (Tournament's "gain a Prize or a Duchy onto your deck"). */
+	suspend fun chooseCards(
+		words: CardText,
+		from: Iterable<Card>,
+		purpose: Purpose,
+		min: Int = 0,
+		max: Int = Int.MAX_VALUE,
+		optional: Boolean = false,
+		rule: CardRule? = null,
+		filter: (Card) -> Boolean = { true },
+	): List<Card> = chooseCards(CardPick(AnyCard, from, purpose, min, max, optional, words = words, rule = rule, filter = filter))
+
 	/**
 	 * Asks the question [pick] describes: the one place a choice of cards is asked, which every
 	 * other way of choosing cards comes to. Its options are made afresh each time it's asked, as
@@ -974,9 +983,9 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 			val least = minOf(pick.min, most)
 			if (most == 0) return emptyList()
 			val mayChooseNone = pick.optional && least > 0
-			val text = pick.promptText()
-			val wording = pick.wording ?: if (pick.prompt == null) CardWording(pick.what, pick.min, pick.max, pick.verb, pick.suffix, pick.doneBy) else null
-			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone, pick.rule, wording, pick.step)
+			val text = pick.promptText(player)
+			val wording = pick.wording ?: if (pick.prompt == null && pick.words == null) CardWording(pick.what, pick.min, pick.max, pick.suffix, pick.doneBy) else null
+			val choice = CardChoice(text, pick.purpose, options, least, most, pick.subject, pick.thenGain, mayChooseNone, pick.rule, wording, pick.step, pick.words)
 			val chosen = when (val answer = game.deciderFor(player).chooseCards(game, player, choice)) {
 				is Answer.Chosen -> answer.value
 				is Answer.Instead -> {
@@ -1050,7 +1059,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Asks for one card. Returns null if [optional] and the player declines, or if there's nothing
 	 * to choose. [step] is for the engine's own questions ([Step]), which a client words itself.
 	 */
-	suspend fun chooseCard(
+	internal suspend fun chooseCard(
 		prompt: String,
 		from: Iterable<Card>,
 		purpose: Purpose,
@@ -1064,13 +1073,25 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		chooseOne(CardPick(AnyCard, from, purpose, optional = optional, subject = subject, thenGain = thenGain, prompt = { prompt }, wording = wording, filter = filter, step = step))
 
 	/**
+	 * Asks for one card, with a prompt in the card's own [words], where nothing general says what the
+	 * question is (Secret Passage's "put a card from your hand anywhere in your deck").
+	 */
+	suspend fun chooseCard(
+		words: CardText,
+		from: Iterable<Card>,
+		purpose: Purpose,
+		optional: Boolean,
+		subject: Card? = null,
+		filter: (Card) -> Boolean = { true },
+	): Card? = chooseOne(CardPick(AnyCard, from, purpose, optional = optional, subject = subject, words = words, filter = filter))
+
+	/**
 	 * Asks this player to choose between [min] and [max] cards from [from] that [what] allows, with
 	 * the prompt worded from the choice: the verb from [purpose], the numbers, [what], and where the
 	 * cards are if that's the hand, discard pile or trash. [suffix] adds what the card says after
-	 * that ("twice"). [source] names where the cards are when that isn't one of those ("from the
-	 * Supply"), and [verb] replaces the purpose's verb when the card says something else (Mint
-	 * reveals a card to gain a copy: "Reveal"). Otherwise like the version that takes a prompt and
-	 * a filter.
+	 * that, in its own words (Crown's "twice"). [source] names where the cards are when that isn't
+	 * one of those ("from the Supply"), or null to say nothing. [doneBy] is the player who'll do
+	 * [purpose] with the card, if not this one nor the cards' owner (Swindler's victim, for [Purpose.GIVE]).
 	 */
 	suspend fun chooseCards(
 		what: CardSpec,
@@ -1081,10 +1102,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		optional: Boolean = false,
 		subject: Card? = null,
 		thenGain: GainLimit? = null,
-		suffix: String? = null,
-		source: String? = sourceOf(from),
-		verb: String? = null,
-	): List<Card> = chooseCards(CardPick(what, from, purpose, min, max, optional, subject, thenGain, suffix, source, verb, doneBy = otherOwnerOf(from)))
+		suffix: CardText? = null,
+		source: String? = sourceOf(from, what),
+		rule: CardRule? = null,
+	): List<Card> = chooseCards(CardPick(what, from, purpose, min, max, optional, subject, thenGain, suffix, source, rule = rule, doneBy = otherOwnerOf(from)))
 
 	/** Asks for one card that [what] allows, with a prompt worded from the choice ([chooseCards]). */
 	suspend fun chooseCard(
@@ -1094,28 +1115,38 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		optional: Boolean,
 		subject: Card? = null,
 		thenGain: GainLimit? = null,
-		suffix: String? = null,
-		source: String? = sourceOf(from),
-		verb: String? = null,
+		suffix: CardText? = null,
+		source: String? = sourceOf(from, what),
+		doneBy: Player? = null,
 	): Card? = chooseOne(
-		CardPick(what, from, purpose, optional = optional, subject = subject, thenGain = thenGain, suffix = suffix, source = source, verb = verb, doneBy = otherOwnerOf(from)),
+		CardPick(what, from, purpose, optional = optional, subject = subject, thenGain = thenGain, suffix = suffix, source = source, doneBy = doneBy?.name ?: otherOwnerOf(from)),
 	)
 
 	/**
 	 * Where [from] is, for a prompt: "from your hand", "from Bob's hand", or for cards set aside by
 	 * [revealFromDeck], "you revealed" or "Bob revealed", and by [lookAtFromDeck], "you're looking
 	 * at". Nothing for zones a prompt needn't name. Cards picked out of a zone (the Action cards face
-	 * up in the trash: Necromancer) are from the zone they're all in, as a question sent says.
+	 * up in the trash: Necromancer) are from the zone they're all in, as a question sent says; of those, only the
+	 * ones [what] allows count. Cards from several of this player's zones are "from your discard pile or your hand".
 	 */
-	private fun sourceOf(from: Iterable<Card>): String? {
+	private fun sourceOf(from: Iterable<Card>, what: CardSpec = AnyCard): String? {
 		if (from is SupplyTopCards) return "from ${from.describe()}"
-		if (from !is Zone) return from.map { game.zoneOf(it) }.distinct().singleOrNull()?.let(::sourceOf)
+		if (from !is Zone) {
+			// Where the cards [what] allows are: those the question offers (Death Cart's Action cards, not the rest of the hand).
+			val zones = from.filter { what.matches(game, it) }.mapNotNull { game.zoneOf(it) }.distinct()
+			// From several of this player's own zones (Hermit: discard pile or hand; Raze: hand or itself, in play).
+			if (zones.size > 1 && zones.all { it.owner == player.id }) {
+				return zones.map { if (it === inPlay) "your cards in play" else it.phrase }.joinToString(" or ", prefix = "from ")
+			}
+			return zones.singleOrNull()?.let(::sourceOf)
+		}
 		// `?.let(game::player)`: the zone's owner, if it has one. `game::player` is a function reference.
 		val owner = from.owner?.let(game::player)
 		return when {
 			from === game.trash -> "from ${from.phrase}"
 			owner == null -> null
 			from === owner.hand || from === owner.discard -> "from ${from.phrase}"
+			from === owner.inPlay && owner == player -> "you have in play"
 			from.name == REVEALED -> if (owner == player) "you revealed" else "${owner.name} revealed"
 			from is LookingAtZone && owner == player -> "you're looking at"
 			else -> null
@@ -1130,7 +1161,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		(from as? Zone)?.owner?.takeIf { it != player.id }?.let { game.player(it).name }
 
 	/** Asks the player to choose a card from the Supply that passes [filter], without gaining it. */
-	suspend fun chooseFromSupply(
+	internal suspend fun chooseFromSupply(
 		prompt: String,
 		purpose: Purpose,
 		optional: Boolean = false,
@@ -1206,8 +1237,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		from: Iterable<Card>,
 		optional: Boolean = false,
 		thenGain: GainLimit? = null,
-		suffix: String? = null,
-		source: String? = sourceOf(from),
+		suffix: CardText? = null,
+		source: String? = sourceOf(from, what),
 	): Card? =
 		chooseOne(CardPick(what, from, Purpose.TRASH, optional = optional, thenGain = thenGain, suffix = suffix, source = source))
 			?.takeIf { trash(it) }
@@ -1218,8 +1249,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		from: Iterable<Card>,
 		optional: Boolean = false,
 		thenGain: GainLimit? = null,
-		suffix: String? = null,
-		source: String? = sourceOf(from),
+		suffix: CardText? = null,
+		source: String? = sourceOf(from, what),
 	): Card? =
 		chooseOne(CardPick(what, from, Purpose.DISCARD, optional = optional, thenGain = thenGain, suffix = suffix, source = source))
 			?.takeIf { discard(it) }
@@ -1229,8 +1260,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		what: CardSpec,
 		from: Iterable<Card>,
 		optional: Boolean = false,
-		suffix: String? = null,
-		source: String? = sourceOf(from),
+		suffix: CardText? = null,
+		source: String? = sourceOf(from, what),
 	): Card? =
 		chooseOne(CardPick(what, from, Purpose.TOP_DECK, optional = optional, suffix = suffix, source = source))
 			?.takeIf { putOnDeck(it) }
@@ -1240,8 +1271,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		what: CardSpec,
 		from: Iterable<Card>,
 		optional: Boolean = false,
-		suffix: String? = null,
-		source: String? = sourceOf(from),
+		suffix: CardText? = null,
+		source: String? = sourceOf(from, what),
 	): Card? =
 		chooseOne(CardPick(what, from, Purpose.REVEAL, optional = optional, suffix = suffix, source = source))
 			?.also { reveal(it) }
@@ -1262,7 +1293,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		what: CardSpec,
 		thenGain: GainLimit? = null,
 		optional: Boolean = false,
-		suffix: String? = null,
+		suffix: CardText? = null,
 	): Card? = trash(what, from = hand, optional, thenGain, suffix)
 
 	/**
@@ -1278,14 +1309,14 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/**
 	 * Trashes between [min] and [max] cards from the hand, as the player chooses (fewer, if the
 	 * hand is too small). Trashed all at once, so when-trash abilities resolve after every card is
-	 * gone. Returns the trashed cards. The prompt is worded from the numbers unless [prompt] is given.
+	 * gone. Returns the trashed cards. The prompt is worded from the numbers.
 	 *
 	 * For cards that say only how many: `trashFromHand(0, 4)` (Chapel), `trashFromHand(1)` for
 	 * "trash a card", `trashFromHand(0, 1)` for "you may trash a card". When the card names a kind
 	 * of card or uses the trashed card afterwards, use the other `trashFromHand`, of a spec.
 	 */
-	suspend fun trashFromHand(min: Int, max: Int = min, prompt: String? = null): List<Card> =
-		trashAll(chooseCards(CardPick(AnyCard, hand, Purpose.TRASH, min, max, source = sourceOf(hand), prompt = prompt?.let { { it } })))
+	suspend fun trashFromHand(min: Int, max: Int = min): List<Card> =
+		trashAll(chooseCards(CardPick(AnyCard, hand, Purpose.TRASH, min, max, source = sourceOf(hand))))
 
 	/**
 	 * Asks this player to choose one of [options], and returns it. The options can be anything:
@@ -1293,13 +1324,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * shown as its [label]: by default a card's choice as the encyclopedia words it, with [numbers]
 	 * filled in ([labelOf]: Pirate Ship's "+$3" is "+{$coins}" with coins 3), anything else by its `toString()`. [subject] is the card the
 	 * choice is about, if any, so a bot can judge it (Crystal Ball's top card). The prompt is
-	 * "Choose one" unless the card has something to say (what Crystal Ball's top card is).
+	 * "Choose one" unless the card has something to say, in its own [words] (what Crystal Ball's top card is).
 	 * The choice goes into the log ([GameEvent.OptionsChosen]) unless [inLog] is false: for one
 	 * the other players mustn't see made.
 	 */
 	suspend fun <T> choose(
 		options: List<T>,
-		prompt: String? = null,
+		words: CardText? = null,
 		subject: Card? = null,
 		inLog: Boolean = true,
 		asker: CardShaped? = null,
@@ -1307,7 +1338,10 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		label: (T) -> String = { labelOf(it, numbers) },
 	): T = choose(
 		options,
-		OptionChoice(prompt ?: "Choose one", options.map { Option(label(it), it) }, subject, asker, ownPrompt = prompt != null, numbers = numbers),
+		OptionChoice(
+			words?.let { CardWords.say(it, player) } ?: "Choose one", options.map { Option(label(it), it) }, subject, asker,
+			ownPrompt = words != null, numbers = numbers, words = words,
+		),
 		inLog,
 	)
 
@@ -1326,12 +1360,19 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * by default every card in the game, but any card may be named.
 	 */
 	suspend fun nameACard(
-		prompt: String,
 		why: NameFor,
 		asker: CardShaped,
 		about: Player = player,
 		suggestions: List<CardDef> = game.cardsInGame,
 	): CardDef {
+		val prompt = when (why) {
+			NameFor.SKIP -> "Name a card for ${asker.name} to skip"
+			NameFor.TRASH -> "Name a card for ${asker.name} to trash"
+			NameFor.SPARE -> "Name a card for ${asker.name} to leave alone"
+			NameFor.GUESS -> "Name a card, hoping it's your top card"
+			NameFor.BLOCK_GAIN -> "Name a card ${about.name} can't gain with ${asker.name}"
+			NameFor.BLOCK_BUY -> "Name a card ${about.name} can't buy this turn"
+		}
 		val named = ask { it.nameCard(game, player, NameChoice(prompt, why, about, suggestions, asker)) }
 		game.record(GameEvent.CardNamed(player.id, named))
 		return named
@@ -1342,13 +1383,15 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/**
 	 * "You may [purpose] [card]": a yes/no question that says what yes does, and to which card, so
-	 * a bot can judge it without reading [prompt] (Mining Village: `mayDo(TRASH, card)`). Only
+	 * a bot can judge it without reading the prompt (Mining Village: `mayDo(TRASH, card)`). Only
 	 * asks; the card code does the rest. The prompt is worded from the two ("Trash Mining
-	 * Village?"): the log just above it says which card is asking. A question that isn't about
-	 * doing something to one card (Chancellor's) is a [yesNo].
+	 * Village?"), with what the card adds after it, in its own words, [suffix] (Pixie's "to receive
+	 * {boon} twice"). A question that isn't about doing something to one card is a [yesNo].
 	 */
-	suspend fun mayDo(purpose: Purpose, card: Card, prompt: String = yesNoPrompt(purpose, card.def)): Boolean =
-		ask { it.confirm(game, player, YesNoChoice(prompt, purpose, card)) }
+	suspend fun mayDo(purpose: Purpose, card: Card, suffix: CardText? = null): Boolean {
+		val prompt = yesNoPrompt(purpose, card.def, suffix?.let { CardWords.say(it, player) })
+		return ask { it.confirm(game, player, YesNoChoice(prompt, purpose, card, suffix)) }
+	}
 
 	/**
 	 * You may put [card] onto your deck (Herbalist's Treasure, Tiara's gained card, Treasury and
@@ -1358,25 +1401,37 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun mayPutOnDeck(card: Tracked): Boolean =
 		game.isTrackable(card) && mayDo(Purpose.TOP_DECK, card.card) && putOnDeck(card)
 
-	suspend fun yesNo(prompt: String, asker: CardShaped, subject: Card? = null): Boolean =
-		choose(listOf(true, false), prompt, subject, inLog = false, asker = asker) { if (it) "Yes" else "No" }
+	/** A yes or no that isn't about doing something to a card, in the card's own [words] (Sacred Grove's "Receive {boon}?"). */
+	suspend fun yesNo(words: CardText, subject: Card? = null): Boolean =
+		choose(listOf(true, false), words, subject, inLog = false, asker = ownerOf(words.word)) { if (it) "Yes" else "No" }
+
+	/** "You may put your deck into your discard pile" (Chancellor, Messenger, Scavenger): if they do, it goes. Not asked with no deck. */
+	suspend fun mayPutDeckIntoDiscardPile() {
+		if (deck.isEmpty()) return
+		val choice = OptionChoice(
+			"Put your deck into your discard pile?", listOf(Option("Yes", true), Option("No", false)),
+			asker = game.asker, step = Step.PutDeckIntoDiscardPile,
+		)
+		if (choose(listOf(true, false), choice, inLog = false)) putDeckIntoDiscardPile()
+	}
 
 	/**
 	 * "Choose two: …; the choices must be different" (Pawn, Courtier). The player picks [count]
 	 * different options in one go, since they're chosen before any of them happens. Returns them
 	 * in the order [options] lists them, which is the order they happen in. If there are only
 	 * [count] options or fewer, there's nothing to choose, so all of them are returned unasked.
-	 * The prompt is "Choose two" (for 2) unless the card says something else (Courtier).
+	 * The prompt is "Choose two" (for 2) unless the card says something else, in its own [words] (Courtier).
 	 */
 	suspend fun <T> chooseSeveral(
 		options: List<T>,
 		count: Int,
-		prompt: String? = null,
+		words: CardText? = null,
 		label: (T) -> String = { labelOf(it) },
 	): List<T> {
 		if (count <= 0) return emptyList()
 		if (count >= options.size) return options // no choice to make
-		val choice = OptionChoice(prompt ?: "Choose ${inWords(count)}", options.map { Option(label(it), it) }, ownPrompt = prompt != null)
+		val prompt = words?.let { CardWords.say(it, player) } ?: "Choose ${inWords(count)}"
+		val choice = OptionChoice(prompt, options.map { Option(label(it), it) }, ownPrompt = words != null, words = words)
 		val chosen = ask { it.chooseOptions(game, player, choice, count) }
 		require(chosen.size == count && chosen.toSet().size == count && chosen.all { it in options.indices }) {
 			"$player chose options $chosen for \"${choice.prompt}\"; needed $count different ones of ${options.size}"
@@ -1390,8 +1445,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * choose: one card, or cards that are all the same (copies of one card can't be told apart, so
 	 * every order is the same deck).
 	 */
-	suspend fun putOnDeckInOrder(cards: List<Card>, prompt: String? = null) =
-		putOnDeckInOrder(cards, prompt ?: "Put them onto your deck in any order", if (prompt == null) OrderPurpose.TOP_DECK else OrderPurpose.OTHER)
+	suspend fun putOnDeckInOrder(cards: List<Card>) =
+		putOnDeckInOrder(cards, "Put them onto your deck in any order", OrderPurpose.TOP_DECK)
 
 	private suspend fun putOnDeckInOrder(cards: List<Card>, prompt: String, purpose: OrderPurpose) {
 		val order = if (cards.map { it.def }.distinct().size <= 1) cards else ask { it.orderCards(game, player, prompt, cards, purpose) }
@@ -1461,9 +1516,10 @@ internal data class CardPick(
 	val optional: Boolean = false,
 	val subject: Card? = null,
 	val thenGain: GainLimit? = null,
-	val suffix: String? = null,
+	/** What the card adds after the prompt, in its own words ("for +1 Action"). */
+	val suffix: CardText? = null,
 	val source: String? = null,
-	val verb: String? = null,
+	/** The engine's own prompt, worded as it's asked; see [words] for a card's. */
 	val prompt: (() -> String)? = null,
 	val rule: CardRule? = null,
 	val filter: (Card) -> Boolean = { true },
@@ -1473,7 +1529,10 @@ internal data class CardPick(
 	val wording: CardWording? = null,
 	/** Which of the engine's own questions this is, when it is one: see [Step]. */
 	val step: Step? = null,
+	/** The card's own words for the whole prompt, where nothing general says what the question is. */
+	val words: CardText? = null,
 ) {
-	/** The prompt as it reads now. `?.invoke()` calls a lambda that may be null. */
-	fun promptText(): String = prompt?.invoke() ?: choicePrompt(purpose, what, min, max, optional, source, suffix = suffix, verb = verb, doneBy = doneBy)
+	/** The prompt as it reads now, to [to]. `?.invoke()` calls a lambda that may be null. */
+	fun promptText(to: Player): String = words?.let { CardWords.say(it, to) } ?: prompt?.invoke()
+		?: choicePrompt(purpose, what, min, max, optional, source, suffix = suffix?.let { CardWords.say(it, to) }, doneBy = doneBy, rule = rule)
 }

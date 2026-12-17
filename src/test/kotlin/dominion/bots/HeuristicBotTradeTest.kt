@@ -1,5 +1,7 @@
 package dominion.bots
 
+import dominion.cards.Locusts
+import dominion.game.with
 import dominion.game.CardDef
 import dominion.cards.Copper
 import dominion.cards.Curse
@@ -85,7 +87,7 @@ class HeuristicBotTradeTest {
 		assertEquals(setOf<CardDef>(Silver), upgrade.allowedFor(Estate))
 		assertEquals(setOf<CardDef>(Copper, Silver, Gold), mine.allowedFor(Silver), "Treasures only: not Estate or Duchy")
 		val cheaperSharingAType = GainLimit.cheaper(gainsFor = { trashed ->
-			AnyCard.where("sharing a type with it") { gained -> trashed.types.any(gained::isType) }
+			AnyCard.where(Locusts.Words.SHARING.with("card" to trashed)) { gained -> trashed.types.any(gained::isType) }
 		})
 		assertEquals(setOf<CardDef>(Estate), cheaperSharingAType.allowedFor(Duchy), "Locusts: a cheaper Victory card")
 	}

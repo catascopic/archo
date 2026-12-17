@@ -283,7 +283,7 @@ object Adventurer : KingdomCard("Adventurer", 6), Action {
 object Chancellor : KingdomCard("Chancellor", 3), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
-		if (!deck.isEmpty() && yesNo("Put your deck into your discard pile?", Chancellor)) putDeckIntoDiscardPile()
+		mayPutDeckIntoDiscardPile()
 	}
 }
 
@@ -327,9 +327,7 @@ object Thief : KingdomCard("Thief", 4, CardType.ATTACK), Action {
 		}
 		// Only those that haven't moved since: a when-trash ability may have moved one.
 		val inTrash = trashed.filter { game.isTrackable(it) }.map { it.card }
-		for (card in chooseCards(
-			"Gain any of the trashed Treasures",
-			inTrash, Purpose.GAIN)) gain(card)
+		for (card in chooseCards(AnyCard, inTrash, Purpose.GAIN)) gain(card)
 		for ((victim, revealed) in revealedBy) victim.discardAll(revealed)
 	}
 }

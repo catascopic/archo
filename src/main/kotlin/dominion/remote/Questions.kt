@@ -11,7 +11,10 @@ import dominion.game.CardChoice
 import dominion.game.ANY_NUMBER
 import dominion.game.CardRule
 import dominion.game.CardSpec
+import dominion.game.CardText
 import dominion.game.CardWording
+import dominion.game.ownerOf
+import dominion.game.wordKey
 import dominion.game.CostLimit
 import dominion.game.CostRange
 import dominion.game.CostRelation
@@ -68,6 +71,7 @@ internal fun asked(game: Game, choice: CardChoice) = offeredCards(game, choice.o
 		zone = offered.zone,
 		step = choice.step?.let(::stepName),
 		reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
+		words = choice.words?.let(::phrase),
 	),
 ) { reply ->
 	val chosen = cardsById(reply.expect<ClientMessage.Cards>("cards").cards, choice.options)
@@ -92,8 +96,7 @@ internal fun wordingInfo(wording: CardWording) = Wording(
 	allowed = specInfo(wording.what),
 	min = wording.min,
 	max = wording.max.takeIf { it != ANY_NUMBER },
-	verb = wording.verb?.let(::markup),
-	suffix = wording.suffix?.let(::markup),
+	suffix = wording.suffix?.let(::phrase),
 	doneBy = wording.doneBy,
 	to = wording.to,
 	downTo = wording.downTo,
@@ -107,7 +110,17 @@ private fun stepName(step: Step): String = when (step) {
 	Step.PlayFirst -> "playFirst"
 	Step.DiscardOrPutBack -> "discardOrPutBack"
 	is Step.React -> "react"
+	Step.PutDeckIntoDiscardPile -> "putDeckIntoDiscardPile"
 }
+
+/** A card's own words, as the protocol sends them ([Phrase]). */
+internal fun phrase(text: CardText) = Phrase(
+	card = ownerOf(text.word).name,
+	key = wordKey(text.word),
+	numbers = text.args.numbers,
+	cards = text.args.cards,
+	players = text.args.players.mapValues { it.value.id.index },
+)
 
 /** What set off a response window, as the protocol says it ([ReactingTo]). */
 private fun reactingTo(occasion: Occasion) = ReactingTo(occasion.kind.wireName(), occasion.by.index, occasion.cards.map { it.name })
@@ -142,7 +155,8 @@ internal fun specInfo(spec: CardSpec): SpecInfo {
 		},
 		except = qualifiers.filterIsInstance<CardSpec.Except>().map { it.card.name },
 		exceptTypes = qualifiers.filterIsInstance<CardSpec.ExceptTypes>().flatMap { it.types.map { type -> "$type" } },
-		where = qualifiers.filterIsInstance<CardSpec.Where>().map { markup(it.description) },
+		noCopyInPlay = qualifiers.any { it is CardSpec.NoCopyInPlay },
+		where = qualifiers.filterIsInstance<CardSpec.Where>().map { phrase(it.text) },
 	)
 }
 
@@ -177,14 +191,14 @@ internal fun asked(game: Game, choice: BuyChoice) = Asked(
 internal fun asked(choice: OptionChoice) = Asked(Ask.Option(
 	choice.labels.map(::markup), choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) },
 	ownPrompt = choice.ownPrompt, step = choice.step?.let(::stepName), reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
-	numbers = choice.numbers,
+	numbers = choice.numbers, words = choice.words?.let(::phrase),
 )) { reply ->
 	reply.expect<ClientMessage.Option>("an option").index.also { if (it !in choice.options.indices) bad("There's no option $it") }
 }
 
 internal fun asked(choice: OptionChoice, count: Int) = Asked(Ask.Options(
 	choice.labels.map(::markup), count, choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) },
-	ownPrompt = choice.ownPrompt,
+	ownPrompt = choice.ownPrompt, words = choice.words?.let(::phrase),
 )) { reply ->
 	val indexes = reply.expect<ClientMessage.Options>("options").indexes
 	if (indexes.size != count || indexes.toSet().size != count) bad("Choose $count different options")
@@ -192,7 +206,7 @@ internal fun asked(choice: OptionChoice, count: Int) = Asked(Ask.Options(
 	indexes
 }
 
-internal fun asked(choice: YesNoChoice) = Asked(Ask.YesNo(choice.purpose.name, seenCard(choice.card))) { reply ->
+internal fun asked(choice: YesNoChoice) = Asked(Ask.YesNo(choice.purpose.name, seenCard(choice.card), choice.suffix?.let(::phrase))) { reply ->
 	reply.expect<ClientMessage.YesNo>("yes or no").yes
 }
 

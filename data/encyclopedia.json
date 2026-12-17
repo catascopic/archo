@@ -365,6 +365,9 @@
           "BUY": "+1 Buy",
           "COINS": "+{$3}",
           "GOLD": "Gain a Gold"
+        },
+        "words": {
+          "PER_TYPE": "Choose one per type of {card}"
         }
       },
       {
@@ -427,7 +430,10 @@
         "types": ["Action"],
         "text": [
           "+2 Cards\nEach player with any cards in hand passes one to the next such player to their left, at once. Then you may trash a card from your hand."
-        ]
+        ],
+        "words": {
+          "TO": "to {player}"
+        }
       },
       {
         "name": "Mill",
@@ -507,7 +513,10 @@
         "types": ["Action"],
         "text": [
           "+2 Cards\n+1 Action\nTake a card from your hand and put it anywhere in your deck."
-        ]
+        ],
+        "words": {
+          "ANYWHERE": "Put a card from your hand anywhere in your deck"
+        }
       },
       {
         "name": "Shanty Town",
@@ -707,7 +716,10 @@
         "types": ["Action"],
         "text": [
           "Gain a copy of a card costing up to {$6} that the player to your right gained on their last turn."
-        ]
+        ],
+        "words": {
+          "GAINED": "that {player} gained on their last turn"
+        }
       },
       {
         "name": "Warehouse",
@@ -748,7 +760,10 @@
         "text": [
           "Put this and a card from your hand onto your Island mat.",
           "2{VP}"
-        ]
+        ],
+        "words": {
+          "PROMPT": "Put a card from your hand on your Island mat"
+        }
       },
       {
         "name": "Sailor",
@@ -865,7 +880,10 @@
           "types": ["Action", "Attack"],
           "text": [
             "Reveal a card from your hand. Return up to 2 copies of it from your hand to the Supply. Then each other player gains a copy of it."
-          ]
+          ],
+          "words": {
+            "REVEAL": "Reveal a card from your hand, to return up to 2 copies of it to the Supply"
+          }
         },
         {
           "name": "Embargo",
@@ -873,7 +891,10 @@
           "types": ["Action"],
           "text": [
             "+{$2}\nTrash this to add an Embargo token to a Supply pile. (For the rest of the game, when a player buys a card from that pile, they gain a Curse.)"
-          ]
+          ],
+          "words": {
+            "PROMPT": "Add an Embargo token to a Supply pile"
+          }
         },
         {
           "name": "Explorer",
@@ -913,6 +934,9 @@
           "options": {
             "TOP": "Put it on top",
             "BOTTOM": "Put it back on the bottom"
+          },
+          "words": {
+            "PROMPT": "You look at the bottom card of your deck, {card}"
           }
         },
         {
@@ -1056,6 +1080,9 @@
           "TRASH": "Trash it",
           "DISCARD": "Discard it",
           "PUT_BACK": "Put it back"
+        },
+        "words": {
+          "PROMPT": "You look at your top card, {card}: what do you do with it?"
         }
       },
       {
@@ -1089,7 +1116,10 @@
         "types": ["Action"],
         "text": [
           "+2 Cards\nDiscard any number of cards for +{$1} each.\nEach other player may discard 2 cards, to draw a card."
-        ]
+        ],
+        "words": {
+          "TO_DRAW": "to draw a card"
+        }
       },
       {
         "name": "War Chest",
@@ -1097,7 +1127,10 @@
         "types": ["Treasure"],
         "text": [
           "The player to your left names a card. Gain a card costing up to {$5} that hasn't been named for War Chests this turn."
-        ]
+        ],
+        "words": {
+          "NOT_NAMED": "that wasn't named for War Chest this turn"
+        }
       },
       {
         "name": "Grand Market",
@@ -1215,7 +1248,10 @@
           "types": ["Action", "Attack"],
           "text": [
             "+{$2}\nEach other player may discard a Curse. If they don't, they gain a Curse and a Copper."
-          ]
+          ],
+          "words": {
+            "OR_CURSE": "(or gain a Curse and a Copper)"
+          }
         },
         {
           "name": "Royal Seal",
@@ -1390,7 +1426,11 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+1 Action\nYou may discard a card for +1 Action. You may discard a card for +1 Buy."
-        ]
+        ],
+        "words": {
+          "FOR_ACTION": "for +1 Action",
+          "FOR_BUY": "for +1 Buy"
+        }
       },
       {
         "name": "Stonemason",
@@ -1475,7 +1515,10 @@
         "text": [
           "+2 Cards\nDiscard 2 cards. Each other player gains a Curse unless they reveal a Bane from their hand.",
           "Setup: Add an extra Kingdom card pile costing {$2} or {$3} to the Supply. Its cards are Banes."
-        ]
+        ],
+        "words": {
+          "OR_CURSE": "(the Bane), or gain a Curse"
+        }
       },
       {
         "name": "Baker",
@@ -1546,6 +1589,9 @@
         "options": {
           "THEY_GAIN": "They gain a copy",
           "YOU_GAIN": "You gain a copy"
+        },
+        "words": {
+          "WHO_GAINS": "{player} discarded {card}: who gains a copy?"
         }
       },
       {
@@ -1554,7 +1600,10 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+1 Action\n+{$1}\nYou may set aside a Province from your hand to gain any Reward to your hand. Discard the Province in Clean-up."
-        ]
+        ],
+        "words": {
+          "TO_HAND": "to your hand"
+        }
       },
       {
         "name": "Journeyman",
@@ -1672,6 +1721,9 @@
             "TRASH": "Trash it",
             "DISCARD": "Discard it",
             "PUT_BACK": "Put it back"
+          },
+          "words": {
+            "PROMPT": "You look at your top card, {card}: what do you do with it?"
           }
         },
         {
@@ -1730,7 +1782,10 @@
           "types": ["Action"],
           "text": [
             "+1 Action\nEach player may reveal a Province from their hand. If you do, discard it and gain any Prize (from the Prize pile) or a Duchy, onto your deck. If no-one else does, +1 Card and +{$1}."
-          ]
+          ],
+          "words": {
+            "PRIZE_OR_DUCHY": "Gain a Prize or a Duchy onto your deck"
+          }
         },
         {
           "name": "Bag of Gold",
@@ -2105,6 +2160,9 @@
           "options": {
             "DISCARD": "Discard them",
             "PUT_BACK": "Put them back"
+          },
+          "words": {
+            "PROMPT": "Discard {player:possessive} revealed cards, or put them back?"
           }
         },
         {
@@ -2215,7 +2273,10 @@
         "text": [
           "You may trash this or an Action card from your hand, for +{$5}.",
           "When you gain this, gain 2 Ruins."
-        ]
+        ],
+        "words": {
+          "FOR_COINS": "for +{$5}"
+        }
       },
       {
         "name": "Feodum",
@@ -2494,7 +2555,10 @@
         "types": ["Action"],
         "text": [
           "+1 Buy\nDiscard any number of cards, then draw that many. Then discard any number of cards for +{$1} each."
-        ]
+        ],
+        "words": {
+          "FOR_COINS": "for +{$1} each"
+        }
       },
       {
         "name": "Urchin",
@@ -2720,7 +2784,10 @@
         "types": ["Action", "Duration"],
         "text": [
           "+2 Cards\nSet aside up to 2 cards from your hand face down (under this). At the start of your next turn, put them into your hand."
-        ]
+        ],
+        "words": {
+          "TAKE_BACK": "face down, to take back next turn"
+        }
       },
       {
         "name": "Giant",
@@ -2972,7 +3039,10 @@
         "text": [
           "Put this on your Tavern mat.",
           "At the start of your turn, you may call this, to move your +1 Card, +1 Action, +1 Buy, or +{$1} token to an Action Supply pile you have no tokens on (when you play a card from that pile, you first get that bonus.)\n(This is not in the Supply.)"
-        ]
+        ],
+        "words": {
+          "WHICH_TOKEN": "Move which token to an Action Supply pile with none of your tokens?"
+        }
       }
     ],
     "events": [
@@ -3084,6 +3154,9 @@
           "CURSES": "Discard 2 Curses",
           "SIX_CARDS": "Discard 6 cards",
           "NOTHING": "Discard nothing"
+        },
+        "words": {
+          "PROMPT": "Discard for a Gold?"
         }
       },
       {
@@ -3300,7 +3373,10 @@
         "types": ["Action", "Treasure"],
         "text": [
           "If it's your Action phase, you may play an Action from your hand twice.\nIf it's your Buy phase, you may play a Treasure from your hand twice."
-        ]
+        ],
+        "words": {
+          "TWICE": "twice"
+        }
       },
       {
         "name": "Encampment",
@@ -3545,7 +3621,10 @@
         "types": ["Event"],
         "text": [
           "Look through your discard pile. Shuffle all but up to 5 cards from it into your deck. Gain a Duchy."
-        ]
+        ],
+        "words": {
+          "REST_SHUFFLED": "(the rest are shuffled into your deck)"
+        }
       },
       {
         "name": "Banquet",
@@ -3610,7 +3689,10 @@
         "text": [
           "Add {D2} to a Supply pile.",
           "Setup: Add {D1} to each Supply pile. When a player gains a card in their Buy phase, they take the {D} from its pile."
-        ]
+        ],
+        "words": {
+          "PROMPT": "Add {D2} to a Supply pile"
+        }
       },
       {
         "name": "Triumph",
@@ -3652,7 +3734,10 @@
         "text": [
           "At the start of your Buy phase, you may discard an Action card. If you do, take 2{VP} from here.",
           "Setup: Put 6{VP} here per player."
-        ]
+        ],
+        "words": {
+          "FOR_VP": "to take 2 VP from Arena"
+        }
       },
       {
         "name": "Bandit Fort",
@@ -3806,7 +3891,10 @@
         "text": [
           "+1 Buy\nReceive one of the set-aside Boons (leaving it there).",
           "Setup: Set aside the top 3 Boons face up."
-        ]
+        ],
+        "words": {
+          "PROMPT": "Receive one of the set-aside Boons"
+        }
       },
       {
         "name": "Faithful Hound",
@@ -3840,7 +3928,10 @@
         "types": ["Action", "Fate"],
         "text": [
           "+1 Card\n+1 Action\nDiscard the top Boon. You may trash this to receive that Boon twice.\nHeirloom: Goat"
-        ]
+        ],
+        "words": {
+          "TWICE": "to receive {boon} twice"
+        }
       },
       {
         "name": "Tracker",
@@ -3865,7 +3956,10 @@
         "types": ["Action", "Fate"],
         "text": [
           "If you aren't the player with Lost in the Woods: take it, take 3 Boons, and receive the Boons in any order.\nHeirloom: Lucky Coin"
-        ]
+        ],
+        "words": {
+          "NEXT": "Receive which Boon next?"
+        }
       },
       {
         "name": "Ghost Town",
@@ -3920,6 +4014,9 @@
         "options": {
           "NOW": "Receive it now",
           "NEXT_TURN": "Receive it at the start of your next turn"
+        },
+        "words": {
+          "TOOK": "You took {boon}"
         }
       },
       {
@@ -4037,7 +4134,10 @@
         "types": ["Action", "Fate"],
         "text": [
           "+1 Buy\n+{$3}\nReceive a Boon. If it doesn't give +{$1}, each other player may receive it."
-        ]
+        ],
+        "words": {
+          "RECEIVE": "Receive {boon}?"
+        }
       },
       {
         "name": "Tormentor",
@@ -4077,7 +4177,10 @@
         "types": ["Night", "Duration", "Attack"],
         "text": [
           "Each other player with 5 or more cards in hand discards a copy of a card you have in play (or reveals they can't).\nAt the start of your next turn, +{$3}."
-        ]
+        ],
+        "words": {
+          "COPY": "that's a copy of a card {player} has in play"
+        }
       },
       {
         "name": "Imp",
@@ -4175,7 +4278,10 @@
         "text": [
           "{$1}",
           "When you trash this, you may discard an Action card, to gain a Ghost."
-        ]
+        ],
+        "words": {
+          "FOR_GHOST": "to gain a Ghost"
+        }
       },
       {
         "name": "Goat",
@@ -4264,7 +4370,10 @@
         "types": ["Boon"],
         "text": [
           "You may discard 3 cards to gain a Gold."
-        ]
+        ],
+        "words": {
+          "FOR_GOLD": "to gain a Gold"
+        }
       },
       {
         "name": "The Sun's Gift",
@@ -4343,7 +4452,10 @@
         "types": ["Hex"],
         "text": [
           "Trash the top card of your deck. If it's Copper or Estate, gain a Curse. Otherwise, gain a cheaper card that shares a type with it."
-        ]
+        ],
+        "words": {
+          "SHARING": "sharing a type with {card}"
+        }
       },
       {
         "name": "Misery",
@@ -4380,7 +4492,10 @@
         "types": ["State"],
         "text": [
           "At the start of your turn, you may discard a card to receive a Boon."
-        ]
+        ],
+        "words": {
+          "FOR_BOON": "to receive a Boon"
+        }
       },
       {
         "name": "Deluded",

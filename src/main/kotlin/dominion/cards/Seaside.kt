@@ -11,6 +11,8 @@ import dominion.game.FaceDownMat
 import dominion.game.GameEvent
 import dominion.game.GameRule
 import dominion.game.WordedChoice
+import dominion.game.CardWord
+import dominion.game.with
 import dominion.game.Occurrence
 import dominion.game.Phase
 import dominion.game.Play
@@ -176,6 +178,8 @@ object Haven : KingdomCard("Haven", 2, CardType.DURATION), Action {
  * still takes a card from your hand.
  */
 object Island : KingdomCard("Island", 4), Action, Victory {
+	enum class Words : CardWord { PROMPT }
+
 	override val victoryPoints = 2
 
 	/**
@@ -190,7 +194,7 @@ object Island : KingdomCard("Island", 4), Action, Victory {
 		// A lambda rather than `::Mat`, since the mat needs to know whose it is.
 		val mat = player.extensions.getOrPut { Mat(player.id) }.cards
 		moveSelf(mat)
-		val card = chooseCard(AnyCard, hand, Purpose.REMOVE_FROM_DECK, optional = false, verb = "Put", suffix = "on your Island mat")
+		val card = chooseCard(Words.PROMPT, hand, Purpose.REMOVE_FROM_DECK, optional = false)
 			?: return
 		game.move(card, mat)
 	}
@@ -432,10 +436,12 @@ object Wharf : KingdomCard("Wharf", 5, CardType.DURATION), Action {
  * gains this turn (Pirate's, Blockade's Curses) don't count: those are on your turn.
  */
 object Smugglers : KingdomCard("Smugglers", 3), Action {
+	enum class Words : CardWord { GAINED }
+
 	override suspend fun Play.effect() {
 		val right = game.playerToTheRightOf(player)
 		val theyGained = game.lastTurnOf(right)?.gainedBy(right).orEmpty().map { it.def }.toSet()
-		gainCard((AnyCard costing upTo(6)).where("that $right gained on their last turn") { it in theyGained })
+		gainCard((AnyCard costing upTo(6)).where(Words.GAINED.with("player" to right)) { it in theyGained })
 	}
 }
 
@@ -473,18 +479,13 @@ val SEASIDE: List<KingdomPile> = listOf(
  * with no Supply pile can be revealed, but nothing goes back and nobody gains.
  */
 object Ambassador : KingdomCard("Ambassador", 3, CardType.ATTACK), Action {
+	enum class Words : CardWord { REVEAL }
+
 	override suspend fun Play.effect() {
-		val revealed = chooseCard(
-			"Reveal a card from your hand", 
-			hand, Purpose.RETURN_TO_SUPPLY, optional = false
-		)?: return
+		val revealed = chooseCard(Words.REVEAL, hand, Purpose.RETURN_TO_SUPPLY, optional = false) ?: return
 		reveal(revealed)
-		val returning = chooseCards(
-			"Return up to 2 copies of ${revealed.def} from your hand to the Supply", 
-			hand, Purpose.RETURN_TO_SUPPLY, max = 2
-		) {
-			it.def == revealed.def && canReturnToSupply(it.def)
-		}
+		val returnable = hand.filter { it.def == revealed.def && canReturnToSupply(it.def) }
+		val returning = chooseCards(named(revealed.def), returnable, Purpose.RETURN_TO_SUPPLY, max = 2)
 		returning.forEach { returnToSupply(it) }
 		attack { gainCopyOf(revealed.def) }
 	}
@@ -498,6 +499,8 @@ object Ambassador : KingdomCard("Ambassador", 3, CardType.ATTACK), Action {
  * the last Curse from an Embargoed Curse pile gains it from the token, and the buy gains nothing.
  */
 object Embargo : KingdomCard("Embargo", 2), Action {
+	enum class Words : CardWord { PROMPT }
+
 	/** The Embargo tokens on a Supply pile. */
 	class Tokens : Extension {
 		var count = 0
@@ -507,7 +510,7 @@ object Embargo : KingdomCard("Embargo", 2), Action {
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		if (trashSelf()) {
-			val pile = choose(game.supply.piles, "Add an Embargo token to a Supply pile") { it.name }
+			val pile = choose(game.supply.piles, Words.PROMPT) { it.name }
 			val tokens = pile.extensions.getOrPut(::Tokens)
 			tokens.count += 1
 			game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, tokens.count))
@@ -577,6 +580,8 @@ object Navigator : KingdomCard("Navigator", 4), Action {
  * shuffled first; if it was the only card, top and bottom are the same place, so nothing is asked.
  */
 object PearlDiver : KingdomCard("Pearl Diver", 2), Action {
+	enum class Words : CardWord { PROMPT }
+
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -584,7 +589,7 @@ object PearlDiver : KingdomCard("Pearl Diver", 2), Action {
 		if (deck.isEmpty()) {
 			putOnDeck(bottom)
 		} else {
-			when (choose(Choice.entries, "You look at the bottom card of your deck, ${bottom.def}", subject = bottom)) {
+			when (choose(Choice.entries, Words.PROMPT.with("card" to bottom), subject = bottom)) {
 				Choice.TOP -> putOnDeck(bottom)
 				Choice.BOTTOM -> putOnBottomOfDeck(bottom)
 			}

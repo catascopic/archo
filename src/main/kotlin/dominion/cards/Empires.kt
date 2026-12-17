@@ -18,6 +18,7 @@ import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.WordedChoice
+import dominion.game.CardWord
 import dominion.game.Landmark
 import dominion.game.Phase
 import dominion.game.Play
@@ -119,11 +120,13 @@ object Charm : KingdomCard("Charm", 5), Treasure {
  * otherwise (the Action phase, or played by a throne-room there), an Action.
  */
 object Crown : KingdomCard("Crown", 5), Action, Treasure {
+	enum class Words : CardWord { TWICE }
+
 	override val coinValue = 0
 
 	override suspend fun Play.effect() {
 		val kind = if (turn.phase == Phase.BUY) TreasureCard else ActionCard
-		val card = chooseCard(kind, hand, Purpose.PLAY, optional = true, suffix = "twice") ?: return
+		val card = chooseCard(kind, hand, Purpose.PLAY, optional = true, suffix = Words.TWICE) ?: return
 		playAsThroneRoom(card, times = 2)
 	}
 }
@@ -290,10 +293,7 @@ object Temple : KingdomCard("Temple", 4, CardType.GATHERING), Action, WhenGainTh
 	override suspend fun Play.effect() {
 		plusVp(1)
 		trashAll(
-			chooseCards(
-				"Trash from 1 to 3 differently named cards from your hand", hand, Purpose.TRASH,
-				min = 1, max = 3, rule = CardRule.DifferentNames,
-			)
+			chooseCards(AnyCard, hand, Purpose.TRASH, min = 1, max = 3, rule = CardRule.DifferentNames)
 		)
 		addTokens(1, CommonToken.VP, to = pileOf(Temple))
 	}
@@ -628,8 +628,10 @@ object Advance : Event("Advance", 0) {
  * your deck, which is shuffled even if none are. Then you gain a Duchy.
  */
 object Annex : Event("Annex", 0, debt = 8) {
+	enum class Words : CardWord { REST_SHUFFLED }
+
 	override suspend fun EventScope.effect() {
-		val left = chooseCards(AnyCard, discardPile, Purpose.LEAVE_IN_DISCARD, max = 5, source = null, suffix = "(the rest are shuffled into your deck)")
+		val left = chooseCards(AnyCard, discardPile, Purpose.LEAVE_IN_DISCARD, max = 5, source = null, suffix = Words.REST_SHUFFLED)
 		shuffleIntoDeck(discardPile.filter { it !in left })
 		gain(Duchy)
 	}
@@ -700,8 +702,10 @@ object Windfall : Event("Windfall", 5) {
  * trash too), bought or not.
  */
 object Tax : Event("Tax", 2) {
+	enum class Words : CardWord { PROMPT }
+
 	override suspend fun EventScope.effect() {
-		val pile = choose(game.supply.piles, "Add 2 Debt to a Supply pile") { it.name }
+		val pile = choose(game.supply.piles, Words.PROMPT) { it.name }
 		addTokens(2, CommonToken.DEBT, to = pile)
 	}
 
@@ -793,12 +797,14 @@ object Aqueduct : Landmark("Aqueduct") {
  * left: you may discard one even with none left. Setup: 6 VP per player.
  */
 object Arena : Landmark("Arena") {
+	enum class Words : CardWord { FOR_VP }
+
 	override val vpPerPlayer = 6
 
 	override val inGamesUsingThis = listOf(
 		GameRule.GlobalAbilities(about = "at the start of your Buy phase, you may discard an Action card to take 2 VP from Arena") {
 			atStartOfEachBuyPhase(about = "may discard an Action card to take 2 VP from Arena") {
-				if (discard(ActionCard, hand, optional = true, suffix = "to take 2 VP from Arena") != null) takeVp(2, from = Arena)
+				if (discard(ActionCard, hand, optional = true, suffix = Words.FOR_VP) != null) takeVp(2, from = Arena)
 			}
 		},
 	)

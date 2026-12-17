@@ -12,6 +12,8 @@ import dominion.game.Destination
 import dominion.game.GainLimit
 import dominion.game.GameRule
 import dominion.game.WordedChoice
+import dominion.game.CardWord
+import dominion.game.with
 import dominion.game.Occurrence
 import dominion.game.Play
 import dominion.game.Player
@@ -657,6 +659,8 @@ object NomadCamp : KingdomCard("Nomad Camp", 4), Action {
  * what you put back. Only the others are attacked: Moat protects them.
  */
 object Oracle : KingdomCard("Oracle", 3, CardType.ATTACK), Action {
+	enum class Words : CardWord { PROMPT }
+
 	override suspend fun Play.effect() {
 		discardOrPutBack(this)
 		attack { discardOrPutBack(attacker) }
@@ -666,8 +670,7 @@ object Oracle : KingdomCard("Oracle", 3, CardType.ATTACK), Action {
 	private suspend fun PlayerScope.discardOrPutBack(chooser: PlayerScope) {
 		val revealed = revealFromDeck(2).toList()
 		if (revealed.isEmpty()) return
-		val whose = if (chooser.player == player) "your" else "$player's"
-		when (chooser.choose(Choice.entries, "Discard $whose revealed cards, or put them back?", subject = revealed.first())) {
+		when (chooser.choose(Choice.entries, Words.PROMPT.with("player" to this), subject = revealed.first())) {
 			Choice.DISCARD -> discardAll(revealed)
 			Choice.PUT_BACK -> putOnDeckInOrder(revealed)
 		}

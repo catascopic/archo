@@ -50,6 +50,10 @@ class Encyclopedia:
 		"""The words for one of a card's own choices, by its key ("COINS", "First.COPPER"), with placeholders for numbers; None if there are none."""
 		return self.entries.get(name, {}).get("options", {}).get(key) or None
 
+	def words(self, name: str, key: str) -> str | None:
+		"""A card's own words for its questions, by key ("FOR_ACTION"), with placeholders; None if there are none."""
+		return self.entries.get(name, {}).get("words", {}).get(key) or None
+
 	def pile(self, name: str) -> str | None:
 		"""The name of the pile it's in, for a card in a pile of another name (Sir Michael: "Knights")."""
 		return self.entries.get(name, {}).get("pile")

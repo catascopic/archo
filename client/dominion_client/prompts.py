@@ -1,8 +1,9 @@
 """
 The question's words, made here from what the server says the question is, rather than read from the
 server's English prompt: which cards, how many, what for, and where, or which of the engine's own questions
-it is (its step: the Action phase's, a reaction's). The server's prompt stays as the fallback for what can't
-be worded from data: a card's own prompt, and its option questions' prompts, whose labels are the cards' own text.
+it is (its step: the Action phase's, a reaction's). What a card says in its own words (a prompt of its own, a
+suffix, a condition) comes as a phrase: a key into its encyclopedia entry's "words", with what fills them in.
+The server's prompt stays as the fallback, for a question this client can't word.
 
 Each wording gives its text, with amounts in tokens as everything is ("{$4}"), and the names of the cards
 in it, for painting. The Kotlin it follows is `choicePrompt` and `phrasing` in CardSpec.kt.
@@ -12,28 +13,62 @@ import re
 
 from .encyclopedia import Encyclopedia
 from .messages import (
-	AmountAsk, Ask, BuyAsk, CardsAsk, CostConstraint, Cost, NameAsk, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, PlayerView,
-	ReactingTo, SpecInfo, YesNoAsk, ZoneRef,
+	AmountAsk, Ask, BuyAsk, CardsAsk, CostConstraint, Cost, NameAsk, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, Phrase,
+	PlayerView, ReactingTo, SpecInfo, YesNoAsk, ZoneRef,
 )
 
 type Worded = tuple[str, list[str]]
 
-# A placeholder in a choice's words, for a number the card gives: {cards} is the number, {$coins} the number as
-# $ (the token {$3}), {cards:card} the number with a noun, plural unless it's 1. As fillWords in CardWords.kt.
+# A placeholder in a card's words, for what the card gives: a number ({cards} is the number, {$coins} the number as
+# $ (the token {$3}), {cards:card} the number with a noun, plural unless it's 1), a card ({card}: its name) or a
+# player ({player}: their name, or "you" for the player asked; {player:possessive}: "Bob's" or "your"). One at the
+# start says "You", not "you". As fillWords in CardWords.kt.
 PLACEHOLDER = re.compile(r"\{(\$?)([a-z]\w*)(?::(\w+))?}")
 
 
-def fill_words(template: str, numbers: dict[str, int]) -> str:
-	"""template with its placeholders filled from numbers: "+{$coins}" with coins 3 is "+{$3}"."""
+def fill_words(
+	template: str, numbers: dict[str, int], cards: dict[str, str] | None = None, players: dict[str, str | None] | None = None,
+) -> str:
+	"""
+	template with its placeholders filled: "+{$coins}" with coins 3 is "+{$3}". players are names, or None for the
+	player asked, who is "you". A placeholder with nothing to fill it is a KeyError.
+	"""
 	def fill(match: re.Match) -> str:
-		dollar, name, noun = match.groups()
-		number = numbers[name]
-		if dollar:
-			return f"{{${number}}}"
-		if noun:
-			return f"{number} {noun if number == 1 else noun + 's'}"
-		return str(number)
+		dollar, name, modifier = match.groups()
+		if name in numbers:
+			number = numbers[name]
+			if dollar:
+				words = f"{{${number}}}"
+			elif modifier:
+				words = f"{number} {modifier if number == 1 else modifier + 's'}"
+			else:
+				words = str(number)
+		elif cards and name in cards:
+			words = cards[name]
+		elif players and name in players:
+			player = players[name]
+			if modifier == "possessive":
+				words = "your" if player is None else f"{player}'s"
+			else:
+				words = "you" if player is None else player
+		else:
+			raise KeyError(name)
+		return words[:1].upper() + words[1:] if match.start() == 0 else words
 	return PLACEHOLDER.sub(fill, template)
+
+
+def phrase_words(phrase: Phrase | None, book: Encyclopedia | None, view: PlayerView, seat: int) -> str | None:
+	"""A card's own words, as its encyclopedia entry has them, filled in for the player asked; None without them."""
+	if phrase is None or book is None:
+		return None
+	template = book.words(phrase.card, phrase.key)
+	if template is None:
+		return None
+	try:
+		players = {name: None if index == seat else view.players[index].name for name, index in phrase.players.items()}
+		return fill_words(template, phrase.numbers, phrase.cards, players)
+	except (KeyError, IndexError):
+		return None  # something the server didn't send
 
 
 def word_key(key: OptionKey) -> str:
@@ -65,6 +100,7 @@ def option_labels(ask: OptionAsk | OptionsAsk, book: Encyclopedia) -> tuple[str,
 PHRASING: dict[str, tuple[str, str | None]] = {
 	"PLAY": ("Play", None),
 	"GAIN": ("Gain", None),
+	"GAIN_COPY": ("Choose", "to gain a copy of"),
 	"BUY": ("Buy", None),
 	"TRASH": ("Trash", None),
 	"TRASH_FOR_OPPONENT": ("Choose", "for {by} to trash"),
@@ -73,7 +109,7 @@ PHRASING: dict[str, tuple[str, str | None]] = {
 	"TOP_DECK": ("Put", "onto your deck"),
 	"REVEAL": ("Reveal", None),
 	"PASS": ("Pass", None),
-	"GIVE": ("Choose", None),
+	"GIVE": ("Choose", "for {by} to gain"),
 	"SET_ASIDE": ("Set aside", None),
 	"REMOVE_FROM_DECK": ("Set aside", None),
 	"INHERIT": ("Set aside", "with your Estate token"),
@@ -86,9 +122,6 @@ PHRASING: dict[str, tuple[str, str | None]] = {
 
 # Where a gain goes, when it isn't the discard pile.
 GAIN_TO = {"hand": "to your hand", "deck": "onto your deck", "deckBottom": "to the bottom of your deck"}
-
-# The yes/no that isn't about a card, by the card that asks it.
-YES_NO_QUESTIONS = {name: "Put your deck into your discard pile?" for name in ("Chancellor", "Messenger", "Scavenger")}
 
 # Putting cards in order, by what for.
 ORDER_QUESTIONS = {"topDeck": "Put them onto your deck in any order", "putBack": "Put them back onto your deck in any order"}
@@ -151,36 +184,51 @@ def constraint_words(constraint: CostConstraint) -> str:
 	return {"upTo": "costing up to", "exactly": "costing exactly", "lessThan": "costing less than"}[constraint.relation] + f" {limit}"
 
 
-def noun(spec: SpecInfo, plural: bool = False) -> str:
-	"""The cards a spec allows, without an article: "Treasure other than Copper", "cards costing up to {$4}"."""
+def noun(spec: SpecInfo, plural: bool = False, where: list[str] | None = None) -> str:
+	"""
+	The cards a spec allows, without an article: "Treasure other than Copper", "cards costing up to {$4}". where are
+	its conditions in the cards' own words, worded already (see spec_where), which come last.
+	"""
 	parts = [head_noun(spec, plural)]
 	parts += [constraint_words(constraint) for constraint in spec.costs]
 	parts += [f"other than {name}" for name in spec.except_]
 	if spec.except_types:
 		parts.append("that isn't " + with_article(" or ".join(spec.except_types)))
-	parts += spec.where
+	if spec.no_copy_in_play:
+		parts.append("that you don't have a copy of in play")
+	parts += where or []
 	return " ".join(parts)
+
+
+def spec_where(spec: SpecInfo, book: Encyclopedia | None, view: PlayerView, seat: int) -> list[str] | None:
+	"""A spec's conditions in the cards' own words, or None if any can't be worded here."""
+	words = [phrase_words(phrase, book, view, seat) for phrase in spec.where]
+	return None if None in words else words  # type: ignore[return-value]
 
 
 def names_in(spec: SpecInfo) -> list[str]:
 	return [*(spec.names or ()), *spec.except_]
 
 
-def count_of(spec: SpecInfo, low: int, high: int | None) -> str:
-	"""How many of them: "a Treasure", "2 cards", "up to 4 cards", "any number of Coppers"."""
+def count_of(spec: SpecInfo, low: int, high: int | None, where: list[str] | None = None, rule: str | None = None) -> str:
+	"""
+	How many of them: "a Treasure", "2 cards", "up to 4 cards", "any number of Coppers". Cards that must have different
+	names (rule "differentNames") are "differently named".
+	"""
+	plural = ("differently named " if rule == "differentNames" else "") + noun(spec, plural=True, where=where)
 
 	def cards(n: int) -> str:
-		return with_article(noun(spec)) if n == 1 else f"{n} {noun(spec, plural=True)}"
+		return with_article(noun(spec, where=where)) if n == 1 else f"{n} {plural}"
 
 	if high is not None and low == high:
 		return cards(high)
 	if high is None:
-		return f"any number of {noun(spec, plural=True)}" if low == 0 else f"at least {low} {noun(spec, plural=True)}"
+		return f"any number of {plural}" if low == 0 else f"at least {low} {plural}"
 	if low == 0 and high == 1:
 		return cards(1)
 	if low == 0:
 		return f"up to {cards(high)}"
-	return f"{low} to {high} {noun(spec, plural=True)}"
+	return f"{low} to {high} {plural}"
 
 
 def source_of(zone: ZoneRef | None, view: PlayerView, seat: int, purpose: str) -> str | None:
@@ -196,6 +244,8 @@ def source_of(zone: ZoneRef | None, view: PlayerView, seat: int, purpose: str) -
 	mine = zone.owner == seat
 	if zone.kind in ("HAND", "DISCARD"):
 		return f"from {"your" if mine else view.players[zone.owner].name + "'s"} {zone.name}"
+	if zone.kind == "PLAY" and mine:
+		return "you have in play"
 	if zone.kind == "MOMENTARY":
 		if zone.name == "revealed":
 			return "you revealed" if mine else f"{view.players[zone.owner].name} revealed"
@@ -261,49 +311,81 @@ def step_prompt(ask: CardsAsk, view: PlayerView, seat: int) -> Worded | None:
 	return None
 
 
-def cards_prompt(ask: CardsAsk, view: PlayerView, seat: int) -> Worded | None:
+def several_zones(ask: CardsAsk, seat: int) -> str | None:
+	"""
+	Where the options are when they're in several of the player's own zones: "from your discard pile or your hand"
+	(Hermit), in the order the options are; None if they aren't all the player's.
+	"""
+	zones = list(dict.fromkeys(option.zone for option in ask.options if option.zone is not None))
+	if not zones or any(zone.owner != seat for zone in zones):
+		return None
+	return "from " + " or ".join("your cards in play" if zone.kind == "PLAY" else f"your {zone.name}" for zone in zones)
+
+
+def cards_prompt(ask: CardsAsk, view: PlayerView, seat: int, book: Encyclopedia | None = None) -> Worded | None:
 	if ask.step is not None:
 		return step_prompt(ask, view, seat)
+	if ask.words is not None:
+		return own_words(ask.words, book, view, seat)
 	wording = ask.wording
 	if wording is not None and wording.down_to is not None:
 		return f"Discard down to {wording.down_to} cards in hand", []
 	if wording is None or ask.purpose not in PHRASING:
 		return None
 	if ask.zone is None and len({(option.zone.kind, option.zone.owner) for option in ask.options}) > 1:
-		return None  # from more than one zone (Hermit, Raze): where is said in the server's words
+		source = several_zones(ask, seat)
+		if source is None:
+			return None
+	else:
+		source = source_of(ask.zone, view, seat, ask.purpose)
+	where = spec_where(wording.allowed, book, view, seat)
+	suffix = phrase_words(wording.suffix, book, view, seat)
+	if where is None or wording.suffix is not None and suffix is None:
+		return None  # a card's own words this client hasn't got
 	verb, after = PHRASING[ask.purpose]
 	if after:
 		after = after.format(by=wording.done_by or "them")
-	start = wording.verb or verb
+	start = verb
 	if ask.optional or wording.min == 0 and wording.max == 1:
 		start = f"You may {start.lower()}"
 	text = " ".join(part for part in (
-		start, count_of(wording.allowed, wording.min, wording.max), source_of(ask.zone, view, seat, ask.purpose),
-		GAIN_TO.get(wording.to or "") or after, wording.suffix,
+		start, count_of(wording.allowed, wording.min, wording.max, where, ask.rule), source,
+		GAIN_TO.get(wording.to or "") or after, suffix,
 	) if part)
 	return text, names_in(wording.allowed)
 
 
-def yes_no_prompt(ask: YesNoAsk) -> Worded | None:
+def yes_no_prompt(ask: YesNoAsk, view: PlayerView, seat: int, book: Encyclopedia | None = None) -> Worded | None:
 	if ask.purpose not in PHRASING:
 		return None
+	suffix = phrase_words(ask.suffix, book, view, seat)
+	if ask.suffix is not None and suffix is None:
+		return None
 	verb, after = PHRASING[ask.purpose]
-	return " ".join(part for part in (verb, ask.card.name, after) if part) + "?", [ask.card.name]
+	return " ".join(part for part in (verb, ask.card.name, after, suffix) if part) + "?", [ask.card.name]
 
 
-def option_prompt(ask: OptionAsk, view: PlayerView, seat: int) -> Worded | None:
-	"""A response window's, a yes or no that isn't about a card (by the card that asks), or the plain "Choose one"."""
+def own_words(phrase: Phrase | None, book: Encyclopedia | None, view: PlayerView, seat: int) -> Worded | None:
+	"""A question in the card's own words, with the cards it names."""
+	words = phrase_words(phrase, book, view, seat)
+	return None if words is None or phrase is None else (words, [phrase.card, *phrase.cards.values()])
+
+
+def option_prompt(ask: OptionAsk, view: PlayerView, seat: int, book: Encyclopedia | None = None) -> Worded | None:
+	"""A response window's, the engine's own yes or no, the card's own words, or the plain "Choose one"."""
 	if ask.step == "react" and ask.reacting_to is not None:
 		return react_prompt(ask.reacting_to, all(key.kind != "none" for key in ask.keys), view, seat)
-	if len(ask.keys) == 2 and all(key.kind == "yesNo" for key in ask.keys) and ask.keys[0].card in YES_NO_QUESTIONS:
-		return YES_NO_QUESTIONS[ask.keys[0].card], []
-	return None if ask.own_prompt else ("Choose one", [])
-
-
-def options_prompt(ask: OptionsAsk) -> Worded | None:
-	"""The plain "Choose two", unless the card wrote its own."""
+	if ask.step == "putDeckIntoDiscardPile":
+		return "Put your deck into your discard pile?", []
 	if ask.own_prompt:
-		return None
+		return own_words(ask.words, book, view, seat)
+	return "Choose one", []
+
+
+def options_prompt(ask: OptionsAsk, view: PlayerView, seat: int, book: Encyclopedia | None = None) -> Worded | None:
+	"""The plain "Choose two", unless the card has its own words."""
+	if ask.own_prompt:
+		return own_words(ask.words, book, view, seat)
 	return "Choose " + (COUNT_WORDS[ask.count] if ask.count < len(COUNT_WORDS) else str(ask.count)), []
 
 
@@ -340,17 +422,20 @@ def name_prompt(ask: NameAsk, view: PlayerView) -> Worded | None:
 	return NAME_QUESTIONS[ask.why].format(card=ask.card, about=view.players[ask.about].name), [ask.card]
 
 
-def worded(ask: Ask, view: PlayerView, seat: int, cost_of=lambda name: None) -> Worded | None:
-	"""The question's words from its data, or None where the server's prompt is all there is."""
+def worded(ask: Ask, view: PlayerView, seat: int, cost_of=lambda name: None, book: Encyclopedia | None = None) -> Worded | None:
+	"""
+	The question's words from its data, with the cards' own words from book, or None where the server's prompt is
+	all there is.
+	"""
 	match ask:
 		case CardsAsk():
-			return cards_prompt(ask, view, seat)
+			return cards_prompt(ask, view, seat, book)
 		case YesNoAsk():
-			return yes_no_prompt(ask)
+			return yes_no_prompt(ask, view, seat, book)
 		case OptionAsk():
-			return option_prompt(ask, view, seat)
+			return option_prompt(ask, view, seat, book)
 		case OptionsAsk():
-			return options_prompt(ask)
+			return options_prompt(ask, view, seat, book)
 		case OrderAsk():
 			return (ORDER_QUESTIONS[ask.purpose], []) if ask.purpose in ORDER_QUESTIONS else None
 		case BuyAsk():

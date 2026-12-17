@@ -13,6 +13,8 @@ import dominion.game.CardType
 import dominion.game.Extension
 import dominion.game.GameEvent
 import dominion.game.WordedChoice
+import dominion.game.CardWord
+import dominion.game.with
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.OngoingScope
@@ -71,7 +73,7 @@ object Mint : KingdomCard("Mint", 5), Action, WhenGainThis {
 
 	override suspend fun Play.effect() {
 		val treasure = chooseCard(
-			TreasureCard, hand, Purpose.GAIN, optional = true, verb = "Reveal") ?: return
+			TreasureCard, hand, Purpose.GAIN_COPY, optional = true) ?: return
 		reveal(treasure)
 		gainCopyOf(treasure.def)
 	}
@@ -103,6 +105,8 @@ object Watchtower : KingdomCard("Watchtower", 3), Action, GainReaction {
  * its +Actions are no use there, but Treasures it draws can still be played.
  */
 object CrystalBall : KingdomCard("Crystal Ball", 5), Treasure {
+	enum class Words : CardWord { PROMPT }
+
 	override val coinValue = 1
 
 	override suspend fun Play.effect() {
@@ -111,7 +115,7 @@ object CrystalBall : KingdomCard("Crystal Ball", 5), Treasure {
 		val top = lookAtTopOfDeck() ?: return
 		val canPlay = top.isAction || top.isTreasure
 		val choices = Choice.entries.filter { it != Choice.PLAY || canPlay }
-		when (choose(choices, "You look at your top card, ${top.def}: what do you do with it?", subject = top)) {
+		when (choose(choices, Words.PROMPT.with("card" to top), subject = top)) {
 			Choice.PLAY -> play(top)
 			Choice.TRASH -> trash(top)
 			Choice.DISCARD -> discard(top)
@@ -295,12 +299,14 @@ object Rabble : KingdomCard("Rabble", 5, CardType.ATTACK), Action {
  * stop it.
  */
 object Vault : KingdomCard("Vault", 5), Action {
+	enum class Words : CardWord { TO_DRAW }
+
 	override suspend fun Play.effect() {
 		plusCards(2)
 		val discarded = discardFromHand(0, ANY_NUMBER)
 		plusCoins(discarded.size)
 		for (player in others) {
-			val theirs = player.discardFromHand(2, optional = true, suffix = "to draw a card")
+			val theirs = player.discardFromHand(2, optional = true, suffix = Words.TO_DRAW)
 			if (theirs.size == 2) player.draw(1)
 		}
 	}
@@ -412,6 +418,8 @@ object Collection : KingdomCard("Collection", 5), Treasure {
  * War Chest's gains: the named cards can still be bought or gained other ways.
  */
 object WarChest : KingdomCard("War Chest", 5), Treasure {
+	enum class Words : CardWord { NOT_NAMED }
+
 	override val coinValue = 0 // it gains instead
 
 	class BlockedCards : Extension {
@@ -425,11 +433,10 @@ object WarChest : KingdomCard("War Chest", 5), Treasure {
 	override suspend fun Play.effect() {
 		val blocked = turn.extensions.getOrPut(::BlockedCards)
 		val affordable = AnyCard costing upTo(5)
-		blocked += playerToLeft.nameACard(
-			"Name a card $player can't gain with War Chest", NameFor.BLOCK_GAIN, WarChest, about = player,
+		blocked += playerToLeft.nameACard(NameFor.BLOCK_GAIN, WarChest, about = player,
 			suggestions = game.supply.topCards.map { it.def }.filter { affordable.matches(game, it) && it !in blocked },
 		)
-		gainCard(affordable.where("that wasn't named for War Chest this turn") { it !in blocked })
+		gainCard(affordable.where(Words.NOT_NAMED) { it !in blocked })
 	}
 }
 
@@ -524,10 +531,12 @@ object CountingHouse : KingdomCard("Counting House", 5), Action {
  * each of them even if the other's pile is empty.
  */
 object Mountebank : KingdomCard("Mountebank", 5, CardType.ATTACK), Action {
+	enum class Words : CardWord { OR_CURSE }
+
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
-			if (discard(named(Curse), from = hand, optional = true, suffix = "(or gain a Curse and a Copper)") == null) {
+			if (discard(named(Curse), from = hand, optional = true, suffix = Words.OR_CURSE) == null) {
 				gain(Curse)
 				gain(Copper)
 			}
@@ -545,8 +554,7 @@ object Contraband : KingdomCard("Contraband", 5), Treasure {
 	override suspend fun Play.effect() {
 		produceCoins()
 		plusBuys(1)
-		val named = playerToLeft.nameACard(
-			"Name a card $player can't buy this turn", NameFor.BLOCK_BUY, Contraband, about = player,
+		val named = playerToLeft.nameACard(NameFor.BLOCK_BUY, Contraband, about = player,
 			suggestions = game.supply.topCards.map { it.def },
 		)
 		thisTurn { forbidBuying(named) }

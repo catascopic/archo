@@ -10,6 +10,8 @@ import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.WordedChoice
+import dominion.game.CardWord
+import dominion.game.with
 import dominion.game.MoveReason
 import dominion.game.NameFor
 import dominion.game.Play
@@ -57,9 +59,11 @@ object Conspirator : KingdomCard("Conspirator", 4), Action {
 }
 
 object Courtier : KingdomCard("Courtier", 5), Action {
+	enum class Words : CardWord { PER_TYPE }
+
 	override suspend fun Play.effect() {
 		val revealed = reveal(AnyCard, from = hand) ?: return
-		for (pick in chooseSeveral(Choice.entries, revealed.types.size, prompt = "Choose one per type of ${revealed.def}")) {
+		for (pick in chooseSeveral(Choice.entries, revealed.types.size, Words.PER_TYPE.with("card" to revealed))) {
 			when (pick) {
 				Choice.ACTION -> plusActions(1)
 				Choice.BUY -> plusBuys(1)
@@ -139,6 +143,8 @@ object Lurker : KingdomCard("Lurker", 2), Action {
 }
 
 object Masquerade : KingdomCard("Masquerade", 3), Action {
+	enum class Words : CardWord { TO }
+
 	override suspend fun Play.effect() {
 		plusCards(2)
 		// Everyone with cards in hand passes one to the next such player, all at once: so every
@@ -147,7 +153,7 @@ object Masquerade : KingdomCard("Masquerade", 3), Action {
 		if (passers.size >= 2) {
 			val passes = passers.mapIndexed { i, from ->
 				val receiver = passers[(i + 1) % passers.size]
-				val card = from.chooseCard(AnyCard, from.hand, Purpose.PASS, optional = false, suffix = "to ${receiver.player}")!!
+				val card = from.chooseCard(AnyCard, from.hand, Purpose.PASS, optional = false, suffix = Words.TO.with("player" to receiver))!!
 				card to receiver.hand // `a to b` makes a Pair
 			}
 			// Passing isn't gaining: the card just moves to another player's hand. Its owner
@@ -261,12 +267,12 @@ object Replace : KingdomCard("Replace", 5, CardType.ATTACK), Action {
 }
 
 object SecretPassage : KingdomCard("Secret Passage", 4), Action {
+	enum class Words : CardWord { ANYWHERE }
+
 	override suspend fun Play.effect() {
 		plusCards(2)
 		plusActions(1)
-		val card = chooseCard(
-			"Put a card from your hand anywhere in your deck",
-			hand, Purpose.TOP_DECK, optional = false) ?: return
+		val card = chooseCard(Words.ANYWHERE, hand, Purpose.TOP_DECK, optional = false) ?: return
 		putAnywhereInDeck(card)
 	}
 }
@@ -301,12 +307,9 @@ object Swindler : KingdomCard("Swindler", 3, CardType.ATTACK), Action {
 		attack {
 			val trashed = trashFromDeck() ?: return@attack // `return@attack` leaves just this lambda
 			val sameCost = exactly(costOf(trashed.def)) // the Potion too: Golem for Golem
-			val replacement = attacker.chooseFromSupply(
-				"Choose a card ${sameCost.description} for $player to gain",
-				Purpose.GIVE) {
-				sameCost.matches(game, it)
-			} ?: return@attack
-			gain(replacement)
+			val replacement = attacker.chooseCard(AnyCard costing sameCost, game.supply.topCards, Purpose.GIVE, optional = false, doneBy = player)
+				?: return@attack
+			gain(replacement.def)
 		}
 	}
 }
@@ -351,7 +354,7 @@ object WishingWell : KingdomCard("Wishing Well", 3), Action {
 		plusCards(1)
 		plusActions(1)
 		// Any card can be named; your own cards are the only useful guesses.
-		val named = nameACard("Name a card, hoping it's your top card", NameFor.GUESS, WishingWell,
+		val named = nameACard(NameFor.GUESS, WishingWell,
 			suggestions = game.cardsOf(player).map { it.def }.distinct())
 		for (card in revealFromDeck(1)) {
 			if (card.def == named) putIntoHand(card) else putOnDeck(card)

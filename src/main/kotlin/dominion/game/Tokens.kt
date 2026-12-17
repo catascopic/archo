@@ -191,7 +191,9 @@ fun PlayerScope.moveToken(token: PileToken, to: SupplyPile) {
 suspend fun PlayerScope.moveToken(token: PileToken, piles: List<SupplyPile> = actionSupplyPiles): SupplyPile? {
 	if (piles.isEmpty()) return null
 	// The move is logged, so the choice needn't be.
-	val pile = choose(piles.map { PileForToken(token, it) }, "Move your ${token.label} to a pile", inLog = false).pile
+	val options = piles.map { PileForToken(token, it) }
+	val choice = OptionChoice("Move your ${token.label} to a pile", options.map { Option(it.label, it) }, ownPrompt = true)
+	val pile = choose(options, choice, inLog = false).pile
 	moveToken(token, pile)
 	return pile
 }

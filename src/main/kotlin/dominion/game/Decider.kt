@@ -7,6 +7,9 @@ package dominion.game
 enum class Purpose {
 	PLAY, BUY, GAIN, TRASH, DISCARD, TOP_DECK, REVEAL,
 
+	/** Choosing a card to gain a copy of, which stays where it is (Changeling, from your cards in play; Mint, from your hand). */
+	GAIN_COPY,
+
 	/** Giving a card to another player (Masquerade). */
 	PASS,
 
@@ -91,11 +94,13 @@ data class CardChoice(
 	val rule: CardRule? = null,
 	/**
 	 * What the prompt was worded from, so a client can word it its own way; null when the card
-	 * wrote the prompt itself, or when it's one of the engine's own questions ([step]).
+	 * has words of its own for it ([words]), or when it's one of the engine's own questions ([step]).
 	 */
 	val wording: CardWording? = null,
 	/** Which of the engine's own questions this is (the Buy phase's), for a client to word; null for a card's. */
 	val step: Step? = null,
+	/** The card's own words for the whole prompt, where nothing general says it (Secret Passage's), or null. */
+	val words: CardText? = null,
 ) {
 	/** Whether [chosen] keeps [rule], however many there are. */
 	fun keepsRule(chosen: List<Card>): Boolean = rule?.problemWith(chosen) == null
@@ -104,16 +109,15 @@ data class CardChoice(
 /**
  * What a choice of cards' prompt is worded from, besides its [Purpose] and who is asked: which cards
  * it allows ([what]), how many were asked for ([min] to [max], where [ANY_NUMBER] is any number: not
- * how many there are to pick from), the card's own [verb] where it isn't the purpose's, a [suffix] the card
- * adds ("for +1 Action"), and the player ([doneBy]) who'll do it when it isn't the one asked. A gain
+ * how many there are to pick from), a [suffix] the card adds in its own words ("for +1 Action":
+ * Hamlet's), and the player ([doneBy]) who'll do it when it isn't the one asked. A gain
  * says where the card goes ([to]: "hand", "deck" or "deckBottom"; nothing for the discard pile).
  */
 data class CardWording(
 	val what: CardSpec,
 	val min: Int,
 	val max: Int,
-	val verb: String? = null,
-	val suffix: String? = null,
+	val suffix: CardText? = null,
 	val doneBy: String? = null,
 	val to: String? = null,
 	/** For discarding down: the hand size to discard down to ("discard down to 3 cards in hand"). */
@@ -197,6 +201,8 @@ data class OptionChoice(
 	val step: Step? = null,
 	/** The numbers the options' words have in them, by name (Native Village's "cards": how many on its mat), for a client that words them. */
 	val numbers: Map<String, Int> = emptyMap(),
+	/** The card's own words for the prompt ([ownPrompt]: Crystal Ball's "You look at your top card, {card}"), or null. */
+	val words: CardText? = null,
 ) {
 	val labels: List<String> get() = options.map { it.label }
 }
@@ -207,7 +213,13 @@ data class OptionChoice(
  * bot can judge the question without reading [prompt], as it does a [CardChoice]. See
  * [PlayerScope.mayDo].
  */
-data class YesNoChoice(val prompt: String, val purpose: Purpose, val card: Card)
+data class YesNoChoice(
+	val prompt: String,
+	val purpose: Purpose,
+	val card: Card,
+	/** What the card adds after the question, in its own words (Pixie's "to receive {boon} twice"), or null. */
+	val suffix: CardText? = null,
+)
 
 /** What an [AmountChoice] is for. */
 enum class AmountPurpose { BID, PAY_DEBT, SPEND_COFFERS, DECK_PLACE, OTHER }
@@ -238,6 +250,9 @@ sealed interface Step {
 
 	/** In a response window: which ability resolves next, or whether to use one at all, on [occasion]. */
 	data class React(val occasion: Occasion) : Step
+
+	/** "You may put your deck into your discard pile" (Chancellor, Messenger, Scavenger): yes or no. */
+	data object PutDeckIntoDiscardPile : Step
 }
 
 /**
