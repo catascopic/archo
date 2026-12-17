@@ -207,3 +207,72 @@ class HexPlaces internal constructor(all: List<Hex>, shuffled: List<Hex>) : Card
 	override fun discardedEvent(player: PlayerId, item: Hex) = GameEvent.HexDiscarded(player, item)
 	override fun shuffledEvent(count: Int) = GameEvent.HexesShuffled(count)
 }
+
+// ---- Receiving Boons and Hexes: extensions of PlayerScope ----
+
+/** Where the game's Boons are: there are none in a game without a Fate card, where nothing asks. */
+private val PlayerScope.boonPlaces: BoonPlaces get() = game.boons ?: error("There are no Boons in this game")
+
+/**
+ * "Receive a Boon": take the top one, receive it, then discard it, or keep it until Clean-up if
+ * it says to ([finishWith]). Returns it, or null if there was none to take.
+ */
+suspend fun PlayerScope.receiveBoon(): Boon? {
+	val boon = takeBoon() ?: return null
+	receive(boon)
+	finishWith(boon)
+	return boon
+}
+
+/**
+ * "Take a Boon": the top one (the discard pile is shuffled into a new deck if it's empty), which
+ * stays in front of this player until they [finishWith] it. Null if there's none to take.
+ */
+fun PlayerScope.takeBoon(): Boon? = boonPlaces.take(game, player)
+
+/** Receives [boon], wherever it is: does what it says. Receiving doesn't move it (Druid's stay set aside). */
+suspend fun PlayerScope.receive(boon: Boon) {
+	game.record(GameEvent.BoonReceived(player.id, boon))
+	with(boon) { BoonScope(game, player, boon).effect() }
+}
+
+/** Done receiving [boon], which this player took: it's discarded, unless it says to keep it until Clean-up. */
+fun PlayerScope.finishWith(boon: Boon) = boonPlaces.finish(game, player, boon)
+
+/** Discards the top Boon of the deck, face up, and returns it (Pixie). Null if there's none. */
+fun PlayerScope.discardTopBoon(): Boon? = boonPlaces.discardTop(game, player)
+
+/** The Boons set aside at setup (Druid's), which stay there. */
+val PlayerScope.setAsideBoons: List<Boon> get() = boonPlaces.setAside
+
+/** Where the game's Hexes are: there are none in a game without a Doom card, where nothing asks. */
+private val PlayerScope.hexPlaces: HexPlaces get() = game.hexes ?: error("There are no Hexes in this game")
+
+/**
+ * "Receive a Hex", not as an Attack (Cursed Village's gain, Leprechaun): take the top one,
+ * receive it, then discard it. Returns it, or null if there was none to take.
+ */
+suspend fun PlayerScope.receiveHex(): Hex? {
+	val hex = hexPlaces.take(game, player) ?: return null
+	receive(hex)
+	hexPlaces.discard(game, player, hex)
+	return hex
+}
+
+/**
+ * "Each other player receives the next Hex", an Attack's: this player takes the top Hex, even if
+ * every other player is unaffected (Moat), then each other player the Attack affects receives
+ * it in turn, and then this player discards it (Rules § IV, "Boons and Hexes"). Any Reactions
+ * were revealed when the Attack was played, before this.
+ */
+suspend fun PlayerScope.othersReceiveNextHex() {
+	val hex = hexPlaces.take(game, player) ?: return
+	attack { receive(hex) }
+	hexPlaces.discard(game, player, hex)
+}
+
+/** Receives [hex], which someone took: does what it says. Receiving doesn't move it. */
+suspend fun PlayerScope.receive(hex: Hex) {
+	game.record(GameEvent.HexReceived(player.id, hex))
+	with(hex) { HexScope(game, player, hex).effect() }
+}

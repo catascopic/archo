@@ -14,6 +14,7 @@ import dominion.game.Sight
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dominion.game.moveEstateToken
 
 /**
  * What a remote player is told about the cards: the welcome names them, the encyclopedia says what

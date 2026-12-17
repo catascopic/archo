@@ -20,6 +20,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import dominion.game.discardTopBoon
+import dominion.game.takeBoon
 
 /**
  * Nocturne's round 4: the Boon deck, the twelve Boons, and the Fate cards that need nothing more.

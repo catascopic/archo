@@ -1459,6 +1459,20 @@ pile that started with a token),
 and putting the tokens out is a `GameRule.Setup`, run once before the first hands are dealt.
 Later sets' tokens on piles, and Bane and Obelisk piles (also setup), are the next users.
 
+## Where card code's helpers live
+
+`PlayerScope` holds what card code does with cards: moving them, choosing them, the bonuses
+and the common effects. Those share private helpers, so they stay its members, in one file
+(Kotlin can't spread one class over several). What card code does with one expansion's
+mechanism that isn't cards, though, is written as extension functions on `PlayerScope` in that
+mechanism's file: `moveToken` and `moveEstateToken` in Tokens.kt, `receiveBoon` and
+`othersReceiveNextHex` in Boons.kt, `takeState` and `flipState` in States.kt. Card code calls
+them as it calls members (`receiveBoon()`, inside a `Play` as anywhere), each mechanism is in
+one file, and `PlayerScope` doesn't grow with each set. They use only what `PlayerScope`
+shows; a mechanism's private lookup (`boonPlaces`) moves with it. The cost is an import in
+each card file that uses one. `attack`, in Play.kt, was already written this way. Later sets'
+mechanisms that aren't cards (Artifacts, Projects, Ways, Traits) go the same way.
+
 ## Prosperity
 
 Started in cards/Prosperity.kt with the cards that needed the engine to change first: Mint (its

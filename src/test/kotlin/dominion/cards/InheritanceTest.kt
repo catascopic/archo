@@ -15,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import dominion.game.moveEstateToken
 
 /**
  * Inheritance and the Estate token (round 7 in IDEAS.md). Alice plays; Bob and Carol are the

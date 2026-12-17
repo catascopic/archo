@@ -159,3 +159,39 @@ class CommonTokensOnPile : Extension {
 	override fun shown(): String? =
 		CommonToken.entries.filter { count(it) > 0 }.joinToString { "${count(it)} ${it.label}" }.ifEmpty { null }
 }
+
+// ---- What card code does with tokens on Supply piles and the Estate token: extensions of PlayerScope ----
+
+/** The Action Supply piles, empty ones too: where the Adventures tokens go. A split pile counts by its Randomizer's types. */
+val PlayerScope.actionSupplyPiles: List<SupplyPile> get() = game.supply.piles.filter { CardType.ACTION in it.types }
+
+/**
+ * Sets [card] aside, face up, and moves this player's Estate token to it (Inheritance): it
+ * stays theirs, and on their turns their Estates play it ([EstateToken]).
+ */
+fun PlayerScope.moveEstateToken(to: Card) {
+	setAsideFaceUp(to, "set aside with the Estate token")
+	player.extensions.getOrPut(::EstateToken).card = to
+	game.record(GameEvent.EstateTokenMoved(player.id, to.def))
+}
+
+/** This player's tokens on [pile]. */
+fun PlayerScope.tokensOn(pile: SupplyPile): List<PileToken> = player.extensions.get<PileTokens>()?.on(pile).orEmpty()
+
+/** Puts this player's [token] on [to], from wherever it was. */
+fun PlayerScope.moveToken(token: PileToken, to: SupplyPile) {
+	player.extensions.getOrPut(::PileTokens).put(token, to)
+	game.record(GameEvent.PileTokenMoved(player.id, token, to.name))
+}
+
+/**
+ * This player moves their [token] to one of [piles] they choose, by default any Action Supply
+ * pile (Lost Arts). Returns the pile, or null with none to choose from.
+ */
+suspend fun PlayerScope.moveToken(token: PileToken, piles: List<SupplyPile> = actionSupplyPiles): SupplyPile? {
+	if (piles.isEmpty()) return null
+	// The move is logged, so the choice needn't be.
+	val pile = choose(piles.map { PileForToken(token, it) }, "Move your ${token.label} to a pile", inLog = false).pile
+	moveToken(token, pile)
+	return pile
+}

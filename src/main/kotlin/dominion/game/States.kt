@@ -27,3 +27,37 @@ abstract class State(val name: String) {
 
 	override fun toString() = name
 }
+
+// ---- Taking, returning and flipping States: extensions of PlayerScope ----
+
+/** The States this player has. */
+val PlayerScope.states: List<State> get() = player.states
+
+/** Whether this player has [state]. */
+fun PlayerScope.has(state: State): Boolean = state in player.states
+
+/**
+ * Takes [state]: from the pool, or for one of a kind (Lost in the Woods) from whoever has it.
+ * Nothing if this player has it already.
+ */
+fun PlayerScope.takeState(state: State) {
+	if (has(state)) return
+	val from = if (state.unique) game.holderOf(state) else null
+	from?.removeState(state)
+	player.addState(state)
+	game.record(GameEvent.StateTaken(player.id, state, from?.id))
+}
+
+/** Returns [state], if this player has it, to the pool (Deluded, Envious). Whether they had it. */
+fun PlayerScope.returnState(state: State): Boolean {
+	if (!player.removeState(state)) return false
+	game.record(GameEvent.StateReturned(player.id, state))
+	return true
+}
+
+/** Flips this player's [state] over, to its other side [to] (Miserable to Twice Miserable). */
+fun PlayerScope.flipState(state: State, to: State) {
+	require(has(state)) { "$player doesn't have $state" }
+	player.replaceState(state, to)
+	game.record(GameEvent.StateFlipped(player.id, state, to))
+}

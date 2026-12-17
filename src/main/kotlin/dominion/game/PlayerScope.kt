@@ -778,42 +778,6 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		}
 	}
 
-	// ---- Tokens on Supply piles (Adventures) ----
-
-	/** The Action Supply piles, empty ones too: where the Adventures tokens go. A split pile counts by its Randomizer's types. */
-	val actionSupplyPiles: List<SupplyPile> get() = game.supply.piles.filter { CardType.ACTION in it.types }
-
-	/**
-	 * Sets [card] aside, face up, and moves this player's Estate token to it (Inheritance): it
-	 * stays theirs, and on their turns their Estates play it ([EstateToken]).
-	 */
-	fun moveEstateToken(to: Card) {
-		setAsideFaceUp(to, "set aside with the Estate token")
-		player.extensions.getOrPut(::EstateToken).card = to
-		game.record(GameEvent.EstateTokenMoved(player.id, to.def))
-	}
-
-	/** This player's tokens on [pile]. */
-	fun tokensOn(pile: SupplyPile): List<PileToken> = player.extensions.get<PileTokens>()?.on(pile).orEmpty()
-
-	/** Puts this player's [token] on [to], from wherever it was. */
-	fun moveToken(token: PileToken, to: SupplyPile) {
-		player.extensions.getOrPut(::PileTokens).put(token, to)
-		game.record(GameEvent.PileTokenMoved(player.id, token, to.name))
-	}
-
-	/**
-	 * This player moves their [token] to one of [piles] they choose, by default any Action Supply
-	 * pile (Lost Arts). Returns the pile, or null with none to choose from.
-	 */
-	suspend fun moveToken(token: PileToken, piles: List<SupplyPile> = actionSupplyPiles): SupplyPile? {
-		if (piles.isEmpty()) return null
-		// The move is logged, so the choice needn't be.
-		val pile = choose(piles.map { PileForToken(token, it) }, "Move your ${token.label} to a pile", inLog = false).pile
-		moveToken(token, pile)
-		return pile
-	}
-
 	/**
 	 * Sets [card] aside face up, to be played at the start of this player's next turn (Farmhands,
 	 * when gained): then it's played as [playNow] plays a card, using no Action, in the Action
@@ -853,121 +817,6 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
-	 * At the start of this player's next turn, they do [effect] (Blessed Village's Boon, when its
-	 * gainer chooses then). Like [atEndOfThisTurn], an ability no play set up, about [card], which
-	 * the log names when it happens; it needs nothing of the card, wherever it is by then. Inside
-	 * [effect], use only its receiver (see [Ability]).
-	 */
-	fun atStartOfNextTurn(card: Card, about: String, effect: suspend TriggerScope.() -> Unit) {
-		game.abilities.add(Ability(player, game.track(card), Lifetime.Unlimited, AtStartOfNextTurn(first = false, effect), turn.number, about))
-	}
-
-	// ---- Boons (Nocturne) ----
-
-	/** Where the game's Boons are: there are none in a game without a Fate card, where nothing asks. */
-	private val boonPlaces: BoonPlaces get() = game.boons ?: error("There are no Boons in this game")
-
-	/**
-	 * "Receive a Boon": take the top one, receive it, then discard it, or keep it until Clean-up if
-	 * it says to ([finishWith]). Returns it, or null if there was none to take.
-	 */
-	suspend fun receiveBoon(): Boon? {
-		val boon = takeBoon() ?: return null
-		receive(boon)
-		finishWith(boon)
-		return boon
-	}
-
-	/**
-	 * "Take a Boon": the top one (the discard pile is shuffled into a new deck if it's empty), which
-	 * stays in front of this player until they [finishWith] it. Null if there's none to take.
-	 */
-	fun takeBoon(): Boon? = boonPlaces.take(game, player)
-
-	/** Receives [boon], wherever it is: does what it says. Receiving doesn't move it (Druid's stay set aside). */
-	suspend fun receive(boon: Boon) {
-		game.record(GameEvent.BoonReceived(player.id, boon))
-		with(boon) { BoonScope(game, player, boon).effect() }
-	}
-
-	/** Done receiving [boon], which this player took: it's discarded, unless it says to keep it until Clean-up. */
-	fun finishWith(boon: Boon) = boonPlaces.finish(game, player, boon)
-
-	/** Discards the top Boon of the deck, face up, and returns it (Pixie). Null if there's none. */
-	fun discardTopBoon(): Boon? = boonPlaces.discardTop(game, player)
-
-	/** The Boons set aside at setup (Druid's), which stay there. */
-	val setAsideBoons: List<Boon> get() = boonPlaces.setAside
-
-	// ---- Hexes (Nocturne) ----
-
-	/** Where the game's Hexes are: there are none in a game without a Doom card, where nothing asks. */
-	private val hexPlaces: HexPlaces get() = game.hexes ?: error("There are no Hexes in this game")
-
-	/**
-	 * "Receive a Hex", not as an Attack (Cursed Village's gain, Leprechaun): take the top one,
-	 * receive it, then discard it. Returns it, or null if there was none to take.
-	 */
-	suspend fun receiveHex(): Hex? {
-		val hex = hexPlaces.take(game, player) ?: return null
-		receive(hex)
-		hexPlaces.discard(game, player, hex)
-		return hex
-	}
-
-	/**
-	 * "Each other player receives the next Hex", an Attack's: this player takes the top Hex, even if
-	 * every other player is unaffected (Moat), then each other player the Attack affects receives
-	 * it in turn, and then this player discards it (Rules § IV, "Boons and Hexes"). Any Reactions
-	 * were revealed when the Attack was played, before this.
-	 */
-	suspend fun othersReceiveNextHex() {
-		val hex = hexPlaces.take(game, player) ?: return
-		attack { receive(hex) }
-		hexPlaces.discard(game, player, hex)
-	}
-
-	/** Receives [hex], which someone took: does what it says. Receiving doesn't move it. */
-	suspend fun receive(hex: Hex) {
-		game.record(GameEvent.HexReceived(player.id, hex))
-		with(hex) { HexScope(game, player, hex).effect() }
-	}
-
-	// ---- States (Nocturne) ----
-
-	/** The States this player has. */
-	val states: List<State> get() = player.states
-
-	/** Whether this player has [state]. */
-	fun has(state: State): Boolean = state in player.states
-
-	/**
-	 * Takes [state]: from the pool, or for one of a kind (Lost in the Woods) from whoever has it.
-	 * Nothing if this player has it already.
-	 */
-	fun takeState(state: State) {
-		if (has(state)) return
-		val from = if (state.unique) game.holderOf(state) else null
-		from?.removeState(state)
-		player.addState(state)
-		game.record(GameEvent.StateTaken(player.id, state, from?.id))
-	}
-
-	/** Returns [state], if this player has it, to the pool (Deluded, Envious). Whether they had it. */
-	fun returnState(state: State): Boolean {
-		if (!player.removeState(state)) return false
-		game.record(GameEvent.StateReturned(player.id, state))
-		return true
-	}
-
-	/** Flips this player's [state] over, to its other side [to] (Miserable to Twice Miserable). */
-	fun flipState(state: State, to: State) {
-		require(has(state)) { "$player doesn't have $state" }
-		player.replaceState(state, to)
-		game.record(GameEvent.StateFlipped(player.id, state, to))
-	}
-
-	/**
 	 * Sets up abilities that last for the rest of this turn, for an ability no card's play set up:
 	 * a State's (Envious: Silver and Gold make $1), called [name], which the status shows them by.
 	 * As in a play's `thisTurn`, inside [setUp] `this` is an [OngoingScope].
@@ -977,6 +826,16 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		OngoingScope(game, player, Lifetime.ThisTurn) { does, about, _ ->
 			game.abilities.add(Ability(player, source = null, Lifetime.ThisTurn, does, setUpIn, about, name))
 		}.setUp()
+	}
+
+	/**
+	 * At the start of this player's next turn, they do [effect] (Blessed Village's Boon, when its
+	 * gainer chooses then). Like [atEndOfThisTurn], an ability no play set up, about [card], which
+	 * the log names when it happens; it needs nothing of the card, wherever it is by then. Inside
+	 * [effect], use only its receiver (see [Ability]).
+	 */
+	fun atStartOfNextTurn(card: Card, about: String, effect: suspend TriggerScope.() -> Unit) {
+		game.abilities.add(Ability(player, game.track(card), Lifetime.Unlimited, AtStartOfNextTurn(first = false, effect), turn.number, about))
 	}
 
 	/**
@@ -1076,7 +935,6 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	fun revealHand() {
 		game.record(GameEvent.Revealed(player.id, hand.toList(), wholeHand = true))
 	}
-
 
 	// ---- Decisions ----
 

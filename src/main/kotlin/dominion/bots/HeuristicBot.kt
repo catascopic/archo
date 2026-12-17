@@ -129,6 +129,8 @@ import dominion.game.GainLimit
 import dominion.game.between
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
+import dominion.game.actionSupplyPiles
+import dominion.game.tokensOn
 
 /**
  * A bot that plays by rules of thumb: one for each kind of choice, and [buyRules] for what to

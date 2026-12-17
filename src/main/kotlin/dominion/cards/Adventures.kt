@@ -40,6 +40,10 @@ import dominion.game.WhenGainThis
 import dominion.game.attack
 import dominion.game.between
 import dominion.game.exactly
+import dominion.game.actionSupplyPiles
+import dominion.game.moveEstateToken
+import dominion.game.moveToken
+import dominion.game.tokensOn
 
 // Adventures (2015, with the errata since): Durations, Reserves and Travellers, and the Events
 // and tokens the later rounds add. See IDEAS.md, "Adventures", for the rounds.

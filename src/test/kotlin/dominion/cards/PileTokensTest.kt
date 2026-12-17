@@ -19,6 +19,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import dominion.game.actionSupplyPiles
+import dominion.game.moveToken
 
 /**
  * Adventures' tokens on Supply piles (round 6 in IDEAS.md): the Events that move them, Teacher,

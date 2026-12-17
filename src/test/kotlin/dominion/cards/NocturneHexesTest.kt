@@ -22,6 +22,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import dominion.game.receiveHex
+import dominion.game.takeState
 
 /**
  * Nocturne's round 5: the Hex deck, the twelve Hexes, the States they give, and the Doom cards.

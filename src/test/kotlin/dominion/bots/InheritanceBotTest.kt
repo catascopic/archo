@@ -18,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import dominion.game.moveEstateToken
 
 /** How the bots choose the card for Inheritance, and play their Estates once they have. */
 class InheritanceBotTest {
