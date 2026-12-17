@@ -2348,7 +2348,7 @@ rule for the whole game. Rounds, by what each needs:
 
 ## Nocturne
 
-Being built in rounds: round 1 is done. The set has had no new edition, only errata (Crypt and Tracker in
+Being built in rounds: rounds 1 and 2 are done. The set has had no new edition, only errata (Crypt and Tracker in
 2022; Necromancer's and Idol's texts reworded without changing them), so it goes in one file,
 cards/Nocturne.kt, as the cards read now. It's 33 Kingdom cards; 8 cards outside the Supply in
 5 piles (Imp, Ghost, Will-o'-Wisp, Wish, Bat) and 3 Zombies that start in the trash; 7 Heirlooms;
@@ -2429,6 +2429,19 @@ Empires rounds did.
    - Necromancer: the Zombies go into the trash at setup (a `GameRule.Setup`). "Turn it face
      down for the turn" is a turn extension listing the cards, not a move. Necromancer's choice
      skips those cards and Durations, and plays the card with `playLeavingIt`.
+
+   **Done.** As built:
+   - The spec is `PlayerScope.actionWithNoCopyInPlay`, which Shop and Imp use now too. Raider's
+     stays in Raider: it's about the attacker's play area, and no other card has it yet.
+   - Changeling's rule is a `GameRule.GlobalAbilities` with `whenGains`, which are mandatory, so
+     its "you may" is a yes or no inside, of a new purpose, `EXCHANGE` (protocol 30), that a bot
+     can judge without reading the prompt. The client words it with the server's prompt
+     ("Exchange Silver for a Changeling?"). The bots never exchange, and don't buy Changeling.
+   - Necromancer's face-down cards are `Necromancer.FaceDown`, a turn extension. Its `shown()`
+     goes to clients in the table's shared notes, which now have this turn's extensions after the
+     game's (so War Chest's names reach the client too).
+   - The Zombies are created in the trash by Necromancer's `GameRule.Setup`, and are listed with
+     the cards outside the Supply (`NOCTURNE_NON_SUPPLY`) for the encyclopedia.
 3. **Heirlooms whose Kingdom cards need no Boons or Hexes.** Shepherd with Pasture, Secret Cave
    with Magic Lamp (and the Wish pile), Pooka with Cursed Gold, and Cemetery with Haunted
    Mirror. New:

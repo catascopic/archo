@@ -229,7 +229,8 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 			pileInfo(game, pile, game.extraPileRulesOf(pile).map { it.name } + "not in the Supply").copy(cards = namesTopFirst(pile))
 		},
 		trash = game.trash.map(::seenCard),
-		shared = game.extensions.shown().map(::markup),
+		// The game's notes (Trade Route's mat), and this turn's (War Chest's names, Necromancer's face-down cards).
+		shared = (game.extensions.shown() + game.currentTurn?.extensions?.shown().orEmpty()).map(::markup),
 		inEffect = inEffect(game, viewer).map(::markup),
 		gameEnd = GameEndInfo(
 			provincesLeft = game.supply.pileNamed(Province.name)?.size ?: 0,

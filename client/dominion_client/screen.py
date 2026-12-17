@@ -45,7 +45,7 @@ def add_display_options(parser: argparse.ArgumentParser) -> None:
 # the first type each has.
 TYPE_ORDER = [
 	"Action", "Treasure", "Night", "Duration", "Attack", "Traveller", "Reserve", "Knight", "Victory", "Castle", "Curse", "Reaction",
-	"Command", "Prize", "Reward", "Ruins", "Shelter", "Looter", "Gathering", "Spirit",
+	"Command", "Prize", "Reward", "Ruins", "Shelter", "Looter", "Gathering", "Spirit", "Zombie",
 ]
 
 # Name colors (--colors): the first of these types a card has decides its color; any other card is gray.

@@ -803,7 +803,8 @@ cards; Variable production; Name a card; Triggered ability.* (`DarkAgesTest`)
   a Treasure and a Victory card (Harem) does both; untested, since no such card is in yet. *Magpie.*
 - **Port's when-gain gains a Port whose own when-gain doesn't trigger**, so no third one: the
   gain is told not to raise that card's own when-gain ability (`gainWithoutItsWhenGain`), and
-  other players' when-gain responses still see it. *Port.*
+  other players' when-gain responses still see it. Its pile has 12 cards, as the setup rules
+  say. *Port; Special setup.*
 - **Raze may trash itself or a card from hand**, and looks at one card per $1 of the trashed
   card's cost now (Bridge: a Gold looks at 4). Played again by Throne Room after trashing itself,
   it offers only the hand, and choosing nothing is choosing Raze, which it can't trash: nothing
@@ -1236,6 +1237,35 @@ Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
   turn it plays that Action twice, using no Action. With no Action found it's discarded that turn.
   If the Action is a Duration, Ghost stays in play as long as it does. *Ghost; Throne Room.*
 
+#### Nocturne's Actions, Changeling and Necromancer
+(`NocturneActionsTest`, `ChangelingTest`, `NecromancerTest`)
+
+- **Conclave, Imp and Shop play an Action with no copy in play, by name**, as the play area is
+  then: the card being played is in play, so it never allows another of itself. Conclave's +1
+  Action comes after the card it played, and only if it played one.
+- **Tragic Hero checks the hand after drawing**: with 8 or more cards, it trashes itself and
+  gains a Treasure from the Supply. The gain doesn't depend on the trashing, so Throne Room +
+  Tragic Hero gains two Treasures, though it's trashed only the first time. *Tragic Hero.*
+- **Faithful Hound discarded other than in Clean-up, on anyone's turn, may be set aside**, and
+  goes into its owner's hand at the end of that turn: after Clean-up's draw on their own turn,
+  at the end of the other player's turn on theirs. Discarded in Clean-up, it isn't offered.
+  *Faithful Hound; When you discard this.*
+- **Changeling, played, trashes itself first**, then gains a copy of a card you have in play,
+  from the Supply only. *Changeling; Gain a copy.*
+- **With Changeling in the game, every player gaining a card costing $3 or more may exchange it
+  for a Changeling**, on anyone's turn: the card goes back to its pile from wherever it was gained
+  to (the hand, for a Den of Sin), and the Changeling goes to the discard pile. The card was
+  still gained (the turn's gains count it); the Changeling wasn't. Not offered for a Changeling,
+  with none left, or for a card with no pile (Zombies). *Changeling 1–4; Exchanging.*
+- **The Zombies start in the trash** when Necromancer is in the game, and belong to no pile.
+- **Necromancer turns the card face down before playing it**, so neither it nor a Necromancer it
+  leads to can choose it again this turn; next turn it's face up. It's a non-Duration Action,
+  played where it lies (`playLeavingIt`). Face down it's still seen by everyone, and the table's
+  notes say which cards are. *Necromancer 1–3.*
+- **Zombie Mason's gain is optional**, up to $1 more than the trashed card; Zombie Apprentice's
+  trash is optional, and gives nothing without it; Zombie Spy looks (doesn't reveal) and its
+  player chooses.
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words
@@ -1311,7 +1341,7 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   so Ironworks, Replace and "if you do" get nothing, not even for the substitute. (Possession's
   is handled, as a one-off at the start of `gain` that checks for a controller; Trader will
   need a when-would-gain window.) Current Trader
-  and Changeling *exchange* a card already gained: Ironworks counts the original (checking its
+  and Changeling (both handled) *exchange* a card already gained: Ironworks counts the original (checking its
   types back in the Supply), and the Silver or Changeling wasn't gained at all. *Trader (1V);
   Trader; Possession; Exchanging.* So `gain` returning `null` must mean "didn't gain", and a
   when-would-gain window has to run before the card moves.
@@ -1319,8 +1349,10 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
 - **Cards gained to your hand or deck go there directly**, before any when-gain abilities.
 
 ### Playing cards in odd ways
-- **Captain, Necromancer, Prince** also play cards they leave where they are (see Band of Misfits
-  under Handled); Captain and Prince need Durations first.
+- **Captain and Prince** also play cards they leave where they are (see Band of Misfits and
+  Necromancer under Handled); they need Durations first.
+- **Necromancer playing a throne-room that plays a Duration**: the Duration's later play from the
+  throne-room should stop after this turn (*Necromancer 4*). Untested.
 - **Durations still to come:** "the next time" Durations (Cage, Search), discarded the same turn
   if they trigger then.
 - **Prince** sets the card aside and plays it each turn.

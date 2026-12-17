@@ -320,4 +320,5 @@ private fun phrasing(purpose: Purpose, doneBy: String? = null): Pair<String, Str
 	Purpose.TAKE_INTO_HAND -> "Take" to "into your hand"
 	Purpose.LEAVE_IN_DISCARD -> "Leave" to "in your discard pile"
 	Purpose.REACT -> "Reveal" to null
+	Purpose.EXCHANGE -> "Exchange" to null
 }

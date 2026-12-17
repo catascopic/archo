@@ -918,6 +918,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
+	 * "An Action card you don't have a copy of in play" (Shop, Conclave, Imp), judged by name as the
+	 * play area is when the spec is checked. A card being played is in play already, so it never
+	 * allows another of itself.
+	 */
+	val actionWithNoCopyInPlay: CardSpec get() = ActionCard.where("that you don't have a copy of in play") { it !in inPlay }
+
+	/**
 	 * What [card] costs right now (see [Game.costOf]): all of it, $, Potion and Debt. "+$1 per $1
 	 * it costs" (Salvager) reads its `coins`.
 	 */

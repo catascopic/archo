@@ -3648,6 +3648,15 @@
     "set": "Nocturne",
     "cards": [
       {
+        "name": "Faithful Hound",
+        "cost": { "coins": 2 },
+        "types": ["Action", "Reaction"],
+        "text": [
+          "+2 Cards",
+          "When you discard this other than during Clean-up, you may set it aside, and put it into your hand at end of turn."
+        ]
+      },
+      {
         "name": "Guardian",
         "cost": { "coins": 2 },
         "types": ["Night", "Duration"],
@@ -3662,6 +3671,15 @@
         "types": ["Night"],
         "text": [
           "For each card you've gained this turn, you may trash a card from your hand or a Copper you have in play."
+        ]
+      },
+      {
+        "name": "Changeling",
+        "cost": { "coins": 3 },
+        "types": ["Night"],
+        "text": [
+          "Trash this. Gain a copy of a card you have in play.",
+          "In games using this, when you gain a card costing {$3} or more, you may exchange it for a Changeling."
         ]
       },
       {
@@ -3683,6 +3701,14 @@
         ]
       },
       {
+        "name": "Conclave",
+        "cost": { "coins": 4 },
+        "types": ["Action"],
+        "text": [
+          "+{$2}\nYou may play an Action card from your hand that you don't have a copy of in play. If you do, +1 Action."
+        ]
+      },
+      {
         "name": "Devil's Workshop",
         "cost": { "coins": 4 },
         "types": ["Night"],
@@ -3696,6 +3722,15 @@
         "types": ["Night"],
         "text": [
           "Trash a card from your hand. Gain a cheaper Spirit from one of the Spirit piles."
+        ]
+      },
+      {
+        "name": "Necromancer",
+        "cost": { "coins": 4 },
+        "types": ["Action"],
+        "text": [
+          "Choose a face up, non-Duration Action card in the trash. Turn it face down for the turn, and play it, leaving it there.",
+          "Setup: Put the 3 Zombies into the trash."
         ]
       },
       {
@@ -3721,6 +3756,14 @@
         "text": [
           "At the start of your next turn, +2 Cards.",
           "This is gained to your hand (instead of your discard pile)."
+        ]
+      },
+      {
+        "name": "Tragic Hero",
+        "cost": { "coins": 5 },
+        "types": ["Action"],
+        "text": [
+          "+3 Cards\n+1 Buy\nIf you have 8 or more cards in hand (after drawing), trash this and gain a Treasure."
         ]
       },
       {
@@ -3753,6 +3796,30 @@
         "types": ["Action", "Spirit"],
         "text": [
           "+1 Card\n+1 Action\nReveal the top card of your deck. If it costs {$2} or less, put it into your hand.\n(This is not in the Supply.)"
+        ]
+      },
+      {
+        "name": "Zombie Apprentice",
+        "cost": { "coins": 3 },
+        "types": ["Action", "Zombie"],
+        "text": [
+          "You may trash an Action card from your hand for +3 Cards and +1 Action."
+        ]
+      },
+      {
+        "name": "Zombie Mason",
+        "cost": { "coins": 3 },
+        "types": ["Action", "Zombie"],
+        "text": [
+          "Trash the top card of your deck. You may gain a card costing up to {$1} more than it."
+        ]
+      },
+      {
+        "name": "Zombie Spy",
+        "cost": { "coins": 3 },
+        "types": ["Action", "Zombie"],
+        "text": [
+          "+1 Card\n+1 Action\nLook at the top card of your deck. Discard it or put it back."
         ]
       }
     ]

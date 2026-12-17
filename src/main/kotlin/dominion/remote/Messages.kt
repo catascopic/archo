@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 29
+const val PROTOCOL_VERSION = 30
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -463,7 +463,7 @@ sealed interface Ask {
 	@SerialName("options")
 	data class Options(val options: List<String>, val count: Int, val subject: SeenCard? = null, val keys: List<OptionKey> = emptyList()) : Ask
 
-	/** Yes or no, where yes does [purpose] to [card]. Reply with [ClientMessage.YesNo]. */
+	/** Yes or no, where yes does [purpose] to [card]. "EXCHANGE" (since protocol 30) is Changeling's: exchange [card] for a Changeling. Reply with [ClientMessage.YesNo]. */
 	@Serializable
 	@SerialName("yesNo")
 	data class YesNo(val purpose: String, val card: SeenCard) : Ask
@@ -756,7 +756,7 @@ data class PlayerView(
 	/** Piles outside the Supply (Joust's Rewards). */
 	val otherPiles: List<PileInfo>,
 	val trash: List<SeenCard>,
-	/** What cards keep for the whole game, in words ("Trade Route mat: 2 tokens"). */
+	/** What cards keep for the whole game, and for this turn, in words ("Trade Route mat: 2 tokens", "Face down in the trash: Zombie Spy"). */
 	val shared: List<String>,
 	/** What's in effect, in words, as the console's status says it. */
 	val inEffect: List<String>,

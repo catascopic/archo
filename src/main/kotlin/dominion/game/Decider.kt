@@ -51,6 +51,12 @@ enum class Purpose {
 	 * are shuffled in). Best is junk, kept out of the deck for a while.
 	 */
 	LEAVE_IN_DISCARD,
+
+	/**
+	 * Exchanging a card for another ("you may exchange it for a Changeling"): the card goes back to
+	 * its pile and the other comes instead. A yes or no about the card given up.
+	 */
+	EXCHANGE,
 }
 
 /** A request to pick between [min] and [max] of [options]. */

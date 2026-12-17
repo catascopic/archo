@@ -1076,7 +1076,7 @@ class Client:
 			# A pile of different cards that may be looked through (Castles) has them listed below it, top first.
 			if pile.cards:
 				self.line(f"  {"".ljust(NAME_WIDTH)} {self.screen.in_order(list(pile.cards))}")
-		for text in view.shared:  # shared mats (Trade Route)
+		for text in view.shared:  # shared mats (Trade Route), and this turn's notes (Necromancer's face-down cards)
 			self.line(f"  {text}")
 		# A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.
 		for pile in view.other_piles:

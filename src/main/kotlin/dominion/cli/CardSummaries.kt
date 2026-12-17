@@ -417,6 +417,14 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Imp to "+2 Cards. You can play an Action from your hand that you don't have a copy of in play.",
 	Ghost to "Night. Reveal cards until an Action; discard the others and set it aside. At the start of your next turn, play it twice.",
 	WillOWisp to "+1 Card, +1 Action. Reveal your top card: if it costs \$2 or less, put it into your hand.",
+	Conclave to "+\$2. You can play an Action from your hand that you don't have a copy of in play; if you do, +1 Action.",
+	TragicHero to "+3 Cards, +1 Buy. Then with 8 or more cards in hand, trash this and gain a Treasure.",
+	FaithfulHound to "+2 Cards. When you discard it other than in Clean-up, you can set it aside, to put into your hand at the end of the turn.",
+	Changeling to "Night. Trash this; gain a copy of a card you have in play. In games with it, gaining a card costing \$3 or more, you can exchange it for a Changeling.",
+	Necromancer to "Play a face-up non-Duration Action from the trash, leaving it there, face down for the turn. Setup: the 3 Zombies go into the trash.",
+	ZombieApprentice to "You can trash an Action from your hand for +3 Cards and +1 Action.",
+	ZombieMason to "Trash your top card. You can gain a card costing up to \$1 more than it.",
+	ZombieSpy to "+1 Card, +1 Action. Look at your top card; discard it or put it back.",
 
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )

@@ -40,6 +40,7 @@ import dominion.cards.Curse
 import dominion.cards.DeathCart
 import dominion.cards.DevilsWorkshop
 import dominion.cards.Exorcist
+import dominion.cards.FaithfulHound
 import dominion.cards.Monastery
 import dominion.cards.Demesne
 import dominion.cards.Diadem
@@ -162,6 +163,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			Purpose.TRASH -> isJunk(game, player, choice.card.def) || surplus(game, player, choice.card.def) > 0
 			// The top card of its deck (Jack of All Trades): discarded unless it's worth drawing.
 			Purpose.DISCARD -> !worthTopDecking(game, player, choice.card)
+			// Changeling: what it chose to gain is what it wants, not a Changeling.
+			Purpose.EXCHANGE -> false
 			else -> true
 		})
 
@@ -286,6 +289,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			Purpose.REACT -> listOfNotNull(
 				options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
 			)
+			Purpose.EXCHANGE -> emptyList()
 		}
 		return fitToLimits(game, preferred, choice)
 	}
@@ -780,8 +784,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	private fun wantsToRespond(game: Game, player: Player, source: Card, subject: Card?): Boolean {
 		if (source.def is AttackReaction) return source !in revealedSinceLastPlay(game, player)
 		if (source.def == HorseTraders) return true
-		// Clerk, Guard Dog and Caravan Guard: always worth playing
-		if (source == subject || source.def == Tunnel || source.def == Clerk || source.def == GuardDog || source.def == CaravanGuard) return true
+		// Clerk, Guard Dog and Caravan Guard: always worth playing. Faithful Hound: always worth having back in hand.
+		if (source == subject || source.def == Tunnel || source.def == Clerk || source.def == GuardDog || source.def == CaravanGuard || source.def == FaithfulHound) return true
 		// Urchin into a Mercenary, a terminal: only if the deck has room for one more.
 		if (source.def == Urchin) return roomForAnotherTerminal(game, player)
 		if (source.def in RESERVES) return wantsToCall(game, player, source.def, subject)

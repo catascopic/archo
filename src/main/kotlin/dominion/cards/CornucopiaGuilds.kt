@@ -136,8 +136,7 @@ object Shop : KingdomCard("Shop", 3), Action {
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusCoins(1)
-		val notInPlay = ActionCard.where("that you don't have a copy of in play") { it !in inPlay }
-		val action = chooseCard(notInPlay, hand, Purpose.PLAY, optional = true) ?: return
+		val action = chooseCard(actionWithNoCopyInPlay, hand, Purpose.PLAY, optional = true) ?: return
 		play(action)
 	}
 }

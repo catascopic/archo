@@ -1,6 +1,7 @@
 package dominion.bots
 
 import dominion.cards.Altar
+import dominion.cards.Changeling
 import dominion.game.CardDef
 import dominion.game.CardType
 import dominion.game.Cost
@@ -277,6 +278,8 @@ object BalancedBuyRules : BuyRules {
 		val printed = worthOf(card.printedCost)
 		val now = game.priceOf(card)
 		return when {
+			// It trashes itself for a copy of what's in play, which a bot buying it for that already has.
+			card == Changeling -> 0
 			printed >= STRONG_ACTION_COST && copiesOwned == 0 -> 56 + printed - STRONG_ACTION_COST
 			now >= 3 && copiesOwned < 2 -> 10 + now
 			else -> 0

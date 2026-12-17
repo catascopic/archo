@@ -65,7 +65,13 @@ enum class CardType(private val label: String) {
 	NIGHT("Night"),
 
 	/** Nocturne: the three cards Exorcist can gain (Imp, Ghost, Will-o'-Wisp), printed last: "Night–Duration–Spirit". */
-	SPIRIT("Spirit");
+	SPIRIT("Spirit"),
+
+	/**
+	 * Nocturne: the three cards Necromancer's setup puts in the trash (Zombie Apprentice, Zombie
+	 * Mason, Zombie Spy). They belong to no pile. Printed last: "Action–Zombie".
+	 */
+	ZOMBIE("Zombie");
 
 	override fun toString() = label
 
@@ -80,7 +86,7 @@ enum class CardType(private val label: String) {
 		 */
 		private val PRINTED_ORDER = listOf(
 			ACTION, TREASURE, NIGHT, DURATION, ATTACK, TRAVELLER, RESERVE, KNIGHT, VICTORY, CASTLE, CURSE,
-			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER, GATHERING, SPIRIT,
+			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER, GATHERING, SPIRIT, ZOMBIE,
 		)
 
 		init {
