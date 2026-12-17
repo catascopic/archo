@@ -18,6 +18,8 @@ import dominion.cards.HINTERLANDS
 import dominion.cards.HINTERLANDS_FIRST_EDITION
 import dominion.cards.INTRIGUE
 import dominion.cards.INTRIGUE_FIRST_EDITION
+import dominion.cards.NOCTURNE
+import dominion.cards.NOCTURNE_NON_SUPPLY
 import dominion.cards.PREVIEW
 import dominion.cards.PRIZES
 import dominion.cards.PROSPERITY
@@ -135,6 +137,7 @@ private val SETS = listOf(
 	SetContents("Dark Ages", DARK_AGES, loose = DARK_AGES_NON_SUPPLY + RUINS + SHELTERS, extraPiles = listOf(RUINS_PILE)),
 	SetContents("Adventures", ADVENTURES, loose = TRAVELLER_UPGRADES, events = ADVENTURES_EVENTS),
 	SetContents("Empires", EMPIRES, events = EMPIRES_EVENTS, landmarks = EMPIRES_LANDMARKS),
+	SetContents("Nocturne", NOCTURNE, loose = NOCTURNE_NON_SUPPLY),
 	SetContents("Preview", PREVIEW),
 )
 

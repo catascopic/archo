@@ -38,6 +38,9 @@ import dominion.cards.Crown
 import dominion.cards.CrystalBall
 import dominion.cards.Curse
 import dominion.cards.DeathCart
+import dominion.cards.DevilsWorkshop
+import dominion.cards.Exorcist
+import dominion.cards.Monastery
 import dominion.cards.Demesne
 import dominion.cards.Diadem
 import dominion.cards.Develop
@@ -257,6 +260,9 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			Purpose.REVEAL -> listOfNotNull(options.maxByOrNull { game.typesOf(it).size }) // Courtier: more types, more choices
 			Purpose.PASS -> listOfNotNull(options.minByOrNull { if (it.def == Curse) -1 else game.priceOf(it.def) })
 			Purpose.GIVE -> listOfNotNull(options.minWithOrNull(compareBy({ gainPriority(game, player, it.def) }, { game.priceOf(it.def) })))
+			// Crypt, from play: every Treasure better than Copper, for one more of them in each next hand.
+			Purpose.SET_ASIDE if choice.max > 1 && options.all { it in player.inPlay } ->
+				options.filter { (game.baseCoinValueOf(it.def) ?: 0) > 1 }
 			Purpose.SET_ASIDE -> listOfNotNull(options.maxByOrNull { setAsidePriority(game, player, it.def) })
 			// Inheritance: a card worth playing whenever an Estate turns up, a non-terminal above all.
 			Purpose.INHERIT -> listOfNotNull(options.maxByOrNull { (if (it.def in NON_TERMINALS) 100 else 0) + it.def.printedCost.coins })
@@ -558,6 +564,10 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 */
 	private fun playPriority(game: Game, card: CardDef): Int {
 		val group = when {
+			// Night cards, played in their own phase: Devil's Workshop first, while it can still
+			// gain a Gold; Monastery last, once the others have gained what they gain.
+			card == DevilsWorkshop -> 200
+			card == Monastery -> -100
 			card == SnowyVillage -> 50
 			// Last of the non-terminals: it pays the $ the hand has made for cards, so the
 			// others come first, to draw more Treasures for it and leave Actions for what it draws.
@@ -673,6 +683,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		// With no Action to play twice, it's better kept for the Buy phase, to play a Treasure twice.
 		Crown -> player.hand.count { game.isType(it, CardType.ACTION) } >= 2
 		in MUST_TRASH -> hasJunkToTrash(game, player, card)
+		// It trashes only as many cards as were gained this turn.
+		Monastery -> player.hand.any { isJunk(game, player, it.def) } && game.currentTurn?.gainedBy(player)?.isNotEmpty() == true
 		else -> true
 	}
 
@@ -890,7 +902,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		/** The tokens Teacher moves, in the order the bot puts them out. */
 		val TEACHER_TOKENS: List<PileToken> = listOf(PileToken.PLUS_CARD, PileToken.PLUS_ACTION, PileToken.PLUS_COIN, PileToken.PLUS_BUY)
 
-		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader, Altar, Forager, JunkDealer, Rats)
+		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader, Altar, Forager, JunkDealer, Rats, Exorcist)
 
 		/** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */
 		const val MONEY_TO_KEEP = 6

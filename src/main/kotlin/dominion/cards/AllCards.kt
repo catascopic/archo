@@ -25,16 +25,17 @@ val ALL_KINGDOM_CARDS: List<KingdomPile> = buildList {
 	addAll(DARK_AGES)
 	addAll(ADVENTURES)
 	addAll(EMPIRES)
+	addAll(NOCTURNE)
 	addAll(PREVIEW)
 }
 
 /**
  * The cards that aren't Kingdom cards or basic cards: those that come with a Kingdom card, in
  * piles outside the Supply (Joust's Rewards, Tournament's Prizes, Dark Ages' Spoils, Madman and
- * Mercenary, Adventures' Traveller upgrades) or in it (the Ruins, with a Looter), and the Shelters, which some games start with
- * instead of Estates.
+ * Mercenary, Adventures' Traveller upgrades, Nocturne's Spirits) or in it (the Ruins, with a Looter), and the Shelters, which some
+ * games start with instead of Estates.
  */
-val NON_KINGDOM_CARDS: List<CardDef> = REWARDS + PRIZES + DARK_AGES_NON_SUPPLY + TRAVELLER_UPGRADES + RUINS + SHELTERS
+val NON_KINGDOM_CARDS: List<CardDef> = REWARDS + PRIZES + DARK_AGES_NON_SUPPLY + TRAVELLER_UPGRADES + RUINS + SHELTERS + NOCTURNE_NON_SUPPLY
 
 /** The Kingdom piles in print today: random kingdoms are drawn from these. */
 val CURRENT_KINGDOM_CARDS: List<KingdomPile> = buildList {
@@ -48,6 +49,7 @@ val CURRENT_KINGDOM_CARDS: List<KingdomPile> = buildList {
 	addAll(DARK_AGES)
 	addAll(ADVENTURES)
 	addAll(EMPIRES)
+	addAll(NOCTURNE)
 }
 
 /**
@@ -65,6 +67,7 @@ val EXPANSIONS: Map<String, List<KingdomPile>> = mapOf(
 	"DarkAges" to DARK_AGES,
 	"Adventures" to ADVENTURES,
 	"Empires" to EMPIRES,
+	"Nocturne" to NOCTURNE,
 	"Preview" to PREVIEW,
 )
 

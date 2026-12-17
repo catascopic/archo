@@ -3645,6 +3645,119 @@
     ]
   },
   {
+    "set": "Nocturne",
+    "cards": [
+      {
+        "name": "Guardian",
+        "cost": { "coins": 2 },
+        "types": ["Night", "Duration"],
+        "text": [
+          "At the start of your next turn, +{$1}. Until then, when another player plays an Attack card, it doesn't affect you.",
+          "This is gained to your hand (instead of your discard pile)."
+        ]
+      },
+      {
+        "name": "Monastery",
+        "cost": { "coins": 2 },
+        "types": ["Night"],
+        "text": [
+          "For each card you've gained this turn, you may trash a card from your hand or a Copper you have in play."
+        ]
+      },
+      {
+        "name": "Ghost Town",
+        "cost": { "coins": 3 },
+        "types": ["Night", "Duration"],
+        "text": [
+          "At the start of your next turn, +1 Card and +1 Action.",
+          "This is gained to your hand (instead of your discard pile)."
+        ]
+      },
+      {
+        "name": "Night Watchman",
+        "cost": { "coins": 3 },
+        "types": ["Night"],
+        "text": [
+          "Look at the top 5 cards of your deck, discard any number, and put the rest back in any order.",
+          "This is gained to your hand (instead of your discard pile)."
+        ]
+      },
+      {
+        "name": "Devil's Workshop",
+        "cost": { "coins": 4 },
+        "types": ["Night"],
+        "text": [
+          "If the number of cards you've gained this turn is:\n2+, gain an Imp;\n1, gain a card costing up to {$4};\n0, gain a Gold."
+        ]
+      },
+      {
+        "name": "Exorcist",
+        "cost": { "coins": 4 },
+        "types": ["Night"],
+        "text": [
+          "Trash a card from your hand. Gain a cheaper Spirit from one of the Spirit piles."
+        ]
+      },
+      {
+        "name": "Cobbler",
+        "cost": { "coins": 5 },
+        "types": ["Night", "Duration"],
+        "text": [
+          "At the start of your next turn, gain a card to your hand costing up to {$4}."
+        ]
+      },
+      {
+        "name": "Crypt",
+        "cost": { "coins": 5 },
+        "types": ["Night", "Duration"],
+        "text": [
+          "Set aside any number of non-Duration Treasures you have in play, face down (under this). While any remain, at the start of each of your turns, put one of them into your hand."
+        ]
+      },
+      {
+        "name": "Den of Sin",
+        "cost": { "coins": 5 },
+        "types": ["Night", "Duration"],
+        "text": [
+          "At the start of your next turn, +2 Cards.",
+          "This is gained to your hand (instead of your discard pile)."
+        ]
+      },
+      {
+        "name": "Raider",
+        "cost": { "coins": 6 },
+        "types": ["Night", "Duration", "Attack"],
+        "text": [
+          "Each other player with 5 or more cards in hand discards a copy of a card you have in play (or reveals they can't).\nAt the start of your next turn, +{$3}."
+        ]
+      },
+      {
+        "name": "Imp",
+        "cost": { "coins": 2 },
+        "types": ["Action", "Spirit"],
+        "text": [
+          "+2 Cards\nYou may play an Action card from your hand that you don't have a copy of in play.\n(This is not in the Supply.)"
+        ]
+      },
+      {
+        "name": "Ghost",
+        "cost": { "coins": 4 },
+        "types": ["Night", "Duration", "Spirit"],
+        "text": [
+          "Reveal cards from your deck until you reveal an Action. Discard the other cards and set aside the Action. At the start of your next turn, play it twice.\n(This is not in the Supply.)"
+        ]
+      },
+      {
+        "name": "Will-o'-Wisp",
+        "cost": { "coins": 0 },
+        "types": ["Action", "Spirit"],
+        "text": [
+          "+1 Card\n+1 Action\nReveal the top card of your deck. If it costs {$2} or less, put it into your hand.\n(This is not in the Supply.)"
+        ]
+      }
+    ]
+  },
+  {
     "set": "Preview",
     "cards": [
       {

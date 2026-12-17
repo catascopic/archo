@@ -155,6 +155,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 		when (event.phase) {
 			Phase.ACTION -> "action"
 			Phase.BUY -> "buy"
+			Phase.NIGHT -> "night"
 			Phase.CLEAN_UP -> "cleanUp"
 		},
 		event.returning,

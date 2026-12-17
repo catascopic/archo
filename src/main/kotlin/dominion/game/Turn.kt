@@ -16,9 +16,12 @@ data class Bid(val bidder: Player, val amount: Int)
  * The phases of a turn. The start of the turn isn't one: it's a moment at the beginning of the
  * Action phase, when start-of-turn abilities happen (Rules § III, "Basic timing rules"), so a turn
  * begins in [ACTION] and its start is the [Occurrence.TurnStarting] occurrences.
+ *
+ * [NIGHT] comes between Buy and Clean-up, but only in a game with Night cards ([Game.hasNightPhase]):
+ * "When Night cards are in the game, players have a Night phase" (Rules § IV, "Night cards").
  */
 enum class Phase {
-	ACTION, BUY, CLEAN_UP;
+	ACTION, BUY, NIGHT, CLEAN_UP;
 }
 
 /**
@@ -312,7 +315,8 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	/**
 	 * The turn's phases in order. Gaining a Villa in the Buy phase goes back to the Action phase,
 	 * and after that comes another Buy phase: so Action and Buy phases repeat for as long as the
-	 * Buy phase ends with the turn back in the Action phase.
+	 * Buy phase ends with the turn back in the Action phase. Then the Night phase, in a game that
+	 * has one, and Clean-up.
 	 */
 	internal suspend fun take() {
 		startOfTurn()
@@ -321,6 +325,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			actionPhase()
 			buyPhase()
 		} while (record.phase == Phase.ACTION)
+		if (game.hasNightPhase) nightPhase()
 		cleanUp()
 	}
 
@@ -413,6 +418,20 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			you.gainBought(choice.def, overpaid)
 		}
 		game.respondTo(Occurrence.BuyPhaseEnded(player))
+	}
+
+	/**
+	 * Plays Night cards from the hand, one at a time, as many as the player likes and in their
+	 * order, using no Actions (Rules § IV, "Night cards"). One at a time, since each can change
+	 * the hand: Devil's Workshop can gain a Night Watchman, which is gained to the hand and can be
+	 * played too. Only in a game with Night cards: see [Game.hasNightPhase].
+	 */
+	internal suspend fun nightPhase() {
+		enter(Phase.NIGHT)
+		while (true) {
+			val night = you.chooseCard(ofType(CardType.NIGHT), you.hand, Purpose.PLAY, optional = true) ?: break
+			play(night)
+		}
 	}
 
 	/**

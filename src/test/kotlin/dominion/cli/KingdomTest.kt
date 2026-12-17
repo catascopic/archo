@@ -54,7 +54,7 @@ class KingdomTest {
 
 	@Test
 	fun `unknown, ambiguous and split expansion names are explained`() {
-		assertFailsWith<IllegalArgumentException> { parseExpansions(listOf("nocturne"), EXPANSIONS) }
+		assertFailsWith<IllegalArgumentException> { parseExpansions(listOf("renaissance"), EXPANSIONS) }
 		assertContains(assertFailsWith<IllegalArgumentException> { parseExpansions(listOf("dark", "ages"), EXPANSIONS) }.message!!, "darkages")
 		val ambiguous = assertFailsWith<IllegalArgumentException> { parseExpansions(listOf("p"), EXPANSIONS) }.message!!
 		assertContains(ambiguous, "Prosperity")

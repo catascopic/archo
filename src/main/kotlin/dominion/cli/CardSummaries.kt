@@ -403,6 +403,21 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	GrandCastle to "5 VP. When you gain this, reveal your hand: +1 VP per Victory card in your hand and in play.",
 	KingsCastle to "Worth 2 VP per Castle you have.",
 
+	// Nocturne
+	Cobbler to "Night. At the start of your next turn, gain a card costing up to \$4 into your hand.",
+	Crypt to "Night. Set aside any non-Duration Treasures you have in play, face down. At the start of each of your turns, put one into your hand until they're gone.",
+	DenOfSin to "Night. At the start of your next turn: +2 Cards. Gained to your hand.",
+	DevilsWorkshop to "Night. Gain a Gold if you've gained no cards this turn, a card costing up to \$4 if one, an Imp if two or more.",
+	Exorcist to "Night. Trash a card from your hand. Gain a cheaper Spirit (Imp, Ghost or Will-o'-Wisp).",
+	GhostTown to "Night. At the start of your next turn: +1 Card, +1 Action. Gained to your hand.",
+	Guardian to "Night. At the start of your next turn: +\$1. Until then, others' Attacks don't affect you. Gained to your hand.",
+	Monastery to "Night. For each card you've gained this turn, you can trash a card from your hand or a Copper you have in play.",
+	NightWatchman to "Night. Look at your top 5 cards: discard any, put the rest back in any order. Gained to your hand.",
+	Raider to "Night. Others with 5+ cards in hand discard a copy of a card you have in play (or reveal they can't). Next turn: +\$3.",
+	Imp to "+2 Cards. You can play an Action from your hand that you don't have a copy of in play.",
+	Ghost to "Night. Reveal cards until an Action; discard the others and set it aside. At the start of your next turn, play it twice.",
+	WillOWisp to "+1 Card, +1 Action. Reveal your top card: if it costs \$2 or less, put it into your hand.",
+
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )
 

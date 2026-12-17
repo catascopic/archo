@@ -2345,3 +2345,163 @@ rule for the whole game. Rounds, by what each needs:
      rules"); the `TurnStarting` occurrences are that moment. So `Phase` is only Action, Buy and
      Clean-up, a turn begins in its Action phase (and logs it starting before the start-of-turn
      abilities), and there's no "counts as the Action phase" to ask (Footpad).
+
+## Nocturne
+
+Being built in rounds: round 1 is done. The set has had no new edition, only errata (Crypt and Tracker in
+2022; Necromancer's and Idol's texts reworded without changing them), so it goes in one file,
+cards/Nocturne.kt, as the cards read now. It's 33 Kingdom cards; 8 cards outside the Supply in
+5 piles (Imp, Ghost, Will-o'-Wisp, Wish, Bat) and 3 Zombies that start in the trash; 7 Heirlooms;
+12 Boons and 12 Hexes; and 3 States, two of them two-sided, so 5 States in all.
+
+What's new is mostly engine:
+- **A fourth phase.** Night comes between Buy and Clean-up, and 17 cards have the Night type.
+  Night cards aren't Actions, so Village and Throne Room don't touch them.
+- **Boons and Hexes.** These are face-down decks of abilities that are not cards. They have a
+  discard pile of their own, nobody owns them, and they are never in play. A card says "receive
+  a Boon": you take the top one, follow it, and discard it, unless the Boon says to keep it until
+  Clean-up.
+- **States.** A player holds one and is affected while holding it. Two-sided States flip over,
+  and Lost in the Woods is taken from whoever has it.
+- **Heirlooms.** Each one replaces a Copper in every starting deck, and belongs to no pile, as
+  Shelters don't.
+- **Smaller pieces:** cards gained to your hand, Spirit piles that several cards share,
+  Zombies that start in the trash, and a card turned face down in the trash for the turn
+  (Necromancer).
+
+The rounds below are ordered by what each needs, starting with the phase, since half the set
+uses it. Boons come before Hexes, and Hexes bring States with them. Every round extends the
+protocol, the Python client, the encyclopedia, the log and the bots for what it adds, as the
+Empires rounds did.
+
+1. **The Night phase, and the Night cards that need only it.** Night Watchman, Ghost Town, Den of
+   Sin, Guardian, Cobbler, Monastery, Crypt, Raider, Devil's Workshop with Imp, and Exorcist with
+   Ghost and Will-o'-Wisp (the three Spirit piles). New:
+   - `Phase.NIGHT`, after the Buy phase ends (and so after its end-of-Buy-phase abilities),
+     before Clean-up. There's a Night phase only in games with a Night card (*Night cards*: "When
+     Night cards are in the game"), including cards outside the Supply, so other games' logs and
+     replays stay as they are. The phase asks the player to play one Night card at a time, since
+     each may change the hand.
+   - `CardType.NIGHT`, printed after Treasure and before Duration ("Night–Duration–Attack"), and
+     `isPlayable` by phase: Night cards in the Night phase, Actions in the Action phase. Werewolf
+     (round 5) is both and can be played in either.
+   - "This is gained to your hand" is `gainedInsteadOfDiscardPile`, as Nomad Camp's deck is. A
+     gain to another place still goes there (*Gain to your hand/deck*: Artificer puts it on your deck).
+   - Ghost plays the set-aside Action twice at the start of your next turn, as a throne-room
+     does, from where it was set aside. It stays in play as long as a Duration it played does.
+     Crypt is Archive's `atStartOfEachTurnWhileAnyIn`, and only non-Duration Treasures (2022).
+   - Spirit piles are `PileOutsideSupply`. Several cards bring the same one (Devil's Workshop and
+     Tormentor bring Imp, Exorcist brings all three), so one pile is set up per name.
+     "A cheaper Spirit from one of the Spirit piles" needs a spec for those piles.
+   - In the protocol, the new phase and the Night play question. The Python client gets a Night
+     prompt and autoplay for it.
+   - The bots: when to play each Night card (Monastery after the Buy phase's gains). Which
+     Night cards each buy rule wants.
+
+   **Done.** As built, it differs from the plan in a few places:
+   - No `isPlayable` by phase. Each phase asks for the cards it plays by type: the Action phase
+     for Actions, the Night phase (`Turn.nightPhase`) for Night cards, so a Night card that isn't
+     an Action is never offered by day. Werewolf, both, will be offered in both as it is.
+     `Game.hasNightPhase` is worked out once, from every card in the game.
+   - No new specs: Raider's "a copy of a card you have in play" and Imp's "an Action you don't
+     have a copy of in play" (Shop's) are `where` specs in the cards. Round 2 can make the second
+     a shared one for Conclave.
+   - Exorcist's Spirit piles are its `inGamesUsingThis` list: the tops of those piles are the
+     options, checked against `ofType(SPIRIT) costing lessThan(...)`. Imp's pile is one
+     `PileOutsideSupply` value, so Devil's Workshop and Exorcist together set it up once.
+   - The client needed no new prompt or autoplay: the Night question is a play question like the
+     Action phase's, and its "Enter plays them all" is for Treasures only. It got a Night color
+     and the new types in its type order. Protocol 29 adds the "night" phase.
+   - The Balanced bot buys up to two of each Night card costing $3 or more, the first Raider
+     over Gold, and trashes with Exorcist only when it has junk. It plays Devil's Workshop first
+     and Monastery last, and Monastery only with junk to trash and something gained. Big Money
+     buys none.
+2. **Actions that need little, and two setup rules.** Conclave, Tragic Hero, Faithful Hound,
+   Changeling, and Necromancer with the Zombies (Apprentice, Mason, Spy). New:
+   - "An Action card you don't have a copy of in play" (Conclave, Imp) becomes a `CardSpec`
+     beside the in-play queries. So does Raider's "a copy of a card you have in play", if
+     round 1 hasn't added it already.
+   - Faithful Hound is `WhenDiscardThis`, which already skips Clean-up. It's set aside and comes
+     into your hand at the end of the turn, which may be another player's turn.
+   - Changeling's "in games using this" is a game rule, as Tax's is. For every player, "when you
+     gain a card costing $3 or more" lets them exchange the gained card for a Changeling, if it's
+     still where it was gained. The gain still happened (Changeling: "you did gain the card").
+   - Necromancer: the Zombies go into the trash at setup (a `GameRule.Setup`). "Turn it face
+     down for the turn" is a turn extension listing the cards, not a move. Necromancer's choice
+     skips those cards and Durations, and plays the card with `playLeavingIt`.
+3. **Heirlooms whose Kingdom cards need no Boons or Hexes.** Shepherd with Pasture, Secret Cave
+   with Magic Lamp (and the Wish pile), Pooka with Cursed Gold, and Cemetery with Haunted
+   Mirror. New:
+   - `CardType.HEIRLOOM`, and a Kingdom card's `heirloom`. For each such card in the kingdom,
+     every starting deck has its Heirloom instead of a Copper. That goes in the starting deck
+     `Game` already works out for Shelters. Heirlooms have no pile: returning one to "its pile"
+     does nothing, as with a Shelter.
+   - Pasture is Treasure–Victory and scores like Gardens. Magic Lamp needs "cards you have
+     exactly one copy of in play". Haunted Mirror is a `whenTrashed`.
+   - Secret Cave stays in play only if you discarded 3. That already follows from whether an
+     ability was set up.
+   - Wish returns itself to its pile, and gains a card to your hand only if it did.
+4. **Boons.** The Boon deck, the 12 Boons, and the Fate cards that need nothing else: Bard,
+   Blessed Village, Druid, Pixie with Goat, Tracker with Pouch, Sacred Grove, and Idol. New:
+   - `Boon`, a definition like `Event`: a name and an ability, run in a `BoonScope` (a
+     `PlayerScope`). Boons aren't `CardDef`s, so nothing that moves or counts cards can reach
+     them. Unlike an Event, though, a Boon moves: each one is in exactly one place at a time.
+     That place is the Boon deck (shuffled from the game's `Random`, and reshuffled from the
+     discard pile when it runs out), the Boon discard pile, set aside by Druid, or in front of a
+     player. A Boon is in front of a player after it's taken and until it's received, or until
+     Clean-up if it says to keep it. Blessed Village keeps it there into the next turn, and Fool
+     has three there at once. So there's a small model of places for Boons (and Hexes) of its
+     own, beside the zones for cards, and each move is logged and sent.
+   - The Fate type brings the Boon deck into the game (and so the Will-o'-Wisp pile, for The
+     Swamp's Gift). Druid sets the top 3 aside at setup and receives them without moving them.
+   - The three "keep this until Clean-up" Boons are discarded in the first Clean-up that comes,
+     even if it's another player's. The River's Gift's card is drawn at the end of that turn
+     (`TurnEnding`), after the Clean-up draw.
+   - Blessed Village keeps its Boon for the start of your next turn. Fool (round 5) receives 3
+     in an order the player picks. Pixie receives the Boon it discarded, twice. Sacred Grove
+     lets the other players receive the same Boon unless it gives +$1.
+   - Idol is a Treasure–Attack, so Moat can react when it's played. That should already work,
+     since reactions look at the card's types, but needs a test.
+   - In the protocol and the view: the Boons in the game (welcome), the size of the Boon deck,
+     the face-up discard pile, Druid's Boons, and the Boons each player has taken. New events:
+     Boon taken, received and discarded. The encyclopedia gets Boons as a kind of their own.
+   - The bots: the Boons' choices (The Earth's Gift, The Sky's Gift, The Moon's Gift, The Sun's
+     Gift), Druid's pick, and whether Pixie trashes itself.
+5. **Hexes and States.** The Hex deck, the 12 Hexes, the 5 States, and the Doom cards: Cursed
+   Village, Leprechaun, Skulk, Tormentor, Vampire with Bat, and Werewolf; also Fool with Lucky
+   Coin, which needs the State Lost in the Woods. New:
+   - `Hex`, like `Boon`, with its own deck and discard pile, and in front of the player who took
+     it while it's being received. "Each other player receives the next Hex" takes one Hex for
+     all the other players, even when every one of them is protected, and discards it after
+     (*Boons and Hexes*). Receiving it is part of an Attack: Moat and Guardian block it. A Hex
+     received for other reasons (Cursed Village's when-gain) is not an Attack.
+   - The Doom type brings the Hex deck and the Deluded/Envious and Miserable/Twice Miserable
+     States into the game. Fool brings Lost in the Woods.
+   - `State`: card-shaped too, and in one place at a time: the common pool, or held by a
+     player. Lost in the Woods moves from player to player. A player's States are kept in a
+     player extension, with abilities worked
+     out from who holds what, as the pile tokens' abilities are. Miserable and Twice Miserable
+     score −2 and −4 VP, through the scoring scope. Deluded, at the start of your Buy phase,
+     returns itself and bans buying Actions for the turn; `CardBuyingBan` becomes a ban on
+     the cards it allows. Envious makes Silver and Gold produce $1 for the turn, which needs a
+     new modifier on what a Treasure produces. Lost in the Woods is taken from whoever has it.
+   - Werewolf checks the phase, as Crown does: in the Night phase it gives the Hex; otherwise
+     +3 Cards. Either way it's an Attack, so Moat can be revealed both times. Vampire and Bat
+     exchange for each other with `exchange`.
+   - Locusts needs "cheaper, sharing a type with it". Tormentor needs "no other cards in play".
+   - In the protocol and the view: the Hexes and States in the game, who holds which State and
+     which side is up, and the Hex deck and discard pile. Events for receiving Hexes and for
+     taking, flipping and returning States. The client shows a player's States in their status.
+   - The bots: the Hexes' choices (Haunting, Fear, Bad Omens, Poverty), whether to use Lost in
+     the Woods, and buying Doom cards with their cost to the other players in mind.
+
+Decided before round 1:
+- Only games with a Night card have a Night phase, as the rules say.
+- Boons, Hexes and States are not `Card`s. They're card-shaped things with places of their own,
+  which they move between (see rounds 4 and 5), but nothing that handles cards can reach them.
+- The 12 Boons, the 12 Hexes and the States themselves go in cards/Nocturne.kt, beside the cards
+  that use them. The engine for them goes in game/, as Events' engine is in game/Event.kt and
+  the Events themselves are in Adventures.kt: `Boon`, `Hex`, their scopes, their decks and places
+  in game/Boons.kt, and `State` in game/States.kt. That split isn't needed for imports: Kotlin
+  lets files and packages in one module refer to each other in a cycle, as `game` and `cards`
+  already do.

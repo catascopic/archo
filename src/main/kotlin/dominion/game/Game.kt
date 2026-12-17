@@ -355,6 +355,13 @@ class Game(
 	 */
 	val cardsInGame: List<CardDef> = cardKinds.toList()
 
+	/**
+	 * Whether turns have a Night phase, between Buy and Clean-up: only "when Night cards are in the
+	 * game" (Rules § IV, "Night cards"), counting those in piles outside the Supply (Exorcist's
+	 * Ghosts). Without one, a turn goes as it always did, and so does its log.
+	 */
+	val hasNightPhase: Boolean = cardsInGame.any { it.isType(CardType.NIGHT) }
+
 	fun player(id: PlayerId): Player = players[id.index]
 
 	/** The other players, in turn order starting from the one on [player]'s left. */

@@ -233,6 +233,7 @@ object BalancedBuyRules : BuyRules {
 			Mint if mintWouldTrashMoney(game, player) -> 0
 			Hoard -> if (copiesOwned == 0) 51 else 9 // one is worth more than a Gold, as it brings Golds while greening; more are Silvers
 			else if game.isType(card, CardType.ACTION) -> actionPriority(game, player, card, copiesOwned)
+			else if game.isType(card, CardType.NIGHT) -> nightPriority(game, card, copiesOwned)
 			Investment if copiesOwned < 2 -> 13 // trashes junk, and later cashes in for VP
 			Collection if copiesOwned < 2 -> 13 // a Silver with +1 Buy, and VP for the Actions it buys
 			Anvil if copiesOwned < 2 -> 11 // $1, and a Copper discarded for a Silver or a $4 Action
@@ -261,6 +262,21 @@ object BalancedBuyRules : BuyRules {
 		val now = game.priceOf(card)
 		return when {
 			!fitsDeck(game, player, card) -> 0
+			printed >= STRONG_ACTION_COST && copiesOwned == 0 -> 56 + printed - STRONG_ACTION_COST
+			now >= 3 && copiesOwned < 2 -> 10 + now
+			else -> 0
+		}
+	}
+
+	/**
+	 * A Night card that isn't an Action (Den of Sin): like an Action, up to two copies costing $3 or
+	 * more, the first of a strong one (Raider) beating Gold. It needs no Action to play, so it
+	 * always fits the deck.
+	 */
+	private fun nightPriority(game: Game, card: CardDef, copiesOwned: Int): Int {
+		val printed = worthOf(card.printedCost)
+		val now = game.priceOf(card)
+		return when {
 			printed >= STRONG_ACTION_COST && copiesOwned == 0 -> 56 + printed - STRONG_ACTION_COST
 			now >= 3 && copiesOwned < 2 -> 10 + now
 			else -> 0

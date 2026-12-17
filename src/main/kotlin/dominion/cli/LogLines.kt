@@ -129,6 +129,7 @@ class LogLines(private val game: Game) {
 	private fun phase(phase: Phase): String = when (phase) {
 		Phase.ACTION -> "Action"
 		Phase.BUY -> "Buy"
+		Phase.NIGHT -> "Night"
 		Phase.CLEAN_UP -> "Clean-up"
 	}
 

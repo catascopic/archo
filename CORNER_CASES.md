@@ -1200,6 +1200,42 @@ Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
   it (none is fine), and the whole hand is shuffled into your deck and 5 drawn. So a Caravan's +1
   Card comes after, for 6 cards.
 
+### Nocturne
+*Rules § IV, "Night cards" (the Night phase); each card's entry.* (`NocturneTest`)
+
+- **Only a game with a Night card has a Night phase**: anything in the game with the Night type,
+  a Kingdom card or one outside the Supply (Ghost, from Exorcist). It comes after the Buy phase
+  and its end-of-Buy abilities, before Clean-up. Without one, a turn's phases are as before.
+- **Night cards are played in the Night phase, one at a time, as many as you like**, using no
+  Actions; they aren't offered in the Action phase (Ghost Town and the others aren't Actions). One
+  gained to your hand in the Night phase can be played then (Devil's Workshop gaining a Night
+  Watchman).
+- **Night Watchman, Ghost Town, Den of Sin and Guardian are gained to your hand**, bought or
+  gained any other way, unless the gain names another place (onto the deck).
+- **Guardian is Lighthouse at night**: until your next turn, other players' Attacks don't affect
+  you; then +$1.
+- **Cobbler's gain at the start of your next turn goes to your hand.**
+- **Monastery counts the cards you've gained this turn as it's played**, and trashes that many at
+  most, one at a time, each from your hand or a Copper you have in play; you may stop early. With
+  nothing gained it asks nothing.
+- **Crypt sets aside non-Duration Treasures from play**, face down, any number; it stays in play
+  while any remain, and at the start of each of your turns you put one into your hand (the last
+  without a choice). Setting aside none, it's discarded that turn. *Crypt (2022 version).*
+- **Raider: each other player with 5 or more cards in hand discards a copy of a card you have in
+  play**, their choice of which, Raider itself included; with none, they reveal their hand. Then
+  +$3 at the start of your next turn.
+- **Devil's Workshop counts the cards you've gained this turn so far**: none, a Gold; one, a card
+  costing up to $4; two or more, an Imp.
+- **Exorcist trashes a card from your hand and gains a cheaper Spirit**, from the three Spirit
+  piles (outside the Supply: Imp 13, Ghost 6, Will-o'-Wisp 12). Trashing a $0 card gains nothing.
+  Devil's Workshop brings the Imp pile too; a game has it once.
+- **Imp plays an Action from your hand you don't have a copy of in play** (another Imp can't be).
+- **Will-o'-Wisp reveals your top card and takes it if it costs $2 or less**; otherwise it stays
+  on top.
+- **Ghost sets aside the first Action it reveals** and discards the rest; at the start of your next
+  turn it plays that Action twice, using no Action. With no Action found it's discarded that turn.
+  If the Action is a Duration, Ghost stays in play as long as it does. *Ghost; Throne Room.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words
@@ -1265,8 +1301,11 @@ ability. Design notes: IDEAS.md, "Trigger windows".*
   when-discard abilities (Alchemist, Herbalist). Today they go in the order they're in play,
   without asking; ask only when a card's ability could care, or every turn gets a question.
   *Clean-up phase.*
-- **Monastery and Sewers trash one card at a time**, not at once, so they'll use `trash` for
-  each card, not `trashAll`, as Remake does. *Triggered ability.*
+- **Sewers trashes one card at a time**, not at once, so it'll use `trash` for each card, not
+  `trashAll`, as Remake and Monastery (handled) do. *Triggered ability.*
+- **Under Possession, a card gained to its gainer's hand (Den of Sin, Night Watchman)** goes to the
+  possessing player's hand, as a Villa does: the engine gives them the gain. The rules' "cards are
+  always gained to the discard pile" during Possession could be read either way; untested.
 - **"Instead" gains replace the gain; exchanges come after it** (the "Blue Dog" question).
   First-edition Trader and Possession are *when-would-gain*: the original card is never gained,
   so Ironworks, Replace and "if you do" get nothing, not even for the substitute. (Possession's

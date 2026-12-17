@@ -31,6 +31,7 @@ interface CardQueries {
 	val Card.isReaction: Boolean get() = isType(CardType.REACTION)
 	val Card.isCommand: Boolean get() = isType(CardType.COMMAND)
 	val Card.isCastle: Boolean get() = isType(CardType.CASTLE)
+	val Card.isNight: Boolean get() = isType(CardType.NIGHT)
 
 	/** The one place a card in the game is asked its types: what the game says they are now. */
 	fun Card.isType(type: CardType): Boolean = game.isType(this, type)
@@ -47,6 +48,7 @@ interface CardQueries {
 	val CardDef.isReaction: Boolean get() = game.isType(this, CardType.REACTION)
 	val CardDef.isCommand: Boolean get() = game.isType(this, CardType.COMMAND)
 	val CardDef.isCastle: Boolean get() = game.isType(this, CardType.CASTLE)
+	val CardDef.isNight: Boolean get() = game.isType(this, CardType.NIGHT)
 }
 
 /** [CardQueries] with nothing else around them, for engine code that hands them on (a cost change). */

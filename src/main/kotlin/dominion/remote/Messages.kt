@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 28
+const val PROTOCOL_VERSION = 29
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -658,6 +658,7 @@ sealed interface EventData {
 	@SerialName("pirateShipTokenAdded")
 	data class PirateShipTokenAdded(val player: Int, val total: Int) : EventData
 
+	/** A player's phase started: "action", "buy", "night" (since protocol 29, only in a game with Night cards) or "cleanUp". */
 	@Serializable
 	@SerialName("phaseStarted")
 	data class PhaseStarted(val player: Int, val phase: String, val returning: Boolean = false) : EventData

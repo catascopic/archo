@@ -55,7 +55,17 @@ enum class CardType(private val label: String) {
 	REWARD("Reward"),
 
 	/** Empires: the cards in the Castles pile, which some Castles count. Printed after Victory: "Treasure–Victory–Castle". */
-	CASTLE("Castle");
+	CASTLE("Castle"),
+
+	/**
+	 * Nocturne: played in the Night phase, after the Buy phase (Monastery). Not an Action, so
+	 * nothing that's about Actions touches it. Printed after Action and before Duration:
+	 * "Action–Night–Attack" (Werewolf), "Night–Duration" (Ghost Town).
+	 */
+	NIGHT("Night"),
+
+	/** Nocturne: the three cards Exorcist can gain (Imp, Ghost, Will-o'-Wisp), printed last: "Night–Duration–Spirit". */
+	SPIRIT("Spirit");
 
 	override fun toString() = label
 
@@ -64,13 +74,13 @@ enum class CardType(private val label: String) {
 
 	companion object {
 		/**
-		 * Every type, in the order they're printed on a card. A type still to come goes in its place
-		 * here too (Night before Duration). In the companion object, rather than given to each
-		 * entry, because an entry can't refer to the ones declared after it.
+		 * Every type, in the order they're printed on a card. A new type goes in its place here too
+		 * (Night between Treasure and Duration). In the companion object, rather than given to each entry, because an entry
+		 * can't refer to the ones declared after it.
 		 */
 		private val PRINTED_ORDER = listOf(
-			ACTION, TREASURE, DURATION, ATTACK, TRAVELLER, RESERVE, KNIGHT, VICTORY, CASTLE, CURSE,
-			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER, GATHERING,
+			ACTION, TREASURE, NIGHT, DURATION, ATTACK, TRAVELLER, RESERVE, KNIGHT, VICTORY, CASTLE, CURSE,
+			REACTION, COMMAND, PRIZE, REWARD, RUINS, SHELTER, LOOTER, GATHERING, SPIRIT,
 		)
 
 		init {
@@ -122,6 +132,7 @@ abstract class CardDef(
 		val found = buildSet {
 			if (this@CardDef is Action) add(CardType.ACTION)
 			if (this@CardDef is Treasure) add(CardType.TREASURE)
+			if (this@CardDef is Night) add(CardType.NIGHT)
 			if (this@CardDef is Victory) add(CardType.VICTORY)
 			if (this@CardDef is AttackReaction || this@CardDef is GainReaction) add(CardType.REACTION)
 			addAll(extraTypes)
@@ -278,6 +289,13 @@ interface Playable {
 }
 
 interface Action : Playable
+
+/**
+ * A Night card (Nocturne): played in the Night phase, after the Buy phase, as many as you like,
+ * using no Action. Playing one is like playing any other card. A card can be an Action and a
+ * Night card at once (Werewolf), and then it's both in every phase (Rules § IV, "Night cards").
+ */
+interface Night : Playable
 
 interface Treasure : Playable {
 	/**

@@ -44,8 +44,8 @@ def add_display_options(parser: argparse.ArgumentParser) -> None:
 # The card types in the order they're printed on a card, which is how the server lists cards: by
 # the first type each has.
 TYPE_ORDER = [
-	"Action", "Treasure", "Duration", "Attack", "Reserve", "Knight", "Victory", "Castle", "Curse", "Reaction", "Command", "Prize",
-	"Reward", "Ruins", "Shelter", "Looter",
+	"Action", "Treasure", "Night", "Duration", "Attack", "Traveller", "Reserve", "Knight", "Victory", "Castle", "Curse", "Reaction",
+	"Command", "Prize", "Reward", "Ruins", "Shelter", "Looter", "Gathering", "Spirit",
 ]
 
 # Name colors (--colors): the first of these types a card has decides its color; any other card is gray.
@@ -56,6 +56,7 @@ TYPE_COLORS = [
 	("Reaction", (80, 140, 240)),
 	("Ruins", (150, 100, 60)),
 	("Reserve", (210, 180, 140)),
+	("Night", (120, 110, 210)),  # printed black: a night sky's blue, which shows on a dark terminal
 	("Duration", (240, 140, 40)),
 	("Curse", (170, 90, 200)),
 ]

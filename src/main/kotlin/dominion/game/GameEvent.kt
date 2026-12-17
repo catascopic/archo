@@ -182,7 +182,8 @@ sealed interface GameEvent {
 	data class Revealed(val player: PlayerId, val cards: List<Card>, val wholeHand: Boolean = false) : GameEvent
 
 	/**
-	 * [player]'s turn moved on to [phase]: the Action phase, the Buy phase or Clean-up (the turn's
+	 * [player]'s turn moved on to [phase]: the Action phase, the Buy phase, the Night phase (in a
+	 * game with Night cards) or Clean-up (the turn's
 	 * start is [TurnStarted]). [returning]: back to the Action phase from the Buy phase (Villa).
 	 */
 	data class PhaseStarted(val player: PlayerId, val phase: Phase, val returning: Boolean = false) : GameEvent
