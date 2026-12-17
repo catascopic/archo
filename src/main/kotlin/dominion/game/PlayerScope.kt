@@ -302,9 +302,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** The one route for discarding: every card moves before anything responds. */
 	@OptIn(BypassesTriggers::class)
 	private suspend fun discardAtOnce(cards: List<Tracked>): List<Card> {
-		val discarded = cards.mapNotNull { card ->
+		// The last that will move is the one left on top: one lost track of stays where it is.
+		val last = cards.indexOfLast(game::isTrackable)
+		val discarded = cards.mapIndexedNotNull { i, card ->
 			require(card.zone.owner == player.id) { "$player can't discard $card: it isn't theirs" }
-			if (!game.discard(card, together = cards.size)) return@mapNotNull null
+			if (!game.discard(card, together = cards.size, lastOfGroup = i == last)) return@mapIndexedNotNull null
 			Occurrence.CardDiscarded(player, game.track(card.card), from = card.zone)
 		}
 		game.respondTo(discarded)

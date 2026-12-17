@@ -650,11 +650,11 @@ class Game(
 	 * [to] is a zone (its top), or a place in a deck: `deck.onBottom`, `deck.under(2)`. [together]
 	 * is how many cards are being moved at once, this one included (see [GameEvent.Moved.together]).
 	 */
-	fun move(tracked: Tracked, to: Destination, reason: MoveReason = MoveReason.PUT, together: Int = 1): Boolean {
+	fun move(tracked: Tracked, to: Destination, reason: MoveReason = MoveReason.PUT, together: Int = 1, lastOfGroup: Boolean = together == 1): Boolean {
 		require(to.zone !== trash && reason !in SETS_OFF_ABILITIES) {
 			"Moving $tracked to $to ($reason) would set off abilities: use PlayerScope's gain, trash or discard"
 		}
-		return relocate(tracked, to, reason, together)
+		return relocate(tracked, to, reason, together, lastOfGroup)
 	}
 
 	/**
@@ -662,8 +662,8 @@ class Game(
 	 * revealed. If an effect holds on to a card across other things happening, it should hold a
 	 * [Tracked] and use the other overload.
 	 */
-	fun move(card: Card, to: Destination, reason: MoveReason = MoveReason.PUT, together: Int = 1): Boolean =
-		move(track(card), to, reason, together)
+	fun move(card: Card, to: Destination, reason: MoveReason = MoveReason.PUT, together: Int = 1, lastOfGroup: Boolean = together == 1): Boolean =
+		move(track(card), to, reason, together, lastOfGroup)
 
 	/**
 	 * Moves [cards] to [to] as one move (a whole deck into a hand: Donate), as [move] does each:
@@ -673,7 +673,8 @@ class Game(
 	 */
 	fun moveAll(cards: Iterable<Card>, to: Destination, reason: MoveReason = MoveReason.PUT): List<Card> {
 		val moving = cards.toList()
-		return moving.filter { move(it, to, reason, together = moving.size) }
+		val last = moving.indexOfLast { isTrackable(track(it)) }
+		return moving.filterIndexed { i, card -> move(card, to, reason, together = moving.size, lastOfGroup = i == last) }
 	}
 
 	/**
@@ -801,12 +802,15 @@ class Game(
 
 	/**
 	 * Discards a card to the discard pile of whoever has it now. [together] is how many cards are
-	 * being discarded at once, this one included (see [GameEvent.Moved.together]).
+	 * being discarded at once, this one included (see [GameEvent.Moved.together]), and
+	 * [lastOfGroup] whether it's the last of them ([GameEvent.Moved.lastOfGroup]). Its default, true
+	 * only for a card discarded alone, is the safe one: a card of a group not said to be last is
+	 * seen only by its owner, rather than by everyone.
 	 */
 	@BypassesTriggers
-	fun discard(tracked: Tracked, together: Int = 1): Boolean {
+	fun discard(tracked: Tracked, together: Int = 1, lastOfGroup: Boolean = together == 1): Boolean {
 		val owner = tracked.zone.owner ?: error("Can't discard $tracked: it's not in a player's zone")
-		return relocate(tracked, player(owner).discard, MoveReason.DISCARD, together)
+		return relocate(tracked, player(owner).discard, MoveReason.DISCARD, together, lastOfGroup)
 	}
 
 	@BypassesTriggers
@@ -838,14 +842,14 @@ class Game(
 	}
 
 	/** Every move ends up here: [move] for the ones that set nothing off, the fenced-off primitives for the rest. */
-	private fun relocate(tracked: Tracked, to: Destination, reason: MoveReason, together: Int = 1): Boolean {
+	private fun relocate(tracked: Tracked, to: Destination, reason: MoveReason, together: Int = 1, lastOfGroup: Boolean = together == 1): Boolean {
 		if (!isTrackable(tracked)) return false
 		val from = tracked.zone
 		val fromBottom = from is Deck && from.size > 1 && from.bottom == tracked.card
 		val fromTop = from.visibility == Visibility.TOP_CARD && from.top == tracked.card
 		check(from.remove(tracked.card)) { "$tracked was tracked but not found in its zone" }
 		place(tracked.card, to)
-		record(GameEvent.Moved(tracked.card, from, to.zone, reason, to.placement, fromBottom, fromTop, together))
+		record(GameEvent.Moved(tracked.card, from, to.zone, reason, to.placement, fromBottom, fromTop, together, lastOfGroup))
 		return true
 	}
 

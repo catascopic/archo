@@ -60,6 +60,12 @@ sealed interface GameEvent {
 		override val fromBottom: Boolean = false,
 		override val fromTop: Boolean = false,
 		override val together: Int = 1,
+		/**
+		 * It was the last of the [together] cards moved at once (so, for cards put onto a discard pile,
+		 * the one left on top, which everyone sees: [Sight]). A card moved alone is its own last.
+		 * (A default can use the parameters before it: here, [together].)
+		 */
+		val lastOfGroup: Boolean = together == 1,
 	) : CardMove
 
 	/**

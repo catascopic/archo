@@ -22,38 +22,22 @@ class Sight(val viewer: PlayerId?) {
 	/** The player whose turn someone else controls right now, and who that is. */
 	private var controlled: Pair<PlayerId, PlayerId>? = null
 
-	/**
-	 * The cards of a group moved at once (several discarded together) that have come so far: how
-	 * many, and which group (where from, to and why). The last card of a group moved onto a discard
-	 * pile is the one left on top of it, so everyone sees it ([seesWhich]).
-	 */
-	private var inGroup = 0
-	private var groupKey: List<Any>? = null
-
 	/** [event] as [viewer] sees it. */
 	fun see(event: GameEvent): GameEvent = when (event) {
 		is GameEvent.TurnStarted -> event.also { controlled = event.controlledBy?.let { controller -> event.player to controller } }
-		is GameEvent.Moved -> if (seesWhich(event, endsGroup(event))) event else event.unseen()
+		is GameEvent.Moved -> if (seesWhich(event)) event else event.unseen()
 		else -> event
 	}
 
-	/** Counts [move] into its group, if it's one of several moved at once, and says whether it's the last of them. */
-	private fun endsGroup(move: GameEvent.Moved): Boolean {
-		if (move.together == 1) return false
-		val key = listOf(move.from, move.to, move.reason, move.together)
-		if (key != groupKey) { // a new group: any earlier one that didn't finish (a card that had lost track) is dropped
-			groupKey = key
-			inGroup = 0
-		}
-		inGroup++
-		return (inGroup == move.together).also { if (it) { inGroup = 0; groupKey = null } }
-	}
-
-	private fun seesWhich(move: GameEvent.Moved, endsGroup: Boolean): Boolean =
+	/**
+	 * The card on top of a discard pile is seen: a card discarded alone, or the last of several
+	 * discarded at once, which is the one left on top. Not a whole deck put there (Chancellor).
+	 */
+	private fun seesWhich(move: GameEvent.Moved): Boolean =
 		seesInto(move.from) || seesInto(move.to) ||
 			move.fromTop ||
 			move.to.visibility == Visibility.TOP_CARD && move.placement == Placement.Top &&
-				(move.together == 1 || endsGroup && move.reason == MoveReason.DISCARD) // not a whole deck put there (Chancellor)
+				(move.together == 1 || move.lastOfGroup && move.reason == MoveReason.DISCARD)
 
 	/** Whether [viewer] sees every card in [zone] right now: what the view of the table shows them. */
 	fun seesInto(zone: Zone): Boolean = when (zone.visibility) {

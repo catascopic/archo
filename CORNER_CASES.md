@@ -1210,9 +1210,11 @@ it (the Python client's `test_events.py`).
   one of their own only they see (the hand, cards set aside face down, cards they look at). A
   deck is seen by nobody, its owner included. So a gained card is seen by all, a drawn one by
   the player drawing it, and a card put from the hand onto the deck (Artisan) by its owner only.
-- **A discard pile shows only its top card.** One card discarded alone is seen by everyone;
-  several discarded at once only by their owner, unless they came from play: "Bob discards a
-  card x2" for Militia. A card taken off the top of a discard pile was seen (Watchtower putting a
+- **A discard pile shows only its top card.** One card discarded alone is seen by everyone. Of
+  several discarded at once, everyone sees the last, which lands on top, and only their owner
+  the rest, unless they came from play: "Bob discards an Estate and 1 other card" for Militia
+  (Discarding cards, § III: they needn't be shown, but the pile is face up). The last is the last
+  that actually moves: one lost track of stays where it is. A card taken off the top of a discard pile was seen (Watchtower putting a
   just-gained card onto the deck); one taken from under it wasn't. A whole deck put into the
   discard pile (Chancellor) is seen by nobody, and is one line in the log.
 - **Cards set aside are face up unless a card says otherwise** (Library: everyone sees them);

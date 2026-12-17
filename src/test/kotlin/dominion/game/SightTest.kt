@@ -58,6 +58,14 @@ class SightTest : CardTest(players = 3) {
 	}
 
 	@Test
+	@OptIn(BypassesTriggers::class)
+	fun `a card of a group not said to be the last is seen only by its owner`() {
+		val (copper, estate) = game.put(alice.hand, Copper, Estate)
+		// As a caller that says how many go together but forgets which is last: none is shown.
+		moves({ game.discard(game.track(copper), together = 2); game.discard(game.track(estate), together = 2) }, alice = listOf(Copper, Estate), others = listOf(null, null))
+	}
+
+	@Test
 	fun `a second group discarded at once is counted from its own start`() {
 		val first = game.put(alice.hand, Copper, Estate)
 		val second = game.put(alice.hand, Silver, Gold, Copper)

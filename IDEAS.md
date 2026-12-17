@@ -392,7 +392,8 @@ what someone watching sees: only what's open to everyone. A client words only wh
 alone, so a line can't give a card away by being there or not. That replaced its hand-written
 redaction (Pearl Diver, face-down mats, passing, setting aside) and its two memory variables
 (`justGained` became `fromTop`; Pearl Diver's put-back is matched by the zone the card went to).
-Changes the log shows: several cards discarded at once (Militia) are "Bob discards a card x2",
+Changes the log shows: several cards discarded at once (Militia) are "Bob discards a card x2"
+(since, "Bob discards an Estate and 1 other card": the last discarded is on top of the pile, so seen),
 Library's set-aside cards are named for everyone (they're face up), and the bots' demo no
 longer names passed cards (it's someone watching). Tests: `SightTest`, and the Python client's `test_events.py`.
 
