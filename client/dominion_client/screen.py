@@ -56,8 +56,8 @@ TYPE_COLORS = [
 	("Reaction", (80, 140, 240)),
 	("Ruins", (150, 100, 60)),
 	("Reserve", (210, 180, 140)),
-	("Night", (74, 96, 107)),  # printed black: a night sky's blue, which shows on a dark terminal
 	("Duration", (240, 140, 40)),
+	("Night", (74, 96, 107)),
 	("Curse", (170, 90, 200)),
 ]
 ACTION_COLOR = (160, 160, 160)

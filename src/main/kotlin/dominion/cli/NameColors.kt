@@ -14,28 +14,28 @@ import dominion.game.Landmark
  * things that aren't cards; nothing in the game uses them yet, but the palette is kept in one place.
  */
 enum class NameKind(val red: Int, val green: Int, val blue: Int) {
-	SHELTER(225, 70, 60),
-	VICTORY(70, 190, 90),
+	ACTION(160, 160, 160),
 	TREASURE(240, 200, 40),
+	VICTORY(70, 190, 90),
+	CURSE(170, 90, 200),
 	REACTION(80, 140, 240),
+	DURATION(240, 140, 40),
+	SHELTER(225, 70, 60),
 	RUINS(150, 100, 60),
 	RESERVE(210, 180, 140),
 	NIGHT(74, 96, 107),
-	DURATION(240, 140, 40),
-	CURSE(170, 90, 200),
-	ACTION(160, 160, 160),
 
 	EVENT(160, 160, 160),
 	LANDMARK(70, 190, 90),
-	PROJECT(245, 140, 190),
-	TRAIT(190, 160, 235),
-	WAY(140, 200, 245),
-	ALLY(230, 210, 175),
-	FLAG(170, 120, 80),
 	BOON(250, 230, 80),
 	HEX(170, 90, 200),
-	PROPHECY(70, 210, 220),
-	STATE(160, 160, 160);
+	STATE(160, 160, 160),
+	PROJECT(245, 140, 190),
+	ARTIFACT(170, 120, 80),
+	WAY(140, 200, 245),
+	ALLY(230, 210, 175),
+	TRAIT(190, 160, 235),
+	PROPHECY(70, 210, 220);
 
 	/** The escape sequence that turns this color on: `ESC [ 38;2;r;g;b m`, a 24-bit foreground color. */
 	val escape: String get() = "\u001B[38;2;$red;$green;${blue}m"
@@ -50,15 +50,15 @@ enum class NameKind(val red: Int, val green: Int, val blue: Int) {
 
 		/** The kind of a card, or of a Kingdom pile (Knights), with [types]. */
 		fun of(types: Set<CardType>): NameKind = when {
-			CardType.TREASURE in types -> TREASURE
 			CardType.SHELTER in types -> SHELTER
 			CardType.VICTORY in types -> VICTORY
-			CardType.CURSE in types -> CURSE
-			CardType.RUINS in types -> RUINS
+			CardType.TREASURE in types -> TREASURE
 			CardType.REACTION in types -> REACTION
+			CardType.RUINS in types -> RUINS
 			CardType.RESERVE in types -> RESERVE
-			CardType.NIGHT in types -> NIGHT // before Duration: Ghost Town is a Night–Duration card
 			CardType.DURATION in types -> DURATION
+			CardType.NIGHT in types -> NIGHT // before Duration: Ghost Town is a Night–Duration card
+			CardType.CURSE in types -> CURSE
 			else -> ACTION
 		}
 	}
