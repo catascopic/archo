@@ -32,6 +32,32 @@ HELP = [
 ]
 
 
+NEW_HELP = [
+	"new [PLAYERS] [options]: create a game and join it. Leave an option out and the server chooses.",
+	"  PLAYERS                  how many people play, 1 to 6, you included (default 1). A game for one",
+	"                           person with no bot named is against the balanced bot.",
+	"  -b, --bot NAME...        the bots, one word each: big, balanced. Repeat a name for more bots",
+	"                           (-b big big). Bots take seats on top of PLAYERS.",
+	"  -c, --cards NAME...      cards that must be in the kingdom, a word each (throneroom). The rest is random.",
+	"  -x, --expansions NAME... deal the random cards only from these expansions.",
+	"  -s, --seed N             deal from this seed: the same seed gives the same kingdom, so it can't be",
+	"                           dealt again in the lobby.",
+	"  --events N               how many Events: a number or a range (2, 0..2, ..1, 1..).",
+	"  --landmarks N            how many Landmarks, the same way.",
+	"  --landscapes N           how many Events and Landmarks together, the same way.",
+	"  -u, --undo RULE          who has to allow an undo: free (default), majority or unanimous.",
+	"  -p, --preview            allow the preview cards, from sets not yet finished.",
+	"  -C, --colonies           play with Platinum and Colony (otherwise by chance, by the kingdom).",
+	"  -N, --no-colonies        play without them.",
+	"  --shelters               play with Shelters instead of Estates (otherwise by chance).",
+	"  --no-shelters            play without them.",
+	"  --cheat                  turn cheats on, for testing: give a card, endgame.",
+	"  -h, --help               this.",
+	"Unless -s is given, once everyone has joined you see the kingdom and play it or deal another.",
+	"'help' says what else can be typed here.",
+]
+
+
 class NewParser(argparse.ArgumentParser):
 	"""An argument parser for what's typed at the menu: a bad word is a BadInput to show, not a message to stderr and an exit."""
 
@@ -101,6 +127,19 @@ def parse_new(words: list[str]) -> dict:
 	# The creator sees the kingdom and can have another dealt, unless a seed fixes it.
 	settings["reroll"] = "seed" not in settings
 	return settings
+
+
+def help_for(text: str) -> list[str] | None:
+	"""The help asked for by what's typed at the menu: HELP for `help` or `?`, NEW_HELP for `new` with -h or --help in it; None if it asks for none."""
+	if text.strip().lower() in ("help", "?"):
+		return HELP
+	try:
+		words = tokens(text)
+	except BadInput:
+		return None
+	if words and words[0].lower() == "new" and any(word in ("-h", "--help") for word in words[1:]):
+		return NEW_HELP
+	return None
 
 
 def read_choice(text: str, games: list[dict]) -> dict:

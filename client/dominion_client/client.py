@@ -478,8 +478,8 @@ class Client:
 			command = text.strip()
 			if command.lower() in ("quit", "exit"):
 				raise Quit()
-			elif command.lower() in ("help", "?"):
-				for line in menu.HELP:
+			elif (help_lines := menu.help_for(command)) is not None:
+				for line in help_lines:
 					self.line(line)
 			elif not command:
 				self.show_games()

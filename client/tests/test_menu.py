@@ -4,7 +4,7 @@ import threading
 import time
 import unittest
 
-from dominion_client.menu import describe_games, parse_new, read_choice
+from dominion_client.menu import HELP, NEW_HELP, NEW_PARSER, describe_games, help_for, parse_new, read_choice
 from dominion_client.messages import PROTOCOL_VERSION
 from dominion_client.parsing import BadInput
 
@@ -63,6 +63,31 @@ class NewGame(unittest.TestCase):
 		for words in (["-c"], ["-c", "-b", "big"], ["-s"], ["-s", "x"], ["--bogus"], ["smithy"], ["7"], ["0"], ["2", "3"], ["-u"], ["-u", "most"], ["--events"], ["--events", "lots"], ["--landmarks", "1...2"], ["--landscapes", "-1"], ["--events", "-c", "smithy"]):
 			with self.subTest(words=words), self.assertRaises(BadInput):
 				parse_new(words)
+
+
+class AskingForHelp(unittest.TestCase):
+	def test_help_and_a_question_mark_give_the_menu_help(self):
+		for text in ("help", " HELP ", "?"):
+			with self.subTest(text=text):
+				self.assertEqual(HELP, help_for(text))
+
+	def test_new_with_h_or_help_gives_help_on_its_options(self):
+		for text in ("new -h", "new 2 --help", "NEW -b big -h"):
+			with self.subTest(text=text):
+				self.assertEqual(NEW_HELP, help_for(text))
+		self.assertNotEqual(HELP, NEW_HELP)
+
+	def test_anything_else_asks_for_none(self):
+		for text in ("new", "new 2 -b big", "join 1", "1", "-h", "join -h", "new 'unclosed"):
+			with self.subTest(text=text):
+				self.assertIsNone(help_for(text))
+
+	def test_every_option_new_takes_is_explained(self):
+		explained = "\n".join(NEW_HELP)
+		for action in NEW_PARSER._actions:
+			for flag in action.option_strings:
+				with self.subTest(flag=flag):
+					self.assertIn(flag, explained)
 
 
 class Choosing(unittest.TestCase):
