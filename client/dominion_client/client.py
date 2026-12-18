@@ -4,6 +4,7 @@ import queue
 import signal
 import threading
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 from . import menu
 from .autoplay import ENTER_PLAYS, SETTINGS, Autoplay
@@ -12,6 +13,7 @@ from .messages import (
 	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
 )
+from .rejoin import Rejoin, delete as delete_rejoin, save as save_rejoin
 from .parsing import (
 	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, parse_yes_no, pick_index, range_hint,
 	written_payment,
@@ -58,6 +60,10 @@ class Client:
 		self.read_line = read_line
 		self.autoplay = autoplay
 		self.token: str | None = None
+		# Where to keep the token to come back with (see rejoin.py), and the address of the server it's for: set by
+		# main, left unset where the person can't come back or isn't to have a file.
+		self.rejoin_file: Path | None = None
+		self.server_address = ""
 		self.seated = False  # on this connection
 		self.welcomed = False
 		self.over = False
@@ -365,11 +371,16 @@ class Client:
 				else:
 					self.line(f"You're in as {message["name"]}.")
 			self.token = message["token"]
+			if self.rejoin_file is not None and self.can_come_back:
+				self.keep_rejoin_file(Rejoin(self.server_address, message["name"], message["token"]))
 		elif kind == "lobby":
 			return self.lobby(message)
 		elif kind == "error":
 			self.choice_sent = False
 			self.line(f"The server says: {message["reason"]}")
+			# Refused with a token, before being seated: the game is over or gone, so the token is no good.
+			if not self.seated and self.token is not None:
+				self.remove_rejoin_file()
 		elif kind == "welcome":
 			self.welcome(message)
 		elif kind == "events":
@@ -411,7 +422,23 @@ class Client:
 			for text in result_lines(GameOver.from_json(message), self.players, self.you, self.screen):
 				self.line(text)
 			self.over = True
+			self.remove_rejoin_file()
 		return None
+
+	def keep_rejoin_file(self, rejoin: Rejoin) -> None:
+		"""Saves where to come back to; a file that can't be written (a read-only folder) only means no file."""
+		try:
+			save_rejoin(self.rejoin_file, rejoin)
+		except OSError as e:
+			self.line(f"Couldn't write {self.rejoin_file.name} to come back with: {e}")
+			self.rejoin_file = None
+
+	def remove_rejoin_file(self) -> None:
+		if self.rejoin_file is not None:
+			try:
+				delete_rejoin(self.rejoin_file)
+			except OSError:
+				pass
 
 	def lobby(self, message: dict) -> dict | None:
 		"""

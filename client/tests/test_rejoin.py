@@ -1,0 +1,145 @@
+"""The file that keeps the way back to a game: written when seated, removed when the game ends or the token is refused."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from dominion_client import main as main_module
+from dominion_client.client import Client
+from dominion_client.rejoin import FILE_NAME, Rejoin, delete, load, save
+from dominion_client.screen import Screen
+
+from .fixtures import GAME_OVER, WELCOME
+
+SEATED = {"type": "seated", "name": "Ann", "token": "1.T"}
+
+
+class TheFile(unittest.TestCase):
+	def setUp(self):
+		directory = tempfile.TemporaryDirectory()
+		self.addCleanup(directory.cleanup)
+		self.path = Path(directory.name) / FILE_NAME
+
+	def test_what_is_saved_is_loaded(self):
+		save(self.path, Rejoin("host:7777", "Ann", "1.T"))
+		self.assertEqual(Rejoin("host:7777", "Ann", "1.T"), load(self.path))
+
+	def test_a_new_file_replaces_an_old_one(self):
+		save(self.path, Rejoin("host:7777", "Ann", "1.T"))
+		save(self.path, Rejoin("host:7777", "Ann", "2.U"))
+		self.assertEqual("2.U", load(self.path).token)
+
+	def test_no_file_or_a_broken_one_is_nothing(self):
+		self.assertIsNone(load(self.path))
+		self.path.write_text("not json", encoding="utf-8")
+		self.assertIsNone(load(self.path))
+		self.path.write_text('{"server": "a"}', encoding="utf-8")
+		self.assertIsNone(load(self.path))
+
+	def test_deleting_what_is_not_there_is_fine(self):
+		delete(self.path)
+		save(self.path, Rejoin("a:1", "Ann", "T"))
+		delete(self.path)
+		self.assertFalse(self.path.exists())
+
+
+class TheClient(unittest.TestCase):
+	def setUp(self):
+		directory = tempfile.TemporaryDirectory()
+		self.addCleanup(directory.cleanup)
+		self.path = Path(directory.name) / FILE_NAME
+		self.shown = []
+		self.client = Client(Screen(write=self.shown.append), lambda: None)
+		self.client.rejoin_file = self.path
+		self.client.server_address = "host:7777"
+
+	def test_being_seated_writes_it(self):
+		self.client.handle(SEATED)
+		self.assertEqual(Rejoin("host:7777", "Ann", "1.T"), load(self.path))
+
+	def test_the_end_of_the_game_removes_it(self):
+		self.client.handle(SEATED)
+		self.client.handle(WELCOME)
+		self.client.handle(GAME_OVER)
+		self.assertFalse(self.path.exists())
+
+	def test_a_refused_token_removes_it(self):
+		save(self.path, Rejoin("host:7777", "Ann", "1.T"))
+		self.client.token = "1.T"  # sent in the hello
+		self.client.handle({"type": "error", "reason": "No game here has that token: it may be over"})
+		self.assertFalse(self.path.exists())
+
+	def test_another_refusal_leaves_it(self):
+		save(self.path, Rejoin("host:7777", "Ann", "1.T"))
+		self.client.handle({"type": "error", "reason": "That game is full"})  # a name chosen, no token yet
+		self.assertTrue(self.path.exists())
+
+	def test_a_game_that_cannot_be_come_back_to_writes_none(self):
+		client = Client(Screen(write=self.shown.append), lambda: None, can_come_back=False)
+		client.rejoin_file = self.path
+		client.handle(SEATED)
+		self.assertFalse(self.path.exists())
+
+	def test_leaving_says_the_file_has_it_too(self):
+		self.client.handle(SEATED)
+		message = main_module.left_message(self.client)
+		self.assertIn("--token 1.T", message)
+		self.assertIn(FILE_NAME, message)
+
+
+class TheStart(unittest.TestCase):
+	"""What main sends in its hello, from the file and the arguments."""
+
+	def setUp(self):
+		directory = tempfile.TemporaryDirectory()
+		self.addCleanup(directory.cleanup)
+		self.path = Path(directory.name) / FILE_NAME
+		self.hellos = []
+		self.ran_for = []
+
+		def fake_run(client, connect, hello, *rest):
+			self.hellos.append(hello)
+			self.ran_for.append(client.server_address)
+			return 0
+
+		original = main_module.run
+		main_module.run = fake_run
+		self.addCleanup(setattr, main_module, "run", original)
+
+	def start(self, *argv):
+		return main_module.main(list(argv), self.path)
+
+	def test_with_a_file_and_no_arguments_it_comes_back(self):
+		save(self.path, Rejoin("example:7000", "Ann", "1.T"))
+		self.start()
+		self.assertEqual("1.T", self.hellos[0]["token"])
+		self.assertNotIn("name", self.hellos[0])
+		self.assertEqual(["example:7000"], self.ran_for)
+
+	def test_a_name_or_token_given_wins_over_the_file(self):
+		save(self.path, Rejoin("example:7000", "Ann", "1.T"))
+		self.start("--name", "Bob")
+		self.assertEqual("Bob", self.hellos[0]["name"])
+		self.start("--token", "9.Z")
+		self.assertEqual("9.Z", self.hellos[1]["token"])
+
+	def test_a_different_server_given_does_not_use_the_file(self):
+		save(self.path, Rejoin("example:7000", "Ann", "1.T"))
+		with self.assertRaises(SystemExit):
+			self.start("other:7000")
+		self.assertEqual([], self.hellos)
+		self.start("example:7000")
+		self.assertEqual("1.T", self.hellos[0]["token"])
+
+	def test_no_rejoin_ignores_the_file(self):
+		save(self.path, Rejoin("example:7000", "Ann", "1.T"))
+		with self.assertRaises(SystemExit):
+			self.start("--no-rejoin")
+
+	def test_with_no_file_it_asks_for_a_name_as_before(self):
+		with self.assertRaises(SystemExit):
+			self.start()
+
+
+if __name__ == "__main__":
+	unittest.main()

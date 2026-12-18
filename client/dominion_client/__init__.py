@@ -5,6 +5,7 @@ server that hosts several (`dominion hub`), which shows a menu of them first.
 	python dominion.pyz --name Max                    a server on this machine, port 7777
 	python dominion.pyz 192.168.1.20 --name Max       a server on another machine
 	python dominion.pyz 192.168.1.20:7000 --token T   come back to your place in a game
+	python dominion.pyz                               come back to the game dominion-rejoin.json says (see rejoin.py)
 
 dominion.pyz is this package as one file, to send to anyone who wants to play: make_pyz.py makes
 it. In the client folder, `python -m dominion_client` runs the package the same way.
@@ -28,6 +29,7 @@ The modules, each using only ones listed before it:
 	autoplay     questions answered without asking, as the player sets in dominion.toml
 	menu         a server with several games (dominion hub): the games shown, and creating or
 	             joining one
+	rejoin       dominion-rejoin.json, which keeps the way back to a game: written once seated, removed at the end
 	connection   the connection to the server: a line of JSON each way
 	client       one player's side of a game: what comes, shown, and the questions answered
 	main         the command line, and coming back after a dropped connection
