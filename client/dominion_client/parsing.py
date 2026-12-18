@@ -4,7 +4,7 @@ BadInput with what to type instead. (They began as the retired Kotlin console's 
 """
 
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 
 from .messages import CardsAsk, OfferedCard
 
@@ -128,9 +128,12 @@ def forced_answer(ask: CardsAsk, groups: list[list[OfferedCard]]) -> list[Offere
 
 def parse_cards(
 	text: str, groups: list[list[OfferedCard]], ask: CardsAsk, play_all_by_default: bool, labels: list[str] | None = None,
-	plays: Collection[str] | None = None,
+	plays: Collection[str] | None = None, pick: Callable[[str], int] | None = None,
 ) -> list[OfferedCard]:
-	"""The options chosen: each word, a number or a name, takes one more copy of the card it names."""
+	"""
+	The options chosen: each word, a number or a name, takes one more copy of the card it names. pick, if given, says which
+	of the groups a word means (the Supply's numbers aren't the groups' places); otherwise it's pick_index's.
+	"""
 	words = tokens(text)
 	if not words:
 		if play_all_by_default:
@@ -151,7 +154,7 @@ def parse_cards(
 	taken = [0] * len(groups)
 	chosen = []
 	for word in words:
-		index = pick_index(word, names, labels)
+		index = pick(word) if pick else pick_index(word, names, labels)
 		copies = groups[index]
 		if taken[index] == len(copies):
 			raise BadInput(f"Only {len(copies)} {copies[0].name} to choose.")

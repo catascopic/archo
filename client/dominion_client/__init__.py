@@ -24,7 +24,8 @@ The modules, each using only ones listed before it:
 	messages     what the server sends, read as classes
 	encyclopedia the cards as printed (cost, types, text), from the file the Kotlin project makes
 	parsing      what's typed, read as answers
-	screen       how things are shown: amounts, colors, the cards' types and costs, the log's lines
+	screen       how things are shown: amounts, colors, the cards' types and costs, columns, the log's lines
+	supply       the Supply's numbers, the same all game, and a pile picked by number or name
 	events       the log's lines, worded from the events' data
 	autoplay     questions answered without asking, as the player sets in dominion.toml
 	menu         a server with several games (dominion hub): the games shown, and creating or

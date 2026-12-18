@@ -5,7 +5,7 @@ import unittest
 
 from dominion_client.client import Client
 from dominion_client.messages import Cost, OrderAsk, PlayerView, ask_from_json
-from dominion_client.screen import CardBook, Screen, add_display_options, collapse_repeats, join_bonuses, plain
+from dominion_client.screen import CardBook, Column, Screen, add_display_options, collapse_repeats, join_bonuses, plain
 
 from .fixtures import CARDS, view
 
@@ -262,3 +262,22 @@ class Showing(unittest.TestCase):
 				"  You get +1 Action", "  Bob gets +$1",
 			]),
 		)
+
+
+class Columns(unittest.TestCase):
+	"""Columns side by side, each row's text lined up whether it has a number or not; one under another when too wide."""
+
+	COLUMNS = [Column("HAND", [(1, "Village"), (12, "Smithy"), (None, "Copper x2")]), Column("IN PLAY", [(None, "Militia")])]
+
+	def test_side_by_side(self):
+		lines = Screen(width=80).columns(self.COLUMNS)
+		self.assertEqual(4, len(lines))
+		self.assertEqual({lines[0].index("HAND"), lines[3].index("Copper")}, {lines[1].index("Village")}, "titles and unnumbered rows line up")
+		self.assertEqual(lines[0].index("IN PLAY"), lines[1].index("Militia"))
+		self.assertIn("12) Smithy", lines[2])
+
+	def test_one_under_another_when_they_dont_fit(self):
+		lines = Screen(width=20).columns(self.COLUMNS)
+		self.assertTrue(all("HAND" not in line or "IN PLAY" not in line for line in lines))
+		self.assertGreater(len(lines), 4)
+		self.assertTrue(all(len(line) <= 20 for line in lines))

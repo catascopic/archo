@@ -139,7 +139,7 @@ def session(script, typed, hello=None, can_come_back=True, reads: list[Read] | N
 			raise line
 		return line
 
-	client = Client(Screen(write=shown.append), read_line, can_come_back=can_come_back)
+	client = Client(Screen(write=shown.append, width=120), read_line, can_come_back=can_come_back)
 	status = run(client, server.connect, hello or {"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, retry_seconds=5, wait=lambda _: None)
 	server.finish()
 	return status, "".join(shown), server.received
@@ -284,7 +284,8 @@ class Sessions(unittest.TestCase):
 		self.assertEqual(1, len(plays), "the same event twice in a row is one line")
 		self.assertIn("2", plays[0])
 		self.assertTrue(lines_with(before, "Coffers", "1"), "the Coffers on the status line")
-		self.assertTrue(lines_with(before, Screen().grouped(["Copper", "Copper", "Estate"])), "the hand")
+		self.assertTrue(lines_with(before, "1) Copper x2"), "the hand, each card to choose numbered")
+		self.assertTrue(lines_with(before, "2) Estate"), "the hand, each card to choose numbered")
 		self.assertIn("Trash up to 2 cards", before)
 		self.assertIn(Screen().grouped(["Copper"] * 7 + ["Estate"] * 3), shown_after(reads, shown, 0), "status: the cards you have")
 		self.assertIn("Not those", shown_after(reads, shown, 3), "why the server turned it down")
@@ -392,14 +393,145 @@ class Sessions(unittest.TestCase):
 			c.close()
 
 		reads = []
-		_, shown, received = session(script, ["estate", "2"], reads=reads)
+		_, shown, received = session(script, ["estate", "1"], reads=reads)
 		listed = shown[:reads[0].shown_before]
-		self.assertTrue(lines_with(listed, "1)", "Estate", "discard pile"))
-		self.assertTrue(lines_with(listed, "2)", "Estate", "hand"))
+		# A column for each zone, the hand first, each Estate numbered in its own.
+		self.assertTrue(lines_with(listed, "HAND", "DISCARD PILE"))
+		self.assertTrue(lines_with(listed, "1) Estate", "2) Estate"))
 		# "estate" could be either: nothing is sent for it, and the person is told both.
 		self.assertEqual(2, len(received), "the hello and one answer")
 		self.assertTrue(lines_with(shown_after(reads, shown, 0), "discard pile", "hand"))
 		self.assertEqual({"type": "cards", "question": 1, "cards": [2]}, received[-1])
+
+	def test_in_the_action_phase_the_hand_and_in_play_are_columns_and_only_what_can_be_played_is_numbered(self):
+		hand = [{"id": 1, "name": "Village"}, {"id": 2, "name": "Smithy"}, {"id": 3, "name": "Copper"}, {"id": 4, "name": "Copper"}, {"id": 5, "name": "Estate"}]
+		table = view(hand)
+		table["players"][0]["inPlay"] = [{"id": 9, "name": "Militia"}]
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Play an Action", "coffers": 0,
+					"ask": card_ask([offered(1, "Village"), offered(2, "Smithy")], low=0, high=1, purpose="PLAY"), "view": table}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["2"], reads=reads)
+		listed = shown[:reads[0].shown_before]
+		self.assertTrue(lines_with(listed, "HAND", "IN PLAY"))
+		self.assertTrue(lines_with(listed, "Smithy", "Militia"), "side by side")
+		numbered = [line for line in listed.splitlines() if re.match(r"\s*\d+\)", line)]
+		self.assertEqual(2, len(numbered), listed)
+		self.assertFalse(lines_with(listed, ") Copper"), "Copper can't be played: no number")
+		self.assertTrue(lines_with(listed, "Copper x2"))
+		self.assertEqual({"type": "cards", "question": 1, "cards": [1]}, received[-1], "2 is the Village, after the dearer Smithy")
+
+	def test_on_someone_elses_turn_your_hand_is_shown_without_their_cards_in_play(self):
+		table = view([{"id": 1, "name": "Copper"}, {"id": 2, "name": "Estate"}])
+		table["turn"]["player"] = 1
+		table["players"][1]["inPlay"] = [{"id": 9, "name": "Gold"}]
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Discard a card", "coffers": 0,
+					"ask": card_ask([offered(1, "Copper"), offered(2, "Estate")], low=1, high=1, purpose="DISCARD"), "view": table}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["estate"], reads=reads)
+		listed = shown[:reads[0].shown_before]
+		self.assertTrue(lines_with(listed, "HAND"))
+		self.assertFalse(lines_with(listed, "IN PLAY"))
+		self.assertFalse(lines_with(listed, "Gold"))
+		self.assertEqual({"type": "cards", "question": 1, "cards": [2]}, received[-1])
+
+	def test_a_supply_question_shows_every_pile_numbered_the_same_all_game_and_refuses_one_it_cant_take(self):
+		supply = [
+			{"name": name, "top": {"id": 50 + i, "name": name}, "size": 10, "notes": []}
+			for i, name in enumerate(["Smithy", "Gold", "Silver", "Copper"])
+		]
+		table = dict(view(), supply=supply)
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Gain a card costing up to $4", "coffers": 0,
+					"ask": card_ask([offered(50, "Smithy", "SUPPLY"), offered(52, "Silver", "SUPPLY")], low=1, high=1, purpose="GAIN"), "view": table}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(dict(question, id=2))
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["3", "gold", "2", "11"], reads=reads)
+		listed = shown[:reads[0].shown_before]
+		for number, name in [(2, "Silver"), (11, "Smithy")]:
+			self.assertTrue(lines_with(listed, f"{number}) {name}"), (name, listed))
+		# Every pile is shown, but one that can't be gained has no number, and its number is skipped.
+		self.assertTrue(lines_with(listed, "Gold"))
+		self.assertFalse(lines_with(listed, ") Gold"))
+		self.assertFalse(lines_with(listed, "3)"))
+		self.assertTrue(reply_to(reads, shown, 0), "Gold can't be gained: told, not sent")
+		self.assertTrue(reply_to(reads, shown, 1), "nor by name")
+		self.assertEqual([
+			{"type": "cards", "question": 1, "cards": [52]},
+			{"type": "cards", "question": 2, "cards": [50]},
+		], received[1:])
+		self.assertFalse(lines_with(listed, "HAND"), "only the Supply")
+
+	def test_cards_from_several_piles_outside_the_supply_are_one_column_named_for_what_they_are(self):
+		def spirit(id_, name):
+			return dict(offered(id_, name), zone={"kind": "PILE", "name": f"{name} pile"})
+
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Gain a Spirit", "coffers": 0,
+					"ask": card_ask([spirit(1, "Will-o'-Wisp"), spirit(2, "Imp")], low=1, high=1, purpose="GAIN"), "view": view()}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["imp"], reads=reads)
+		listed = shown[:reads[0].shown_before]
+		self.assertTrue(lines_with(listed, "SPIRITS"))
+		self.assertFalse(lines_with(listed, "IMP PILE"), "no column for each pile")
+		self.assertTrue(lines_with(listed, ") Imp"))
+		self.assertTrue(lines_with(listed, ") Will-o'-Wisp"))
+		self.assertEqual({"type": "cards", "question": 1, "cards": [2]}, received[-1])
+
+	def test_zones_shows_each_zone_as_a_column(self):
+		table = view([{"id": 1, "name": "Copper"}])
+		table["players"][0]["zones"] = [{"zone": {"kind": "MAT", "name": "Island mat", "owner": 0}, "count": 1, "cards": [{"id": 7, "name": "Estate"}]}]
+		table["players"][1]["zones"] = [{"zone": {"kind": "MAT", "name": "Native Village mat", "owner": 1, "faceDown": True}, "count": 2, "faceDown": True}]
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash a card", "coffers": 0,
+					"ask": card_ask([offered(1, "Copper")], low=0, high=1), "view": table}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, _ = session(script, ["zones", ""], reads=reads)
+		zones = shown_after(reads, shown, 0)
+		self.assertTrue(lines_with(zones, "HAND", "ISLAND MAT", "BOT'S NATIVE VILLAGE MAT"), zones)
+		self.assertTrue(lines_with(zones, "Copper", "Estate", "2"), "under each its cards, or how many")
 
 	def test_details_says_what_each_card_does_under_it(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
@@ -444,8 +576,9 @@ class Sessions(unittest.TestCase):
 
 		reads = []
 		_, shown, received = session(script, ["silver alms", "exp", "silver", ""], reads=reads)
-		self.assertTrue(lines_with(shown[:reads[0].shown_before], "Alms $0", "Expedition $3"), "the Events, with the kingdom")
-		self.assertTrue(lines_with(shown[:reads[0].shown_before], "3)", "Expedition", "$3"), "an option after the cards")
+		# The Supply's numbers go on from the kingdom's (none here, so from 11) to the Events.
+		self.assertTrue(lines_with(shown[:reads[0].shown_before], "11)", "Alms", "$0"), "the Events, after the kingdom")
+		self.assertTrue(lines_with(shown[:reads[0].shown_before], "12)", "Expedition", "$3"))
 		# Two at once: nothing is sent, and the person is told something.
 		self.assertEqual(4, len(received), "the hello and three answers")
 		self.assertTrue(reply_to(reads, shown, 0))

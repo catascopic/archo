@@ -3,14 +3,14 @@
 import queue
 import signal
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 
 from . import menu
 from .autoplay import ENTER_PLAYS, SETTINGS, Autoplay
 from .events import EventRenderer
 from .messages import (
-	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
+	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ZoneRef, ask_from_json,
 	reply_to,
 )
 from .rejoin import Rejoin, delete as delete_rejoin, save as save_rejoin
@@ -20,7 +20,8 @@ from .parsing import (
 	to_int, tokens,
 )
 from .result import result_lines
-from .screen import NAME_WIDTH, CardBook, Screen, collapse_repeats, join_bonuses, plain
+from .screen import NAME_WIDTH, TYPE_ORDER, CardBook, Column, Screen, collapse_repeats, join_bonuses, plain
+from .supply import Slot, pick_slot, supply_numbers, supply_slots
 
 
 class Quit(Exception):
@@ -36,12 +37,39 @@ WAIT_SLICE = 0.5  # seconds
 
 PAUSED = "Paused. Type undo (\"undo 3\": your last 3 answers), cards, autoplay or quit; + or - to vote on an undo; Enter goes back to the game, and Ctrl+C leaves."
 
+# Types too many cards have to say what cards from several piles have in common (see piles_title).
+COMMON_TYPES = {"Action", "Treasure", "Victory", "Night", "Duration", "Attack", "Reaction"}
+
 # What votes on someone's undo, at any prompt: + (or allow) allows it, - (or refuse) refuses it.
 VOTES = {"+": True, "allow": True, "-": False, "refuse": False}
 
 
 def names_of(cards: Sequence[SeenCard] | None) -> list[str]:
 	return [card.name for card in cards or ()]
+
+
+def zone_key(zone: ZoneRef | None) -> tuple | None:
+	"""What tells zones apart: their kind, whose they are, and their name, but for a hand or what's in play (one each)."""
+	if zone is None:
+		return None
+	return zone.kind, zone.owner, "" if zone.kind in ("HAND", "PLAY") else zone.name
+
+
+def zone_cards(view: PlayerView, zone: ZoneRef | None) -> tuple[tuple[SeenCard, ...] | None, int]:
+	"""What the view has of a zone: its cards, if they can be seen (None if not, or if the view doesn't have them), and how many."""
+	if zone is None:
+		return None, 0
+	if zone.owner is None:
+		return (view.trash, len(view.trash)) if zone.kind == "TRASH" else (None, 0)
+	player = view.players[zone.owner]
+	if zone.kind == "HAND":
+		return player.hand, player.hand_size
+	if zone.kind == "PLAY":
+		return player.in_play, len(player.in_play)
+	for info in player.zones:
+		if zone_key(info.zone) == zone_key(zone):
+			return info.cards, info.count
+	return None, 0
 
 
 class Client:
@@ -114,6 +142,10 @@ class Client:
 		# The name the server seated this player under, and the kingdom the lobby showed last (shown again only when another is dealt).
 		self.seated_as: str | None = None
 		self.lobby_seed: int | None = None
+		# The game's Bane (Young Witch's), from the welcome, and the Supply's numbers (see supply.py), worked out once a
+		# question about the Supply needs them.
+		self.bane: str | None = None
+		self.numbers: dict[str, int] | None = None
 
 	def line(self, text: str = "") -> None:
 		self.screen.line(text)
@@ -581,6 +613,8 @@ class Client:
 		self.players = message["players"]
 		self.you = message["you"]
 		self.cheats = message.get("cheats", False)
+		self.bane = message.get("extraPiles", {}).get("Bane")
+		self.numbers = None
 		self.undo_rule = message.get("undo", "free")
 		self.events_received = 0  # the events come again from the start
 		self.new_renderer([])
@@ -594,7 +628,7 @@ class Client:
 			players = [f"{name} (you)" if seat == you else name for seat, name in enumerate(self.players)]
 			self.line(f"Players, in turn order: {", ".join(players)}")
 			self.show_setup(message)
-			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, trash, undo, quit.")
+			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, zones, trash, undo, quit.")
 			self.line("Ctrl+C pauses, to undo or look at the cards, also while the game waits for someone else; Ctrl+C twice leaves.")
 			if self.undo_rule != "free" and self.waited:  # with other people, who are asked; bots aren't
 				who = "most of the other people" if self.undo_rule == "majority" else "everyone else"
@@ -733,6 +767,8 @@ class Client:
 				self.show_supply(view)
 			elif command == "status":
 				self.show_full_status(view, question["player"])
+			elif command == "zones":
+				self.show_zones(view, question["player"])
 			elif command == "trash":
 				self.show_trash(view)
 			elif command == "autoplay":
@@ -828,22 +864,17 @@ class Client:
 				raise Quit()
 
 	def choose_cards(self, question: dict, ask: CardsAsk) -> dict:
+		"""
+		Cards to choose. From the Supply, the whole Supply is shown, numbered as it is all game (see supply.py). Otherwise
+		the cards are shown where they are, in columns: your hand, what you have in play on your turn, and any other zone
+		the options are in or that has cards out for the moment (revealed, looked at), each option numbered.
+		"""
 		options, view, seat = ask.options, PlayerView.from_json(question["view"]), question["player"]
-		from_supply = all(option.zone.kind == "SUPPLY" for option in options)
-		# Cards from more than one zone (Hermit's "from your discard pile or hand") are told apart
-		# by zone too, so you can say which copy you mean.
-		zones = list(dict.fromkeys(option.zone for option in options))
-		by_zone = not from_supply and len(zones) > 1
-		# One numbered line per different card. Supply piles stay in Supply order; other cards are
-		# sorted, zone by zone in the order the options came in.
-		groups: dict[tuple, list[OfferedCard]] = {}
-		for option in options:
-			groups.setdefault((option.name, option.zone if by_zone else None), []).append(option)
-		grouped = list(groups.values())
-		if not from_supply:
-			grouped.sort(key=lambda copies: (zones.index(copies[0].zone), self.book.sort_key(copies[0].name)))
-		notes = [self.zone_note(view, seat, copies[0]) if by_zone else "" for copies in grouped]
-		labels = [copies[0].name + note for copies, note in zip(grouped, notes)]
+		if options and all(option.zone is not None and option.zone.kind == "SUPPLY" for option in options):
+			from_supply = self.choose_from_supply(question, ask, view, seat)
+			if from_supply is not None:
+				return from_supply
+		columns, grouped, labels, shown = self.card_columns(view, seat, options)
 
 		def reply(chosen: list[OfferedCard]) -> dict:
 			return self.reply(question, "cards", cards=[option.id for option in chosen])
@@ -860,24 +891,139 @@ class Client:
 
 		def render() -> None:
 			self.line()
-			self.show_status(view, seat)
+			self.show_counters(view, seat)
+			for text in self.screen.columns(columns):
+				self.line(text)
+			self.show_other_zones(view, seat, shown)
+			self.show_details([copies[0].name for copies in grouped])
 			self.line(f"{self.prompt(question, ask)} {range_hint(ask, play_all, self.autoplay.enter_plays)}")
-			shown = [self.describe_option(view, copies, from_supply, note) for copies, note in zip(grouped, notes)]
-			self.show_card_list(shown, [copies[0].name for copies in grouped])
 
 		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels, self.autoplay.enter_plays)))
 
-	def choose_buy(self, question: dict, ask: BuyAsk) -> dict:
-		"""The Buy phase with Events: one list, the Supply's cards and then the Events, chosen by number or name, or Enter to stop."""
-		view, seat = PlayerView.from_json(question["view"]), question["player"]
-		names = [card.name for card in ask.cards] + [event.name for event in ask.events]
-		labels = [self.describe_option(view, [card], True) for card in ask.cards] + [f"{self.screen.paint_event(event.name.ljust(NAME_WIDTH))} {self.screen.cost(self.book.cost(event.name))}  (Event)" for event in ask.events]
+	def card_columns(self, view: PlayerView, seat: int, options: Sequence[OfferedCard]) -> tuple[list[Column], list[list[OfferedCard]], list[str], set]:
+		"""
+		The columns a cards question shows (see choose_cards): in each, the options there first, one numbered row per
+		different card, then the rest of its cards, if they can be seen. Also the options in groups of copies of one card
+		in a zone, in the order they're numbered; how each group is told apart from the others with the same name, in a
+		reply ("Estate (your hand)"); and the zones shown, by zone_key.
+		"""
+		my_turn = view.turn is not None and view.turn.player == seat
+		zones: list[ZoneRef | None] = [ZoneRef("HAND", "hand", seat)]
+		if my_turn:
+			zones.append(ZoneRef("PLAY", "in play", seat))
+		# Options in several piles outside the Supply (Exorcist's Spirits) are one column, named for what they have in common.
+		piles = ZoneRef("PILE", self.piles_title([option.name for option in options if option.zone is not None and option.zone.kind == "PILE"]))
+
+		def place(zone: ZoneRef | None) -> ZoneRef | None:
+			return piles if zone is not None and zone.kind == "PILE" else zone
+
+		zones += [place(option.zone) for option in options]
+		zones += [info.zone for player in view.players for info in player.zones if info.zone.kind == "MOMENTARY"]
+		places: dict[tuple | None, ZoneRef | None] = {}
+		for zone in zones:
+			places.setdefault(zone_key(zone), zone)
+		columns: list[Column] = []
+		grouped: list[list[OfferedCard]] = []
+		labels: list[str] = []
+		for key, zone in places.items():
+			offered = [option for option in options if zone_key(place(option.zone)) == key]
+			groups: dict[str, list[OfferedCard]] = {}
+			for option in offered:
+				groups.setdefault(option.name, []).append(option)
+			rows: list[tuple[int | None, str]] = []
+			for name in sorted(groups, key=self.book.sort_key):
+				copies = groups[name]
+				grouped.append(copies)
+				labels.append(name + (self.zone_note(view, seat, copies[0]) if len(places) > 1 and zone is not None else ""))
+				rows.append((len(grouped), self.screen.counts([name] * len(copies))[0]))
+			cards, count = zone_cards(view, zone)
+			ids = {option.id for option in offered}
+			rows += [(None, text) for text in self.screen.counts([card.name for card in cards or () if card.id not in ids])]
+			if not rows:
+				rows.append((None, f"{count} card(s)" if cards is None and count else "(empty)"))
+			columns.append(Column(self.zone_title(view, seat, zone), rows))
+		return columns, grouped, labels, set(places)
+
+	def piles_title(self, names: Sequence[str]) -> str:
+		"""
+		What cards from several piles outside the Supply are, for their column's title: the type they all have that
+		fewest cards do ("Spirits"), or "piles" if they have none in common but the common ones (Action, Treasure...).
+		"""
+		common = set.intersection(*(set(self.book.printed_types(name)) for name in names)) if names else set()
+		rare = [card_type for card_type in TYPE_ORDER if card_type in common and card_type not in COMMON_TYPES]
+		return f"{rare[-1]}s" if rare else "piles"
+
+	def zone_title(self, view: PlayerView, seat: int, zone: ZoneRef | None) -> str:
+		"""A column's title: the zone's name ("HAND", "REVEALED"), with whose it is if it's someone else's ("ANN'S REVEALED")."""
+		if zone is None:
+			return "TO CHOOSE FROM"
+		name = "in play" if zone.kind == "PLAY" else zone.name
+		if zone.owner is None or zone.owner == seat:
+			return name.upper()
+		return f"{view.players[zone.owner].name}'s {name}".upper()
+
+	def show_details(self, names: Sequence[str]) -> None:
+		"""With 'details' on, what each of these cards does, one line each, lined up after the longest name."""
+		if not self.details:
+			return
+		known = [name for name in dict.fromkeys(names) if self.book.knows(name)]
+		width = max((len(name) for name in known), default=0)
+		for name in known:
+			self.line(f"  {self.screen.paint_thing(name)}{" " * (width - len(name))}  {self.screen.about_card(name)}")
+
+	def supply_numbers(self, view: PlayerView) -> dict[str, int]:
+		"""The Supply's numbers for this game (see supply.py), worked out from the first view that needs them."""
+		if self.numbers is None:
+			self.numbers = supply_numbers(view, self.book, self.bane)
+		return self.numbers
+
+	def choose_from_supply(self, question: dict, ask: CardsAsk, view: PlayerView, seat: int) -> dict | None:
+		"""
+		Cards to choose from the Supply: the whole Supply shown, each pile that can be chosen with its number.
+		None if an option isn't on top of a Supply pile the view has (which shouldn't happen): it's then asked as any other.
+		"""
+		slots = supply_slots(view, self.book, self.supply_numbers(view))
+		by_top = {slot.pile.top.id: slot for slot in slots if slot.pile is not None and slot.pile.top is not None}
+		if any(option.id not in by_top for option in ask.options):
+			return None
+		grouped = [[option] for option in sorted(ask.options, key=lambda option: by_top[option.id].number)]
+		index_of = {by_top[copies[0].id].number: i for i, copies in enumerate(grouped)}
+
+		def reply(chosen: list[OfferedCard]) -> dict:
+			return self.reply(question, "cards", cards=[option.id for option in chosen])
+
+		forced = forced_answer(ask, grouped)
+		if forced is not None:
+			self.line(f"{self.prompt(question, ask)}: {", ".join(option.name for option in forced)}")
+			return reply(forced)
 
 		def render() -> None:
 			self.line()
-			self.show_status(view, seat)
+			self.show_counters(view, seat)
+			self.show_supply_table(view, slots, set(index_of))
+			self.show_details([copies[0].name for copies in grouped])
+			self.line(f"{self.prompt(question, ask)} {range_hint(ask, False)}")
+
+		def pick(word: str) -> int:
+			return index_of[pick_slot(word, slots, set(index_of)).number]
+
+		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, False, pick=pick)))
+
+	def choose_buy(self, question: dict, ask: BuyAsk) -> dict:
+		"""The Buy phase with Events: the whole Supply and the Events, numbered as all game, one chosen by number or name, or Enter to stop."""
+		view, seat = PlayerView.from_json(question["view"]), question["player"]
+		slots = supply_slots(view, self.book, self.supply_numbers(view))
+		by_top = {slot.pile.top.id: slot for slot in slots if slot.pile is not None and slot.pile.top is not None}
+		cards = {by_top[card.id].number: card for card in ask.cards if card.id in by_top}
+		events = {event.name for event in ask.events}
+		choosable = set(cards) | {slot.number for slot in slots if slot.is_event and slot.name in events}
+
+		def render() -> None:
+			self.line()
+			self.show_counters(view, seat)
+			self.show_supply_table(view, slots, choosable)
+			self.show_details([slot.name for slot in slots if slot.number in choosable])
 			self.line(f"{self.prompt(question, ask)} (pick a card or an Event, or Enter for none)")
-			self.show_card_list(labels, names)
 
 		def parse(text: str) -> dict:
 			words = tokens(text)
@@ -885,15 +1031,46 @@ class Client:
 				return self.reply(question, "buy")
 			if len(words) > 1:
 				raise BadInput("Buy one at a time: you'll be asked again while you have Buys.")
-			index = pick_index(words[0], names)
-			if index < len(ask.cards):
-				return self.reply(question, "buy", card=ask.cards[index].id)
-			return self.reply(question, "buy", event=ask.events[index - len(ask.cards)].name)
+			slot = pick_slot(words[0], slots, choosable)
+			if slot.is_event:
+				return self.reply(question, "buy", event=slot.name)
+			return self.reply(question, "buy", card=cards[slot.number].id)
 
 		return self.ask(question, render, parse)
 
+	def show_supply_table(self, view: PlayerView, slots: Sequence[Slot], choosable: Collection[int]) -> None:
+		"""Every Supply pile and Event, those that can be chosen with their numbers, in two columns: the basic cards with the Events below them, and the kingdom."""
+		basics = self.slot_rows([slot for slot in slots if slot.is_basic], choosable)
+		kingdom = self.slot_rows([slot for slot in slots if not slot.is_basic and not slot.is_event], choosable)
+		events = self.slot_rows([slot for slot in slots if slot.is_event], choosable)
+		if events:
+			basics += [(None, ""), (None, "EVENTS"), *events]
+		for text in self.screen.columns([Column("BASIC CARDS", basics), Column("KINGDOM", kingdom)]):
+			self.line(text)
+
+	def slot_rows(self, slots: Sequence[Slot], choosable: Collection[int]) -> list[tuple[int | None, str]]:
+		"""Each slot as a row, "Village  $3  10" (its cost now and how many are left), lined up; numbered only if it can be chosen."""
+		names = [slot.name for slot in slots]
+		costs = [self.screen.cost(self.book.cost(slot.pile.top.name if slot.pile and slot.pile.top else slot.name)) for slot in slots]
+		name_width = max((len(name) for name in names), default=0)
+		cost_width = max((self.screen.shown_width(cost) for cost in costs), default=0)
+		rows: list[tuple[int | None, str]] = []
+		for slot, cost in zip(slots, costs):
+			pile = slot.pile
+			if pile is None:
+				name, left, notes = self.screen.paint_event(slot.name), "", []
+			else:
+				name = self.screen.paint_types(pile.types, slot.name) if pile.top is None else self.screen.paint(pile.top.name, slot.name)
+				left = str(pile.size).rjust(2) if pile.size else "empty"
+				# A pile of several different cards (Ruins) says which is on top.
+				notes = ([f"{pile.top.name} on top"] if pile.top is not None and pile.top.name != pile.name else []) + list(map(self.rich, pile.notes))
+			text = f"{name}{" " * (name_width - len(slot.name))}  {cost}{" " * (cost_width - self.screen.shown_width(cost))}  {left}"
+			text = (text + (f"  ({", ".join(notes)})" if notes else "")).rstrip()
+			rows.append((slot.number if slot.number in choosable else None, text))
+		return rows
+
 	def zone_note(self, view: PlayerView, seat: int, option: OfferedCard) -> str:
-		"""Where an option is, when it could be in more than one zone: " (your hand)"."""
+		"""Where an option is, to tell it from a card of the same name elsewhere: " (your hand)"."""
 		zone = option.zone
 		if zone.owner is None:
 			whose = "the"
@@ -902,14 +1079,6 @@ class Client:
 		else:
 			whose = f"{view.players[zone.owner].name}'s"
 		return f" ({whose} {zone.name})"
-
-	def describe_option(self, view: PlayerView, copies: list[OfferedCard], from_supply: bool, note: str = "") -> str:
-		name = copies[0].name
-		if not from_supply:
-			return self.screen.paint(name) + note + ("" if len(copies) == 1 else f" x{len(copies)}")
-		pile = next((p for p in view.supply if p.top and p.top.id == copies[0].id), None)
-		left = pile.size if pile else 0
-		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {self.screen.cost(self.book.cost(name))}  ({left} left)"
 
 	def choose_option(self, question: dict, ask: OptionAsk) -> dict:
 		options = ask.options
@@ -1079,31 +1248,59 @@ class Client:
 
 	# ---- What the commands show ----
 
-	def show_status(self, view: PlayerView, seat: int) -> None:
-		"""Your counters on your own turn, how close the game is to ending, then your hand."""
+	def show_counters(self, view: PlayerView, seat: int) -> None:
+		"""On your own turn, your counters and how close the game is to ending."""
 		me = view.players[seat]
 		turn = view.turn
-		if turn is not None and turn.player == seat:
-			ignored = " (more +Actions ignored)" if turn.actions_ignored else ""
-			coffers = f" | Coffers {me.coffers}" if me.coffers > 0 else ""
-			debt = f" | Debt {me.debt}" if me.debt > 0 else ""
-			counters = f"Actions {turn.actions}{ignored} | Buys {turn.buys} | {self.screen.cost(Cost(turn.coins, turn.potions))}{coffers}{debt}"
-			cheats = "    " + self.screen.warn("Cheats on") if self.cheats else ""
-			self.line(f"{counters}    {self.end_of_game(view)}{cheats}")
-			if me.in_play:
-				self.line(f"In play: {self.screen.grouped(names_of(me.in_play))}")
-		self.line(f"Hand: {self.screen.grouped(names_of(me.hand)) or "(empty)"}")
+		if turn is None or turn.player != seat:
+			return
+		ignored = " (more +Actions ignored)" if turn.actions_ignored else ""
+		coffers = f" | Coffers {me.coffers}" if me.coffers > 0 else ""
+		debt = f" | Debt {me.debt}" if me.debt > 0 else ""
+		counters = f"Actions {turn.actions}{ignored} | Buys {turn.buys} | {self.screen.cost(Cost(turn.coins, turn.potions))}{coffers}{debt}"
+		cheats = "    " + self.screen.warn("Cheats on") if self.cheats else ""
+		self.line(f"{counters}    {self.end_of_game(view)}{cheats}")
+
+	def show_other_zones(self, view: PlayerView, seat: int, shown: Collection) -> None:
+		"""Under a question's columns, the zones not in them (by zone_key) that matter: your face-down cards, and everyone's set aside face up."""
+		me = view.players[seat]
 		for zone in me.zones:
-			if zone.face_down and zone.cards:
+			if zone.face_down and zone.cards and zone_key(zone.zone) not in shown:
 				label = "Set aside face down" if zone.zone.kind == "SET_ASIDE" else zone.zone.name
 				self.line(f"{label}: {self.screen.grouped(names_of(zone.cards))}")
 		# Everyone's, since they matter to everyone (Blockade: gaining a copy costs you a Curse).
 		for each in view.players:
-			face_up = [card for zone in each.zones if zone.zone.kind == "SET_ASIDE" and not zone.face_down for card in zone.cards or ()]
+			face_up = [
+				card for zone in each.zones if zone.zone.kind == "SET_ASIDE" and not zone.face_down and zone_key(zone.zone) not in shown
+				for card in zone.cards or ()
+			]
 			if face_up:
 				who = "You have" if each.seat == seat else f"{each.name} has"
 				self.line(f"{who} set aside: {self.screen.grouped(names_of(face_up))}")
-		self.show_momentary(view, seat)
+
+	def show_zones(self, view: PlayerView, seat: int) -> None:
+		"""
+		The 'zones' command: each of your zones as a column (hand, in play, deck and discard pile, mats, set aside, cards
+		out for the moment), then everyone else's that have cards in them, but their hands.
+		"""
+		columns = []
+		for each in sorted(view.players, key=lambda player: player.seat != seat):
+			own = each.seat == seat
+			zones = [ZoneRef("HAND", "hand", each.seat)] if own else []
+			zones += [ZoneRef("PLAY", "in play", each.seat)] + [info.zone for info in each.zones]
+			for zone in zones:
+				cards, count = zone_cards(view, zone)
+				if not own and count == 0:
+					continue
+				rows = [(None, text) for text in self.screen.counts(names_of(cards))]
+				columns.append(Column(self.zone_title(view, seat, zone), rows or [(None, f"{count} card(s)" if count else "(empty)")]))
+			if own and each.deck_size is not None:
+				top = [(None, f"{self.screen.paint(each.discard_top.name)} on top")] if each.discard_top else []
+				columns.append(Column("DECK", [(None, f"{each.deck_size} card(s)")]))
+				columns.append(Column("DISCARD PILE", [(None, f"{each.discard_size} card(s)"), *top]))
+		self.line()
+		for text in self.screen.columns(columns):
+			self.line(text)
 
 	def show_momentary(self, view: PlayerView, seat: int) -> None:
 		"""
@@ -1297,6 +1494,7 @@ class Client:
 		self.line("  details  turn on or off saying what each card does whenever you're asked to pick cards")
 		self.line("  supply   how many of each card are left")
 		self.line("  status   your hand, deck, discard pile, cards and the score")
+		self.line("  zones    your zones side by side (hand, in play, mats, set aside...), then everyone else's")
 		self.line("  trash    what's in the trash")
 		self.line("  coffers  on your turn, at any question: spend Coffers for +{$1} each (\"coffers 2\"; alone, 1)")
 		self.line("  debt     on your turn, at any question: pay off Debt, {$1} each (\"debt 2\"; alone, all you can)")

@@ -408,6 +408,23 @@ settings of the client's `Screen` and its command lines (`add_display_options`);
 defaults to plain, so tests don't have to ask. The Kotlin `demo`'s own `--symbols` and `--colors` default
 to plain, as they were.
 
+**The Python client shows a cards question as columns of zones.** Each zone is a column: your hand,
+what you have in play (on your turn), and any other zone the options are in or that has cards out for the
+moment (revealed, looked at, anyone's). The options are numbered where they are, at the top of their
+column, and the rest of its cards are under them without numbers. So two Estates in two zones (Hermit)
+are just two numbers. Options in several piles outside the Supply share one column, named for the type they
+have in common (Exorcist's "SPIRITS"), or "PILES". On someone else's turn their cards in play are left out: what they played is in the
+log and the question's prompt, and where their cards are the choice, they're a column anyway. Columns
+that don't fit across the terminal go one under another. Other zones (mats, cards set aside) stay as lines
+under the columns; `zones` shows them all as columns. A question about the Supply (a gain, a buy) shows
+only the Supply, every pile, with numbers kept all game (`supply.py`), and a pile that can't be chosen without its
+number, as in the columns (fading it was tried, and looked too like the Night cards' color):
+Copper to Curse are 1 to 7, and 8 to 10 are kept for Potion, Platinum and Colony even in a game without
+them, so the kingdom is always 11 to 20 (by printed cost, worked out once a game, since a used-up pile
+can't say). Then the Bane, then Ruins (seldom wanted), then the Events. The numbers are the client's own:
+the server's options are still sent by id. 'details' lists what each card does under the columns for now.
+A short reminder of each card, a few lines under its name, is an idea for later.
+
 **Card name colors are the console's too (done).** Same idea as the symbols: text holds plain
 names, and `--colors` wraps a card's name in an ANSI 24-bit color where the console *lists cards*
 (`cli/NameColors.kt`): the kingdom line, the hand and other zones (`grouped`), the option lines and

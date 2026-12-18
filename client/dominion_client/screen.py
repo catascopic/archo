@@ -5,9 +5,12 @@ tidied up.
 """
 
 import argparse
+import itertools
 import re
+import shutil
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 
 from .encyclopedia import Encyclopedia
 from .encyclopedia import default as default_encyclopedia
@@ -15,6 +18,21 @@ from .messages import Cost
 
 
 NAME_WIDTH = 18
+
+# The space between columns laid out side by side (Screen.columns), and the width assumed when the terminal's can't be found.
+COLUMN_GAP = 3
+DEFAULT_WIDTH = 100
+
+
+@dataclass(frozen=True)
+class Column:
+	"""
+	One column of a table laid out side by side (Screen.columns): its title, and its rows, each a number to pick it by
+	(or None, for a row that can't be picked) and its text, which may have colors and amount tokens in it.
+	"""
+
+	title: str
+	rows: list[tuple[int | None, str]] = field(default_factory=list)
 
 
 class Plain(argparse.Action):
@@ -184,11 +202,16 @@ class CardBook:
 class Screen:
 	"""Where everything is printed: amounts of $ and Potions in the chosen symbols, card names in color if asked."""
 
-	def __init__(self, symbols: str = "plain", colors: bool = False, write: Callable[[str], None] | None = None):
+	def __init__(self, symbols: str = "plain", colors: bool = False, write: Callable[[str], None] | None = None, width: int | None = None):
 		self.symbols = symbols
 		self.colors = colors
 		self.write = write or self._print
 		self.book = CardBook([])
+		self.width = width  # how wide the screen is, in columns; None for the terminal's width, asked each time (it may be resized)
+
+	def available_width(self) -> int:
+		"""How many columns of text fit on a line: the width given, or the terminal's."""
+		return self.width or shutil.get_terminal_size((DEFAULT_WIDTH, 24)).columns
 
 	@staticmethod
 	def _print(text: str) -> None:
@@ -255,6 +278,36 @@ class Screen:
 		"""How many columns text takes once printed: amounts in these symbols, no color codes, an emoji two wide."""
 		shown = COLOR_CODE.sub("", self.render(text))
 		return sum(2 if ord(char) > 0xFFFF else 1 for char in shown)
+
+	def columns(self, columns: Sequence[Column], indent: int = 2) -> list[str]:
+		"""
+		The columns side by side, as lines: each one's title over its rows, each row after its number ("1) Village"),
+		and the titles and the rows with no number lined up with the rows' text. The columns are as wide as their
+		widest row, COLUMN_GAP apart. If they don't fit across the screen, they're one under another instead.
+		"""
+		numbers = [number for column in columns for number, _ in column.rows if number is not None]
+		digits = max((len(str(number)) for number in numbers), default=0)
+		margin = digits + 2 if digits else 0  # "12) "
+
+		def row(number: int | None, text: str) -> str:
+			if number is None:
+				return " " * margin + text
+			return f"{number})".rjust(digits + 1) + " " + text
+
+		blocks = [[" " * margin + column.title, *(row(number, text) for number, text in column.rows)] for column in columns]
+		widths = [max(self.shown_width(text) for text in block) for block in blocks]
+		if indent + sum(widths) + COLUMN_GAP * (len(blocks) - 1) > self.available_width() and len(blocks) > 1:
+			lines: list[str] = []
+			for block in blocks:
+				if lines:
+					lines.append("")
+				lines.extend(" " * indent + text for text in block)
+			return lines
+		lines = []
+		for texts in itertools.zip_longest(*blocks, fillvalue=""):
+			padded = [text + " " * (width - self.shown_width(text)) for text, width in zip(texts, widths)]
+			lines.append((" " * indent + (" " * COLUMN_GAP).join(padded)).rstrip())
+		return lines
 
 	def paint(self, name: str, text: str | None = None) -> str:
 		"""text (the card's name, maybe padded) in the card's color, if colors are on."""
@@ -342,7 +395,11 @@ class Screen:
 
 	def grouped(self, names: list[str]) -> str:
 		"""'Smithy, Copper x3, Estate': the cards in listing order, with a count for copies."""
+		return ", ".join(self.counts(names))
+
+	def counts(self, names: list[str]) -> list[str]:
+		"""['Smithy', 'Copper x3', 'Estate']: each different card once, in listing order, with a count for copies."""
 		counts: dict[str, int] = {}
 		for name in sorted(names, key=self.book.sort_key):
 			counts[name] = counts.get(name, 0) + 1
-		return ", ".join(self.paint(name) + ("" if count == 1 else f" x{count}") for name, count in counts.items())
+		return [self.paint(name) + ("" if count == 1 else f" x{count}") for name, count in counts.items()]
