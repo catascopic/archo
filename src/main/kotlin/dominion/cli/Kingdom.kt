@@ -27,6 +27,12 @@ fun parseCardNames(names: List<String>, cards: List<KingdomPile>): List<KingdomP
 data class KingdomNames(val piles: List<KingdomPile>, val events: List<Event>, val landmarks: List<Landmark> = emptyList()) {
 	/** The Events and Landmarks together. */
 	val landscapes: List<Landscape> get() = events + landmarks
+
+	/**
+	 * Everything named in either, each once. `operator` lets it be written `a + b`, as Python's `__add__` does.
+	 */
+	operator fun plus(other: KingdomNames) =
+		KingdomNames((piles + other.piles).distinct(), (events + other.events).distinct(), (landmarks + other.landmarks).distinct())
 }
 
 /**
@@ -74,7 +80,7 @@ fun parseKingdomNames(
 	return KingdomNames(distinct.filterIsInstance<KingdomPile>(), distinct.filterIsInstance<Event>(), distinct.filterIsInstance<Landmark>())
 }
 
-private fun squash(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
+internal fun squash(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
 
 /** [name] as it's typed as one word, keeping its case: "ThroneRoom" for Throne Room, "KingsCourt" for King's Court. */
 fun asOneWord(name: String) = name.filter { it.isLetterOrDigit() }
@@ -123,7 +129,7 @@ fun buildKingdom(
 	pool: List<KingdomPile>,
 	landscapePool: List<Landscape>,
 	random: Random,
-	size: Int = 10,
+	size: Int = KINGDOM_SIZE,
 	limits: LandscapeLimits = LandscapeLimits.NONE,
 ): KingdomNames {
 	if (!limits.isNone) return buildKingdomWithLimits(chosen, chosenLandscapes, pool, landscapePool, random, size, limits)
@@ -172,6 +178,9 @@ private fun buildKingdomWithLimits(
 private fun kingdomNames(piles: List<KingdomPile>, landscapes: List<Landscape>) =
 	KingdomNames(piles, landscapes.filterIsInstance<Event>(), landscapes.filterIsInstance<Landmark>())
 
+/** How many Kingdom piles a game has, the extra piles (Young Witch's Bane) not counted. */
+const val KINGDOM_SIZE = 10
+
 /** The most landscape cards (Events and Landmarks) a random game deals: the rules suggest no more than 2. */
 const val MAX_LANDSCAPES = 2
 
@@ -183,7 +192,7 @@ private fun inKingdomOrder(piles: List<KingdomPile>) = piles.sortedWith(compareB
  * If [size] or more cards are chosen, they're all used, and [random] isn't touched: so with all
  * the cards named, a seed replays exactly the same shuffles as a game created with `Random(seed)`.
  */
-fun buildKingdom(chosen: List<KingdomPile>, pool: List<KingdomPile>, random: Random, size: Int = 10): List<KingdomPile> {
+fun buildKingdom(chosen: List<KingdomPile>, pool: List<KingdomPile>, random: Random, size: Int = KINGDOM_SIZE): List<KingdomPile> {
 	val missing = size - chosen.size
 	val fill = if (missing <= 0) emptyList() else (pool - chosen.toSet()).shuffled(random).take(missing)
 	return inKingdomOrder(chosen + fill)
@@ -227,18 +236,41 @@ private fun expansionNames(names: List<String>, expansions: Collection<String>):
  * chosen next (Ferryman's pile can be Young Witch, which then needs a Bane). With none asked
  * for, [random] isn't touched, so seeds for other kingdoms replay as before.
  *
- * @throws IllegalArgumentException if no card in [pool] can be one.
+ * The cards in [named] are the choice for the rules they're keyed by, wherever they come from
+ * (not only [pool]); [random] is left alone for those, and no other pile is chosen at random to
+ * be one of them. Only the rest are chosen at random, unless [atRandom] is false (`--exact`), when
+ * there's no choosing left to do: a pile not named is an error, and [pool] and [random] aren't used.
+ *
+ * @throws IllegalArgumentException if no card in [pool] can be one, or a named card can't be the
+ *   pile it's named for (it costs the wrong amount, or is in the game already), or is named for a
+ *   rule no card in the game asks for, or a pile isn't named when none may be chosen at random.
  */
-fun chooseExtraPiles(kingdom: List<KingdomPile>, pool: List<KingdomPile>, random: Random): Map<GameRule.ExtraKingdomPile, KingdomPile> {
+fun chooseExtraPiles(
+	kingdom: List<KingdomPile>,
+	pool: List<KingdomPile>,
+	random: Random,
+	named: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
+	atRandom: Boolean = true,
+): Map<GameRule.ExtraKingdomPile, KingdomPile> {
 	val chosen = linkedMapOf<GameRule.ExtraKingdomPile, KingdomPile>()
 	while (true) {
 		val inGame = kingdom + chosen.values
-		val next = inGame.flatMap(::rulesOf).filterIsInstance<GameRule.ExtraKingdomPile>().firstOrNull { it !in chosen }
-			?: return chosen
-		val candidates = pool.filter { next.allows(it) && it !in inGame }
-		require(candidates.isNotEmpty()) { "No unused card left to be the $next." }
-		chosen[next] = candidates[random.nextInt(candidates.size)]
+		val next = inGame.flatMap(::rulesOf).filterIsInstance<GameRule.ExtraKingdomPile>().firstOrNull { it !in chosen } ?: break
+		val card = named[next]
+		chosen[next] = if (card != null) {
+			require(next.allows(card)) { "${card.name} can't be the $next." }
+			require(card !in inGame) { "${card.name} is in the game already, so it can't be the $next." }
+			card
+		} else {
+			require(atRandom) { "Nothing is left to chance, so the $next has to be named: --setup, as Card:Choice." }
+			val candidates = pool.filter { next.allows(it) && it !in inGame && it !in named.values }
+			require(candidates.isNotEmpty()) { "No unused card left to be the $next." }
+			candidates[random.nextInt(candidates.size)]
+		}
 	}
+	// `firstOrNull { }` on a map's keys: a named rule that never came up is one no card in the game asks for.
+	named.keys.firstOrNull { it !in chosen }?.let { throw IllegalArgumentException("No card in the game asks for the $it.") }
+	return chosen
 }
 
 /**

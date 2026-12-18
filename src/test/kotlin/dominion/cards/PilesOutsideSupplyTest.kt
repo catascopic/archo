@@ -6,6 +6,8 @@ import dominion.game.CardChoice
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.FaceUpZone
+import dominion.game.GameRule
+import dominion.game.KingdomPile
 import dominion.game.PlayerScope
 import dominion.game.Purpose
 import dominion.game.chosen
@@ -78,6 +80,62 @@ class PilesOutsideSupplyTest {
 	fun `setup chooses each extra pile from unused cards of the right cost, the ones those cards ask for too`() {
 		val chosen = chooseExtraPiles(listOf(Ferryman), pool = listOf(Ferryman, YoungWitch, Moat, Witch), Random(0))
 		assertEquals(mapOf(Ferryman.FerrymanPile to YoungWitch, YoungWitch.Bane to Moat), chosen)
+	}
+
+	@Test
+	fun `a named card is the extra pile it's named for, without touching the random numbers`() {
+		val random = Random(7)
+		val chosen = chooseExtraPiles(listOf(YoungWitch), pool = CURRENT_KINGDOM_CARDS, random, named = mapOf(YoungWitch.Bane to Moat))
+		assertEquals(mapOf(YoungWitch.Bane to Moat), chosen)
+		assertEquals(Random(7).nextInt(), random.nextInt())
+	}
+
+	@Test
+	fun `a named card needn't be in the pool, and the piles not named are still chosen at random`() {
+		// Young Witch as Ferryman's pile needs a Bane, which no one named.
+		val chosen = chooseExtraPiles(
+			listOf(Ferryman), pool = listOf(Moat), Random(0), named = mapOf(Ferryman.FerrymanPile to YoungWitch),
+		)
+		assertEquals(mapOf(Ferryman.FerrymanPile to YoungWitch, YoungWitch.Bane to Moat), chosen)
+	}
+
+	@Test
+	fun `a card named for one pile isn't chosen at random for another`() {
+		// Both piles can be Village ($3); Ferryman's is named, so the Bane can only be Moat.
+		for (seed in 0..40) {
+			val chosen = chooseExtraPiles(
+				listOf(YoungWitch, Ferryman), pool = listOf(Village, Moat), Random(seed), named = mapOf(Ferryman.FerrymanPile to Village),
+			)
+			assertEquals(mapOf(Ferryman.FerrymanPile to Village, YoungWitch.Bane to Moat), chosen)
+		}
+	}
+
+	@Test
+	fun `a named card that can't be the pile is refused, for the wrong cost, being in the game already, or no card asking for the pile`() {
+		fun named(kingdom: List<KingdomPile>, rule: GameRule.ExtraKingdomPile, card: KingdomPile) =
+			chooseExtraPiles(kingdom, pool = CURRENT_KINGDOM_CARDS, Random(0), named = mapOf(rule to card))
+		assertFailsWith<IllegalArgumentException> { named(listOf(YoungWitch), YoungWitch.Bane, Smithy) }
+		assertFailsWith<IllegalArgumentException> { named(listOf(YoungWitch, Moat), YoungWitch.Bane, Moat) }
+		assertFailsWith<IllegalArgumentException> { named(listOf(Village), YoungWitch.Bane, Moat) }
+		// Ferryman's pile can't be a card another named pile is: that card is in the game by then.
+		assertFailsWith<IllegalArgumentException> {
+			chooseExtraPiles(
+				listOf(YoungWitch, Ferryman), pool = CURRENT_KINGDOM_CARDS, Random(0),
+				named = mapOf(YoungWitch.Bane to Village, Ferryman.FerrymanPile to Village),
+			)
+		}
+	}
+
+	@Test
+	fun `with nothing left to chance every pile has to be named, and none is chosen at random`() {
+		val random = Random(7)
+		val all = chooseExtraPiles(listOf(YoungWitch), pool = emptyList(), random, named = mapOf(YoungWitch.Bane to Moat), atRandom = false)
+		assertEquals(mapOf(YoungWitch.Bane to Moat), all)
+		assertEquals(Random(7).nextInt(), random.nextInt())
+		assertFailsWith<IllegalArgumentException> {
+			chooseExtraPiles(listOf(YoungWitch), pool = CURRENT_KINGDOM_CARDS, Random(0), atRandom = false)
+		}
+		assertEquals(emptyMap(), chooseExtraPiles(listOf(Village), pool = emptyList(), Random(0), atRandom = false), "none asked for")
 	}
 
 	@Test

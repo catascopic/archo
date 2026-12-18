@@ -26,6 +26,7 @@ import dominion.cli.NameColors
 import dominion.cli.Symbols
 import dominion.cli.KingdomNames
 import dominion.cli.LandscapeLimits
+import dominion.cli.SetupChoices
 import dominion.cli.resultLines
 import dominion.game.Game
 import dominion.game.Seat
@@ -78,6 +79,15 @@ A random game deals up to 2 landscape cards (Events and Landmarks) along with th
 at least 1. Ones you name with --cards count. With --landscapes, its range is final; without it, the
 limit is 2, or what --events and --landmarks ask for if that's more.
 
+Young Witch's Bane, Ferryman's pile and Obelisk's pile are random too; --setup chooses them, a word each,
+as Card:Choice: --setup YoungWitch:Moat Ferryman:Fortress Obelisk:ThroneRoom (Bane:Moat is the same as
+YoungWitch:Moat). The card is in the game too, and so is Obelisk's pile, unless it's the Bane.
+
+--exact leaves nothing to chance, for a recommended kingdom: name all 10 cards (--cards and --setup), and
+each pile above that the cards in the game choose, or it's an error. Only the Events and Landmarks you name
+are used, and Colonies and Shelters only with --colonies and --shelters. It can't be dealt again (--reroll), and
+--expansions, --preview and the counts of Events and Landmarks would do nothing, so they're refused.
+
 --expansions takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds,
 Hinterlands, DarkAges and Preview, and random cards come only from the ones named. Without it, they come from
 all but Preview.
@@ -106,6 +116,13 @@ internal class SetupOptions : OptionGroup() {
 	// `varargValues` takes every word up to the next option, each a name: PowerShell splits `witch,moat` into two words.
 	val cardWords by option("-c", "--cards", help = "Cards, Events and Landmarks to include, a word each (throneroom, or \"Throne Room\" in quotes; the start of a name is enough if it's the only one); the rest of the 10 cards are random, and a random game can have up to 2 Events and Landmarks.")
 		.varargValues().default(emptyList())
+
+	// Each is Card:Choice, with no spaces: YoungWitch:Moat (or Bane:Moat), Ferryman:Fortress, Obelisk:ThroneRoom.
+	val choiceWords by option("--setup", metavar = "CARD:CHOICE", help = "Choices setup makes at random, made instead, a word each: YoungWitch:Moat (or Bane:Moat) for Young Witch's Bane, Ferryman:Fortress for Ferryman's pile, Obelisk:ThroneRoom for Obelisk's pile. The cards that have the choice, and Obelisk's pile, are in the game too.")
+		.varargValues().default(emptyList())
+
+	val exact by option("-e", "--exact", help = "Leave nothing to chance: all 10 cards are named (--cards, --setup), and so are Young Witch's Bane, Ferryman's pile and Obelisk's pile if they're in the game. Only the Events and Landmarks you name are used, and Colonies and Shelters only if --colonies and --shelters say. For a recommended kingdom.")
+		.flag()
 
 	val expansionWords by option("-x", "--expansions", help = "Random cards (and Events and Landmarks) only from these expansions: ${EXPANSIONS.keys.joinToString()}.")
 		.varargValues().default(emptyList())
@@ -139,8 +156,14 @@ internal class SetupOptions : OptionGroup() {
 	) = GameSettings(
 		cards = cardWords, expansions = expansionWords, preview = preview, colonies = colonies(), shelters = shelters(),
 		seed = seed, players = players, bots = bots, cheats = cheats, undo = undo, reroll = reroll,
-		events = eventCount, landmarks = landmarkCount, landscapes = landscapeCount,
+		events = eventCount, landmarks = landmarkCount, landscapes = landscapeCount, setup = choiceWords, exact = exact,
 	)
+
+	/** Refuses --exact with what asks for random cards ([GameSettings.checkExact]). */
+	fun checkExact() = settings().checkExact()
+
+	/** The choices named with --setup ([GameSettings.setupChoices]). */
+	fun setupChoices(): SetupChoices = settings().setupChoices()
 
 	/** The limits on landscape cards given, checked against the cards named and the pool ([GameSettings.checkedLandscapeLimits]). */
 	fun landscapeLimits(): LandscapeLimits = settings().checkedLandscapeLimits()
@@ -191,6 +214,10 @@ private class Options(
 	val setupWords: String,
 	/** How many Events and Landmarks were asked for (--events, --landmarks, --landscapes). */
 	val limits: LandscapeLimits,
+	/** The choices named with --setup. */
+	val choices: SetupChoices,
+	/** Whether --exact was given: nothing is left to chance. */
+	val exact: Boolean,
 )
 
 /**
@@ -232,10 +259,12 @@ private class DominionCommand : CliktCommand() {
 
 	private fun options(): Options {
 		val colonies = setup.colonies()
+		setup.checkExact()
 		return Options(
 			demo = demoFlag || demoWord != null, seed = setup.seed, cards = setup.cards(), bots = botWords.map(BotKind::named),
 			pool = setup.pool(), colonies = colonies, shelters = setup.shelters(), symbols = symbols, colors = if (colors) NameColors.ON else NameColors.OFF,
-			logDir = setup.logDir(), setupWords = setup.setupWords(), limits = setup.landscapeLimits(),
+			logDir = setup.logDir(), setupWords = setup.setupWords(), limits = setup.landscapeLimits(), choices = setup.setupChoices(),
+			exact = setup.exact,
 		)
 	}
 }
@@ -441,7 +470,13 @@ private suspend fun watch(options: Options) {
 	if (options.symbols == Symbols.EMOJI) System.setOut(PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8))
 	val seed = options.seed ?: newSeed()
 	val random = Random(seed) // picks the random kingdom cards, then shuffles: so a seed replays both
-	val setup = setUp(options.cards, options.pool, options.colonies, options.shelters, random, options.limits)
+	// A choice that can't be made (a kingdom not all named with --exact) is for the command line to say, not a crash.
+	val setup = readingWords {
+		setUp(
+			options.cards, options.pool, options.colonies, options.shelters, random, options.limits,
+			options.choices.extraPiles, options.choices.pileChoices, options.exact,
+		)
+	}
 	val seedText = seedText(seed, options.setupWords)
 	// No --bot: Big Money against balanced. One name: that bot in both seats.
 	val alice = options.bots.getOrElse(0) { BotKind.BIG }
@@ -455,7 +490,8 @@ private suspend fun watchBots(seed: Int, seedText: String, setup: Setup, random:
 	val log = GameLog.start(logDir, seed, listOf(title, setup.describe(NameColors.OFF)))
 	println(title)
 	println(symbols.render(setup.describe(colors)))
-	val game = setup.game(listOf(Seat("Alice", LoggingDecider(alice.make(), log)), Seat("Bob", LoggingDecider(bob.make(), log))), random)
+	// The game checks Obelisk's pile, which only it can (a pile that isn't in the Supply).
+	val game = readingWords { setup.game(listOf(Seat("Alice", LoggingDecider(alice.make(), log)), Seat("Bob", LoggingDecider(bob.make(), log))), random) }
 	game.playToEnd()
 	log.finish(game, resultLines(game))
 	// The same lines as the log file's, every move included.

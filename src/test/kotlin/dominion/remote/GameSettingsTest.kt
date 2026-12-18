@@ -1,14 +1,24 @@
 package dominion.remote
 
 import dominion.bots.HeuristicBot
+import dominion.cards.Alms
+import dominion.cards.Ferryman
+import dominion.cards.Fortress
+import dominion.cards.Moat
+import dominion.cards.Obelisk
 import dominion.cards.Smithy
+import dominion.cards.ThroneRoom
 import dominion.cards.Village
+import dominion.cards.YoungWitch
+import dominion.cli.KingdomNames
 import dominion.game.Seat
 import kotlinx.coroutines.runBlocking
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** A game's settings as data: read as a client sends them, checked, and set up as the seed deals them. */
@@ -71,6 +81,118 @@ class GameSettingsTest {
 		// Landmarks are in the pool only with Empires' cards or a named one; with Base alone, none.
 		assertFailsWith<BadSettings> { GameSettings(bots = bots, expansions = listOf("base"), landmarks = "1").prepare() }
 		assertFailsWith<BadSettings> { GameSettings(bots = bots, cards = listOf("alms", "ball"), events = "..1").prepare() }
+	}
+
+	@Test
+	fun `a card named for an extra pile is never dealt into the random kingdom, and the pile is that card`() {
+		val cards = KingdomNames(listOf(YoungWitch), emptyList())
+		val pool = GameSettings().pool()
+		// Moat is one of the many cards a kingdom could be dealt, so without keeping it out it would turn up in some of these.
+		for (seed in 0..300) {
+			val setup = setUp(cards, pool, colonies = false, shelters = false, Random(seed), namedExtraPiles = mapOf(YoungWitch.Bane to Moat))
+			assertFalse(Moat in setup.kingdom, "Moat dealt with seed $seed")
+			assertEquals(10, setup.kingdom.size)
+			assertEquals(Moat, setup.extraPiles[YoungWitch.Bane])
+		}
+	}
+
+	@Test
+	fun `setup choices set Bane, Ferryman's pile and Obelisk's pile, and bring their cards into the game`() {
+		val settings = GameSettings(bots = listOf("big"), setup = listOf("YoungWitch:Moat", "Ferryman:Fortress", "Obelisk:ThroneRoom"))
+		for (seed in 0..30) {
+			val prepared = settings.copy(seed = seed).prepare()
+			val setup = prepared.setup
+			assertTrue(setup.kingdom.containsAll(listOf(YoungWitch, Ferryman, ThroneRoom)), "the cards that choose, and Obelisk's pile: seed $seed")
+			assertFalse(Moat in setup.kingdom || Fortress in setup.kingdom, "the piles named for the extra piles aren't kingdom cards: seed $seed")
+			assertEquals(mapOf(YoungWitch.Bane to Moat, Ferryman.FerrymanPile to Fortress), setup.extraPiles.toMap())
+			assertTrue(Obelisk in setup.landmarks)
+			val game = prepared.game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), prepared.newRandom())
+			assertEquals("Throne Room", game.extensions.get<Obelisk.ChosenPile>()?.pile?.name)
+		}
+	}
+
+	@Test
+	fun `a choice that can't be made is refused with the settings, not when the game starts`() {
+		val bots = listOf("big")
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, setup = listOf("YoungWitch:Smithy")).prepare() }  // costs $4
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, cards = listOf("moat"), setup = listOf("YoungWitch:Moat")).prepare() }  // already in
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, setup = listOf("Obelisk:Gardens")).prepare() }  // not an Action pile
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, setup = listOf("Obelisk:Ruins")).prepare() }  // no Looter, so no Ruins
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, setup = listOf("Obelisk")).prepare() }
+		GameSettings(bots = bots, cards = listOf("marauder"), setup = listOf("Obelisk:Ruins")).prepare()
+	}
+
+	@Test
+	fun `the choices are shown with the seed, so a game can be dealt again from its title`() {
+		val settings = GameSettings(cards = listOf("smithy"), setup = listOf("YoungWitch:Moat", "Obelisk:Throne Room"))
+		assertEquals("--cards smithy --setup YoungWitch:Moat Obelisk:ThroneRoom", settings.setupWords())
+		assertEquals(emptyList(), GameSettings().setup)
+	}
+
+	/** Ten Prosperity cards, so that without `exact` the game is certain to be dealt Colonies. */
+	private val prosperous = listOf("bishop", "city", "expand", "forge", "grandmarket", "hoard", "kingscourt", "mint", "vault", "watchtower")
+
+	@Test
+	fun `an exact game is the 10 cards named, with nothing drawn at random and no Colonies or Shelters unless said`() {
+		val settings = GameSettings(bots = listOf("big"), cards = prosperous, seed = 4)
+		assertTrue(settings.prepare().setup.colonies, "without exact, all Prosperity means Colonies")
+		val prepared = settings.copy(exact = true).prepare()
+		assertEquals(10, prepared.setup.kingdom.size)
+		assertEquals(settings.kingdomNames().piles.toSet(), prepared.setup.kingdom.toSet())
+		assertFalse(prepared.setup.colonies)
+		assertFalse(prepared.setup.shelters)
+		assertEquals(Random(4).nextInt(), prepared.newRandom().nextInt(), "setup drew no random numbers")
+		assertTrue(settings.copy(exact = true, colonies = true, shelters = true).prepare().setup.let { it.colonies && it.shelters })
+	}
+
+	@Test
+	fun `an exact game has only the Events and Landmarks named`() {
+		val exact = GameSettings(bots = listOf("big"), cards = prosperous, exact = true)
+		for (seed in 0..20) {
+			val setup = exact.copy(seed = seed).prepare().setup
+			assertTrue(setup.events.isEmpty() && setup.landmarks.isEmpty(), "none dealt: seed $seed")
+		}
+		assertEquals(listOf(Alms), exact.copy(cards = prosperous + "alms").prepare().setup.events)
+	}
+
+	@Test
+	fun `an exact game without all 10 cards named is refused`() {
+		val bots = listOf("big")
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, exact = true).prepare() }
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, cards = prosperous.take(9), exact = true).prepare() }
+		// What a choice brings into the game counts: 9 cards and Young Witch are 10.
+		GameSettings(bots = bots, cards = prosperous.take(9), setup = listOf("YoungWitch:Moat"), exact = true).prepare()
+	}
+
+	@Test
+	fun `an exact game needs every pile the cards choose named, which Young Witch, Ferryman and Obelisk ask for`() {
+		val bots = listOf("big")
+		val nine = prosperous.take(9)
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, cards = nine + "youngwitch", exact = true).prepare() }
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, cards = nine + "ferryman", exact = true).prepare() }
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, cards = prosperous + "obelisk", exact = true).prepare() }
+		val named = GameSettings(bots = bots, cards = prosperous, setup = listOf("Obelisk:KingsCourt"), exact = true).prepare()
+		val game = named.game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), named.newRandom())
+		assertEquals("King's Court", game.extensions.get<Obelisk.ChosenPile>()?.pile?.name)
+	}
+
+	@Test
+	fun `exact is refused with what only random cards need, or with dealing the kingdom again`() {
+		val exact = GameSettings(bots = listOf("big"), cards = prosperous, exact = true)
+		exact.prepare()
+		assertFailsWith<BadSettings> { exact.copy(expansions = listOf("base")).prepare() }
+		assertFailsWith<BadSettings> { exact.copy(preview = true).prepare() }
+		assertFailsWith<BadSettings> { exact.copy(events = "0").prepare() }
+		assertFailsWith<BadSettings> { exact.copy(landmarks = "1").prepare() }
+		assertFailsWith<BadSettings> { exact.copy(landscapes = "..2").prepare() }
+		assertFailsWith<BadSettings> { exact.copy(reroll = true).prepare() }
+		assertEquals("This game's kingdom is exact, so it has only one", Dealing(exact.prepare()).reroll())
+	}
+
+	@Test
+	fun `exact is shown with the setup, so a game can be dealt again from its title`() {
+		assertEquals("--cards smithy --exact", GameSettings(cards = listOf("smithy"), exact = true).setupWords())
+		assertEquals(false, GameSettings().exact)
 	}
 
 	@Test
