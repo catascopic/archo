@@ -1321,8 +1321,8 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/**
 	 * Asks this player to choose one of [options], and returns it. The options can be anything:
 	 * usually the constants of a card's own `Choice` enum, but also cards or Supply piles. Each is
-	 * shown as its [label]: by default a card's choice as the encyclopedia words it, with [numbers]
-	 * filled in ([labelOf]: Pirate Ship's "+$3" is "+{$coins}" with coins 3), anything else by its `toString()`. [subject] is the card the
+	 * shown as its [label]: by default a card's choice as the encyclopedia words it, with the number [n]
+	 * filled in ([labelOf]: Pirate Ship's "+$3" is "+{$n}" with n 3), anything else by its `toString()`. [subject] is the card the
 	 * choice is about, if any, so a bot can judge it (Crystal Ball's top card). The prompt is
 	 * "Choose one" unless the card has something to say, in its own [words] (what Crystal Ball's top card is).
 	 * The choice goes into the log ([GameEvent.OptionsChosen]) unless [inLog] is false: for one
@@ -1334,13 +1334,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		subject: Card? = null,
 		inLog: Boolean = true,
 		asker: CardShaped? = null,
-		numbers: Map<String, Int> = emptyMap(),
-		label: (T) -> String = { labelOf(it, numbers) },
+		n: Int? = null,
+		label: (T) -> String = { labelOf(it, n) },
 	): T = choose(
 		options,
 		OptionChoice(
 			words?.let { CardWords.say(it, player) } ?: "Choose one", options.map { Option(label(it), it) }, subject, asker,
-			ownPrompt = words != null, numbers = numbers, words = words,
+			ownPrompt = words != null, n = n, words = words,
 		),
 		inLog,
 	)
@@ -1403,7 +1403,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	/** A yes or no that isn't about doing something to a card, in the card's own [words] (Sacred Grove's "Receive {boon}?"). */
 	suspend fun yesNo(words: CardText, subject: Card? = null): Boolean =
-		choose(listOf(true, false), words, subject, inLog = false, asker = ownerOf(words.word)) { if (it) "Yes" else "No" }
+		choose(listOf(true, false), words, subject, inLog = false, asker = words.owner) { if (it) "Yes" else "No" }
 
 	/** "You may put your deck into your discard pile" (Chancellor, Messenger, Scavenger): if they do, it goes. Not asked with no deck. */
 	suspend fun mayPutDeckIntoDiscardPile() {

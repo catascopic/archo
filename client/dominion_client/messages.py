@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 37
+PROTOCOL_VERSION = 38
 
 
 class BadMessage(Exception):
@@ -336,19 +336,20 @@ class CostConstraint(FromJson):
 
 
 @dataclass(frozen=True)
-class Phrase(FromJson):
+class PhraseRef(FromJson):
 	"""
-	Words of a card's own, in its encyclopedia entry (card) under "words", at key, with what fills their placeholders:
-	numbers, cards by name, and players by seat. See prompts.phrase_words.
+	Words of a card's own, in the encyclopedia entry of the card "of" under "words", at key, with what fills their
+	placeholders: there are three, the same for every card, a card's name, a player's seat and a number, n. See
+	prompts.phrase_words.
 	"""
 
 	DESCRIPTION = "phrase"
 
-	card: str
+	of: str
 	key: str
-	numbers: dict[str, int] = dataclasses.field(default_factory=dict)
-	cards: dict[str, str] = dataclasses.field(default_factory=dict)
-	players: dict[str, int] = dataclasses.field(default_factory=dict)
+	card: str | None = None
+	player: int | None = None
+	n: int | None = None
 
 
 @dataclass(frozen=True)
@@ -368,7 +369,7 @@ class SpecInfo(FromJson):
 	except_: tuple[str, ...] = ()  # "except" in the JSON: a trailing _ is for a name Python won't have
 	except_types: tuple[str, ...] = ()
 	no_copy_in_play: bool = False  # "that you don't have a copy of in play"
-	where: tuple[Phrase, ...] = ()  # conditions in the card's own words
+	where: tuple[PhraseRef, ...] = ()  # conditions in the card's own words
 
 
 @dataclass(frozen=True)
@@ -380,7 +381,7 @@ class Wording(FromJson):
 	allowed: SpecInfo
 	min: int
 	max: int | None = None
-	suffix: Phrase | None = None  # what the card adds, in its own words ("for +1 Action")
+	suffix: PhraseRef | None = None  # what the card adds, in its own words ("for +1 Action")
 	done_by: str | None = None
 	to: str | None = None
 	down_to: int | None = None  # discarding down to this hand size
@@ -425,7 +426,7 @@ class CardsAsk(FromJson):
 	zone: ZoneRef | None = None  # where all the options are, if they're all in one zone
 	step: str | None = None
 	reacting_to: ReactingTo | None = None
-	words: Phrase | None = None
+	words: PhraseRef | None = None
 
 	def __post_init__(self):
 		object.__setattr__(self, "options", with_zones(self.options, self.zone))
@@ -451,8 +452,8 @@ class OptionAsk(FromJson):
 	"""
 	Choose one of the options, by its index; keys say what each is, at the same place. The prompt is "Choose one"
 	unless own_prompt: the card asking has its own, its words. step "react" is a response window's, with reacting_to;
-	"putDeckIntoDiscardPile" is Chancellor's yes or no. numbers are the numbers in the words of a card's choices, by
-	name (Native Village's "cards"; see option_labels).
+	"putDeckIntoDiscardPile" is Chancellor's yes or no. n is the number in the words of a card's choices, {n} (Native
+	Village's: how many cards are on its mat; see option_labels).
 	"""
 
 	DESCRIPTION = "option question"
@@ -463,8 +464,8 @@ class OptionAsk(FromJson):
 	own_prompt: bool = False
 	step: str | None = None
 	reacting_to: ReactingTo | None = None
-	numbers: dict[str, int] = dataclasses.field(default_factory=dict)
-	words: Phrase | None = None
+	n: int | None = None
+	words: PhraseRef | None = None
 
 
 @dataclass(frozen=True)
@@ -481,7 +482,7 @@ class OptionsAsk(FromJson):
 	subject: SeenCard | None = None
 	keys: tuple[OptionKey, ...] = ()
 	own_prompt: bool = False
-	words: Phrase | None = None
+	words: PhraseRef | None = None
 
 
 @dataclass(frozen=True)
@@ -492,7 +493,7 @@ class YesNoAsk(FromJson):
 
 	purpose: str
 	card: SeenCard
-	suffix: Phrase | None = None
+	suffix: PhraseRef | None = None
 
 
 @dataclass(frozen=True)

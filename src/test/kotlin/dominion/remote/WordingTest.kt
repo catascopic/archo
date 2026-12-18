@@ -3,7 +3,7 @@ package dominion.remote
 import dominion.cards.WarChest
 import dominion.cards.Locusts
 import dominion.cards.DeathCart
-import dominion.game.with
+import dominion.game.about
 import dominion.cards.Copper
 import dominion.cards.Gold
 import dominion.cards.Knights
@@ -48,7 +48,7 @@ class WordingTest : CardTest(players = 2) {
 		assertEquals(SpecInfo(costs = listOf(CostConstraint("upTo", CostInfo(4)))), specInfo(AnyCard costing upTo(4)))
 		assertEquals(SpecInfo(costs = listOf(CostConstraint("lessThan", CostInfo(5)))), specInfo(AnyCard costing lessThan(5)))
 		assertEquals(SpecInfo(costs = listOf(CostConstraint("between", low = 3, high = 6))), specInfo(AnyCard costing between(3, 6)))
-		assertEquals(SpecInfo(where = listOf(Phrase("War Chest", "NOT_NAMED"))), specInfo(AnyCard.where(WarChest.Words.NOT_NAMED) { true }))
+		assertEquals(SpecInfo(where = listOf(PhraseRef("War Chest", "NOT_NAMED"))), specInfo(AnyCard.where(WarChest.Words.NOT_NAMED) { true }))
 		assertEquals(SpecInfo(types = listOf("Action"), noCopyInPlay = true), specInfo(ActionCard.withNoCopyIn(alice.inPlay)))
 	}
 
@@ -78,11 +78,11 @@ class WordingTest : CardTest(players = 2) {
 
 	@Test
 	fun `a card's own words in the wording are sent as phrases, with what fills them`() {
-		val where = Locusts.Words.SHARING.with("card" to Gold)
+		val where = Locusts.Words.SHARING.about(card = Gold)
 		val choice = CardChoice("?", dominion.game.Purpose.TRASH, emptyList(), 0, 1, wording = dominion.game.CardWording(AnyCard.where(where) { true }, 0, 1, suffix = DeathCart.Words.FOR_COINS))
 		val sent = assertNotNull(wording(choice))
-		assertEquals(Phrase("Death Cart", "FOR_COINS"), sent.suffix)
-		assertEquals(listOf(Phrase("Locusts", "SHARING", cards = mapOf("card" to "Gold"))), sent.allowed.where)
+		assertEquals(PhraseRef("Death Cart", "FOR_COINS"), sent.suffix)
+		assertEquals(listOf(PhraseRef("Locusts", "SHARING", card = "Gold")), sent.allowed.where)
 	}
 
 	@Test

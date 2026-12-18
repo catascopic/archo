@@ -13,60 +13,63 @@ import re
 
 from .encyclopedia import Encyclopedia
 from .messages import (
-	AmountAsk, Ask, BuyAsk, CardsAsk, CostConstraint, Cost, NameAsk, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, Phrase,
+	AmountAsk, Ask, BuyAsk, CardsAsk, CostConstraint, Cost, NameAsk, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, PhraseRef,
 	PlayerView, ReactingTo, SpecInfo, YesNoAsk, ZoneRef,
 )
 
 type Worded = tuple[str, list[str]]
 
-# A placeholder in a card's words, for what the card gives: a number ({cards} is the number, {$coins} the number as
-# $ (the token {$3}), {cards:card} the number with a noun, plural unless it's 1), a card ({card}: its name) or a
-# player ({player}: their name, or "you" for the player asked; {player:possessive}: "Bob's" or "your"). One at the
-# start says "You", not "you". As fillWords in CardWords.kt.
+# A placeholder in a card's words, for what the card gives. There are three, the same for every card: the number ({n}
+# is the number, {$n} the number as $ (the token {$3}), {n:card} the number with a noun, plural unless it's 1), the
+# card ({card}: its name) and the player ({player}: their name, or "you" for the player asked; {player:possessive}:
+# "Bob's" or "your"). One at the start says "You", not "you". As fillWords in CardWords.kt.
 PLACEHOLDER = re.compile(r"\{(\$?)([a-z]\w*)(?::(\w+))?}")
 
 
-def fill_words(
-	template: str, numbers: dict[str, int], cards: dict[str, str] | None = None, players: dict[str, str | None] | None = None,
-) -> str:
+class You:
+	"""The player a placeholder's player is when it's the player asked: "you"."""
+
+
+YOU = You()
+
+
+def fill_words(template: str, n: int | None = None, card: str | None = None, player: str | You | None = None) -> str:
 	"""
-	template with its placeholders filled: "+{$coins}" with coins 3 is "+{$3}". players are names, or None for the
-	player asked, who is "you". A placeholder with nothing to fill it is a KeyError.
+	template with its placeholders filled: "+{$n}" with n 3 is "+{$3}". player is a name, or YOU for the player asked.
+	A placeholder with nothing to fill it, or that isn't one of the three, is a KeyError.
 	"""
 	def fill(match: re.Match) -> str:
 		dollar, name, modifier = match.groups()
-		if name in numbers:
-			number = numbers[name]
+		if name == "n" and n is not None:
 			if dollar:
-				words = f"{{${number}}}"
+				words = f"{{${n}}}"
 			elif modifier:
-				words = f"{number} {modifier if number == 1 else modifier + 's'}"
+				words = f"{n} {modifier if n == 1 else modifier + 's'}"
 			else:
-				words = str(number)
-		elif cards and name in cards:
-			words = cards[name]
-		elif players and name in players:
-			player = players[name]
+				words = str(n)
+		elif name == "card" and card is not None:
+			words = card
+		elif name == "player" and player is not None:
 			if modifier == "possessive":
-				words = "your" if player is None else f"{player}'s"
+				words = "your" if player is YOU else f"{player}'s"
 			else:
-				words = "you" if player is None else player
+				words = "you" if player is YOU else player
 		else:
 			raise KeyError(name)
 		return words[:1].upper() + words[1:] if match.start() == 0 else words
 	return PLACEHOLDER.sub(fill, template)
 
 
-def phrase_words(phrase: Phrase | None, book: Encyclopedia | None, view: PlayerView, seat: int) -> str | None:
+def phrase_words(phrase: PhraseRef | None, book: Encyclopedia | None, view: PlayerView, seat: int) -> str | None:
 	"""A card's own words, as its encyclopedia entry has them, filled in for the player asked; None without them."""
 	if phrase is None or book is None:
 		return None
-	template = book.words(phrase.card, phrase.key)
+	template = book.words(phrase.of, phrase.key)
 	if template is None:
 		return None
 	try:
-		players = {name: None if index == seat else view.players[index].name for name, index in phrase.players.items()}
-		return fill_words(template, phrase.numbers, phrase.cards, players)
+		player = None if phrase.player is None else YOU if phrase.player == seat else view.players[phrase.player].name
+		return fill_words(template, phrase.n, phrase.card, player)
 	except (KeyError, IndexError):
 		return None  # something the server didn't send
 
@@ -78,10 +81,10 @@ def word_key(key: OptionKey) -> str:
 
 def option_labels(ask: OptionAsk | OptionsAsk, book: Encyclopedia) -> tuple[str, ...]:
 	"""
-	The options' words: a card's own choice as its card's entry in the encyclopedia words it, with the question's numbers
+	The options' words: a card's own choice as its card's entry in the encyclopedia words it, with the question's number
 	filled in; anything else (or a choice the encyclopedia has no words for) as the server words it.
 	"""
-	numbers = ask.numbers if isinstance(ask, OptionAsk) else {}
+	n = ask.n if isinstance(ask, OptionAsk) else None
 
 	def label(server: str, key: OptionKey | None) -> str:
 		if key is None or key.kind != "choice" or key.card is None or key.name is None:
@@ -90,7 +93,7 @@ def option_labels(ask: OptionAsk | OptionsAsk, book: Encyclopedia) -> tuple[str,
 		if template is None:
 			return server
 		try:
-			return fill_words(template, numbers)
+			return fill_words(template, n)
 		except KeyError:
 			return server  # a number the server didn't send
 	keys = ask.keys if len(ask.keys) == len(ask.options) else (None,) * len(ask.options)
@@ -365,10 +368,10 @@ def yes_no_prompt(ask: YesNoAsk, view: PlayerView, seat: int, book: Encyclopedia
 	return " ".join(part for part in (verb, ask.card.name, after, suffix) if part) + "?", [ask.card.name]
 
 
-def own_words(phrase: Phrase | None, book: Encyclopedia | None, view: PlayerView, seat: int) -> Worded | None:
+def own_words(phrase: PhraseRef | None, book: Encyclopedia | None, view: PlayerView, seat: int) -> Worded | None:
 	"""A question in the card's own words, with the cards it names."""
 	words = phrase_words(phrase, book, view, seat)
-	return None if words is None or phrase is None else (words, [phrase.card, *phrase.cards.values()])
+	return None if words is None or phrase is None else (words, [phrase.of, *([phrase.card] if phrase.card else [])])
 
 
 def option_prompt(ask: OptionAsk, view: PlayerView, seat: int, book: Encyclopedia | None = None) -> Worded | None:

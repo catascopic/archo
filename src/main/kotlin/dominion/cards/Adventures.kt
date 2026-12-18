@@ -341,7 +341,7 @@ object Messenger : KingdomCard("Messenger", 4), Action, WhenGainThis {
 object Miser : KingdomCard("Miser", 4), Action {
 	override suspend fun Play.effect() {
 		val onMat = tavernMat.count { it.def == Copper }
-		when (choose(Choice.entries, numbers = mapOf("coins" to onMat))) {
+		when (choose(Choice.entries, n = onMat)) {
 			Choice.COPPER -> hand.find(Copper)?.let { game.move(it, tavernMat) }
 			Choice.COINS -> plusCoins(onMat)
 		}

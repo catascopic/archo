@@ -4,7 +4,7 @@ import unittest
 from dataclasses import FrozenInstanceError
 
 from dominion_client.messages import (
-	AmountAsk, BadMessage, BuyAsk, CardsAsk, Cost, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, Phrase, PileInfo, PlayerView, YesNoAsk,
+	AmountAsk, BadMessage, BuyAsk, CardsAsk, Cost, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PhraseRef, PileInfo, PlayerView, YesNoAsk,
 	ask_from_json,
 )
 
@@ -84,14 +84,14 @@ class ReadingTheView(unittest.TestCase):
 			"type": "cards", "purpose": "TRASH", "options": [offered(1, "Copper")], "min": 0, "max": 1, "optional": False,
 			"wording": {
 				"allowed": {"types": ["Treasure"], "except": ["Copper"], "costs": [{"relation": "upTo", "limit": {"coins": 4}}]},
-				"min": 0, "max": 1, "suffix": {"card": "Hamlet", "key": "FOR_ACTION"}, "doneBy": "Bob", "to": "hand",
+				"min": 0, "max": 1, "suffix": {"of": "Hamlet", "key": "FOR_ACTION"}, "doneBy": "Bob", "to": "hand",
 			},
 		})
 		wording = ask.wording
 		self.assertEqual(("Treasure",), wording.allowed.types)
 		self.assertEqual(("Copper",), wording.allowed.except_)
 		self.assertEqual(("upTo", Cost(coins=4)), (wording.allowed.costs[0].relation, wording.allowed.costs[0].limit))
-		self.assertEqual((0, 1, Phrase("Hamlet", "FOR_ACTION"), "Bob", "hand"), (wording.min, wording.max, wording.suffix, wording.done_by, wording.to))
+		self.assertEqual((0, 1, PhraseRef("Hamlet", "FOR_ACTION"), "Bob", "hand"), (wording.min, wording.max, wording.suffix, wording.done_by, wording.to))
 		self.assertEqual(((), (), None, None), (wording.allowed.except_types, wording.allowed.where, wording.allowed.names, wording.allowed.not_type))
 
 	def test_a_question_says_where_all_its_cards_are_once(self):

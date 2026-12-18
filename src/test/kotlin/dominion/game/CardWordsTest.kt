@@ -1,12 +1,15 @@
 package dominion.game
 
+import dominion.cards.Copper
 import dominion.cards.Count
+import dominion.cards.Jester
 import dominion.cards.Minion
 import dominion.cards.Oracle
 import dominion.cards.NativeVillage
 import dominion.cards.PirateShip
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 
 /** The words of cards' choices, read from the encyclopedia: their keys, their owners, and filling in numbers. */
@@ -21,15 +24,15 @@ class CardWordsTest : CardTest() {
 
 	@Test
 	fun `placeholders take the numbers given, a noun after one is plural unless it's 1, and tokens are left alone`() {
-		assertEquals("Put the 1 card there", fillWords("Put the {cards:card} there", mapOf("cards" to 1)))
-		assertEquals("Put the 0 cards there", fillWords("Put the {cards:card} there", mapOf("cards" to 0)))
-		assertEquals("+{\$3} (+{\$1} each)", fillWords("+{\$coins} (+{\$1} each)", mapOf("coins" to 3)))
-		assertEquals("2{VP} and {P}", fillWords("{n}{VP} and {P}", mapOf("n" to 2)))
+		assertEquals("Put the 1 card there", fillWords("Put the {n:card} there", WordArgs(n = 1)))
+		assertEquals("Put the 0 cards there", fillWords("Put the {n:card} there", WordArgs(n = 0)))
+		assertEquals("+{\$3} (+{\$1} each)", fillWords("+{\$n} (+{\$1} each)", WordArgs(n = 3)))
+		assertEquals("2{VP} and {P}", fillWords("{n}{VP} and {P}", WordArgs(n = 2)))
 	}
 
 	@Test
 	fun `a card or a player fills a placeholder by name, and the player asked is you`() {
-		val args = WordArgs(cards = mapOf("card" to "Gold"), players = mapOf("player" to bob))
+		val args = WordArgs(card = "Gold", player = bob)
 		assertEquals("Bob discarded Gold", fillWords("{player} discarded {card}", args, to = alice))
 		assertEquals("You discarded Gold", fillWords("{player} discarded {card}", args, to = bob), "capitalized at the start")
 		assertEquals("Discard your cards", fillWords("Discard {player:possessive} cards", args, to = bob))
@@ -37,11 +40,26 @@ class CardWordsTest : CardTest() {
 	}
 
 	@Test
+	fun `there are only three placeholders, the same for every card`() {
+		assertFailsWith<IllegalStateException> { fillWords("to receive {boon} twice", WordArgs(card = "The Sun's Gift")) }
+		assertFailsWith<IllegalStateException>("one with nothing to fill it") { fillWords("{player} discarded {card}", WordArgs(card = "Gold")) }
+	}
+
+	@Test
 	fun `a card's word with values says them, as the encyclopedia words it`() {
-		val words = Oracle.Words.PROMPT.with("player" to bob)
-		assertEquals("Oracle" to "PROMPT", ownerOf(words.word).name to wordKey(words.word))
-		assertEquals(mapOf("player" to bob), words.args.players)
+		val words = Oracle.Words.PROMPT.about(player = bob)
+		assertEquals("Oracle" to "PROMPT", words.owner.name to words.key)
+		assertEquals(WordArgs(player = bob), words.args)
 		assertNotEquals(CardWords.say(words, alice), CardWords.say(words, bob), "\"Bob's\" to Alice, \"your\" to Bob")
+	}
+
+	@Test
+	fun `a copy of a card fills the card's placeholder with its name, as its definition does`() {
+		val (copper) = game.put(bob.discard, Copper)
+		val words = Jester.Words.WHO_GAINS.about(card = copper, player = bob)
+		assertEquals(WordArgs(card = "Copper", player = bob), words.args)
+		assertEquals(words.args, Jester.Words.WHO_GAINS.about(card = Copper, player = bob).args)
+		assertNotEquals(CardWords.say(words, alice), CardWords.say(words, bob), "\"Bob discarded\" to Alice, \"You discarded\" to Bob")
 	}
 
 	@Test
@@ -54,13 +72,13 @@ class CardWordsTest : CardTest() {
 		alice.script.option(NativeVillage.Choice.STASH)
 		play(NativeVillage)
 		val asked = alice.script.optionChoices.last()
-		assertEquals(mapOf("cards" to 0), asked.numbers)
+		assertEquals(0, asked.n)
 		assertNotEquals(asked.labels[0], asked.labels[1])
-		assertEquals(labelOf(NativeVillage.Choice.TAKE, mapOf("cards" to 0)), asked.labels[1])
+		assertEquals(labelOf(NativeVillage.Choice.TAKE, 0), asked.labels[1])
 	}
 
 	@Test
 	fun `a choice's label comes from its card's words`() {
-		assertEquals(plainText(fillWords("+{\$coins}", mapOf("coins" to 4))), labelOf(PirateShip.Choice.COINS, mapOf("coins" to 4)))
+		assertEquals(plainText(fillWords("+{\$n}", WordArgs(n = 4))), labelOf(PirateShip.Choice.COINS, 4))
 	}
 }

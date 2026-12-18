@@ -14,7 +14,7 @@ import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.WordedChoice
 import dominion.game.CardWord
-import dominion.game.with
+import dominion.game.about
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.Overpay
@@ -384,7 +384,7 @@ object Jester : KingdomCard("Jester", 5, CardType.ATTACK), Action {
 				gain(Curse)
 			} else if (game.supply.pileFor(discarded.def) != null) {
 				// Not logged as a choice: the gain right after says who it was, in words that don't need "they" explained.
-				val whoGains = attacker.choose(Choice.entries, Words.WHO_GAINS.with("player" to this, "card" to discarded), subject = discarded, inLog = false)
+				val whoGains = attacker.choose(Choice.entries, Words.WHO_GAINS.about(card = discarded, player = this.player), subject = discarded, inLog = false)
 				when (whoGains) {
 					Choice.THEY_GAIN -> gainCopyOf(discarded.def)
 					Choice.YOU_GAIN -> attacker.gainCopyOf(discarded.def)
@@ -584,7 +584,7 @@ object Doctor : KingdomCard("Doctor", 3), Action, Overpay {
 	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Cost) {
 		repeat(overpaid.coins) {
 			val top = lookAtTopOfDeck() ?: return
-			when (choose(Choice.entries, Words.PROMPT.with("card" to top), subject = top)) {
+			when (choose(Choice.entries, Words.PROMPT.about(card = top), subject = top)) {
 				Choice.TRASH -> trash(top)
 				Choice.DISCARD -> discard(top)
 				Choice.PUT_BACK -> putOnDeck(top)

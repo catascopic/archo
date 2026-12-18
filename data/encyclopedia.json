@@ -667,7 +667,7 @@
         ],
         "options": {
           "STASH": "Put your top card face down on your Native Village mat",
-          "TAKE": "Put the {cards:card} on your Native Village mat into your hand"
+          "TAKE": "Put the {n:card} on your Native Village mat into your hand"
         }
       },
       {
@@ -947,7 +947,7 @@
             "Choose one: +{$1} per Coin token on your Pirate Ship mat; or each other player reveals the top 2 cards of their deck, trashes one of those Treasures that you choose, and discards the rest, and then if anyone trashed a Treasure, you add a Coin token to your Pirate Ship mat."
           ],
           "options": {
-            "COINS": "+{$coins}",
+            "COINS": "+{$n}",
             "RAID": "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose"
           }
         },
@@ -2857,7 +2857,7 @@
         ],
         "options": {
           "COPPER": "Put a Copper from your hand onto your Tavern mat",
-          "COINS": "+{$coins} (+{$1} per Copper on your Tavern mat)"
+          "COINS": "+{$n} (+{$1} per Copper on your Tavern mat)"
         }
       },
       {
@@ -3930,7 +3930,7 @@
           "+1 Card\n+1 Action\nDiscard the top Boon. You may trash this to receive that Boon twice.\nHeirloom: Goat"
         ],
         "words": {
-          "TWICE": "to receive {boon} twice"
+          "TWICE": "to receive {card} twice"
         }
       },
       {
@@ -4016,7 +4016,7 @@
           "NEXT_TURN": "Receive it at the start of your next turn"
         },
         "words": {
-          "TOOK": "You took {boon}"
+          "TOOK": "You took {card}"
         }
       },
       {
@@ -4136,7 +4136,7 @@
           "+1 Buy\n+{$3}\nReceive a Boon. If it doesn't give +{$1}, each other player may receive it."
         ],
         "words": {
-          "RECEIVE": "Receive {boon}?"
+          "RECEIVE": "Receive {card}?"
         }
       },
       {

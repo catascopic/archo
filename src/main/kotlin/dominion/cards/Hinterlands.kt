@@ -13,7 +13,7 @@ import dominion.game.GainLimit
 import dominion.game.GameRule
 import dominion.game.WordedChoice
 import dominion.game.CardWord
-import dominion.game.with
+import dominion.game.about
 import dominion.game.Occurrence
 import dominion.game.Play
 import dominion.game.Player
@@ -670,7 +670,7 @@ object Oracle : KingdomCard("Oracle", 3, CardType.ATTACK), Action {
 	private suspend fun PlayerScope.discardOrPutBack(chooser: PlayerScope) {
 		val revealed = revealFromDeck(2).toList()
 		if (revealed.isEmpty()) return
-		when (chooser.choose(Choice.entries, Words.PROMPT.with("player" to this), subject = revealed.first())) {
+		when (chooser.choose(Choice.entries, Words.PROMPT.about(player = this.player), subject = revealed.first())) {
 			Choice.DISCARD -> discardAll(revealed)
 			Choice.PUT_BACK -> putOnDeckInOrder(revealed)
 		}

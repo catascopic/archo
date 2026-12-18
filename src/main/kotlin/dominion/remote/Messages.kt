@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 37
+const val PROTOCOL_VERSION = 38
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -507,7 +507,7 @@ sealed interface Ask {
 		val zone: ZoneRef? = null,
 		val step: String? = null,
 		val reactingTo: ReactingTo? = null,
-		val words: Phrase? = null,
+		val words: PhraseRef? = null,
 	) : Ask
 
 	/**
@@ -516,9 +516,9 @@ sealed interface Ask {
 	 * Reply with [ClientMessage.Option]. The prompt is "Choose one" unless [ownPrompt] (since protocol 34):
 	 * then the card asking wrote its own, which only the question's `prompt` has. [step] "react" is a
 	 * response window's question among things that aren't all cards (an Embargo token's), with
-	 * [reactingTo]; see [Cards]. [numbers] (since protocol 36) are the numbers in the words of a card's
-	 * choices, by name, for a client that words them from the encyclopedia's `options` (Native Village's
-	 * "cards": how many on its mat). [words] (since protocol 37) are the card's own words for its prompt,
+	 * [reactingTo]; see [Cards]. [n] (since protocol 38; before, `numbers`, by name) is the number in the
+	 * words of a card's choices, `{n}`, for a client that words them from the encyclopedia's `options` (Native
+	 * Village's: how many cards are on its mat). [words] (since protocol 37) are the card's own words for its prompt,
 	 * where it has some ([ownPrompt]); step "putDeckIntoDiscardPile" is "Put your deck into your discard pile?",
 	 * yes or no (Chancellor's).
 	 */
@@ -531,8 +531,8 @@ sealed interface Ask {
 		val ownPrompt: Boolean = false,
 		val step: String? = null,
 		val reactingTo: ReactingTo? = null,
-		val numbers: Map<String, Int> = emptyMap(),
-		val words: Phrase? = null,
+		val n: Int? = null,
+		val words: PhraseRef? = null,
 	) : Ask
 
 	/**
@@ -547,7 +547,7 @@ sealed interface Ask {
 		val subject: SeenCard? = null,
 		val keys: List<OptionKey> = emptyList(),
 		val ownPrompt: Boolean = false,
-		val words: Phrase? = null,
+		val words: PhraseRef? = null,
 	) : Ask
 
 	/**
@@ -557,7 +557,7 @@ sealed interface Ask {
 	 */
 	@Serializable
 	@SerialName("yesNo")
-	data class YesNo(val purpose: String, val card: SeenCard, val suffix: Phrase? = null) : Ask
+	data class YesNo(val purpose: String, val card: SeenCard, val suffix: PhraseRef? = null) : Ask
 
 	/**
 	 * How many: a number from [least] to [most], or with [canPass], null to pass (a bid, where
@@ -627,26 +627,25 @@ data class Wording(
 	val allowed: SpecInfo,
 	val min: Int,
 	val max: Int? = null,
-	val suffix: Phrase? = null,
+	val suffix: PhraseRef? = null,
 	val doneBy: String? = null,
 	val to: String? = null,
 	val downTo: Int? = null,
 )
 
 /**
- * Words of a card's own (since protocol 37), from its encyclopedia entry ([card], or an Event's, a
- * Boon's...) under `words`, at [key], with what fills their placeholders: [numbers] (`{n}`, `{$n}`,
- * `{n:noun}`), [cards] by name (`{card}`) and [players] by seat (`{player}`: their name, or "you" for the
- * player asked; `{player:possessive}`: "Bob's" or "your"). A placeholder that starts the words is capitalized.
+ * Words of a card's own (since protocol 37), from the encyclopedia entry of the card [of] (or an Event's, a
+ * Boon's...) under `words`, at [key], with what fills their placeholders (since protocol 38: before, three maps
+ * of values by name). There are three, the same for every card:
+ *  - [card], a card's name (or a Boon's, a Way's...): `{card}`;
+ *  - [player], a player's seat: `{player}` is their name, or "you" for the player asked, and `{player:possessive}`
+ *    "Bob's" or "your";
+ *  - [n], a number: `{n}` is the number, `{$n}` the number as $ (the token `{$3}`), and `{n:card}` the number with
+ *    a noun after it, plural unless it's 1 ("1 card", "0 cards").
+ * A placeholder that starts the words is capitalized.
  */
 @Serializable
-data class Phrase(
-	val card: String,
-	val key: String,
-	val numbers: Map<String, Int> = emptyMap(),
-	val cards: Map<String, String> = emptyMap(),
-	val players: Map<String, Int> = emptyMap(),
-)
+data class PhraseRef(val of: String, val key: String, val card: String? = null, val player: Int? = null, val n: Int? = null)
 
 /**
  * What set off a response window, for a question in one (step "react"): [kind] is what happened
@@ -677,7 +676,7 @@ data class SpecInfo(
 	val except: List<String> = emptyList(),
 	val exceptTypes: List<String> = emptyList(),
 	val noCopyInPlay: Boolean = false,
-	val where: List<Phrase> = emptyList(),
+	val where: List<PhraseRef> = emptyList(),
 )
 
 /**

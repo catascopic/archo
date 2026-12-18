@@ -17,16 +17,18 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * An enum of a card's own choices (Minion's `Choice`), whose constants are worded by the card's entry
  * in the encyclopedia, under `options`, rather than in the code: `"COINS": "+{$2}"`. A label can have
- * numbers that the card gives as it asks ([fillWords]).
+ * a number that the card gives as it asks (`{n}`: [fillWords]).
  */
 interface WordedChoice
 
 /**
  * Words a card adds to a question, with what fills their placeholders: a [CardWord] alone, or one
- * given values with [with] (Pixie's "to receive {boon} twice", with the Boon).
+ * given values with [about] (Pixie's "to receive {card} twice", with the Boon). They're in the
+ * encyclopedia entry of their [owner] (the card, or an Event, a Boon...), under `words`, at [key].
  */
 interface CardText {
-	val word: CardWord
+	val owner: CardShaped
+	val key: String
 	val args: WordArgs
 }
 
@@ -37,41 +39,32 @@ interface CardText {
  * that implements it can keep, as Java's default methods are kept.
  */
 interface CardWord : CardText {
-	override val word: CardWord get() = this
+	override val owner: CardShaped get() = ownerOf(this)
+	override val key: String get() = wordKey(this)
 	override val args: WordArgs get() = WordArgs()
 }
 
 /**
- * What fills a text's placeholders, by name: [numbers], [cards] (card-shaped things too, a Boon, by
- * name) and [players], who are worded as the question's player sees them ("you", "your").
+ * What fills a text's placeholders. There are three, the same for every card, so no card names its own:
+ * [card] (a card's name, or a Boon's, a Way's...), [player] (worded as the question's player sees them:
+ * "you", "your") and a number, [n]. No card's words have needed two of one kind.
  */
-data class WordArgs(
-	val numbers: Map<String, Int> = emptyMap(),
-	val cards: Map<String, String> = emptyMap(),
-	val players: Map<String, Player> = emptyMap(),
-)
+data class WordArgs(val card: String? = null, val player: Player? = null, val n: Int? = null)
 
-private class Phrase(override val word: CardWord, override val args: WordArgs) : CardText
+private class FilledWord(word: CardWord, override val args: WordArgs) : CardText {
+	override val owner = word.owner
+	override val key = word.key
+}
 
 /**
- * [this] word with values for its placeholders: a number (an `Int`), a card ([CardDef], [Card], or
- * anything [CardShaped]: a Boon), or a player ([Player], or a [PlayerScope]'s). `vararg` takes any
- * number of arguments as an array, like Java's `...` or Python's `*args`; `to` makes each a [Pair].
+ * [this] word with what fills its placeholders: [card], [player] and [n] ([WordArgs]). They're named
+ * arguments, so a call says which is which: `Words.WHO_GAINS.about(card = discarded, player = player)`.
  */
-fun CardWord.with(vararg args: Pair<String, Any>): CardText {
-	val numbers = mutableMapOf<String, Int>()
-	val cards = mutableMapOf<String, String>()
-	val players = mutableMapOf<String, Player>()
-	for ((name, value) in args) when (value) {
-		is Int -> numbers[name] = value
-		is Card -> cards[name] = value.def.name
-		is CardShaped -> cards[name] = value.name
-		is Player -> players[name] = value
-		is PlayerScope -> players[name] = value.player
-		else -> error("$value can't fill {$name}: give a number, a card or a player")
-	}
-	return Phrase(this, WordArgs(numbers, cards, players))
-}
+fun CardWord.about(card: CardShaped? = null, player: Player? = null, n: Int? = null): CardText =
+	FilledWord(this, WordArgs(card?.name, player, n))
+
+/** [this] word about a [Card] (a copy of one, which isn't [CardShaped] as its definition is): see the other [about]. */
+fun CardWord.about(card: Card, player: Player? = null, n: Int? = null): CardText = about(card.def, player, n)
 
 /**
  * The key of [word] in its card's `options` or `words`: the constant's name ("COINS"), after its enum's
@@ -101,35 +94,41 @@ fun ownerOf(word: CardWord): CardShaped = ownerOf(word as Enum<*>) ?: error("$wo
 
 /**
  * A placeholder, for a value the card gives ([WordArgs]):
- *  - a number: `{cards}` is the number, `{$coins}` the number as $ (the token `{$3}`), and `{cards:card}`
- *    the number with a noun after it, plural unless it's 1 ("1 card", "0 cards");
- *  - a card: `{card}` is its name;
- *  - a player: `{player}` is their name, or "you" for the player asked, and `{player:possessive}` "Bob's" or "your".
+ *  - the number: `{n}` is the number, `{$n}` the number as $ (the token `{$3}`), and `{n:card}` the
+ *    number with a noun after it, plural unless it's 1 ("1 card", "0 cards");
+ *  - the card: `{card}` is its name;
+ *  - the player: `{player}` is their name, or "you" for the player asked, and `{player:possessive}` "Bob's" or "your".
  * A placeholder at the start says "You" rather than "you". Its name starts with a small letter, so the
  * amounts' own tokens (`{$2}`, `{P}`, `{VP}`) aren't mistaken for one.
  */
 private val PLACEHOLDER = Regex("""\{(\$?)([a-z]\w*)(?::(\w+))?}""")
 
-/** [template] with its placeholders filled from [numbers]: "+{$coins}" with coins 3 is "+{$3}". */
-fun fillWords(template: String, numbers: Map<String, Int>): String = fillWords(template, WordArgs(numbers))
-
 /** [template] with its placeholders filled from [args], as [to] (the player asked) sees them, if anyone. */
 fun fillWords(template: String, args: WordArgs, to: Player? = null): String = PLACEHOLDER.replace(template) { match ->
 	val (dollar, name, modifier) = match.destructured
-	val number = args.numbers[name]
-	val card = args.cards[name]
-	val player = args.players[name]
-	val words = when {
-		number != null && dollar.isNotEmpty() -> "{\$$number}"
-		number != null && modifier.isNotEmpty() -> "$number ${if (number == 1) modifier else modifier + "s"}"
-		number != null -> "$number"
-		card != null -> card
-		player != null && modifier == "possessive" -> if (player == to) "your" else "${player.name}'s"
-		player != null -> if (player == to) "you" else player.name
-		else -> error("Nothing fills {$name} in \"$template\"")
+	fun missing(): Nothing = error("Nothing fills {$name} in \"$template\"")
+	val words = when (name) {
+		"n" -> {
+			val n = args.n ?: missing()
+			when {
+				dollar.isNotEmpty() -> "{\$$n}"
+				modifier.isNotEmpty() -> "$n ${if (n == 1) modifier else modifier + "s"}"
+				else -> "$n"
+			}
+		}
+		"card" -> args.card ?: missing()
+		"player" -> {
+			val player = args.player ?: missing()
+			when {
+				modifier == "possessive" -> if (player == to) "your" else "${player.name}'s"
+				else -> if (player == to) "you" else player.name
+			}
+		}
+		else -> error("{$name} in \"$template\" isn't a placeholder: they're {card}, {player} and {n}")
 	}
 	if (match.range.first == 0) words.replaceFirstChar { it.uppercase() } else words
 }
+
 /**
  * A token's plain-text form ([plainText]): `{$3}` as `$3`, `{P}` as `P`, `{D8}` as `8D`, `{VP}` as `VP`.
  * The engine words amounts the plain way everywhere ("+$3", for the console and the log files), and
@@ -172,13 +171,13 @@ internal object CardWords {
 		sections.getValue(section)[owner.name]?.get(key)
 			?: error("No words for ${owner.name}'s $key in the encyclopedia's $section: write them there")
 
-	/** The label of [choice], with [numbers] filled in, as plain text. */
-	fun label(choice: Enum<*>, numbers: Map<String, Int>): String {
+	/** The label of [choice], with the number [n] filled in, if it has one, as plain text. */
+	fun label(choice: Enum<*>, n: Int? = null): String {
 		val owner = ownerOf(choice) ?: error("$choice isn't declared in a card")
-		return plainText(fillWords(template("options", owner, wordKey(choice)), numbers))
+		return plainText(fillWords(template("options", owner, wordKey(choice)), WordArgs(n = n)))
 	}
 
 	/** [text] in words, as plain text, as [to] (the player asked) sees it, if anyone. */
 	fun say(text: CardText, to: Player? = null): String =
-		plainText(fillWords(template("words", ownerOf(text.word), wordKey(text.word)), text.args, to))
+		plainText(fillWords(template("words", text.owner, text.key), text.args, to))
 }

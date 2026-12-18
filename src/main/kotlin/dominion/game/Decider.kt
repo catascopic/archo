@@ -173,11 +173,11 @@ interface Labeled {
 
 /**
  * How [value] is shown as an option, when the code offering it gives no wording of its own: a card's
- * own choice ([WordedChoice]) as its card's entry in the encyclopedia words it, with [numbers] filled in.
+ * own choice ([WordedChoice]) as its card's entry in the encyclopedia words it, with the number [n] filled in.
  */
-internal fun labelOf(value: Any?, numbers: Map<String, Int> = emptyMap()): String = when (value) {
+internal fun labelOf(value: Any?, n: Int? = null): String = when (value) {
 	is Labeled -> value.label
-	is WordedChoice -> CardWords.label(value as Enum<*>, numbers)
+	is WordedChoice -> CardWords.label(value as Enum<*>, n)
 	else -> value.toString()
 }
 
@@ -199,8 +199,8 @@ data class OptionChoice(
 	val ownPrompt: Boolean = false,
 	/** Which of the engine's own questions this is (a reaction's, among things that aren't cards), or null. */
 	val step: Step? = null,
-	/** The numbers the options' words have in them, by name (Native Village's "cards": how many on its mat), for a client that words them. */
-	val numbers: Map<String, Int> = emptyMap(),
+	/** The number the options' words have in them, `{n}` (Native Village's: how many cards are on its mat), for a client that words them. */
+	val n: Int? = null,
 	/** The card's own words for the prompt ([ownPrompt]: Crystal Ball's "You look at your top card, {card}"), or null. */
 	val words: CardText? = null,
 ) {

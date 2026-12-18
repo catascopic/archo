@@ -90,12 +90,13 @@ import java.nio.file.Path
  *                  printed, and not repeated in a field of their own.
  *   options        only for one with choices of its own ([WordedChoice]: Minion's), the label of each, by its key
  *                  ([wordKey]: "COINS", or "First.COPPER" for an enum not called Choice), with tokens as in `text`
- *                  and placeholders for numbers the card gives as it asks ([fillWords]: "+{$coins}"). The server
+ *                  and a placeholder for the number the card gives as it asks ([fillWords]: "+{$n}"). The server
  *                  reads these too ([CardWords]): they're the only words for them.
  *   words          only for one with words of its own for its questions ([CardWord]: Hamlet's "for +1 Action"),
  *                  by key as for `options` (an enum not called Words is named first), with tokens as in `text` and
- *                  placeholders for what the card gives as it asks: numbers as in `options`, a card ("{card}": its
- *                  name) or a player ("{player}": their name or "you", "{player:possessive}": "Bob's" or "your").
+ *                  placeholders for what the card gives as it asks, the same three for every card: a number as in
+ *                  `options`, a card ("{card}": its name) and a player ("{player}": their name or "you",
+ *                  "{player:possessive}": "Bob's" or "your").
  *
  * A `piles` entry has `name`, `cost` and `types` (the Randomizer's, for a kingdom pile of different cards:
  * Knights, Castles, Empires' split piles; the Ruins have types alone, Prizes and Rewards neither) and

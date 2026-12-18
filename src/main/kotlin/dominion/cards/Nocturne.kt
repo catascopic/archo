@@ -11,7 +11,7 @@ import dominion.game.Boon
 import dominion.game.BoonScope
 import dominion.game.WordedChoice
 import dominion.game.CardWord
-import dominion.game.with
+import dominion.game.about
 import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Card
@@ -168,7 +168,7 @@ object Raider : KingdomCard("Raider", 6, CardType.DURATION, CardType.ATTACK), Ni
 		attack {
 			if (hand.size >= 5) {
 				val attackersPlay = attacker.inPlay
-				val copy = AnyCard.where(Words.COPY.with("player" to attacker)) { it in attackersPlay }
+				val copy = AnyCard.where(Words.COPY.about(player = attacker.player)) { it in attackersPlay }
 				if (hand.none { copy.matches(game, it) }) revealHand() else discard(copy, from = hand)
 			}
 		}
@@ -407,7 +407,7 @@ object BlessedVillage : KingdomCard("Blessed Village", 4, CardType.FATE), Action
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		val boon = takeBoon() ?: return
-		when (choose(Choice.entries, Words.TOOK.with("boon" to boon))) {
+		when (choose(Choice.entries, Words.TOOK.about(card = boon))) {
 			Choice.NOW -> {
 				receive(boon)
 				finishWith(boon)
@@ -450,7 +450,7 @@ object Pixie : KingdomCard("Pixie", 2, CardType.FATE), Action {
 		plusCards(1)
 		plusActions(1)
 		val boon = discardTopBoon() ?: return
-		if (canMoveSelf && mayDo(Purpose.TRASH, card, Words.TWICE.with("boon" to boon)) && trashSelf()) repeat(2) { receive(boon) }
+		if (canMoveSelf && mayDo(Purpose.TRASH, card, Words.TWICE.about(card = boon)) && trashSelf()) repeat(2) { receive(boon) }
 	}
 }
 
@@ -481,7 +481,7 @@ object SacredGrove : KingdomCard("Sacred Grove", 5, CardType.FATE), Action {
 		val boon = takeBoon() ?: return
 		receive(boon)
 		if (!boon.givesCoin) {
-			for (other in others) if (other.yesNo(Words.RECEIVE.with("boon" to boon))) other.receive(boon)
+			for (other in others) if (other.yesNo(Words.RECEIVE.about(card = boon))) other.receive(boon)
 		}
 		finishWith(boon)
 	}
@@ -959,7 +959,7 @@ object Locusts : Hex("Locusts") {
 			return
 		}
 		val types = game.typesOf(trashed.def)
-		val sharing = AnyCard.where(Words.SHARING.with("card" to trashed)) { other -> game.typesOf(other).any { it in types } }
+		val sharing = AnyCard.where(Words.SHARING.about(card = trashed)) { other -> game.typesOf(other).any { it in types } }
 		gainCard(sharing costing lessThan(trashed.def))
 	}
 }

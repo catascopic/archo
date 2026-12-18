@@ -54,9 +54,10 @@ class EncyclopediaTest {
 		for ((section, sectionWords) in listOf("options" to optionsIn(file), "words" to cardWordsIn(file))) {
 			assertTrue(sectionWords.isNotEmpty(), section)
 			assertEquals(emptyList(), sectionWords.flatMap { (name, words) -> words.filterValues { it.isBlank() }.keys.map { "$name: $it" } }, "no $section yet")
-			// What's in braces is an amount's token ({$2}, {P}, {VP}) or a placeholder ({cards}, {$coins}, {cards:card}, {player:possessive}).
+			// What's in braces is an amount's token ({$2}, {P}, {VP}) or one of the three placeholders: the card, the player
+			// and the number, n ({card}, {player:possessive}, {$n}, {n:card}).
 			val braces = Regex("""\{([^}]*)}""")
-			val allowed = Regex("""\$\d*|P|VP|D\d*|\$?[a-z]\w*(:\w+)?""")
+			val allowed = Regex("""\$\d*|P|VP|D\d*|card|player(:possessive)?|\$?n|n:\w+""")
 			val odd = sectionWords.values.flatMap { it.values }.flatMap { braces.findAll(it).map { match -> match.groupValues[1] } }.filterNot(allowed::matches)
 			assertEquals(emptyList(), odd, "only tokens and placeholders in braces in $section")
 		}

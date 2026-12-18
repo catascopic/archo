@@ -11,7 +11,7 @@ import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.WordedChoice
 import dominion.game.CardWord
-import dominion.game.with
+import dominion.game.about
 import dominion.game.MoveReason
 import dominion.game.NameFor
 import dominion.game.Play
@@ -63,7 +63,7 @@ object Courtier : KingdomCard("Courtier", 5), Action {
 
 	override suspend fun Play.effect() {
 		val revealed = reveal(AnyCard, from = hand) ?: return
-		for (pick in chooseSeveral(Choice.entries, revealed.types.size, Words.PER_TYPE.with("card" to revealed))) {
+		for (pick in chooseSeveral(Choice.entries, revealed.types.size, Words.PER_TYPE.about(card = revealed))) {
 			when (pick) {
 				Choice.ACTION -> plusActions(1)
 				Choice.BUY -> plusBuys(1)
@@ -153,7 +153,7 @@ object Masquerade : KingdomCard("Masquerade", 3), Action {
 		if (passers.size >= 2) {
 			val passes = passers.mapIndexed { i, from ->
 				val receiver = passers[(i + 1) % passers.size]
-				val card = from.chooseCard(AnyCard, from.hand, Purpose.PASS, optional = false, suffix = Words.TO.with("player" to receiver))!!
+				val card = from.chooseCard(AnyCard, from.hand, Purpose.PASS, optional = false, suffix = Words.TO.about(player = receiver.player))!!
 				card to receiver.hand // `a to b` makes a Pair
 			}
 			// Passing isn't gaining: the card just moves to another player's hand. Its owner

@@ -22,7 +22,7 @@ BOOK = Encyclopedia([{"cards": [
 	{"name": "War Chest", "words": {"NOT_NAMED": "that wasn't named for War Chest this turn"}},
 	{"name": "Oracle", "words": {"PROMPT": "Discard {player:possessive} revealed cards, or put them back?"}},
 	{"name": "Masquerade", "words": {"TO": "to {player}"}},
-	{"name": "Pixie", "words": {"TWICE": "to receive {boon} twice"}},
+	{"name": "Pixie", "words": {"TWICE": "to receive {card} twice"}},
 ]}])
 
 
@@ -46,9 +46,9 @@ class CardChoices(unittest.TestCase):
 		self.assertEqual("Trash a card costing up to {$4} from your hand", prompt({"costs": [{"relation": "upTo", "limit": {"coins": 4}}]}))
 		self.assertEqual("Trash a card costing less than {$5}{P} from your hand", prompt({"costs": [{"relation": "lessThan", "limit": {"coins": 5, "potions": 1}}]}))
 		self.assertEqual("Trash a card costing from {$3} to {$6} from your hand", prompt({"costs": [{"relation": "between", "low": 3, "high": 6}]}))
-		self.assertEqual("Trash a card that wasn't named for War Chest this turn from your hand", prompt({"where": [{"card": "War Chest", "key": "NOT_NAMED"}]}))
+		self.assertEqual("Trash a card that wasn't named for War Chest this turn from your hand", prompt({"where": [{"of": "War Chest", "key": "NOT_NAMED"}]}))
 		self.assertEqual("Trash an Action card that you don't have a copy of in play from your hand", prompt({"types": ["Action"], "noCopyInPlay": True}))
-		self.assertIsNone(prompt({"where": [{"card": "Some Future Card", "key": "WHERE"}]}), "a card's words this client hasn't got: the server's")
+		self.assertIsNone(prompt({"where": [{"of": "Some Future Card", "key": "WHERE"}]}), "a card's words this client hasn't got: the server's")
 
 	def test_how_many_is_worded_from_the_counts(self):
 		def prompt(low, high, optional=False):
@@ -67,8 +67,8 @@ class CardChoices(unittest.TestCase):
 		self.assertEqual("Put a card from your hand onto your deck", say(cards_ask(allowed, purpose="TOP_DECK")))
 		self.assertEqual("Return a card from your hand to the Supply", say(cards_ask(allowed, purpose="RETURN_TO_SUPPLY")))
 		self.assertEqual("Choose a card from your hand for Bob to discard", say(cards_ask(dict(allowed, doneBy="Bob"), purpose="DISCARD_FOR_OPPONENT")))
-		self.assertEqual("Trash a card from your hand for +1 Action", say(cards_ask(dict(allowed, suffix={"card": "Hamlet", "key": "FOR_ACTION"}))))
-		self.assertEqual("Pass a card from your hand to Bot", say(cards_ask(dict(allowed, suffix={"card": "Masquerade", "key": "TO", "players": {"player": 1}}), purpose="PASS")))
+		self.assertEqual("Trash a card from your hand for +1 Action", say(cards_ask(dict(allowed, suffix={"of": "Hamlet", "key": "FOR_ACTION"}))))
+		self.assertEqual("Pass a card from your hand to Bot", say(cards_ask(dict(allowed, suffix={"of": "Masquerade", "key": "TO", "player": 1}), purpose="PASS")))
 		self.assertEqual("Choose a card you have in play to gain a copy of", say(cards_ask(allowed, purpose="GAIN_COPY", zone="PLAY", name="play")))
 		self.assertEqual("Choose a card from the Supply for Bob to gain", say(cards_ask(dict(allowed, doneBy="Bob"), purpose="GIVE", zone="SUPPLY", owner=None)))
 		self.assertEqual("Gain a card to your hand", say(cards_ask(dict(allowed, to="hand"), purpose="GAIN", zone="SUPPLY")))
@@ -100,7 +100,7 @@ class CardChoices(unittest.TestCase):
 
 	def test_the_servers_words_are_kept_where_the_client_has_none(self):
 		self.assertIsNone(say(ask_from_json({"type": "cards", "purpose": "BUY", "min": 0, "max": 1, "optional": True, "options": []})))
-		own = {"type": "cards", "purpose": "TOP_DECK", "min": 1, "max": 1, "optional": False, "options": [], "words": {"card": "Some Future Card", "key": "PROMPT"}}
+		own = {"type": "cards", "purpose": "TOP_DECK", "min": 1, "max": 1, "optional": False, "options": [], "words": {"of": "Some Future Card", "key": "PROMPT"}}
 		self.assertIsNone(say(ask_from_json(own)), "a card's own words this client hasn't got")
 
 
@@ -114,7 +114,7 @@ class OtherQuestions(unittest.TestCase):
 		self.assertEqual("Exchange Silver for a Changeling?", say(ask))
 		ask = ask_from_json({
 			"type": "yesNo", "purpose": "TRASH", "card": {"id": 1, "name": "Pixie"},
-			"suffix": {"card": "Pixie", "key": "TWICE", "cards": {"boon": "The Sun's Gift"}},
+			"suffix": {"of": "Pixie", "key": "TWICE", "card": "The Sun's Gift"},
 		})
 		self.assertEqual("Trash Pixie to receive The Sun's Gift twice?", say(ask), "with what the card adds")
 
@@ -126,7 +126,7 @@ class OtherQuestions(unittest.TestCase):
 	def test_an_option_question_in_the_card_s_own_words_names_the_player_as_the_one_asked_sees_them(self):
 		ask = ask_from_json({
 			"type": "option", "options": ["Discard", "Put back"], "ownPrompt": True,
-			"words": {"card": "Oracle", "key": "PROMPT", "players": {"player": 1}},
+			"words": {"of": "Oracle", "key": "PROMPT", "player": 1},
 		})
 		self.assertEqual("Discard Bot's revealed cards, or put them back?", say(ask, seat=0))
 		self.assertEqual("Discard your revealed cards, or put them back?", say(ask, seat=1))
@@ -238,25 +238,31 @@ class ChoiceWords(unittest.TestCase):
 	"""A card's own choices, worded from its encyclopedia entry's options."""
 
 	BOOK = Encyclopedia([{"set": "Test", "cards": [
-		{"name": "Native Village", "options": {"STASH": "Stash", "TAKE": "Take the {cards:card}"}},
-		{"name": "Count", "options": {"First.COPPER": "Gain a Copper", "Second.COINS": "+{$coins}"}},
+		{"name": "Native Village", "options": {"STASH": "Stash", "TAKE": "Take the {n:card}"}},
+		{"name": "Count", "options": {"First.COPPER": "Gain a Copper", "Second.COINS": "+{$n}"}},
 	]}])
 
 	@staticmethod
-	def ask(options: list[str], keys: list[dict], numbers: dict[str, int] | None = None):
-		return ask_from_json({"type": "option", "options": options, "keys": keys, "numbers": numbers or {}})
+	def ask(options: list[str], keys: list[dict], n: int | None = None):
+		return ask_from_json({"type": "option", "options": options, "keys": keys, "n": n})
 
 	def test_numbers_fill_placeholders_with_a_plural_unless_1_and_tokens_stay(self):
-		self.assertEqual("Take the 1 card", fill_words("Take the {cards:card}", {"cards": 1}))
-		self.assertEqual("Take the 0 cards", fill_words("Take the {cards:card}", {"cards": 0}))
-		self.assertEqual("+{$3}, 1{VP}", fill_words("+{$coins}, 1{VP}", {"coins": 3}))
+		self.assertEqual("Take the 1 card", fill_words("Take the {n:card}", 1))
+		self.assertEqual("Take the 0 cards", fill_words("Take the {n:card}", 0))
+		self.assertEqual("+{$3}, 1{VP}", fill_words("+{$n}, 1{VP}", 3))
+
+	def test_only_the_three_placeholders_are_filled(self):
+		with self.assertRaises(KeyError):
+			fill_words("to receive {boon} twice", card="The Sun's Gift")
+		with self.assertRaises(KeyError):
+			fill_words("{player} discarded {card}", card="Gold")
 
 	def test_a_choice_is_looked_up_by_its_card_and_key(self):
 		keys = [{"kind": "choice", "name": "STASH", "card": "Native Village", "group": "Choice"},
 			{"kind": "choice", "name": "TAKE", "card": "Native Village", "group": "Choice"}]
-		self.assertEqual(("Stash", "Take the 2 cards"), option_labels(self.ask(["s", "t"], keys, {"cards": 2}), self.BOOK))
+		self.assertEqual(("Stash", "Take the 2 cards"), option_labels(self.ask(["s", "t"], keys, 2), self.BOOK))
 		count = [{"kind": "choice", "name": "COINS", "card": "Count", "group": "Second"}]
-		self.assertEqual(("+{$4}",), option_labels(self.ask(["x"], count, {"coins": 4}), self.BOOK), "a group not called Choice is in the key")
+		self.assertEqual(("+{$4}",), option_labels(self.ask(["x"], count, 4), self.BOOK), "a group not called Choice is in the key")
 
 	def test_anything_else_keeps_the_server_s_words(self):
 		keys = [{"kind": "card", "name": "Gold"}, {"kind": "choice", "name": "NEW", "card": "Native Village", "group": "Choice"},

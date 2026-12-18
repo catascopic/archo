@@ -121,7 +121,7 @@ class QuestionStepsTest : CardTest(players = 3) {
 		assertFalse((asked(pawn, 2).ask as Ask.Options).ownPrompt)
 		val sent = asked(courtier, 1).ask as Ask.Options
 		assertTrue(sent.ownPrompt, "Courtier asks its own question")
-		assertEquals(Phrase("Courtier", "PER_TYPE", cards = mapOf("card" to "Copper")), sent.words, "in its own words, with the card revealed")
+		assertEquals(PhraseRef("Courtier", "PER_TYPE", card = "Copper"), sent.words, "in its own words, with the card revealed")
 	}
 
 	@Test

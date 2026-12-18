@@ -14,7 +14,7 @@ import dominion.game.Extension
 import dominion.game.GameEvent
 import dominion.game.WordedChoice
 import dominion.game.CardWord
-import dominion.game.with
+import dominion.game.about
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.OngoingScope
@@ -115,7 +115,7 @@ object CrystalBall : KingdomCard("Crystal Ball", 5), Treasure {
 		val top = lookAtTopOfDeck() ?: return
 		val canPlay = top.isAction || top.isTreasure
 		val choices = Choice.entries.filter { it != Choice.PLAY || canPlay }
-		when (choose(choices, Words.PROMPT.with("card" to top), subject = top)) {
+		when (choose(choices, Words.PROMPT.about(card = top), subject = top)) {
 			Choice.PLAY -> play(top)
 			Choice.TRASH -> trash(top)
 			Choice.DISCARD -> discard(top)

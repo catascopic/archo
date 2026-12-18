@@ -13,8 +13,6 @@ import dominion.game.CardRule
 import dominion.game.CardSpec
 import dominion.game.CardText
 import dominion.game.CardWording
-import dominion.game.ownerOf
-import dominion.game.wordKey
 import dominion.game.CostLimit
 import dominion.game.CostRange
 import dominion.game.CostRelation
@@ -113,14 +111,8 @@ private fun stepName(step: Step): String = when (step) {
 	Step.PutDeckIntoDiscardPile -> "putDeckIntoDiscardPile"
 }
 
-/** A card's own words, as the protocol sends them ([Phrase]). */
-internal fun phrase(text: CardText) = Phrase(
-	card = ownerOf(text.word).name,
-	key = wordKey(text.word),
-	numbers = text.args.numbers,
-	cards = text.args.cards,
-	players = text.args.players.mapValues { it.value.id.index },
-)
+/** A card's own words, as the protocol sends them ([PhraseRef]), with what fills them: a player by seat. */
+internal fun phrase(text: CardText) = PhraseRef(text.owner.name, text.key, text.args.card, text.args.player?.id?.index, text.args.n)
 
 /** What set off a response window, as the protocol says it ([ReactingTo]). */
 private fun reactingTo(occasion: Occasion) = ReactingTo(occasion.kind.wireName(), occasion.by.index, occasion.cards.map { it.name })
@@ -191,7 +183,7 @@ internal fun asked(game: Game, choice: BuyChoice) = Asked(
 internal fun asked(choice: OptionChoice) = Asked(Ask.Option(
 	choice.labels.map(::markup), choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) },
 	ownPrompt = choice.ownPrompt, step = choice.step?.let(::stepName), reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
-	numbers = choice.numbers, words = choice.words?.let(::phrase),
+	n = choice.n, words = choice.words?.let(::phrase),
 )) { reply ->
 	reply.expect<ClientMessage.Option>("an option").index.also { if (it !in choice.options.indices) bad("There's no option $it") }
 }

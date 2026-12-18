@@ -313,15 +313,31 @@ own prompts, suffixes, `where` clauses and the rest went, each to the first of t
 - *The card's own words*, for what's truly its own: an enum in the card, `enum class Words : CardWord`, whose
   constants are keys into its encyclopedia entry's `words`, as choices are into `options`: a suffix (Hamlet's "for +1
   Action"), a whole prompt (Secret Passage's), an option question's prompt (Crystal Ball's), a `where` (War Chest's).
-  A word that needs values is given them with `with`: `Words.TWICE.with("boon" to boon)`. Besides numbers, a
-  placeholder can be a card (`{card}`: its name) or a player (`{player}`: their name, or "you" to the player asked;
+  A word that needs values is given them with `about` (`with` until protocol 38): `Words.TWICE.about(card = boon)`.
+  Besides a number, a placeholder can be a card (`{card}`: its name) or a player (`{player}`: their name, or "you" to the player asked;
   `{player:possessive}`: "Bob's" or "your"), so Oracle's prompt is one sentence for both. A `CardWord` is a
-  `CardText`, and so is one given values (a `Phrase`), so the engine takes either wherever words go: `suffix`, `where`,
-  `choose`'s and `chooseCard`'s prompts, `mayDo`'s suffix, `yesNo`. On the wire each is a `Phrase` (the card, the key
-  and the values; players by seat), in `Wording.suffix`, `SpecInfo.where`, the asks' `words`, and `YesNo.suffix`; the
+  `CardText`, and so is one given values, so the engine takes either wherever words go: `suffix`, `where`,
+  `choose`'s and `chooseCard`'s prompts, `mayDo`'s suffix, `yesNo`. On the wire each is a `Phrase` (`PhraseRef` since
+  protocol 38: the card, the key and the values; players by seat), in `Wording.suffix`, `SpecInfo.where`, the asks' `words`, and `YesNo.suffix`; the
   server words them from the jar's encyclopedia for its own prompt, and the client from its copy (`phrase_words`).
 The only prompts still written in Kotlin are the engine's own (in `game/`), and the String-taking `chooseCard`s are
 `internal` for those. With this the client words every one of the 401 sample questions itself.
+
+**Three fixed placeholders, the same for every card (protocol 38).** What fills a card's words is no longer
+named by each card: there are three, `{card}` (a card's name, or a Boon's, a Way's...), `{player}` and the number
+`{n}` (`{$n}`, `{n:card}`), and a word is given them with `about`, whose parameters are those three:
+`Words.WHO_GAINS.about(card = discarded, player = player)`. Named arguments of one ordinary function, so a misspelled
+one or a value of the wrong kind doesn't compile, where `with("plyer" to this)` failed only when asked; and a test
+checks every template has only those placeholders. On the wire a `PhraseRef` has them as fields (`of`, the card whose
+words they are, `key`, then `card`, `player` by seat and `n`), so there are no names to send and nothing to say what
+each value is, and the option labels' `numbers` are one `n`. No card's words had two of a kind, and of the cards
+not yet implemented (Renaissance to Rising Sun, and the Promos) none looks to: Friendly's "discard a {card} to gain
+a {card}" is one card twice. One that does gets a fourth slot. Tried first, and dropped: each phrase a data class
+whose fields were its values, read by reflection (no strings, but reflection for every card's words), and its
+values as a list of `{name, type, value}`.
+Decided next, for the whole round: the cards' `Words` enums become `Phrases` (and `CardWord` `CardPhrase`), the
+encyclopedia's `words` become `phrases`, and the server stops wording prompts: the client words every question, and
+the prompt samples become a record of the client's wording.
 
 **Where the cards are is on the question (protocol 26).** `Ask.Cards` and `Ask.Buy` have `zone`, where all
 of the options are, when they're all in one (nearly always); an `OfferedCard` then has no `zone`. Where they

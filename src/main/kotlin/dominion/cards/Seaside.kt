@@ -12,7 +12,7 @@ import dominion.game.GameEvent
 import dominion.game.GameRule
 import dominion.game.WordedChoice
 import dominion.game.CardWord
-import dominion.game.with
+import dominion.game.about
 import dominion.game.Occurrence
 import dominion.game.Phase
 import dominion.game.Play
@@ -263,7 +263,7 @@ object NativeVillage : KingdomCard("Native Village", 2), Action {
 	override suspend fun Play.effect() {
 		plusActions(2)
 		val mat = player.extensions.getOrPut { Mat(player.id) }.cards
-		when (choose(Choice.entries, numbers = mapOf("cards" to mat.size))) {
+		when (choose(Choice.entries, n = mat.size)) {
 			Choice.STASH -> setAsideFromDeck(mat)
 			Choice.TAKE -> putAllIntoHand(mat)
 		}
@@ -441,7 +441,7 @@ object Smugglers : KingdomCard("Smugglers", 3), Action {
 	override suspend fun Play.effect() {
 		val right = game.playerToTheRightOf(player)
 		val theyGained = game.lastTurnOf(right)?.gainedBy(right).orEmpty().map { it.def }.toSet()
-		gainCard((AnyCard costing upTo(6)).where(Words.GAINED.with("player" to right)) { it in theyGained })
+		gainCard((AnyCard costing upTo(6)).where(Words.GAINED.about(player = right)) { it in theyGained })
 	}
 }
 
@@ -589,7 +589,7 @@ object PearlDiver : KingdomCard("Pearl Diver", 2), Action {
 		if (deck.isEmpty()) {
 			putOnDeck(bottom)
 		} else {
-			when (choose(Choice.entries, Words.PROMPT.with("card" to bottom), subject = bottom)) {
+			when (choose(Choice.entries, Words.PROMPT.about(card = bottom), subject = bottom)) {
 				Choice.TOP -> putOnDeck(bottom)
 				Choice.BOTTOM -> putOnBottomOfDeck(bottom)
 			}
@@ -618,7 +618,7 @@ object PirateShip : KingdomCard("Pirate Ship", 4, CardType.ATTACK), Action {
 	override suspend fun Play.effect() {
 		val mat = player.extensions.getOrPut(::Mat)
 		val tokens = mat.tokens
-		when (choose(Choice.entries, numbers = mapOf("coins" to tokens))) {
+		when (choose(Choice.entries, n = tokens)) {
 			Choice.COINS -> plusCoins(tokens)
 			Choice.RAID -> {
 				var anyTrashed = false
