@@ -276,7 +276,7 @@ with it ("Remodel: Trash a card from your hand"), unless the prompt names it alr
 
 Wording on the client risks the two wordings drifting apart, so `dominion prompt-samples` plays 60 bot games (fixed
 seeds, random kingdoms from everything) and writes the first question of each kind and prompt, as sent but without the
-piles, to `data/prompt-samples.jsonl`; the client's `tests/test_prompt_samples.py` checks it words each as the server
+piles, to `data/prompt-samples.jsonl` (now `client/tests/prompt-samples.jsonl`, beside the test, as only it reads it); the client's `tests/test_prompt_samples.py` checks it words each as the server
 does, wherever it words one. Write the samples again after changing a wording on either side. Its first run found
 five differences, each settled the client's way, which took words out of card code: the reaction to an Attack says
 "You played" to the player who played it; a `where` clause comes after the cost (Locusts); Exorcist and Necromancer

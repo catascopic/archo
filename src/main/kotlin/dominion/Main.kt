@@ -416,7 +416,7 @@ private inline fun <T> readingWords(read: () -> T): T = try {
 /**
  * `dominion serve …` hosts one game, `dominion hub …` any number; `dominion demo …` watches two bots play;
  * `dominion encyclopedia [FILE]` writes the encyclopedia of cards for clients ([writeEncyclopedia]) again;
- * `dominion prompt-samples [FILE]` the questions a client's tests word ([writePromptSamples]).
+ * `dominion prompt-samples [FILE]` the questions as the server sends them, for the client's tests to check ([writePromptSamples]).
  */
 fun main(args: Array<String>) {
 	when (args.firstOrNull()) {
@@ -427,7 +427,7 @@ fun main(args: Array<String>) {
 			println("Wrote $entries entries, $withoutText of them without text.")
 		}
 		"prompt-samples" -> {
-			val written = writePromptSamples(Path.of(args.getOrElse(1) { "data/prompt-samples.jsonl" }))
+			val written = writePromptSamples(Path.of(args.getOrElse(1) { "client/tests/prompt-samples.jsonl" }))
 			println("Wrote $written questions.")
 		}
 		else -> DominionCommand().main(args)

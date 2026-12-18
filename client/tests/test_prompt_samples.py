@@ -1,5 +1,5 @@
 """
-The server's words for real questions: data/prompt-samples.jsonl in the Kotlin project has the questions asked in
+The server's words for real questions: prompt-samples.jsonl, beside this file, has the questions asked in
 some bot games, as sent (written by `dominion prompt-samples`). The server words every question in rich text, and
 this client shows it as it is (Screen.rich), so each prompt and option must be text it knows how to show: amounts,
 cards and players as tokens it reads, and nothing else in braces.
@@ -14,7 +14,7 @@ from dominion_client.encyclopedia import default
 from dominion_client.messages import OptionAsk, OptionsAsk, ask_from_json
 from dominion_client.screen import THING, TOKEN, CardBook, Screen
 
-SAMPLES = Path(__file__).resolve().parent.parent.parent / "data" / "prompt-samples.jsonl"
+SAMPLES = Path(__file__).resolve().parent / "prompt-samples.jsonl"
 
 
 class PromptSamples(unittest.TestCase):
