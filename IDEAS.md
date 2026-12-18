@@ -169,7 +169,7 @@ checks that no two names share one. Replies still name a card by its game id, an
 by name, which a client maps through the welcome. A card renamed by an erratum would change its
 slug, so it would keep its old name for `slugOf` if that ever happens.
 
-**The encyclopedia (`data/encyclopedia.json`).** Every card, Event and Landmark in one file a client reads
+**The encyclopedia (`client/dominion_client/encyclopedia.json`, moved there from `data/` so the client package is all a player needs).** Every card, Event and Landmark in one file a client reads
 itself, so the server needn't send each card's cost, types and text (done on the server's side: the
 clients aren't using it yet; the welcome still sends `cost`, `types` and `summary`). It's an array with an object
 for each set (`{"set": "Base", "cards": [...], "removed": {"cards": [...]}}`; `Basic` is Copper to
@@ -199,8 +199,7 @@ from the name, `slug_of` in the Python client). What differs from the printed ca
 view: `typesNow` (now against the *printed* types, so Charlatan's Curses are in it all game) and the new
 `costsNow` (name to cost, for the cards that cost something other than printed: Bridge, Quarry, Highway,
 cost tokens), so a question's cards cost what the view of that question says. The Python client reads the
-file as `encyclopedia.py` (a copy in the `dominion.pyz`, made by `make_pyz.py`; from the source folders, the
-project's `data/encyclopedia.json`), and shows a card's text from it, its paragraphs divided by " / ".
+file as `encyclopedia.py`, from the package itself (so in the `dominion.pyz` too), and shows a card's text from it, its paragraphs divided by " / ".
 
 **Structured prompts, a card choice's first (protocol 23).** A card question (`Ask.Cards`) has `wording`, what the
 engine's own prompt was worded from, for a client with words of its own: `allowed`, a `SpecInfo` (the
@@ -422,8 +421,38 @@ number, as in the columns (fading it was tried, and looked too like the Night ca
 Copper to Curse are 1 to 7, and 8 to 10 are kept for Potion, Platinum and Colony even in a game without
 them, so the kingdom is always 11 to 20 (by printed cost, worked out once a game, since a used-up pile
 can't say). Then the Bane, then Ruins (seldom wanted), then the Events. The numbers are the client's own:
-the server's options are still sent by id. 'details' lists what each card does under the columns for now.
-A short reminder of each card, a few lines under its name, is an idea for later.
+the server's options are still sent by id.
+
+**`info` says what the cards in front of you do; `details` does it with every question.** `info` covers the
+cards the question shows: in a cards question every card in its columns (the whole hand, not only the
+options), in a Supply question the kingdom and the Events (not the basic cards), in a "choose one" the options
+that are cards, and the card asking, if any. Cards with a short text (below) are shown side by side, as many
+to a row as fit; the rest with their cost and whole text, a line each (no types: the color says those, and
+`cards` has them). `cards` still lists everything in the game, as a table: each card's name and cost over its
+types (split after a hyphen onto more lines if they're longer than the name and cost), and its text beside
+them, wrapped to the terminal's width (`shutil.get_terminal_size`, at least 30 wide), its lines kept but its
+bonuses ("+1 Card, +2 Actions") together. With `details` on, a cards question puts each
+card's short text under it in its column instead, so nothing is said twice; below the columns come only the
+card asking and the cards with no short text. Other questions (the Supply, "choose one") show them below as
+`info` does: under each pile, the Supply table would no longer fit on a screen.
+
+**Short card texts.** An encyclopedia entry may have a `brief`: a reminder of what the card does, written
+by hand, for `info`. It's up to 3 lines of up to 24 characters each, measured as shown with plain symbols
+("$2"; emoji take a little more), in rich text: `{$2}`, `{VP}`, and `{card:Gold}` for a card it names. The
+Kotlin writer keeps it as it keeps `text`. Basic, Base and Intrigue have them (with their 1st-edition cards);
+a test asks every card of those sets for one, so add a set's name to `SETS_WITH_BRIEFS` in the client's
+`test_encyclopedia.py` once its briefs are written. The style, so the sets read alike:
+
+- Vanilla bonuses as printed, two to a line, with commas: "+1 Card, +1 Action", "+1 Buy, +{$1}". "+Action"
+  (no number) is +1 Action where space is short, in a list of choices: "+Action/+Buy/+{$3}/{card:Gold}".
+- "Others ..." for what an Attack does to each other player: "Others gain a {card:Curse}".
+- "Attacked: ..." for a Reaction to an Attack (reveal it from your hand when another player plays one).
+- "Upgrade a card by {$2}": trash a card from your hand, gain one costing up to {$2} more ("by exactly {$1}"
+  for Upgrade's). "Gain a card up to {$4}": costing up to.
+- "Topdeck" a card: put it onto your deck. "Top 4": the top 4 cards of your deck. "to hand": into your hand.
+- "X->Y" for "if X, then Y", with "Act", "Tres", "Vic" where space is short: "Act/Tres->topdeck it".
+- "May ..." for "you may". Leave out what the card's type or the question already says (reveal your hand).
+- A Victory card's VP and a Treasure's $ as printed, a line each: "{$2}", "2{VP}".
 
 **Card name colors are the console's too (done).** Same idea as the symbols: text holds plain
 names, and `--colors` wraps a card's name in an ANSI 24-bit color where the console *lists cards*

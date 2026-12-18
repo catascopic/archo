@@ -59,17 +59,18 @@ class ShowingCosts(unittest.TestCase):
 		self.assertEqual("4🪙 3🛑", Screen("emoji").cost_of({"coins": 4, "debt": 3}))
 
 	def test_a_landmark_with_no_cost_is_described_without_one(self):
-		screen = Screen("plain")
+		screen = Screen("plain", width=100)
 		screen.book = CardBook(["Copper"], landmarks=["Wall"])
-		self.assertEqual("(Landmark): When scoring, -1{VP} per card you have after the first 15.", screen.about_card("Wall"))
+		# The column as wide as "Landmark", the text three after it.
+		self.assertEqual(["  Wall       When scoring, -1{VP} per card you have after the first 15.", "  Landmark"], screen.card_table([("Wall", "Wall")]))
 
 	def test_a_cards_text_shows_the_cards_it_names_painted(self):
 		plain_screen = Screen("plain")
 		plain_screen.book = CardBook(["Baron"])
-		self.assertNotIn("{card:", plain_screen.about_card("Baron"), "plain words with colors off")
+		self.assertNotIn("{card:", "".join(plain_screen.card_table([("Baron", "Baron")])), "plain words with colors off")
 		screen = Screen(colors=True)
 		screen.book = CardBook(["Baron"])
-		self.assertIn(screen.paint("Estate"), screen.about_card("Baron"))
+		self.assertIn(screen.paint("Estate"), "".join(screen.card_table([("Baron", "Baron")])))
 
 
 class Showing(unittest.TestCase):
@@ -92,9 +93,10 @@ class Showing(unittest.TestCase):
 		self.assertEqual("City Quarter 8D | Wedding $4 3D", Screen("plain").render("City Quarter {D8} | Wedding {$4} {D3}"))
 		self.assertEqual("You take 4 Debt (4 now)", Screen("emoji").render("You take 4 Debt (4 now)"))
 		self.assertEqual(7, Screen("emoji").shown_width("{D8} {D3}"), "each stop sign two columns wide")
+		self.assertEqual(4, Screen("emoji").shown_width("+2{VP}"), "the shield is two columns wide, and its variation selector none")
 
 	def test_the_debt_token_and_victory_points_have_symbols_too(self):
-		self.assertEqual("Take the 🛑, +2VP", Screen("emoji").render("Take the {D}, +2{VP}"))
+		self.assertEqual("Take the 🛑, +2🛡️", Screen("emoji").render("Take the {D}, +2{VP}"))
 		self.assertEqual("Take the D, +2VP", Screen("plain").render("Take the {D}, +2{VP}"))
 
 	def test_text_that_only_looks_like_an_amount_is_left_alone(self):
@@ -281,3 +283,44 @@ class Columns(unittest.TestCase):
 		self.assertTrue(all("HAND" not in line or "IN PLAY" not in line for line in lines))
 		self.assertGreater(len(lines), 4)
 		self.assertTrue(all(len(line) <= 20 for line in lines))
+
+
+class CardTable(unittest.TestCase):
+	"""The 'cards' table: name and cost over the types, the text beside them, wrapped to fit the screen."""
+
+	def table(self, names: list[str], width: int, symbols: str = "plain") -> list[str]:
+		screen = Screen(symbols=symbols, width=width)
+		screen.book = CardBook(names)
+		return [screen.render(line) for line in screen.card_table([(name, name) for name in names])]
+
+	def test_the_text_wraps_in_its_column_within_the_screen(self):
+		lines = self.table(["Masquerade", "Village"], 60)
+		self.assertTrue(lines_with_all(lines[0], "Masquerade", "$3", "+2 Cards"), lines)
+		self.assertTrue(lines[1].strip().startswith("Action"), "the types under the name")
+		start = lines[0].index("+2 Cards")
+		texts = lines[1:lines.index(next(line for line in lines if "Village" in line))]
+		self.assertGreater(len(texts), 2, "Masquerade's text takes several lines")
+		self.assertTrue(all(len(line) <= 60 for line in lines), lines)
+		self.assertTrue(all(line[start - 1] == " " and line[start] != " " for line in texts), "each lined up with the first")
+		self.assertTrue(lines_with_all(lines[-2], "Village", "+1 Card, +2 Actions"), "bonuses together")
+
+	def test_many_types_go_on_lines_of_their_own(self):
+		lines = self.table(["Gold", "Bridge Troll"], 60)
+		types = [line.strip().split("  ")[0] for line in lines[3:5]]
+		self.assertEqual(["Action-Duration-", "Attack"], types, lines)
+
+	def test_lines_up_with_emoji_and_keeps_a_card_named_whole(self):
+		lines = self.table(["Baron", "Estate"], 60, symbols="emoji")
+		def shown(line: str) -> str:  # an emoji is two columns wide
+			return "".join(char + (" " if ord(char) > 0xFFFF else "") for char in line)
+		starts = {shown(line).index(text) for line, text in zip(lines, ["+1 Buy", "You may"])}
+		self.assertEqual(1, len(starts), lines)
+		self.assertFalse(any(line.rstrip().endswith("an") for line in lines), "'an Estate' isn't split from its card")
+
+	def test_no_narrower_than_the_least_on_a_narrow_screen(self):
+		lines = self.table(["Masquerade"], 20)
+		self.assertTrue(any(len(line) > 20 for line in lines), "the text still has room to be read")
+
+
+def lines_with_all(line: str, *words: str) -> bool:
+	return all(word in line for word in words)

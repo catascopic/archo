@@ -21,22 +21,22 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The encyclopedia file for clients (data/encyclopedia.json): its numbers and names come from the card
+ * The encyclopedia file for clients (client/dominion_client/encyclopedia.json): its numbers and names come from the card
  * definitions, so this checks the file against them; its text is its own, so this only checks it's there.
  * When a card is added or changed, `dominion encyclopedia` writes the file again (`gradlew run
  * --args=encyclopedia`), keeping the text of the cards it has.
  */
 class EncyclopediaTest {
-	private val path = Path.of("data", "encyclopedia.json")
+	private val path = Path.of("client", "dominion_client", "encyclopedia.json")
 	private val file: JsonArray by lazy { readEncyclopedia(path) }
-	private val phrasebookFile: JsonObject by lazy { readPhrasebook(phrasebookPath(path)) }
+	private val phrasebookFile: JsonObject by lazy { readPhrasebook(phrasebookPath()) }
 	private val entries by lazy { entriesOf(file) }
 	private fun entry(name: String) = entries.single { it["name"]!!.jsonPrimitive.content == name }
 
 	@Test
 	fun `the file says what the card definitions say`() {
 		val words = wordsIn(file, phrasebookFile)
-		assertEquals(encyclopedia(words), file, "data/encyclopedia.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
+		assertEquals(encyclopedia(words), file, "client/dominion_client/encyclopedia.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
 		assertEquals(phrasebook(words), phrasebookFile, "data/phrasebook.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
 	}
 

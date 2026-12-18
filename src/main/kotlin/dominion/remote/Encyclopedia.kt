@@ -66,7 +66,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /*
- * The encyclopedia: a file (`data/encyclopedia.json`) with every card, Event, Landmark, Boon, Hex and State as a client
+ * The encyclopedia: a file (`client/dominion_client/encyclopedia.json`, inside the Python client's package, so the client is complete without the rest) with every card, Event, Landmark, Boon, Hex and State as a client
  * may want to show it, which a client reads itself, so the server needn't send each card's cost,
  * types and text. It is a JSON array with an object for each set, holding the arrays `cards`, `piles`,
  * `events`, `landmarks`, `boons`, `hexes` and `states`, those that it has, and `removed`, with the same arrays for what its 2nd
@@ -91,17 +91,21 @@ import java.nio.file.Path
  *                  prompts: a card it names is marked, by hand, as `{card:Gold}` (a name that's also a
  *                  word, as in "Keep this until Clean-up", is left as it is). An Heirloom's line is a
  *                  part of its own, as it's printed below the card's text.
+ *   brief          only where it's been written: a short reminder of what the card does, for a client to show
+ *                  beside it (the Python client's `info`): up to 3 lines of up to 24 characters each, as shown
+ *                  with plain symbols ("$2"), rich text as `text` is, and written by hand to a style of its own
+ *                  (IDEAS.md, "Short card texts").
  *
  * A `piles` entry has `name`, `cost` and `types` (the Randomizer's, for a kingdom pile of different cards:
  * Knights, Castles, Empires' split piles; the Ruins have types alone, Prizes and Rewards neither) and
  * `text`, which says what's in the pile and starts from the engine's own summary of it.
  *
- * Everything but `text` is made from the card definitions here, so it can't differ from them: a test checks
+ * Everything but `text` and `brief` is made from the card definitions here, so it can't differ from them: a test checks
  * the file, and `dominion encyclopedia` writes it again, leaving each card's words alone.
  * The text was imported once from the Dominion Strategy Wiki's list of cards (resources/cards.html,
  * by tools/import_card_text.py) and is the file's own from then on, to edit by hand.
  *
- * The phrasebook (`data/phrasebook.json`, [phrasebook]) is beside it, written by the same command: the words
+ * The phrasebook (`data/phrasebook.json`, [phrasebook]) is in `data`, written by the same command: the words
  * the server words its questions with, which no client reads. It's a JSON object with an entry, by name, for
  * each card, Event, Landmark, Boon, Hex or State that has words of its own, in the encyclopedia's order:
  *
@@ -217,14 +221,20 @@ private fun inOrder(piles: List<KingdomPile>, loose: List<CardDef>): List<Pair<C
 	piles.flatMap { pile -> pile.kinds.map { it to pile.name.takeIf { name -> name != it.name } } } + loose.map { it to extraPileOf(it) }
 
 /**
- * The words kept from the files: each encyclopedia entry's `text`, by name, and the phrasebook's `options` and
- * `phrases` (by name, then key). What isn't there, an entry or key new to the file, has none yet.
+ * The words kept from the files: each encyclopedia entry's `text` and `brief`, by name, and the phrasebook's
+ * `options` and `phrases` (by name, then key). What isn't there, an entry or key new to the file, has none yet.
  */
 internal class Words(
 	val texts: Map<String, List<String>>,
 	val options: Map<String, Map<String, String>> = emptyMap(),
 	val phrases: Map<String, Map<String, String>> = emptyMap(),
+	val briefs: Map<String, List<String>> = emptyMap(),
 )
+
+/** The entry's `brief`, if [words] has one for [name]. */
+private fun JsonObjectBuilder.putBrief(name: String, words: Words) {
+	words.briefs[name]?.let { put("brief", textArray(it)) }
+}
 
 /** One card's entry, with its words from [words]. */
 private fun entry(card: CardDef, pile: String?, words: Words): JsonObject = buildJsonObject {
@@ -233,6 +243,7 @@ private fun entry(card: CardDef, pile: String?, words: Words): JsonObject = buil
 	put("types", buildJsonArray { CardType.inPrintedOrder(card.types).forEach { add(JsonPrimitive("$it")) } })
 	pile?.let { put("pile", it) }
 	put("text", textArray(words.texts[card.name]))
+	putBrief(card.name, words)
 }
 
 private fun entry(event: Event, words: Words): JsonObject = buildJsonObject {
@@ -240,12 +251,14 @@ private fun entry(event: Event, words: Words): JsonObject = buildJsonObject {
 	put("cost", fileJson.encodeToJsonElement(costInfo(event.cost)))
 	put("types", buildJsonArray { add(JsonPrimitive("Event")) })
 	put("text", textArray(words.texts[event.name]))
+	putBrief(event.name, words)
 }
 
 private fun entry(landmark: Landmark, words: Words): JsonObject = buildJsonObject {
 	put("name", landmark.name)
 	put("types", buildJsonArray { add(JsonPrimitive("Landmark")) })
 	put("text", textArray(words.texts[landmark.name]))
+	putBrief(landmark.name, words)
 }
 
 private fun entry(boon: Boon, words: Words): JsonObject = namedEntry(boon, "Boon", words)
@@ -259,6 +272,7 @@ private fun namedEntry(thing: CardShaped, type: String, words: Words): JsonObjec
 	put("name", thing.name)
 	put("types", buildJsonArray { add(JsonPrimitive(type)) })
 	put("text", textArray(words.texts[thing.name]))
+	putBrief(thing.name, words)
 }
 
 /**
@@ -285,12 +299,14 @@ private fun entry(pile: KingdomPile, words: Words): JsonObject = buildJsonObject
 	put("cost", fileJson.encodeToJsonElement(costInfo(pile.printedCost)))
 	put("types", buildJsonArray { pile.types.forEach { add(JsonPrimitive("$it")) } })
 	put("text", textArray(words.texts[pile.name] ?: listOf(markup(pileSummaryOf(pile)))))
+	putBrief(pile.name, words)
 }
 
 private fun entry(pile: ExtraPile, words: Words): JsonObject = buildJsonObject {
 	put("name", pile.name)
 	pile.types?.let { types -> put("types", buildJsonArray { CardType.inPrintedOrder(types).forEach { add(JsonPrimitive("$it")) } }) }
 	put("text", textArray(words.texts[pile.name] ?: listOf(pile.summary)))
+	putBrief(pile.name, words)
 }
 
 private fun textArray(paragraphs: List<String>?): JsonArray = buildJsonArray { paragraphs.orEmpty().forEach { add(JsonPrimitive(it)) } }
@@ -340,6 +356,10 @@ private fun arraysIn(set: JsonObject): List<JsonObject> = set.values.flatMap { v
 internal fun textsIn(file: JsonArray): Map<String, List<String>> =
 	entriesOf(file).associate { it["name"]!!.jsonPrimitive.content to it["text"]!!.jsonArray.map { paragraph -> paragraph.jsonPrimitive.content } }
 
+/** The `brief` of each entry in an encyclopedia [file] that has one, by name: kept, as the text is. */
+internal fun briefsIn(file: JsonArray): Map<String, List<String>> =
+	entriesOf(file).mapNotNull { entry -> entry["brief"]?.let { entry["name"]!!.jsonPrimitive.content to it.jsonArray.map { line -> line.jsonPrimitive.content } } }.toMap()
+
 /**
  * Everything that can have words of its own, in the encyclopedia's order: each set's cards (with those its 2nd
  * edition removed), Events, Landmarks, Boons, Hexes and States.
@@ -374,18 +394,18 @@ internal fun sectionIn(file: JsonObject, section: String): Map<String, Map<Strin
 
 /** The words in an encyclopedia [file] and a [phrasebook] file, to keep when they're made again. */
 internal fun wordsIn(file: JsonArray, phrasebook: JsonObject): Words =
-	Words(textsIn(file), sectionIn(phrasebook, "options"), sectionIn(phrasebook, "phrases"))
+	Words(textsIn(file), sectionIn(phrasebook, "options"), sectionIn(phrasebook, "phrases"), briefsIn(file))
 
-/** Where the phrasebook is: beside the encyclopedia at [encyclopedia]. */
-internal fun phrasebookPath(encyclopedia: Path): Path = encyclopedia.toAbsolutePath().resolveSibling("phrasebook.json")
+/** Where the phrasebook is: in the project's `data` folder, which the build puts in the jar. (The encyclopedia is in the Python client's package.) */
+internal fun phrasebookPath(): Path = Path.of("data", "phrasebook.json").toAbsolutePath()
 
 /**
- * Writes the encyclopedia to [path], and the phrasebook beside it ([phrasebookPath]), keeping the words of
+ * Writes the encyclopedia to [path], and the phrasebook in `data` ([phrasebookPath]), keeping the words of
  * each card that's in the files there already. Gives how many entries there are, and how many of them have
  * no text.
  */
 fun writeEncyclopedia(path: Path): Pair<Int, Int> {
-	val phrasebookPath = phrasebookPath(path)
+	val phrasebookPath = phrasebookPath()
 	val words = if (Files.exists(path)) {
 		val kept = if (Files.exists(phrasebookPath)) readPhrasebook(phrasebookPath) else JsonObject(emptyMap())
 		wordsIn(readEncyclopedia(path), kept)

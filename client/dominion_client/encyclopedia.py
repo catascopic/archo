@@ -1,9 +1,8 @@
 """
 The encyclopedia of cards, Events and Landmarks: what each one is as printed (its cost, types and
-text), which the server doesn't send. It's the Kotlin project's data/encyclopedia.json, an array
-with an object for each set (see Encyclopedia.kt there for the format). The archive made by
-make_pyz.py has a copy of it in this package; run from the source folders, it's read from where it is
-there.
+text), which the server doesn't send. It's encyclopedia.json, in this package beside this file (the Kotlin
+project writes it there: `dominion encyclopedia`), an array with an object for each set (see Encyclopedia.kt
+there for the format). So the package is all the client needs, as a folder or in the archive make_pyz.py makes.
 """
 
 import functools
@@ -11,13 +10,8 @@ import json
 import pkgutil
 import re
 from collections.abc import Iterator
-from pathlib import Path
 
 from .messages import Cost
-
-# Where the file is in the project, beside the client's folder.
-PROJECT_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "encyclopedia.json"
-
 
 def slug_of(name: str) -> str:
 	"""A card's slug, for a client that keeps art or text by one: "Council Room" as "council_room", "King's Castle" as "kings_castle"."""
@@ -46,6 +40,10 @@ class Encyclopedia:
 		"""The card's words: a paragraph for each side of its dividing line, with "\\n" between lines inside one."""
 		return list(self.entries.get(name, {}).get("text", ()))
 
+	def brief(self, name: str) -> list[str]:
+		"""A short reminder of what the card does, in up to 3 lines of up to 24 characters, where one has been written; else none."""
+		return list(self.entries.get(name, {}).get("brief", ()))
+
 	def pile(self, name: str) -> str | None:
 		"""The name of the pile it's in, for a card in a pile of another name (Sir Michael: "Knights")."""
 		return self.entries.get(name, {}).get("pile")
@@ -64,10 +62,6 @@ def entries_in(parts: list[dict] | dict) -> Iterator[dict]:
 @functools.cache
 def default() -> Encyclopedia:
 	"""The encyclopedia that comes with the client, read once."""
-	try:
-		data = pkgutil.get_data(__package__, "encyclopedia.json")
-	except FileNotFoundError:
-		data = None
-	if data is None:
-		data = PROJECT_FILE.read_bytes()
+	data = pkgutil.get_data(__package__, "encyclopedia.json")
+	assert data is not None
 	return Encyclopedia(json.loads(data.decode("utf-8")))

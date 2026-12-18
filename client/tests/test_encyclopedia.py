@@ -1,9 +1,12 @@
 """The encyclopedia of cards the client reads, and what it says in the game."""
 
+import json
+import pkgutil
+import re
 import unittest
 
 from dominion_client.client import Client
-from dominion_client.encyclopedia import Encyclopedia, default, slug_of
+from dominion_client.encyclopedia import Encyclopedia, default, entries_in, slug_of
 from dominion_client.messages import Cost, PlayerView
 from dominion_client.screen import CardBook, Screen
 
@@ -81,3 +84,31 @@ class InTheGame(unittest.TestCase):
 		self.assertEqual("Ruins", default().pile("Survivors"))
 		self.assertIsNone(book.cost("Ruins"), "the Ruins have no cost of their own")
 		self.assertEqual("+3 Cards", book.summary("Smithy"))
+
+
+class ShortTexts(unittest.TestCase):
+	"""The briefs: a few short lines each, in rich text this client can show, for every card of the sets that have them."""
+
+	SETS_WITH_BRIEFS = ["Basic", "Base", "Intrigue"]
+
+	def test_each_is_at_most_3_lines_of_24_characters_as_shown_with_plain_symbols(self):
+		screen = Screen()
+		for name, entry in default().entries.items():
+			for line in entry.get("brief", ()):
+				with self.subTest(name=name, line=line):
+					self.assertLessEqual(screen.shown_width(screen.rich(line, str)), 24)
+			self.assertLessEqual(len(entry.get("brief", ())), 3, name)
+
+	def test_the_cards_they_name_are_known(self):
+		book = default()
+		for name, entry in book.entries.items():
+			for line in entry.get("brief", ()):
+				for marked in re.findall(r"\{card:([^}]*)\}", line):
+					self.assertIn(marked, book, (name, line))
+
+	def test_every_card_of_the_sets_that_have_them_has_one(self):
+		data = json.loads(pkgutil.get_data("dominion_client", "encyclopedia.json").decode("utf-8"))
+		for part in data:
+			if part["set"] in self.SETS_WITH_BRIEFS:
+				for entry in entries_in(part):
+					self.assertTrue(entry.get("brief"), entry["name"])

@@ -109,6 +109,19 @@ def lines_with(shown: str, *words: str) -> list[str]:
 	return [line for line in shown.splitlines() if all(word.lower() in line.lower() for word in words)]
 
 
+def card_entry(lines: list[str], name: str) -> tuple[str, bool]:
+	"""
+	A card's rows in the 'cards' table (its name and cost, its types, its text wrapped below), as one text; and
+	whether they're the table's last.
+	"""
+	start = next(i for i, line in enumerate(lines) if line.strip().startswith(name))
+	end = start + 1
+	# The rows go on while the name column is blank, but for the types' (after the name's, and after types ending in a hyphen).
+	while end < len(lines) and (end == start + 1 or not lines[end][:3].strip() or lines[end - 1].strip().split("  ")[0].endswith("-")):
+		end += 1
+	return "\n".join(lines[start:end]), end == len(lines)
+
+
 def shown_after(reads: list[Read], shown: str, i: int) -> str:
 	"""What was shown after the i-th line read, up to the next one: what the client did with it."""
 	end = reads[i + 1].shown_before if i + 1 < len(reads) else len(shown)
@@ -533,28 +546,52 @@ class Sessions(unittest.TestCase):
 		self.assertTrue(lines_with(zones, "HAND", "ISLAND MAT", "BOT'S NATIVE VILLAGE MAT"), zones)
 		self.assertTrue(lines_with(zones, "Copper", "Estate", "2"), "under each its cards, or how many")
 
-	def test_details_says_what_each_card_does_under_it(self):
+	def test_info_says_what_the_cards_shown_do_and_details_says_it_with_every_question(self):
+		hand = [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Copper"}, {"id": 3, "name": "Smithy"}, {"id": 4, "name": "Estate"}]
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
 					"ask": {"type": "cards", "purpose": "TRASH", "min": 0, "max": 2, "optional": False,
-							"options": [offered(1, "Copper"), offered(2, "Copper"), offered(3, "Smithy")]}, "view": view()}
+							"options": [offered(1, "Copper"), offered(2, "Copper"), offered(3, "Smithy")]}, "view": view(hand)}
 
 		def script(server):
 			c = server.accept()
 			c.receive()
 			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
-			c.receive()  # the answer
-			c.send(dict(question, id=2))
+			for id_ in (2, 3):
+				c.receive()
+				c.send(dict(question, id=id_))
 			c.receive()
 			c.send(GAME_OVER)
 			c.close()
 
 		reads = []
-		_, shown, _ = session(script, ["details", "1", "details", ""], reads=reads)
+		_, shown, received = session(script, ["info", "1", "details", "", ""], reads=reads)
 		self.assertNotIn("+3 Cards", shown[:reads[0].shown_before])
-		# Shown again after the command, with each card's text in a column after the longest option.
-		smithy, copper = lines_with(shown_after(reads, shown, 0), "Smithy", "+3 Cards")[0], lines_with(shown_after(reads, shown, 0), "Copper", "$1")[0]
-		self.assertEqual(smithy.index("("), copper.index("("), "in a column")
-		self.assertNotIn("+3 Cards", shown_after(reads, shown, 2), "turned off again")
+		info = shown_after(reads, shown, 0)
+		self.assertTrue(lines_with(info, "+3 Cards"), "Smithy's short text")
+		self.assertTrue(lines_with(info, "Smithy", "Estate"), "side by side, the Estate too, which can't be chosen")
+		self.assertEqual({"type": "cards", "question": 1, "cards": [3]}, received[1], "info answers nothing: 1 is the Smithy, listed first")
+		detailed = shown_after(reads, shown, 2).splitlines()
+		smithy = next(i for i, line in enumerate(detailed) if "1) Smithy" in line)
+		self.assertIn("+3 Cards", detailed[smithy + 1], "details: the short text under the card, in its column")
+		self.assertEqual(1, sum("+3 Cards" in line for line in detailed), "and not again below the columns")
+		self.assertTrue(lines_with(shown_after(reads, shown, 3), "+3 Cards"), "and with the next question")
+
+	def test_info_where_there_are_no_cards_says_so(self):
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "How many?", "coffers": 0,
+					"ask": {"type": "amount", "least": 0, "most": 3}, "view": view()}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["info", "2"], reads=reads)
+		self.assertTrue(reply_to(reads, shown, 0))
+		self.assertEqual([{"type": "amount", "question": 1, "amount": 2}], received[1:])
 
 	def test_with_events_the_buy_question_lists_cards_then_events_and_takes_one(self):
 		events = [{"name": "Alms"}, {"name": "Expedition"}]
@@ -597,7 +634,8 @@ class Sessions(unittest.TestCase):
 		client.show_cards()
 		cards = "".join(shown).strip().splitlines()
 		self.assertTrue(lines_with(supply[-1], "Travelling Fair", "$2"), supply)
-		self.assertTrue(lines_with(cards[-1], "Travelling Fair", "+2 Buys"), cards)
+		entry, last = card_entry(cards, "Travelling Fair")
+		self.assertTrue(last and lines_with(entry, "Travelling Fair", "$2") and "+2 Buys" in entry, cards)
 
 	def test_the_supply_and_cards_listings_show_the_landmarks_with_the_vp_on_them(self):
 		shown = []
@@ -610,7 +648,8 @@ class Sessions(unittest.TestCase):
 		cards = "".join(shown).strip().splitlines()
 		self.assertTrue(lines_with(supply[-2], "Arena", "Landmark", "12 VP"), supply)
 		self.assertNotIn("VP", supply[-1], "none on Wall")
-		self.assertTrue(lines_with(cards[-1], "Wall", "(Landmark):", "first 15"), cards)
+		entry, last = card_entry(cards, "Wall")
+		self.assertTrue(last and lines_with(entry, "Landmark") and "first 15" in entry, cards)
 
 	def test_the_boons_are_shown_with_the_supply_the_status_and_the_cards(self):
 		shown = []
@@ -628,7 +667,8 @@ class Sessions(unittest.TestCase):
 		shown.clear()
 		client.show_cards()
 		cards = "".join(shown).strip().splitlines()
-		self.assertTrue(lines_with(cards[-1], "The Field's Gift", "+1 Action"), cards)
+		entry, last = card_entry(cards, "The Field's Gift")
+		self.assertTrue(last and lines_with(entry, "The Field's Gift", "+1 Action"), cards)
 
 	def test_the_status_lists_druid_s_set_aside_boons_with_what_they_do(self):
 		shown = []
@@ -652,9 +692,9 @@ class Sessions(unittest.TestCase):
 		client.details = True
 		client.show_options(options, {}, keys)
 		lines = "".join(shown).splitlines()
-		self.assertTrue(lines_with(lines[0], "The Field's Gift", "+1 Action"), lines)
-		self.assertTrue(lines_with(lines[1], "Smithy", "+3 Cards"), lines)
-		self.assertEqual("  3) Skip", lines[2])
+		self.assertEqual("  3) Skip", lines[2], "the options first")
+		self.assertTrue(lines_with("\n".join(lines[3:]), "+3 Cards"), "Smithy's short text")
+		self.assertTrue(lines_with("\n".join(lines[3:]), "The Field's Gift", "+1 Action"), "a Boon with no short text: its whole text")
 
 	def test_the_hexes_and_states_are_shown_with_the_supply_the_status_and_the_cards(self):
 		shown = []
@@ -672,8 +712,10 @@ class Sessions(unittest.TestCase):
 		shown.clear()
 		client.show_cards()
 		cards = "".join(shown).strip().splitlines()
-		self.assertTrue(lines_with(cards[-2], "Misery", "Miserable"), cards)
-		self.assertTrue(lines_with(cards[-1], "Miserable", "-2"), cards)
+		misery, _ = card_entry(cards, "Misery")
+		entry, last = card_entry(cards, "Miserable")
+		self.assertTrue(lines_with(misery, "Hex") and "Twice Miserable" in misery, cards)
+		self.assertTrue(last and lines_with(entry, "State") and "-2" in entry, cards)
 
 	def test_a_game_without_boons_shows_none(self):
 		shown = []
@@ -703,22 +745,22 @@ class Sessions(unittest.TestCase):
 		self.assertTrue(lines_with("".join(shown), "Smithy $4", "Knights $5"))
 		self.assertNotIn("Knights", client.screen.book.cards, "it isn't a card")
 
-	def test_details_line_up_whatever_the_symbols_and_colors(self):
+	def test_the_short_texts_line_up_whatever_the_symbols_and_colors(self):
 		shown = []
-		client = Client(Screen(symbols="emoji", colors=True, write=shown.append), lambda: None)
+		client = Client(Screen(symbols="emoji", colors=True, write=shown.append, width=120), lambda: None)
 		client.screen.book = CardBook(CARDS)
-		client.details = True
-		names = ["Smithy", "Familiar", "Copper"]
-		labels = [f"{client.screen.paint(name, name.ljust(18))} {client.screen.cost(client.book.cost(name))}  (10 left)" for name in names]
-		client.show_card_list(labels, names)
-		# Where each line's details start, as the screen shows it: color codes take no room, and an
-		# emoji is two columns wide (one character in Python, which counts code points).
-		def width(text: str) -> int:
-			return sum(2 if ord(char) > 0xFFFF else 1 for char in re.sub(r"\x1b\[[0-9;]*m", "", text))
+		client.show_info(["Smithy", "Copper", "Throne Room"])
 
-		starts = [width(line.split("   (")[0]) for line in "".join(shown).splitlines()]
-		self.assertEqual(3, len(starts))
-		self.assertEqual(1, len(set(starts)), "".join(shown))
+		# Where each thing starts, as the screen shows it: color codes take no room, and an
+		# emoji is two columns wide (one character in Python, which counts code points).
+		def plain_line(text: str) -> str:
+			return "".join(char + (" " if ord(char) > 0xFFFF else "") for char in re.sub(r"\x1b\[[0-9;]*m", "", text))
+
+		lines = [plain_line(line) for line in "".join(shown).splitlines()]
+		titles = next(line for line in lines if "Smithy" in line)
+		texts = next(line for line in lines if "+3 Cards" in line)
+		self.assertEqual(titles.index("Copper"), texts.index("1"), lines)
+		self.assertEqual(titles.index("Throne Room"), texts.index("May play"), lines)
 
 	def test_status_shows_the_cards_being_looked_at_or_revealed(self):
 		# Catacombs: you're looking at 2 cards; Ann is looking at one you can't see, and has revealed another.

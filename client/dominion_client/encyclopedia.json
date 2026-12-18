@@ -8,6 +8,9 @@
         "types": ["Treasure"],
         "text": [
           "{$1}"
+        ],
+        "brief": [
+          "{$1}"
         ]
       },
       {
@@ -15,6 +18,9 @@
         "cost": { "coins": 3 },
         "types": ["Treasure"],
         "text": [
+          "{$2}"
+        ],
+        "brief": [
           "{$2}"
         ]
       },
@@ -24,6 +30,9 @@
         "types": ["Treasure"],
         "text": [
           "{$3}"
+        ],
+        "brief": [
+          "{$3}"
         ]
       },
       {
@@ -31,6 +40,9 @@
         "cost": { "coins": 2 },
         "types": ["Victory"],
         "text": [
+          "1{VP}"
+        ],
+        "brief": [
           "1{VP}"
         ]
       },
@@ -40,6 +52,9 @@
         "types": ["Victory"],
         "text": [
           "3{VP}"
+        ],
+        "brief": [
+          "3{VP}"
         ]
       },
       {
@@ -48,6 +63,9 @@
         "types": ["Victory"],
         "text": [
           "6{VP}"
+        ],
+        "brief": [
+          "6{VP}"
         ]
       },
       {
@@ -55,6 +73,9 @@
         "cost": { "coins": 0 },
         "types": ["Curse"],
         "text": [
+          "-1{VP}"
+        ],
+        "brief": [
           "-1{VP}"
         ]
       }
@@ -69,6 +90,11 @@
         "types": ["Action"],
         "text": [
           "Gain a card to your hand costing up to {$5}.\nPut a card from your hand onto your deck."
+        ],
+        "brief": [
+          "Gain a card up to {$5}",
+          "to your hand",
+          "Topdeck a card"
         ]
       },
       {
@@ -77,6 +103,11 @@
         "types": ["Action", "Attack"],
         "text": [
           "Gain a {card:Gold}. Each other player reveals the top 2 cards of their deck, trashes a revealed Treasure other than {card:Copper}, and discards the rest."
+        ],
+        "brief": [
+          "Gain a {card:Gold}",
+          "Others trash a Treasure",
+          "(not {card:Copper}) of top 2"
         ]
       },
       {
@@ -85,6 +116,11 @@
         "types": ["Action", "Attack"],
         "text": [
           "Gain a {card:Silver} onto your deck. Each other player reveals a Victory card from their hand and puts it onto their deck (or reveals a hand with no Victory cards)."
+        ],
+        "brief": [
+          "Gain a {card:Silver} onto deck",
+          "Others topdeck a Victory",
+          "card from hand"
         ]
       },
       {
@@ -93,6 +129,11 @@
         "types": ["Action"],
         "text": [
           "+1 Action\nDiscard any number of cards. +1 Card per card discarded."
+        ],
+        "brief": [
+          "+1 Action",
+          "Discard any, then draw",
+          "as many"
         ]
       },
       {
@@ -101,6 +142,9 @@
         "types": ["Action"],
         "text": [
           "Trash up to 4 cards from your hand."
+        ],
+        "brief": [
+          "Trash up to 4 cards"
         ]
       },
       {
@@ -109,6 +153,10 @@
         "types": ["Action"],
         "text": [
           "+4 Cards\n+1 Buy\nEach other player draws a card."
+        ],
+        "brief": [
+          "+4 Cards, +1 Buy",
+          "Others draw a card"
         ]
       },
       {
@@ -117,6 +165,9 @@
         "types": ["Action"],
         "text": [
           "+2 Actions\n+1 Buy\n+{$2}"
+        ],
+        "brief": [
+          "+2 Actions, +1 Buy, +{$2}"
         ]
       },
       {
@@ -125,6 +176,9 @@
         "types": ["Victory"],
         "text": [
           "Worth 1{VP} per 10 cards you have (round down)."
+        ],
+        "brief": [
+          "1{VP} per 10 of your cards"
         ]
       },
       {
@@ -133,6 +187,11 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+1 Action\nLook through your discard pile. You may put a card from it onto your deck."
+        ],
+        "brief": [
+          "+1 Card, +1 Action",
+          "May topdeck a card from",
+          "your discard pile"
         ]
       },
       {
@@ -141,6 +200,9 @@
         "types": ["Action"],
         "text": [
           "+2 Cards\n+1 Action"
+        ],
+        "brief": [
+          "+2 Cards, +1 Action"
         ]
       },
       {
@@ -149,6 +211,11 @@
         "types": ["Action"],
         "text": [
           "Draw until you have 7 cards in hand, skipping any Action cards you choose to; set those aside, discarding them afterwards."
+        ],
+        "brief": [
+          "Draw to 7 in hand; may",
+          "set aside Actions drawn,",
+          "discarded after"
         ]
       },
       {
@@ -157,6 +224,10 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+1 Action\n+1 Buy\n+{$1}"
+        ],
+        "brief": [
+          "+1 Card, +1 Action",
+          "+1 Buy, +{$1}"
         ]
       },
       {
@@ -165,6 +236,11 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+1 Action\nThe first time you play a {card:Silver} this turn, +{$1}."
+        ],
+        "brief": [
+          "+1 Card, +1 Action",
+          "First {card:Silver} played",
+          "this turn: +{$1}"
         ]
       },
       {
@@ -173,6 +249,10 @@
         "types": ["Action", "Attack"],
         "text": [
           "+{$2}\nEach other player discards down to 3 cards in hand."
+        ],
+        "brief": [
+          "+{$2}",
+          "Others discard down to 3"
         ]
       },
       {
@@ -181,6 +261,10 @@
         "types": ["Action"],
         "text": [
           "You may trash a Treasure from your hand. Gain a Treasure to your hand costing up to {$3} more than it."
+        ],
+        "brief": [
+          "Upgrade a Treasure by {$3}",
+          "into a Treasure, to hand"
         ]
       },
       {
@@ -190,6 +274,11 @@
         "text": [
           "+2 Cards",
           "When another player plays an Attack card, you may first reveal this from your hand, to be unaffected by it."
+        ],
+        "brief": [
+          "+2 Cards",
+          "Attacked: reveal to be",
+          "unaffected"
         ]
       },
       {
@@ -198,6 +287,10 @@
         "types": ["Action"],
         "text": [
           "You may trash a {card:Copper} from your hand for +{$3}."
+        ],
+        "brief": [
+          "May trash a {card:Copper}",
+          "for +{$3}"
         ]
       },
       {
@@ -206,6 +299,11 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+1 Action\n+{$1}\nDiscard a card per empty Supply pile."
+        ],
+        "brief": [
+          "+1 Card, +1 Action, +{$1}",
+          "Discard 1 per empty",
+          "Supply pile"
         ]
       },
       {
@@ -214,6 +312,9 @@
         "types": ["Action"],
         "text": [
           "Trash a card from your hand. Gain a card costing up to {$2} more than it."
+        ],
+        "brief": [
+          "Upgrade a card by {$2}"
         ]
       },
       {
@@ -222,6 +323,11 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+1 Action\nLook at the top 2 cards of your deck. Trash and/or discard any number of them. Put the rest back on top in any order."
+        ],
+        "brief": [
+          "+1 Card, +1 Action",
+          "Top 2: trash, discard or",
+          "put back in any order"
         ]
       },
       {
@@ -229,6 +335,9 @@
         "cost": { "coins": 4 },
         "types": ["Action"],
         "text": [
+          "+3 Cards"
+        ],
+        "brief": [
           "+3 Cards"
         ]
       },
@@ -238,6 +347,9 @@
         "types": ["Action"],
         "text": [
           "You may play an Action card from your hand twice."
+        ],
+        "brief": [
+          "May play an Action twice"
         ]
       },
       {
@@ -246,6 +358,11 @@
         "types": ["Action"],
         "text": [
           "+{$2}\nDiscard the top card of your deck. If it's an Action card, you may play it."
+        ],
+        "brief": [
+          "+{$2}",
+          "Discard top card; if an",
+          "Action, may play it"
         ]
       },
       {
@@ -254,6 +371,9 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+2 Actions"
+        ],
+        "brief": [
+          "+1 Card, +2 Actions"
         ]
       },
       {
@@ -262,6 +382,10 @@
         "types": ["Action", "Attack"],
         "text": [
           "+2 Cards\nEach other player gains a {card:Curse}."
+        ],
+        "brief": [
+          "+2 Cards",
+          "Others gain a {card:Curse}"
         ]
       },
       {
@@ -270,6 +394,9 @@
         "types": ["Action"],
         "text": [
           "Gain a card costing up to {$4}."
+        ],
+        "brief": [
+          "Gain a card up to {$4}"
         ]
       }
     ],
@@ -281,6 +408,11 @@
           "types": ["Action"],
           "text": [
             "Reveal cards from your deck until you reveal 2 Treasure cards. Put those Treasure cards into your hand and discard the other revealed cards."
+          ],
+          "brief": [
+            "Reveal till 2 Treasures,",
+            "put them in hand,",
+            "discard the rest"
           ]
         },
         {
@@ -289,6 +421,11 @@
           "types": ["Action"],
           "text": [
             "+{$2}\nYou may immediately put your deck into your discard pile."
+          ],
+          "brief": [
+            "+{$2}",
+            "May put your deck into",
+            "your discard pile"
           ]
         },
         {
@@ -297,6 +434,10 @@
           "types": ["Action"],
           "text": [
             "Trash this card. Gain a card costing up to {$5}."
+          ],
+          "brief": [
+            "Trash this, gain a card",
+            "up to {$5}"
           ]
         },
         {
@@ -305,6 +446,11 @@
           "types": ["Action", "Attack"],
           "text": [
             "+1 Card\n+1 Action\nEach player (including you) reveals the top card of their deck and either discards it or puts it back, your choice."
+          ],
+          "brief": [
+            "+1 Card, +1 Action",
+            "Each player's top card:",
+            "discard or keep, you say"
           ]
         },
         {
@@ -313,6 +459,11 @@
           "types": ["Action", "Attack"],
           "text": [
             "Each other player reveals the top 2 cards of their deck. If they revealed any Treasure cards, they trash one of them that you choose. You may gain any or all of these trashed cards. They discard the other revealed cards."
+          ],
+          "brief": [
+            "Others trash a Treasure",
+            "of top 2, you choose;",
+            "you may gain them"
           ]
         },
         {
@@ -321,6 +472,9 @@
           "types": ["Action"],
           "text": [
             "+1 Buy\n+{$2}"
+          ],
+          "brief": [
+            "+1 Buy, +{$2}"
           ]
         }
       ]
@@ -335,6 +489,11 @@
         "types": ["Action"],
         "text": [
           "+1 Buy\nYou may discard an {card:Estate} for +{$4}. If you don't, gain an {card:Estate}."
+        ],
+        "brief": [
+          "+1 Buy",
+          "Discard an {card:Estate}: +{$4}",
+          "else gain an {card:Estate}"
         ]
       },
       {
@@ -343,6 +502,11 @@
         "types": ["Action"],
         "text": [
           "+1 Buy\n+{$1}\nThis turn, cards (everywhere) cost {$1} less."
+        ],
+        "brief": [
+          "+1 Buy, +{$1}",
+          "Cards cost {$1} less",
+          "this turn"
         ]
       },
       {
@@ -351,6 +515,11 @@
         "types": ["Action"],
         "text": [
           "+{$2}\nIf you've played 3 or more Actions this turn (counting this), +1 Card and +1 Action."
+        ],
+        "brief": [
+          "+{$2}",
+          "3+ Actions played this",
+          "turn: +1 Card, +1 Action"
         ]
       },
       {
@@ -359,6 +528,11 @@
         "types": ["Action"],
         "text": [
           "Reveal a card from your hand. For each type it has (Action, Attack, etc.), choose one: +1 Action; or +1 Buy; or +{$3}; or gain a {card:Gold}. The choices must be different."
+        ],
+        "brief": [
+          "Reveal a card. Per type,",
+          "choose a different one:",
+          "+Action/+Buy/+{$3}/{card:Gold}"
         ]
       },
       {
@@ -367,6 +541,10 @@
         "types": ["Action"],
         "text": [
           "+3 Cards\nPut a card from your hand onto your deck."
+        ],
+        "brief": [
+          "+3 Cards",
+          "Topdeck a card"
         ]
       },
       {
@@ -376,6 +554,11 @@
         "text": [
           "+2 Cards\nIf you have 5 or fewer cards in hand (after drawing), +2 Actions.",
           "When another player plays an Attack card, you may first reveal this from a hand of 5 or more cards, to draw 2 cards then discard 3."
+        ],
+        "brief": [
+          "+2 Cards",
+          "<=5 in hand: +2 Actions",
+          "Attacked: draw 2, disc 3"
         ]
       },
       {
@@ -384,6 +567,9 @@
         "types": ["Victory"],
         "text": [
           "Worth 1{VP} per {card:Duchy} you have."
+        ],
+        "brief": [
+          "1{VP} per {card:Duchy}"
         ]
       },
       {
@@ -391,6 +577,10 @@
         "cost": { "coins": 6 },
         "types": ["Treasure", "Victory"],
         "text": [
+          "{$2}",
+          "2{VP}"
+        ],
+        "brief": [
           "{$2}",
           "2{VP}"
         ]
@@ -401,6 +591,11 @@
         "types": ["Action"],
         "text": [
           "Gain a card costing up to {$4}.\nIf the gained card is an…\nAction card, +1 Action\nTreasure card, +{$1}\nVictory card, +1 Card"
+        ],
+        "brief": [
+          "Gain a card up to {$4}",
+          "Act->+Action, Tres->+{$1}",
+          "Victory->+Card"
         ]
       },
       {
@@ -409,6 +604,11 @@
         "types": ["Action"],
         "text": [
           "+1 Action\nChoose one: Trash an Action card from the Supply; or gain an Action card from the trash."
+        ],
+        "brief": [
+          "+1 Action",
+          "Trash a Supply Action,",
+          "or gain one from trash"
         ]
       },
       {
@@ -417,6 +617,11 @@
         "types": ["Action"],
         "text": [
           "+2 Cards\nEach player with any cards in hand passes one to the next such player to their left, at once. Then you may trash a card from your hand."
+        ],
+        "brief": [
+          "+2 Cards",
+          "Everyone passes a card",
+          "left; may trash a card"
         ]
       },
       {
@@ -426,6 +631,11 @@
         "text": [
           "+1 Card\n+1 Action\nYou may discard 2 cards. If you do, +{$2}.",
           "1{VP}"
+        ],
+        "brief": [
+          "+1 Card, +1 Action",
+          "May discard 2 for +{$2}",
+          "1{VP}"
         ]
       },
       {
@@ -434,6 +644,10 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+2 Actions\nYou may trash this for +{$2}."
+        ],
+        "brief": [
+          "+1 Card, +2 Actions",
+          "May trash this for +{$2}"
         ]
       },
       {
@@ -442,6 +656,11 @@
         "types": ["Action", "Attack"],
         "text": [
           "+1 Action\nChoose one: +{$2}; or discard your hand, +4 Cards, and each other player with at least 5 cards in hand discards their hand and draws 4 cards."
+        ],
+        "brief": [
+          "+1 Action; +{$2}, or",
+          "discard hand, +4 Cards;",
+          "others with 5+ do too"
         ]
       },
       {
@@ -451,6 +670,10 @@
         "text": [
           "Choose one: +3 Cards; or +2 Actions.",
           "2{VP}"
+        ],
+        "brief": [
+          "+3 Cards or +2 Actions",
+          "2{VP}"
         ]
       },
       {
@@ -459,6 +682,11 @@
         "types": ["Action"],
         "text": [
           "+3 Cards\nReveal the top 4 cards of your deck. Put the Victory cards and {card:Curse}s into your hand. Put the rest back in any order."
+        ],
+        "brief": [
+          "+3 Cards",
+          "Top 4: Victory, {card:Curse}s",
+          "to hand; rest back"
         ]
       },
       {
@@ -467,6 +695,10 @@
         "types": ["Action"],
         "text": [
           "Choose two: +1 Card; +1 Action; +1 Buy; +{$1}. The choices must be different."
+        ],
+        "brief": [
+          "Choose 2 different:",
+          "+1 Card/Action/Buy/{$1}"
         ]
       },
       {
@@ -475,6 +707,11 @@
         "types": ["Action", "Attack"],
         "text": [
           "Trash a card from your hand. Gain a card costing up to {$2} more than it. If the gained card is an Action or Treasure, put it onto your deck; if it's a Victory card, each other player gains a {card:Curse}."
+        ],
+        "brief": [
+          "Upgrade a card by {$2}",
+          "Victory->Curse attack",
+          "Act/Tres->topdeck it"
         ]
       },
       {
@@ -483,6 +720,11 @@
         "types": ["Action"],
         "text": [
           "+2 Cards\n+1 Action\nTake a card from your hand and put it anywhere in your deck."
+        ],
+        "brief": [
+          "+2 Cards, +1 Action",
+          "Put a card from hand",
+          "anywhere in your deck"
         ]
       },
       {
@@ -491,6 +733,11 @@
         "types": ["Action"],
         "text": [
           "+2 Actions\nReveal your hand. If you have no Action cards in hand, +2 Cards."
+        ],
+        "brief": [
+          "+2 Actions",
+          "No Actions in hand:",
+          "+2 Cards"
         ]
       },
       {
@@ -499,6 +746,10 @@
         "types": ["Action"],
         "text": [
           "Choose one: +2 Cards; or +{$2}; or trash 2 cards from your hand."
+        ],
+        "brief": [
+          "Choose: +2 Cards; +{$2};",
+          "or trash 2 cards"
         ]
       },
       {
@@ -507,6 +758,11 @@
         "types": ["Action", "Attack"],
         "text": [
           "+{$2}\nEach other player trashes the top card of their deck and gains a card with the same cost that you choose."
+        ],
+        "brief": [
+          "+{$2}; others trash top",
+          "card, gain one of same",
+          "cost that you choose"
         ]
       },
       {
@@ -515,6 +771,11 @@
         "types": ["Action", "Attack"],
         "text": [
           "+3 Cards\nEach other player either discards 2 cards or gains a {card:Curse} to their hand, their choice. (They may pick an option they can't do.)"
+        ],
+        "brief": [
+          "+3 Cards",
+          "Others discard 2 or gain",
+          "a {card:Curse} to hand"
         ]
       },
       {
@@ -523,6 +784,11 @@
         "types": ["Action"],
         "text": [
           "Trash 2 cards from your hand. If you did, gain a {card:Silver} to your hand."
+        ],
+        "brief": [
+          "Trash 2 cards. If you",
+          "did, gain a {card:Silver}",
+          "to your hand"
         ]
       },
       {
@@ -531,6 +797,11 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+1 Action\nTrash a card from your hand. Gain a card costing exactly {$1} more than it."
+        ],
+        "brief": [
+          "+1 Card, +1 Action",
+          "Upgrade a card by",
+          "exactly {$1}"
         ]
       },
       {
@@ -539,6 +810,11 @@
         "types": ["Action"],
         "text": [
           "+1 Card\n+1 Action\nName a card, then reveal the top card of your deck. If you named it, put it into your hand."
+        ],
+        "brief": [
+          "+1 Card, +1 Action",
+          "Name a card, reveal top;",
+          "if named, put in hand"
         ]
       }
     ],
@@ -550,6 +826,10 @@
           "types": ["Action"],
           "text": [
             "{card:Copper} produces an extra {$1} this turn."
+          ],
+          "brief": [
+            "{card:Copper} makes +{$1} more",
+            "this turn"
           ]
         },
         {
@@ -559,6 +839,10 @@
           "text": [
             "+1 Card\n+1 Action",
             "1{VP}"
+          ],
+          "brief": [
+            "+1 Card, +1 Action",
+            "1{VP}"
           ]
         },
         {
@@ -567,6 +851,11 @@
           "types": ["Action", "Attack"],
           "text": [
             "Each other player reveals cards from the top of their deck until revealing one costing {$3} or more. They trash that card and may gain a card costing at most {$2} less than it. They discard the other revealed cards."
+          ],
+          "brief": [
+            "Others trash a top card",
+            "costing {$3}+, may gain",
+            "one up to {$2} cheaper"
           ]
         },
         {
@@ -575,6 +864,11 @@
           "types": ["Action"],
           "text": [
             "+1 Action\nReveal the top 4 cards of your deck. Put the revealed Victory cards into your hand. Put the other cards on top of your deck in any order."
+          ],
+          "brief": [
+            "+1 Action",
+            "Top 4: Victory to hand,",
+            "rest back in any order"
           ]
         },
         {
@@ -584,6 +878,11 @@
           "text": [
             "Discard any number of cards. +{$1} per card discarded.",
             "When another player plays an Attack card, you may reveal this from your hand. If you do, +2 Cards, then put 2 cards from your hand on top of your deck."
+          ],
+          "brief": [
+            "Discard any: +{$1} each",
+            "Attacked: +2 Cards, then",
+            "topdeck 2 cards"
           ]
         },
         {
@@ -592,6 +891,11 @@
           "types": ["Action"],
           "text": [
             "The player to your left reveals then discards the top 2 cards of their deck. For each differently named card revealed, if it is an…\nAction Card, +2 Actions\nTreasure Card, +{$2}\nVictory Card, +2 Cards"
+          ],
+          "brief": [
+            "Left discards top 2. Per",
+            "name: Act->+2 Actions,",
+            "Tres->+{$2}, Vic->+2 Cards"
           ]
         }
       ]

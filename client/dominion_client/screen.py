@@ -107,7 +107,25 @@ def plain(text: str, player_name: Callable[[int], str]) -> str:
 	return THING.sub(lambda match: player_name(int(match[2])) if match[1] == "player" else match[2], text)
 
 
+VICTORY_EMOJI = "\U0001F6E1\ufe0f"  # a shield, for a Victory point; the second character makes it the colored emoji, not a plain symbol
+
 COLOR_CODE = re.compile(r"\x1b\[[0-9;]*m")  # what colors text in a terminal, which takes up no room on the screen
+
+# A word of rich text, for wrapping it: what's between spaces, but a thing in braces whole ("{card:Throne Room}),").
+RICH_WORD = re.compile(r"(?:\{[^}]*\}|[^\s{])+")
+MIN_TEXT_WIDTH = 30  # the narrowest a card's text is wrapped to (Screen.card_table), however narrow the screen
+
+
+def split_types(types: Sequence[str], width: int) -> list[str]:
+	"""A card's types, "Action-Duration-Attack", on as many lines of at most width as they need, each but the last ending in a hyphen."""
+	pieces = [f"{card_type}-" for card_type in types[:-1]] + list(types[-1:])  # "Action-", "Duration-", "Attack"
+	lines: list[str] = []
+	for piece in pieces:
+		if lines and len(lines[-1]) + len(piece) <= width:
+			lines[-1] += piece
+		else:
+			lines.append(piece)
+	return lines
 
 
 BONUS_LINE = re.compile(r"(  (?:You get|.+ gets) )\+.*")
@@ -186,6 +204,10 @@ class CardBook:
 		"""What a card does, on one line: the encyclopedia's text, with its lines divided by " / "."""
 		return " / ".join(line for paragraph in self.encyclopedia.text(name) for line in paragraph.split("\n"))
 
+	def brief(self, name: str) -> list[str]:
+		"""What a card does, in short: the encyclopedia's brief, a few short lines, if it has one."""
+		return self.encyclopedia.brief(name)
+
 	def is_type(self, name: str, card_type: str) -> bool:
 		return card_type in self.types(name)
 
@@ -222,14 +244,14 @@ class Screen:
 		"""
 		text with its amount tokens in this screen's symbols: "+{$3}" as "+$3" or "+3🪙", "{$4}{P}" as "$4P" or
 		"4🪙🧪", "{$4} {D3}" as "$4 3D" or "4🪙 3🛑" (a stop sign, which looks most like the Debt token), and
-		{VP} as "VP". Anything else in braces is left as it is.
+		{VP} as "🛡️" (a shield) or "VP". Anything else in braces is left as it is.
 		"""
 		emoji = self.symbols == "emoji"
 
 		def symbol(match: re.Match[str]) -> str:
 			digits, potion, debt, victory = match.groups()
 			if victory:
-				return "VP"
+				return VICTORY_EMOJI if emoji else "VP"
 			if potion:
 				return "🧪" if emoji else "P"
 			if debt is not None:
@@ -261,11 +283,52 @@ class Screen:
 		"""The same for a cost still as JSON, in a dictionary's "cost" (the welcome's); nothing if there's none."""
 		return self.cost(Cost.from_json(data) if data else None)
 
-	def about_card(self, name: str) -> str:
-		"""What 'cards' says of a card after its name, like "($4, Action): +3 Cards." for Smithy, or "(Landmark): …" with no cost."""
-		parts = [part for part in (self.cost(self.book.printed_cost(name)), "-".join(self.book.printed_types(name))) if part]
+	def card_table(self, painted: Sequence[tuple[str, str]], indent: int = 2) -> list[str]:
+		"""
+		What 'cards' shows of these cards (each its name and its name as shown, painted as what it is), as lines:
+		each card's name and cost over its types on the left, its text on the right, wrapped to fit the screen. The
+		types go on as many lines as they need under the cost too, split after a hyphen.
+		"""
+		names = [name for name, _ in painted]
+		costs = [self.cost(self.book.printed_cost(name)) for name in names]
+		name_width = max((len(name) for name in names), default=0)
+		cost_width = max((self.shown_width(cost) for cost in costs), default=0)
+		# As wide as a name and its cost, or as the longest type, which can't be split.
+		longest_type = max((len(card_type) for name in names for card_type in self.book.printed_types(name)), default=0)
+		left_width = max(name_width + (2 + cost_width if cost_width else 0), longest_type)
+		text_width = max(MIN_TEXT_WIDTH, self.available_width() - indent - left_width - COLUMN_GAP)
+		lines = []
+		for (name, shown), cost in zip(painted, costs):
+			left = [f"{shown}{" " * (name_width - len(name))}  {cost}".rstrip() if cost else shown]
+			left += split_types(self.book.printed_types(name), left_width)
+			right = self.card_text_lines(name, text_width)
+			lines += self.side_by_side([left, right], [left_width, text_width], indent)
+		return lines
+
+	def card_text_lines(self, name: str, width: int) -> list[str]:
+		"""A card's text wrapped to width: each of its lines on a new line, but its bonuses ("+1 Card", "+2 Actions") together."""
+		lines: list[str] = []
+		bonuses = False  # whether the last line is bonuses, which another can go on
+		for paragraph in self.book.encyclopedia.text(name):
+			for text in paragraph.split("\n"):
+				bonus = text.startswith("+") and len(text) <= 12
+				if bonus and bonuses:
+					lines[-1] += f", {text}"
+				else:
+					lines.append(text)
+				bonuses = bonus
 		# The text is rich text, with the cards in it marked ({card:Gold}), and no players: str stands in for their names.
-		return f"({", ".join(parts)}): {self.rich(self.book.summary(name), str)}"
+		return [self.rich(line, str) for text in lines for line in self.wrap(text, width)]
+
+	def wrap(self, text: str, width: int) -> list[str]:
+		"""Rich text broken into lines of at most width as shown (in this screen's symbols), between words; a card named in it ({card:Throne Room}) is one word."""
+		lines: list[str] = []
+		for word in RICH_WORD.findall(text):
+			if lines and self.shown_width(plain(f"{lines[-1]} {word}", str)) <= width:
+				lines[-1] += f" {word}"
+			else:
+				lines.append(word)
+		return lines or [""]
 
 	def line(self, text: str = "") -> None:
 		self.write(self.render(text) + "\n")
@@ -277,7 +340,7 @@ class Screen:
 	def shown_width(self, text: str) -> int:
 		"""How many columns text takes once printed: amounts in these symbols, no color codes, an emoji two wide."""
 		shown = COLOR_CODE.sub("", self.render(text))
-		return sum(2 if ord(char) > 0xFFFF else 1 for char in shown)
+		return sum(0 if char == "\ufe0f" else 2 if ord(char) > 0xFFFF else 1 for char in shown)  # U+FE0F only asks for the emoji look
 
 	def columns(self, columns: Sequence[Column], indent: int = 2) -> list[str]:
 		"""
@@ -303,6 +366,26 @@ class Screen:
 					lines.append("")
 				lines.extend(" " * indent + text for text in block)
 			return lines
+		return self.side_by_side(blocks, widths, indent)
+
+	def grid(self, columns: Sequence[Column], indent: int = 2) -> list[str]:
+		"""
+		The columns (with no numbers) all as wide as the widest, as many to a row as fit across the screen, the rows
+		a line apart: for many short columns, like the cards' short texts.
+		"""
+		blocks = [[column.title, *(text for _, text in column.rows)] for column in columns]
+		width = max((self.shown_width(text) for block in blocks for text in block), default=0)
+		across = max(1, (self.available_width() - indent + COLUMN_GAP) // (width + COLUMN_GAP))
+		lines: list[str] = []
+		for start in range(0, len(blocks), across):
+			if lines:
+				lines.append("")
+			row = blocks[start:start + across]
+			lines += self.side_by_side(row, [width] * len(row), indent)
+		return lines
+
+	def side_by_side(self, blocks: Sequence[Sequence[str]], widths: Sequence[int], indent: int) -> list[str]:
+		"""Blocks of lines next to each other, each padded to its width, COLUMN_GAP apart."""
 		lines = []
 		for texts in itertools.zip_longest(*blocks, fillvalue=""):
 			padded = [text + " " * (width - self.shown_width(text)) for text, width in zip(texts, widths)]

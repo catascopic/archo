@@ -110,7 +110,8 @@ class Client:
 		# has just started, with other people in it): if so, the next question they're asked rings the
 		# bell, to call them back to the game.
 		self.waited = False
-		self.details = False  # whether a question that lists cards says what each one does (the 'details' command)
+		self.details = False  # whether every question says what the cards in it do, as 'info' does (the 'details' command)
+		self.info_names: list[str] = []  # the cards in the question shown last, for 'info': set as it's shown (see show_details)
 		self.autoplay_paused = False  # whether the person has turned autoplay off for now, to be asked everything (the 'autoplay' command)
 		# The ids of the questions the person answered (not autoplay), in order: 'undo' goes back to the last.
 		self.answered: list[int] = []
@@ -628,7 +629,7 @@ class Client:
 			players = [f"{name} (you)" if seat == you else name for seat, name in enumerate(self.players)]
 			self.line(f"Players, in turn order: {", ".join(players)}")
 			self.show_setup(message)
-			self.line("Commands you can type at any prompt: help, cards (what they do), supply, status, zones, trash, undo, quit.")
+			self.line("Commands you can type at any prompt: help, info and cards (what they do), supply, status, zones, trash, undo, quit.")
 			self.line("Ctrl+C pauses, to undo or look at the cards, also while the game waits for someone else; Ctrl+C twice leaves.")
 			if self.undo_rule != "free" and self.waited:  # with other people, who are asked; bots aren't
 				who = "most of the other people" if self.undo_rule == "majority" else "everyone else"
@@ -714,17 +715,10 @@ class Client:
 		return plain(text, self.name_of)
 
 	def show_options(self, options: Sequence[str], question: dict, keys: Sequence[OptionKey] = ()) -> None:
-		"""
-		The numbered options. With 'details' on, an option that is a card, a pile or a Boon (by its key) is
-		followed by what it does, lined up in a column after the longest option.
-		"""
-		numbered = [f"  {i + 1}) {self.rich(option)}" for i, option in enumerate(options)]
-		column = max((self.screen.shown_width(text) for text in numbered), default=0)
-		for i, text in enumerate(numbered):
-			key = keys[i] if i < len(keys) else None
-			if self.details and key is not None and key.kind in ("card", "pile", "boon") and key.name and self.book.knows(key.name):
-				text += " " * (column - self.screen.shown_width(text) + 3) + self.screen.about_card(key.name)
-			self.line(text)
+		"""The numbered options; then, with 'details' on, what those that are cards, piles or Boons (by their keys) do."""
+		for i, option in enumerate(options):
+			self.line(f"  {i + 1}) {self.rich(option)}")
+		self.show_details([key.name for key in keys if key.kind in ("card", "pile", "boon") and key.name])
 
 	def ask(self, question: dict, render: Callable[[], None], parse: Callable[[str], dict]) -> dict:
 		"""
@@ -735,7 +729,14 @@ class Client:
 		"""
 		view = PlayerView.from_json(question["view"])
 		self.answering = True  # until play has the reply
-		render()
+		asked = ask_from_json(question["ask"]) if "ask" in question else None
+		subject = getattr(asked, "subject", None)  # the card asking, which 'info' describes too
+
+		def show() -> None:
+			self.info_names = [subject.name] if subject is not None else []
+			render()
+
+		show()
 		self.show_open_vote()
 		while True:
 			self.screen.write("> ")
@@ -747,7 +748,7 @@ class Client:
 				if undo is not None:
 					self.asked_undo(question)
 					return undo
-				render()
+				show()
 				self.show_open_vote()
 				continue
 			if text is None:
@@ -760,9 +761,11 @@ class Client:
 				self.show_help()
 			elif command == "cards":
 				self.show_cards()
+			elif command == "info":
+				self.show_info(self.info_names)
 			elif command == "details":
 				self.details = not self.details
-				self.line("Details on: questions that list cards say what each one does. 'details' again turns them off." if self.details else "Details off.")
+				self.line("Details on: every question says what the cards in it do, as 'info' does. 'details' again turns them off." if self.details else "Details off.")
 			elif command == "supply":
 				self.show_supply(view)
 			elif command == "status":
@@ -807,7 +810,7 @@ class Client:
 				if question["id"] not in self.answered[-1:]:
 					self.answered.append(question["id"])
 				return reply
-			render()
+			show()
 			self.show_open_vote()
 
 	def asked_undo(self, question: dict) -> None:
@@ -874,7 +877,7 @@ class Client:
 			from_supply = self.choose_from_supply(question, ask, view, seat)
 			if from_supply is not None:
 				return from_supply
-		columns, grouped, labels, shown = self.card_columns(view, seat, options)
+		_, grouped, labels, shown, names = self.card_columns(view, seat, options)
 
 		def reply(chosen: list[OfferedCard]) -> dict:
 			return self.reply(question, "cards", cards=[option.id for option in chosen])
@@ -892,20 +895,23 @@ class Client:
 		def render() -> None:
 			self.line()
 			self.show_counters(view, seat)
-			for text in self.screen.columns(columns):
+			# Made each time, as 'details' (short texts in them, or not) may have changed since.
+			for text in self.screen.columns(self.card_columns(view, seat, options)[0]):
 				self.line(text)
 			self.show_other_zones(view, seat, shown)
-			self.show_details([copies[0].name for copies in grouped])
+			self.show_details(names, in_columns=names)
 			self.line(f"{self.prompt(question, ask)} {range_hint(ask, play_all, self.autoplay.enter_plays)}")
 
 		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels, self.autoplay.enter_plays)))
 
-	def card_columns(self, view: PlayerView, seat: int, options: Sequence[OfferedCard]) -> tuple[list[Column], list[list[OfferedCard]], list[str], set]:
+	def card_columns(
+		self, view: PlayerView, seat: int, options: Sequence[OfferedCard],
+	) -> tuple[list[Column], list[list[OfferedCard]], list[str], set, list[str]]:
 		"""
 		The columns a cards question shows (see choose_cards): in each, the options there first, one numbered row per
 		different card, then the rest of its cards, if they can be seen. Also the options in groups of copies of one card
 		in a zone, in the order they're numbered; how each group is told apart from the others with the same name, in a
-		reply ("Estate (your hand)"); and the zones shown, by zone_key.
+		reply ("Estate (your hand)"); the zones shown, by zone_key; and the names of the cards shown, the options first.
 		"""
 		my_turn = view.turn is not None and view.turn.player == seat
 		zones: list[ZoneRef | None] = [ZoneRef("HAND", "hand", seat)]
@@ -925,6 +931,7 @@ class Client:
 		columns: list[Column] = []
 		grouped: list[list[OfferedCard]] = []
 		labels: list[str] = []
+		others: list[str] = []
 		for key, zone in places.items():
 			offered = [option for option in options if zone_key(place(option.zone)) == key]
 			groups: dict[str, list[OfferedCard]] = {}
@@ -936,13 +943,25 @@ class Client:
 				grouped.append(copies)
 				labels.append(name + (self.zone_note(view, seat, copies[0]) if len(places) > 1 and zone is not None else ""))
 				rows.append((len(grouped), self.screen.counts([name] * len(copies))[0]))
+				rows += self.brief_rows(name)
 			cards, count = zone_cards(view, zone)
 			ids = {option.id for option in offered}
-			rows += [(None, text) for text in self.screen.counts([card.name for card in cards or () if card.id not in ids])]
+			rest = [card.name for card in cards or () if card.id not in ids]
+			others += rest
+			# counts lists each different card once, in this order.
+			for name, text in zip(dict.fromkeys(sorted(rest, key=self.book.sort_key)), self.screen.counts(rest)):
+				rows.append((None, text))
+				rows += self.brief_rows(name)
 			if not rows:
 				rows.append((None, f"{count} card(s)" if cards is None and count else "(empty)"))
 			columns.append(Column(self.zone_title(view, seat, zone), rows))
-		return columns, grouped, labels, set(places)
+		return columns, grouped, labels, set(places), [copies[0].name for copies in grouped] + others
+
+	def brief_rows(self, name: str) -> list[tuple[int | None, str]]:
+		"""With 'details' on, the card's short text, as rows to go under its own in a column; otherwise none."""
+		if not self.details:
+			return []
+		return [(None, self.rich(text)) for text in self.book.brief(name)]
 
 	def piles_title(self, names: Sequence[str]) -> str:
 		"""
@@ -962,14 +981,42 @@ class Client:
 			return name.upper()
 		return f"{view.players[zone.owner].name}'s {name}".upper()
 
-	def show_details(self, names: Sequence[str]) -> None:
-		"""With 'details' on, what each of these cards does, one line each, lined up after the longest name."""
-		if not self.details:
-			return
+	def show_details(self, names: Sequence[str], in_columns: Collection[str] = ()) -> None:
+		"""
+		The cards a question shows, for 'info' (after the card asking, if any): called as each question is shown. With
+		'details' on, what they do is shown too, there, but for those in_columns that have a short text: that's already
+		under each in its column (see brief_rows).
+		"""
+		self.info_names += names
+		if self.details:
+			left = [name for name in self.info_names if not (name in in_columns and self.book.brief(name))]
+			self.show_info(left, quiet=True)
+
+	def show_info(self, names: Sequence[str], quiet: bool = False) -> None:
+		"""
+		The 'info' command: what each of these cards does. Those with a short text (the encyclopedia's brief) side by
+		side, as many to a row as fit; then the rest, one line each, with their cost and whole text. If none of them
+		is a card, it says so, unless quiet.
+		"""
 		known = [name for name in dict.fromkeys(names) if self.book.knows(name)]
-		width = max((len(name) for name in known), default=0)
+		if not known:
+			if not quiet:
+				self.line("No cards here to describe: 'cards' says what every card in the game does.")
+			return
+		briefed = [name for name in known if self.book.brief(name)]
+		columns = [
+			Column(" ".join(part for part in (self.screen.paint_thing(name), self.screen.cost(self.book.printed_cost(name))) if part),
+				[(None, self.rich(text)) for text in self.book.brief(name)])
+			for name in briefed
+		]
+		self.line()
+		for text in self.screen.grid(columns):
+			self.line(text)
 		for name in known:
-			self.line(f"  {self.screen.paint_thing(name)}{" " * (width - len(name))}  {self.screen.about_card(name)}")
+			if name not in briefed:
+				cost = self.screen.cost(self.book.printed_cost(name))
+				text = self.screen.rich(self.book.summary(name), str)
+				self.line(f"  {self.screen.paint_thing(name)}{f" ({cost})" if cost else ""}: {text}")
 
 	def supply_numbers(self, view: PlayerView) -> dict[str, int]:
 		"""The Supply's numbers for this game (see supply.py), worked out from the first view that needs them."""
@@ -1001,7 +1048,7 @@ class Client:
 			self.line()
 			self.show_counters(view, seat)
 			self.show_supply_table(view, slots, set(index_of))
-			self.show_details([copies[0].name for copies in grouped])
+			self.show_details([slot.name for slot in slots if not slot.is_basic])
 			self.line(f"{self.prompt(question, ask)} {range_hint(ask, False)}")
 
 		def pick(word: str) -> int:
@@ -1022,7 +1069,7 @@ class Client:
 			self.line()
 			self.show_counters(view, seat)
 			self.show_supply_table(view, slots, choosable)
-			self.show_details([slot.name for slot in slots if slot.number in choosable])
+			self.show_details([slot.name for slot in slots if not slot.is_basic])
 			self.line(f"{self.prompt(question, ask)} (pick a card or an Event, or Enter for none)")
 
 		def parse(text: str) -> dict:
@@ -1103,6 +1150,7 @@ class Client:
 
 		def render() -> None:
 			self.line()
+			self.show_details([ask.card.name] if isinstance(ask, YesNoAsk) else [])
 			self.line(f"{self.prompt(question, ask)} ({hint})")
 
 		return self.ask(question, render, lambda text: reply(parse_yes_no(text, default)))
@@ -1125,6 +1173,7 @@ class Client:
 
 		def render() -> None:
 			self.line()
+			self.show_details([])
 			self.line(f"{self.prompt(question, ask)} ({ask.least} to {ask.most}{passing}; Enter: {enter})")
 
 		return self.ask(question, render, lambda text: self.reply(
@@ -1136,6 +1185,7 @@ class Client:
 
 		def render() -> None:
 			self.line()
+			self.show_details([])
 			self.line(f"{self.prompt(question, ask)} ({{$0}} to {written_payment(ask.coins, ask.potions)}; Enter: {{$0}})")
 
 		def reply(text: str) -> dict:
@@ -1150,6 +1200,7 @@ class Client:
 
 		def render() -> None:
 			self.line()
+			self.show_details([])
 			self.line(f"{self.prompt(question, ask)} (type any card's name; 'supply' shows the Supply)")
 
 		return self.ask(question, render, lambda text: self.reply(question, "name", name=parse_name(text, suggestions, known)))
@@ -1160,7 +1211,8 @@ class Client:
 		def render() -> None:
 			self.line()
 			self.line(f"{self.prompt(question, ask)}: list the numbers from the top card down (Enter keeps this order)")
-			self.show_card_list([self.screen.paint(card.name) for card in cards], [card.name for card in cards])
+			self.show_card_list([self.screen.paint(card.name) for card in cards])
+			self.show_details([card.name for card in cards])
 
 		def parse(text: str) -> dict:
 			order = parse_order(text, len(cards))
@@ -1361,8 +1413,8 @@ class Client:
 		# Druid's Boons, set aside all game, and what each does: to choose from, when it's played.
 		if view.boons is not None and view.boons.set_aside:
 			self.line("Boons set aside (Druid):")
-			for boon in view.boons.set_aside:
-				self.line(f"  {self.screen.paint_boon(boon)} {self.screen.about_card(boon)}")
+			for text in self.screen.card_table([(boon, self.screen.paint_boon(boon)) for boon in view.boons.set_aside]):
+				self.line(text)
 		if view.in_effect:
 			self.line("In effect:")
 			for text in view.in_effect:
@@ -1421,33 +1473,25 @@ class Client:
 		self.line(f"Trash: {self.screen.grouped(names_of(view.trash)) or "(empty)"}")
 
 	def show_cards(self) -> None:
+		"""The 'cards' command: every card in the game, then the Events, Landmarks, Boons, Hexes and States, in one table (see Screen.card_table)."""
+		screen, book = self.screen, self.book
+		painted = [
+			*((card, screen.paint(card)) for card in book.cards),
+			*((event, screen.paint_event(event)) for event in book.events),
+			*((landmark, screen.paint_landmark(landmark)) for landmark in book.landmarks),
+			*((boon, screen.paint_boon(boon)) for boon in book.boons),
+			*((hex_, screen.paint_hex(hex_)) for hex_ in book.hexes),
+			*((state, screen.paint_state(state)) for state in book.states),
+		]
 		self.line()
-		for card in self.book.cards:
-			self.line(f"  {self.screen.paint(card)} {self.screen.about_card(card)}")
-		for event in self.book.events:
-			self.line(f"  {self.screen.paint_event(event)} {self.screen.about_card(event)}")
-		for landmark in self.book.landmarks:
-			self.line(f"  {self.screen.paint_landmark(landmark)} {self.screen.about_card(landmark)}")
-		for boon in self.book.boons:
-			self.line(f"  {self.screen.paint_boon(boon)} {self.screen.about_card(boon)}")
-		for hex_ in self.book.hexes:
-			self.line(f"  {self.screen.paint_hex(hex_)} {self.screen.about_card(hex_)}")
-		for state in self.book.states:
-			self.line(f"  {self.screen.paint_state(state)} {self.screen.about_card(state)}")
-
-	def show_card_list(self, labels: list[str], names: list[str]) -> None:
-		"""
-		A numbered list of cards: each label, for the card named at the same place in names. With
-		'details' on, what each card does follows on its line, all lined up in a column after the
-		longest label (in a Supply list, after the counts).
-		"""
-		width = len(str(len(labels)))
-		numbered = [f"  {(str(i + 1) + ")").rjust(width + 1)} {label}" for i, label in enumerate(labels)]
-		column = max((self.screen.shown_width(text) for text in numbered), default=0)
-		for text, name in zip(numbered, names):
-			if self.details and self.book.knows(name):
-				text += " " * (column - self.screen.shown_width(text) + 3) + self.screen.about_card(name)
+		for text in screen.card_table(painted):
 			self.line(text)
+
+	def show_card_list(self, labels: list[str]) -> None:
+		"""A numbered list of cards, each label lined up after its number."""
+		width = len(str(len(labels)))
+		for i, label in enumerate(labels):
+			self.line(f"  {(str(i + 1) + ")").rjust(width + 1)} {label}")
 
 	def switch_autoplay(self) -> None:
 		"""
@@ -1491,7 +1535,8 @@ class Client:
 		self.line("  Enter    choose nothing (when playing Treasures: play them all, but not Spoils or Cursed Gold, or what enter-plays in dominion.toml says); at (y/N) or (Y/n), the capital one")
 		self.line("  done     when playing Treasures: stop, keeping the rest in hand")
 		self.line("  cards    what each card in this game does")
-		self.line("  details  turn on or off saying what each card does whenever you're asked to pick cards")
+		self.line("  info     what the cards in this question do: your hand, in play, the cards to choose from, the kingdom")
+		self.line("  details  turn on or off doing 'info' with every question")
 		self.line("  supply   how many of each card are left")
 		self.line("  status   your hand, deck, discard pile, cards and the score")
 		self.line("  zones    your zones side by side (hand, in play, mats, set aside...), then everyone else's")

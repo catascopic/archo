@@ -1,5 +1,5 @@
 """
-Fills in each card's `text` in data/encyclopedia.json from the Dominion Strategy Wiki's list of cards
+Fills in each card's `text` in client/dominion_client/encyclopedia.json from the Dominion Strategy Wiki's list of cards
 (resources/cards.html, a saved copy of the page), once. The file's own text is the one to edit from
 then on: this leaves a card that has text alone, unless --force says to replace it.
 
@@ -22,7 +22,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
-DEFAULT_FILE = PROJECT / "data" / "encyclopedia.json"
+DEFAULT_FILE = PROJECT / "client" / "dominion_client" / "encyclopedia.json"
 DEFAULT_HTML = PROJECT.parent / "resources" / "cards.html"
 
 LINE_BREAK = "\x00"  # stands for a <br> or a <p> until the spaces are tidied
@@ -147,7 +147,7 @@ def arrays_of(sets: list[dict]):
 
 def main() -> int:
 	parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-	parser.add_argument("--file", type=Path, default=DEFAULT_FILE, help="the encyclopedia (default: data/encyclopedia.json)")
+	parser.add_argument("--file", type=Path, default=DEFAULT_FILE, help="the encyclopedia (default: client/dominion_client/encyclopedia.json)")
 	parser.add_argument("--html", type=Path, default=DEFAULT_HTML, help="the saved wiki page (default: resources/cards.html)")
 	parser.add_argument("--force", action="store_true", help="replace the text of cards that have some")
 	args = parser.parse_args()
