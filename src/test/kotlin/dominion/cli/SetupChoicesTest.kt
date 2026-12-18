@@ -76,6 +76,17 @@ class SetupChoicesTest {
 	}
 
 	@Test
+	fun `a comma goes on with the card before it, so Druid's 3 Boons are one word`() {
+		val together = parse("Druid:TheSkysGift,TheSunsGift,TheFlamesGift")
+		assertEquals(parse("Druid:TheSkysGift", "Druid:TheSunsGift", "Druid:TheFlamesGift").boonChoices, together.boonChoices)
+		assertEquals(listOf("The Sky's Gift", "The Sun's Gift", "The Flame's Gift"), together.boonChoices.values.single())
+		val mixed = parse("Bane:Moat,Druid:Sky,Sun")
+		assertEquals(mapOf(YoungWitch.Bane to Moat), mixed.extraPiles)
+		assertEquals(listOf("The Sky's Gift", "The Sun's Gift"), mixed.boonChoices.values.single())
+		assertFailsWith<IllegalArgumentException> { parse("Moat") }
+	}
+
+	@Test
 	fun `a word that isn't Card colon Choice, or names nothing with a choice, is refused`() {
 		for (word in listOf("YoungWitch", "YoungWitch:", ":Moat", "YoungWitch:Moat:Moat", "Smithy:Moat", "Nothing:Moat", "YoungWitch:Nothing")) {
 			assertFailsWith<IllegalArgumentException>(word) { parse(word) }
