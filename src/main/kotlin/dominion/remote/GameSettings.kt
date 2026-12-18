@@ -18,6 +18,7 @@ import dominion.cli.CountRange
 import dominion.cli.KINGDOM_SIZE
 import dominion.cli.KingdomNames
 import dominion.cli.LandscapeLimits
+import dominion.cli.unchosenBoons
 import dominion.cli.unchosenSupplyPiles
 import dominion.cli.SetupChoices
 import dominion.cli.parseSetupChoices
@@ -257,7 +258,7 @@ class PreparedGame internal constructor(
 	init {
 		// What's named for Obelisk can only be checked once the Supply exists, which a game builds: try one,
 		// so a choice that can't be made (a pile not in the Supply) is refused now and not as the game starts.
-		if (setup.pileChoices.isNotEmpty()) setup.game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), Random(seed))
+		if (setup.pileChoices.isNotEmpty() || setup.boonChoices.isNotEmpty()) setup.game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), Random(seed))
 	}
 
 	/**
@@ -269,7 +270,7 @@ class PreparedGame internal constructor(
 	fun newRandom(): Random = Random(seed).also { setUp(it) }
 
 	private fun setUp(random: Random) =
-		setUp(cards, pool, settings.colonies, settings.shelters, random, limits, choices.extraPiles, choices.pileChoices, settings.exact)
+		setUp(cards, pool, settings.colonies, settings.shelters, random, limits, choices.extraPiles, choices.pileChoices, choices.boonChoices, settings.exact)
 
 	/** The bots' seats, each with a new bot: "Bot", or with several, "Bot 1", "Bot 2". */
 	fun botSeats(): List<Seat> = bots.mapIndexed { i, bot -> Seat(if (bots.size == 1) "Bot" else "Bot ${i + 1}", bot.make()) }
@@ -324,6 +325,8 @@ class Setup(
 	val landmarks: List<Landmark> = emptyList(),
 	/** The Supply piles named for the choices cards make at setup (Obelisk's), by name; the rest are left to chance. */
 	val pileChoices: Map<GameRule.SupplyPileChoice, String> = emptyMap(),
+	/** The Boons named for the choices of that kind (Druid's), by name; the rest are left to chance. */
+	val boonChoices: Map<GameRule.BoonsSetAside, List<String>> = emptyMap(),
 ) {
 	/** What's printed before the game, the Kingdom's names in [colors]. */
 	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${it.printedCost}" } +
@@ -347,7 +350,7 @@ class Setup(
 	fun game(seats: List<Seat>, random: Random) =
 		Game(
 			seats, kingdom, random, usesColonies = colonies, usesShelters = shelters, extraPiles = extraPiles, events = events,
-			landmarks = landmarks, pileChoices = pileChoices,
+			landmarks = landmarks, pileChoices = pileChoices, boonChoices = boonChoices,
 		)
 }
 
@@ -356,7 +359,7 @@ class Setup(
  * Colonies and with Shelters (if [colonies] or [shelters] doesn't say, by chance), and the extra
  * piles its cards ask for, chosen with [random]: those in [namedExtraPiles] are the cards named for
  * them ([chooseExtraPiles]), and aren't dealt into the kingdom at random. [pileChoices] are
- * the Supply piles named for Obelisk, which the game checks and uses.
+ * the Supply piles named for Obelisk and [boonChoices] the Boons named for Druid, which the game checks and uses.
  *
  * With [exact], nothing is left to chance, so there's nothing to draw from [random]: the kingdom
  * must be named in full ([KINGDOM_SIZE] piles), as must every extra pile and Obelisk's pile, and
@@ -373,6 +376,7 @@ internal fun setUp(
 	limits: LandscapeLimits = LandscapeLimits.NONE,
 	namedExtraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
 	pileChoices: Map<GameRule.SupplyPileChoice, String> = emptyMap(),
+	boonChoices: Map<GameRule.BoonsSetAside, List<String>> = emptyMap(),
 	exact: Boolean = false,
 ): Setup {
 	require(!exact || cards.piles.size >= KINGDOM_SIZE) {
@@ -398,8 +402,13 @@ internal fun setUp(
 	if (exact) {
 		val unnamed = unchosenSupplyPiles(kingdom + extraPiles.values, dealt.events, dealt.landmarks, pileChoices)
 		require(unnamed.isEmpty()) { "Nothing is left to chance, so the ${unnamed.first()} has to be named: --setup, as Card:Choice." }
+		val unnamedBoons = unchosenBoons(kingdom, boonChoices)
+		require(unnamedBoons.isEmpty()) {
+			val (rule, missing) = unnamedBoons.first()
+			"Nothing is left to chance, so $missing more of the $rule have to be named: --setup, as Card:Choice, once for each."
+		}
 	}
-	return Setup(kingdom, dealt.events, withColonies, withShelters, extraPiles, dealt.landmarks, pileChoices)
+	return Setup(kingdom, dealt.events, withColonies, withShelters, extraPiles, dealt.landmarks, pileChoices, boonChoices)
 }
 
 /** Where random kingdom cards ([piles]), Events and Landmarks come from. */

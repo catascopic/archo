@@ -434,7 +434,9 @@ object BlessedVillage : KingdomCard("Blessed Village", 4, CardType.FATE), Action
 object Druid : KingdomCard("Druid", 2, CardType.FATE), Action {
 	enum class Phrases : CardPhrase { PROMPT }
 
-	override val inGamesUsingThis = listOf(GameRule.Setup { boons?.setAside(3) })
+	val SetAside = GameRule.BoonsSetAside("Druid's Boons", 3)
+
+	override val inGamesUsingThis = listOf(SetAside, GameRule.Setup { boons?.setAside(SetAside.count, boonsChosenFor(SetAside)) })
 
 	override suspend fun Play.effect() {
 		plusBuys(1)

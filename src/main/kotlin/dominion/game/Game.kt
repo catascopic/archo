@@ -196,6 +196,12 @@ class Game(
 	 * for a rule no card in the game asks for, and the pile has to be in the Supply and allowed.
 	 */
 	private val pileChoices: Map<GameRule.SupplyPileChoice, String> = emptyMap(),
+	/**
+	 * The Boons, by name, to set aside for each [GameRule.BoonsSetAside] the cards in the game ask for
+	 * (Druid's): for a game that isn't left to chance. Any number up to what's set aside can be
+	 * named, and the rest are the top ones of the deck; but none for a rule no card in the game asks for.
+	 */
+	private val boonChoices: Map<GameRule.BoonsSetAside, List<String>> = emptyMap(),
 	/** The Events in this game (Adventures), which can be bought as cards are. Setup chooses them with the kingdom. */
 	val events: List<Event> = emptyList(),
 	/** The Landmarks in this game (Empires), which give VP. Setup chooses them with the kingdom, as Events are. */
@@ -329,6 +335,8 @@ class Game(
 		require(extraPiles.values.toSet().size == extraPiles.size) { "Two extra piles the same: $extraPiles" }
 		val askedChoices = rules.filterIsInstance<GameRule.SupplyPileChoice>().toSet()
 		require(askedChoices.containsAll(pileChoices.keys)) { "Pile chosen for ${pileChoices.keys}, but the cards in the game ask for $askedChoices" }
+		val askedBoons = rules.filterIsInstance<GameRule.BoonsSetAside>().toSet()
+		require(askedBoons.containsAll(boonChoices.keys)) { "Boons chosen for ${boonChoices.keys}, but the cards in the game ask for $askedBoons" }
 	}
 
 	val supply: Supply = buildSupply(kingdom + extraPiles.filterKeys { it.inSupply }.values)
@@ -347,6 +355,18 @@ class Game(
 		val pile = requireNotNull(supply.pileNamed(name)) { "$name can't be the $rule: it isn't in the Supply" }
 		require(rule.allows(pile)) { "$name can't be the $rule" }
 		return pile
+	}
+
+	/**
+	 * The Boons chosen for [rule] when the game was created: none if none were, when the card's setup
+	 * sets aside the top ones by itself. They're checked: each is a Boon of the game, named once, and
+	 * there are no more than [rule] sets aside.
+	 */
+	fun boonsChosenFor(rule: GameRule.BoonsSetAside): List<Boon> {
+		val names = boonChoices[rule].orEmpty()
+		val chosen = names.map { name -> requireNotNull(boons?.all?.firstOrNull { it.name == name }) { "No Boon called $name in this game" } }
+		require(chosen.size <= rule.count && chosen.toSet().size == chosen.size) { "$names can't be the $rule: it sets aside ${rule.count}, each different" }
+		return chosen
 	}
 
 	/** The piles outside the Supply, each made for the rule that asked for it. */
@@ -682,8 +702,8 @@ class Game(
 			when (rule) {
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
 				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile,
-				is GameRule.SupplyPileChoice, is GameRule.ShuffledSupplyPile, is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck,
-				is GameRule.States -> null
+				is GameRule.SupplyPileChoice, is GameRule.BoonsSetAside, is GameRule.ShuffledSupplyPile, is GameRule.Heirloom, is GameRule.BoonDeck,
+				is GameRule.HexDeck, is GameRule.States -> null
 			}
 		}
 		if (added.isEmpty()) return card.types
@@ -1055,7 +1075,8 @@ class Game(
 					piles[rule] = NonSupplyPile(kingdomPile.name, typesOfOne(defs)).also { pile -> defs.forEach { createCard(it, pile) } }
 				}
 				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.ShuffledSupplyPile,
-				is GameRule.SupplyPileChoice, is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck, is GameRule.States -> {}
+				is GameRule.SupplyPileChoice, is GameRule.BoonsSetAside, is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck,
+				is GameRule.States -> {}
 			}
 		}
 		return piles

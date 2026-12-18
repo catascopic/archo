@@ -197,8 +197,8 @@ def start_a_server(command: list[str], say: Callable[[str], None]) -> Server:
 
 
 def rerolls(server_args: list[str]) -> list[str]:
-	"""The server option that lets the player deal another kingdom: none with a seed, which fixes it."""
-	fixed = any(arg in ("-s", "--seed") or arg.startswith("--seed=") for arg in server_args)
+	"""The server option that lets the player deal another kingdom: none with a seed or --exact, which fix it."""
+	fixed = any(arg in ("-s", "--seed", "-e", "--exact") or arg.startswith("--seed=") for arg in server_args)
 	return [] if fixed else ["--reroll"]
 
 

@@ -316,6 +316,15 @@ sealed interface GameRule {
 	}
 
 	/**
+	 * "Setup: set aside [count] Boons" (Druid): normally the top ones of the shuffled Boons. The
+	 * game can be told which to set aside instead ([Game]'s `boonChoices`), by their names, as
+	 * many as [count] or fewer, and the rest are the top ones; a card asks `game.boonsChosenFor(rule)`.
+	 */
+	class BoonsSetAside(val name: String, val count: Int) : GameRule {
+		override fun toString() = name
+	}
+
+	/**
 	 * "Heirloom: [card]" (Nocturne: Shepherd's Pasture): every player starts with [card] instead of
 	 * one of their 7 Coppers (Rules § I, "Special setup"). An Heirloom belongs to no pile, as a
 	 * Shelter doesn't, so nothing can return or exchange one. A `data class`, so two rules for the

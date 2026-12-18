@@ -176,6 +176,47 @@ class GameSettingsTest {
 		assertEquals("King's Court", game.extensions.get<Obelisk.ChosenPile>()?.pile?.name)
 	}
 
+	/** Ten cards with Druid, which sets 3 Boons aside. */
+	private val druidly = listOf("druid", "smithy", "village", "moat", "militia", "market", "mine", "witch", "chapel", "cellar")
+	private val threeBoons = listOf("Druid:TheSkysGift", "Druid:TheSunsGift", "Druid:TheFlamesGift")
+
+	private fun setAside(settings: GameSettings): List<String> {
+		val prepared = settings.prepare()
+		val game = prepared.game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), prepared.newRandom())
+		return game.boons!!.setAside.map { it.name }
+	}
+
+	@Test
+	fun `Druid's Boons can be named, and are the ones set aside`() {
+		val named = setAside(GameSettings(bots = listOf("big"), cards = druidly, setup = threeBoons, seed = 1))
+		assertEquals(setOf("The Sky's Gift", "The Sun's Gift", "The Flame's Gift"), named.toSet())
+		assertEquals(3, named.size)
+		// Without being named they're the top of the deck, as they were: the same seed sets the same ones aside.
+		val random = GameSettings(bots = listOf("big"), cards = druidly, seed = 1)
+		assertEquals(3, setAside(random).size)
+		assertEquals(setAside(random), setAside(random))
+		// Fewer than 3 named: the rest are the top ones.
+		val one = setAside(random.copy(setup = listOf("Druid:Sky")))
+		assertEquals(3, one.size)
+		assertEquals("The Sky's Gift", one.first())
+	}
+
+	@Test
+	fun `a Boon for Druid is named by what it is, once, and no more than 3`() {
+		val settings = GameSettings(bots = listOf("big"), cards = druidly)
+		assertFailsWith<BadSettings> { settings.copy(setup = listOf("Druid:Moat")).prepare() }
+		assertFailsWith<BadSettings> { settings.copy(setup = listOf("Druid:TheSkysGift", "Druid:TheSkysGift")).prepare() }
+		assertFailsWith<BadSettings> { settings.copy(setup = threeBoons + "Druid:TheWindsGift").prepare() }
+	}
+
+	@Test
+	fun `an exact game needs all 3 of Druid's Boons named`() {
+		val exact = GameSettings(bots = listOf("big"), cards = druidly, exact = true)
+		assertFailsWith<BadSettings> { exact.prepare() }
+		assertFailsWith<BadSettings> { exact.copy(setup = threeBoons.take(2)).prepare() }
+		assertEquals(3, setAside(exact.copy(setup = threeBoons)).size)
+	}
+
 	@Test
 	fun `exact is refused with what only random cards need, or with dealing the kingdom again`() {
 		val exact = GameSettings(bots = listOf("big"), cards = prosperous, exact = true)

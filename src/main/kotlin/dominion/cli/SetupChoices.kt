@@ -1,5 +1,6 @@
 package dominion.cli
 
+import dominion.cards.BOONS
 import dominion.cards.Ruins
 import dominion.cards.rulesOf
 import dominion.game.Event
@@ -13,13 +14,15 @@ import dominion.game.Landmark
  * `Ferryman:Fortress`, `Obelisk:ThroneRoom`.
  *
  * [extraPiles] are the cards named for Young Witch's Bane and Ferryman's pile, [pileChoices] the
- * Supply piles (by name) named for Obelisk. [implied] is what naming them brings into the game, as
+ * Supply piles (by name) named for Obelisk, and [boonChoices] the Boons (by name) named for Druid, which
+ * is named once for each: `Druid:TheSkysGift Druid:TheSunsGift Druid:TheFlamesGift`. [implied] is what naming them brings into the game, as
  * if named with `--cards`: the card or Landmark that has the choice (naming a Bane brings Young
  * Witch), and Obelisk's pile, which has to be in the Supply, unless it's the Bane, which already is.
  */
 class SetupChoices(
 	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
 	val pileChoices: Map<GameRule.SupplyPileChoice, String> = emptyMap(),
+	val boonChoices: Map<GameRule.BoonsSetAside, List<String>> = emptyMap(),
 	val implied: KingdomNames = KingdomNames(emptyList(), emptyList()),
 ) {
 	companion object {
@@ -34,11 +37,13 @@ class SetupChoices(
  */
 private class Chooser(val rule: GameRule, val owner: Any, val names: List<String>)
 
+private fun ruleName(rule: GameRule) = rule.toString()
+
 /** Every [Chooser] among [cards], [events] and [landmarks]. */
 private fun choosersAmong(cards: List<KingdomPile>, events: List<Event>, landmarks: List<Landmark>): List<Chooser> {
 	// `flatMap` makes a list from each element's list and joins them: Python's nested comprehension.
 	val ofCards = cards.flatMap { pile ->
-		rulesOf(pile).filterIsInstance<GameRule.ExtraKingdomPile>().map { Chooser(it, pile, listOf(pile.name, it.name)) }
+		rulesOf(pile).filter { it is GameRule.ExtraKingdomPile || it is GameRule.BoonsSetAside }.map { Chooser(it, pile, listOf(pile.name, ruleName(it))) }
 	}
 	val ofEvents = events.flatMap { event ->
 		event.inGamesUsingThis.filterIsInstance<GameRule.SupplyPileChoice>().map { Chooser(it, event, listOf(event.name, it.name)) }
@@ -50,7 +55,7 @@ private fun choosersAmong(cards: List<KingdomPile>, events: List<Event>, landmar
 }
 
 /**
- * Reads [words], each one `Card:Choice` (a comma separates them too), as [SetupChoices]. The card is
+ * Reads [words], each one `Card:Choice` (a comma separates them too, and a choice after one with no card of its own is for the same card: `Druid:A,B,C`), as [SetupChoices]. The card is
  * read like a card name, by its start if only one has it, among those that choose something, or it's
  * what's chosen ("bane"). The choice is read as a card name, and for Obelisk's pile may also be
  * the Ruins ("ruins").
@@ -63,15 +68,28 @@ fun parseSetupChoices(words: List<String>, cards: List<KingdomPile>, events: Lis
 	val choosers = choosersAmong(cards, events, landmarks)
 	val extraPiles = linkedMapOf<GameRule.ExtraKingdomPile, KingdomPile>()
 	val pileChoices = linkedMapOf<GameRule.SupplyPileChoice, String>()
+	val boonChoices = linkedMapOf<GameRule.BoonsSetAside, MutableList<String>>()
 	val owners = mutableListOf<Any>()
 	val supplyTargets = mutableListOf<KingdomPile>()
-	for (word in words.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }) {
+	// A comma separates choices, and one with no colon goes on the card before it: Druid:TheSkysGift,TheSunsGift.
+	var previousCard: String? = null
+	val pieces = words.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
+	val spelledOut = pieces.map { piece ->
+		if (':' in piece) {
+			previousCard = piece.substringBefore(':').trim()
+			piece
+		} else {
+			"${previousCard ?: throw IllegalArgumentException("\"$piece\" isn't a setup choice: write the card, a colon, then what's chosen (YoungWitch:Moat).")}:$piece"
+		}
+	}
+	for (word in spelledOut) {
 		val sides = word.split(':').map { it.trim() }
 		require(sides.size == 2 && sides.all { squash(it).isNotEmpty() }) {
 			"\"$word\" isn't a setup choice: write the card, a colon, then what's chosen (YoungWitch:Moat)."
 		}
 		val chooser = chooserNamed(sides[0], choosers)
-		require(chooser.rule !in extraPiles && chooser.rule !in pileChoices) { "${chooser.rule} is chosen twice." }
+		// Several Boons are set aside, so those are named one at a time; anything else is chosen once.
+		require(chooser.rule is GameRule.BoonsSetAside || (chooser.rule !in extraPiles && chooser.rule !in pileChoices)) { "${chooser.rule} is chosen twice." }
 		owners += chooser.owner
 		when (val rule = chooser.rule) {
 			is GameRule.ExtraKingdomPile -> extraPiles[rule] = parseCardNames(listOf(sides[1]), cards).single()
@@ -83,6 +101,13 @@ fun parseSetupChoices(words: List<String>, cards: List<KingdomPile>, events: Lis
 					pileChoices[rule] = pile.name
 					supplyTargets += pile
 				}
+			is GameRule.BoonsSetAside -> {
+				val boon = boonNamed(sides[1])
+				val named = boonChoices.getOrPut(rule) { mutableListOf() }
+				require(boon !in named) { "$boon is chosen twice for $rule." }
+				require(named.size < rule.count) { "$rule are ${rule.count}, and more are named." }
+				named += boon
+			}
 			else -> throw IllegalStateException("$rule is no setup choice")
 		}
 	}
@@ -94,8 +119,28 @@ fun parseSetupChoices(words: List<String>, cards: List<KingdomPile>, events: Lis
 		events = owners.filterIsInstance<Event>().distinct(),
 		landmarks = owners.filterIsInstance<Landmark>().distinct(),
 	)
-	return SetupChoices(extraPiles, pileChoices, implied)
+	return SetupChoices(extraPiles, pileChoices, boonChoices, implied)
 }
+
+/** The name of the one Boon [text] names: its name as one word, with or without "The", or the start of it if only one has it. */
+private fun boonNamed(text: String): String {
+	val wanted = squash(text)
+	val matches = BOONS.filter { squash(it.name) == wanted || squash(it.name).removePrefix("the") == wanted }
+		.ifEmpty { BOONS.filter { squash(it.name).startsWith(wanted) || squash(it.name).removePrefix("the").startsWith(wanted) } }
+	return when (matches.size) {
+		1 -> matches.single().name
+		0 -> throw IllegalArgumentException("No Boon called \"$text\".")
+		else -> throw IllegalArgumentException("\"$text\" could be ${matches.joinToString(" or ") { it.name }}.")
+	}
+}
+
+/**
+ * The Boons the cards in a game with [kingdom] set aside ([GameRule.BoonsSetAside]: Druid's) that
+ * [chosen] doesn't name in full: the ones that would be left to chance, with how many are missing.
+ */
+fun unchosenBoons(kingdom: List<KingdomPile>, chosen: Map<GameRule.BoonsSetAside, List<String>>): List<Pair<GameRule.BoonsSetAside, Int>> =
+	kingdom.flatMap(::rulesOf).filterIsInstance<GameRule.BoonsSetAside>().distinct()
+		.map { it to it.count - chosen[it].orEmpty().size }.filter { (_, missing) -> missing > 0 }
 
 /**
  * The Supply piles the cards in a game with [kingdom], [events] and [landmarks] choose among

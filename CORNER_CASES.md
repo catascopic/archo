@@ -546,6 +546,22 @@ and each Reward and Prize; Crown 3.*
   game, so its own setup happens: Young Witch as Ferryman's pile brings a Bane. They're chosen
   as piles, by the Randomizer's cost: with a split pile as the Bane, every card from it is a Bane
   card. *Rules § IV, "Pile type and cost".* (`SplitPileBaneTest`)
+- **Setup choices can be named instead** (`--setup Card:Choice`; `--exact` requires it): a named
+  Bane or Ferryman's pile must still be the right cost and not already in the game, and is kept
+  out of the cards dealt at random, so a card named for the pile isn't also dealt into the kingdom.
+  Naming one brings its owner into the game (a Bane brings Young Witch), but a Bane isn't one of
+  the 10 kingdom cards. Farrier ($2) as Ferryman's pile is refused: the recommended kingdom that
+  has it is a mistake on the wiki. (`PilesOutsideSupplyTest`, `RecommendedKingdomsTest`)
+- **Obelisk's pile can be named**: any Action Supply pile of the game, Ruins and split piles
+  included. If it's the Bane it needs no card of its own, as the Bane is in the Supply; a pile
+  for Ferryman isn't, so that has to be in the kingdom too. (`ObeliskPileTest`)
+- **Druid's 3 Boons can be named** (`Druid:TheSkysGift`, once for each), in any number up to 3, the
+  rest being the top of the shuffled Boons; the same Boon can't be named twice. (`GameSettingsTest`)
+- **`--exact` leaves nothing to chance**: all 10 kingdom cards named, the Bane, Ferryman's pile,
+  Obelisk's pile and all 3 of Druid's Boons too; only the Events and Landmarks named are used;
+  Colonies and Shelters only if said. It's refused with `--expansions`, `--preview`, the counts of
+  Events and Landmarks, and `--reroll`, all of which are for random cards. The deck is still
+  shuffled as usual. (`GameSettingsTest`)
 - **Joust** may set aside a Province ("do X to"): with no Rewards left it still can, for
   nothing. Any Reward can be taken, not just the top one, to the hand. The Province is
   discarded in Clean-up. Under Throne Room, two Provinces for two Rewards.
@@ -1133,8 +1149,8 @@ Landmark that gives VP as things happen)
 - **Setup**: Arena, Basilica, Baths, Battlefield, Colonnade and Labyrinth start with 6 VP per
   player; Aqueduct puts 8 on the Silver and Gold piles; Defiled Shrine 2 on each Action Supply
   pile that isn't a Gathering one (Farmers' Market's, which use VP of their own), Ruins counting
-  as an Action pile; Obelisk picks one Action Supply pile at random, Ruins and split piles
-  included.
+  as an Action pile; Obelisk picks one Action Supply pile (at random, or the one named with
+  `--setup`), Ruins and split piles included.
 - **Taking VP from a Landmark takes what's left**: with 1 VP on Battlefield, gaining a Victory
   card takes 1. With none left, the Landmark does nothing, except Arena, which still asks: an
   Action card can be discarded for nothing (Weaver's when-discard ability can make that worth

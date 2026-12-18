@@ -145,6 +145,9 @@ abstract class CardShapedDeck<T : Any> internal constructor(
 	/** Takes the top one off the deck for good (Druid's setup), or null if it's empty. */
 	protected fun removeTop(): T? = deck.removeFirstOrNull()
 
+	/** Takes [item] off the deck for good, wherever in it: false if it isn't there. */
+	protected fun removeFromDeck(item: T): Boolean = deck.remove(item)
+
 	/**
 	 * Puts [items] on top of the deck, the first on top, from the deck or the discard pile. Nothing
 	 * in the rules does this: it's for tests, to arrange which come next.
@@ -192,9 +195,16 @@ class BoonPlaces internal constructor(all: List<Boon>, shuffled: List<Boon>) : C
 		kept.clear()
 	}
 
-	/** Druid's setup: the top [count] Boons are set aside face up for the whole game. */
-	internal fun setAside(count: Int) {
-		repeat(count) { setAside += removeTop() ?: return }
+	/**
+	 * Druid's setup: [count] Boons are set aside face up for the whole game: the [chosen] ones, and the
+	 * top ones of the deck for the rest.
+	 */
+	internal fun setAside(count: Int, chosen: List<Boon> = emptyList()) {
+		for (boon in chosen) {
+			check(removeFromDeck(boon)) { "$boon isn't in the deck" }
+			setAside += boon
+		}
+		repeat(count - chosen.size) { setAside += removeTop() ?: return }
 	}
 }
 

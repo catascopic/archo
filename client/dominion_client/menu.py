@@ -25,6 +25,7 @@ HELP = [
 	"                          also: -x for expansions, -s for a seed, -C for Colonies, --shelters,",
 	"                          -p for preview cards, --cheat, and how many Events and Landmarks:",
 	"                          --events 1, --landmarks 0..1, --landscapes ..2 (a number or a range)",
+	"  new -e -c ... --setup Ferryman:Fortress   exactly that kingdom, nothing left to chance (see NEW_HELP)",
 	"  new 3 -u majority       undo only if most of the people allow it (or unanimous: everyone)",
 	"  join 1                  join game 1 (or just 1)",
 	"  Enter                   the games again",
@@ -40,6 +41,11 @@ NEW_HELP = [
 	"                           (-b big big). Bots take seats on top of PLAYERS.",
 	"  -c, --cards NAME...      cards that must be in the kingdom, a word each (throneroom). The rest is random.",
 	"  -x, --expansions NAME... deal the random cards only from these expansions.",
+	"  --setup CARD:CHOICE...   a choice setup makes at random, made instead: YoungWitch:Moat (or Bane:Moat),",
+	"                           Ferryman:Fortress, Obelisk:ThroneRoom. The cards that have it are in the game too.",
+	"  -e, --exact              leave nothing to chance: name all 10 cards (-c, --setup) and every choice, and",
+	"                           only the Events and Landmarks named are used; Colonies and Shelters only if",
+	"                           -C and --shelters say. It can't be dealt again in the lobby.",
 	"  -s, --seed N             deal from this seed: the same seed gives the same kingdom, so it can't be",
 	"                           dealt again in the lobby.",
 	"  --events N               how many Events: a number or a range (2, 0..2, ..1, 1..).",
@@ -53,7 +59,7 @@ NEW_HELP = [
 	"  --no-shelters            play without them.",
 	"  --cheat                  turn cheats on, for testing: give a card, endgame.",
 	"  -h, --help               this.",
-	"Unless -s is given, once everyone has joined you see the kingdom and play it or deal another.",
+	"Unless -s or -e is given, once everyone has joined you see the kingdom and play it or deal another.",
 	"'help' says what else can be typed here.",
 ]
 
@@ -97,6 +103,8 @@ def new_parser() -> NewParser:
 	# `extend` with `+`: a word each, and an option given twice adds to the first.
 	parser.add_argument("-c", "--cards", nargs="+", action="extend", default=absent)
 	parser.add_argument("-x", "--expansions", nargs="+", action="extend", default=absent)
+	parser.add_argument("--setup", nargs="+", action="extend", default=absent)
+	parser.add_argument("-e", "--exact", action="store_true", default=absent)
 	parser.add_argument("-b", "--bot", dest="bots", nargs="+", action="extend", default=absent)
 	parser.add_argument("-s", "--seed", type=int, default=absent)
 	parser.add_argument("--events", type=how_many, default=absent)
@@ -124,8 +132,8 @@ def parse_new(words: list[str]) -> dict:
 	settings = vars(NEW_PARSER.parse_args(words))
 	if settings["players"] == 1 and not settings.get("bots"):
 		settings["bots"] = [DEFAULT_BOT]
-	# The creator sees the kingdom and can have another dealt, unless a seed fixes it.
-	settings["reroll"] = "seed" not in settings
+	# The creator sees the kingdom and can have another dealt, unless a seed or an exact kingdom fixes it.
+	settings["reroll"] = "seed" not in settings and "exact" not in settings
 	return settings
 
 

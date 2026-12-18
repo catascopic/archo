@@ -116,9 +116,9 @@ class DecidingWhetherToBuild(unittest.TestCase):
 
 
 class DealingAnother(unittest.TestCase):
-	def test_the_server_can_deal_another_kingdom_unless_a_seed_fixes_it(self):
+	def test_the_server_can_deal_another_kingdom_unless_a_seed_or_exact_fixes_it(self):
 		self.assertEqual(["--reroll"], rerolls(["--cards", "smithy"]))
-		for args in (["--seed", "3"], ["-s", "3"], ["--seed=3"]):
+		for args in (["--seed", "3"], ["-s", "3"], ["--seed=3"], ["--exact"], ["-e", "--cards", "smithy"]):
 			with self.subTest(args=args):
 				self.assertEqual([], rerolls(args))
 		self.assertIn("--reroll", server_command("big", []))

@@ -118,10 +118,10 @@ internal class SetupOptions : OptionGroup() {
 		.varargValues().default(emptyList())
 
 	// Each is Card:Choice, with no spaces: YoungWitch:Moat (or Bane:Moat), Ferryman:Fortress, Obelisk:ThroneRoom.
-	val choiceWords by option("--setup", metavar = "CARD:CHOICE", help = "Choices setup makes at random, made instead, a word each: YoungWitch:Moat (or Bane:Moat) for Young Witch's Bane, Ferryman:Fortress for Ferryman's pile, Obelisk:ThroneRoom for Obelisk's pile. The cards that have the choice, and Obelisk's pile, are in the game too.")
+	val choiceWords by option("--setup", metavar = "CARD:CHOICE", help = "Choices setup makes at random, made instead, a word each: YoungWitch:Moat (or Bane:Moat) for Young Witch's Bane, Ferryman:Fortress for Ferryman's pile, Obelisk:ThroneRoom for Obelisk's pile, Druid:TheSkysGift (three times, once for each Boon) for the Boons Druid sets aside. The cards that have the choice, and Obelisk's pile, are in the game too.")
 		.varargValues().default(emptyList())
 
-	val exact by option("-e", "--exact", help = "Leave nothing to chance: all 10 cards are named (--cards, --setup), and so are Young Witch's Bane, Ferryman's pile and Obelisk's pile if they're in the game. Only the Events and Landmarks you name are used, and Colonies and Shelters only if --colonies and --shelters say. For a recommended kingdom.")
+	val exact by option("-e", "--exact", help = "Leave nothing to chance: all 10 cards are named (--cards, --setup), and so are Young Witch's Bane, Ferryman's pile, Obelisk's pile and Druid's 3 Boons if they're in the game. Only the Events and Landmarks you name are used, and Colonies and Shelters only if --colonies and --shelters say. For a recommended kingdom.")
 		.flag()
 
 	val expansionWords by option("-x", "--expansions", help = "Random cards (and Events and Landmarks) only from these expansions: ${EXPANSIONS.keys.joinToString()}.")
@@ -474,7 +474,7 @@ private suspend fun watch(options: Options) {
 	val setup = readingWords {
 		setUp(
 			options.cards, options.pool, options.colonies, options.shelters, random, options.limits,
-			options.choices.extraPiles, options.choices.pileChoices, options.exact,
+			options.choices.extraPiles, options.choices.pileChoices, options.choices.boonChoices, options.exact,
 		)
 	}
 	val seedText = seedText(seed, options.setupWords)

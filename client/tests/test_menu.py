@@ -48,6 +48,13 @@ class NewGame(unittest.TestCase):
 		}, parse_new(words))
 		self.assertEqual({"colonies": False, "shelters": False, "bots": ["balanced"], "players": 1, "reroll": True}, parse_new(["-N", "--no-shelters"]))
 
+	def test_an_exact_kingdom_is_not_dealt_again_and_setup_choices_are_sent_a_word_each(self):
+		self.assertEqual(
+			{"setup": ["Ferryman:Fortress", "Obelisk:ThroneRoom"], "exact": True, "cards": ["smithy"], "players": 1, "bots": ["balanced"], "reroll": False},
+			parse_new(["-e", "-c", "smithy", "--setup", "Ferryman:Fortress", "Obelisk:ThroneRoom"]),
+		)
+		self.assertEqual({"setup": ["Bane:Moat"], "players": 1, "bots": ["balanced"], "reroll": True}, parse_new(["--setup", "Bane:Moat"]))
+
 	def test_how_many_events_and_landmarks_is_a_number_or_a_range_sent_as_typed(self):
 		self.assertEqual(
 			{"events": "1", "landmarks": "0..2", "landscapes": "..2", "players": 2, "reroll": True},

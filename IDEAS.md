@@ -2484,6 +2484,9 @@ rule for the whole game. Rounds, by what each needs:
      a `BidOption` to a bot) above the high bid so far, which can be passed.
    - Obelisk's pile, chosen at setup, is a game extension (`Obelisk.ChosenPile`) that shows in the
      game's notes. `Game.atRandom` picks from the game's own `Random`, so a seed gives the same pile.
+     It can be named instead (`--setup Obelisk:ThroneRoom`). It has its own rule,
+     `GameRule.SupplyPileChoice`, rather than being an `ExtraKingdomPile`: it adds no pile, but
+     chooses among the Supply's own (the Ruins too), by name, once the Supply is built.
    - Scoring: `ScoringScope.total()` adds the Landmarks', and the end of the game shows "N from
      VP tokens, M from Landmarks". The scope gained `otherPlayers`, `count(card, owner)` and
      `pileOf(card)` for Keep and Obelisk.
@@ -2766,3 +2769,21 @@ Decided before round 1:
   in game/Boons.kt, and `State` in game/States.kt. That split isn't needed for imports: Kotlin
   lets files and packages in one module refer to each other in a cycle, as `game` and `cards`
   already do.
+
+## Exact setup and recommended kingdoms
+
+`--setup Card:Choice` and `--exact` (settings `setup` and `exact`) make a game with nothing left
+to chance, for playing a recommended kingdom. What setup chooses at random, and can be named
+instead: Young Witch's Bane and Ferryman's pile (`ExtraKingdomPile`, named in `chooseExtraPiles`),
+Obelisk's pile (`SupplyPileChoice`, `Game.pileChosenFor`) and Druid's 3 Boons (`BoonsSetAside`,
+`Game.boonsChosenFor`: named one at a time, up to 3). Each is a `GameRule` the card brings, so
+`--exact` finds the ones it needs from the cards: it asks for the 10 cards and each of those
+choices named (`unchosenSupplyPiles`, `unchosenBoons`), and uses no random numbers for the
+kingdom. Naming a choice brings its card into the game (`SetupChoices.implied`).
+
+`client/recommended-kingdoms.md` has the wiki's recommended kingdoms as the `play --exact`
+commands, made by `tools/recommended_kingdoms.py` from the wiki's pages (saved in
+`resources/recommended`), kingdoms with cards the engine doesn't have yet listed apart at the
+end. `RecommendedKingdomsTest` sets each up. Where the wiki doesn't say (Obelisk's pile), the
+first Action pile of the kingdom is used, and the file says so. The wiki's Farrier for Ferryman
+is its own mistake, so that one is listed as refused, and tested to be.
