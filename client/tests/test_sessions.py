@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from dominion_client.client import Client
 from dominion_client.connection import Connection
 from dominion_client.main import parse_address, run
-from dominion_client.messages import PROTOCOL_VERSION, PlayerView
+from dominion_client.messages import PROTOCOL_VERSION, OptionKey, PlayerView
 from dominion_client.screen import CardBook, Screen
 
 from .fixtures import CARDS, GAME_OVER, WELCOME, card_ask, cheated, chose, offered, phase_started, played, shuffled, trashed, turn_started, view
@@ -496,6 +496,32 @@ class Sessions(unittest.TestCase):
 		client.show_cards()
 		cards = "".join(shown).strip().splitlines()
 		self.assertTrue(lines_with(cards[-1], "The Field's Gift", "+1 Action"), cards)
+
+	def test_the_status_lists_druid_s_set_aside_boons_with_what_they_do(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS, boons=["The Sea's Gift", "The Field's Gift"])
+		table = view()
+		table["boons"] = {"deckSize": 9, "discardSize": 0, "setAside": ["The Field's Gift"]}
+		client.show_full_status(PlayerView.from_json(table), 0)
+		self.assertTrue(lines_with("".join(shown), "set aside", "Druid"), "".join(shown))
+		self.assertTrue(lines_with("".join(shown), "The Field's Gift", "+1 Action"), "".join(shown))
+
+	def test_with_details_on_the_options_that_are_cards_or_boons_say_what_they_do(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS, boons=["The Field's Gift"])
+		options = ["{card:The Field's Gift}", "{card:Smithy}", "Skip"]
+		keys = [OptionKey("boon", name="The Field's Gift"), OptionKey("card", name="Smithy"), OptionKey("none")]
+		client.show_options(options, {}, keys)
+		self.assertNotIn("+1 Action", "".join(shown), "details are off")
+		shown.clear()
+		client.details = True
+		client.show_options(options, {}, keys)
+		lines = "".join(shown).splitlines()
+		self.assertTrue(lines_with(lines[0], "The Field's Gift", "+1 Action"), lines)
+		self.assertTrue(lines_with(lines[1], "Smithy", "+3 Cards"), lines)
+		self.assertEqual("  3) Skip", lines[2])
 
 	def test_the_hexes_and_states_are_shown_with_the_supply_the_status_and_the_cards(self):
 		shown = []

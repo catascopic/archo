@@ -9,7 +9,7 @@ from . import menu
 from .autoplay import ENTER_PLAYS, SETTINGS, Autoplay
 from .events import EventRenderer
 from .messages import (
-	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
+	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
 )
 from .parsing import (
@@ -652,9 +652,18 @@ class Client:
 		"""The server's rich text as plain words, for matching what's typed: see screen.plain."""
 		return plain(text, self.name_of)
 
-	def show_options(self, options: Sequence[str], question: dict) -> None:
-		for i, option in enumerate(options):
-			self.line(f"  {i + 1}) {self.rich(option)}")
+	def show_options(self, options: Sequence[str], question: dict, keys: Sequence[OptionKey] = ()) -> None:
+		"""
+		The numbered options. With 'details' on, an option that is a card, a pile or a Boon (by its key) is
+		followed by what it does, lined up in a column after the longest option.
+		"""
+		numbered = [f"  {i + 1}) {self.rich(option)}" for i, option in enumerate(options)]
+		column = max((self.screen.shown_width(text) for text in numbered), default=0)
+		for i, text in enumerate(numbered):
+			key = keys[i] if i < len(keys) else None
+			if self.details and key is not None and key.kind in ("card", "pile", "boon") and key.name and self.book.knows(key.name):
+				text += " " * (column - self.screen.shown_width(text) + 3) + self.screen.about_card(key.name)
+			self.line(text)
 
 	def ask(self, question: dict, render: Callable[[], None], parse: Callable[[str], dict]) -> dict:
 		"""
@@ -888,7 +897,7 @@ class Client:
 		def render() -> None:
 			self.line()
 			self.line(self.prompt(question, ask))
-			self.show_options(options, question)
+			self.show_options(options, question, ask.keys)
 
 		return self.ask(question, render, lambda text: reply(pick_index(text, [self.plain(option) for option in options])))
 
@@ -909,7 +918,7 @@ class Client:
 		def render() -> None:
 			self.line()
 			self.line(f"{self.prompt(question, ask)} (pick {count}, e.g. \"{example}\")")
-			self.show_options(options, question)
+			self.show_options(options, question, ask.keys)
 
 		return self.ask(question, render, lambda text: self.reply(question, "options", indexes=parse_options(text, [self.plain(option) for option in options], count)))
 
@@ -1125,6 +1134,11 @@ class Client:
 				self.line(f"{whose} Coffers: {each.coffers}")
 			if each.debt > 0:
 				self.line(f"{whose} Debt: {each.debt}")
+		# Druid's Boons, set aside all game, and what each does: to choose from, when it's played.
+		if view.boons is not None and view.boons.set_aside:
+			self.line("Boons set aside (Druid):")
+			for boon in view.boons.set_aside:
+				self.line(f"  {self.screen.paint_boon(boon)} {self.screen.about_card(boon)}")
 		if view.in_effect:
 			self.line("In effect:")
 			for text in view.in_effect:
