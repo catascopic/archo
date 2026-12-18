@@ -514,7 +514,7 @@ private val LANDMARK_SUMMARIES: Map<Landmark, String> = mapOf(
 	Labyrinth to "Setup: 6 VP here per player. Gaining your 2nd card in one of your turns takes 2 VP from here.",
 	MountainPass to "The first player to gain a Province has everyone bid once, up to 40 Debt, ending with them: the high bidder gets +8 VP and the Debt they bid.",
 	Museum to "When scoring, 2 VP per differently named card you have.",
-	Obelisk to "Setup: a random Action pile is chosen. When scoring, 2 VP per card you have from that pile.",
+	Obelisk to "Setup: an Action pile is chosen. When scoring, 2 VP per card you have from that pile.",
 	Orchard to "When scoring, 4 VP per differently named Action card you have 3 or more copies of.",
 	Palace to "When scoring, 3 VP per set of Copper, Silver and Gold you have.",
 	Tomb to "Trashing a card gives +1 VP.",

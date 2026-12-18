@@ -10,6 +10,15 @@ The settings are in dominion.toml, in the client's folder (next to dominion.pyz)
 	coin-of-the-realm = true
 
 With no file, they're all off.
+
+One more setting is a list of card names, not true or false: enter-plays, the Treasures Enter plays when
+you're playing Treasures (any other you name to play it):
+
+	[autoplay]
+	enter-plays = ["Copper", "Silver", "Gold", "Platinum"]
+
+Without it, Enter plays them all but those with a cost or a choice (parsing.KEPT_BY_ENTER). Unlike the
+others it isn't turned off by the 'autoplay' command: it only says what Enter means.
 """
 
 import tomllib
@@ -21,6 +30,7 @@ from .messages import Ask, CardsAsk, PlayerView, reply_to
 from .screen import CardBook
 
 SETTINGS_FILE = "dominion.toml"
+ENTER_PLAYS = "enter-plays"
 
 # What a setting does when it's on: the reply to the question, or None to ask the player after all.
 type Rule = Callable[[dict, Ask, PlayerView, CardBook], dict | None]
@@ -71,6 +81,7 @@ class Autoplay:
 
 	on: frozenset[str] = frozenset()
 	path: Path | None = None
+	enter_plays: frozenset[str] | None = None  # the Treasures Enter plays; None if the file doesn't say (all but KEPT_BY_ENTER)
 
 	def answer(self, question: dict, ask: Ask, view: PlayerView, book: CardBook) -> dict | None:
 		"""The reply to question, if a setting that's on answers it; otherwise None, to ask the player."""
@@ -107,11 +118,17 @@ def load(path: Path | None = None) -> tuple[Autoplay, list[str]]:
 		return Autoplay(path=path), problems + [f"{path}: autoplay should be a table, [autoplay], so autoplay is off."]
 	names = [setting.name for setting in SETTINGS]
 	on = set()
+	enter_plays = None
 	for key, value in table.items():
-		if key not in names:
-			problems.append(f"{path}: there's no autoplay setting {key!r}, so it's left out. There are: {", ".join(names)}.")
+		if key == ENTER_PLAYS:
+			if isinstance(value, list) and all(isinstance(name, str) for name in value):
+				enter_plays = frozenset(value)
+			else:
+				problems.append(f"{path}: autoplay setting {key!r} should be a list of card names, so it's left out.")
+		elif key not in names:
+			problems.append(f"{path}: there's no autoplay setting {key!r}, so it's left out. There are: {", ".join([*names, ENTER_PLAYS])}.")
 		elif not isinstance(value, bool):
 			problems.append(f"{path}: autoplay setting {key!r} should be true or false, so it's off.")
 		elif value:
 			on.add(key)
-	return Autoplay(frozenset(on), path), problems
+	return Autoplay(frozenset(on), path, enter_plays), problems

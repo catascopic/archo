@@ -6,7 +6,7 @@ import threading
 from collections.abc import Callable, Sequence
 
 from . import menu
-from .autoplay import SETTINGS, Autoplay
+from .autoplay import ENTER_PLAYS, SETTINGS, Autoplay
 from .events import EventRenderer
 from .messages import (
 	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
@@ -825,11 +825,11 @@ class Client:
 		def render() -> None:
 			self.line()
 			self.show_status(view, seat)
-			self.line(f"{self.prompt(question, ask)} {range_hint(ask, play_all)}")
+			self.line(f"{self.prompt(question, ask)} {range_hint(ask, play_all, self.autoplay.enter_plays)}")
 			shown = [self.describe_option(view, copies, from_supply, note) for copies, note in zip(grouped, notes)]
 			self.show_card_list(shown, [copies[0].name for copies in grouped])
 
-		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels)))
+		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels, self.autoplay.enter_plays)))
 
 	def choose_buy(self, question: dict, ask: BuyAsk) -> dict:
 		"""The Buy phase with Events: one list, the Supply's cards and then the Events, chosen by number or name, or Enter to stop."""
@@ -1242,13 +1242,15 @@ class Client:
 		for setting in SETTINGS:
 			state = "on " if setting.name in self.autoplay.on else "off"
 			self.line(f"  {setting.name.ljust(width)}  {state}  {setting.about}")
+		if self.autoplay.enter_plays is not None:
+			self.line(f"  {ENTER_PLAYS} = {", ".join(sorted(self.autoplay.enter_plays))}: the Treasures Enter plays; name any other.")
 
 	def show_help(self) -> None:
 		self.line()
 		self.line("Answer with option numbers or card names: any unambiguous start works (\"sil\" for Silver).")
 		self.line("Separate several with spaces or commas. Repeat one to take more copies: \"copper copper\" or \"1 1\".")
 		self.line("  all      choose every option")
-		self.line("  Enter    choose nothing (when playing Treasures: play them all, but not Spoils); at (y/N) or (Y/n), the capital one")
+		self.line("  Enter    choose nothing (when playing Treasures: play them all, but not Spoils or Cursed Gold, or what enter-plays in dominion.toml says); at (y/N) or (Y/n), the capital one")
 		self.line("  done     when playing Treasures: stop, keeping the rest in hand")
 		self.line("  cards    what each card in this game does")
 		self.line("  details  turn on or off saying what each card does whenever you're asked to pick cards")

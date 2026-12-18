@@ -189,6 +189,13 @@ class Game(
 	 * ([dominion.cli.chooseExtraPiles]); there must be one for each, and none besides.
 	 */
 	val extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
+	/**
+	 * The Supply pile, by name, chosen for each [GameRule.SupplyPileChoice] the cards in the game ask
+	 * for (Obelisk's pile): for a game that isn't left to chance. Unlike [extraPiles], there needn't
+	 * be one for each: one left out is chosen at random by the card's setup. But there can be none
+	 * for a rule no card in the game asks for, and the pile has to be in the Supply and allowed.
+	 */
+	private val pileChoices: Map<GameRule.SupplyPileChoice, String> = emptyMap(),
 	/** The Events in this game (Adventures), which can be bought as cards are. Setup chooses them with the kingdom. */
 	val events: List<Event> = emptyList(),
 	/** The Landmarks in this game (Empires), which give VP. Setup chooses them with the kingdom, as Events are. */
@@ -320,9 +327,27 @@ class Game(
 			require(rule.allows(pile) && pile !in kingdom) { "$pile can't be the $rule" }
 		}
 		require(extraPiles.values.toSet().size == extraPiles.size) { "Two extra piles the same: $extraPiles" }
+		val askedChoices = rules.filterIsInstance<GameRule.SupplyPileChoice>().toSet()
+		require(askedChoices.containsAll(pileChoices.keys)) { "Pile chosen for ${pileChoices.keys}, but the cards in the game ask for $askedChoices" }
 	}
 
 	val supply: Supply = buildSupply(kingdom + extraPiles.filterKeys { it.inSupply }.values)
+
+	// Checks every choice now that the Supply is built, rather than when a card first looks at it.
+	init {
+		pileChoices.keys.forEach(::pileChosenFor)
+	}
+
+	/**
+	 * The Supply pile chosen for [rule] when the game was created, or null if none was (the card's
+	 * setup then chooses by itself). The pile is checked: it must be in the Supply, and [rule] must allow it.
+	 */
+	fun pileChosenFor(rule: GameRule.SupplyPileChoice): SupplyPile? {
+		val name = pileChoices[rule] ?: return null
+		val pile = requireNotNull(supply.pileNamed(name)) { "$name can't be the $rule: it isn't in the Supply" }
+		require(rule.allows(pile)) { "$name can't be the $rule" }
+		return pile
+	}
 
 	/** The piles outside the Supply, each made for the rule that asked for it. */
 	private val nonSupplyPiles: Map<GameRule, NonSupplyPile> = buildNonSupplyPiles()
@@ -657,7 +682,8 @@ class Game(
 			when (rule) {
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
 				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile,
-				is GameRule.ShuffledSupplyPile, is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck, is GameRule.States -> null
+				is GameRule.SupplyPileChoice, is GameRule.ShuffledSupplyPile, is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck,
+				is GameRule.States -> null
 			}
 		}
 		if (added.isEmpty()) return card.types
@@ -1029,7 +1055,7 @@ class Game(
 					piles[rule] = NonSupplyPile(kingdomPile.name, typesOfOne(defs)).also { pile -> defs.forEach { createCard(it, pile) } }
 				}
 				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.ShuffledSupplyPile,
-				is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck, is GameRule.States -> {}
+				is GameRule.SupplyPileChoice, is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck, is GameRule.States -> {}
 			}
 		}
 		return piles

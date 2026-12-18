@@ -1089,6 +1089,11 @@ is asked everything, and again turns them back on, as `details` switches; either
 the settings and the file (with none on, it only lists them). An answer autoplay gave
 that the server rejects is asked of the person, so it can't loop.
 
+- `enter-plays` is the one setting that isn't true or false but a list of card names: the Treasures
+  Enter plays when playing Treasures, so a player can leave Bank (which has to be played last) or
+  Cursed Gold to name by hand. Without it, Enter plays all but `KEPT_BY_ENTER`. It only says what
+  Enter means, so the `autoplay` command's "all off" doesn't touch it, and it's read in
+  `parse_cards`, not answered as a question.
 - `coin-of-the-realm`: asked only whether to call Coin of the Realm (copies of it alone), the
   client says no unless it could help now: your Action phase, no Actions left, +Actions not
   ignored (Snowy Village), and an Action in hand by its types now (`typesNow`: an Estate under
@@ -2033,8 +2038,8 @@ Round 3 is done:
   When playing Treasures, Enter plays them all except Spoils, and with only Spoils left it plays
   nothing; naming it (or `all`) plays it. The list is a set of names in each client
   (`KEPT_BY_ENTER`), not a flag on the card: it's how the console answers, not a rule of the
-  game, and it keeps the card definitions and the protocol as they are. A second such card
-  would mean adding its name to both lists.
+  game, and it keeps the card definitions and the protocol as they are. Cursed Gold (it gains a
+  Curse) is the second, so Enter leaves it in hand too.
 - Hermit's choice is the first to offer cards from two zones at once. The console and the Python
   client now list such a choice zone by zone ("Estate (your hand)"), so you can say which copy;
   a name two lines share then needs the number.

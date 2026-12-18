@@ -304,6 +304,18 @@ sealed interface GameRule {
 	}
 
 	/**
+	 * "Setup: choose a Supply pile" (Obelisk: an Action pile): [allows] says which of the Supply's
+	 * piles can be chosen. Unlike [ExtraKingdomPile] it adds no pile: the choice is among those the
+	 * game has (the Ruins too), so it's made by name, once the Supply is built. The game is told the
+	 * choice when it's created ([Game]'s `pileChoices`), and a card asks `game.pileChosenFor(rule)`;
+	 * when nothing is chosen, the card's own setup can pick at random. Unlike an extra pile, a choice
+	 * is optional, so a game needs none to be made.
+	 */
+	class SupplyPileChoice(val name: String, val allows: (SupplyPile) -> Boolean) : GameRule {
+		override fun toString() = name
+	}
+
+	/**
 	 * "Heirloom: [card]" (Nocturne: Shepherd's Pasture): every player starts with [card] instead of
 	 * one of their 7 Coppers (Rules § I, "Special setup"). An Heirloom belongs to no pile, as a
 	 * Shelter doesn't, so nothing can return or exchange one. A `data class`, so two rules for the

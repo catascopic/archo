@@ -990,8 +990,9 @@ object Museum : Landmark("Museum") {
 }
 
 /**
- * When scoring, 2 VP per card you have from the pile chosen at setup, at random among the Action
- * Supply piles (the Ruins too): both halves of a split pile count.
+ * When scoring, 2 VP per card you have from the pile chosen at setup, among the Action Supply piles
+ * (the Ruins too): both halves of a split pile count. The game can be told which ([Pile]); if it
+ * isn't, it's chosen at random.
  */
 object Obelisk : Landmark("Obelisk") {
 	enum class Phrases : CardPhrase { CHOSEN }
@@ -1003,9 +1004,14 @@ object Obelisk : Landmark("Obelisk") {
 		override fun shown() = listOfNotNull(pile?.let { Phrases.CHOSEN.about(pile = it).inWords() })
 	}
 
+	/** Which pile it is, when it's named at setup. Declared before [inGamesUsingThis], which uses it. */
+	val Pile = GameRule.SupplyPileChoice("Obelisk's pile") { CardType.ACTION in it.types }
+
 	override val inGamesUsingThis = listOf(
+		Pile,
 		GameRule.Setup {
-			extensions.getOrPut(::ChosenPile).pile = atRandom(supply.piles.filter { CardType.ACTION in it.types })
+			// `a ?: b` is b unless a is null (Python's `a or b`, but only for null, not for 0 or "").
+			extensions.getOrPut(::ChosenPile).pile = pileChosenFor(Pile) ?: atRandom(supply.piles.filter { Pile.allows(it) })
 		},
 	)
 

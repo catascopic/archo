@@ -82,6 +82,29 @@ class ReadingWhatsTyped(unittest.TestCase):
 		self.assertEqual([], parse_cards("", grouped_by_name(only.options), only, True))
 		self.assertTrue(all(word in range_hint(only, True) for word in ("Enter", "Spoils")))
 
+	def test_enter_leaves_cursed_gold_in_hand_too(self):
+		options = [card(1, "Copper"), card(2, "Cursed Gold")]
+		play = cards_ask(options, low=0, high=2, purpose="PLAY")
+		self.assertEqual([1], [o.id for o in parse_cards("", grouped_by_name(options), play, True)])
+		self.assertEqual([2], [o.id for o in parse_cards("cursed", grouped_by_name(options), play, True)])
+		self.assertIn("Cursed Gold", range_hint(play, True))
+
+	def test_enter_plays_only_the_treasures_a_list_names(self):
+		options = [card(1, "Copper"), card(2, "Bank"), card(3, "Platinum")]
+		groups = grouped_by_name(options)
+		play = cards_ask(options, low=0, high=3, purpose="PLAY")
+		plays = {"Copper", "Silver", "Gold", "Platinum"}
+		self.assertEqual([1, 3], [o.id for o in parse_cards("", groups, play, True, None, plays)])
+		self.assertEqual([2], [o.id for o in parse_cards("bank", groups, play, True, None, plays)])
+		self.assertIn("Bank", range_hint(play, True, plays))
+		# With nothing on offer that it plays, Enter plays nothing, which stops.
+		only = cards_ask([card(2, "Bank")], low=0, high=1, purpose="PLAY")
+		self.assertEqual([], parse_cards("", grouped_by_name(only.options), only, True, None, plays))
+		# Naming Cursed Gold in the list makes Enter play it.
+		gold = [card(1, "Cursed Gold")]
+		ask = cards_ask(gold, low=0, high=1, purpose="PLAY")
+		self.assertEqual([1], [o.id for o in parse_cards("", grouped_by_name(gold), ask, True, None, {"Cursed Gold"})])
+
 	def test_enter_plays_crown_before_the_treasures_it_could_play_twice(self):
 		options = [card(1, "Gold"), card(2, "Crown"), card(3, "Copper")]
 		play = cards_ask(options, low=0, high=3, purpose="PLAY")

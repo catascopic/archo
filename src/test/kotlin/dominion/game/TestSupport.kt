@@ -265,9 +265,10 @@ fun scriptedGame(
 	extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
 	events: List<Event> = emptyList(),
 	landmarks: List<Landmark> = emptyList(),
+	pileChoices: Map<GameRule.SupplyPileChoice, String> = emptyMap(),
 ) = Game(
 	List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList(), extraPiles = extraPiles,
-	events = events, landmarks = landmarks,
+	pileChoices = pileChoices, events = events, landmarks = landmarks,
 )
 
 val Player.script: ScriptedDecider get() = decider as ScriptedDecider
