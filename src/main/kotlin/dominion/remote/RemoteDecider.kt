@@ -343,17 +343,11 @@ class RemoteDecider(
  * is the server's own words for it. What [RemoteDecider] sends, and what `dominion prompt-samples`
  * records ([writePromptSamples]).
  */
-internal fun questionMessage(game: Game, player: Player, sight: Sight, id: Int, prompt: String, ask: Ask, timeline: Int = 0): ServerMessage.Question {
-	val options = when (ask) {
-		is Ask.Option -> ask.options
-		is Ask.Options -> ask.options
-		else -> emptyList()
-	}
-	return ServerMessage.Question(
+internal fun questionMessage(game: Game, player: Player, sight: Sight, id: Int, prompt: String, ask: Ask, timeline: Int = 0) =
+	ServerMessage.Question(
 		id, player.id.index, markup(prompt), game.coffersSpendableBy(player), ask, playerView(game, sight), timeline,
-		game.debtPayableBy(player), cardsMentioned(game, listOf(prompt) + options), game.asker?.name,
+		game.debtPayableBy(player), game.asker?.name,
 	)
-}
 
 /**
  * Numbers the replies taken in one game, everyone's, in the order they're taken: shared by the

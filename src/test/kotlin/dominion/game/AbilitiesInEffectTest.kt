@@ -34,7 +34,7 @@ class AbilitiesInEffectTest : CardTest(players = 2) {
 		override suspend fun Play.effect() {}
 
 		override fun OngoingScope.whileInPlay() {
-			atEndOfTurn(about = "does nothing, once") {}
+			atEndOfTurn {}
 		}
 	}
 
@@ -42,7 +42,7 @@ class AbilitiesInEffectTest : CardTest(players = 2) {
 		override suspend fun Play.effect() {}
 
 		override fun OngoingScope.whileInPlay() {
-			whenGains(player, about = "ends itself") { endThisAbility() }
+			whenGains(player) { endThisAbility() }
 		}
 	}
 }

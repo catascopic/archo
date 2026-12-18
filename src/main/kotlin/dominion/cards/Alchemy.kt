@@ -4,6 +4,7 @@ import dominion.game.Action
 import dominion.game.AnyCard
 import dominion.game.ActionCard
 import dominion.game.Card
+import dominion.game.CardPhrase
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.CardType
@@ -11,6 +12,7 @@ import dominion.game.Play
 import dominion.game.ScoringScope
 import dominion.game.Treasure
 import dominion.game.Victory
+import dominion.game.about
 import dominion.game.attack
 import dominion.game.upTo
 
@@ -52,11 +54,13 @@ object Apothecary : KingdomCard("Apothecary", 2, potion = true), Action {
  * can't be chosen.
  */
 object Herbalist : KingdomCard("Herbalist", 2), Action {
+	enum class Phrases : CardPhrase { ONTO_DECK }
+
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(1)
 		thisTurn {
-			whenDiscards(player, about = "may put a Treasure discarded from play onto the deck, once", condition = {
+			whenDiscards(player, about = Phrases.ONTO_DECK, condition = {
 				treasure, from -> from == inPlay && treasure.card.isTreasure
 			}, movesDiscardedCard = true) { treasure ->
 				if (mayPutOnDeck(treasure)) endThisAbility()
@@ -158,6 +162,8 @@ object Apprentice : KingdomCard("Apprentice", 5), Action {
  * VP tokens they take stay theirs: only Debt would go to you.
  */
 object Possession : KingdomCard("Possession", 6, potion = true), Action {
+	enum class Phrases : CardPhrase { SET_ASIDE, RETURNED }
+
 	override suspend fun Play.effect() {
 		val possessed = playerToLeft.player
 		val setAsideCards = playerToLeft.newSetAsideZone("trashed, set aside by Possession")
@@ -165,12 +171,12 @@ object Possession : KingdomCard("Possession", 6, potion = true), Action {
 		during(extraTurn) {
 			controlPlayer(possessed)
 			whenTrashed(
-				about = "$possessed's trashed cards are set aside",
+				about = Phrases.SET_ASIDE.about(player = possessed),
 				condition = { _, from -> from.owner == possessed.id }, doneBy = possessed, movesTrashedCard = true,
 			) { trashed ->
 				setAside(trashed, setAsideCards)
 			}
-			atEndOfTurn(doneBy = possessed, about = "$possessed's cards set aside by Possession go to their discard pile") {
+			atEndOfTurn(doneBy = possessed, about = Phrases.RETURNED.about(player = possessed)) {
 				for (card in setAsideCards.toList()) putIntoDiscardPile(card)
 			}
 		}

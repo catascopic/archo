@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 38
+const val PROTOCOL_VERSION = 39
 
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
@@ -221,8 +221,9 @@ sealed interface ServerMessage {
 	 * A question for this player, numbered [id]: what to decide ([ask]), for whom ([player], a seat:
 	 * someone else's, during a turn this player controls), how many Coffers they could spend and
 	 * how much Debt they could pay off instead of answering, and the table as they see it now.
-	 * [cards] are the names of the game's cards that the prompt and the options mention, for a client
-	 * to color (protocol 16). [asker] (since protocol 35) is the name of what's asking: the card being
+	 * [prompt] is the question in the server's words, in rich text (since protocol 38): amounts as tokens
+	 * ([markup]: `{$3}`), a card as `{card:Gold}` (its name, or a pile's, a Boon's...) and another player
+	 * as `{player:1}` (a seat), for a client to color or name; the player asked is "you". [asker] (since protocol 35) is the name of what's asking: the card being
 	 * played or whose ability or Reaction is resolving, the Event, Landmark, Boon, Hex or State; none for
 	 * the engine's own questions (the turn's, a response window's).
 	 * [timeline] is the timeline it's asked
@@ -240,7 +241,6 @@ sealed interface ServerMessage {
 		val view: PlayerView,
 		val timeline: Int = 0,
 		val debt: Int = 0,
-		val cards: List<String> = emptyList(),
 		val asker: String? = null,
 	) : ServerMessage
 
@@ -483,8 +483,7 @@ sealed interface Ask {
 	 * Choose between [min] and [max] of [options], or none if [optional]. Reply with
 	 * [ClientMessage.Cards]. [rule] is what the cards chosen must also be together, by name, or
 	 * left out for nothing more: `"differentNames"`, no two with the same name (Pilgrimage). A
-	 * reply that breaks it is rejected, as one with too many cards is. [words] (since protocol 37) are the
-	 * card's own words for the whole prompt, where nothing general says it (then there's no [wording]).
+	 * reply that breaks it is rejected, as one with too many cards is.
 	 *
 	 * [step] (since protocol 34) says which of the engine's own questions it is, for a client to word: "actionPhase"
 	 * (play an Action card), "treasures" (play Treasures), "buy" (buy a card, with the $ in the view's turn),
@@ -502,25 +501,18 @@ sealed interface Ask {
 		val optional: Boolean,
 		val subject: SeenCard? = null,
 		val rule: String? = null,
-		val wording: Wording? = null,
 		/** Where all of [options] are, if they're all in one zone; if not, each says its own. */
 		val zone: ZoneRef? = null,
 		val step: String? = null,
 		val reactingTo: ReactingTo? = null,
-		val words: PhraseRef? = null,
 	) : Ask
 
 	/**
-	 * Choose one of [options], the card's own words for each. [keys] says what each is, at the same place,
+	 * Choose one of [options], each in rich text as the question's prompt is. [keys] says what each is, at the same place,
 	 * for a client with words of its own ([OptionKey]); the card a choice is from is in its keys.
-	 * Reply with [ClientMessage.Option]. The prompt is "Choose one" unless [ownPrompt] (since protocol 34):
-	 * then the card asking wrote its own, which only the question's `prompt` has. [step] "react" is a
-	 * response window's question among things that aren't all cards (an Embargo token's), with
-	 * [reactingTo]; see [Cards]. [n] (since protocol 38; before, `numbers`, by name) is the number in the
-	 * words of a card's choices, `{n}`, for a client that words them from the encyclopedia's `options` (Native
-	 * Village's: how many cards are on its mat). [words] (since protocol 37) are the card's own words for its prompt,
-	 * where it has some ([ownPrompt]); step "putDeckIntoDiscardPile" is "Put your deck into your discard pile?",
-	 * yes or no (Chancellor's).
+	 * Reply with [ClientMessage.Option]. [step] "react" is a response window's question among things that
+	 * aren't all cards (an Embargo token's), with [reactingTo]; see [Cards]. Step "putDeckIntoDiscardPile" is
+	 * "Put your deck into your discard pile?", yes or no (Chancellor's).
 	 */
 	@Serializable
 	@SerialName("option")
@@ -528,17 +520,11 @@ sealed interface Ask {
 		val options: List<String>,
 		val subject: SeenCard? = null,
 		val keys: List<OptionKey> = emptyList(),
-		val ownPrompt: Boolean = false,
 		val step: String? = null,
 		val reactingTo: ReactingTo? = null,
-		val n: Int? = null,
-		val words: PhraseRef? = null,
 	) : Ask
 
-	/**
-	 * Choose [count] different ones of [options], together. Reply with [ClientMessage.Options]. The
-	 * prompt is "Choose two" (for 2) unless [ownPrompt], as for [Option], with the card's [words].
-	 */
+	/** Choose [count] different ones of [options], together, worded as for [Option]. Reply with [ClientMessage.Options]. */
 	@Serializable
 	@SerialName("options")
 	data class Options(
@@ -546,18 +532,15 @@ sealed interface Ask {
 		val count: Int,
 		val subject: SeenCard? = null,
 		val keys: List<OptionKey> = emptyList(),
-		val ownPrompt: Boolean = false,
-		val words: PhraseRef? = null,
 	) : Ask
 
 	/**
 	 * Yes or no, where yes does [purpose] to [card]. "EXCHANGE" (since protocol 30) is Changeling's: exchange [card]
-	 * for a Changeling. [suffix] (since protocol 37) is what the card adds after the question, in its own words
-	 * ("Trash Pixie to receive The Sun's Gift twice?"). Reply with [ClientMessage.YesNo].
+	 * for a Changeling. Reply with [ClientMessage.YesNo].
 	 */
 	@Serializable
 	@SerialName("yesNo")
-	data class YesNo(val purpose: String, val card: SeenCard, val suffix: PhraseRef? = null) : Ask
+	data class YesNo(val purpose: String, val card: SeenCard) : Ask
 
 	/**
 	 * How many: a number from [least] to [most], or with [canPass], null to pass (a bid, where
@@ -611,43 +594,6 @@ sealed interface Ask {
 }
 
 /**
- * What a card choice's prompt is worded from, so a client can word it its own way (the prompt is
- * still sent, as the server words it): which cards are [allowed], how many were asked for, and what
- * the card adds. `min` to `max` as the card asked: `max` is left out for any number, and isn't
- * how many there are to pick from (the ask's own `min` and `max` are). The words are:
- * the purpose's verb, the count and the cards ("a Treasure other than Copper", "up to 2 cards",
- * "any number of Coppers"), where they are (the options' zone), and the [suffix], in the card's own words
- * (since protocol 37; before, the server's text); for a choice
- * another player will carry out, [doneBy] is their name ("Choose a card from Bob's hand for Bob to discard");
- * for a gain, [to] is where the card goes: "hand", "deck" or "deckBottom", left out for the discard pile.
- * Discarding down to a hand size has [downTo] (since protocol 34): "Discard down to 3 cards in hand".
- */
-@Serializable
-data class Wording(
-	val allowed: SpecInfo,
-	val min: Int,
-	val max: Int? = null,
-	val suffix: PhraseRef? = null,
-	val doneBy: String? = null,
-	val to: String? = null,
-	val downTo: Int? = null,
-)
-
-/**
- * Words of a card's own (since protocol 37), from the encyclopedia entry of the card [of] (or an Event's, a
- * Boon's...) under `words`, at [key], with what fills their placeholders (since protocol 38: before, three maps
- * of values by name). There are three, the same for every card:
- *  - [card], a card's name (or a Boon's, a Way's...): `{card}`;
- *  - [player], a player's seat: `{player}` is their name, or "you" for the player asked, and `{player:possessive}`
- *    "Bob's" or "your";
- *  - [n], a number: `{n}` is the number, `{$n}` the number as $ (the token `{$3}`), and `{n:card}` the number with
- *    a noun after it, plural unless it's 1 ("1 card", "0 cards").
- * A placeholder that starts the words is capitalized.
- */
-@Serializable
-data class PhraseRef(val of: String, val key: String, val card: String? = null, val player: Int? = null, val n: Int? = null)
-
-/**
  * What set off a response window, for a question in one (step "react"): [kind] is what happened
  * ("attackPlayed", "cardPlayed", "cardBought", "cardGained", "cardTrashed", "cardDiscarded", "turnStarting",
  * "buyPhaseStarting", "buyPhaseEnded", "cleanUpStarting", "turnEnding", "turnEnded"), [player] the seat whose
@@ -656,35 +602,6 @@ data class PhraseRef(val of: String, val key: String, val card: String? = null, 
  */
 @Serializable
 data class ReactingTo(val kind: String, val player: Int, val cards: List<String> = emptyList())
-
-/**
- * Which cards a choice allows (see [dominion.game.CardSpec]): a kind of card, then qualifiers. Of the
- * kinds, at most one is given and none means any card: any of the `types` ("Action", "Treasure": any of
- * them), a card that isn't of the `notType`, any of the `names`, or any card of a pile that has several
- * different cards (`pile`). The qualifiers narrow it: `costs` (all of them must hold), `except` (cards
- * left out by name), `exceptTypes` (types left out), `noCopyInPlay` (since protocol 37: "that you don't have
- * a copy of in play", by name, the player asked), and `where`, other conditions in the card's own words.
- * Types are as the game has them now, so with Charlatan a Curse is a Treasure.
- */
-@Serializable
-data class SpecInfo(
-	val types: List<String>? = null,
-	val notType: String? = null,
-	val names: List<String>? = null,
-	val pile: String? = null,
-	val costs: List<CostConstraint> = emptyList(),
-	val except: List<String> = emptyList(),
-	val exceptTypes: List<String> = emptyList(),
-	val noCopyInPlay: Boolean = false,
-	val where: List<PhraseRef> = emptyList(),
-)
-
-/**
- * A limit on cost: `relation` is "upTo" (nothing above `limit` in any part), "exactly", "lessThan"
- * (not above, and not equal), or "between" (`low` to `high` in $, ends included, as Graverobber says it).
- */
-@Serializable
-data class CostConstraint(val relation: String, val limit: CostInfo? = null, val low: Int? = null, val high: Int? = null)
 
 /**
  * A card offered in a choice: which, and where it is, if that isn't where the question says all
@@ -815,8 +732,8 @@ sealed interface EventData {
 	@SerialName("optionsChosen")
 	data class OptionsChosen(
 		val player: Int,
+		/** The options chosen, in rich text as a question's are. */
 		val options: List<String>,
-		val cards: List<String> = emptyList(),
 		/** What each option is ([OptionKey]), for a client with words of its own. */
 		val keys: List<OptionKey> = emptyList(),
 	) : EventData

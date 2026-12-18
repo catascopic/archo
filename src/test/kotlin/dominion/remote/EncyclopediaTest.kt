@@ -11,6 +11,7 @@ import dominion.cards.STATES
 import dominion.game.KingdomCard
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -28,13 +29,15 @@ import kotlin.test.assertTrue
 class EncyclopediaTest {
 	private val path = Path.of("data", "encyclopedia.json")
 	private val file: JsonArray by lazy { readEncyclopedia(path) }
+	private val phrasebookFile: JsonObject by lazy { readPhrasebook(phrasebookPath(path)) }
 	private val entries by lazy { entriesOf(file) }
 	private fun entry(name: String) = entries.single { it["name"]!!.jsonPrimitive.content == name }
 
 	@Test
 	fun `the file says what the card definitions say`() {
-		val expected = encyclopedia(wordsIn(file))
-		assertEquals(expected, file, "data/encyclopedia.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
+		val words = wordsIn(file, phrasebookFile)
+		assertEquals(encyclopedia(words), file, "data/encyclopedia.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
+		assertEquals(phrasebook(words), phrasebookFile, "data/phrasebook.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
 	}
 
 	@Test
@@ -49,18 +52,33 @@ class EncyclopediaTest {
 	}
 
 	@Test
-	fun `every choice and question word of a card's own has words, with only its own tokens and placeholders`() {
+	fun `every choice and phrase of a card's own in the phrasebook has words, with only tokens and placeholders`() {
 		// Which cards have them, with which keys, is checked with the rest of the file ("says what the card definitions say").
-		for ((section, sectionWords) in listOf("options" to optionsIn(file), "words" to cardWordsIn(file))) {
+		val names = entries.map { it["name"]!!.jsonPrimitive.content }.toSet()
+		for (section in listOf("options", "phrases")) {
+			val sectionWords = sectionIn(phrasebookFile, section)
 			assertTrue(sectionWords.isNotEmpty(), section)
 			assertEquals(emptyList(), sectionWords.flatMap { (name, words) -> words.filterValues { it.isBlank() }.keys.map { "$name: $it" } }, "no $section yet")
-			// What's in braces is an amount's token ({$2}, {P}, {VP}) or one of the three placeholders: the card, the player
-			// and the number, n ({card}, {player:possessive}, {$n}, {n:card}).
+			// What's in braces is an amount's token ({$2}, {P}, {VP}), a card named in the words ({card:Gold}), or one of the
+			// three placeholders: the card, the player and the number, n ({card}, {player|poss}, {$n}, {n|card}).
 			val braces = Regex("""\{([^}]*)}""")
-			val allowed = Regex("""\$\d*|P|VP|D\d*|card|player(:possessive)?|\$?n|n:\w+""")
-			val odd = sectionWords.values.flatMap { it.values }.flatMap { braces.findAll(it).map { match -> match.groupValues[1] } }.filterNot(allowed::matches)
-			assertEquals(emptyList(), odd, "only tokens and placeholders in braces in $section")
+			val allowed = Regex("""\$\d*|P|VP|D\d*|card(:.+)?|player(\|poss)?|\$?n|n\|[\w ]+""")
+			val inBraces = sectionWords.values.flatMap { it.values }.flatMap { braces.findAll(it).map { match -> match.groupValues[1] } }
+			assertEquals(emptyList(), inBraces.filterNot(allowed::matches), "only tokens and placeholders in braces in $section")
+			val cards = inBraces.filter { it.startsWith("card:") }.map { it.removePrefix("card:") }
+			assertEquals(emptyList(), cards.filterNot { it in names }, "a card named in $section is one the encyclopedia has")
 		}
+	}
+
+	@Test
+	fun `the text is rich text, every card it marks is one the encyclopedia has, and an Heirloom is a paragraph of its own`() {
+		val names = entries.map { it["name"]!!.jsonPrimitive.content }.toSet()
+		val paragraphs = entries.flatMap { entry -> entry["text"]!!.jsonArray.map { it.jsonPrimitive.content } }
+		val marked = paragraphs.flatMap { Regex("""\{card:([^}]*)}""").findAll(it).map { match -> match.groupValues[1] } }
+		assertTrue(marked.size > 200, "the text marks its cards")
+		assertEquals(emptyList(), marked.filterNot { it in names }, "a card marked in the text is one the encyclopedia has")
+		assertEquals(emptyList(), paragraphs.filter { "Heirloom:" in it && !it.startsWith("Heirloom:") }, "an Heirloom line is its own paragraph")
+		assertEquals(listOf("Heirloom: {card:Goat}"), entry("Pixie")["text"]!!.jsonArray.drop(1).map { it.jsonPrimitive.content })
 	}
 
 	@Test
@@ -104,7 +122,8 @@ class EncyclopediaTest {
 
 	@Test
 	fun `a text has only its own tokens and no markup`() {
-		val allowed = Regex("""\{(\$\d*|P|D\d*|VP)\}""")
+		// Amounts, and the cards it names (checked against the encyclopedia above).
+		val allowed = Regex("""\{(\$\d*|P|D\d*|VP|card:[^}]+)\}""")
 		for (entry in entries) for (paragraph in entry["text"]!!.jsonArray.map { it.jsonPrimitive.content }) {
 			assertEquals("", paragraph.replace(allowed, "").filter { it == '{' || it == '}' || it == '<' || it == '>' || it == '*' }, "${entry["name"]}: $paragraph")
 			assertTrue(paragraph.isNotBlank(), "${entry["name"]} has an empty paragraph")

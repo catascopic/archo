@@ -1,5 +1,6 @@
 package dominion.cli
 
+import dominion.game.readable
 import dominion.game.Bonus
 import dominion.game.CommonToken
 import dominion.game.Cost
@@ -64,7 +65,7 @@ class LogLines(private val game: Game) {
 		is GameEvent.Drew -> "  ${name(event.player)} draws ${count(event.count, "card")}"
 		is GameEvent.LookedAt -> "  ${name(event.player)} looks at ${count(event.count, "card")}"
 		is GameEvent.BonusGiven -> "  ${name(event.player)} gets ${bonus(event.bonus, event.amount)}"
-		is GameEvent.OptionsChosen -> "  ${name(event.player)} chooses: ${event.options.joinToString(" and ")}"
+		is GameEvent.OptionsChosen -> "  ${name(event.player)} chooses: ${event.options.joinToString(" and ") { readable(it) { seat -> game.players[seat].name } }}"
 		is GameEvent.CardNamed -> "  ${name(event.player)} names ${event.card}"
 		is GameEvent.VpTokensTaken ->
 			"  ${name(event.player)} takes ${count(event.amount, "VP token")}" +

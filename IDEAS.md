@@ -335,9 +335,61 @@ not yet implemented (Renaissance to Rising Sun, and the Promos) none looks to: F
 a {card}" is one card twice. One that does gets a fourth slot. Tried first, and dropped: each phrase a data class
 whose fields were its values, read by reflection (no strings, but reflection for every card's words), and its
 values as a list of `{name, type, value}`.
-Decided next, for the whole round: the cards' `Words` enums become `Phrases` (and `CardWord` `CardPhrase`), the
-encyclopedia's `words` become `phrases`, and the server stops wording prompts: the client words every question, and
-the prompt samples become a record of the client's wording.
+
+**The server words every prompt, in rich text (protocol 39).** Where the last paragraphs led was the client wording
+every question from data, which would have had every client (this one, and a graphical one in HTML to come) carry a
+copy of the grammar, the phrasebook and a template engine, kept the same as the server's by tests. Instead the
+server words them all, and marks what a client wants to show its own way in the text, as it already marked amounts:
+- *Rich text.* A prompt and an option label are text with tokens in braces: the amounts as before (`{$3}`, `{P}`,
+  `{D8}`, `{VP}`), a card as `{card:Gold}` (its name, or a pile's, a Boon's, an Event's...) and another player as
+  `{player:1}` (a seat). The player asked is the plain "you". A client colors the cards and names the players;
+  one that wants plain words (a log) reads `{card:Gold}` as "Gold" (`readable` in Kotlin, `plain` in the client).
+  The log may be plainer still: "Bob chooses COINS" would do.
+- *The grammar marks names as it writes them.* `CardShaped.token`, `Player.calledBy(to)` ("you" or `{player:1}`)
+  and `possessiveFor(to)` ("your" or `{player:1}'s`) are where names go into the engine's prompts: `CardSpec`'s
+  nouns (with `withArticle` looking past `{card:` for "an"), `yesNoPrompt`, the source and `doneBy` of a card
+  choice, the bid, the reaction windows' "Bob played Militia", naming a card, overpaying, a zone's owner. An option
+  that's a card, a Supply pile or anything card-shaped is labeled by its token (`labelOf`).
+- *The phrasebook.* The cards' own words moved out of the encyclopedia, which clients read, into
+  `data/phrasebook.json`, which only the server reads (from the jar): for each card, Event, Landmark, Boon, Hex or
+  State with words of its own, its `options` and its `phrases`. The cards' enums are `Phrases` (`CardPhrase`), and
+  `Phrasebook` reads them. Templates have the three placeholders, with forms after a pipe (`{n|card}`,
+  `{player|poss}`; a colon is now for a token's kind and value), and a card written into the words is marked by
+  hand: "Gain a {card:Gold}". A test checks each marked name is one the encyclopedia has. Marking by hand, not by
+  looking for names in the text, since some names are common words (Raid, War, Fool).
+- *What the protocol dropped.* With nothing left for a client to word, everything sent only for that went:
+  `Question.cards` (and `cardsMentioned`: the tokens say which), `Ask.Cards.wording` and `words`, `Ask.Option`'s and
+  `Ask.Options`'s `ownPrompt`, `n` and `words`, `YesNo.suffix`, and `Wording`, `SpecInfo`, `CostConstraint` and
+  `PhraseRef` with them, and `OptionsChosen.cards`. In the engine the choices lost what carried them (`CardWording`,
+  `CardChoice.wording` and `words`, `OptionChoice.ownPrompt`, `n` and `words`, `YesNoChoice.suffix`). What a client
+  needs to *act* on stays: `keys`, `step`, `asker`, `reactingTo`, the purposes.
+- *The client.* `prompts.py` is gone: the prompt shown is the server's (`Screen.rich`), after its asker
+  (`{card:Remodel}: ...`) unless it names it; what's typed is matched against the labels as plain words. The prompt
+  samples are now a record of the server's prompts, and the client's test checks each prompt and label is rich text
+  it can show: known tokens, cards the encyclopedia has, players in the game, no placeholder left.
+- *The last English out of card code (round 4).* An ability's `about` (what the "In effect" list says it does) is a
+  `CardText` from the card's `Phrases` too, not a string: `whenBuys(player, about = Phrases.VP)`, `atEndOfThisTurn(…,
+  about = Phrases.DRAW.about(n = cards))` (Farrier: "+{n|Card}"). It's optional now (`CardText? = null`), since
+  the list shows only `game.abilities` and the rules' own abouts: the abilities a `GlobalAbilities` rule makes
+  fresh for each occurrence (Footpad's, the Landmarks'), and the engine's Trashing token, are never listed, so
+  they dropped theirs, and the rule's one `about` (required) says what they do. An `Extension`'s `shown()` is a
+  list of rich-text lines (one per card: War Chest's names, Necromancer's face-down Zombies, which one fixed
+  `{card}` slot couldn't hold together), worded by the card's `Phrases` (`.inWords()`) where a card owns it and by
+  the engine where it does (the Adventures tokens, with the Journey token moved into `Tokens.kt` beside them).
+  The forms after a pipe take a noun of more than one word (`{n|Coin token}`).
+  Words a card needn't have: where the engine can say it, it does. `gainCard` takes the cards to gain from when
+  they aren't the Supply (`from`: Joust's Rewards, Tournament's Prizes and Duchy), a choice can say where the card
+  goes (`into`: "to Bob" for Masquerade, "onto your Island mat"), `putACardAnywhereInDeck` is Secret Passage's
+  question, and `CardSpec.or` joins a type with a name ("a Prize card or Duchy"). Crown no longer says "twice",
+  as Throne Room and King's Court don't: the prompt follows the card's name.
+- *No "you" in a card's words.* A card's words are fixed once (an ability's `about` when it's set up) and read
+  by everyone, and a "you" would need its verb to agree ("you gain" against "Bob gains"). So a player filled into
+  a card's words is always a token, even the player asked, and a client marks its own player's name its own way:
+  bold with colors on, after an asterisk with them off ("*Bob gains a Curse"). The "In effect" lines are the same
+  for everyone (`inEffect(game)`, no viewer): "This turn: Cards cost {$1} less ({player:0}'s {card:Bridge})". The
+  engine's own prompts, whose grammar is in Kotlin, still say "you" and "your" to the player asked (`calledBy`,
+  `possessiveFor`: "Trash a card from your hand", "You played Militia. Reveal a Reaction?"), since there the
+  grammar is right for each.
 
 **Where the cards are is on the question (protocol 26).** `Ask.Cards` and `Ask.Buy` have `zone`, where all
 of the options are, when they're all in one (nearly always); an `OfferedCard` then has no `zone`. Where they
@@ -360,7 +412,8 @@ to plain, as they were.
 names, and `--colors` wraps a card's name in an ANSI 24-bit color where the console *lists cards*
 (`cli/NameColors.kt`): the kingdom line, the hand and other zones (`grouped`), the option lines and
 the Supply. Log messages and prompts stay plain, so nothing searches text for names (an earlier
-regex version did, and was dropped). Since protocol 16 a question and a `optionsChosen` event carry
+regex version did, and was dropped). (Since protocol 39 a prompt marks its cards as tokens, `{card:Gold}`, and what
+follows is gone.) Since protocol 16 a question and a `optionsChosen` event carry
 `cards`: the names of the game's cards that their prompt and options mention (`cardsMentioned`, found
 on the server, once, in a closed list of names, as whole words), and a client colors those names where
 they are in the text. So a choice of piles (Ferry, Embargo), "Gain a Silver" and a prompt like "Where
@@ -551,7 +604,11 @@ dishonest, can't make an illegal move.
 console does now (prompts, card summaries), and also sends the data it's worded
 from. A first client just prints the text; a better one uses the data (colors by type, tab
 completion, clicking a card) without having to word anything itself, so wording stays in one place.
-(Not the log: its lines are worded by the client, since protocol 15. See "The log is worded by the client", below.)
+Since protocol 39 the text is rich text, with the cards and players in it marked (`{card:Gold}`, `{player:1}`): see
+"The server words every prompt, in rich text". The encyclopedia's card text is too, marked by hand (a script marked
+every name once, and the few that are also words, "Count your deck", "Keep this", were left), so the client's `cards`
+paints the cards a card names. An article before a marked name is written out ("an {card:Estate}"), since the text
+is fixed; a `{card|a}` form waits for a template that needs one. (Not the log: its lines are worded by the client, since protocol 15. See "The log is worded by the client", below.)
 
 **Naming things.** Players by their seat (`PlayerId`). Cards by their `Card.id`, but only while
 the viewer can see them: a card that moves where they can't see it is "a card", with no id, so a
@@ -1377,7 +1434,7 @@ Still needed:
 
   Card code says the lifetime once, as a block, and the abilities inside it:
   `untilNextTurn { protectFromAttacks() }` (Lighthouse), `thisTurn { reduceCosts(1) }`
-  (Bridge), `untilNextTurn { whenGains(right, about = "…") { draw(1) } }` (Monkey),
+  (Bridge), `untilNextTurn { whenGains(right, about = Phrases.DRAW.about(player = right)) { draw(1) } }` (Monkey),
   `whileRemains(gained) { whenGains(…, doneBy = victim) { gain(Curse) } }` (Blockade).
   `atStartOfNextTurn`, `atEndOfBuyPhase` and `takeExtraTurn` set up one triggered ability each.
   So any change can last any lifetime: Bridge Troll's "this turn and your next turn, cards cost
@@ -1394,7 +1451,7 @@ Still needed:
   theirs too.
 
   **What's in effect, in the status.** The console's `status` ends with an "In effect" list
-  (`cli/AbilityText.kt`, `inEffect`), as the viewer sees it. First the whole game's rules, each
+  (`cli/AbilityText.kt`, `inEffect`), in rich text, the same for everyone. First the whole game's rules, each
   with the card that brought it (`Game.rulesFrom`): "All game: Curses are also Treasures that
   make $1 (Charlatan)", and for a `GameRule.GlobalAbilities`, its required `about` ("All game: Anyone
   who gains a card in an Action phase draws a card (Footpad)"). Setups and piles get no line.
@@ -1406,12 +1463,13 @@ Still needed:
   from the ability. What it does comes from the behavior where that's data: a cost reduction
   takes a `CardSpec` rather than a lambda (`reduceCosts(2, ActionCard)`), so it can say "Action
   cards cost $2 less". Where the behavior is a lambda (the `when…` triggers, `afterPlays`,
-  `changeCoinValues`, `changeBonuses`, `atEndOfTurn`), the card code gives a few words as a
-  required `about` ("+1 VP per Action card gained"). The at-a-moment ones (`atStartOfNextTurn`,
-  `atEndOfBuyPhase`, `atStartOfCleanUp`) need none: "At the start of your next turn: Caravan"
+  `changeCoinValues`, `changeBonuses`, `atEndOfTurn`), the card code gives a few words as an
+  `about` from its `Phrases` ("+1 VP per Action card gained"; see "The last English out of card code"), optional
+  for the abilities never listed. The at-a-moment ones (`atStartOfNextTurn`,
+  `atEndOfBuyPhase`, `atStartOfCleanUp`) need none: "At the start of Alice's next turn: Alice's Caravan"
   says enough. Both `when`s in the wording have no `else`, so a new kind of ability or lifetime
   won't compile until it's worded. The `about` texts are fixed when the ability is set up, so
-  they name players rather than saying "you" ("$victim trashes the first Silver or Gold…"), and
+  they name players rather than saying "you" ("{player} trashes the first Silver or Gold…", the victim), and
   read the same to everyone. A "once" ability (Herbalist, Sailor) says "once" in its `about`,
   since it ends itself inside its lambda. The log's line for an ability resolving
   (`OngoingAbilityResolved`) could show its `about` too.

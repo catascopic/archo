@@ -24,12 +24,12 @@ import kotlin.test.assertTrue
 
 /** The prompts cards worded from their choices ([CardSpec]), as a player sees them when the card is played. */
 class CardPromptTest {
-	/** A bot that keeps the prompt of every card choice it's asked. */
+	/** A bot that keeps the prompt of every card choice it's asked, read as plain words ([readable]). */
 	private class Recorder(private val bot: HeuristicBot = HeuristicBot()) : Decider by bot {
 		val prompts = mutableListOf<String>()
 
 		override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> {
-			prompts += choice.prompt
+			prompts += readable(choice.prompt) { game.players[it].name }
 			return bot.chooseCards(game, player, choice)
 		}
 	}

@@ -79,8 +79,8 @@ class SplitPileTest {
 
 	@Test
 	fun `a card from a pile is named for a pile of one card, and from the pile for a split pile`() {
-		assertEquals("Moat", fromPile(Moat).noun())
-		assertEquals("card from the Testers pile", fromPile(Testers).noun())
+		assertEquals("{card:Moat}", fromPile(Moat).noun())
+		assertEquals("card from the {card:Testers} pile", fromPile(Testers).noun())
 	}
 }
 

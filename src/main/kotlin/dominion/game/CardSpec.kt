@@ -36,8 +36,9 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	/**
 	 * A card of either type: `ActionCard or TreasureCard` is "an Action or Treasure" (Farmhands).
 	 * Or either card by name: `named(Silver) or named(Gold)` is "a Silver or Gold" (Noble Brigand).
-	 * Only types with types and names with names, and before any qualifier: what "a Treasure
-	 * costing $4 or an Action card" should say is a question for a card that needs it.
+	 * Or a type or a name: `ofType(PRIZE) or named(Duchy)` is "a Prize card or Duchy" (Tournament).
+	 * Only before any qualifier: what "a Treasure costing $4 or an Action card" should say is a
+	 * question for a card that needs it.
 	 */
 	infix fun or(other: CardSpec): CardSpec {
 		val heads = listOf(this, other).map { spec ->
@@ -53,7 +54,8 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 			val cards = heads.flatMap { if (it is Named) listOf(it.card) else (it as AnyNamed).cards }
 			return CardSpec(AnyNamed(cards.distinct()))
 		}
-		throw IllegalArgumentException("Only types with types, or names with names, can be joined with or: $this, $other")
+		// Different kinds, each worded as it is alone.
+		return CardSpec(AnyOf(heads))
 	}
 
 	/** Without one card: `TreasureCard except Copper`. */
@@ -78,12 +80,6 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 
 	/** Narrowed to cards with no copy, by name, in [inPlay]: "that you don't have a copy of in play" (Shop, Conclave, Imp). */
 	internal fun withNoCopyIn(inPlay: Iterable<Card>): CardSpec = CardSpec(head, qualifiers + NoCopyInPlay(inPlay))
-
-	/** What the spec is made of, for a client to word it itself: see [CardWording]. */
-	internal val headPart: Head get() = head
-
-	/** The qualifiers, in the order they were added. */
-	internal val qualifierParts: List<Qualifier> get() = qualifiers
 
 	/**
 	 * The noun phrase, without an article: "Treasure other than Copper", "cards costing up to $4".
@@ -143,7 +139,7 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	/** Any card from a pile of several different cards ([fromPile]): "card from the Knights pile". */
 	internal data class FromPile(val pile: KingdomPile) : Head {
 		override fun matches(game: Game, card: CardDef, instance: Card?) = card in pile.kinds
-		override fun noun(plural: Boolean) = "${if (plural) "cards" else "card"} from the ${pile.name} pile"
+		override fun noun(plural: Boolean) = "${if (plural) "cards" else "card"} from the ${cardToken(pile.name)} pile"
 	}
 
 	/**
@@ -152,18 +148,24 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	 */
 	internal data class FromSupplyPile(val pile: SupplyPile) : Head {
 		override fun matches(game: Game, card: CardDef, instance: Card?) = game.supply.homePileOf(card) === pile
-		override fun noun(plural: Boolean) = "${if (plural) "cards" else "card"} from the ${pile.name} pile"
+		override fun noun(plural: Boolean) = "${if (plural) "cards" else "card"} from the ${cardToken(pile.name)} pile"
 	}
 
 	internal data class Named(val card: CardDef) : Head {
 		override fun matches(game: Game, card: CardDef, instance: Card?) = card == this.card
-		override fun noun(plural: Boolean) = if (plural) pluralOf(card.name) else card.name
+		override fun noun(plural: Boolean) = if (plural) pluralOf(card.token) else card.token
 	}
 
 	/** Any of several cards by name ([or]): "Silver or Gold", in the plural "Silvers or Golds". */
 	internal data class AnyNamed(val cards: List<CardDef>) : Head {
 		override fun matches(game: Game, card: CardDef, instance: Card?) = card in cards
 		override fun noun(plural: Boolean) = cards.joinToString(" or ") { Named(it).noun(plural) }
+	}
+
+	/** Any of several heads of different kinds ([or]): "Prize card or Duchy". */
+	internal data class AnyOf(val heads: List<Head>) : Head {
+		override fun matches(game: Game, card: CardDef, instance: Card?) = heads.any { it.matches(game, card, instance) }
+		override fun noun(plural: Boolean) = heads.joinToString(" or ") { it.noun(plural) }
 	}
 
 	/** What narrows a spec: [CostLimit], or one of the kinds here. */
@@ -173,7 +175,7 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	}
 
 	internal data class Except(val card: CardDef) : Qualifier {
-		override val description get() = "other than ${card.name}"
+		override val description get() = "other than ${card.token}"
 		override fun matches(game: Game, card: CardDef) = card != this.card
 	}
 
@@ -191,7 +193,7 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 
 	/** A card's own condition, in its own words ([CardText]: Locusts' "sharing a type with {card}"). */
 	internal class Where(val text: CardText, val test: (CardDef) -> Boolean) : Qualifier {
-		override val description get() = CardWords.say(text)
+		override val description get() = Phrasebook.say(text)
 		override fun matches(game: Game, card: CardDef) = test(card)
 	}
 }
@@ -258,14 +260,17 @@ fun fromPile(pile: KingdomPile): CardSpec = pile.kinds.singleOrNull()?.let(::nam
 /** Any card that belongs to the Supply pile [pile], even after it's empty (Adventures tokens): "a card from the Smithy pile". */
 fun fromPile(pile: SupplyPile): CardSpec = CardSpec(CardSpec.FromSupplyPile(pile))
 
-/** "a Treasure", "an Action card", "an Estate". */
-internal fun withArticle(noun: String) = (if (noun.first().uppercaseChar() in "AEIOU") "an " else "a ") + noun
+/** "a Treasure", "an Action card", "an Estate" (by the name in a card's token: "an {card:Estate}"). */
+internal fun withArticle(noun: String) = (if (noun.removePrefix("{card:").first().uppercaseChar() in "AEIOU") "an " else "a ") + noun
 
-/** Card names add an "s" ("Coppers", "Throne Rooms"); the few that won't can be added here when they come. */
+/**
+ * Card names add an "s" ("Coppers", "Throne Rooms"), after the token, which has the name alone ("{card:Copper}s");
+ * the few that won't can be added here when they come.
+ */
 internal fun pluralOf(name: String) = "${name}s"
 
 /**
- * A prompt for choosing cards, worded from what the choice is: the verb from [purpose], how many from [min], [max] and [optional], the cards from [what], where they are from
+ * A prompt for choosing cards, in rich text (cards and players as tokens, `{card:Gold}`), worded from what the choice is: the verb from [purpose], how many from [min], [max] and [optional], the cards from [what], where they are from
  * [source], and anything the card adds ([suffix], "for +1 Action"). So "You may trash a Treasure from
  * your hand", "Put a Victory card from your hand onto your deck", "Discard any number of cards".
  * Cards that must have different names ([rule]) are "differently named": "Trash 1 to 3 differently named cards".
@@ -299,7 +304,7 @@ internal fun choicePrompt(
  */
 internal fun yesNoPrompt(purpose: Purpose, card: CardDef, suffix: String? = null): String {
 	val (verb, after) = phrasing(purpose)
-	return listOfNotNull(verb, card.name, after, suffix).joinToString(" ") + "?"
+	return listOfNotNull(verb, card.token, after, suffix).joinToString(" ") + "?"
 }
 
 /** "a Treasure", "2 cards", "up to 4 cards", "any number of Coppers". */
@@ -333,11 +338,11 @@ private fun phrasing(purpose: Purpose, doneBy: String? = null): Pair<String, Str
 	Purpose.PASS -> "Pass" to null
 	Purpose.GIVE -> "Choose" to "for ${doneBy ?: "them"} to gain"
 	Purpose.SET_ASIDE -> "Set aside" to null
-	Purpose.REMOVE_FROM_DECK -> "Set aside" to null
+	Purpose.REMOVE_FROM_DECK -> "Put" to null
 	Purpose.INHERIT -> "Set aside" to "with your Estate token"
 	Purpose.RETURN_TO_SUPPLY -> "Return" to "to the Supply"
 	Purpose.TAKE_INTO_HAND -> "Take" to "into your hand"
 	Purpose.LEAVE_IN_DISCARD -> "Leave" to "in your discard pile"
 	Purpose.REACT -> "Reveal" to null
-	Purpose.EXCHANGE -> "Exchange" to "for a Changeling"
+	Purpose.EXCHANGE -> "Exchange" to "for a ${cardToken("Changeling")}"
 }

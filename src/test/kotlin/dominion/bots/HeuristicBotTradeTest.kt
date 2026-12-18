@@ -87,7 +87,7 @@ class HeuristicBotTradeTest {
 		assertEquals(setOf<CardDef>(Silver), upgrade.allowedFor(Estate))
 		assertEquals(setOf<CardDef>(Copper, Silver, Gold), mine.allowedFor(Silver), "Treasures only: not Estate or Duchy")
 		val cheaperSharingAType = GainLimit.cheaper(gainsFor = { trashed ->
-			AnyCard.where(Locusts.Words.SHARING.about(card = trashed)) { gained -> trashed.types.any(gained::isType) }
+			AnyCard.where(Locusts.Phrases.SHARING.about(card = trashed)) { gained -> trashed.types.any(gained::isType) }
 		})
 		assertEquals(setOf<CardDef>(Estate), cheaperSharingAType.allowedFor(Duchy), "Locusts: a cheaper Victory card")
 	}

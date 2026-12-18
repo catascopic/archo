@@ -105,8 +105,8 @@ class PileTokensTest : CardTest(
 	fun `a moved token shows in the log, the owner's status and the Supply listing`() {
 		alice.puts(PileToken.PLUS_CARD, on = Smithy)
 		assertTrue(GameEvent.PileTokenMoved(alice.id, PileToken.PLUS_CARD, "Smithy") in game.log)
-		assertEquals(listOf("+1 Card token on Smithy"), alice.extensions.shown())
-		assertEquals(listOf("Alice's +1 Card token"), pileTokenNotes(game, pile(Smithy)))
+		assertEquals(listOf("+1 Card token on {card:Smithy}"), alice.extensions.shown())
+		assertEquals(listOf("{player:0}'s +1 Card token"), pileTokenNotes(game, pile(Smithy)))
 	}
 
 	// ---- The + tokens ----

@@ -277,7 +277,7 @@ internal class GameRoom(
 		for (remote in remotes.sortedBy { it.seat }) {
 			val prompt = "Cheats are on: set up anything first, like 'give me Village' (or with -d, onto a deck), then Enter to start"
 			PlayerScope(game, game.players[remote.seat]).choose(
-				listOf("Start the game"), OptionChoice(prompt, listOf(Option("Start the game", "Start the game")), ownPrompt = true), inLog = false,
+				listOf("Start the game"), OptionChoice(prompt, listOf(Option("Start the game", "Start the game"))), inLog = false,
 			)
 		}
 	}

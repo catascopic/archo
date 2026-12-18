@@ -123,16 +123,6 @@ class RemoteDeciderTest : CardTest(players = 3) {
 	}
 
 	@Test
-	fun `a question says which cards its prompt and options mention, for the client to color`() = runBlocking {
-		val choice = OptionChoice("What do you do with Gold?", listOf(Option("Gain a Silver", 0), Option("Do nothing", 1)))
-		val answer = async { remote.chooseOption(game, alice, choice) }
-		val question = next<ServerMessage.Question>()
-		assertEquals(listOf("Gold", "Silver"), question.cards)
-		fromClient.send(ClientMessage.Option(question.id, 1))
-		assertEquals(Answer.Chosen(1), answer.await())
-	}
-
-	@Test
 	fun `a choice without a rule sends none`() = runBlocking {
 		val choice = trashChoice(Copper)
 		async { remote.chooseCards(game, alice, choice) }

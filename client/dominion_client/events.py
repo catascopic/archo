@@ -222,7 +222,7 @@ class EventRenderer:
 			case "bonusGiven":
 				return f"{INDENT}{self.subject(event["player"], "get", "gets")} {self.bonus(event["bonus"], event["amount"])}"
 			case "optionsChosen":
-				return f"{INDENT}{self.subject(event["player"], "choose", "chooses")}: {self.screen.paint_in(" and ".join(event["options"]), event.get("cards", []))}"
+				return f"{INDENT}{self.subject(event["player"], "choose", "chooses")}: {self.screen.rich(" and ".join(event["options"]), self.player, self.you)}"
 			case "cardNamed":
 				return f"{INDENT}{self.subject(event["player"], "name", "names")} {self.card(event["card"])}"
 			case "vpTokensTaken":

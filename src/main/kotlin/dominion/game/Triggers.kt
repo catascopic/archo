@@ -385,12 +385,12 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 	val next = if (mustChoose) "Choose which ability resolves next" else "Use an ability?"
 	val occurrence = occurrences.first()
 	val prompt = when (occurrence) {
-		is Occurrence.AttackPlayed -> "${who(occurrence.attack.player)} played ${occurrence.attack.card.def}. Reveal a Reaction?"
-		is Occurrence.CardPlayed -> "You played ${occurrence.play.card.def}. $next"
-		is Occurrence.CardBought -> "${who(occurrence.buyer)} bought ${occurrence.bought.def}. $next"
+		is Occurrence.AttackPlayed -> "${who(occurrence.attack.player)} played ${occurrence.attack.card.token}. Reveal a Reaction?"
+		is Occurrence.CardPlayed -> "You played ${occurrence.play.card.token}. $next"
+		is Occurrence.CardBought -> "${who(occurrence.buyer)} bought ${occurrence.bought.def.token}. $next"
 		// Someone else's gain can set off your abilities too (Monkey), and so can their trashing
 		// one of your cards (Swindler).
-		is Occurrence.CardGained -> "${who(occurrence.gainer)} gained ${occurrence.gained.card.def}. $next"
+		is Occurrence.CardGained -> "${who(occurrence.gainer)} gained ${occurrence.gained.card.token}. $next"
 		is Occurrence.CardTrashed -> "${who(occurrence.trasher)} trashed ${names(occurrences)}. $next"
 		is Occurrence.CardDiscarded -> "${who(occurrence.discarder)} discarded ${names(occurrences)}. $next"
 		is Occurrence.TurnStartingFirst, is Occurrence.TurnStarting -> "Start of your turn. $next"
@@ -449,14 +449,15 @@ private fun occasionOf(occurrences: List<Occurrence>): Occasion {
 	}
 }
 
-/** "You", or the other player's name, to start a prompt. */
-private fun PlayerScope.who(other: Player): String = if (other == player) "You" else other.name
+
+/** "You", or the other player's token, to start a prompt. */
+private fun PlayerScope.who(other: Player): String = other.calledBy(player).replaceFirstChar { it.uppercase() }
 
 /** The cards a batch of trash or discard occurrences is about, for a prompt: "Copper, Estate". */
 private fun names(occurrences: List<Occurrence>): String = occurrences.joinToString { occurrence ->
 	when (occurrence) {
-		is Occurrence.CardTrashed -> occurrence.trashed.card.def.name
-		is Occurrence.CardDiscarded -> occurrence.discarded.card.def.name
+		is Occurrence.CardTrashed -> occurrence.trashed.card.token
+		is Occurrence.CardDiscarded -> occurrence.discarded.card.token
 		else -> error("$occurrence isn't about a trashed or discarded card")
 	}
 }

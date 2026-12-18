@@ -491,11 +491,11 @@ class Ability internal constructor(
 	 */
 	private val setUpIn: Int,
 	/**
-	 * What it does, in a few words from the card code, for the console's status ("+1 VP per
-	 * Action card gained"): only where its behavior is code, which can't say. Null when the
-	 * behavior says it ([CostChange]), or the card's name is enough (Caravan's next turn).
+	 * What it does, in the card's own words (its `Phrases`, worded by the phrasebook), for the status's
+	 * "In effect" lines ("+1 VP per Action card gained"): only where its behavior is code, which can't say.
+	 * Null when the behavior says it ([CostChange]), or the card's name is enough (Caravan's next turn).
 	 */
-	val about: String? = null,
+	val about: CardText? = null,
 	/** What it's called, which players choose it by: its card's name, or a rule's own ("Embargo token"). */
 	val name: String = source?.card?.def?.name ?: error("An ability that isn't a card's needs a name"),
 	/**

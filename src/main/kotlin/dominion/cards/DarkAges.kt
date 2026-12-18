@@ -13,7 +13,7 @@ import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.WordedChoice
-import dominion.game.CardWord
+import dominion.game.CardPhrase
 import dominion.game.NameFor
 import dominion.game.Occurrence
 import dominion.game.Phase
@@ -203,11 +203,11 @@ object Cultist : KingdomCard("Cultist", 5, CardType.ATTACK, CardType.LOOTER), Ac
  * gain 2 Ruins, one at a time.
  */
 object DeathCart : KingdomCard("Death Cart", 4, CardType.LOOTER), Action, WhenGainThis {
-	enum class Words : CardWord { FOR_COINS }
+	enum class Phrases : CardPhrase { FOR_COINS }
 
 	override suspend fun Play.effect() {
 		val itself = listOfNotNull(card.takeIf { canMoveSelf })
-		if (trash(ActionCard, from = hand + itself, optional = true, suffix = Words.FOR_COINS) != null) plusCoins(5)
+		if (trash(ActionCard, from = hand + itself, optional = true, suffix = Phrases.FOR_COINS) != null) plusCoins(5)
 	}
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
@@ -549,13 +549,13 @@ object Squire : KingdomCard("Squire", 2), Action, WhenTrashThis {
  * number of cards for +$1 each: zero both times is fine.
  */
 object Storeroom : KingdomCard("Storeroom", 3), Action {
-	enum class Words : CardWord { FOR_COINS }
+	enum class Phrases : CardPhrase { FOR_COINS }
 
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		val discarded = discardFromHand(0, ANY_NUMBER)
 		draw(discarded.size)
-		val forCoins = discardFromHand(0, ANY_NUMBER, suffix = Words.FOR_COINS)
+		val forCoins = discardFromHand(0, ANY_NUMBER, suffix = Phrases.FOR_COINS)
 		plusCoins(forCoins.size)
 	}
 }

@@ -2,6 +2,7 @@ package dominion.cards
 
 import dominion.game.Action
 import dominion.game.Bonus
+import dominion.game.CardPhrase
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.Play
@@ -21,11 +22,13 @@ import dominion.game.Play
  * again by Throne Room.
  */
 object SnowyVillage : KingdomCard("Snowy Village", 3), Action {
+	enum class Phrases : CardPhrase { NO_ACTIONS }
+
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(4)
 		plusBuys(1)
-		thisTurn { changeBonuses(about = "+Actions give nothing") { bonus, amount -> if (bonus == Bonus.ACTIONS) 0 else amount } }
+		thisTurn { changeBonuses(about = Phrases.NO_ACTIONS) { bonus, amount -> if (bonus == Bonus.ACTIONS) 0 else amount } }
 	}
 }
 

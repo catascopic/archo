@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 /** The words of cards' choices, read from the encyclopedia: their keys, their owners, and filling in numbers. */
 class CardWordsTest : CardTest() {
@@ -24,19 +25,24 @@ class CardWordsTest : CardTest() {
 
 	@Test
 	fun `placeholders take the numbers given, a noun after one is plural unless it's 1, and tokens are left alone`() {
-		assertEquals("Put the 1 card there", fillWords("Put the {n:card} there", WordArgs(n = 1)))
-		assertEquals("Put the 0 cards there", fillWords("Put the {n:card} there", WordArgs(n = 0)))
+		assertEquals("Put the 1 card there", fillWords("Put the {n|card} there", WordArgs(n = 1)))
+		assertEquals("Put the 0 cards there", fillWords("Put the {n|card} there", WordArgs(n = 0)))
+		assertEquals("Gain a {card:Gold}", fillWords("Gain a {card:Gold}", WordArgs()), "a card named in the words is left as it is")
 		assertEquals("+{\$3} (+{\$1} each)", fillWords("+{\$n} (+{\$1} each)", WordArgs(n = 3)))
 		assertEquals("2{VP} and {P}", fillWords("{n}{VP} and {P}", WordArgs(n = 2)))
 	}
 
 	@Test
-	fun `a card or a player fills a placeholder by name, and the player asked is you`() {
+	fun `a card or a player fills a placeholder as a token, the same to everyone`() {
 		val args = WordArgs(card = "Gold", player = bob)
-		assertEquals("Bob discarded Gold", fillWords("{player} discarded {card}", args, to = alice))
-		assertEquals("You discarded Gold", fillWords("{player} discarded {card}", args, to = bob), "capitalized at the start")
-		assertEquals("Discard your cards", fillWords("Discard {player:possessive} cards", args, to = bob))
-		assertEquals("Discard Bob's cards", fillWords("Discard {player:possessive} cards", args, to = alice))
+		assertEquals("{player:1} discarded {card:Gold}", fillWords("{player} discarded {card}", args))
+		assertEquals("Discard {player:1}'s cards", fillWords("Discard {player|poss} cards", args))
+		assertEquals("2 Coin tokens", fillWords("{n|Coin token}", WordArgs(n = 2)), "a noun of two words")
+	}
+
+	@Test
+	fun `rich text reads as plain words, for a log`() {
+		assertEquals("Bob discarded Gold", readable("{player:1} discarded {card:Gold}") { game.players[it].name })
 	}
 
 	@Test
@@ -47,19 +53,19 @@ class CardWordsTest : CardTest() {
 
 	@Test
 	fun `a card's word with values says them, as the encyclopedia words it`() {
-		val words = Oracle.Words.PROMPT.about(player = bob)
+		val words = Oracle.Phrases.PROMPT.about(player = bob)
 		assertEquals("Oracle" to "PROMPT", words.owner.name to words.key)
 		assertEquals(WordArgs(player = bob), words.args)
-		assertNotEquals(CardWords.say(words, alice), CardWords.say(words, bob), "\"Bob's\" to Alice, \"your\" to Bob")
+		assertTrue("{player:1}'s" in Phrasebook.say(words), Phrasebook.say(words))
 	}
 
 	@Test
 	fun `a copy of a card fills the card's placeholder with its name, as its definition does`() {
 		val (copper) = game.put(bob.discard, Copper)
-		val words = Jester.Words.WHO_GAINS.about(card = copper, player = bob)
+		val words = Jester.Phrases.WHO_GAINS.about(card = copper, player = bob)
 		assertEquals(WordArgs(card = "Copper", player = bob), words.args)
-		assertEquals(words.args, Jester.Words.WHO_GAINS.about(card = Copper, player = bob).args)
-		assertNotEquals(CardWords.say(words, alice), CardWords.say(words, bob), "\"Bob discarded\" to Alice, \"You discarded\" to Bob")
+		assertEquals(words.args, Jester.Phrases.WHO_GAINS.about(card = Copper, player = bob).args)
+		assertTrue("{player:1}" in Phrasebook.say(words) && "{card:Copper}" in Phrasebook.say(words), Phrasebook.say(words))
 	}
 
 	@Test
@@ -72,7 +78,6 @@ class CardWordsTest : CardTest() {
 		alice.script.option(NativeVillage.Choice.STASH)
 		play(NativeVillage)
 		val asked = alice.script.optionChoices.last()
-		assertEquals(0, asked.n)
 		assertNotEquals(asked.labels[0], asked.labels[1])
 		assertEquals(labelOf(NativeVillage.Choice.TAKE, 0), asked.labels[1])
 	}

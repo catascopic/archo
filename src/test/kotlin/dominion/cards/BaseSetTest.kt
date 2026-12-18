@@ -399,6 +399,6 @@ class BotGameTest {
  */
 private object NoCards : CardDef("No Cards", 0), Action {
 	override suspend fun Play.effect() {
-		thisTurn { changeBonuses(about = "+Cards give nothing") { bonus, amount -> if (bonus == Bonus.CARDS) 0 else amount } }
+		thisTurn { changeBonuses { bonus, amount -> if (bonus == Bonus.CARDS) 0 else amount } }
 	}
 }

@@ -28,11 +28,11 @@ kotlin {
 	}
 }
 
-// The encyclopedia goes into the jar, where the server reads the words of cards' own from it
-// (dominion.game.CardWords); the rest of data/ stays out.
+// The phrasebook goes into the jar, where the server reads the words of cards' own from it
+// (dominion.game.Phrasebook); the rest of data/ stays out.
 sourceSets.main {
 	resources.srcDir("data")
-	resources.include("encyclopedia.json")
+	resources.include("phrasebook.json")
 }
 
 application {

@@ -3,6 +3,7 @@ package dominion.cards
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.GameEvent
+import dominion.game.JourneyToken
 import dominion.game.MinusCardToken
 import dominion.game.MinusCoinToken
 import dominion.game.MinusToken

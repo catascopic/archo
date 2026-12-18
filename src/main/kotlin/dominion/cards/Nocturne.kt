@@ -10,7 +10,7 @@ import dominion.game.Hex
 import dominion.game.Boon
 import dominion.game.BoonScope
 import dominion.game.WordedChoice
-import dominion.game.CardWord
+import dominion.game.CardPhrase
 import dominion.game.about
 import dominion.game.ActionCard
 import dominion.game.AnyCard
@@ -39,6 +39,7 @@ import dominion.game.WhenGainThis
 import dominion.game.WhenTrashThis
 import dominion.game.Zone
 import dominion.game.attack
+import dominion.game.inWords
 import dominion.game.ofType
 import dominion.game.upTo
 import dominion.game.discardTopBoon
@@ -162,13 +163,13 @@ object Crypt : KingdomCard("Crypt", 5, CardType.DURATION), Night {
  * next turn. What's in play is what's there as each of them chooses.
  */
 object Raider : KingdomCard("Raider", 6, CardType.DURATION, CardType.ATTACK), Night {
-	enum class Words : CardWord { COPY }
+	enum class Phrases : CardPhrase { COPY }
 
 	override suspend fun Play.effect() {
 		attack {
 			if (hand.size >= 5) {
 				val attackersPlay = attacker.inPlay
-				val copy = AnyCard.where(Words.COPY.about(player = attacker.player)) { it in attackersPlay }
+				val copy = AnyCard.where(Phrases.COPY.about(player = attacker.player)) { it in attackersPlay }
 				if (hand.none { copy.matches(game, it) }) revealHand() else discard(copy, from = hand)
 			}
 		}
@@ -247,6 +248,8 @@ object TragicHero : KingdomCard("Tragic Hero", 5), Action {
  * moved it, it can't be set aside.
  */
 object FaithfulHound : KingdomCard("Faithful Hound", 2, CardType.REACTION), Action, WhenDiscardThis {
+	enum class Phrases : CardPhrase { INTO_HAND }
+
 	override val movesThis: Boolean get() = true
 
 	override suspend fun Play.effect() {
@@ -255,7 +258,7 @@ object FaithfulHound : KingdomCard("Faithful Hound", 2, CardType.REACTION), Acti
 
 	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
 		val hound = setAsideFaceUp(card.card, "set aside with Faithful Hound")
-		atEndOfThisTurn(hound.card, about = "puts Faithful Hound into the hand") { putIntoHand(hound) }
+		atEndOfThisTurn(hound.card, about = Phrases.INTO_HAND) { putIntoHand(hound) }
 	}
 }
 
@@ -269,10 +272,12 @@ object FaithfulHound : KingdomCard("Faithful Hound", 2, CardType.REACTION), Acti
  * The cost is the card's as it's gained.
  */
 object Changeling : KingdomCard("Changeling", 3), Night {
+	enum class Phrases : CardPhrase { RULE }
+
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = "gaining a card costing \$3 or more, you may exchange it for a Changeling") {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
 			whenGains(
-				player, about = "may exchange it for a Changeling", movesGainedCard = true,
+				player, movesGainedCard = true,
 				condition = { gained -> gained.card.def != Changeling && costOf(gained.card.def).coins >= 3 && game.canExchange(gained, Changeling) },
 			) { gained ->
 				if (mayDo(Purpose.EXCHANGE, gained.card)) exchange(gained, Changeling)
@@ -294,6 +299,8 @@ object Changeling : KingdomCard("Changeling", 3), Night {
  * still be gained. Setup: the three Zombies go into the trash.
  */
 object Necromancer : KingdomCard("Necromancer", 4), Action {
+	enum class Phrases : CardPhrase { FACE_DOWN }
+
 	/**
 	 * The cards in the trash turned face down this turn. A turn's extension ends with the turn,
 	 * which turns them face up again.
@@ -301,7 +308,7 @@ object Necromancer : KingdomCard("Necromancer", 4), Action {
 	class FaceDown : Extension {
 		val cards = mutableSetOf<Card>()
 
-		override fun shown(): String? = if (cards.isEmpty()) null else "Face down in the trash: ${cards.joinToString { it.def.name }}"
+		override fun shown() = cards.map { Phrases.FACE_DOWN.about(card = it).inWords() }
 	}
 
 	override val inGamesUsingThis = listOf(GameRule.Setup { for (zombie in ZOMBIES) createCard(zombie, trash) })
@@ -393,7 +400,7 @@ object Bard : KingdomCard("Bard", 4, CardType.FATE), Action {
  * until Clean-up stays till that turn's.
  */
 object BlessedVillage : KingdomCard("Blessed Village", 4, CardType.FATE), Action, WhenGainThis {
-	enum class Words : CardWord { TOOK }
+	enum class Phrases : CardPhrase { TOOK, RECEIVES }
 
 	enum class Choice : WordedChoice {
 		NOW,
@@ -407,12 +414,12 @@ object BlessedVillage : KingdomCard("Blessed Village", 4, CardType.FATE), Action
 
 	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
 		val boon = takeBoon() ?: return
-		when (choose(Choice.entries, Words.TOOK.about(card = boon))) {
+		when (choose(Choice.entries, Phrases.TOOK.about(card = boon))) {
 			Choice.NOW -> {
 				receive(boon)
 				finishWith(boon)
 			}
-			Choice.NEXT_TURN -> atStartOfNextTurn(card.card, about = "receives $boon") {
+			Choice.NEXT_TURN -> atStartOfNextTurn(card.card, about = Phrases.RECEIVES.about(card = boon)) {
 				receive(boon)
 				finishWith(boon)
 			}
@@ -425,14 +432,14 @@ object BlessedVillage : KingdomCard("Blessed Village", 4, CardType.FATE), Action
  * front of you, so one that says to keep it until Clean-up isn't kept (*Druid*).
  */
 object Druid : KingdomCard("Druid", 2, CardType.FATE), Action {
-	enum class Words : CardWord { PROMPT }
+	enum class Phrases : CardPhrase { PROMPT }
 
 	override val inGamesUsingThis = listOf(GameRule.Setup { boons?.setAside(3) })
 
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		if (setAsideBoons.isEmpty()) return
-		receive(choose(setAsideBoons, Words.PROMPT))
+		receive(choose(setAsideBoons, Phrases.PROMPT))
 	}
 }
 
@@ -442,7 +449,7 @@ object Druid : KingdomCard("Druid", 2, CardType.FATE), Action {
  * (*Pixie*). Heirloom: Goat.
  */
 object Pixie : KingdomCard("Pixie", 2, CardType.FATE), Action {
-	enum class Words : CardWord { TWICE }
+	enum class Phrases : CardPhrase { TWICE }
 
 	override val inGamesUsingThis = listOf(GameRule.Heirloom(Goat))
 
@@ -450,7 +457,7 @@ object Pixie : KingdomCard("Pixie", 2, CardType.FATE), Action {
 		plusCards(1)
 		plusActions(1)
 		val boon = discardTopBoon() ?: return
-		if (canMoveSelf && mayDo(Purpose.TRASH, card, Words.TWICE.about(card = boon)) && trashSelf()) repeat(2) { receive(boon) }
+		if (canMoveSelf && mayDo(Purpose.TRASH, card, Phrases.TWICE.about(card = boon)) && trashSelf()) repeat(2) { receive(boon) }
 	}
 }
 
@@ -459,11 +466,13 @@ object Pixie : KingdomCard("Pixie", 2, CardType.FATE), Action {
  * gain too, since it's received after (*Tracker*, the 2022 version). Receive a Boon. Heirloom: Pouch.
  */
 object Tracker : KingdomCard("Tracker", 2, CardType.FATE), Action {
+	enum class Phrases : CardPhrase { ONTO_DECK }
+
 	override val inGamesUsingThis = listOf(GameRule.Heirloom(Pouch))
 
 	override suspend fun Play.effect() {
 		plusCoins(1)
-		thisTurn { whenGains(player, about = "may put each gained card onto the deck", movesGainedCard = true) { gained -> mayPutOnDeck(gained) } }
+		thisTurn { whenGains(player, about = Phrases.ONTO_DECK, movesGainedCard = true) { gained -> mayPutOnDeck(gained) } }
 		receiveBoon()
 	}
 }
@@ -473,7 +482,7 @@ object Tracker : KingdomCard("Tracker", 2, CardType.FATE), Action {
  * player, in turn order, may receive it too, before it's discarded (*Sacred Grove*).
  */
 object SacredGrove : KingdomCard("Sacred Grove", 5, CardType.FATE), Action {
-	enum class Words : CardWord { RECEIVE }
+	enum class Phrases : CardPhrase { RECEIVE }
 
 	override suspend fun Play.effect() {
 		plusBuys(1)
@@ -481,7 +490,7 @@ object SacredGrove : KingdomCard("Sacred Grove", 5, CardType.FATE), Action {
 		val boon = takeBoon() ?: return
 		receive(boon)
 		if (!boon.givesCoin) {
-			for (other in others) if (other.yesNo(Words.RECEIVE.about(card = boon))) other.receive(boon)
+			for (other in others) if (other.yesNo(Phrases.RECEIVE.about(card = boon))) other.receive(boon)
 		}
 		finishWith(boon)
 	}
@@ -507,7 +516,7 @@ object Idol : KingdomCard("Idol", 5, CardType.ATTACK, CardType.FATE), Treasure {
  * Fool, or Throne Room's second play, does nothing (*Fool*). Heirloom: Lucky Coin.
  */
 object Fool : KingdomCard("Fool", 3, CardType.FATE), Action {
-	enum class Words : CardWord { NEXT }
+	enum class Phrases : CardPhrase { NEXT }
 
 	override val inGamesUsingThis = listOf(GameRule.Heirloom(LuckyCoin), GameRule.States(listOf(LostInTheWoods)))
 
@@ -517,7 +526,7 @@ object Fool : KingdomCard("Fool", 3, CardType.FATE), Action {
 		// `mapNotNull` keeps what isn't null: fewer than 3 if the Boons run out.
 		val taken = (1..3).mapNotNull { takeBoon() }.toMutableList()
 		while (taken.isNotEmpty()) {
-			val boon = taken.singleOrNull() ?: choose(taken, Words.NEXT)
+			val boon = taken.singleOrNull() ?: choose(taken, Phrases.NEXT)
 			taken -= boon
 			receive(boon)
 			finishWith(boon)
@@ -719,12 +728,12 @@ object CursedGold : CardDef("Cursed Gold", 4, CardType.HEIRLOOM), Treasure {
  * left gains nothing.
  */
 object HauntedMirror : CardDef("Haunted Mirror", 0, CardType.HEIRLOOM), Treasure, WhenTrashThis {
-	enum class Words : CardWord { FOR_GHOST }
+	enum class Phrases : CardPhrase { FOR_GHOST }
 
 	override val coinValue = 1
 
 	override suspend fun PlayerScope.whenTrashThis(card: Tracked) {
-		val action = chooseCard(ActionCard, hand, Purpose.DISCARD, optional = true, suffix = Words.FOR_GHOST) ?: return
+		val action = chooseCard(ActionCard, hand, Purpose.DISCARD, optional = true, suffix = Phrases.FOR_GHOST) ?: return
 		if (discard(action)) gain(Ghost)
 	}
 }
@@ -841,10 +850,10 @@ object TheSeasGift : Boon("The Sea's Gift") {
 
 /** You may discard 3 cards, to gain a Gold: only if 3 were discarded, not all of a smaller hand (*The Sky's Gift*). */
 object TheSkysGift : Boon("The Sky's Gift") {
-	enum class Words : CardWord { FOR_GOLD }
+	enum class Phrases : CardPhrase { FOR_GOLD }
 
 	override suspend fun BoonScope.effect() {
-		if (discardFromHand(3, optional = true, suffix = Words.FOR_GOLD).size == 3) gain(Gold)
+		if (discardFromHand(3, optional = true, suffix = Phrases.FOR_GOLD).size == 3) gain(Gold)
 	}
 }
 
@@ -950,7 +959,7 @@ object Haunting : Hex("Haunting") {
  * costing less than it that shares a type with it (*Locusts*: a "remodel").
  */
 object Locusts : Hex("Locusts") {
-	enum class Words : CardWord { SHARING }
+	enum class Phrases : CardPhrase { SHARING }
 
 	override suspend fun HexScope.effect() {
 		val trashed = trashFromDeck() ?: return
@@ -959,7 +968,7 @@ object Locusts : Hex("Locusts") {
 			return
 		}
 		val types = game.typesOf(trashed.def)
-		val sharing = AnyCard.where(Words.SHARING.about(card = trashed)) { other -> game.typesOf(other).any { it in types } }
+		val sharing = AnyCard.where(Phrases.SHARING.about(card = trashed)) { other -> game.typesOf(other).any { it in types } }
 		gainCard(sharing costing lessThan(trashed.def))
 	}
 }
@@ -1012,13 +1021,13 @@ val Hexes = GameRule.HexDeck(HEXES)
  * takes it from whoever has it.
  */
 object LostInTheWoods : State("Lost in the Woods") {
-	enum class Words : CardWord { FOR_BOON }
+	enum class Phrases : CardPhrase { FOR_BOON }
 
 	override val unique = true
 
 	override fun OngoingScope.whileHeld() {
-		atStartOfEachTurn("may discard a card to receive a Boon") {
-			if (discardFromHand(1, optional = true, suffix = Words.FOR_BOON).isNotEmpty()) receiveBoon()
+		atStartOfEachTurn {
+			if (discardFromHand(1, optional = true, suffix = Phrases.FOR_BOON).isNotEmpty()) receiveBoon()
 		}
 	}
 }
@@ -1030,7 +1039,7 @@ object LostInTheWoods : State("Lost in the Woods") {
  */
 object Deluded : State("Deluded") {
 	override fun OngoingScope.whileHeld() {
-		atStartOfEachBuyPhase("returns Deluded, and can't buy Actions this turn") {
+		atStartOfEachBuyPhase {
 			returnState(Deluded)
 			thisTurn(Deluded.name) { forbidBuyingCards(ActionCard) }
 		}
@@ -1042,11 +1051,13 @@ object Deluded : State("Deluded") {
  * (*Envious*). The other side of Deluded.
  */
 object Envious : State("Envious") {
+	enum class Phrases : CardPhrase { SILVER_AND_GOLD }
+
 	override fun OngoingScope.whileHeld() {
-		atStartOfEachBuyPhase("returns Envious: Silver and Gold make \$1 this turn") {
+		atStartOfEachBuyPhase {
 			returnState(Envious)
 			thisTurn(Envious.name) {
-				changeCoinValues("Silver and Gold make \$1") { card, value -> if (card.def == Silver || card.def == Gold) 1 else value }
+				changeCoinValues(Phrases.SILVER_AND_GOLD) { card, value -> if (card.def == Silver || card.def == Gold) 1 else value }
 			}
 		}
 	}

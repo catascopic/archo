@@ -4,7 +4,7 @@ import unittest
 from dataclasses import FrozenInstanceError
 
 from dominion_client.messages import (
-	AmountAsk, BadMessage, BuyAsk, CardsAsk, Cost, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PhraseRef, PileInfo, PlayerView, YesNoAsk,
+	AmountAsk, BadMessage, BuyAsk, CardsAsk, Cost, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PileInfo, PlayerView, YesNoAsk,
 	ask_from_json,
 )
 
@@ -79,21 +79,6 @@ class ReadingTheView(unittest.TestCase):
 		self.assertEqual(("MAT", 2, False, ["Island"]), (first.zone.kind, first.count, first.face_down, [c.name for c in first.cards]))
 		self.assertEqual((3, True, None), (second.count, second.face_down, second.cards))
 
-	def test_a_cards_question_says_what_its_prompt_is_worded_from(self):
-		ask = ask_from_json({
-			"type": "cards", "purpose": "TRASH", "options": [offered(1, "Copper")], "min": 0, "max": 1, "optional": False,
-			"wording": {
-				"allowed": {"types": ["Treasure"], "except": ["Copper"], "costs": [{"relation": "upTo", "limit": {"coins": 4}}]},
-				"min": 0, "max": 1, "suffix": {"of": "Hamlet", "key": "FOR_ACTION"}, "doneBy": "Bob", "to": "hand",
-			},
-		})
-		wording = ask.wording
-		self.assertEqual(("Treasure",), wording.allowed.types)
-		self.assertEqual(("Copper",), wording.allowed.except_)
-		self.assertEqual(("upTo", Cost(coins=4)), (wording.allowed.costs[0].relation, wording.allowed.costs[0].limit))
-		self.assertEqual((0, 1, PhraseRef("Hamlet", "FOR_ACTION"), "Bob", "hand"), (wording.min, wording.max, wording.suffix, wording.done_by, wording.to))
-		self.assertEqual(((), (), None, None), (wording.allowed.except_types, wording.allowed.where, wording.allowed.names, wording.allowed.not_type))
-
 	def test_a_question_says_where_all_its_cards_are_once(self):
 		hand = {"kind": "HAND", "name": "hand", "owner": 0}
 		discard = {"kind": "DISCARD", "name": "discard pile", "owner": 0}
@@ -128,13 +113,6 @@ class ReadingTheView(unittest.TestCase):
 		several = ask_from_json({"type": "options", "options": ["a", "b"], "count": 1, "keys": keys[:2]})
 		self.assertEqual(2, len(several.keys))
 		self.assertEqual((), ask_from_json({"type": "option", "options": ["a"]}).keys, "an older server sends none")
-
-	def test_the_wording_is_left_out_when_the_card_worded_the_prompt_and_any_number_is_none(self):
-		bare = {"type": "cards", "purpose": "BUY", "options": [], "min": 0, "max": 1, "optional": False}
-		self.assertIsNone(ask_from_json(bare).wording)
-		any_number = ask_from_json(dict(bare, wording={"allowed": {}, "min": 0}))
-		self.assertIsNone(any_number.wording.max)
-		self.assertEqual(((), None), (any_number.wording.allowed.costs, any_number.wording.allowed.types))
 
 	def test_types_now_are_read_by_name_and_none_when_left_out(self):
 		self.assertEqual({}, PlayerView.from_json(view()).types_now)

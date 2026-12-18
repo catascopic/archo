@@ -16,7 +16,6 @@ import dominion.cards.Smithy
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -56,7 +55,7 @@ class CardSpecTest {
 		assertFalse((ActionCard costing lessThan(4)).allows(Smithy))
 		assertTrue(named(Copper).allows(Copper))
 		assertFalse(named(Copper).allows(Silver))
-		assertFalse(AnyCard.where(WarChest.Words.NOT_NAMED) { it != Gold }.allows(Gold))
+		assertFalse(AnyCard.where(WarChest.Phrases.NOT_NAMED) { it != Gold }.allows(Gold))
 	}
 
 	@Test
@@ -78,22 +77,28 @@ class CardSpecTest {
 		assertEquals("a Treasure", TreasureCard.one())
 		assertEquals("an Action card", ActionCard.one())
 		assertEquals("a Victory card", VictoryCard.one())
-		assertEquals("an Estate", named(Estate).one())
+		assertEquals("an {card:Estate}", named(Estate).one())
 		assertEquals("a card", AnyCard.one())
-		assertEquals("a Treasure other than Copper", (TreasureCard except Copper).one())
+		assertEquals("a Treasure other than {card:Copper}", (TreasureCard except Copper).one())
 		assertEquals("a card costing up to \$4", (AnyCard costing upTo(4)).one())
 		assertEquals("an Action card costing less than \$5", (ActionCard costing lessThan(5)).one())
 	}
 
 	@Test
-	fun `names joined with or allow either, and name each, but not with a type`() {
+	fun `names joined with or allow either, and name each`() {
 		val spec = named(Silver) or named(Gold)
 		assertTrue(spec.matches(game, Gold) && spec.matches(game, Silver))
 		assertFalse(spec.matches(game, Copper))
-		assertEquals("a Silver or Gold", spec.one())
-		assertEquals("Silvers or Golds", spec.noun(plural = true))
-		assertEquals("a Copper or Silver or Gold", (named(Copper) or spec).one())
-		assertFailsWith<IllegalArgumentException> { named(Silver) or TreasureCard }
+		assertEquals("a {card:Silver} or {card:Gold}", spec.one())
+		assertEquals("{card:Silver}s or {card:Gold}s", spec.noun(plural = true))
+		assertEquals("a {card:Copper} or {card:Silver} or {card:Gold}", (named(Copper) or spec).one())
+	}
+
+	@Test
+	fun `a type and a name joined with or allow either (Tournament's Prize or Duchy)`() {
+		val spec = ofType(CardType.ACTION) or named(Gold)
+		assertTrue(spec.matches(game, Smithy) && spec.matches(game, Gold))
+		assertFalse(spec.matches(game, Silver))
 	}
 
 	@Test
@@ -125,7 +130,7 @@ class CardSpecTest {
 	fun `plurals`() {
 		assertEquals("Treasures", TreasureCard.noun(plural = true))
 		assertEquals("Action cards", ActionCard.noun(plural = true))
-		assertEquals("Coppers", named(Copper).noun(plural = true))
+		assertEquals("{card:Copper}s", named(Copper).noun(plural = true))
 		assertEquals("cards costing up to \$4", (AnyCard costing upTo(4)).noun(plural = true))
 	}
 
@@ -140,7 +145,7 @@ class CardSpecTest {
 		assertEquals("Trash up to 4 cards from your hand", choicePrompt(Purpose.TRASH, AnyCard, 0, 4, source = "from your hand"))
 		assertEquals("You may discard 2 cards from your hand", choicePrompt(Purpose.DISCARD, AnyCard, 2, 2, optional = true, source = "from your hand"))
 		assertEquals(
-			"Take any number of Coppers from your discard pile into your hand",
+			"Take any number of {card:Copper}s from your discard pile into your hand",
 			choicePrompt(Purpose.TAKE_INTO_HAND, named(Copper), 0, ANY_NUMBER, source = "from your discard pile"),
 		)
 		assertEquals("Gain a card costing up to \$5 to your hand", choicePrompt(Purpose.GAIN, AnyCard costing upTo(5), 1, 1, after = "to your hand"))

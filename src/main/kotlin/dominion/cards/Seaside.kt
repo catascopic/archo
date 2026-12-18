@@ -11,7 +11,7 @@ import dominion.game.FaceDownMat
 import dominion.game.GameEvent
 import dominion.game.GameRule
 import dominion.game.WordedChoice
-import dominion.game.CardWord
+import dominion.game.CardPhrase
 import dominion.game.about
 import dominion.game.Occurrence
 import dominion.game.Phase
@@ -26,6 +26,7 @@ import dominion.game.TreasureCard
 import dominion.game.Trigger
 import dominion.game.Victory
 import dominion.game.attack
+import dominion.game.inWords
 import dominion.game.named
 import dominion.game.upTo
 
@@ -63,6 +64,8 @@ object Astrolabe : KingdomCard("Astrolabe", 3, CardType.DURATION), Treasure {
  * gained card is moved (Watchtower), both abilities stop and Blockade is discarded this turn.
  */
 object Blockade : KingdomCard("Blockade", 4, CardType.ATTACK, CardType.DURATION), Action {
+	enum class Phrases : CardPhrase { CURSE }
+
 	override suspend fun Play.effect() {
 		val gained = gainCardCostingUpTo(4, dest = newFaceUpZone("set aside with Blockade")) ?: return
 		atStartOfNextTurn { putIntoHand(gained) }.alsoRequire(gained)
@@ -71,7 +74,7 @@ object Blockade : KingdomCard("Blockade", 4, CardType.ATTACK, CardType.DURATION)
 			attacker.whileRemains(gained) {
 				val copy = gained.card.def
 				whenGains(
-					victim, about = "$victim gains a Curse on gaining a $copy on their own turn",
+					victim, about = Phrases.CURSE.about(player = victim, card = copy),
 					condition = { it.card.def == copy && game.isTurnOf(victim) }, doneBy = victim,
 				) { gain(Curse) }
 			}
@@ -107,6 +110,8 @@ object Caravan : KingdomCard("Caravan", 4, CardType.DURATION), Action {
  * Lighthouse protect for the whole time, since who's affected is settled when it's played.
  */
 object Corsair : KingdomCard("Corsair", 5, CardType.ATTACK, CardType.DURATION), Action {
+	enum class Phrases : CardPhrase { TRASH }
+
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		atStartOfNextTurn { plusCards(1) }
@@ -116,7 +121,7 @@ object Corsair : KingdomCard("Corsair", 5, CardType.ATTACK, CardType.DURATION), 
 			val victim = player
 			attacker.untilNextTurn {
 				afterPlays(
-					victim, about = "$victim trashes the first Silver or Gold they play in a turn",
+					victim, about = Phrases.TRASH.about(player = victim),
 					condition = { isFirstSilverOrGoldThisTurn() }
 				) {
 					trashSelf()
@@ -178,8 +183,6 @@ object Haven : KingdomCard("Haven", 2, CardType.DURATION), Action {
  * still takes a card from your hand.
  */
 object Island : KingdomCard("Island", 4), Action, Victory {
-	enum class Words : CardWord { PROMPT }
-
 	override val victoryPoints = 2
 
 	/**
@@ -194,8 +197,7 @@ object Island : KingdomCard("Island", 4), Action, Victory {
 		// A lambda rather than `::Mat`, since the mat needs to know whose it is.
 		val mat = player.extensions.getOrPut { Mat(player.id) }.cards
 		moveSelf(mat)
-		val card = chooseCard(Words.PROMPT, hand, Purpose.REMOVE_FROM_DECK, optional = false)
-			?: return
+		val card = chooseCard(AnyCard, hand, Purpose.REMOVE_FROM_DECK, optional = false, into = mat) ?: return
 		game.move(card, mat)
 	}
 }
@@ -234,10 +236,12 @@ object Lookout : KingdomCard("Lookout", 3), Action {
  * time. With two players, the player to your right is your opponent.
  */
 object Monkey : KingdomCard("Monkey", 3, CardType.DURATION), Action {
+	enum class Phrases : CardPhrase { DRAW }
+
 	override suspend fun Play.effect() {
 		untilNextTurn {
 			val right = game.playerToTheRightOf(player)
-			whenGains(right, about = "+1 Card each time $right gains a card") { draw(1) }
+			whenGains(right, about = Phrases.DRAW.about(player = right)) { draw(1) }
 		}
 		atStartOfNextTurn { plusCards(1) }
 	}
@@ -317,12 +321,14 @@ object Pirate : KingdomCard("Pirate", 5, CardType.DURATION, CardType.REACTION), 
  * Duration. Throne Room + Sailor can play two gained Durations, but not one twice.
  */
 object Sailor : KingdomCard("Sailor", 4, CardType.DURATION), Action {
+	enum class Phrases : CardPhrase { PLAY }
+
 	override suspend fun Play.effect() {
 		plusActions(1)
 		thisTurn {
 			// Playing it moves it, so once something else has moved it, Sailor isn't asked.
 			whenGains(
-				player, about = "may play a gained Duration card, once",
+				player, about = Phrases.PLAY,
 				condition = { it.card.isDuration }, movesGainedCard = true
 			) { gained ->
 				if (mayDo(Purpose.PLAY, gained.card)) {
@@ -436,12 +442,12 @@ object Wharf : KingdomCard("Wharf", 5, CardType.DURATION), Action {
  * gains this turn (Pirate's, Blockade's Curses) don't count: those are on your turn.
  */
 object Smugglers : KingdomCard("Smugglers", 3), Action {
-	enum class Words : CardWord { GAINED }
+	enum class Phrases : CardPhrase { GAINED }
 
 	override suspend fun Play.effect() {
 		val right = game.playerToTheRightOf(player)
 		val theyGained = game.lastTurnOf(right)?.gainedBy(right).orEmpty().map { it.def }.toSet()
-		gainCard((AnyCard costing upTo(6)).where(Words.GAINED.about(player = right)) { it in theyGained })
+		gainCard((AnyCard costing upTo(6)).where(Phrases.GAINED.about(player = right)) { it in theyGained })
 	}
 }
 
@@ -479,10 +485,10 @@ val SEASIDE: List<KingdomPile> = listOf(
  * with no Supply pile can be revealed, but nothing goes back and nobody gains.
  */
 object Ambassador : KingdomCard("Ambassador", 3, CardType.ATTACK), Action {
-	enum class Words : CardWord { REVEAL }
+	enum class Phrases : CardPhrase { REVEAL }
 
 	override suspend fun Play.effect() {
-		val revealed = chooseCard(Words.REVEAL, hand, Purpose.RETURN_TO_SUPPLY, optional = false) ?: return
+		val revealed = chooseCard(Phrases.REVEAL, hand, Purpose.RETURN_TO_SUPPLY, optional = false) ?: return
 		reveal(revealed)
 		val returnable = hand.filter { it.def == revealed.def && canReturnToSupply(it.def) }
 		val returning = chooseCards(named(revealed.def), returnable, Purpose.RETURN_TO_SUPPLY, max = 2)
@@ -499,18 +505,18 @@ object Ambassador : KingdomCard("Ambassador", 3, CardType.ATTACK), Action {
  * the last Curse from an Embargoed Curse pile gains it from the token, and the buy gains nothing.
  */
 object Embargo : KingdomCard("Embargo", 2), Action {
-	enum class Words : CardWord { PROMPT }
+	enum class Phrases : CardPhrase { PROMPT, RULE, COUNT }
 
 	/** The Embargo tokens on a Supply pile. */
 	class Tokens : Extension {
 		var count = 0
-		override fun shown() = if (count > 0) "$count Embargo token${if (count > 1) "s" else ""}" else null
+		override fun shown() = listOfNotNull(if (count > 0) Phrases.COUNT.about(n = count).inWords() else null)
 	}
 
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		if (trashSelf()) {
-			val pile = choose(game.supply.piles, Words.PROMPT) { it.name }
+			val pile = choose(game.supply.piles, Phrases.PROMPT)
 			val tokens = pile.extensions.getOrPut(::Tokens)
 			tokens.count += 1
 			game.record(GameEvent.EmbargoTokenAdded(player.id, pile.name, tokens.count))
@@ -519,11 +525,11 @@ object Embargo : KingdomCard("Embargo", 2), Action {
 
 	override val inGamesUsingThis = listOf(
 		// Each token is its own when-buy ability, for whoever buys from its pile.
-		GameRule.GlobalAbilities(about = "buying a card gains a Curse per Embargo token on its pile", name = "Embargo token") {
+		GameRule.GlobalAbilities(about = Phrases.RULE, name = "Embargo token") {
 			for (pile in game.supply.piles) {
 				concerning(pile) {
 					repeat(pile.extensions.get<Tokens>()?.count ?: 0) {
-						whenBuys(player, about = "gains a Curse", condition = { purchase -> purchase.pile == pile }) { gain(Curse) }
+						whenBuys(player, condition = { purchase -> purchase.pile == pile }) { gain(Curse) }
 					}
 				}
 			}
@@ -580,7 +586,7 @@ object Navigator : KingdomCard("Navigator", 4), Action {
  * shuffled first; if it was the only card, top and bottom are the same place, so nothing is asked.
  */
 object PearlDiver : KingdomCard("Pearl Diver", 2), Action {
-	enum class Words : CardWord { PROMPT }
+	enum class Phrases : CardPhrase { PROMPT }
 
 	override suspend fun Play.effect() {
 		plusCards(1)
@@ -589,7 +595,7 @@ object PearlDiver : KingdomCard("Pearl Diver", 2), Action {
 		if (deck.isEmpty()) {
 			putOnDeck(bottom)
 		} else {
-			when (choose(Choice.entries, Words.PROMPT.about(card = bottom), subject = bottom)) {
+			when (choose(Choice.entries, Phrases.PROMPT.about(card = bottom), subject = bottom)) {
 				Choice.TOP -> putOnDeck(bottom)
 				Choice.BOTTOM -> putOnBottomOfDeck(bottom)
 			}
@@ -609,10 +615,12 @@ object PearlDiver : KingdomCard("Pearl Diver", 2), Action {
  * choice. The +$ is counted when chosen, so Throne Room's second play sees a token the first added.
  */
 object PirateShip : KingdomCard("Pirate Ship", 4, CardType.ATTACK), Action {
+	enum class Phrases : CardPhrase { MAT }
+
 	/** The Coin tokens on a player's Pirate Ship mat. They're never spent. */
 	class Mat : Extension {
 		var tokens = 0
-		override fun shown() = if (tokens > 0) "Pirate Ship mat: $tokens Coin token(s)" else null
+		override fun shown() = listOfNotNull(if (tokens > 0) Phrases.MAT.about(n = tokens).inWords() else null)
 	}
 
 	override suspend fun Play.effect() {

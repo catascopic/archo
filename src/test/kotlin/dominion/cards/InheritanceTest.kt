@@ -53,7 +53,7 @@ class InheritanceTest : CardTest(
 		assertTrue(turn.gainedBy(alice).isEmpty(), "setting it aside isn't gaining it")
 
 		assertTrue(GameEvent.EstateTokenMoved(alice.id, Smithy) in game.log)
-		assertEquals(listOf("Estate token on Smithy (on your turns, Estates play it)"), alice.extensions.shown())
+		assertEquals(listOf("Estate token on {card:Smithy} (on their turns, {card:Estate}s play it)"), alice.extensions.shown())
 	}
 
 	@Test

@@ -1,7 +1,6 @@
 """One player's side of a game: what the server sends, shown, and its questions answered by the person at the keyboard."""
 
 import queue
-import re
 import signal
 import threading
 from collections.abc import Callable, Sequence
@@ -13,14 +12,13 @@ from .messages import (
 	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ask_from_json,
 	reply_to,
 )
-from .prompts import option_labels, worded
 from .parsing import (
 	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, parse_yes_no, pick_index, range_hint,
 	written_payment,
 	to_int, tokens,
 )
 from .result import result_lines
-from .screen import NAME_WIDTH, CardBook, Screen, collapse_repeats, join_bonuses
+from .screen import NAME_WIDTH, CardBook, Screen, collapse_repeats, join_bonuses, plain
 
 
 class Quit(Exception):
@@ -636,21 +634,27 @@ class Client:
 
 	def prompt(self, question: dict, ask: Ask) -> str:
 		"""
-		The question's prompt, with the cards it mentions in color: worded here from the question's data where
-		there is enough (prompts.py), otherwise the server's own words. It starts with what's asking (the card
-		being played, the Reaction, the Hex: "Remodel: Trash a card from your hand"), unless it names it already.
+		The question's prompt, the server's rich text as this screen shows it (cards in color, players by name). It starts
+		with what's asking (the card being played, the Reaction, the Hex: "Remodel: Trash a card from your hand"), unless
+		it names it already.
 		"""
-		view, seat = PlayerView.from_json(question["view"]), question["player"]
-		made = worded(ask, view, seat, self.book.cost, self.book.encyclopedia)
-		text, cards = made if made is not None else (question["prompt"], question.get("cards", []))
+		text = question["prompt"]
 		asker = question.get("asker")
-		if asker is not None and not re.search(rf"(?<!\w){re.escape(asker)}(?!\w)", text):
-			text, cards = f"{asker}: {text}", [*cards, asker]
-		return self.screen.paint_in(text, cards)
+		if asker is not None and f"{{card:{asker}}}" not in text:
+			text = f"{{card:{asker}}}: {text}"
+		return self.rich(text)
+
+	def rich(self, text: str) -> str:
+		"""The server's rich text as this screen shows it, this player's own name marked: see Screen.rich."""
+		return self.screen.rich(text, self.name_of, self.you)
+
+	def plain(self, text: str) -> str:
+		"""The server's rich text as plain words, for matching what's typed: see screen.plain."""
+		return plain(text, self.name_of)
 
 	def show_options(self, options: Sequence[str], question: dict) -> None:
 		for i, option in enumerate(options):
-			self.line(f"  {i + 1}) {self.screen.paint_in(option, question.get("cards", []))}")
+			self.line(f"  {i + 1}) {self.rich(option)}")
 
 	def ask(self, question: dict, render: Callable[[], None], parse: Callable[[str], dict]) -> dict:
 		"""
@@ -872,13 +876,13 @@ class Client:
 		return f"{self.screen.paint(name, name.ljust(NAME_WIDTH))} {self.screen.cost(self.book.cost(name))}  ({left} left)"
 
 	def choose_option(self, question: dict, ask: OptionAsk) -> dict:
-		options = option_labels(ask, self.book.encyclopedia)
+		options = ask.options
 
 		def reply(index: int) -> dict:
 			return self.reply(question, "option", index=index)
 
 		# A plain yes or no that isn't about doing something to a card (Chancellor's): no default.
-		if options == ("Yes", "No"):
+		if tuple(options) == ("Yes", "No"):
 			return self.ask_yes_no(question, ask, None, lambda yes: reply(0 if yes else 1))
 
 		def render() -> None:
@@ -886,7 +890,7 @@ class Client:
 			self.line(self.prompt(question, ask))
 			self.show_options(options, question)
 
-		return self.ask(question, render, lambda text: reply(pick_index(text, options)))
+		return self.ask(question, render, lambda text: reply(pick_index(text, [self.plain(option) for option in options])))
 
 	def ask_yes_no(self, question: dict, ask: Ask, default: bool | None, reply: Callable[[bool], dict]) -> dict:
 		"""Asks for y or n. With a default, Enter answers it, and the prompt shows it as the capital letter."""
@@ -899,7 +903,7 @@ class Client:
 		return self.ask(question, render, lambda text: reply(parse_yes_no(text, default)))
 
 	def choose_options(self, question: dict, ask: OptionsAsk) -> dict:
-		options, count = option_labels(ask, self.book.encyclopedia), ask.count
+		options, count = ask.options, ask.count
 		example = " ".join(str(i) for i in range(1, count + 1))
 
 		def render() -> None:
@@ -907,7 +911,7 @@ class Client:
 			self.line(f"{self.prompt(question, ask)} (pick {count}, e.g. \"{example}\")")
 			self.show_options(options, question)
 
-		return self.ask(question, render, lambda text: self.reply(question, "options", indexes=parse_options(text, options, count)))
+		return self.ask(question, render, lambda text: self.reply(question, "options", indexes=parse_options(text, [self.plain(option) for option in options], count)))
 
 	def choose_amount(self, question: dict, ask: AmountAsk) -> dict:
 		"""A number typed, or "pass" where passing is allowed (a bid)."""
@@ -1108,7 +1112,7 @@ class Client:
 				contents = grouped(names_of(zone.cards)) if zone.cards is not None else f"{zone.count} card(s)"
 				self.line(f"{whose} {zone.zone.name}: {contents}")
 			for text in each.tokens:
-				self.line(f"{whose} {text}")
+				self.line(f"{whose} {self.rich(text)}")
 			if each.boons:
 				self.line(f"{whose} Boons: {", ".join(map(self.screen.paint_boon, each.boons))}")
 			if each.hexes:
@@ -1124,14 +1128,14 @@ class Client:
 		if view.in_effect:
 			self.line("In effect:")
 			for text in view.in_effect:
-				self.line(f"  {text}")
+				self.line(f"  {self.rich(text)}")
 
 	def show_supply(self, view: PlayerView) -> None:
 		self.line()
 		for pile in view.supply:
 			top = pile.top
 			# A pile of several different cards (Ruins) says which is on top.
-			shown = ([f"{top.name} on top"] if top is not None and top.name != pile.name else []) + list(pile.notes)
+			shown = ([f"{top.name} on top"] if top is not None and top.name != pile.name else []) + list(map(self.rich, pile.notes))
 			notes = f"  ({", ".join(shown)})" if shown else ""
 			if top is None:
 				# An empty pile has no top card to ask, so it's colored by the types the server sends for it.
@@ -1142,7 +1146,7 @@ class Client:
 			if pile.cards:
 				self.line(f"  {"".ljust(NAME_WIDTH)} {self.screen.in_order(list(pile.cards))}")
 		for text in view.shared:  # shared mats (Trade Route), and this turn's notes (Necromancer's face-down cards)
-			self.line(f"  {text}")
+			self.line(f"  {self.rich(text)}")
 		# A pile of one card shows its cost and count, as above; a pile of several (Rewards), what's in it.
 		for pile in view.other_piles:
 			cards = list(pile.cards or ())
@@ -1152,7 +1156,7 @@ class Client:
 				contents = f"{self.screen.cost(self.book.cost(cards[0]))}  {pile.size} left"
 			else:
 				contents = self.screen.grouped(cards) or "(empty)"
-			self.line(f"  {name} {contents}  ({", ".join(pile.notes)})")
+			self.line(f"  {name} {contents}  ({", ".join(map(self.rich, pile.notes))})")
 		for event in self.book.events:
 			self.line(f"  {self.screen.paint_event(event.ljust(NAME_WIDTH))} {self.screen.cost(self.book.cost(event))}  (Event)")
 		for landmark in self.book.landmarks:

@@ -7,11 +7,13 @@ import dominion.game.CardTest
 import dominion.game.Event
 import dominion.game.EventScope
 import dominion.game.GameEvent
+import dominion.game.JourneyToken
 import dominion.game.MinusCardToken
 import dominion.game.MinusCoinToken
 import dominion.game.Player
 import dominion.game.defs
 import dominion.game.put
+import dominion.game.readable
 import dominion.game.script
 import dominion.game.scriptedGame
 import kotlin.test.AfterTest
@@ -176,7 +178,7 @@ class EventsTest : CardTest(players = 3, kingdom = listOf(Bridge, Village, Smith
 	fun `Expedition says what it does while it lasts`() {
 		alice.script.buy(Expedition)
 		buyPhase(coins = 3)
-		assertEquals(listOf("This turn: Your Clean-up draws 2 more cards (Expedition)"), game.abilities.toList().map { describe(it, alice) })
+		assertEquals(listOf("This turn: Alice's Clean-up draws 2 more cards (Alice's Expedition)"), game.abilities.toList().map { readable(describe(it)) { seat -> game.players[seat].name } })
 	}
 
 	@Test

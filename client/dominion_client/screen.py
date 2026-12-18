@@ -79,6 +79,16 @@ def color_of_types(types: Sequence[str]) -> tuple[int, int, int]:
 # and "{VP}" for a Victory point. The groups are the $'s digits, the Potion, the Debt's digits and the VP. (The server
 # sends text this way since protocol 18, the encyclopedia's text has them too, and this client's own text uses them.)
 TOKEN = re.compile(r"\{(?:\$(\d*)|(P)|D(\d*)|(VP))\}")
+# A thing in the server's rich text (since protocol 38): "{card:Gold}", a card's name (or a pile's, a Boon's, an
+# Event's...), and "{player:1}", another player, by seat. The groups are the kind and the name or seat.
+THING = re.compile(r"\{(card|player):([^}]*)\}")
+
+
+def plain(text: str, player_name: Callable[[int], str]) -> str:
+	"""Rich text as plain words, with no colors: "{card:Gold}" as "Gold", "{player:1}" as the player's name."""
+	return THING.sub(lambda match: player_name(int(match[2])) if match[1] == "player" else match[2], text)
+
+
 COLOR_CODE = re.compile(r"\x1b\[[0-9;]*m")  # what colors text in a terminal, which takes up no room on the screen
 
 
@@ -231,7 +241,8 @@ class Screen:
 	def about_card(self, name: str) -> str:
 		"""What 'cards' says of a card after its name, like "($4, Action): +3 Cards." for Smithy, or "(Landmark): …" with no cost."""
 		parts = [part for part in (self.cost(self.book.printed_cost(name)), "-".join(self.book.printed_types(name))) if part]
-		return f"({", ".join(parts)}): {self.book.summary(name)}"
+		# The text is rich text, with the cards in it marked ({card:Gold}), and no players: str stands in for their names.
+		return f"({", ".join(parts)}): {self.rich(self.book.summary(name), str)}"
 
 	def line(self, text: str = "") -> None:
 		self.write(self.render(text) + "\n")
@@ -253,15 +264,31 @@ class Screen:
 		red, green, blue = self.book.color(name)
 		return f"\x1b[38;2;{red};{green};{blue}m{text}\x1b[0m"
 
-	def paint_in(self, text: str, names: Sequence[str]) -> str:
+	def rich(self, text: str, player_name: Callable[[int], str], you: int | None = None) -> str:
 		"""
-		text with each of these card names in it (the ones the server says it mentions) painted as a card's, if colors
-		are on. Whole words only, the longest name first, and in one pass, so a name inside another isn't painted twice.
+		The server's rich text as this screen shows it: each card in it painted (if colors are on) and each player
+		by name, the one at seat you marked as yours (see own_name), since the server names every player, the one it
+		asks too. Its amounts are left as tokens, for line to put in this screen's symbols.
 		"""
-		if not self.colors or not names:
-			return text
-		pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True)) + r")(?!\w)")
-		return pattern.sub(lambda match: self.paint(match.group()), text)
+		def thing(match: re.Match) -> str:
+			if match[1] != "player":
+				return self.paint_thing(match[2])
+			seat = int(match[2])
+			return self.own_name(player_name(seat)) if seat == you else player_name(seat)
+		return THING.sub(thing, text)
+
+	def own_name(self, name: str) -> str:
+		"""This screen's own player's name, marked: in bold if colors are on, otherwise after an asterisk ("*Bob")."""
+		return f"\x1b[1m{name}\x1b[0m" if self.colors else f"*{name}"
+
+	def paint_thing(self, name: str) -> str:
+		"""Anything card-shaped by name, painted as its kind is: a card by its types, a Boon, Hex or State, an Event, a Landmark."""
+		types = self.book.printed_types(name)
+		for kind, paint in (("Boon", self.paint_boon), ("Hex", self.paint_hex), ("State", self.paint_state),
+				("Event", self.paint_event), ("Landmark", self.paint_landmark)):
+			if kind in types:
+				return paint(name)
+		return self.paint(name)
 
 	def paint_types(self, types: Sequence[str] | None, text: str) -> str:
 		"""text in the color of something with these types (a pile, even a used-up one), if colors are on and there are types."""

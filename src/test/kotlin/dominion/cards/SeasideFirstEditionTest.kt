@@ -372,7 +372,7 @@ private object TokenAdder : CardDef("Token Adder", 0), Action {
 	override suspend fun Play.effect() {}
 
 	override fun OngoingScope.whileInPlay() {
-		whenBuys(player, about = "adds an Embargo token to the first pile") {
+		whenBuys(player) {
 			game.supply.piles.first().extensions.getOrPut(Embargo::Tokens).count += 1
 		}
 	}

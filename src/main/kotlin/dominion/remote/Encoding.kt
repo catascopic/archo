@@ -103,23 +103,6 @@ private fun scoreSourceKind(kind: ScoreSource.Kind): ScoreSourceKind = when (kin
 }
 
 /** An event, as [Sight.see] gave it for one player, as data. */
-/**
- * The names of the game's cards (and kingdom piles, like Knights) that [texts] mention, each once, in
- * the order they first come up: so a client can color them (a prompt's, an option's), without
- * having to look through the words for names itself. A name counts only as a whole word:
- * "Gold" is in "Gain a Gold" but not in "Goldsmith", and the longest name wins ("Sir Michael", not "Sir").
- *
- * `Regex` is Java's `Pattern`. `joinToString("|")` makes the alternation "Smithy|Copper|…"; `(?<!\w)` and
- * `(?!\w)` are look-behind and look-ahead, which check for a word character without using it up.
- */
-internal fun cardsMentioned(game: Game, texts: List<String>): List<String> {
-	val names = (game.cardsInGame.map { it.name } + game.kingdom.map { it.name }).distinct().sortedByDescending { it.length }
-	if (names.isEmpty()) return emptyList()
-	val pattern = Regex(names.joinToString("|", prefix = "(?<!\\w)(?:", postfix = ")(?!\\w)") { Regex.escape(it) })
-	// flatMap: each text gives a list of matches, joined into one list. `.value` is the matched text.
-	return texts.flatMap { text -> pattern.findAll(text).map { it.value }.toList() }.distinct()
-}
-
 internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.TurnStarted -> EventData.TurnStarted(event.player.index, event.turnNumber, event.extra, event.controlledBy?.index)
 	is GameEvent.CardMove -> {
@@ -167,7 +150,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.Drew -> EventData.Drew(event.player.index, event.count)
 	is GameEvent.LookedAt -> EventData.LookedAt(event.player.index, event.count)
 	is GameEvent.BonusGiven -> EventData.BonusGiven(event.player.index, event.bonus.name.lowercase(), event.amount)
-	is GameEvent.OptionsChosen -> EventData.OptionsChosen(event.player.index, event.options.map(::markup), cardsMentioned(game, event.options), event.values.map(::optionKey))
+	is GameEvent.OptionsChosen -> EventData.OptionsChosen(event.player.index, event.options.map(::markup), event.values.map(::optionKey))
 	is GameEvent.CardNamed -> EventData.CardNamed(event.player.index, event.card.name)
 	is GameEvent.VpTokensTaken -> EventData.VpTokensTaken(event.player.index, event.amount, event.total, event.from, event.landmark)
 	is GameEvent.VpMoved -> EventData.VpMoved(event.player.index, event.pile, event.landmark, event.total)
@@ -249,7 +232,7 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 		trash = game.trash.map(::seenCard),
 		// The game's notes (Trade Route's mat), and this turn's (War Chest's names, Necromancer's face-down cards).
 		shared = (game.extensions.shown() + game.currentTurn?.extensions?.shown().orEmpty()).map(::markup),
-		inEffect = inEffect(game, viewer).map(::markup),
+		inEffect = inEffect(game).map(::markup),
 		gameEnd = GameEndInfo(
 			provincesLeft = game.supply.pileNamed(Province.name)?.size ?: 0,
 			coloniesLeft = game.supply.pileNamed(Colony.name)?.size,

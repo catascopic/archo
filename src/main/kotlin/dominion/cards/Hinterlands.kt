@@ -12,7 +12,7 @@ import dominion.game.Destination
 import dominion.game.GainLimit
 import dominion.game.GameRule
 import dominion.game.WordedChoice
-import dominion.game.CardWord
+import dominion.game.CardPhrase
 import dominion.game.about
 import dominion.game.Occurrence
 import dominion.game.Play
@@ -136,11 +136,13 @@ object Oasis : KingdomCard("Oasis", 3), Action {
  * two. A Duration that stays in play isn't discarded, so it can't be chosen.
  */
 object Scheme : KingdomCard("Scheme", 3), Action {
+	enum class Phrases : CardPhrase { ONTO_DECK }
+
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
 		thisTurn {
-			whenDiscards(player, about = "may put an Action card discarded from play onto the deck, once", condition = {
+			whenDiscards(player, about = Phrases.ONTO_DECK, condition = {
 				action, from -> from == inPlay && action.card.isAction
 			}, movesDiscardedCard = true) { action ->
 				if (mayPutOnDeck(action)) endThisAbility()
@@ -353,6 +355,8 @@ object Cartographer : KingdomCard("Cartographer", 5), Action {
  * before any ability of theirs that your gain set off (Monkey can't draw them a Watchtower first).
  */
 object Cauldron : KingdomCard("Cauldron", 5, CardType.ATTACK), Treasure {
+	enum class Phrases : CardPhrase { CURSE }
+
 	override val coinValue = 2
 
 	override suspend fun Play.effect() {
@@ -362,7 +366,7 @@ object Cauldron : KingdomCard("Cauldron", 5, CardType.ATTACK), Treasure {
 			// Inside the block below, `player` is the Cauldron's player, so the victim gets a name first.
 			val victim = player
 			attacker.thisTurn {
-				whenGains(player, about = "the third Action card gained this turn gives $victim a Curse", condition = { gained ->
+				whenGains(player, about = Phrases.CURSE.about(player = victim), condition = { gained ->
 					gained.card.isAction && gainedThisTurn().count { it.isAction } == 3
 				}) {
 					scopeOf(victim).gain(Curse)
@@ -378,10 +382,12 @@ object Cauldron : KingdomCard("Cauldron", 5, CardType.ATTACK), Treasure {
  * Throne Room makes it two cards per buy. Cards gained before it was played give none.
  */
 object Haggler : KingdomCard("Haggler", 5), Action {
+	enum class Phrases : CardPhrase { GAIN }
+
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		thisTurn {
-			whenGains(player, about = "a card bought gains a cheaper non-Victory card", onlyIfBought = true) { bought ->
+			whenGains(player, about = Phrases.GAIN, onlyIfBought = true) { bought ->
 				gainCard(notOfType(CardType.VICTORY) costing lessThan(bought.card.def))
 			}
 		}
@@ -540,6 +546,8 @@ object Cache : KingdomCard("Cache", 5), Treasure, WhenGainThis {
  * gain a Duchess, on anyone's turn.
  */
 object Duchess : KingdomCard("Duchess", 2), Action {
+	enum class Phrases : CardPhrase { RULE }
+
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		for (each in listOf(this) + others) {
@@ -549,8 +557,8 @@ object Duchess : KingdomCard("Duchess", 2), Action {
 	}
 
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = "when you gain a Duchy, you may gain a Duchess") {
-			whenGains(player, about = "may gain a Duchess with each Duchy", condition = { it.card.def == Duchy }) {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
+			whenGains(player, condition = { it.card.def == Duchy }) {
 				gainCard(named(Duchess), optional = true)
 			}
 		},
@@ -659,7 +667,7 @@ object NomadCamp : KingdomCard("Nomad Camp", 4), Action {
  * what you put back. Only the others are attacked: Moat protects them.
  */
 object Oracle : KingdomCard("Oracle", 3, CardType.ATTACK), Action {
-	enum class Words : CardWord { PROMPT }
+	enum class Phrases : CardPhrase { PROMPT }
 
 	override suspend fun Play.effect() {
 		discardOrPutBack(this)
@@ -670,7 +678,7 @@ object Oracle : KingdomCard("Oracle", 3, CardType.ATTACK), Action {
 	private suspend fun PlayerScope.discardOrPutBack(chooser: PlayerScope) {
 		val revealed = revealFromDeck(2).toList()
 		if (revealed.isEmpty()) return
-		when (chooser.choose(Choice.entries, Words.PROMPT.about(player = this.player), subject = revealed.first())) {
+		when (chooser.choose(Choice.entries, Phrases.PROMPT.about(player = this.player), subject = revealed.first())) {
 			Choice.DISCARD -> discardAll(revealed)
 			Choice.PUT_BACK -> putOnDeckInOrder(revealed)
 		}

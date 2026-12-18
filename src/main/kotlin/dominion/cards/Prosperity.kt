@@ -13,7 +13,7 @@ import dominion.game.CardType
 import dominion.game.Extension
 import dominion.game.GameEvent
 import dominion.game.WordedChoice
-import dominion.game.CardWord
+import dominion.game.CardPhrase
 import dominion.game.about
 import dominion.game.NameFor
 import dominion.game.Occurrence
@@ -34,6 +34,7 @@ import dominion.game.WhenGainThis
 import dominion.game.attack
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
+import dominion.game.inWords
 import dominion.game.named
 import dominion.game.upTo
 
@@ -105,7 +106,7 @@ object Watchtower : KingdomCard("Watchtower", 3), Action, GainReaction {
  * its +Actions are no use there, but Treasures it draws can still be played.
  */
 object CrystalBall : KingdomCard("Crystal Ball", 5), Treasure {
-	enum class Words : CardWord { PROMPT }
+	enum class Phrases : CardPhrase { PROMPT }
 
 	override val coinValue = 1
 
@@ -115,7 +116,7 @@ object CrystalBall : KingdomCard("Crystal Ball", 5), Treasure {
 		val top = lookAtTopOfDeck() ?: return
 		val canPlay = top.isAction || top.isTreasure
 		val choices = Choice.entries.filter { it != Choice.PLAY || canPlay }
-		when (choose(choices, Words.PROMPT.about(card = top), subject = top)) {
+		when (choose(choices, Phrases.PROMPT.about(card = top), subject = top)) {
 			Choice.PLAY -> play(top)
 			Choice.TRASH -> trash(top)
 			Choice.DISCARD -> discard(top)
@@ -138,12 +139,14 @@ object CrystalBall : KingdomCard("Crystal Ball", 5), Treasure {
  * Treasure can go onto the deck too.
  */
 object Tiara : KingdomCard("Tiara", 4), Treasure {
+	enum class Phrases : CardPhrase { ONTO_DECK }
+
 	override val coinValue = 0 // it makes no $ of its own
 
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		thisTurn {
-			whenGains(player, about = "may put each gained card onto the deck", movesGainedCard = true) { gained -> mayPutOnDeck(gained) }
+			whenGains(player, about = Phrases.ONTO_DECK, movesGainedCard = true) { gained -> mayPutOnDeck(gained) }
 		}
 		val treasure = chooseCard(TreasureCard, hand, Purpose.PLAY, optional = true) ?: return
 		playAsThroneRoom(treasure, times = 2)
@@ -299,14 +302,14 @@ object Rabble : KingdomCard("Rabble", 5, CardType.ATTACK), Action {
  * stop it.
  */
 object Vault : KingdomCard("Vault", 5), Action {
-	enum class Words : CardWord { TO_DRAW }
+	enum class Phrases : CardPhrase { TO_DRAW }
 
 	override suspend fun Play.effect() {
 		plusCards(2)
 		val discarded = discardFromHand(0, ANY_NUMBER)
 		plusCoins(discarded.size)
 		for (player in others) {
-			val theirs = player.discardFromHand(2, optional = true, suffix = Words.TO_DRAW)
+			val theirs = player.discardFromHand(2, optional = true, suffix = Phrases.TO_DRAW)
 			if (theirs.size == 2) player.draw(1)
 		}
 	}
@@ -401,13 +404,15 @@ object Investment : KingdomCard("Investment", 4), Treasure {
  * not). Two Collections, or one played twice (Tiara), give +2 VP per Action.
  */
 object Collection : KingdomCard("Collection", 5), Treasure {
+	enum class Phrases : CardPhrase { VP }
+
 	override val coinValue = 2
 
 	override suspend fun Play.effect() {
 		produceCoins()
 		plusBuys(1)
 		thisTurn {
-			whenGains(player, about = "+1 VP per Action card gained", condition = { it.card.isAction }) { plusVp(1) }
+			whenGains(player, about = Phrases.VP, condition = { it.card.isAction }) { plusVp(1) }
 		}
 	}
 }
@@ -418,7 +423,7 @@ object Collection : KingdomCard("Collection", 5), Treasure {
  * War Chest's gains: the named cards can still be bought or gained other ways.
  */
 object WarChest : KingdomCard("War Chest", 5), Treasure {
-	enum class Words : CardWord { NOT_NAMED }
+	enum class Phrases : CardPhrase { NOT_NAMED, NAMED }
 
 	override val coinValue = 0 // it gains instead
 
@@ -427,7 +432,7 @@ object WarChest : KingdomCard("War Chest", 5), Treasure {
 			field = mutableListOf<CardDef>()
 		operator fun contains(card: CardDef) = card in named
 		operator fun plusAssign(card: CardDef) { named += card }
-		override fun shown() = if (named.isEmpty()) null else "cards named for War Chest: ${named.joinToString()}"
+		override fun shown() = named.map { Phrases.NAMED.about(card = it).inWords() }
 	}
 
 	override suspend fun Play.effect() {
@@ -436,7 +441,7 @@ object WarChest : KingdomCard("War Chest", 5), Treasure {
 		blocked += playerToLeft.nameACard(NameFor.BLOCK_GAIN, WarChest, about = player,
 			suggestions = game.supply.topCards.map { it.def }.filter { affordable.matches(game, it) && it !in blocked },
 		)
-		gainCard(affordable.where(Words.NOT_NAMED) { it !in blocked })
+		gainCard(affordable.where(Phrases.NOT_NAMED) { it !in blocked })
 	}
 }
 
@@ -446,13 +451,15 @@ object WarChest : KingdomCard("War Chest", 5), Treasure {
  * before Hoard was played. Played twice (Tiara), two Golds per Victory card.
  */
 object Hoard : KingdomCard("Hoard", 6), Treasure {
+	enum class Phrases : CardPhrase { GOLD }
+
 	override val coinValue = 2
 
 	override suspend fun Play.effect() {
 		produceCoins()
 		thisTurn {
 			whenGains(
-				player, about = "a Gold per Victory card bought",
+				player, about = Phrases.GOLD,
 				condition = { it.card.isVictory }, onlyIfBought = true
 			) { gain(Gold) }
 		}
@@ -475,10 +482,12 @@ val PROSPERITY: List<KingdomPile> = listOf(
  * the card first leaves the other with nothing to do, so it isn't asked.
  */
 object RoyalSeal : KingdomCard("Royal Seal", 5), Treasure {
+	enum class Phrases : CardPhrase { ONTO_DECK }
+
 	override val coinValue = 2
 
 	override fun OngoingScope.whileInPlay() {
-		whenGains(player, about = "may put each gained card onto the deck", movesGainedCard = true) { gained -> mayPutOnDeck(gained) }
+		whenGains(player, about = Phrases.ONTO_DECK, movesGainedCard = true) { gained -> mayPutOnDeck(gained) }
 	}
 }
 
@@ -531,12 +540,12 @@ object CountingHouse : KingdomCard("Counting House", 5), Action {
  * each of them even if the other's pile is empty.
  */
 object Mountebank : KingdomCard("Mountebank", 5, CardType.ATTACK), Action {
-	enum class Words : CardWord { OR_CURSE }
+	enum class Phrases : CardPhrase { OR_CURSE }
 
 	override suspend fun Play.effect() {
 		plusCoins(2)
 		attack {
-			if (discard(named(Curse), from = hand, optional = true, suffix = Words.OR_CURSE) == null) {
+			if (discard(named(Curse), from = hand, optional = true, suffix = Phrases.OR_CURSE) == null) {
 				gain(Curse)
 				gain(Copper)
 			}
@@ -568,12 +577,14 @@ object Contraband : KingdomCard("Contraband", 5), Treasure {
  * doesn't make two.
  */
 object Talisman : KingdomCard("Talisman", 4), Treasure {
+	enum class Phrases : CardPhrase { COPY }
+
 	override val coinValue = 1
 
 	override fun OngoingScope.whileInPlay() {
 		whenBuys(
 			player,
-			about = "gains a copy of each non-Victory card bought for \$4 or less",
+			about = Phrases.COPY,
 			// "$4 or less" has no Potion or Debt in it.
 			condition = { upTo(4).allows(it.cost) && !it.bought.isVictory },
 		) { purchase -> gainCopyOf(purchase.bought.def) }
@@ -586,6 +597,8 @@ object Talisman : KingdomCard("Talisman", 4), Treasure {
  * played (Throne Room). Gaining without buying gives nothing.
  */
 object Goons : KingdomCard("Goons", 6, CardType.ATTACK), Action {
+	enum class Phrases : CardPhrase { VP }
+
 	override suspend fun Play.effect() {
 		plusBuys(1)
 		plusCoins(2)
@@ -593,7 +606,7 @@ object Goons : KingdomCard("Goons", 6, CardType.ATTACK), Action {
 	}
 
 	override fun OngoingScope.whileInPlay() {
-		whenBuys(player, about = "+1 VP per card bought") { plusVp(1) }
+		whenBuys(player, about = Phrases.VP) { plusVp(1) }
 	}
 }
 
@@ -605,16 +618,18 @@ object Goons : KingdomCard("Goons", 6, CardType.ATTACK), Action {
  * (Lurker) doesn't move it, and nor does gaining a card from the trash.
  */
 object TradeRoute : KingdomCard("Trade Route", 3), Action {
+	enum class Phrases : CardPhrase { RULE, TOKEN, MAT }
+
 	/** Whether a Supply pile still has its Trade Route token: Trade Route's setup puts one on each Victory pile. */
 	class Token : Extension {
 		var onPile = false
-		override fun shown() = if (onPile) "Trade Route token" else null
+		override fun shown() = listOfNotNull(if (onPile) Phrases.TOKEN.inWords() else null)
 	}
 
 	/** The Coin tokens on the Trade Route mat, which everyone shares. */
 	class Mat : Extension {
 		var tokens = 0
-		override fun shown() = "Trade Route mat: $tokens Coin token(s)"
+		override fun shown() = listOf(Phrases.MAT.about(n = tokens).inWords())
 	}
 
 	override suspend fun Play.effect() {
@@ -632,14 +647,14 @@ object TradeRoute : KingdomCard("Trade Route", 3), Action {
 			}
 		},
 		GameRule.GlobalAbilities(
-			about = "the first card gained from a pile with a Trade Route token moves it to the mat",
+			about = Phrases.RULE,
 			name = "Trade Route token",
 		) {
 			// One for every pile setup put a token on, whether the token has moved since or not.
 			for (pile in game.supply.piles) {
 				val token = pile.extensions.get<Token>() ?: continue
 				concerning(pile) {
-					whenGains(player, about = "moves the ${pile.name} pile's token to the mat", from = pile, condition = { token.onPile }) {
+					whenGains(player, from = pile, condition = { token.onPile }) {
 						token.onPile = false
 						val mat = game.extensions.getOrPut(::Mat)
 						mat.tokens += 1

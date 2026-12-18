@@ -211,7 +211,7 @@ class Cards(unittest.TestCase):
 	def test_the_cards_a_choice_mentions_are_in_color(self):
 		screen = Screen(colors=True)
 		screen.book = CardBook(CARDS)
-		chose = {"event": {"type": "optionsChosen", "player": 0, "options": ["Gain a Silver"], "cards": ["Silver"]}}
+		chose = {"event": {"type": "optionsChosen", "player": 0, "options": ["Gain a {card:Silver}"]}}
 		self.assertIn(screen.paint("Silver"), lines_of(chose, colors=True)[0])
 
 	def test_cards_put_onto_a_deck_are_logged_whoever_chose_to_put_them_there(self):

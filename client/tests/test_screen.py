@@ -5,7 +5,7 @@ import unittest
 
 from dominion_client.client import Client
 from dominion_client.messages import Cost, OrderAsk, PlayerView, ask_from_json
-from dominion_client.screen import CardBook, Screen, add_display_options, collapse_repeats, join_bonuses
+from dominion_client.screen import CardBook, Screen, add_display_options, collapse_repeats, join_bonuses, plain
 
 from .fixtures import CARDS, view
 
@@ -63,6 +63,14 @@ class ShowingCosts(unittest.TestCase):
 		screen.book = CardBook(["Copper"], landmarks=["Wall"])
 		self.assertEqual("(Landmark): When scoring, -1{VP} per card you have after the first 15.", screen.about_card("Wall"))
 
+	def test_a_cards_text_shows_the_cards_it_names_painted(self):
+		plain_screen = Screen("plain")
+		plain_screen.book = CardBook(["Baron"])
+		self.assertNotIn("{card:", plain_screen.about_card("Baron"), "plain words with colors off")
+		screen = Screen(colors=True)
+		screen.book = CardBook(["Baron"])
+		self.assertIn(screen.paint("Estate"), screen.about_card("Baron"))
+
 
 class Showing(unittest.TestCase):
 	def test_cards_are_listed_by_type_then_cost(self):
@@ -103,34 +111,43 @@ class Showing(unittest.TestCase):
 		screen.book = CardBook(CARDS)
 		self.assertEqual("\x1b[38;2;240;200;40mCopper\x1b[0m", screen.paint("Copper"))
 
-	def test_the_names_a_question_mentions_are_painted_where_they_are_in_the_text(self):
+	def test_rich_text_shows_cards_painted_and_players_by_name(self):
 		screen = Screen(colors=True)
 		screen.book = CardBook(CARDS)
-		self.assertEqual(f"Gain a {screen.paint("Copper")} or an {screen.paint("Estate")}", screen.paint_in("Gain a Copper or an Estate", ["Estate", "Copper"]))
-		self.assertEqual("Coppersmith", screen.paint_in("Coppersmith", ["Copper"]), "a name is a whole word")
-		self.assertEqual("Gain a Copper", Screen().paint_in("Gain a Copper", ["Copper"]), "plain with colors off")
-		self.assertEqual("Gain a Copper", screen.paint_in("Gain a Copper", []), "only the names it's told")
+		names = ["Ann", "Bob"].__getitem__
+		self.assertEqual(f"Gain a {screen.paint("Copper")} or an {screen.paint("Estate")}", screen.rich("Gain a {card:Copper} or an {card:Estate}", names))
+		self.assertEqual("Bob's hand, {$3}", screen.rich("{player:1}'s hand, {$3}", names), "amounts are left for line")
+		self.assertEqual("Copper", Screen().rich("{card:Copper}", names), "plain with colors off")
+		self.assertEqual("Copper or Bob", plain("{card:Copper} or {player:1}", names))
+
+	def test_rich_text_marks_your_own_name(self):
+		names = ["Ann", "Bob"].__getitem__
+		self.assertEqual("*Bob gains a Curse, as Ann does", Screen().rich("{player:1} gains a {card:Curse}, as {player:0} does", names, you=1))
+		screen = Screen(colors=True)
+		self.assertEqual(f"{screen.own_name("Bob")}'s hand", screen.rich("{player:1}'s hand", names, you=1))
+		self.assertNotEqual("Bob", screen.own_name("Bob"), "bold with colors on")
+		self.assertEqual("Bob", screen.rich("{player:1}", names), "no one is marked with no seat given")
 
 	def test_a_question_s_options_and_prompt_have_the_cards_they_mention_painted(self):
 		shown = []
 		client = Client(Screen(colors=True, write=shown.append), lambda: None)
 		client.screen.book = CardBook(CARDS)
-		question = {"prompt": "Move your token to a pile", "cards": ["Silver", "Copper"]}
-		client.show_options(["Silver", "Copper", "Skip"], question)
+		question = {"prompt": "Move your token to a pile"}
+		client.show_options(["{card:Silver}", "{card:Copper}", "Skip"], question)
 		text = "".join(shown)
 		self.assertIn(client.screen.paint("Silver"), text)
 		self.assertIn(client.screen.paint("Copper"), text)
 		self.assertIn("Skip", text.replace(client.screen.paint("Silver"), "").replace(client.screen.paint("Copper"), ""))
-		self.assertEqual("Gold: " + client.screen.paint("Silver"), client.prompt({"prompt": "Gold: Silver", "cards": ["Silver"], "view": view(), "player": 0}, ask_from_json({"type": "option", "options": ["a"], "ownPrompt": True})))
+		self.assertEqual("Gold: " + client.screen.paint("Silver"), client.prompt({"prompt": "Gold: {card:Silver}", "view": view(), "player": 0}, ask_from_json({"type": "option", "options": ["a"]})))
 
 	def test_a_prompt_starts_with_what_s_asking_unless_it_names_it(self):
 		client = Client(Screen(colors=True, write=lambda text: None), lambda: None)
 		client.screen.book = CardBook(CARDS)
-		ask = ask_from_json({"type": "option", "options": ["a"], "ownPrompt": True})
+		ask = ask_from_json({"type": "option", "options": ["a"]})
 		question = {"prompt": "Trash a card", "view": view(), "player": 0}
 		self.assertEqual(client.screen.paint("Remodel") + ": Trash a card", client.prompt({**question, "asker": "Remodel"}, ask))
 		self.assertEqual("Trash a card", client.prompt(question, ask), "the engine's own questions name nothing")
-		named = {**question, "prompt": "Reveal Moat?", "cards": ["Moat"], "asker": "Moat"}
+		named = {**question, "prompt": "Reveal {card:Moat}?", "asker": "Moat"}
 		self.assertEqual("Reveal " + client.screen.paint("Moat") + "?", client.prompt(named, ask), "named once")
 
 	def test_cards_to_put_back_in_an_order_are_painted(self):

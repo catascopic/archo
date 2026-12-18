@@ -14,10 +14,10 @@ import kotlin.reflect.cast
  */
 interface Extension {
 	/**
-	 * What players see of it (the console's status and Supply listing), or null for nothing
-	 * (no tokens). By default nothing, for data players don't see.
+	 * What players see of it (the status and the Supply listing), a line each, in rich text (`{card:Gold}`): card
+	 * code's in its own words (`Phrases.X.about(...).inWords()`). By default nothing, for data players don't see.
 	 */
-	fun shown(): String? = null
+	fun shown(): List<String> = emptyList()
 }
 
 /**
@@ -61,7 +61,7 @@ class Extensions internal constructor() {
 	internal fun <T : Extension> get(type: KClass<T>): T? = values[type]?.let(type::cast)
 
 	/** What players can see of this bag: what each value shows, in the order they were first used. */
-	fun shown(): List<String> = values.values.mapNotNull { it.shown() }
+	fun shown(): List<String> = values.values.flatMap { it.shown() }
 
 	override fun toString() = values.values.toString()
 }

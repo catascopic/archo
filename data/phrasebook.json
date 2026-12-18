@@ -1,0 +1,601 @@
+{
+  "Merchant": {
+    "phrases": {
+      "FIRST_SILVER": "+{$1} for the first {card:Silver} played"
+    }
+  },
+  "Courtier": {
+    "options": {
+      "ACTION": "+1 Action",
+      "BUY": "+1 Buy",
+      "COINS": "+{$3}",
+      "GOLD": "Gain a {card:Gold}"
+    },
+    "phrases": {
+      "PER_TYPE": "Choose one per type of {card}"
+    }
+  },
+  "Lurker": {
+    "options": {
+      "TRASH": "Trash an Action card from the Supply",
+      "GAIN": "Gain an Action card from the trash"
+    }
+  },
+  "Minion": {
+    "options": {
+      "COINS": "+{$2}",
+      "ATTACK": "Discard your hand, +4 Cards; others with 5+ cards in hand discard theirs and draw 4"
+    }
+  },
+  "Nobles": {
+    "options": {
+      "CARDS": "+3 Cards",
+      "ACTIONS": "+2 Actions"
+    }
+  },
+  "Pawn": {
+    "options": {
+      "CARD": "+1 Card",
+      "ACTION": "+1 Action",
+      "BUY": "+1 Buy",
+      "COIN": "+{$1}"
+    }
+  },
+  "Steward": {
+    "options": {
+      "CARDS": "+2 Cards",
+      "COINS": "+{$2}",
+      "TRASH": "Trash 2 cards from your hand"
+    }
+  },
+  "Torturer": {
+    "options": {
+      "DISCARD": "Discard 2 cards",
+      "CURSE": "Gain a {card:Curse} to your hand"
+    }
+  },
+  "Coppersmith": {
+    "phrases": {
+      "COPPER": "{card:Copper} makes {$1} more"
+    }
+  },
+  "Native Village": {
+    "options": {
+      "STASH": "Put your top card face down on your {card:Native Village} mat",
+      "TAKE": "Put the {n|card} on your {card:Native Village} mat into your hand"
+    }
+  },
+  "Monkey": {
+    "phrases": {
+      "DRAW": "+1 Card each time {player} gains a card"
+    }
+  },
+  "Smugglers": {
+    "phrases": {
+      "GAINED": "that {player} gained on their last turn"
+    }
+  },
+  "Blockade": {
+    "phrases": {
+      "CURSE": "{player} gains a {card:Curse} on gaining a {card} on their own turn"
+    }
+  },
+  "Sailor": {
+    "phrases": {
+      "PLAY": "may play a gained Duration card, once"
+    }
+  },
+  "Corsair": {
+    "phrases": {
+      "TRASH": "{player} trashes the first {card:Silver} or {card:Gold} they play in a turn"
+    }
+  },
+  "Ambassador": {
+    "phrases": {
+      "REVEAL": "Reveal a card from your hand, to return up to 2 copies of it to the Supply"
+    }
+  },
+  "Embargo": {
+    "phrases": {
+      "PROMPT": "Add an {card:Embargo} token to a Supply pile",
+      "RULE": "buying a card gains a {card:Curse} per {card:Embargo} token on its pile",
+      "COUNT": "{card:Embargo} tokens: {n}"
+    }
+  },
+  "Navigator": {
+    "options": {
+      "PUT_BACK": "Put them back in any order",
+      "DISCARD": "Discard them all"
+    }
+  },
+  "Pearl Diver": {
+    "options": {
+      "TOP": "Put it on top",
+      "BOTTOM": "Put it back on the bottom"
+    },
+    "phrases": {
+      "PROMPT": "You look at the bottom card of your deck, {card}"
+    }
+  },
+  "Pirate Ship": {
+    "options": {
+      "COINS": "+{$n}",
+      "RAID": "Raid: each other player reveals their top 2 cards and trashes a Treasure you choose"
+    },
+    "phrases": {
+      "MAT": "{card:Pirate Ship} mat: {n|Coin token}"
+    }
+  },
+  "Investment": {
+    "options": {
+      "COINS": "+{$1}",
+      "VP": "Trash this to reveal your hand for +1 VP per differently named Treasure"
+    }
+  },
+  "Tiara": {
+    "phrases": {
+      "ONTO_DECK": "may put each gained card onto the deck"
+    }
+  },
+  "Collection": {
+    "phrases": {
+      "VP": "+1 VP per Action card gained"
+    }
+  },
+  "Crystal Ball": {
+    "options": {
+      "PLAY": "Play it",
+      "TRASH": "Trash it",
+      "DISCARD": "Discard it",
+      "PUT_BACK": "Put it back"
+    },
+    "phrases": {
+      "PROMPT": "You look at your top card, {card}: what do you do with it?"
+    }
+  },
+  "Vault": {
+    "phrases": {
+      "TO_DRAW": "to draw a card"
+    }
+  },
+  "War Chest": {
+    "phrases": {
+      "NOT_NAMED": "that wasn't named for {card:War Chest} this turn",
+      "NAMED": "named for {card:War Chest}: {card}"
+    }
+  },
+  "Hoard": {
+    "phrases": {
+      "GOLD": "a {card:Gold} per Victory card bought"
+    }
+  },
+  "Goons": {
+    "phrases": {
+      "VP": "+1 VP per card bought"
+    }
+  },
+  "Mountebank": {
+    "phrases": {
+      "OR_CURSE": "(or gain a {card:Curse} and a {card:Copper})"
+    }
+  },
+  "Royal Seal": {
+    "phrases": {
+      "ONTO_DECK": "may put each gained card onto the deck"
+    }
+  },
+  "Talisman": {
+    "phrases": {
+      "COPY": "gains a copy of each non-Victory card bought for {$4} or less"
+    }
+  },
+  "Trade Route": {
+    "phrases": {
+      "RULE": "the first card gained from a pile with a {card:Trade Route} token moves it to the mat",
+      "TOKEN": "{card:Trade Route} token",
+      "MAT": "{card:Trade Route} mat: {n|Coin token}"
+    }
+  },
+  "Herbalist": {
+    "phrases": {
+      "ONTO_DECK": "may put a Treasure discarded from play onto the deck, once"
+    }
+  },
+  "Possession": {
+    "phrases": {
+      "SET_ASIDE": "{player|poss} trashed cards are set aside",
+      "RETURNED": "{player|poss} cards set aside by {card:Possession} go to their discard pile"
+    }
+  },
+  "Farrier": {
+    "phrases": {
+      "DRAW": "+{n|Card}"
+    }
+  },
+  "Hamlet": {
+    "phrases": {
+      "FOR_ACTION": "for +1 Action",
+      "FOR_BUY": "for +1 Buy"
+    }
+  },
+  "Young Witch": {
+    "phrases": {
+      "OR_CURSE": "(the Bane), or gain a {card:Curse}"
+    }
+  },
+  "Footpad": {
+    "phrases": {
+      "RULE": "anyone who gains a card in an Action phase draws a card"
+    }
+  },
+  "Jester": {
+    "options": {
+      "THEY_GAIN": "They gain a copy",
+      "YOU_GAIN": "You gain a copy"
+    },
+    "phrases": {
+      "WHO_GAINS": "{player} discarded {card}: who gains a copy?"
+    }
+  },
+  "Courser": {
+    "options": {
+      "CARDS": "+2 Cards",
+      "ACTIONS": "+2 Actions",
+      "COINS": "+{$2}",
+      "SILVERS": "Gain 4 Silvers"
+    }
+  },
+  "Doctor": {
+    "options": {
+      "TRASH": "Trash it",
+      "DISCARD": "Discard it",
+      "PUT_BACK": "Put it back"
+    },
+    "phrases": {
+      "PROMPT": "You look at your top card, {card}: what do you do with it?"
+    }
+  },
+  "Trusty Steed": {
+    "options": {
+      "CARDS": "+2 Cards",
+      "ACTIONS": "+2 Actions",
+      "COINS": "+{$2}",
+      "SILVERS": "Gain 4 Silvers and put your deck into your discard pile"
+    }
+  },
+  "Develop": {
+    "options": {
+      "MORE_FIRST": "The one costing {$1} more first",
+      "LESS_FIRST": "The one costing {$1} less first"
+    }
+  },
+  "Scheme": {
+    "phrases": {
+      "ONTO_DECK": "may put an Action card discarded from play onto the deck, once"
+    }
+  },
+  "Spice Merchant": {
+    "options": {
+      "CARDS": "+2 Cards, +1 Action",
+      "COINS": "+1 Buy, +{$2}"
+    }
+  },
+  "Weaver": {
+    "options": {
+      "SILVERS": "Gain two Silvers",
+      "CARD": "Gain a card costing up to {$4}"
+    }
+  },
+  "Cauldron": {
+    "phrases": {
+      "CURSE": "the third Action card gained this turn gives {player} a {card:Curse}"
+    }
+  },
+  "Haggler": {
+    "phrases": {
+      "GAIN": "a card bought gains a cheaper non-Victory card"
+    }
+  },
+  "Duchess": {
+    "phrases": {
+      "RULE": "when you gain a {card:Duchy}, you may gain a {card:Duchess}"
+    }
+  },
+  "Oracle": {
+    "options": {
+      "DISCARD": "Discard them",
+      "PUT_BACK": "Put them back"
+    },
+    "phrases": {
+      "PROMPT": "Discard {player|poss} revealed cards, or put them back?"
+    }
+  },
+  "Catacombs": {
+    "options": {
+      "TAKE": "Put them into your hand",
+      "DISCARD": "Discard them, +3 Cards"
+    }
+  },
+  "Count": {
+    "options": {
+      "First.DISCARD": "Discard 2 cards",
+      "First.TOP_DECK": "Put a card from your hand onto your deck",
+      "First.COPPER": "Gain a {card:Copper}",
+      "Second.COINS": "+{$3}",
+      "Second.TRASH_HAND": "Trash your hand",
+      "Second.DUCHY": "Gain a {card:Duchy}"
+    }
+  },
+  "Death Cart": {
+    "phrases": {
+      "FOR_COINS": "for +{$5}"
+    }
+  },
+  "Graverobber": {
+    "options": {
+      "GAIN": "Gain a card costing from {$3} to {$6} from the trash, onto your deck",
+      "REMODEL": "Trash an Action card from your hand, and gain a card costing up to {$3} more"
+    }
+  },
+  "Hunting Grounds": {
+    "options": {
+      "DUCHY": "Gain a {card:Duchy}",
+      "ESTATES": "Gain 3 Estates"
+    }
+  },
+  "Squire": {
+    "options": {
+      "ACTIONS": "+2 Actions",
+      "BUYS": "+2 Buys",
+      "SILVER": "Gain a {card:Silver}"
+    }
+  },
+  "Storeroom": {
+    "phrases": {
+      "FOR_COINS": "for +{$1} each"
+    }
+  },
+  "Survivors": {
+    "options": {
+      "DISCARD": "Discard them",
+      "PUT_BACK": "Put them back in any order"
+    }
+  },
+  "Amulet": {
+    "options": {
+      "COINS": "+{$1}",
+      "TRASH": "Trash a card from your hand",
+      "SILVER": "Gain a {card:Silver}"
+    }
+  },
+  "Gear": {
+    "phrases": {
+      "TAKE_BACK": "face down, to take back next turn"
+    }
+  },
+  "Haunted Woods": {
+    "phrases": {
+      "PUTS_HAND_ON_DECK": "{player} puts their hand onto their deck on gaining a card they bought"
+    }
+  },
+  "Miser": {
+    "options": {
+      "COPPER": "Put a {card:Copper} from your hand onto your Tavern mat",
+      "COINS": "+{$n} (+{$1} per {card:Copper} on your Tavern mat)"
+    }
+  },
+  "Swamp Hag": {
+    "phrases": {
+      "CURSE": "{player} gains a {card:Curse} on gaining a card they bought"
+    }
+  },
+  "Teacher": {
+    "phrases": {
+      "WHICH_TOKEN": "Move which token to an Action Supply pile with none of your tokens?"
+    }
+  },
+  "Quest": {
+    "options": {
+      "ATTACK": "Discard an Attack",
+      "CURSES": "Discard 2 Curses",
+      "SIX_CARDS": "Discard 6 cards",
+      "NOTHING": "Discard nothing"
+    },
+    "phrases": {
+      "PROMPT": "Discard for a {card:Gold}?"
+    }
+  },
+  "Save": {
+    "phrases": {
+      "INTO_HAND": "puts the card set aside into the hand"
+    }
+  },
+  "Travelling Fair": {
+    "phrases": {
+      "ONTO_DECK": "may put each gained card onto the deck"
+    }
+  },
+  "Sprawling Castle": {
+    "options": {
+      "DUCHY": "Gain a {card:Duchy}",
+      "ESTATES": "Gain 3 Estates"
+    }
+  },
+  "Charm": {
+    "options": {
+      "BUY_AND_COINS": "+1 Buy and +{$2}",
+      "GAIN_ANOTHER": "The next time you gain a card this turn, you may gain a different one with the same cost"
+    },
+    "phrases": {
+      "NEXT_GAIN": "the next card gained brings another with the same cost"
+    }
+  },
+  "Enchantress": {
+    "phrases": {
+      "FIRST_ACTION": "{player|poss} first Action on their turn gives +1 Card and +1 Action instead"
+    }
+  },
+  "Groundskeeper": {
+    "phrases": {
+      "VP": "+1 VP per Victory card gained"
+    }
+  },
+  "Wild Hunt": {
+    "options": {
+      "DRAW": "+3 Cards and add 1 VP to the {card:Wild Hunt} pile",
+      "ESTATE": "Gain an {card:Estate} and take the VP from the {card:Wild Hunt} pile"
+    }
+  },
+  "Annex": {
+    "phrases": {
+      "REST_SHUFFLED": "(the rest are shuffled into your deck)"
+    }
+  },
+  "Tax": {
+    "phrases": {
+      "PROMPT": "Add {D2} to a Supply pile",
+      "RULE": "gaining a card in your Buy phase takes the Debt from its pile"
+    }
+  },
+  "Aqueduct": {
+    "phrases": {
+      "RULE": "gaining a Treasure moves 1 VP from its pile here; gaining a Victory card takes the VP here"
+    }
+  },
+  "Arena": {
+    "phrases": {
+      "FOR_VP": "to take 2 VP from {card:Arena}",
+      "RULE": "at the start of your Buy phase, you may discard an Action card to take 2 VP from {card:Arena}"
+    }
+  },
+  "Basilica": {
+    "phrases": {
+      "RULE": "gaining a card in your Buy phase with {$2} or more takes 2 VP from {card:Basilica}"
+    }
+  },
+  "Baths": {
+    "phrases": {
+      "RULE": "ending your turn without having gained a card takes 2 VP from {card:Baths}"
+    }
+  },
+  "Battlefield": {
+    "phrases": {
+      "RULE": "gaining a Victory card takes 2 VP from {card:Battlefield}"
+    }
+  },
+  "Colonnade": {
+    "phrases": {
+      "RULE": "gaining an Action card in your Buy phase, with a copy in play, takes 2 VP from {card:Colonnade}"
+    }
+  },
+  "Defiled Shrine": {
+    "phrases": {
+      "RULE": "gaining an Action moves 1 VP from its pile here; gaining a {card:Curse} in your Buy phase takes the VP here"
+    }
+  },
+  "Labyrinth": {
+    "phrases": {
+      "RULE": "gaining your 2nd card in a turn of yours takes 2 VP from {card:Labyrinth}"
+    }
+  },
+  "Mountain Pass": {
+    "phrases": {
+      "RULE": "the first player to gain a {card:Province} has everyone bid Debt for +8 VP"
+    }
+  },
+  "Obelisk": {
+    "phrases": {
+      "CHOSEN": "{card:Obelisk}: the {card} pile"
+    }
+  },
+  "Tomb": {
+    "phrases": {
+      "RULE": "trashing a card gives +1 VP"
+    }
+  },
+  "Druid": {
+    "phrases": {
+      "PROMPT": "Receive one of the set-aside Boons"
+    }
+  },
+  "Faithful Hound": {
+    "phrases": {
+      "INTO_HAND": "puts {card:Faithful Hound} into the hand"
+    }
+  },
+  "Pixie": {
+    "phrases": {
+      "TWICE": "to receive {card} twice"
+    }
+  },
+  "Tracker": {
+    "phrases": {
+      "ONTO_DECK": "may put each gained card onto the deck"
+    }
+  },
+  "Changeling": {
+    "phrases": {
+      "RULE": "gaining a card costing {$3} or more, you may exchange it for a {card:Changeling}"
+    }
+  },
+  "Fool": {
+    "phrases": {
+      "NEXT": "Receive which Boon next?"
+    }
+  },
+  "Blessed Village": {
+    "options": {
+      "NOW": "Receive it now",
+      "NEXT_TURN": "Receive it at the start of your next turn"
+    },
+    "phrases": {
+      "TOOK": "You took {card}",
+      "RECEIVES": "receives {card}"
+    }
+  },
+  "Necromancer": {
+    "phrases": {
+      "FACE_DOWN": "face down in the trash: {card}"
+    }
+  },
+  "Sacred Grove": {
+    "phrases": {
+      "RECEIVE": "Receive {card}?"
+    }
+  },
+  "Raider": {
+    "phrases": {
+      "COPY": "that's a copy of a card {player} has in play"
+    }
+  },
+  "Haunted Mirror": {
+    "phrases": {
+      "FOR_GHOST": "to gain a {card:Ghost}"
+    }
+  },
+  "The Sky's Gift": {
+    "phrases": {
+      "FOR_GOLD": "to gain a {card:Gold}"
+    }
+  },
+  "Locusts": {
+    "phrases": {
+      "SHARING": "sharing a type with {card}"
+    }
+  },
+  "Lost in the Woods": {
+    "phrases": {
+      "FOR_BOON": "to receive a Boon"
+    }
+  },
+  "Envious": {
+    "phrases": {
+      "SILVER_AND_GOLD": "{card:Silver} and {card:Gold} make {$1}"
+    }
+  },
+  "Snowy Village": {
+    "phrases": {
+      "NO_ACTIONS": "+Actions give nothing"
+    }
+  }
+}

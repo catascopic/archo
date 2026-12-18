@@ -6,6 +6,7 @@ import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.AttackReaction
 import dominion.game.Card
+import dominion.game.CardPhrase
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.CardType
@@ -135,6 +136,8 @@ object Market : KingdomCard("Market", 5), Action {
 }
 
 object Merchant : KingdomCard("Merchant", 3), Action {
+	enum class Phrases : CardPhrase { FIRST_SILVER }
+
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -144,7 +147,7 @@ object Merchant : KingdomCard("Merchant", 3), Action {
 		// the turn ends, and it would keep that play, and through it the game, along with it.
 		thisTurn {
 			afterPlays(
-				player, about = "+\$1 for the first Silver played",
+				player, about = Phrases.FIRST_SILVER,
 				condition = { card.def == Silver && timesPlayed(Silver) == 1 }
 			) {
 				plusCoins(1)

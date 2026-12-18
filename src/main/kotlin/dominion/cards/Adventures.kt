@@ -11,12 +11,14 @@ import dominion.game.CardRule
 import dominion.game.CardType
 import dominion.game.GainLimit
 import dominion.game.GameRule
+import dominion.game.JourneyToken
 import dominion.game.Occurrence
 import dominion.game.Response
 import dominion.game.ScoringScope
 import dominion.game.Traveller
 import dominion.game.Trigger
 import dominion.game.Victory
+import dominion.game.about
 import dominion.game.upTo
 import dominion.game.Extension
 import dominion.game.ofType
@@ -27,7 +29,7 @@ import dominion.game.Event.Limit
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.WordedChoice
-import dominion.game.CardWord
+import dominion.game.CardPhrase
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
@@ -48,24 +50,6 @@ import dominion.game.tokensOn
 
 // Adventures (2015, with the errata since): Durations, Reserves and Travellers, and the Events
 // and tokens the later rounds add. See IDEAS.md, "Adventures", for the rounds.
-
-/**
- * A player's Journey token: face up or face down. It starts face up, and Giant and Ranger turn
- * it over each time they're played, whatever turned it last. Kept with the player, and shown
- * in their status once it's been used.
- */
-class JourneyToken : Extension {
-	var faceUp = true
-		private set
-
-	/** Turns the token over, and says whether it's face up now. */
-	fun turnOver(): Boolean {
-		faceUp = !faceUp
-		return faceUp
-	}
-
-	override fun shown() = "Journey token: face ${if (faceUp) "up" else "down"}"
-}
 
 /** Turns this player's Journey token over, and says whether it's face up now. */
 private fun PlayerScope.turnJourneyTokenOver(): Boolean = player.extensions.getOrPut(::JourneyToken).turnOver()
@@ -196,13 +180,13 @@ object Duplicate : KingdomCard("Duplicate", 4, CardType.RESERVE), Action, Trigge
 object Gear : KingdomCard("Gear", 3, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusCards(2)
-		val chosen = chooseCards(AnyCard, hand, Purpose.SET_ASIDE, max = 2, suffix = Words.TAKE_BACK)
+		val chosen = chooseCards(AnyCard, hand, Purpose.SET_ASIDE, max = 2, suffix = Phrases.TAKE_BACK)
 		if (chosen.isEmpty()) return
 		val setAside = chosen.map { setAsideFaceDown(it, "set aside with Gear") }
 		atStartOfNextTurn { for (card in setAside) putIntoHand(card) }
 	}
 
-	enum class Words : CardWord { TAKE_BACK }
+	enum class Phrases : CardPhrase { TAKE_BACK }
 }
 
 /**
@@ -270,13 +254,15 @@ object Guide : KingdomCard("Guide", 3, CardType.RESERVE), Action, Trigger {
  * gaining it, so a card gained to their hand goes too.
  */
 object HauntedWoods : KingdomCard("Haunted Woods", 5, CardType.ATTACK, CardType.DURATION), Action {
+	enum class Phrases : CardPhrase { PUTS_HAND_ON_DECK }
+
 	override suspend fun Play.effect() {
 		atStartOfNextTurn { plusCards(3) }
 		attack {
 			val victim = player
 			attacker.untilNextTurn {
 				whenGains(
-					victim, about = "$victim puts their hand onto their deck on gaining a card they bought",
+					victim, about = Phrases.PUTS_HAND_ON_DECK.about(player = victim),
 					doneBy = victim, onlyIfBought = true,
 				) {
 					if (!hand.isEmpty()) putOnDeckInOrder(hand.toList())
@@ -495,12 +481,14 @@ object Storyteller : KingdomCard("Storyteller", 5), Action {
  * whenever they gain a card they bought. Two Swamp Hags mean two Curses.
  */
 object SwampHag : KingdomCard("Swamp Hag", 5, CardType.ATTACK, CardType.DURATION), Action {
+	enum class Phrases : CardPhrase { CURSE }
+
 	override suspend fun Play.effect() {
 		atStartOfNextTurn { plusCoins(3) }
 		attack {
 			val victim = player
 			attacker.untilNextTurn {
-				whenGains(victim, about = "$victim gains a Curse on gaining a card they bought", doneBy = victim, onlyIfBought = true) {
+				whenGains(victim, about = Phrases.CURSE.about(player = victim), doneBy = victim, onlyIfBought = true) {
 					gain(Curse)
 				}
 			}
@@ -686,7 +674,7 @@ object Disciple : CardDef("Disciple", 5, CardType.TRAVELLER), Action, Traveller 
 object Teacher : CardDef("Teacher", 6, CardType.RESERVE), Action, Trigger {
 	val Pile = GameRule.PileOutsideSupply(Teacher, 5)
 
-	enum class Words : CardWord { WHICH_TOKEN }
+	enum class Phrases : CardPhrase { WHICH_TOKEN }
 
 	override suspend fun Play.effect() {
 		moveSelf(tavernMat)
@@ -695,7 +683,7 @@ object Teacher : CardDef("Teacher", 6, CardType.RESERVE), Action, Trigger {
 	override fun PlayerScope.onTurnStarting(occurrence: Occurrence.TurnStarting, card: Card): Response? =
 		if (occurrence.player == player) {
 			mayCall(card) {
-				val token = choose(PileToken.PLUS, Words.WHICH_TOKEN)
+				val token = choose(PileToken.PLUS, Phrases.WHICH_TOKEN)
 				moveToken(token, actionSupplyPiles.filter { tokensOn(it).isEmpty() })
 			}
 		} else {
@@ -782,7 +770,7 @@ object Pilgrimage : Event("Pilgrimage", 4, Limit.ONCE_PER_TURN) {
  * the one you choose, and gain a Gold only if that was all of it.
  */
 object Quest : Event("Quest", 0) {
-	enum class Words : CardWord { PROMPT }
+	enum class Phrases : CardPhrase { PROMPT }
 
 	enum class Choice : WordedChoice {
 		ATTACK,
@@ -792,7 +780,7 @@ object Quest : Event("Quest", 0) {
 	}
 
 	override suspend fun EventScope.effect() {
-		val discarded = when (choose(Choice.entries, Words.PROMPT)) {
+		val discarded = when (choose(Choice.entries, Phrases.PROMPT)) {
 			Choice.ATTACK -> discardAll(chooseCards(ofType(CardType.ATTACK), hand, Purpose.DISCARD, min = 1, max = 1)).size == 1
 			Choice.CURSES -> discardAll(hand.filter { it.def == Curse }.take(2)).size == 2
 			Choice.SIX_CARDS -> discardAll(chooseCards(AnyCard, hand, Purpose.DISCARD, min = 6, max = 6)).size == 6
@@ -818,11 +806,13 @@ object Raid : Event("Raid", 5) {
  * at the end of the turn, after Clean-up has drawn.
  */
 object Save : Event("Save", 1, Limit.ONCE_PER_TURN) {
+	enum class Phrases : CardPhrase { INTO_HAND }
+
 	override suspend fun EventScope.effect() {
 		plusBuys(1)
 		val card = chooseCard(AnyCard, hand, Purpose.SET_ASIDE, optional = false) ?: return
 		val saved = setAsideFaceDown(card, "set aside with Save")
-		thisTurn { atEndOfTurn(about = "puts the card set aside into the hand") { putIntoHand(saved) } }
+		thisTurn { atEndOfTurn(about = Phrases.INTO_HAND) { putIntoHand(saved) } }
 	}
 }
 
@@ -845,9 +835,11 @@ object Trade : Event("Trade", 5) {
 
 /** +2 Buys. When you gain a card this turn, you may put it onto your deck. */
 object TravellingFair : Event("Travelling Fair", 2) {
+	enum class Phrases : CardPhrase { ONTO_DECK }
+
 	override suspend fun EventScope.effect() {
 		plusBuys(2)
-		thisTurn { whenGains(player, about = "may put each gained card onto the deck", movesGainedCard = true) { gained -> mayPutOnDeck(gained) } }
+		thisTurn { whenGains(player, about = Phrases.ONTO_DECK, movesGainedCard = true) { gained -> mayPutOnDeck(gained) } }
 	}
 }
 

@@ -178,7 +178,7 @@ class Play internal constructor(
 	 * ends; it's also part of this play's outcome, for a throne-room to look at. [about] is what
 	 * it does in words, where [does] is code (see [Ability.about]).
 	 */
-	internal fun setUpAbility(lifetime: Lifetime, does: Behavior, about: String? = null): Ability {
+	internal fun setUpAbility(lifetime: Lifetime, does: Behavior, about: CardText? = null): Ability {
 		val ability = Ability(player, tracked, lifetime, does, setUpIn = turn.number, about = about)
 		if (card.isDuration && lifetime != Lifetime.ThisTurn) {
 			ability.alsoRequire(tracked)
@@ -279,9 +279,9 @@ class OngoingScope internal constructor(
 	 * Takes each ability said here, with the [subject] it's said for: a play sets it up, and the
 	 * game collects a card's or a rule's. Last, so it can be written as a lambda after the call.
 	 */
-	private val add: (does: Behavior, about: String?, subject: Any?) -> Unit,
+	private val add: (does: Behavior, about: CardText?, subject: Any?) -> Unit,
 ) : CardQueries {
-	private fun setUp(does: Behavior, about: String? = null) = add(does, about, subject)
+	private fun setUp(does: Behavior, about: CardText? = null) = add(does, about, subject)
 
 	/**
 	 * Says the abilities in [block] for [subject]: Embargo's tokens on one pile, `concerning(pile)`.
@@ -299,9 +299,11 @@ class OngoingScope internal constructor(
 		OngoingScope(game, player, lifetime, combined, add).block()
 	}
 
-	// The abilities below whose behavior is a lambda take [about]: what they do, in a few words,
-	// for the console's status ("+1 VP per Action card gained"). It's a plain String, so keeping
-	// it keeps nothing else. The others can say what they do themselves.
+	// The abilities below whose behavior is a lambda take [about]: what they do, in the card's own words
+	// (its `Phrases`), for the status's "In effect" lines ("+1 VP per Action card gained"). It's plain data
+	// (a key, and the values that fill it), so keeping it keeps nothing else. The others can say what they do
+	// themselves. It's optional: an ability that's never in that list (one a rule makes each time it's looked
+	// for, which the rule's own words describe) has none, and one without it is named by its card.
 
 	// ---- Abilities that change how something works (see [Modifier]) ----
 
@@ -313,7 +315,7 @@ class OngoingScope internal constructor(
 	 * than its own instructions (Enchantress). See [FirstPlayReplaced]. Inside [instead], use only
 	 * its receiver, the play: the ability keeps the lambda.
 	 */
-	fun replaceFirstPlay(victim: Player, which: CardSpec, about: String, instead: Instructions) =
+	fun replaceFirstPlay(victim: Player, which: CardSpec, about: CardText? = null, instead: Instructions) =
 		setUp(FirstPlayReplaced(victim, which, instead), about)
 
 	/**
@@ -340,13 +342,13 @@ class OngoingScope internal constructor(
 	fun forbidBuying(card: CardDef) = setUp(BuyBan(card))
 
 	/** Changes how much $ Treasures make (Coppersmith), given the $ so far. */
-	fun changeCoinValues(about: String, change: (card: Card, value: Int) -> Int) = setUp(CoinValueChange(change), about)
+	fun changeCoinValues(about: CardText? = null, change: (card: Card, value: Int) -> Int) = setUp(CoinValueChange(change), about)
 
 	/**
 	 * Changes the bonuses you get (Snowy Village: +Actions become 0). [change] gets each bonus and
 	 * its amount so far, and returns the new amount. Bonuses already given aren't touched.
 	 */
-	fun changeBonuses(about: String, change: (bonus: Bonus, amount: Int) -> Int) = setUp(BonusChange(change), about)
+	fun changeBonuses(about: CardText? = null, change: (bonus: Bonus, amount: Int) -> Int) = setUp(BonusChange(change), about)
 
 	/**
 	 * You make [whom]'s decisions, and gain whatever they would gain, instead of them (Possession).
@@ -385,7 +387,7 @@ class OngoingScope internal constructor(
 	 */
 	fun whenGains(
 		gainer: Player,
-		about: String,
+		about: CardText? = null,
 		condition: PlayerScope.(gained: Tracked) -> Boolean = { true },
 		doneBy: Player = player,
 		movesGainedCard: Boolean = false,
@@ -404,7 +406,7 @@ class OngoingScope internal constructor(
 	 */
 	fun whenBuys(
 		buyer: Player,
-		about: String,
+		about: CardText? = null,
 		condition: PlayerScope.(purchase: Occurrence.CardBought) -> Boolean = { true },
 		effect: suspend TriggerScope.(purchase: Occurrence.CardBought) -> Unit,
 	) = setUp(WhenBuys(buyer, condition, effect), about)
@@ -418,7 +420,7 @@ class OngoingScope internal constructor(
 	 */
 	fun whenDiscards(
 		discarder: Player,
-		about: String,
+		about: CardText? = null,
 		condition: PlayerScope.(discarded: Tracked, from: Zone) -> Boolean = { _, _ -> true },
 		movesDiscardedCard: Boolean = false,
 		effect: suspend TriggerScope.(discarded: Tracked) -> Unit,
@@ -433,7 +435,7 @@ class OngoingScope internal constructor(
 	 * ability, so [doneBy] orders it with their own (Fortress's), as they would any two.
 	 */
 	fun whenTrashed(
-		about: String,
+		about: CardText? = null,
 		condition: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean,
 		doneBy: Player = player,
 		movesTrashedCard: Boolean = false,
@@ -447,7 +449,7 @@ class OngoingScope internal constructor(
 	 */
 	fun whenTrashes(
 		trasher: Player,
-		about: String,
+		about: CardText? = null,
 		condition: PlayerScope.(trashed: Tracked, from: Zone) -> Boolean = { _, _ -> true },
 		effect: suspend TriggerScope.(trashed: Tracked) -> Unit,
 	) = setUp(WhenTrashed(trasher, condition, trasher, movesTrashedCard = false, effect), about)
@@ -456,7 +458,7 @@ class OngoingScope internal constructor(
 	 * At the end of the turn, after Clean-up has drawn the new hand, [doneBy] does [effect]
 	 * (Possession). Once. `this` in [effect] is [doneBy]'s scope.
 	 */
-	fun atEndOfTurn(doneBy: Player = player, about: String, effect: suspend TriggerScope.() -> Unit) =
+	fun atEndOfTurn(doneBy: Player = player, about: CardText? = null, effect: suspend TriggerScope.() -> Unit) =
 		setUp(AtEndOfTurn(doneBy, effect), about)
 
 	/**
@@ -464,20 +466,20 @@ class OngoingScope internal constructor(
 	 * (Baths). Not once, unlike [atEndOfTurn]: for a game rule's ability, which lasts all game.
 	 * `this` in [effect] is [player]'s scope.
 	 */
-	fun atEndOfEachTurn(about: String, effect: suspend TriggerScope.() -> Unit) = setUp(AtEndOfEachTurn(player, effect), about)
+	fun atEndOfEachTurn(about: CardText? = null, effect: suspend TriggerScope.() -> Unit) = setUp(AtEndOfEachTurn(player, effect), about)
 
 	/**
 	 * At the start of each of [player]'s Buy phases, before they play any Treasure, they do
 	 * [effect] (Arena). For a game rule's ability, like [atEndOfEachTurn].
 	 */
-	fun atStartOfEachBuyPhase(about: String, effect: suspend TriggerScope.() -> Unit) =
+	fun atStartOfEachBuyPhase(about: CardText? = null, effect: suspend TriggerScope.() -> Unit) =
 		setUp(AtStartOfEachBuyPhase(player, effect), about)
 
 	/**
 	 * At the start of each of [player]'s turns, they do [effect] (Lost in the Woods). For a State's
 	 * or a game rule's ability, like [atEndOfEachTurn].
 	 */
-	fun atStartOfEachTurn(about: String, effect: suspend TriggerScope.() -> Unit) = setUp(AtStartOfEachTurnOf(player, effect), about)
+	fun atStartOfEachTurn(about: CardText? = null, effect: suspend TriggerScope.() -> Unit) = setUp(AtStartOfEachTurnOf(player, effect), about)
 
 	/**
 	 * After [playedBy] plays a card that [condition] picks out, they do [effect] (Corsair: trash it;
@@ -485,7 +487,7 @@ class OngoingScope internal constructor(
 	 * up. For an Attack, set this up inside [Play.attack], so players it doesn't affect (Moat,
 	 * Lighthouse) get none.
 	 */
-	fun afterPlays(playedBy: Player, about: String, condition: Play.() -> Boolean, effect: suspend Play.() -> Unit) =
+	fun afterPlays(playedBy: Player, about: CardText? = null, condition: Play.() -> Boolean, effect: suspend Play.() -> Unit) =
 		setUp(AfterPlays(playedBy, condition, effect), about)
 }
 

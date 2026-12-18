@@ -42,7 +42,10 @@ class ScriptedDecider : Decider {
 		steps += PickOption(index = 1)
 	}
 
-	/** The next option choice: the option with exactly this text, like "Gold" (a card's own choice is picked by its value, below). */
+	/**
+	 * The next option choice: the option with exactly this text, read as plain words, like "Gold" for `{card:Gold}`
+	 * (a card's own choice is picked by its value, below).
+	 */
 	fun option(label: String) {
 		steps += PickOption(label = label)
 	}
@@ -120,7 +123,7 @@ class ScriptedDecider : Decider {
 
 	val isFinished: Boolean get() = steps.isEmpty()
 
-	/** The prompt of every question answered so far, in order (not those a Coffers spend put off). */
+	/** The prompt of every question answered so far, in order (not those a Coffers spend put off), read as plain words ([readable]). */
 	val prompts = mutableListOf<String>()
 
 	/** What was asking each card, option and amount question so far ([Game.asker]), in order. */
@@ -133,7 +136,7 @@ class ScriptedDecider : Decider {
 		spending()?.let { return it }
 		askers += game.asker
 		cardChoices += choice
-		val step = next<PickCards>(player, choice.prompt)
+		val step = next<PickCards>(game, player, choice.prompt)
 		return Answer.Chosen(pickMatching(step.defs, choice.options, choice.prompt))
 	}
 
@@ -144,15 +147,18 @@ class ScriptedDecider : Decider {
 		spending()?.let { return it }
 		askers += game.asker
 		optionChoices += choice
-		val step = next<PickOption>(player, choice.prompt)
+		val step = next<PickOption>(game, player, choice.prompt)
 		val index = when {
 			step.index != null -> step.index
 			step.value != null -> choice.options.indexOfFirst { it.value == step.value }
-			else -> choice.labels.indexOf(step.label)
+			else -> plainLabels(game, choice).indexOf(step.label)
 		}
 		if (index < 0) throw AssertionError("No option \"${step.label ?: step.value}\" for \"${choice.prompt}\": ${choice.labels}")
 		return Answer.Chosen(index)
 	}
+
+	/** [choice]'s labels as plain words, as a test names them: "Gold" for `{card:Gold}`. */
+	private fun plainLabels(game: Game, choice: OptionChoice) = choice.labels.map { label -> readable(label) { game.players[it].name } }
 
 	/** Every choose-several question asked so far (Pawn's). */
 	val severalChoices = mutableListOf<OptionChoice>()
@@ -161,8 +167,8 @@ class ScriptedDecider : Decider {
 		spending()?.let { return it }
 		askers += game.asker
 		severalChoices += choice
-		val step = next<PickOptions>(player, choice.prompt)
-		val indexes = step.labels.map { choice.labels.indexOf(it) } + step.values.map { value -> choice.options.indexOfFirst { it.value == value } }
+		val step = next<PickOptions>(game, player, choice.prompt)
+		val indexes = step.labels.map { plainLabels(game, choice).indexOf(it) } + step.values.map { value -> choice.options.indexOfFirst { it.value == value } }
 		val missing = (step.labels + step.values).filterIndexed { i, _ -> indexes[i] < 0 }
 		if (missing.isNotEmpty()) throw AssertionError("No option $missing for \"${choice.prompt}\": ${choice.labels}")
 		return Answer.Chosen(indexes)
@@ -175,20 +181,20 @@ class ScriptedDecider : Decider {
 		spending()?.let { return it }
 		askers += game.asker
 		amountChoices += choice
-		val amount = next<PickAmount>(player, choice.prompt).amount
+		val amount = next<PickAmount>(game, player, choice.prompt).amount
 		if (!choice.allows(amount)) throw AssertionError("${amount ?: "Passing"} doesn't answer \"${choice.prompt}\": ${choice.range}")
 		return Answer.Chosen(amount)
 	}
 
 	override suspend fun choosePayment(game: Game, player: Player, choice: PaymentChoice): Answer<Cost> {
 		spending()?.let { return it }
-		val amount = next<Pay>(player, choice.prompt).amount
+		val amount = next<Pay>(game, player, choice.prompt).amount
 		if (!choice.allows(amount)) throw AssertionError("$amount doesn't answer \"${choice.prompt}\": up to ${choice.most}")
 		return Answer.Chosen(amount)
 	}
 
 	override suspend fun nameCard(game: Game, player: Player, choice: NameChoice): Answer<CardDef> =
-		spending() ?: Answer.Chosen(next<Name>(player, choice.prompt).def)
+		spending() ?: Answer.Chosen(next<Name>(game, player, choice.prompt).def)
 
 	/** What each ordering asked so far was for. */
 	val orderPurposes = mutableListOf<OrderPurpose>()
@@ -196,7 +202,7 @@ class ScriptedDecider : Decider {
 	override suspend fun orderCards(game: Game, player: Player, prompt: String, cards: List<Card>, purpose: OrderPurpose): Answer<List<Card>> {
 		spending()?.let { return it }
 		orderPurposes += purpose
-		return Answer.Chosen(pickMatching(next<Order>(player, prompt).defs, cards, prompt))
+		return Answer.Chosen(pickMatching(next<Order>(game, player, prompt).defs, cards, prompt))
 	}
 
 	/** Every buy question with Events asked so far, so a test can check what was offered. */
@@ -206,11 +212,11 @@ class ScriptedDecider : Decider {
 		spending()?.let { return it }
 		buyChoices += choice
 		if (steps.firstOrNull() is BuyEvent) {
-			val event = next<BuyEvent>(player, choice.prompt).event
+			val event = next<BuyEvent>(game, player, choice.prompt).event
 			if (event !in choice.events) throw AssertionError("$event isn't among the Events for \"${choice.prompt}\": ${choice.events}")
 			return Answer.Chosen(Purchase.OfEvent(event))
 		}
-		val step = next<PickCards>(player, choice.prompt)
+		val step = next<PickCards>(game, player, choice.prompt)
 		return Answer.Chosen(pickMatching(step.defs, choice.cards, choice.prompt).singleOrNull()?.let(Purchase::OfCard))
 	}
 
@@ -227,9 +233,9 @@ class ScriptedDecider : Decider {
 		return instead
 	}
 
-	private inline fun <reified T : Step> next(player: Player, prompt: String): T {
+	private inline fun <reified T : Step> next(game: Game, player: Player, prompt: String): T {
 		val step = steps.removeFirstOrNull() ?: throw AssertionError("$player wasn't scripted to answer \"$prompt\"")
-		prompts += prompt
+		prompts += readable(prompt) { game.players[it].name }
 		return step as? T ?: throw AssertionError("$player was asked \"$prompt\" but the script had $step next")
 	}
 

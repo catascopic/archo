@@ -16,7 +16,7 @@ class MinusCoinToken : Extension {
 	var held = false
 		internal set
 
-	override fun shown() = if (held) "-\$1 token: taken (\$1 off the next +\$)" else null
+	override fun shown() = listOfNotNull(if (held) "-\$1 token: taken (\$1 off the next +\$)" else null)
 }
 
 /**
@@ -29,7 +29,7 @@ class MinusCardToken : Extension {
 	var onDeck = false
 		internal set
 
-	override fun shown() = if (onDeck) "-1 Card token: on the deck (one card fewer at the next draw)" else null
+	override fun shown() = listOfNotNull(if (onDeck) "-1 Card token: on the deck (one card fewer at the next draw)" else null)
 }
 
 /**
@@ -79,7 +79,7 @@ class PileTokens : Extension {
 		where[token] = pile
 	}
 
-	override fun shown() = if (where.isEmpty()) null else where.entries.joinToString { (token, pile) -> "${token.label} on ${pile.name}" }
+	override fun shown() = where.entries.map { (token, pile) -> "${token.label} on ${cardToken(pile.name)}" }
 }
 
 /**
@@ -92,7 +92,7 @@ class EstateToken : Extension {
 	var card: Card? = null
 		internal set
 
-	override fun shown() = card?.let { "Estate token on ${it.def} (on your turns, Estates play it)" }
+	override fun shown() = listOfNotNull(card?.let { "Estate token on ${it.token} (on their turns, ${pluralOf(cardToken("Estate"))} play it)" })
 }
 
 /** Whether Estates are Command Actions right now: during the turn of a player with their Estate token out. */
@@ -109,7 +109,25 @@ internal suspend fun Play.playCardWithEstateToken() {
 
 /** One Supply pile a token can be moved to: the option a player picks it by, which a bot can judge by both. */
 data class PileForToken(val token: PileToken, val pile: SupplyPile) : Labeled {
-	override val label: String get() = pile.name
+	override val label: String get() = cardToken(pile.name)
+}
+
+/**
+ * A player's Journey token: face up or face down. It starts face up, and Giant and Ranger turn
+ * it over each time they're played, whatever turned it last. Kept with the player, and shown
+ * in their status once it's been used.
+ */
+class JourneyToken : Extension {
+	var faceUp = true
+		private set
+
+	/** Turns the token over, and says whether it's face up now. */
+	fun turnOver(): Boolean {
+		faceUp = !faceUp
+		return faceUp
+	}
+
+	override fun shown() = listOf("Journey token: face ${if (faceUp) "up" else "down"}")
 }
 
 /**
@@ -125,7 +143,7 @@ internal fun OngoingScope.pileTokenAbility(token: PileToken, pile: SupplyPile) {
 		// "On your turns": worked out each time, so it holds exactly while it's this player's turn.
 		PileToken.MINUS_COST -> if (game.currentTurn?.player == player) reduceCosts(2, fromIt)
 		PileToken.TRASHING ->
-			whenGains(player, about = "may trash a card from the hand", condition = { gained -> game.supply.homePileOf(gained.card.def) === pile }) {
+			whenGains(player, condition = { gained -> game.supply.homePileOf(gained.card.def) === pile }) {
 				trashFromHand(0, 1)
 			}
 	}
@@ -156,8 +174,8 @@ class CommonTokensOnPile : Extension {
 	/** Takes every [token] off, and returns how many there were. */
 	internal fun takeAll(token: CommonToken): Int = count(token).also { counts.remove(token) }
 
-	override fun shown(): String? =
-		CommonToken.entries.filter { count(it) > 0 }.joinToString { "${count(it)} ${it.label}" }.ifEmpty { null }
+	override fun shown() =
+		listOfNotNull(CommonToken.entries.filter { count(it) > 0 }.joinToString { "${count(it)} ${it.label}" }.ifEmpty { null })
 }
 
 // ---- What card code does with tokens on Supply piles and the Estate token: extensions of PlayerScope ----
@@ -192,7 +210,7 @@ suspend fun PlayerScope.moveToken(token: PileToken, piles: List<SupplyPile> = ac
 	if (piles.isEmpty()) return null
 	// The move is logged, so the choice needn't be.
 	val options = piles.map { PileForToken(token, it) }
-	val choice = OptionChoice("Move your ${token.label} to a pile", options.map { Option(it.label, it) }, ownPrompt = true)
+	val choice = OptionChoice("Move your ${token.label} to a pile", options.map { Option(it.label, it) })
 	val pile = choose(options, choice, inLog = false).pile
 	moveToken(token, pile)
 	return pile

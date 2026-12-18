@@ -54,31 +54,7 @@ class QuestionStepsTest : CardTest(players = 3) {
 		assertEquals(listOf(Step.ActionPhase, Step.Treasures, Step.Buy), choices.map { it.step })
 		val asks = choices.map { asked(game, it).ask as Ask.Cards }
 		assertEquals(listOf("actionPhase", "treasures", "buy"), asks.map { it.step })
-		assertTrue(asks.all { it.wording == null && it.reactingTo == null })
-	}
-
-	@Test
-	fun `trashing or discarding from the hand by number alone sends its wording`() {
-		game.put(alice.hand, Copper, Estate)
-		alice.script.pickNothing()
-		play(Chapel)
-
-		val sent = assertNotNull((asked(game, alice.script.cardChoices.single()).ask as Ask.Cards).wording, "Chapel's question is worded from the numbers")
-		assertEquals(0, sent.min)
-		assertEquals(4, sent.max, "up to 4, though there are only 2")
-		assertEquals(SpecInfo(), sent.allowed)
-	}
-
-	@Test
-	fun `discarding down says the hand size`() {
-		game.put(bob.hand, Copper, Copper, Estate, Estate, Silver)
-		bob.script.pick(Estate, Estate)
-		play(Militia)
-
-		val sent = assertNotNull((asked(game, bob.script.cardChoices.single()).ask as Ask.Cards).wording)
-		assertEquals(3, sent.downTo)
-		assertEquals(2, sent.min)
-		assertEquals(2, sent.max)
+		assertTrue(asks.all { it.reactingTo == null })
 	}
 
 	@Test
@@ -108,23 +84,6 @@ class QuestionStepsTest : CardTest(players = 3) {
 	}
 
 	@Test
-	fun `an option question says whether the card wrote its own prompt`() {
-		alice.script.options(Pawn.Choice.CARD, Pawn.Choice.ACTION)
-		play(Pawn)
-		game.put(alice.hand, Copper)
-		alice.script.pick(Copper)
-		alice.script.options(Courtier.Choice.COINS)
-		play(Courtier)
-
-		val (pawn, courtier) = alice.script.severalChoices
-		assertFalse(pawn.ownPrompt, "Pawn's is the plain \"Choose two\"")
-		assertFalse((asked(pawn, 2).ask as Ask.Options).ownPrompt)
-		val sent = asked(courtier, 1).ask as Ask.Options
-		assertTrue(sent.ownPrompt, "Courtier asks its own question")
-		assertEquals(PhraseRef("Courtier", "PER_TYPE", card = "Copper"), sent.words, "in its own words, with the card revealed")
-	}
-
-	@Test
 	fun `putting the deck into the discard pile is a question of the engine's own, from whichever card asks`() {
 		game.put(alice.deck, Copper)
 		alice.script.yes()
@@ -132,7 +91,6 @@ class QuestionStepsTest : CardTest(players = 3) {
 
 		val ask = asked(alice.script.optionChoices.single()).ask as Ask.Option
 		assertEquals("putDeckIntoDiscardPile", ask.step)
-		assertFalse(ask.ownPrompt)
 		assertEquals(listOf<CardShaped?>(Chancellor), alice.script.askers)
 		assertTrue(alice.deck.isEmpty(), "yes puts the deck into the discard pile")
 	}

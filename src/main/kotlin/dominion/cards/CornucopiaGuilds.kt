@@ -13,7 +13,7 @@ import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.WordedChoice
-import dominion.game.CardWord
+import dominion.game.CardPhrase
 import dominion.game.about
 import dominion.game.NameFor
 import dominion.game.Occurrence
@@ -59,6 +59,8 @@ object CandlestickMaker : KingdomCard("Candlestick Maker", 2), Action {
  * Clean-up has drawn the new hand.
  */
 object Farrier : KingdomCard("Farrier", 2), Action, Overpay {
+	enum class Phrases : CardPhrase { DRAW }
+
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
@@ -67,20 +69,20 @@ object Farrier : KingdomCard("Farrier", 2), Action, Overpay {
 
 	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Cost) {
 		val cards = overpaid.coins
-		if (cards > 0) atEndOfThisTurn(card.card, about = "+$cards ${if (cards == 1) "Card" else "Cards"}") { draw(cards) }
+		if (cards > 0) atEndOfThisTurn(card.card, about = Phrases.DRAW.about(n = cards)) { draw(cards) }
 	}
 }
 
 /** +1 Card, +1 Action. You may discard a card for +1 Action, then you may discard a card for +1 Buy. */
 object Hamlet : KingdomCard("Hamlet", 2), Action {
-	enum class Words : CardWord { FOR_ACTION, FOR_BUY }
+	enum class Phrases : CardPhrase { FOR_ACTION, FOR_BUY }
 
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
 		// "Discard a card for +1 Action" is "if you do": no card discarded, no bonus.
-		if (discard(AnyCard, from = hand, optional = true, suffix = Words.FOR_ACTION) != null) plusActions(1)
-		if (discard(AnyCard, from = hand, optional = true, suffix = Words.FOR_BUY) != null) plusBuys(1)
+		if (discard(AnyCard, from = hand, optional = true, suffix = Phrases.FOR_ACTION) != null) plusActions(1)
+		if (discard(AnyCard, from = hand, optional = true, suffix = Phrases.FOR_BUY) != null) plusBuys(1)
 	}
 }
 
@@ -229,7 +231,7 @@ object Remake : KingdomCard("Remake", 4), Action {
  * still be in hand when the Curse comes, to be revealed again.
  */
 object YoungWitch : KingdomCard("Young Witch", 4, CardType.ATTACK), Action {
-	enum class Words : CardWord { OR_CURSE }
+	enum class Phrases : CardPhrase { OR_CURSE }
 
 	/**
 	 * The Bane pile, chosen at setup. Declared before [inGamesUsingThis], which uses it: an
@@ -248,7 +250,7 @@ object YoungWitch : KingdomCard("Young Witch", 4, CardType.ATTACK), Action {
 		attack {
 			val revealed = reveal(
 				fromPile(bane), from = hand, optional = true,
-				suffix = Words.OR_CURSE)
+				suffix = Phrases.OR_CURSE)
 			if (revealed == null) gain(Curse)
 		}
 	}
@@ -321,17 +323,17 @@ object Ferryman : KingdomCard("Ferryman", 5), Action, WhenGainThis {
  * draw can take the gained card itself, if it was gained onto the deck.
  */
 object Footpad : KingdomCard("Footpad", 5, CardType.ATTACK), Action {
+	enum class Phrases : CardPhrase { RULE }
+
 	override suspend fun Play.effect() {
 		plusCoffers(2)
 		attack { discardDownTo(3) }
 	}
 
-	const val FOOTPAD_EFFECT = "anyone who gains a card in an Action phase draws a card"
-
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = FOOTPAD_EFFECT) {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
 			whenGains(
-				player, about = "draws a card",
+				player,
 				condition = { turn.phase == Phase.ACTION }
 			) { draw(1) }
 		},
@@ -374,7 +376,7 @@ object HuntingParty : KingdomCard("Hunting Party", 5), Action {
  * empty, or it has none, nobody gains a copy and you aren't asked.
  */
 object Jester : KingdomCard("Jester", 5, CardType.ATTACK), Action {
-	enum class Words : CardWord { WHO_GAINS }
+	enum class Phrases : CardPhrase { WHO_GAINS }
 
 	override suspend fun Play.effect() {
 		plusCoins(2)
@@ -384,7 +386,7 @@ object Jester : KingdomCard("Jester", 5, CardType.ATTACK), Action {
 				gain(Curse)
 			} else if (game.supply.pileFor(discarded.def) != null) {
 				// Not logged as a choice: the gain right after says who it was, in words that don't need "they" explained.
-				val whoGains = attacker.choose(Choice.entries, Words.WHO_GAINS.about(card = discarded, player = this.player), subject = discarded, inLog = false)
+				val whoGains = attacker.choose(Choice.entries, Phrases.WHO_GAINS.about(card = discarded, player = this.player), subject = discarded, inLog = false)
 				when (whoGains) {
 					Choice.THEY_GAIN -> gainCopyOf(discarded.def)
 					Choice.YOU_GAIN -> attacker.gainCopyOf(discarded.def)
@@ -406,8 +408,6 @@ object Jester : KingdomCard("Jester", 5, CardType.ATTACK), Action {
  * left, the Province can still be set aside, for nothing.
  */
 object Joust : KingdomCard("Joust", 5), Action {
-	enum class Words : CardWord { TO_HAND }
-
 	/** The Reward pile. Before [inGamesUsingThis], as for [YoungWitch.Bane]. */
 	val Rewards = GameRule.PileOutsideSupply("Rewards") { players -> REWARDS.flatMap { reward -> List(if (players == 2) 1 else 2) { reward } } }
 
@@ -421,11 +421,7 @@ object Joust : KingdomCard("Joust", 5), Action {
 		val provinceAside = setAsideFaceUp(province, "set aside with Joust")
 		atStartOfCleanUp { discard(provinceAside) }
 		val rewards = checkNotNull(game.pile(Rewards)) { "A game with Joust has no Rewards" }
-		val reward = chooseCard(
-			ofType(CardType.REWARD), rewards.oneOfEachName(), Purpose.GAIN,
-			optional = false, suffix = Words.TO_HAND, source = null
-		)?: return
-		gain(reward, dest = hand)
+		gainCard(ofType(CardType.REWARD), dest = hand, from = rewards.oneOfEachName())
 	}
 }
 
@@ -572,7 +568,7 @@ val REWARDS: List<CardDef> = listOf(Coronet, Courser, Demesne, Housecarl, HugeTu
  * it or put it back: one at a time, so a card put back is looked at again.
  */
 object Doctor : KingdomCard("Doctor", 3), Action, Overpay {
-	enum class Words : CardWord { PROMPT }
+	enum class Phrases : CardPhrase { PROMPT }
 
 	override suspend fun Play.effect() {
 		val named = nameACard(NameFor.TRASH, Doctor)
@@ -584,7 +580,7 @@ object Doctor : KingdomCard("Doctor", 3), Action, Overpay {
 	override suspend fun PlayerScope.whenOverpaid(card: Tracked, overpaid: Cost) {
 		repeat(overpaid.coins) {
 			val top = lookAtTopOfDeck() ?: return
-			when (choose(Choice.entries, Words.PROMPT.about(card = top), subject = top)) {
+			when (choose(Choice.entries, Phrases.PROMPT.about(card = top), subject = top)) {
 				Choice.TRASH -> trash(top)
 				Choice.DISCARD -> discard(top)
 				Choice.PUT_BACK -> putOnDeck(top)
@@ -606,8 +602,6 @@ object Doctor : KingdomCard("Doctor", 3), Action, Overpay {
  * Setup: the Prize pile, outside the Supply, one of each Prize.
  */
 object Tournament : KingdomCard("Tournament", 4), Action {
-	enum class Words : CardWord { PRIZE_OR_DUCHY }
-
 	/** The Prize pile. Before [inGamesUsingThis], as for [YoungWitch.Bane]. */
 	val Prizes = GameRule.PileOutsideSupply("Prizes") { PRIZES }
 
@@ -622,7 +616,8 @@ object Tournament : KingdomCard("Tournament", 4), Action {
 			discard(revealedProvince)
 			val prizes = game.pile(Prizes)?.oneOfEachName().orEmpty()
 			val duchy = listOfNotNull(game.supply.pileFor(Duchy)?.top)
-			chooseCard(Words.PRIZE_OR_DUCHY, prizes + duchy, Purpose.GAIN, optional = false)?.let { gain(it, dest = deck) }
+			// use filter here for better prompt wording
+			gainCard(ofType(CardType.PRIZE) or named(Duchy), dest = deck, from = prizes + duchy)
 		}
 		if (othersRevealing == 0) {
 			plusCards(1)

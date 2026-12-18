@@ -10,7 +10,7 @@ import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.CardType
 import dominion.game.WordedChoice
-import dominion.game.CardWord
+import dominion.game.CardPhrase
 import dominion.game.about
 import dominion.game.MoveReason
 import dominion.game.NameFor
@@ -59,11 +59,11 @@ object Conspirator : KingdomCard("Conspirator", 4), Action {
 }
 
 object Courtier : KingdomCard("Courtier", 5), Action {
-	enum class Words : CardWord { PER_TYPE }
+	enum class Phrases : CardPhrase { PER_TYPE }
 
 	override suspend fun Play.effect() {
 		val revealed = reveal(AnyCard, from = hand) ?: return
-		for (pick in chooseSeveral(Choice.entries, revealed.types.size, Words.PER_TYPE.about(card = revealed))) {
+		for (pick in chooseSeveral(Choice.entries, revealed.types.size, Phrases.PER_TYPE.about(card = revealed))) {
 			when (pick) {
 				Choice.ACTION -> plusActions(1)
 				Choice.BUY -> plusBuys(1)
@@ -143,8 +143,6 @@ object Lurker : KingdomCard("Lurker", 2), Action {
 }
 
 object Masquerade : KingdomCard("Masquerade", 3), Action {
-	enum class Words : CardWord { TO }
-
 	override suspend fun Play.effect() {
 		plusCards(2)
 		// Everyone with cards in hand passes one to the next such player, all at once: so every
@@ -153,7 +151,7 @@ object Masquerade : KingdomCard("Masquerade", 3), Action {
 		if (passers.size >= 2) {
 			val passes = passers.mapIndexed { i, from ->
 				val receiver = passers[(i + 1) % passers.size]
-				val card = from.chooseCard(AnyCard, from.hand, Purpose.PASS, optional = false, suffix = Words.TO.about(player = receiver.player))!!
+				val card = from.chooseCard(AnyCard, from.hand, Purpose.PASS, optional = false, into = receiver.hand)!!
 				card to receiver.hand // `a to b` makes a Pair
 			}
 			// Passing isn't gaining: the card just moves to another player's hand. Its owner
@@ -267,13 +265,10 @@ object Replace : KingdomCard("Replace", 5, CardType.ATTACK), Action {
 }
 
 object SecretPassage : KingdomCard("Secret Passage", 4), Action {
-	enum class Words : CardWord { ANYWHERE }
-
 	override suspend fun Play.effect() {
 		plusCards(2)
 		plusActions(1)
-		val card = chooseCard(Words.ANYWHERE, hand, Purpose.TOP_DECK, optional = false) ?: return
-		putAnywhereInDeck(card)
+		putACardAnywhereInDeck()
 	}
 }
 
@@ -371,8 +366,10 @@ val INTRIGUE: List<KingdomPile> = listOf(
 // ---- 1st edition only ----
 
 object Coppersmith : KingdomCard("Coppersmith", 4), Action {
+	enum class Phrases : CardPhrase { COPPER }
+
 	override suspend fun Play.effect() {
-		thisTurn { changeCoinValues(about = "Copper makes \$1 more") { card, value -> if (card.def == Copper) value + 1 else value } }
+		thisTurn { changeCoinValues(about = Phrases.COPPER) { card, value -> if (card.def == Copper) value + 1 else value } }
 	}
 }
 

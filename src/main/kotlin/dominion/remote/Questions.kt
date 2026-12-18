@@ -12,7 +12,6 @@ import dominion.game.ANY_NUMBER
 import dominion.game.CardRule
 import dominion.game.CardSpec
 import dominion.game.CardText
-import dominion.game.CardWording
 import dominion.game.CostLimit
 import dominion.game.CostRange
 import dominion.game.CostRelation
@@ -65,11 +64,9 @@ internal fun asked(game: Game, choice: CardChoice) = offeredCards(game, choice.o
 		optional = choice.optional,
 		subject = choice.subject?.let(::seenCard),
 		rule = choice.rule?.let(::ruleName),
-		wording = choice.wording?.let(::wordingInfo),
 		zone = offered.zone,
 		step = choice.step?.let(::stepName),
 		reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
-		words = choice.words?.let(::phrase),
 	),
 ) { reply ->
 	val chosen = cardsById(reply.expect<ClientMessage.Cards>("cards").cards, choice.options)
@@ -89,17 +86,6 @@ private fun offeredCards(game: Game, cards: List<Card>): Offered {
 	return Offered(shared, cards.mapIndexed { i, card -> OfferedCard(card.id, card.def.name, if (shared == null) zones[i] else null) })
 }
 
-/** What a prompt was worded from, as the protocol says it ([Wording]). */
-internal fun wordingInfo(wording: CardWording) = Wording(
-	allowed = specInfo(wording.what),
-	min = wording.min,
-	max = wording.max.takeIf { it != ANY_NUMBER },
-	suffix = wording.suffix?.let(::phrase),
-	doneBy = wording.doneBy,
-	to = wording.to,
-	downTo = wording.downTo,
-)
-
 /** A [Step]'s name in the protocol ([Ask.Cards.step]). */
 private fun stepName(step: Step): String = when (step) {
 	Step.ActionPhase -> "actionPhase"
@@ -111,52 +97,8 @@ private fun stepName(step: Step): String = when (step) {
 	Step.PutDeckIntoDiscardPile -> "putDeckIntoDiscardPile"
 }
 
-/** A card's own words, as the protocol sends them ([PhraseRef]), with what fills them: a player by seat. */
-internal fun phrase(text: CardText) = PhraseRef(text.owner.name, text.key, text.args.card, text.args.player?.id?.index, text.args.n)
-
 /** What set off a response window, as the protocol says it ([ReactingTo]). */
 private fun reactingTo(occasion: Occasion) = ReactingTo(occasion.kind.wireName(), occasion.by.index, occasion.cards.map { it.name })
-
-/** A spec as data: the kind of card, then each qualifier where it belongs ([SpecInfo]). */
-internal fun specInfo(spec: CardSpec): SpecInfo {
-	val head = spec.headPart
-	val qualifiers = spec.qualifierParts
-	return SpecInfo(
-		types = when (head) {
-			is CardSpec.OfType -> listOf("${head.type}")
-			is CardSpec.OfAnyType -> head.types.map { "$it" }
-			else -> null
-		},
-		notType = (head as? CardSpec.NotOfType)?.type?.let { "$it" },
-		names = when (head) {
-			is CardSpec.Named -> listOf(head.card.name)
-			is CardSpec.AnyNamed -> head.cards.map { it.name }
-			else -> null
-		},
-		pile = when (head) {
-			is CardSpec.FromPile -> head.pile.name
-			is CardSpec.FromSupplyPile -> head.pile.name
-			else -> null
-		},
-		costs = qualifiers.mapNotNull {
-			when (it) {
-				is CostLimit -> CostConstraint(relationName(it.relation), limit = costInfo(it.limit))
-				is CostRange -> CostConstraint("between", low = it.low, high = it.high)
-				else -> null
-			}
-		},
-		except = qualifiers.filterIsInstance<CardSpec.Except>().map { it.card.name },
-		exceptTypes = qualifiers.filterIsInstance<CardSpec.ExceptTypes>().flatMap { it.types.map { type -> "$type" } },
-		noCopyInPlay = qualifiers.any { it is CardSpec.NoCopyInPlay },
-		where = qualifiers.filterIsInstance<CardSpec.Where>().map { phrase(it.text) },
-	)
-}
-
-private fun relationName(relation: CostRelation) = when (relation) {
-	CostRelation.UP_TO -> "upTo"
-	CostRelation.EXACTLY -> "exactly"
-	CostRelation.LESS -> "lessThan"
-}
 
 /** A rule's name in the protocol (see [Ask.Cards.rule]). */
 private fun ruleName(rule: CardRule): String = when (rule) {
@@ -182,15 +124,13 @@ internal fun asked(game: Game, choice: BuyChoice) = Asked(
 
 internal fun asked(choice: OptionChoice) = Asked(Ask.Option(
 	choice.labels.map(::markup), choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) },
-	ownPrompt = choice.ownPrompt, step = choice.step?.let(::stepName), reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
-	n = choice.n, words = choice.words?.let(::phrase),
+	step = choice.step?.let(::stepName), reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
 )) { reply ->
 	reply.expect<ClientMessage.Option>("an option").index.also { if (it !in choice.options.indices) bad("There's no option $it") }
 }
 
 internal fun asked(choice: OptionChoice, count: Int) = Asked(Ask.Options(
 	choice.labels.map(::markup), count, choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) },
-	ownPrompt = choice.ownPrompt, words = choice.words?.let(::phrase),
 )) { reply ->
 	val indexes = reply.expect<ClientMessage.Options>("options").indexes
 	if (indexes.size != count || indexes.toSet().size != count) bad("Choose $count different options")
@@ -198,7 +138,7 @@ internal fun asked(choice: OptionChoice, count: Int) = Asked(Ask.Options(
 	indexes
 }
 
-internal fun asked(choice: YesNoChoice) = Asked(Ask.YesNo(choice.purpose.name, seenCard(choice.card), choice.suffix?.let(::phrase))) { reply ->
+internal fun asked(choice: YesNoChoice) = Asked(Ask.YesNo(choice.purpose.name, seenCard(choice.card))) { reply ->
 	reply.expect<ClientMessage.YesNo>("yes or no").yes
 }
 

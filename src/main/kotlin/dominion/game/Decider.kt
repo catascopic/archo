@@ -92,37 +92,12 @@ data class CardChoice(
 	 * an answer: the engine refuses it, and a decider that knows the rule never gives one.
 	 */
 	val rule: CardRule? = null,
-	/**
-	 * What the prompt was worded from, so a client can word it its own way; null when the card
-	 * has words of its own for it ([words]), or when it's one of the engine's own questions ([step]).
-	 */
-	val wording: CardWording? = null,
-	/** Which of the engine's own questions this is (the Buy phase's), for a client to word; null for a card's. */
+	/** Which of the engine's own questions this is (the Buy phase's), for a client to know it by; null for a card's. */
 	val step: Step? = null,
-	/** The card's own words for the whole prompt, where nothing general says it (Secret Passage's), or null. */
-	val words: CardText? = null,
 ) {
 	/** Whether [chosen] keeps [rule], however many there are. */
 	fun keepsRule(chosen: List<Card>): Boolean = rule?.problemWith(chosen) == null
 }
-
-/**
- * What a choice of cards' prompt is worded from, besides its [Purpose] and who is asked: which cards
- * it allows ([what]), how many were asked for ([min] to [max], where [ANY_NUMBER] is any number: not
- * how many there are to pick from), a [suffix] the card adds in its own words ("for +1 Action":
- * Hamlet's), and the player ([doneBy]) who'll do it when it isn't the one asked. A gain
- * says where the card goes ([to]: "hand", "deck" or "deckBottom"; nothing for the discard pile).
- */
-data class CardWording(
-	val what: CardSpec,
-	val min: Int,
-	val max: Int,
-	val suffix: CardText? = null,
-	val doneBy: String? = null,
-	val to: String? = null,
-	/** For discarding down: the hand size to discard down to ("discard down to 3 cards in hand"). */
-	val downTo: Int? = null,
-)
 
 /**
  * Something the cards chosen together must be, as data rather than code, so every decider can
@@ -173,11 +148,15 @@ interface Labeled {
 
 /**
  * How [value] is shown as an option, when the code offering it gives no wording of its own: a card's
- * own choice ([WordedChoice]) as its card's entry in the encyclopedia words it, with the number [n] filled in.
+ * own choice ([WordedChoice]) as its card's entry in the phrasebook words it, with the number [n] filled in; a
+ * card (or a Boon, a pile...) as its token in rich text (`{card:Gold}`).
  */
 internal fun labelOf(value: Any?, n: Int? = null): String = when (value) {
 	is Labeled -> value.label
-	is WordedChoice -> CardWords.label(value as Enum<*>, n)
+	is WordedChoice -> Phrasebook.label(value as Enum<*>, n)
+	is Card -> value.token
+	is CardShaped -> value.token
+	is SupplyPile -> cardToken(value.name)
 	else -> value.toString()
 }
 
@@ -190,19 +169,10 @@ data class OptionChoice(
 	val prompt: String,
 	val options: List<Option>,
 	val subject: Card? = null,
-	/** The card asking, where its options don't say (a yes or no: Chancellor's), for a client to word the question by. */
+	/** The card asking, where its options don't say (a yes or no: Chancellor's), for a client to know the question by. */
 	val asker: CardShaped? = null,
-	/**
-	 * Whether the card asking wrote [prompt] itself (Crystal Ball's "what do you do with it?"),
-	 * rather than its being the plain "Choose one" (or "Choose two"), which a client can say itself.
-	 */
-	val ownPrompt: Boolean = false,
 	/** Which of the engine's own questions this is (a reaction's, among things that aren't cards), or null. */
 	val step: Step? = null,
-	/** The number the options' words have in them, `{n}` (Native Village's: how many cards are on its mat), for a client that words them. */
-	val n: Int? = null,
-	/** The card's own words for the prompt ([ownPrompt]: Crystal Ball's "You look at your top card, {card}"), or null. */
-	val words: CardText? = null,
 ) {
 	val labels: List<String> get() = options.map { it.label }
 }
@@ -217,8 +187,6 @@ data class YesNoChoice(
 	val prompt: String,
 	val purpose: Purpose,
 	val card: Card,
-	/** What the card adds after the question, in its own words (Pixie's "to receive {boon} twice"), or null. */
-	val suffix: CardText? = null,
 )
 
 /** What an [AmountChoice] is for. */

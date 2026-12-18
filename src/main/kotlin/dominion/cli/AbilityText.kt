@@ -26,27 +26,31 @@ import dominion.game.Game
 import dominion.game.GameRule
 import dominion.game.Lifetime
 import dominion.game.Modifier
+import dominion.game.Phrasebook
 import dominion.game.PlayAtStartOfTurn
 import dominion.game.PileTokens
 import dominion.game.PlayBonus
-import dominion.game.Player
 import dominion.game.PlayerControl
 import dominion.game.SupplyPile
 import dominion.game.WhenBuys
 import dominion.game.WhenDiscards
 import dominion.game.WhenGains
 import dominion.game.WhenTrashed
+import dominion.game.cardToken
 import dominion.game.pluralOf
+import dominion.game.possessive
+import dominion.game.token
 
 /**
- * The status's "In effect" lines, as [viewer] sees them: the whole game's rules, then what this
- * turn's cards keep (War Chest's names), then the abilities set up, oldest first. Everyone's,
- * since another player's can matter to you (Lighthouse, Corsair).
+ * The status's "In effect" lines, in rich text (`{card:Bridge}`, `{player:1}`), the same for everyone: the whole
+ * game's rules, then what this turn's cards keep (War Chest's names), then the abilities set up, oldest first.
+ * Everyone's, since another player's can matter to you (Lighthouse, Corsair). Players are always named, the one
+ * looking too (a client shows its own player's name its own way), so no line needs a "you" to agree with.
  */
-internal fun inEffect(game: Game, viewer: Player): List<String> =
+internal fun inEffect(game: Game): List<String> =
 	game.rulesFrom.mapNotNull { (rule, source) -> describe(rule, source) } +
 		game.currentTurn?.extensions?.shown().orEmpty().map { "This turn: ${it.capitalized()}" } +
-		game.abilities.toList().map { describe(it, viewer) }
+		game.abilities.toList().map(::describe)
 
 /**
  * One line for a rule [source] (a Kingdom pile's or an Event's name) brings to the whole game, or null for one that isn't worth a line:
@@ -54,33 +58,32 @@ internal fun inEffect(game: Game, viewer: Player): List<String> =
  */
 internal fun describe(rule: GameRule, source: String): String? {
 	val what = when (rule) {
-		is GameRule.AlsoTreasure -> "${pluralOf(rule.card.name)} are also Treasures that make \$${rule.coins}"
-		is GameRule.GlobalAbilities -> rule.about
+		is GameRule.AlsoTreasure -> "${pluralOf(rule.card.token)} are also Treasures that make \$${rule.coins}"
+		is GameRule.GlobalAbilities -> Phrasebook.say(rule.about)
 		is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile, is GameRule.ShuffledSupplyPile,
 		is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck, is GameRule.States -> null
 	}
 	// `?.let { }` runs the block only when `what` isn't null; otherwise the result is null.
-	return what?.let { "All game: ${it.capitalized()} ($source)" }
+	return what?.let { "All game: ${it.capitalized()} (${cardToken(source)})" }
 }
 
 /**
- * One line of the status for [ability], as [viewer] sees it: when it works, what it does, and the
- * card it came from. "This turn: Cards cost $1 less (Bridge)", "Until Bob's next turn: Attacks
- * don't affect Bob (Bob's Lighthouse)", "At the start of your next turn: Caravan".
+ * One line of the status for [ability], in rich text: when it works, what it does, and whose card it came from.
+ * "This turn: Cards cost $1 less (Alice's Bridge)", "Until Bob's next turn: Attacks don't affect Bob (Bob's
+ * Lighthouse)", "At the start of Alice's next turn: Alice's Caravan".
  *
- * Only what it does can need words from the card code ([Ability.about]), where its behavior is a
+ * Only what it does can need the card's own words ([Ability.about]: its `Phrases`), where its behavior is a
  * lambda. The rest comes from the ability: when it works from its lifetime and kind, and what it
  * does from its behavior where that's data (a cost reduction, a ban), or else the card's name.
  */
-internal fun describe(ability: Ability, viewer: Player): String {
-	val owner = ability.owner
-	val card = if (owner == viewer) ability.name else "$owner's ${ability.name}"
-	val what = ability.about ?: whatItDoes(ability, viewer)
+internal fun describe(ability: Ability): String {
+	val card = "${ability.owner.possessive} ${cardToken(ability.name)}"
+	val what = ability.about?.let(Phrasebook::say) ?: whatItDoes(ability)
 	return when {
-		what == null -> "${whenItWorks(ability, viewer)}: $card"
+		what == null -> "${whenItWorks(ability)}: $card"
 		// The card is the one to play (Farmhands' set-aside card), so it's named once.
-		ability.does == PlayAtStartOfTurn -> "${whenItWorks(ability, viewer)}: ${what.capitalized()}"
-		else -> "${whenItWorks(ability, viewer)}: ${what.capitalized()} ($card)"
+		ability.does == PlayAtStartOfTurn -> "${whenItWorks(ability)}: ${what.capitalized()}"
+		else -> "${whenItWorks(ability)}: ${what.capitalized()} ($card)"
 	}
 }
 
@@ -93,8 +96,8 @@ internal fun describe(ability: Ability, viewer: Player): String {
  * kinds are listed one by one. Kotlin follows a sealed interface down into sealed interfaces
  * inside it to check that every case is covered.
  */
-private fun whenItWorks(ability: Ability, viewer: Player): String {
-	val whose = whose(ability.owner, viewer)
+private fun whenItWorks(ability: Ability): String {
+	val whose = ability.owner.possessive
 	val lifetime = ability.lifetime
 	return when (ability.does) {
 		is AtStartOfTurn, PlayAtStartOfTurn -> "At the start of $whose next turn"
@@ -107,15 +110,15 @@ private fun whenItWorks(ability: Ability, viewer: Player): String {
 		is AtEndOfBuyPhase -> "At the end of $whose Buy phase"
 		is AtStartOfCleanUp -> "At the start of $whose Clean-up"
 		is AtEndOfTurn ->
-			if (lifetime is Lifetime.DuringTurn) "At the end of ${whose(lifetime.turn.taker, viewer)} extra turn"
+			if (lifetime is Lifetime.DuringTurn) "At the end of ${lifetime.turn.taker.possessive} extra turn"
 			else "At the end of this turn"
 		is AtEndOfEachTurn -> "At the end of each of $whose turns"
 		is AfterTurn -> "After this turn"
 		is Modifier, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> when (lifetime) {
 			Lifetime.ThisTurn -> "This turn"
 			Lifetime.UntilNextTurn -> "Until $whose next turn"
-			is Lifetime.WhileRemains -> "While the ${lifetime.card.card.def} stays where it is"
-			is Lifetime.DuringTurn -> "During ${whose(lifetime.turn.taker, viewer)} extra turn"
+			is Lifetime.WhileRemains -> "While the ${lifetime.card.card.token} stays where it is"
+			is Lifetime.DuringTurn -> "During ${lifetime.turn.taker.possessive} extra turn"
 			is Lifetime.WhileAnyIn -> "While cards remain ${lifetime.zone.name}"
 			Lifetime.Unlimited -> "From now on"
 		}
@@ -123,34 +126,28 @@ private fun whenItWorks(ability: Ability, viewer: Player): String {
 }
 
 /** What it does, where its behavior can say; null where that's code, which only [Ability.about] can word. */
-private fun whatItDoes(ability: Ability, viewer: Player): String? {
+private fun whatItDoes(ability: Ability): String? {
 	val owner = ability.owner
 	return when (val does = ability.does) {
-		AttackProtection -> "Attacks don't affect ${who(owner, viewer)}"
+		AttackProtection -> "Attacks don't affect ${owner.token}"
 		is CostChange -> "${does.which.noun(plural = true)} cost \$${does.amount} less"
-		is BuyBan -> "${who(owner, viewer)} can't buy ${does.card}"
-		is CleanUpDraw -> "${whose(owner, viewer)} Clean-up draws ${does.count} cards"
-		is CleanUpExtraDraw -> "${whose(owner, viewer)} Clean-up draws ${does.count} more cards"
-		is CardBuyingBan -> "${who(owner, viewer)} can't buy ${does.which.noun(plural = true)}"
-		is PlayBonus -> "${says(owner, viewer, "get")} ${bonusText(does.bonus, does.amount)} before each ${does.which.noun(plural = false)} ${says(owner, viewer, "play")}"
-		is PlayerControl -> "${says(does.controller, viewer, "make")} ${whose(does.controlled, viewer)} decisions"
-		is AfterTurn -> "${says(does.taker, viewer, "take")} an extra turn"
-		PlayAtStartOfTurn -> "play ${ability.name}"
+		is BuyBan -> "${owner.token} can't buy ${does.card.token}"
+		is CleanUpDraw -> "${owner.possessive} Clean-up draws ${does.count} cards"
+		is CleanUpExtraDraw -> "${owner.possessive} Clean-up draws ${does.count} more cards"
+		is CardBuyingBan -> "${owner.token} can't buy ${does.which.noun(plural = true)}"
+		is PlayBonus -> "${owner.token} gets ${bonusText(does.bonus, does.amount)} before each ${does.which.noun(plural = false)} they play"
+		is PlayerControl -> "${does.controller.token} makes ${does.controlled.possessive} decisions"
+		is AfterTurn -> "${does.taker.token} takes an extra turn"
+		PlayAtStartOfTurn -> "play ${cardToken(ability.name)}"
 		is CoinValueChange, is BonusChange, is FirstPlayReplaced, is AtStartOfTurn, is AtStartOfNextTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
 		is AtStartOfEachBuyPhase, is AtStartOfEachTurnOf, is AtEndOfEachTurn, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
 	}
 }
 
-/**
- * Whose Adventures tokens are on [pile], for the Supply listing: "Alice's +1 Card token". Named
- * for everyone the same way, the viewer's too, as the listing is the same for everyone.
- */
+/** Whose Adventures tokens are on [pile], for the Supply listing, in rich text: "{player:0}'s +1 Card token". */
 internal fun pileTokenNotes(game: Game, pile: SupplyPile): List<String> = game.players.flatMap { player ->
-	player.extensions.get<PileTokens>()?.on(pile).orEmpty().map { "$player's ${it.label}" }
+	player.extensions.get<PileTokens>()?.on(pile).orEmpty().map { "${player.possessive} ${it.label}" }
 }
-
-/** "you", or the player's name. */
-private fun who(player: Player, viewer: Player) = if (player == viewer) "you" else "$player"
 
 /** "+1 Action", "+2 Cards", "+\$1". */
 private fun bonusText(bonus: Bonus, amount: Int): String = when (bonus) {
@@ -159,13 +156,6 @@ private fun bonusText(bonus: Bonus, amount: Int): String = when (bonus) {
 	Bonus.ACTIONS -> "+$amount Action${if (amount == 1) "" else "s"}"
 	Bonus.BUYS -> "+$amount Buy${if (amount == 1) "" else "s"}"
 }
-
-/** "your", or "Bob's". */
-private fun whose(player: Player, viewer: Player) = if (player == viewer) "your" else "$player's"
-
-/** "you take", or "Bob takes". */
-private fun says(player: Player, viewer: Player, verb: String) =
-	if (player == viewer) "you $verb" else "$player ${verb}s"
 
 /** `replaceFirstChar` changes only the first character, here to a capital: "you can't" to "You can't". */
 internal fun String.capitalized() = replaceFirstChar { it.uppercaseChar() }

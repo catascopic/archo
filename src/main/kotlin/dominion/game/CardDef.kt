@@ -252,10 +252,10 @@ sealed interface GameRule {
 	 * `getOrPut`): the game looks often, on every cost.
 	 *
 	 * [name] is what a player chooses them by among other abilities, by default the card's name.
-	 * [about] says what they do, for the console's status.
+	 * [about] says what they do, in the card's own words, for the status's "In effect" lines.
 	 */
 	class GlobalAbilities(
-		val about: String,
+		val about: CardText,
 		internal val name: String? = null,
 		internal val setUp: OngoingScope.() -> Unit,
 	) : GameRule

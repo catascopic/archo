@@ -18,7 +18,7 @@ import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.WordedChoice
-import dominion.game.CardWord
+import dominion.game.CardPhrase
 import dominion.game.Landmark
 import dominion.game.Phase
 import dominion.game.Play
@@ -37,9 +37,11 @@ import dominion.game.WhenGainOrTrashThis
 import dominion.game.WhenGainThis
 import dominion.game.WhenTrashThis
 import dominion.game.Zone
+import dominion.game.about
 import dominion.game.attack
 import dominion.game.differentlyNamedCount
 import dominion.game.exactly
+import dominion.game.inWords
 import dominion.game.named
 import dominion.game.ofType
 import dominion.game.upTo
@@ -93,6 +95,8 @@ object ChariotRace : KingdomCard("Chariot Race", 3), Action {
  * card from the Supply with the same cost (as it is then) and a different name (2022).
  */
 object Charm : KingdomCard("Charm", 5), Treasure {
+	enum class Phrases : CardPhrase { NEXT_GAIN }
+
 	override val coinValue = 0
 
 	override suspend fun Play.effect() {
@@ -102,7 +106,7 @@ object Charm : KingdomCard("Charm", 5), Treasure {
 				plusCoins(2)
 			}
 			Choice.GAIN_ANOTHER -> thisTurn {
-				whenGains(player, about = "the next card gained brings another with the same cost", nextTimeOnly = true) { gained ->
+				whenGains(player, about = Phrases.NEXT_GAIN, nextTimeOnly = true) { gained ->
 					gainCard(AnyCard costing exactly(costOf(gained.card.def)) except gained.card.def, optional = true)
 				}
 			}
@@ -120,13 +124,11 @@ object Charm : KingdomCard("Charm", 5), Treasure {
  * otherwise (the Action phase, or played by a throne-room there), an Action.
  */
 object Crown : KingdomCard("Crown", 5), Action, Treasure {
-	enum class Words : CardWord { TWICE }
-
 	override val coinValue = 0
 
 	override suspend fun Play.effect() {
 		val kind = if (turn.phase == Phase.BUY) TreasureCard else ActionCard
-		val card = chooseCard(kind, hand, Purpose.PLAY, optional = true, suffix = Words.TWICE) ?: return
+		val card = chooseCard(kind, hand, Purpose.PLAY, optional = true) ?: return
 		playAsThroneRoom(card, times = 2)
 	}
 }
@@ -137,11 +139,13 @@ object Crown : KingdomCard("Crown", 5), Action, Treasure {
  * turn, +2 Cards.
  */
 object Enchantress : KingdomCard("Enchantress", 3, CardType.ATTACK, CardType.DURATION), Action {
+	enum class Phrases : CardPhrase { FIRST_ACTION }
+
 	override suspend fun Play.effect() {
 		attack {
 			val victim = player
 			attacker.untilNextTurn {
-				replaceFirstPlay(victim, ActionCard, about = "$victim's first Action on their turn gives +1 Card and +1 Action instead") {
+				replaceFirstPlay(victim, ActionCard, about = Phrases.FIRST_ACTION.about(player = victim)) {
 					plusCards(1)
 					plusActions(1)
 				}
@@ -166,11 +170,13 @@ object Forum : KingdomCard("Forum", 5), Action, WhenGainThis {
 
 /** +1 Card, +1 Action. For the rest of this turn, +1 VP for each Victory card you gain (2022). */
 object Groundskeeper : KingdomCard("Groundskeeper", 5), Action {
+	enum class Phrases : CardPhrase { VP }
+
 	override suspend fun Play.effect() {
 		plusCards(1)
 		plusActions(1)
 		thisTurn {
-			whenGains(player, about = "+1 VP per Victory card gained", condition = { it.card.isVictory }) { plusVp(1) }
+			whenGains(player, about = Phrases.VP, condition = { it.card.isVictory }) { plusVp(1) }
 		}
 	}
 }
@@ -628,10 +634,10 @@ object Advance : Event("Advance", 0) {
  * your deck, which is shuffled even if none are. Then you gain a Duchy.
  */
 object Annex : Event("Annex", 0, debt = 8) {
-	enum class Words : CardWord { REST_SHUFFLED }
+	enum class Phrases : CardPhrase { REST_SHUFFLED }
 
 	override suspend fun EventScope.effect() {
-		val left = chooseCards(AnyCard, discardPile, Purpose.LEAVE_IN_DISCARD, max = 5, source = null, suffix = Words.REST_SHUFFLED)
+		val left = chooseCards(AnyCard, discardPile, Purpose.LEAVE_IN_DISCARD, max = 5, source = null, suffix = Phrases.REST_SHUFFLED)
 		shuffleIntoDeck(discardPile.filter { it !in left })
 		gain(Duchy)
 	}
@@ -702,10 +708,10 @@ object Windfall : Event("Windfall", 5) {
  * trash too), bought or not.
  */
 object Tax : Event("Tax", 2) {
-	enum class Words : CardWord { PROMPT }
+	enum class Phrases : CardPhrase { PROMPT, RULE }
 
 	override suspend fun EventScope.effect() {
-		val pile = choose(game.supply.piles, Words.PROMPT) { it.name }
+		val pile = choose(game.supply.piles, Phrases.PROMPT)
 		addTokens(2, CommonToken.DEBT, to = pile)
 	}
 
@@ -713,9 +719,9 @@ object Tax : Event("Tax", 2) {
 		GameRule.Setup {
 			for (pile in supply.piles) pile.extensions.getOrPut(::CommonTokensOnPile).add(CommonToken.DEBT, 1)
 		},
-		GameRule.GlobalAbilities(about = "gaining a card in your Buy phase takes the Debt from its pile", name = "Tax") {
+		GameRule.GlobalAbilities(about = Phrases.RULE, name = "Tax") {
 			whenGains(
-				player, about = "takes the Debt from its pile",
+				player,
 				condition = { gained -> isYourTurn(Phase.BUY) && tokensOn(pileOf(gained.card.def), CommonToken.DEBT) > 0 },
 			) { gained -> takeTokens(CommonToken.DEBT, from = pileOf(gained.card.def)) }
 		},
@@ -773,19 +779,21 @@ val EMPIRES_EVENTS: List<Event> = listOf(
  * piles. Its pile is the pile the card belongs to, wherever it was gained from.
  */
 object Aqueduct : Landmark("Aqueduct") {
+	enum class Phrases : CardPhrase { RULE }
+
 	override val inGamesUsingThis = listOf(
 		GameRule.Setup {
 			for (pile in listOfNotNull(supply.pileNamed(Silver.name), supply.pileNamed(Gold.name))) {
 				pile.extensions.getOrPut(::CommonTokensOnPile).add(CommonToken.VP, 8)
 			}
 		},
-		GameRule.GlobalAbilities(about = "gaining a Treasure moves 1 VP from its pile here; gaining a Victory card takes the VP here") {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
 			whenGains(
-				player, about = "moves 1 VP from its pile to Aqueduct",
+				player,
 				condition = { gained -> gained.card.isTreasure && tokensOn(pileOf(gained.card.def), CommonToken.VP) > 0 },
 			) { gained -> moveVp(from = pileOf(gained.card.def), to = Aqueduct) }
 			whenGains(
-				player, about = "takes the VP from Aqueduct",
+				player,
 				condition = { gained -> gained.card.isVictory && vpOn(Aqueduct) > 0 },
 			) { takeVp(from = Aqueduct) }
 		},
@@ -797,14 +805,14 @@ object Aqueduct : Landmark("Aqueduct") {
  * left: you may discard one even with none left. Setup: 6 VP per player.
  */
 object Arena : Landmark("Arena") {
-	enum class Words : CardWord { FOR_VP }
+	enum class Phrases : CardPhrase { FOR_VP, RULE }
 
 	override val vpPerPlayer = 6
 
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = "at the start of your Buy phase, you may discard an Action card to take 2 VP from Arena") {
-			atStartOfEachBuyPhase(about = "may discard an Action card to take 2 VP from Arena") {
-				if (discard(ActionCard, hand, optional = true, suffix = Words.FOR_VP) != null) takeVp(2, from = Arena)
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
+			atStartOfEachBuyPhase {
+				if (discard(ActionCard, hand, optional = true, suffix = Phrases.FOR_VP) != null) takeVp(2, from = Arena)
 			}
 		},
 	)
@@ -820,12 +828,14 @@ object BanditFort : Landmark("Bandit Fort") {
  * resolves (so after anything the gain gives $ for). Setup: 6 VP per player.
  */
 object Basilica : Landmark("Basilica") {
+	enum class Phrases : CardPhrase { RULE }
+
 	override val vpPerPlayer = 6
 
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = "gaining a card in your Buy phase with \$2 or more takes 2 VP from Basilica") {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
 			whenGains(
-				player, about = "takes 2 VP from Basilica, with \$2 or more",
+				player,
 				condition = { isYourTurn(Phase.BUY) && vpOn(Basilica) > 0 },
 			) { if (turn.coins >= 2) takeVp(2, from = Basilica) }
 		},
@@ -834,11 +844,13 @@ object Basilica : Landmark("Basilica") {
 
 /** Ending your turn without having gained a card takes 2 VP from here. Setup: 6 VP per player. */
 object Baths : Landmark("Baths") {
+	enum class Phrases : CardPhrase { RULE }
+
 	override val vpPerPlayer = 6
 
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = "ending your turn without having gained a card takes 2 VP from Baths") {
-			atEndOfEachTurn(about = "takes 2 VP from Baths, having gained no card") {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
+			atEndOfEachTurn {
 				if (gainedThisTurn().isEmpty()) takeVp(2, from = Baths)
 			}
 		},
@@ -847,12 +859,14 @@ object Baths : Landmark("Baths") {
 
 /** Gaining a Victory card, on any turn, takes 2 VP from here. Setup: 6 VP per player. */
 object Battlefield : Landmark("Battlefield") {
+	enum class Phrases : CardPhrase { RULE }
+
 	override val vpPerPlayer = 6
 
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = "gaining a Victory card takes 2 VP from Battlefield") {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
 			whenGains(
-				player, about = "takes 2 VP from Battlefield",
+				player,
 				condition = { gained -> gained.card.isVictory && vpOn(Battlefield) > 0 },
 			) { takeVp(2, from = Battlefield) }
 		},
@@ -864,12 +878,14 @@ object Battlefield : Landmark("Battlefield") {
  * when it resolves (the card itself counts, if it got there). Setup: 6 VP per player.
  */
 object Colonnade : Landmark("Colonnade") {
+	enum class Phrases : CardPhrase { RULE }
+
 	override val vpPerPlayer = 6
 
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = "gaining an Action card in your Buy phase, with a copy in play, takes 2 VP from Colonnade") {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
 			whenGains(
-				player, about = "takes 2 VP from Colonnade, with a copy in play",
+				player,
 				condition = { gained -> isYourTurn(Phase.BUY) && gained.card.isAction && vpOn(Colonnade) > 0 },
 			) { gained -> if (inPlay.any { it.def == gained.card.def }) takeVp(2, from = Colonnade) }
 		},
@@ -882,6 +898,8 @@ object Colonnade : Landmark("Colonnade") {
  * Ruins too).
  */
 object DefiledShrine : Landmark("Defiled Shrine") {
+	enum class Phrases : CardPhrase { RULE }
+
 	override val inGamesUsingThis = listOf(
 		GameRule.Setup {
 			for (pile in supply.piles) {
@@ -890,13 +908,13 @@ object DefiledShrine : Landmark("Defiled Shrine") {
 				}
 			}
 		},
-		GameRule.GlobalAbilities(about = "gaining an Action moves 1 VP from its pile here; gaining a Curse in your Buy phase takes the VP here") {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
 			whenGains(
-				player, about = "moves 1 VP from its pile to Defiled Shrine",
+				player,
 				condition = { gained -> gained.card.isAction && tokensOn(pileOf(gained.card.def), CommonToken.VP) > 0 },
 			) { gained -> moveVp(from = pileOf(gained.card.def), to = DefiledShrine) }
 			whenGains(
-				player, about = "takes the VP from Defiled Shrine",
+				player,
 				condition = { gained -> gained.card.isCurse && isYourTurn(Phase.BUY) && vpOn(DefiledShrine) > 0 },
 			) { takeVp(from = DefiledShrine) }
 		},
@@ -924,12 +942,14 @@ object Keep : Landmark("Keep") {
  * someone else's turn. Setup: 6 VP per player.
  */
 object Labyrinth : Landmark("Labyrinth") {
+	enum class Phrases : CardPhrase { RULE }
+
 	override val vpPerPlayer = 6
 
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = "gaining your 2nd card in a turn of yours takes 2 VP from Labyrinth") {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
 			whenGains(
-				player, about = "takes 2 VP from Labyrinth",
+				player,
 				condition = { isYourTurn() && gainedThisTurn().size == 2 && vpOn(Labyrinth) > 0 },
 			) { takeVp(2, from = Labyrinth) }
 		},
@@ -943,13 +963,15 @@ object Labyrinth : Landmark("Labyrinth") {
  * the game, whoever gains the first Province.
  */
 object MountainPass : Landmark("Mountain Pass") {
+	enum class Phrases : CardPhrase { RULE }
+
 	/** A Province has been gained: Mountain Pass has had its one chance. */
 	class Used : Extension
 
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = "the first player to gain a Province has everyone bid Debt for +8 VP") {
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
 			whenGains(
-				player, about = "everyone bids up to 40 Debt for +8 VP",
+				player,
 				condition = { gained -> gained.card.def == Province && game.extensions.get<Used>() == null },
 			) {
 				game.extensions.getOrPut(::Used)
@@ -972,11 +994,13 @@ object Museum : Landmark("Museum") {
  * Supply piles (the Ruins too): both halves of a split pile count.
  */
 object Obelisk : Landmark("Obelisk") {
+	enum class Phrases : CardPhrase { CHOSEN }
+
 	/** The pile chosen at setup, shown with the Supply. */
 	class ChosenPile : Extension {
 		var pile: SupplyPile? = null
 
-		override fun shown() = pile?.let { "Obelisk: the ${it.name} pile" }
+		override fun shown() = listOfNotNull(pile?.let { Phrases.CHOSEN.about(pile = it).inWords() })
 	}
 
 	override val inGamesUsingThis = listOf(
@@ -1003,9 +1027,11 @@ object Palace : Landmark("Palace") {
 
 /** Trashing a card, from anywhere and on any turn, gives +1 VP: one for each card trashed. */
 object Tomb : Landmark("Tomb") {
+	enum class Phrases : CardPhrase { RULE }
+
 	override val inGamesUsingThis = listOf(
-		GameRule.GlobalAbilities(about = "trashing a card gives +1 VP") {
-			whenTrashes(player, about = "+1 VP") { plusVp(1) }
+		GameRule.GlobalAbilities(about = Phrases.RULE) {
+			whenTrashes(player) { plusVp(1) }
 		},
 	)
 }
