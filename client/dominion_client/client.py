@@ -15,7 +15,7 @@ from .messages import (
 )
 from .rejoin import Rejoin, delete as delete_rejoin, save as save_rejoin
 from .parsing import (
-	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, parse_yes_no, pick_index, range_hint,
+	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, parse_yes_no, pick_index, range_hint, squash,
 	written_payment,
 	to_int, tokens,
 )
@@ -112,6 +112,7 @@ class Client:
 		self.waited = False
 		self.details = False  # whether every question says what the cards in it do, as 'info' does (the 'details' command)
 		self.info_names: list[str] = []  # the cards in the question shown last, for 'info': set as it's shown (see show_details)
+		self.numbered: dict[int, str] = {}  # the card each number in the question shown last picks, for 'card 2': set as it's shown
 		self.autoplay_paused = False  # whether the person has turned autoplay off for now, to be asked everything (the 'autoplay' command)
 		# The ids of the questions the person answered (not autoplay), in order: 'undo' goes back to the last.
 		self.answered: list[int] = []
@@ -372,8 +373,11 @@ class Client:
 				return None
 			elif command in ("quit", "exit"):
 				raise Quit()
-			elif command == "cards":
-				self.show_cards()
+			elif words[:1] in (["cards"], ["card"]):
+				try:
+					self.cards_command(words[1:], {})  # no question shown, so no numbers
+				except BadInput as e:
+					self.line(str(e))
 			elif command == "autoplay":
 				self.switch_autoplay()
 			elif command in VOTES:
@@ -718,6 +722,7 @@ class Client:
 		"""The numbered options; then, with 'details' on, what those that are cards, piles or Boons (by their keys) do."""
 		for i, option in enumerate(options):
 			self.line(f"  {i + 1}) {self.rich(option)}")
+		self.numbered = {i + 1: key.name for i, key in enumerate(keys) if key.kind in ("card", "pile", "boon") and key.name}
 		self.show_details([key.name for key in keys if key.kind in ("card", "pile", "boon") and key.name])
 
 	def ask(self, question: dict, render: Callable[[], None], parse: Callable[[str], dict]) -> dict:
@@ -734,6 +739,7 @@ class Client:
 
 		def show() -> None:
 			self.info_names = [subject.name] if subject is not None else []
+			self.numbered = {}
 			render()
 
 		show()
@@ -759,10 +765,14 @@ class Client:
 				raise Quit()
 			elif command in ("help", "?"):
 				self.show_help()
-			elif command == "cards":
-				self.show_cards()
 			elif command == "info":
 				self.show_info(self.info_names)
+			elif tokens(command)[:1] in (["cards"], ["card"]):
+				try:
+					self.cards_command(tokens(command)[1:], self.numbered)
+				except BadInput as e:
+					self.line(str(e))
+					continue
 			elif command == "details":
 				self.details = not self.details
 				self.line("Details on: every question says what the cards in it do, as 'info' does. 'details' again turns them off." if self.details else "Details off.")
@@ -898,6 +908,7 @@ class Client:
 			# Made each time, as 'details' (short texts in them, or not) may have changed since.
 			for text in self.screen.columns(self.card_columns(view, seat, options)[0]):
 				self.line(text)
+			self.numbered = {i + 1: copies[0].name for i, copies in enumerate(grouped)}
 			self.show_other_zones(view, seat, shown)
 			self.show_details(names, in_columns=names)
 			self.line(f"{self.prompt(question, ask)} {range_hint(ask, play_all, self.autoplay.enter_plays)}")
@@ -1048,6 +1059,7 @@ class Client:
 			self.line()
 			self.show_counters(view, seat)
 			self.show_supply_table(view, slots, set(index_of))
+			self.numbered = {slot.number: slot.name for slot in slots}  # unshown numbers too: they're the same all game
 			self.show_details([slot.name for slot in slots if not slot.is_basic])
 			self.line(f"{self.prompt(question, ask)} {range_hint(ask, False)}")
 
@@ -1069,6 +1081,7 @@ class Client:
 			self.line()
 			self.show_counters(view, seat)
 			self.show_supply_table(view, slots, choosable)
+			self.numbered = {slot.number: slot.name for slot in slots}  # unshown numbers too: they're the same all game
 			self.show_details([slot.name for slot in slots if not slot.is_basic])
 			self.line(f"{self.prompt(question, ask)} (pick a card or an Event, or Enter for none)")
 
@@ -1212,6 +1225,7 @@ class Client:
 			self.line()
 			self.line(f"{self.prompt(question, ask)}: list the numbers from the top card down (Enter keeps this order)")
 			self.show_card_list([self.screen.paint(card.name) for card in cards])
+			self.numbered = {i + 1: card.name for i, card in enumerate(cards)}
 			self.show_details([card.name for card in cards])
 
 		def parse(text: str) -> dict:
@@ -1487,6 +1501,66 @@ class Client:
 		for text in screen.card_table(painted):
 			self.line(text)
 
+	def cards_command(self, words: Sequence[str], numbered: dict[int, str]) -> None:
+		"""
+		The 'cards' command ('card' too): what cards do. Alone, those numbered in the question shown (numbered says
+		what each number picks), or every card in the game if none are; with 'all' (or '-a'), every card; with cards
+		after it, by number or by name, those.
+		"""
+		if words in (["all"], ["-a"]) or not words and not numbered:
+			self.show_cards()
+		elif not words:
+			self.show_some_cards([numbered[number] for number in sorted(numbered)])
+		else:
+			self.show_some_cards(self.card_names(words, numbered))
+
+	def show_some_cards(self, names: Sequence[str]) -> None:
+		"""What these cards do, in the table 'cards' shows them all in."""
+		self.line()
+		for text in self.screen.card_table([(name, self.screen.paint_thing(name)) for name in dict.fromkeys(names)]):
+			self.line(text)
+
+	def card_names(self, words: Sequence[str], numbered: dict[int, str]) -> list[str]:
+		"""
+		The cards 'cards' was given: each a number in the question shown (what numbered says it picks), or a name, or the start of one. A name of
+		several words may be typed with its spaces ("throne room"). A name or a start is looked for in the question
+		first, then in the game, then among every card there is.
+		"""
+		pools = [list(dict.fromkeys([*numbered.values(), *self.info_names])), self.book.names, list(self.book.encyclopedia.entries)]
+		names: list[str] = []
+		i = 0
+		while i < len(words):
+			number = to_int(words[i])
+			if number is not None:
+				if number not in numbered:
+					raise BadInput(f"No card here has the number {number}.")
+				names.append(numbered[number])
+				i += 1
+				continue
+			# The most words that are a whole name together, or else this one word, a name or the start of one.
+			for length in (3, 2):
+				whole = [name for pool in pools for name in pool if squash(name) == "".join(map(squash, words[i:i + length]))]
+				if i + length <= len(words) and whole:
+					names.append(whole[0])
+					i += length
+					break
+			else:
+				names.append(self.name_in(words[i], pools))
+				i += 1
+		return names
+
+	def name_in(self, word: str, pools: Sequence[Sequence[str]]) -> str:
+		"""The name word means: the whole name, or the start of only one, in the first pool that has any."""
+		key = squash(word)
+		for pool in pools:
+			matches = [name for name in pool if squash(name) == key] or [name for name in dict.fromkeys(pool) if squash(name).startswith(key)]
+			if len(matches) == 1 or matches and squash(matches[0]) == key:
+				return matches[0]
+			if matches:
+				shown = ", ".join(matches[:5]) + (", ..." if len(matches) > 5 else "")
+				raise BadInput(f"\"{word}\" could be {shown}.")
+		raise BadInput(f"No card is called \"{word}\".")
+
 	def show_card_list(self, labels: list[str]) -> None:
 		"""A numbered list of cards, each label lined up after its number."""
 		width = len(str(len(labels)))
@@ -1533,8 +1607,8 @@ class Client:
 		self.line("Separate several with spaces or commas. Repeat one to take more copies: \"copper copper\" or \"1 1\".")
 		self.line("  all      choose every option")
 		self.line("  Enter    choose nothing (when playing Treasures: play them all, but not Spoils or Cursed Gold, or what enter-plays in dominion.toml says); at (y/N) or (Y/n), the capital one")
-		self.line("  done     when playing Treasures: stop, keeping the rest in hand")
-		self.line("  cards    what each card in this game does")
+		self.line("  done     when playing Treasures: stop, keeping the rest in hand (0 too)")
+		self.line("  cards    what the numbered cards here do; 'cards all', every card in the game; or some, by number or name: cards 1 3 throne room ('card' too)")
 		self.line("  info     what the cards in this question do: your hand, in play, the cards to choose from, the kingdom")
 		self.line("  details  turn on or off doing 'info' with every question")
 		self.line("  supply   how many of each card are left")

@@ -64,10 +64,11 @@ class ReadingWhatsTyped(unittest.TestCase):
 		with self.assertRaisesRegex(BadInput, "Choose exactly 1"):
 			parse_cards("", groups, cards_ask(options, low=1, high=1), False)
 		self.assertEqual([], parse_cards("", groups, cards_ask(options, low=1, high=1, optional=True), False))
-		# Playing Treasures: Enter plays them all, and "done" stops.
+		# Playing Treasures: Enter plays them all, and "done" (or 0) stops.
 		play = cards_ask(options, low=0, high=2, purpose="PLAY")
 		self.assertEqual([1, 2], [o.id for o in parse_cards("", groups, play, True)])
 		self.assertEqual([], parse_cards("done", groups, play, True))
+		self.assertEqual([], parse_cards("0", groups, play, True), "0 stops too")
 
 	def test_enter_leaves_spoils_in_hand_but_naming_it_plays_it(self):
 		options = [card(1, "Copper"), card(2, "Spoils")]

@@ -5,7 +5,7 @@ import unittest
 
 from dominion_client.client import Client
 from dominion_client.messages import Cost, OrderAsk, PlayerView, ask_from_json
-from dominion_client.screen import CardBook, Column, Screen, add_display_options, collapse_repeats, join_bonuses, plain
+from dominion_client.screen import CardBook, Column, Screen, add_display_options, collapse_repeats, join_bonuses, plain, split_types
 
 from .fixtures import CARDS, view
 
@@ -304,10 +304,12 @@ class CardTable(unittest.TestCase):
 		self.assertTrue(all(line[start - 1] == " " and line[start] != " " for line in texts), "each lined up with the first")
 		self.assertTrue(lines_with_all(lines[-2], "Village", "+1 Card, +2 Actions"), "bonuses together")
 
-	def test_many_types_go_on_lines_of_their_own(self):
+	def test_types_go_two_to_a_line(self):
 		lines = self.table(["Gold", "Bridge Troll"], 60)
 		types = [line.strip().split("  ")[0] for line in lines[3:5]]
 		self.assertEqual(["Action-Duration-", "Attack"], types, lines)
+		self.assertEqual(["Action-Duration-", "Attack"], split_types(["Action", "Duration", "Attack"], 40), "two at most, however wide")
+		self.assertEqual(["Action-", "Duration-", "Attack"], split_types(["Action", "Duration", "Attack"], 12), "fewer if they don't fit")
 
 	def test_lines_up_with_emoji_and_keeps_a_card_named_whole(self):
 		lines = self.table(["Baron", "Estate"], 60, symbols="emoji")

@@ -76,10 +76,10 @@ def treasure_hint(ask: CardsAsk, plays: Collection[str] | None = None) -> str:
 	names = sorted({option.name for option in ask.options})
 	kept = kept_by_enter(names, plays)
 	if not kept:
-		return "(Enter = all, pick some, or 'done' to stop)"
+		return "(Enter = all, pick some, or 'done' or 0 to stop)"
 	if len(kept) == len(names):
 		return f"(pick {" and ".join(kept)} to play it, or Enter to keep it)" if len(kept) == 1 else f"(pick {" and ".join(kept)}, or Enter to keep them)"
-	return f"(Enter = all but {" and ".join(kept)}, pick some, or 'done' to stop)"
+	return f"(Enter = all but {" and ".join(kept)}, pick some, or 'done' or 0 to stop)"
 
 
 def range_hint(ask: CardsAsk, play_all_by_default: bool, plays: Collection[str] | None = None) -> str:
@@ -144,7 +144,8 @@ def parse_cards(
 			return []
 		raise BadInput(count_hint(ask))
 	# Playing Treasures asks again after each answer, so Enter can't mean "stop": it means "all".
-	if play_all_by_default and len(words) == 1 and words[0].lower() == "done":
+	# "done", or 0, stops.
+	if play_all_by_default and len(words) == 1 and words[0].lower() in ("done", "0"):
 		return []
 	if len(words) == 1 and words[0].lower() == "all":
 		if len(ask.options) > ask.max or rule_problem(ask, list(ask.options)):

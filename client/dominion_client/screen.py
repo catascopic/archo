@@ -116,15 +116,24 @@ RICH_WORD = re.compile(r"(?:\{[^}]*\}|[^\s{])+")
 MIN_TEXT_WIDTH = 30  # the narrowest a card's text is wrapped to (Screen.card_table), however narrow the screen
 
 
+TYPES_PER_LINE = 2  # how many of a card's types go on a line, at most (split_types)
+
+
 def split_types(types: Sequence[str], width: int) -> list[str]:
-	"""A card's types, "Action-Duration-Attack", on as many lines of at most width as they need, each but the last ending in a hyphen."""
-	pieces = [f"{card_type}-" for card_type in types[:-1]] + list(types[-1:])  # "Action-", "Duration-", "Attack"
+	"""
+	A card's types, "Night-Duration-Spirit", on as many lines as they need: at most TYPES_PER_LINE on each and at
+	most width long, each line but the last ending in a hyphen.
+	"""
+	pieces = [f"{card_type}-" for card_type in types[:-1]] + list(types[-1:])  # "Night-", "Duration-", "Spirit"
 	lines: list[str] = []
+	on_line = 0  # how many types are on the last line
 	for piece in pieces:
-		if lines and len(lines[-1]) + len(piece) <= width:
+		if lines and on_line < TYPES_PER_LINE and len(lines[-1]) + len(piece) <= width:
 			lines[-1] += piece
+			on_line += 1
 		else:
 			lines.append(piece)
+			on_line = 1
 	return lines
 
 
@@ -287,7 +296,7 @@ class Screen:
 		"""
 		What 'cards' shows of these cards (each its name and its name as shown, painted as what it is), as lines:
 		each card's name and cost over its types on the left, its text on the right, wrapped to fit the screen. The
-		types go on as many lines as they need under the cost too, split after a hyphen.
+		types go on as many lines as they need under the cost too, two to a line at most, split after a hyphen.
 		"""
 		names = [name for name, _ in painted]
 		costs = [self.cost(self.book.printed_cost(name)) for name in names]

@@ -428,10 +428,13 @@ cards the question shows: in a cards question every card in its columns (the who
 options), in a Supply question the kingdom and the Events (not the basic cards), in a "choose one" the options
 that are cards, and the card asking, if any. Cards with a short text (below) are shown side by side, as many
 to a row as fit; the rest with their cost and whole text, a line each (no types: the color says those, and
-`cards` has them). `cards` still lists everything in the game, as a table: each card's name and cost over its
-types (split after a hyphen onto more lines if they're longer than the name and cost), and its text beside
+`cards` has them). `cards` shows the full texts, as a table: alone, of the cards numbered in the question (every card in the
+game where none are, as in the pause); with `all` (or `-a`), of every card in the game. The table: each card's name and cost over its
+types (two to a line at most, split after a hyphen, and fewer if they're longer than the name and cost), and its text beside
 them, wrapped to the terminal's width (`shutil.get_terminal_size`, at least 30 wide), its lines kept but its
-bonuses ("+1 Card, +2 Actions") together. With `details` on, a cards question puts each
+bonuses ("+1 Card, +2 Actions") together. With cards after it (`card` is the same command), it shows only those: numbers in the question shown
+(the Supply's fixed ones too, even those not shown), or names, a start of one or a name with its spaces
+(`cards 2 throne room`), looked for in the question, then the game, then every card there is. With `details` on, a cards question puts each
 card's short text under it in its column instead, so nothing is said twice; below the columns come only the
 card asking and the cards with no short text. Other questions (the Supply, "choose one") show them below as
 `info` does: under each pile, the Supply table would no longer fit on a screen.

@@ -576,6 +576,34 @@ class Sessions(unittest.TestCase):
 		self.assertEqual(1, sum("+3 Cards" in line for line in detailed), "and not again below the columns")
 		self.assertTrue(lines_with(shown_after(reads, shown, 3), "+3 Cards"), "and with the next question")
 
+	def test_cards_says_what_the_cards_given_by_number_or_name_do_alone_the_numbered_ones_and_with_all_every_one(self):
+		hand = [{"id": 1, "name": "Copper"}, {"id": 3, "name": "Smithy"}, {"id": 4, "name": "Estate"}]
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash a card", "coffers": 0,
+					"ask": {"type": "cards", "purpose": "TRASH", "min": 1, "max": 1, "optional": False,
+							"options": [offered(1, "Copper"), offered(3, "Smithy")]}, "view": view(hand)}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["cards 1 throne room", "card 7", "card", "cards all", "2"], reads=reads)
+		table = shown_after(reads, shown, 0)
+		self.assertTrue(lines_with(table, "Smithy", "+3 Cards"), "1 is the Smithy, listed first")
+		self.assertTrue(lines_with(table, "Throne Room", "twice"), "a name of two words, typed with its space")
+		self.assertFalse(lines_with(table, "Copper", "Treasure"), "only the cards given")
+		self.assertNotIn("Smithy", shown_after(reads, shown, 1), "no card has that number: said, and nothing shown")
+		numbered = shown_after(reads, shown, 2).split("HAND")[0]  # before the question is shown again
+		self.assertTrue(lines_with(numbered, "Smithy") and lines_with(numbered, "Copper"), "none given: the numbered cards ('card', as 'cards')")
+		self.assertFalse(lines_with(numbered, "Estate") or lines_with(numbered, "Familiar"), "only those")
+		every = shown_after(reads, shown, 3)
+		self.assertTrue(lines_with(every, "Familiar") and lines_with(every, "Gold"), "'all': every card in the game")
+		self.assertEqual({"type": "cards", "question": 1, "cards": [1]}, received[1], "cards answers nothing: 2 is the Copper")
+
 	def test_info_where_there_are_no_cards_says_so(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "How many?", "coffers": 0,
 					"ask": {"type": "amount", "least": 0, "most": 3}, "view": view()}
