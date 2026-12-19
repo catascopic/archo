@@ -425,7 +425,9 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		val response = offer?.response ?: return@map Option("None", null)
 		val card = response.source
 		when {
-			card == null -> Option(response.label, offer)
+			// What isn't a card's: a rule's (Changeling's), an Event's or a Boon's by its token, so a client colors it;
+			// a token's (an Embargo token) by its name.
+			card == null -> Option(response.asker?.takeIf { it.name == response.label }?.token ?: response.label, offer)
 			game.remindsOf(card, occurrences) -> Option(card.token, offer, shownAs = card)
 			// "Receives {card:The Sea's Gift} ({card:Blessed Village})", or just its card's name with no words of its own.
 			else -> Option((response.ability as? Ability)?.whatItDoes()?.let { "${it.capitalized()} (${card.token})" } ?: card.token, offer)

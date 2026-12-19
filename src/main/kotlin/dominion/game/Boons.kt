@@ -50,7 +50,7 @@ class BoonScope internal constructor(game: Game, player: Player, val boon: Boon)
 	 * doesn't keep this scope (see [Ability]).
 	 */
 	fun atEndOfThisTurn(effect: suspend TriggerScope.() -> Unit) {
-		game.abilities.add(Ability(player, source = null, Lifetime.ThisTurn, AtEndOfTurn(player, effect), turn.number, name = boon.name))
+		game.abilities.add(Ability(player, source = null, Lifetime.ThisTurn, AtEndOfTurn(player, effect), turn.number, name = boon.name, asker = boon))
 	}
 }
 

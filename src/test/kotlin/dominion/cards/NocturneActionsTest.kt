@@ -1,5 +1,6 @@
 package dominion.cards
 
+import dominion.game.token
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.CardType
@@ -156,6 +157,17 @@ class ChangelingTest : CardTest(players = 3, kingdom = listOf(Changeling, DenOfS
 		assertEquals(silvers, game.supply.pileNamed(Silver.name)!!.size, "the Silver went back")
 		assertEquals(changelings - 1, pileSize)
 		assertTrue(turn.gainedBy(alice).any { it.def == Silver }, "the Silver was still gained")
+	}
+
+	@Test
+	fun `in a window with other abilities, the exchange is offered by Changeling's token, for a client to show as the card`() {
+		game.put(alice.hand, Watchtower)
+		alice.script.option(Changeling.name)
+		alice.script.yes()
+		alice.gainsNow(Silver)
+		val window = alice.script.optionChoices.first()
+		assertTrue(Changeling.token in window.labels, "${window.labels}")
+		assertEquals(listOf<CardDef>(Changeling), alice.discard.defs())
 	}
 
 	@Test

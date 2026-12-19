@@ -81,7 +81,7 @@ class EventScope internal constructor(
 		OngoingScope(game, player, lifetime) { does, about, _ -> setUp(lifetime, does, about) }
 
 	private fun setUp(lifetime: Lifetime, does: Behavior, about: CardText? = null): Ability =
-		Ability(player, source = null, lifetime, does, setUpIn = turn.number, about = about, name = event.name)
+		Ability(player, source = null, lifetime, does, setUpIn = turn.number, about = about, name = event.name, asker = event)
 			.also { game.abilities.add(it) }
 }
 
