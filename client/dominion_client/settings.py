@@ -5,8 +5,8 @@ their name in games, and the server to join when none is given.
 	name = "Ann"
 	server = "192.168.1.20"
 
-The name is asked for the first time the client runs without one, and written into the file, which is made
-then if it isn't there, with every setting in it explained. So a copy of the client is sent with no
+Each is asked for when the client needs it and has none (the name with no name or token given, the server
+with none given, and no rejoin file), and written into the file, which is made then if it isn't there, with every setting in it explained. So a copy of the client is sent with no
 dominion.toml, and a new copy can be put over an old one without losing anyone's settings.
 
 A copy can also come with a server to join (make_package.py --server): defaults.toml in the package, read
@@ -77,39 +77,45 @@ def read(path: Path, defaults: Path = DEFAULTS_FILE) -> tuple[Settings, list[str
 	return Settings(name, values.get("server")), problems
 
 
-# A line that sets the name, and the first table's heading, after which a line is in that table, not at the top.
-NAME_LINE = re.compile(r"^name\s*=.*$", re.MULTILINE)
+# The first table's heading, after which a line is in that table, not at the top.
 TABLE = re.compile(r"^\s*\[", re.MULTILINE)
 
 
 def save_name(path: Path, name: str) -> None:
+	"""Puts the name in the file (see save_setting)."""
+	save_setting(path, "name", name)
+
+
+def save_setting(path: Path, key: str, value: str) -> None:
 	"""
-	Puts the name in the file: in place of the line that sets it, if one does (above every table), or as the
-	file's first line; the rest is left as it was, notes too. With no file, it's made (starter_text).
+	Puts one of the player's settings in the file, above every table: in place of the line that sets it, or
+	else of the one that has it turned off ("# server = ..."), or else as the file's first line. The rest is left
+	as it was, notes too. With no file, it's made (starter_text).
 	"""
-	setting = f"name = {json.dumps(name, ensure_ascii=False)}"  # a JSON string is a TOML one, quotes and all
+	setting = f"{key} = {json.dumps(value, ensure_ascii=False)}"  # a JSON string is a TOML one, quotes and all
 	try:
 		text = path.read_text(encoding="utf-8")
 	except FileNotFoundError:
-		path.write_text(starter_text(setting), encoding="utf-8")
-		return
+		text = starter_text()
 	table = TABLE.search(text)
-	top = text[:table.start()] if table else text
-	if NAME_LINE.search(top):
-		text = NAME_LINE.sub(lambda _: setting, top, count=1) + text[len(top):]
+	top, rest = (text[:table.start()], text[table.start():]) if table else (text, "")
+	for line in (rf"^{key}\s*=.*$", rf"^#\s*{key}\s*=.*$"):
+		if re.search(line, top, re.MULTILINE):
+			top = re.sub(line, lambda _: setting, top, count=1, flags=re.MULTILINE)
+			break
 	else:
-		text = f"{setting}\n{text}"
-	path.write_text(text, encoding="utf-8")
+		top = f"{setting}\n{top}"
+	path.write_text(top + rest, encoding="utf-8")
 
 
-def starter_text(name_setting: str) -> str:
-	"""A new settings file: the name set, and every other setting explained, turned off."""
+def starter_text() -> str:
+	"""A new settings file: every setting explained, turned off, for save_setting to turn on the player's."""
 	lines = [
 		"# Your settings for the Dominion client. A line starting with # is a note, or a setting turned off:",
 		"# take its # away to turn it on.",
 		"",
 		f"# Your name in games: up to {MAX_NAME_LENGTH} characters. --name gives another for one game.",
-		name_setting,
+		"# name = \"Ann\"",
 		"",
 		"# The server to join when none is given: \"host\", or \"host:port\" (the port is 7777 if it isn't given).",
 		"# server = \"192.168.1.20\"",
@@ -126,6 +132,24 @@ def starter_text(name_setting: str) -> str:
 		f"# {autoplay.ENTER_PLAYS} = [\"Copper\", \"Silver\", \"Gold\", \"Platinum\"]",
 	]
 	return "\n".join(lines) + "\n"
+
+
+def ask_server(read_line: Callable[[], str | None], write: Callable[[str], None], default: str, check: Callable[[str], object]) -> str | None:
+	"""
+	Asks the person for the server to join, until they give one check takes (it raises ValueError, saying what's
+	wrong, for one it won't); Enter takes default. None if they stop (the end of input).
+	"""
+	while True:
+		write(f"The server to join, host or host:port (Enter for {default}): ")
+		text = read_line()
+		if text is None:
+			return None
+		text = text.strip() or default
+		try:
+			check(text)
+			return text
+		except ValueError as e:
+			write(f"{e}\n")
 
 
 def ask_name(read_line: Callable[[], str | None], write: Callable[[str], None]) -> str | None:

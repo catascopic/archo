@@ -10,6 +10,7 @@ from dominion_client import main as main_module
 from dominion_client.client import Client
 from dominion_client.rejoin import FILE_NAME, Rejoin, delete, load, save
 from dominion_client.screen import Screen
+from dominion_client.settings import Settings, read
 
 from .fixtures import GAME_OVER, WELCOME
 
@@ -126,6 +127,7 @@ class TheStart(unittest.TestCase):
 
 	def test_a_name_or_token_given_wins_over_the_file(self):
 		save(self.path, Rejoin("example:7000", "Ann", "1.T"))
+		self.settings.write_text('server = "example:7000"\n', encoding="utf-8")
 		self.start("--name", "Bob")
 		self.assertEqual("Bob", self.hellos[0]["name"])
 		self.start("--token", "9.Z")
@@ -142,6 +144,7 @@ class TheStart(unittest.TestCase):
 	def test_no_rejoin_ignores_the_file(self):
 		save(self.path, Rejoin("example:7000", "Ann", "1.T"))
 		self.settings.write_text('name = "Max"\n', encoding="utf-8")
+		self.typed = [""]  # the server: this machine's
 		self.start("--no-rejoin")
 		self.assertEqual("Max", self.hellos[0]["name"])
 		self.assertEqual(["localhost:7777"], self.ran_for)
@@ -151,21 +154,49 @@ class TheName(TheStart):
 	"""The name: the one given, or the settings', or asked for once and kept in the settings."""
 
 	def test_with_no_name_anywhere_it_asks_once_and_keeps_it(self):
-		self.typed = ["   ", "Bartholomew Smith", " Ann "]
+		self.typed = ["   ", "Bartholomew Smith", " Ann ", ""]
 		self.assertEqual(0, self.start())
 		self.assertEqual("Ann", self.hellos[0]["name"], "asked again until it will do, its spaces taken off")
-		self.assertIn('name = "Ann"', self.settings.read_text(encoding="utf-8"))
+		self.assertEqual(["localhost:7777"], self.ran_for, "Enter for the server: this machine's")
+		self.assertEqual(Settings("Ann", "localhost"), read(self.settings, self.settings.parent / "none.toml")[0], "both kept")
 		self.start()
 		self.assertEqual("Ann", self.hellos[1]["name"], "not asked again")
+		self.assertEqual([], self.typed)
+
+	def test_the_first_time_the_server_is_asked_too_and_kept(self):
+		self.typed = ["Ann", "desk:port", "desk:7000"]
+		self.start()
+		self.assertEqual(["desk:7000"], self.ran_for, "asked again after one that won't do")
+		self.assertEqual(Settings("Ann", "desk:7000"), read(self.settings, self.settings.parent / "none.toml")[0])
+		self.start()
+		self.assertEqual(["desk:7000", "desk:7000"], self.ran_for, "and not asked again")
+
+	def test_a_server_given_isnt_asked_for(self):
+		self.typed = ["Ann"]
+		self.start("other")
+		self.assertEqual(["other:7777"], self.ran_for)
+		self.assertEqual(Settings("Ann"), read(self.settings, self.settings.parent / "none.toml")[0], "nor kept")
+
+	def test_with_none_given_or_kept_the_server_is_asked_for_whatever_else_is_given(self):
+		self.typed = ["desk"]
+		self.start("--name", "Bob")
+		self.assertEqual(["desk:7777"], self.ran_for)
+		self.assertEqual(Settings(None, "desk"), read(self.settings, self.settings.parent / "none.toml")[0], "kept, without the name")
+		self.start("--token", "9.Z")
+		self.assertEqual(["desk:7777", "desk:7777"], self.ran_for, "not asked again")
 		self.assertEqual([], self.typed)
 
 	def test_asked_and_given_none_it_stops(self):
 		self.assertEqual(1, self.start())
 		self.assertEqual([], self.hellos)
 		self.assertFalse(self.settings.exists())
+		self.typed = ["Ann"]
+		self.assertEqual(1, self.start(), "nor a server")
+		self.assertEqual(1, self.start("--name", "Bob"), "with a name given, a server is still needed")
+		self.assertEqual([], self.hellos)
 
 	def test_a_name_given_is_for_this_game_and_must_fit(self):
-		self.start("--name", "Bob")
+		self.start("--name", "Bob", "desk")
 		self.assertEqual("Bob", self.hellos[0]["name"])
 		self.assertFalse(self.settings.exists(), "not kept")
 		with self.assertRaises(SystemExit):
@@ -173,10 +204,10 @@ class TheName(TheStart):
 
 	def test_a_name_in_the_settings_that_wont_do_is_asked_for_again(self):
 		self.settings.write_text('name = "Bartholomew Smith"\n', encoding="utf-8")
-		self.typed = ["Ann"]
+		self.typed = ["Ann", ""]
 		self.start()
 		self.assertEqual("Ann", self.hellos[0]["name"])
-		self.assertEqual('name = "Ann"\n', self.settings.read_text(encoding="utf-8"), "put in its place")
+		self.assertEqual(['name = "Ann"'], [line for line in self.settings.read_text(encoding="utf-8").splitlines() if "name" in line], "put in its place")
 
 	def test_the_settings_server_is_joined_when_none_is_given(self):
 		self.settings.write_text('name = "Max"\nserver = "example:7000"\n', encoding="utf-8")

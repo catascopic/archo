@@ -94,6 +94,23 @@ def read_console_line() -> str | None:
 		return None
 
 
+def first_server(settings_file: Path, read_line: Callable[[], str | None]) -> str | None:
+	"""
+	The server asked for, with none given or in the settings, and written there for next time (Enter takes this
+	machine's, which is kept too, so it isn't asked again); None if none is given.
+	"""
+	server = player_settings.ask_server(read_line, lambda text: print(text, end="", flush=True), "localhost", parse_address)
+	if server is None:
+		print()
+		return None
+	try:
+		player_settings.save_setting(settings_file, "server", server)
+		print(f"Saved in {settings_file}: change it there.")
+	except OSError as e:
+		print(f"Couldn't save it in {settings_file}, so you'll be asked again next time: {e}")
+	return server
+
+
 def first_name(settings_file: Path, read_line: Callable[[], str | None]) -> str | None:
 	"""The name asked for, with none in the settings, and written there for next time; None if none is given."""
 	name = player_settings.ask_name(read_line, lambda text: print(text, end="", flush=True))
@@ -124,7 +141,7 @@ def main(
 	)
 	parser.add_argument(
 		"server", nargs="?",
-		help=f"host or host:port (default: where {FILE_NAME} says, or {settings_file.name}'s server, or localhost:{DEFAULT_PORT})",
+		help=f"host or host:port, the port {DEFAULT_PORT} if not given (default: where {FILE_NAME} says, or {settings_file.name}'s server, asked for if it has none)",
 	)
 	parser.add_argument(
 		"-n", "--name",
@@ -143,20 +160,29 @@ def main(
 	# With no name or token, the game the file says you're in, on the server it says (or the one given, if it's the same).
 	saved = None if args.name or args.token or args.no_rejoin else load_rejoin(rejoin_file)
 	try:
-		host, port = parse_address(args.server or (saved.server if saved else mine.server or "localhost"))
+		if saved is not None and args.server and parse_address(saved.server) != parse_address(args.server):
+			saved = None
 	except ValueError as e:
 		parser.error(str(e))
-	if saved is not None and args.server and parse_address(saved.server) != (host, port):
-		saved = None
+	if problems and not (args.name or args.token or saved):
+		for problem in problems:  # now, before any question about them
+			print(problem)
+		problems = []
 	if saved is not None:
 		args.name, args.token = saved.name, saved.token
 	elif not args.name and not args.token:
-		for problem in problems:
-			print(problem)
-		problems = []
+		# The first time: asked, and kept for next time.
 		args.name = mine.name or first_name(settings_file, read_line)
 		if args.name is None:
 			return 1
+	# The server given, or the one the rejoin file or the settings say (or the package's); else asked, and kept.
+	server = args.server or (saved.server if saved else None) or mine.server or first_server(settings_file, read_line)
+	if server is None:
+		return 1
+	try:
+		host, port = parse_address(server)
+	except ValueError as e:
+		parser.error(f"{server}: {e}")
 	# Whatever the console's code page, never fail on a character it can't show.
 	sys.stdout.reconfigure(encoding="utf-8" if args.symbols == "emoji" else sys.stdout.encoding, errors="replace")
 	hello = {"type": "hello", "protocol": PROTOCOL_VERSION}

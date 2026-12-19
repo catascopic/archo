@@ -1051,8 +1051,9 @@ and waits before closing when it was double-clicked (`%CMDCMDLINE%` names it the
 **What's kept in the client's folder**, the one with the package in it, wherever the client is started from:
 `dominion.toml`, the player's settings, and `dominion-rejoin.json`, the way back to a game. The download has
 neither, so a new version unzipped over an old one keeps them: the first time the client runs with no name, it
-asks one and writes the file, every setting in it explained and turned off but the name (`settings.py`). Python
-reads TOML but doesn't write it, so the name is written by changing only its line (or adding it at the top,
+asks one; and with no server given, kept or in the rejoin file, whatever else is given (`--name`, `--token`), it
+asks that, Enter for this machine's, which it keeps too, so it isn't asked again; and writes the file, every setting in it explained and turned off but those (`settings.py`). Python
+reads TOML but doesn't write it, so each is written by changing only its line, or the one with it turned off (or adding it at the top,
 before any table), which leaves the rest, notes too, as it was. The name is the player's, all game and the next:
 `--name` gives another for one game, without keeping it. The file can name a server, joined when none is given;
 and a download can come with one (`make_package.py --server`, as `dominion_client/defaults.toml`), which the

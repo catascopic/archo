@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from dominion_client import autoplay
-from dominion_client.settings import MAX_NAME_LENGTH, Settings, check_name, read, save_name
+from dominion_client.settings import MAX_NAME_LENGTH, Settings, check_name, read, save_name, save_setting
 
 
 class TheFile(unittest.TestCase):
@@ -30,6 +30,14 @@ class TheFile(unittest.TestCase):
 		self.path.write_text('# My notes\nserver = "desk"\nname = "Ann"  # me\n\n[autoplay]\n# name = "not this"\ncoin-of-the-realm = true\n', encoding="utf-8")
 		save_name(self.path, "Bob")
 		self.assertEqual('# My notes\nserver = "desk"\nname = "Bob"\n\n[autoplay]\n# name = "not this"\ncoin-of-the-realm = true\n', self.path.read_text(encoding="utf-8"))
+
+	def test_a_setting_turned_off_is_turned_on_in_its_place(self):
+		save_name(self.path, "Ann")
+		save_setting(self.path, "server", "desk:7000")
+		text = self.path.read_text(encoding="utf-8")
+		self.assertEqual(Settings("Ann", "desk:7000"), read(self.path, self.defaults)[0])
+		self.assertNotIn("# server =", text, "the line turned off is the one turned on")
+		self.assertLess(text.index("The server to join"), text.index('server = "desk:7000"'), "under its note")
 
 	def test_with_no_name_there_it_goes_first_not_in_a_table(self):
 		self.path.write_text('[autoplay]\ncoin-of-the-realm = true\n', encoding="utf-8")

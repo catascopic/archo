@@ -14,8 +14,9 @@ On Windows, double-click Dominion.bat. Elsewhere, run this in this folder:
 
 	python3 -m dominion_client
 
-The first time, it asks your name (up to 15 characters) and keeps it. It joins the server in your
-settings, or one you name: Dominion.bat 192.168.1.20 (or host:port, if it isn't on port 7777).
+The first time, it asks your name (up to 15 characters) and the server to join (its address, or
+host:port if it isn't on port 7777), and keeps them in dominion.toml. To join another server once, name it:
+Dominion.bat 192.168.1.20.
 On a server with several games, you choose one or create one from its menu.
 
 In a game, type help to see the commands. A few:
