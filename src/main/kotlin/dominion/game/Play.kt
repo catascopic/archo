@@ -57,10 +57,10 @@ class Play internal constructor(
 	fun moveSelf(to: Destination): Boolean = game.move(tracked, to)
 
 	/**
-	 * Sets this card aside face up in a zone of its own called [name] (Encampment), unless it has
+	 * Sets this card aside face up in a zone of its own, named for it ("set aside with Encampment"), unless it has
 	 * already moved since it was played. Returns a handle to it there, or null if it didn't move.
 	 */
-	fun setAsideSelf(name: String): Tracked? = if (moveSelf(newFaceUpZone(name))) game.track(card) else null
+	fun setAsideSelf(): Tracked? = if (moveSelf(newFaceUpZone(by = card.def))) game.track(card) else null
 
 	/** "Double your $" (Fortune): adds as much $ as you have. It isn't +$, so nothing changes it (the −$1 token). See [Turn.doubleCoins]. */
 	fun doubleCoins() = turn.doubleCoins(this)

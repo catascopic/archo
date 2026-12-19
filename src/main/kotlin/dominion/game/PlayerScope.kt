@@ -874,30 +874,42 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	private fun newLookingAtZone(): Zone = LookingAtZone(player.id)
 
 	/**
-	 * A fresh zone for cards set aside face down across turns, several together (Archive): only
+	 * A fresh zone for cards set aside face down across turns, several together, [by] a card (Archive): only
 	 * this player sees which. For one card, [setAsideFaceDown] makes its own.
 	 */
-	fun newFaceDownZone(name: String): Zone = FaceDownZone(name, player.id)
-
-	/** A fresh zone for cards set aside face up across turns (Blockade), shown to everyone. */
-	fun newFaceUpZone(name: String): FaceUpZone = FaceUpZone(name, player.id)
+	fun newFaceDownZone(by: CardShaped): Zone = FaceDownZone(setAsideWith(by), player.id)
 
 	/**
-	 * Sets [card] aside face down in a zone of its own called [name] (Haven): still this player's
+	 * What a zone of cards set aside by a card is called: "set aside with Ghost". A client shows it as the zone's name
+	 * ("Set aside with Ghost: Blessed Village"), so cards set aside by different cards are told apart.
+	 */
+	private fun setAsideWith(by: CardShaped) = "set aside with ${by.name}"
+
+	/** A fresh zone for cards set aside face up across turns [by] a card (Blockade), shown to everyone. */
+	fun newFaceUpZone(by: CardShaped): FaceUpZone = newFaceUpZone(setAsideWith(by))
+
+	/** A fresh face-up zone the engine names itself (Farmhands' "set aside to play next turn"). */
+	internal fun newFaceUpZone(name: String): FaceUpZone = FaceUpZone(name, player.id)
+
+	/**
+	 * Sets [card] aside face down in a zone of its own, [by] a card (Haven): still this player's
 	 * card, but only they know which it is. Returns a handle for getting it back later.
 	 */
-	fun setAsideFaceDown(card: Card, name: String): Tracked {
-		val zone = FaceDownZone(name, player.id)
+	fun setAsideFaceDown(card: Card, by: CardShaped): Tracked {
+		val zone = FaceDownZone(setAsideWith(by), player.id)
 		game.move(card, zone, reason = MoveReason.SET_ASIDE)
 		return game.track(card)
 	}
 
 	/**
-	 * Sets [card] aside face up in a zone of its own called [name], for everyone to see (Joust's
+	 * Sets [card] aside face up in a zone of its own, [by] a card, for everyone to see (Joust's
 	 * Province). Returns a handle to it there: one taken before the move would have lost track of
 	 * it, since moving a card is what loses track.
 	 */
-	fun setAsideFaceUp(card: Card, name: String): Tracked {
+	fun setAsideFaceUp(card: Card, by: CardShaped): Tracked = setAsideFaceUp(card, setAsideWith(by))
+
+	/** The same, in a zone the engine names itself (the Estate token's "set aside with the Estate token"). */
+	internal fun setAsideFaceUp(card: Card, name: String): Tracked {
 		game.move(card, newFaceUpZone(name), reason = MoveReason.SET_ASIDE)
 		return game.track(card)
 	}

@@ -3,6 +3,7 @@ package dominion.game
 import dominion.cards.Copper
 import dominion.cards.Estate
 import dominion.cards.Gold
+import dominion.cards.Haven
 import dominion.cards.Silver
 import dominion.cards.Village
 import kotlinx.coroutines.runBlocking
@@ -116,7 +117,7 @@ class SightTest : CardTest(players = 3) {
 		// Library's set-aside cards are face up; Haven's is face down.
 		val (village, gold) = game.put(alice.hand, Village, Gold)
 		moves({ game.move(village, you.newSetAsideZone(), reason = MoveReason.SET_ASIDE) }, alice = listOf(Village), others = listOf(Village))
-		moves({ you.setAsideFaceDown(gold, "set aside with Haven") }, alice = listOf(Gold), others = listOf(null))
+		moves({ you.setAsideFaceDown(gold, by = Haven) }, alice = listOf(Gold), others = listOf(null))
 	}
 
 	@Test

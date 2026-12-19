@@ -418,7 +418,7 @@ object Joust : KingdomCard("Joust", 5), Action {
 		plusActions(1)
 		plusCoins(1)
 		val province = chooseCard(named(Province), hand, Purpose.SET_ASIDE, optional = true) ?: return
-		val provinceAside = setAsideFaceUp(province, "set aside with Joust")
+		val provinceAside = setAsideFaceUp(province, by = Joust)
 		atStartOfCleanUp { discard(provinceAside) }
 		val rewards = checkNotNull(game.pile(Rewards)) { "A game with Joust has no Rewards" }
 		gainCard(ofType(CardType.REWARD), dest = hand, from = rewards.oneOfEachName())
@@ -692,7 +692,7 @@ object HorseTraders : KingdomCard("Horse Traders", 4, CardType.REACTION), Action
 	override fun PlayerScope.onAttackPlayed(occurrence: Occurrence.AttackPlayed, card: Card): Response? {
 		if (player == occurrence.attack.player || card !in hand) return null
 		return Response(card) {
-			val setAside = setAsideFaceUp(card, "set aside with Horse Traders")
+			val setAside = setAsideFaceUp(card, by = HorseTraders)
 			atStartOfNextTurn(setAside) {
 				plusCards(1)
 				moveSelf(hand)

@@ -993,6 +993,17 @@ class Client:
 		rare = [card_type for card_type in TYPE_ORDER if card_type in common and card_type not in COMMON_TYPES]
 		return f"{rare[-1]}s" if rare else "piles"
 
+	def zone_label(self, view: PlayerView, seat: int, zone: ZoneRef) -> str:
+		"""
+		A zone's name in a line, as zone_title has it in a column's title but not in capitals: "Set aside (Ghost)", "Ann's set
+		aside (Blockade)".
+		"""
+		name = zone.name if zone.owner is None or zone.owner == seat else f"{view.players[zone.owner].name}'s {zone.name}"
+		by_card = SET_ASIDE_BY.fullmatch(name)
+		if by_card:
+			name = f"{by_card[1]} ({self.screen.paint_thing(by_card[2])})"
+		return name[:1].upper() + name[1:]
+
 	def zone_title(self, view: PlayerView, seat: int, zone: ZoneRef | None) -> str:
 		"""
 		A column's title: the zone's name ("HAND", "REVEALED"), with whose it is if it's someone else's ("ANN'S REVEALED").
@@ -1350,15 +1361,14 @@ class Client:
 			if zone.face_down and zone.cards and zone_key(zone.zone) not in shown:
 				label = "Set aside face down" if zone.zone.kind == "SET_ASIDE" else zone.zone.name
 				self.line(f"{label}: {self.screen.grouped(names_of(zone.cards))}")
-		# Everyone's, since they matter to everyone (Blockade: gaining a copy costs you a Curse).
+		# Everyone's, since they matter to everyone (Blockade: gaining a copy costs you a Curse). A line for each zone, by its
+		# name, which says what set them aside ("Set aside with Ghost: Blessed Village"), as cards set aside by different
+		# cards are there for different reasons.
 		for each in view.players:
-			face_up = [
-				card for zone in each.zones if zone.zone.kind == "SET_ASIDE" and not zone.face_down and zone_key(zone.zone) not in shown
-				for card in zone.cards or ()
-			]
-			if face_up:
-				who = "You have" if each.seat == seat else f"{each.name} has"
-				self.line(f"{who} set aside: {self.screen.grouped(names_of(face_up))}")
+			for zone in each.zones:
+				if zone.zone.kind != "SET_ASIDE" or zone.face_down or not zone.cards or zone_key(zone.zone) in shown:
+					continue
+				self.line(f"{self.zone_label(view, seat, zone.zone)}: {self.screen.grouped(names_of(zone.cards))}")
 
 	def show_zones(self, view: PlayerView, seat: int) -> None:
 		"""

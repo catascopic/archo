@@ -67,7 +67,7 @@ object Blockade : KingdomCard("Blockade", 4, CardType.ATTACK, CardType.DURATION)
 	enum class Phrases : CardPhrase { CURSE }
 
 	override suspend fun Play.effect() {
-		val gained = gainCardCostingUpTo(4, dest = newFaceUpZone("set aside with Blockade")) ?: return
+		val gained = gainCardCostingUpTo(4, dest = newFaceUpZone(by = Blockade)) ?: return
 		atStartOfNextTurn { putIntoHand(gained) }.alsoRequire(gained)
 		attack {
 			val victim = player
@@ -171,7 +171,7 @@ object Haven : KingdomCard("Haven", 2, CardType.DURATION), Action {
 		plusActions(1)
 		val card = chooseCard(AnyCard, hand, Purpose.SET_ASIDE, optional = false)
 			?: return
-		val setAside = setAsideFaceDown(card, "set aside with Haven")
+		val setAside = setAsideFaceDown(card, by = Haven)
 		atStartOfNextTurn { putIntoHand(setAside) }
 	}
 }

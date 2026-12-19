@@ -145,7 +145,7 @@ object Crypt : KingdomCard("Crypt", 5, CardType.DURATION), Night {
 	override suspend fun Play.effect() {
 		val treasures = chooseCards(TreasureCard except CardType.DURATION, inPlay, Purpose.SET_ASIDE)
 		if (treasures.isEmpty()) return
-		val crypt = newFaceDownZone("set aside with Crypt")
+		val crypt = newFaceDownZone(by = Crypt)
 		for (treasure in treasures) setAside(game.track(treasure), crypt)
 		atStartOfEachTurnWhileAnyIn(crypt) { takeOneFrom(crypt) }
 	}
@@ -257,7 +257,7 @@ object FaithfulHound : KingdomCard("Faithful Hound", 2, CardType.REACTION), Acti
 	}
 
 	override suspend fun PlayerScope.whenDiscardThis(card: Tracked) {
-		val hound = setAsideFaceUp(card.card, "set aside with Faithful Hound")
+		val hound = setAsideFaceUp(card.card, by = FaithfulHound)
 		atEndOfThisTurn(hound.card, about = Phrases.INTO_HAND) { putIntoHand(hound) }
 	}
 }
@@ -654,7 +654,7 @@ object Ghost : CardDef("Ghost", 4, CardType.DURATION, CardType.SPIRIT), Night {
 		val dig = digFor { it.isAction }
 		discardAll(dig.others)
 		val action = dig.found.singleOrNull() ?: return
-		val setAside = setAsideFaceUp(action, "set aside with Ghost")
+		val setAside = setAsideFaceUp(action, by = Ghost)
 		atStartOfNextTurn {
 			if (game.isTrackable(setAside)) playAsThroneRoom(setAside.card, times = 2)
 		}

@@ -182,7 +182,7 @@ object Gear : KingdomCard("Gear", 3, CardType.DURATION), Action {
 		plusCards(2)
 		val chosen = chooseCards(AnyCard, hand, Purpose.SET_ASIDE, max = 2, suffix = Phrases.TAKE_BACK)
 		if (chosen.isEmpty()) return
-		val setAside = chosen.map { setAsideFaceDown(it, "set aside with Gear") }
+		val setAside = chosen.map { setAsideFaceDown(it, by = Gear) }
 		atStartOfNextTurn { for (card in setAside) putIntoHand(card) }
 	}
 
@@ -811,7 +811,7 @@ object Save : Event("Save", 1, Limit.ONCE_PER_TURN) {
 	override suspend fun EventScope.effect() {
 		plusBuys(1)
 		val card = chooseCard(AnyCard, hand, Purpose.SET_ASIDE, optional = false) ?: return
-		val saved = setAsideFaceDown(card, "set aside with Save")
+		val saved = setAsideFaceDown(card, by = Save)
 		thisTurn { atEndOfTurn(about = Phrases.INTO_HAND) { putIntoHand(saved) } }
 	}
 }

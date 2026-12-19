@@ -60,7 +60,7 @@ import dominion.game.upTo
 object Archive : KingdomCard("Archive", 5, CardType.DURATION), Action {
 	override suspend fun Play.effect() {
 		plusActions(1)
-		val archive = newFaceDownZone("set aside with Archive")
+		val archive = newFaceDownZone(by = Archive)
 		repeat(3) { setAsideFromDeck(archive) }
 		takeOneFrom(archive)
 		atStartOfEachTurnWhileAnyIn(archive) { takeOneFrom(archive) }
@@ -348,7 +348,7 @@ object Encampment : CardDef("Encampment", 2), Action {
 		plusCards(2)
 		plusActions(2)
 		if (reveal(named(Gold) or named(Plunder), hand, optional = true) != null) return
-		val aside = setAsideSelf("set aside with Encampment") ?: return
+		val aside = setAsideSelf() ?: return
 		atStartOfCleanUp { returnToPile(aside) }
 	}
 }

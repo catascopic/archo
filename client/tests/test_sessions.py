@@ -586,6 +586,23 @@ class Sessions(unittest.TestCase):
 		self.assertIn(f"BOT'S SET ASIDE ({crypt})", text)
 		self.assertNotIn("WITH", text)
 
+	def test_cards_set_aside_face_up_are_listed_under_a_question_by_what_set_them_aside(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS + ["Ghost", "Blessed Village", "Joust", "Province", "Blockade"])
+		table = view()
+		table["players"][0]["zones"] = [
+			{"zone": {"kind": "SET_ASIDE", "name": "set aside with Ghost", "owner": 0}, "count": 1, "cards": [{"id": 7, "name": "Blessed Village"}]},
+			{"zone": {"kind": "SET_ASIDE", "name": "set aside with Joust", "owner": 0}, "count": 1, "cards": [{"id": 8, "name": "Province"}]},
+		]
+		table["players"][1]["zones"] = [{"zone": {"kind": "SET_ASIDE", "name": "set aside with Blockade", "owner": 1}, "count": 1, "cards": [{"id": 9, "name": "Silver"}]}]
+		client.show_other_zones(PlayerView.from_json(table), 0, ())
+		text = "".join(shown)
+		self.assertTrue(lines_with(text, "Ghost", "Blessed Village"), text)
+		self.assertTrue(lines_with(text, "Joust", "Province"), "a line for each card that set cards aside")
+		self.assertFalse(lines_with(text, "Ghost", "Province"), text)
+		self.assertTrue(lines_with(text, "Bot", "Blockade", "Silver"), "another player's, with whose")
+
 	def test_info_says_what_the_cards_shown_do_and_details_says_it_with_every_question(self):
 		hand = [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Copper"}, {"id": 3, "name": "Smithy"}, {"id": 4, "name": "Estate"}]
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,
