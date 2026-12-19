@@ -455,6 +455,9 @@ class Client:
 				# The person answers, even if autoplay did before: it would only be turned down again.
 				return self.answer(self.question, autoplay=False)
 		elif kind == "gameOver":
+			last = self.renderer.end_of_game() if self.renderer is not None else None
+			if last is not None:
+				self.line(last)
 			self.line()
 			for text in result_lines(GameOver.from_json(message), self.players, self.you, self.screen):
 				self.line(text)
@@ -911,7 +914,8 @@ class Client:
 			self.numbered = {i + 1: copies[0].name for i, copies in enumerate(grouped)}
 			self.show_other_zones(view, seat, shown)
 			self.show_details(names, in_columns=names)
-			self.line(f"{self.prompt(question, ask)} {range_hint(ask, play_all, self.autoplay.autoplay_treasures)}")
+			hint = range_hint(ask, play_all, self.autoplay.autoplay_treasures)
+			self.line(f"{self.prompt(question, ask)} {hint}" if hint else self.prompt(question, ask))
 
 		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels, self.autoplay.autoplay_treasures)))
 

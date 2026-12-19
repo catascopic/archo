@@ -59,6 +59,11 @@ class EventRenderer:
 		# How deep the event being worded is in the log's tree, and how deep the last move of the group being collected was.
 		self.depth = 0
 		self.group_depth = 0
+		# For the summary after another player's turn (turn_summary): the cards they gained in it, the cards of this
+		# player's that were trashed, and those this player gained, as this player saw them (None for a card they didn't see).
+		self.turn_gains: list[str | None] = []
+		self.yours_trashed: list[str | None] = []
+		self.your_gains: list[str | None] = []
 		# The Boons taken and not yet discarded: discarding one of those goes without saying.
 		self.boons_taken: list[str] = []
 		# The same for the Hexes.
@@ -70,9 +75,60 @@ class EventRenderer:
 		self.depth = seen.get("depth", 0)
 		# A group that the events stopped short of (a card in it had moved on) is worded as far as it got, before this.
 		unfinished = marked(self.finish_group(), self.group_depth) if self.group and self.group[0] != self.group_key(event) else None
+		summary = self.turn_summary() if event["type"] == "turnStarted" else None
+		if event["type"] == "move":
+			self.keep_for_summary(event)
 		line = marked(self.line_for(event), self.depth)
 		self.previous = event
-		return line if unfinished is None else unfinished if line is None else f"{unfinished}\n{line}"
+		shown = [text for text in (unfinished, summary, line) if text is not None]
+		return "\n".join(shown) if shown else None
+
+	# ---- The summary after another player's turn ----
+
+	def keep_for_summary(self, event: dict) -> None:
+		"""Keeps a move the summary of the turn tells of: a card the turn's player gains, or one of this player's trashed."""
+		if self.turn_player is None or self.turn_player == self.you:
+			return
+		card = event.get("card")
+		name = card["name"] if card else None
+		if event["reason"] == "GAIN" and event["to"].get("owner") == self.turn_player:
+			self.turn_gains.append(name)
+		elif event["reason"] == "GAIN" and event["to"].get("owner") == self.you:
+			self.your_gains.append(name)
+		elif event["reason"] == "TRASH" and event["from"].get("owner") == self.you:
+			self.yours_trashed.append(name)
+
+	def turn_summary(self) -> str | None:
+		"""
+		The lines that end another player's turn: what they gained in it, and which of this player's cards were trashed
+		in it and which they gained, if any; None after this player's own turn, and before the first. Starts the next
+		turn's summary afresh.
+
+			[Summary]
+			Ann gained: Gold, Will-o'-Wisp x2
+			You trashed:  Silver
+			You gained:   Copper
+		"""
+		gains, trashed, yours = self.turn_gains, self.yours_trashed, self.your_gains
+		self.turn_gains, self.yours_trashed, self.your_gains = [], [], []
+		if self.turn_player is None or self.turn_player == self.you:
+			return None
+		rows = [(f"{self.name_of(self.turn_player)} gained:", self.listed(gains) if gains else "nothing")]
+		rows += [("You trashed:", self.listed(trashed))] if trashed else []
+		rows += [("You gained:", self.listed(yours))] if yours else []
+		width = max(len(label) for label, _ in rows)
+		return "\n".join(["[Summary]", *(f"{label.ljust(width)} {cards}" for label, cards in rows)])
+
+	def listed(self, names: Sequence[str | None]) -> str:
+		"""The cards, each different one once with a count ("Silver, Village x2"), and those this player didn't see counted."""
+		seen = [name for name in names if name is not None]
+		unseen = len(names) - len(seen)
+		counted = self.screen.counts(seen) + ([self.counted(unseen) if not seen else f"{unseen} other card{"" if unseen == 1 else "s"}"] if unseen else [])
+		return ", ".join(counted)
+
+	def end_of_game(self) -> str | None:
+		"""The summary of the last turn, when the game is over: no turn starts after it to show it before."""
+		return self.turn_summary()
 
 	# ---- Cards moved together ----
 

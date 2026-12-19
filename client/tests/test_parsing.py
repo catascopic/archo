@@ -78,11 +78,12 @@ class ReadingWhatsTyped(unittest.TestCase):
 		self.assertEqual([1, 3], [o.id for o in parse_cards("", groups, play, True, None, plays)])
 		self.assertEqual([2], [o.id for o in parse_cards("spoils", groups, play, True, None, plays)])
 		self.assertEqual([1, 2, 3], [o.id for o in parse_cards("all", groups, play, True, None, plays)])
-		self.assertTrue(all(word in range_hint(play, True, plays) for word in ("Enter", "Spoils", "done")), "what Enter does, what it keeps, and how to stop")
+		self.assertTrue(range_hint(play, True, plays), "says Enter autoplays, and how to stop")
 		# With nothing on offer that it plays, Enter plays nothing, which stops.
 		only = cards_ask([card(2, "Spoils")], low=0, high=1, purpose="PLAY")
 		self.assertEqual([], parse_cards("", grouped_by_name(only.options), only, True, None, plays))
-		self.assertTrue(all(word in range_hint(only, True, plays) for word in ("Enter", "Spoils")))
+		self.assertEqual("", range_hint(only, True, plays), "nothing to say: Enter just stops")
+		self.assertTrue(range_hint(only, True, None), "with no list, Enter plays them all")
 
 	def test_enter_plays_the_treasures_in_the_lists_order(self):
 		options = [card(1, "Gold"), card(2, "Crown"), card(3, "Copper")]

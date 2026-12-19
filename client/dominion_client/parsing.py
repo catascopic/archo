@@ -64,14 +64,14 @@ def kept_by_enter(names: Collection[str], plays: Sequence[str] | None) -> list[s
 
 
 def treasure_hint(ask: CardsAsk, plays: Sequence[str] | None = None) -> str:
-	"""What Enter does when playing Treasures, given the Treasures on offer."""
-	names = sorted({option.name for option in ask.options})
-	kept = kept_by_enter(names, plays)
-	if not kept:
-		return "(Enter = all, pick some, or 'done' or 0 to stop)"
-	if len(kept) == len(names):
-		return f"(pick {" and ".join(kept)} to play it, or Enter to keep it)" if len(kept) == 1 else f"(pick {" and ".join(kept)}, or Enter to keep them)"
-	return f"(Enter = all but {" and ".join(kept)}, pick some, or 'done' or 0 to stop)"
+	"""
+	What Enter does when playing Treasures: autoplays the ones the settings name (plays), if any are on offer. With
+	none on offer, nothing: Enter plays nothing, which stops, as anyone would expect.
+	"""
+	names = {option.name for option in ask.options}
+	if len(kept_by_enter(names, plays)) == len(names):
+		return ""
+	return "(default: autoplay, 0/done: stop)"
 
 
 def range_hint(ask: CardsAsk, play_all_by_default: bool, plays: Sequence[str] | None = None) -> str:

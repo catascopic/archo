@@ -414,3 +414,49 @@ def depth_shown(line):
 	found = re.fullmatch(r"((?:\. )*)[A-Za-z].*", line, re.DOTALL)
 	assert found, line
 	return len(found[1]) // 2
+
+
+class TheTurnSummary(unittest.TestCase):
+	"""After another player's turn, what they gained in it, and the viewer's cards trashed and gained in it."""
+
+	def summary(self, *events):
+		"""The lines ending the other player's turn (Ann's, seat 1, watched by Max), from [Summary] to the next turn's heading."""
+		shown = "\n".join(lines_of(turn_started(1, player=1), *events, turn_started(2, player=0)))
+		block = shown[shown.index("[Summary]"):shown.rindex("=== Turn 2")]
+		return [line for line in block.splitlines() if line.strip()][1:]
+
+	def row(self, rows, label):
+		"""The cards on the summary's row that starts with label, or None if it has none."""
+		found = [line.removeprefix(label) for line in rows if line.startswith(label)]
+		return found[0].strip() if found else None
+
+	def test_it_names_the_cards_they_gained_yours_trashed_and_yours_gained(self):
+		rows = self.summary(
+			gained("Silver", player=1), gained("Smithy", player=1), gained("Silver", player=1),
+			trashed("Gold", player=0), gained("Copper", player=0),
+		)
+		self.assertTrue(lines_with_all(self.row(rows, "Ann gained:"), "Silver x2", "Smithy"), rows)
+		self.assertEqual("Gold", self.row(rows, "You trashed:"))
+		self.assertEqual("Copper", self.row(rows, "You gained:"))
+		self.assertEqual(1, len({line.index(cards) for line, cards in zip(rows, ["S", "Gold", "Copper"])}), "the cards lined up")
+
+	def test_only_their_gains_and_only_your_cards(self):
+		rows = self.summary(gained("Silver", player=1), trashed("Estate", player=1))
+		self.assertEqual("Silver", self.row(rows, "Ann gained:"))
+		self.assertEqual(1, len(rows), "nothing of yours trashed or gained, so no rows for them")
+
+	def test_a_turn_with_no_gains_says_so(self):
+		self.assertEqual(["Ann gained:"], [line.split(" nothing")[0] for line in self.summary()])
+
+	def test_your_own_turn_has_none(self):
+		shown = lines_of(turn_started(1, player=0), gained("Silver", player=0), turn_started(2, player=1))
+		self.assertFalse(any("[Summary]" in line for line in shown), shown)
+
+	def test_the_last_turn_has_its_summary_when_the_game_is_over(self):
+		screen = Screen()
+		screen.book = CardBook(CARDS)
+		renderer = EventRenderer(screen, ("Max", "Ann"), 0)
+		for seen in (turn_started(1, player=1), gained("Gold", player=1)):
+			renderer.describe(seen)
+		last = renderer.end_of_game()
+		self.assertTrue(last is not None and lines_with_all(last, "[Summary]", "Ann", "Gold"), last)

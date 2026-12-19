@@ -638,6 +638,22 @@ which line is a level's last, and without that, the corners that make box drawin
 A log printed after the game could have them. The marks are made in one function on each side, so changing
 them later is one change. A bonus line joins the one before only at the same place in the tree.
 
+**Done: a summary after each other player's turn.** Before the next turn's heading (and, for the last turn,
+before the result), the Python client says what that player gained in their turn, and which of your cards were
+trashed in it and which you gained (a Witch's Curse):
+
+	[Summary]
+	Ann gained:  Smithy x2, Gold
+	You trashed: Silver
+	You gained:  Copper
+
+"nothing" if they gained none; your rows only if there's something in them. Not after your own turn. Ideally it
+would only tell you what you didn't decide yourself (not the Silver you chose to trash), but that can't be told
+from the moves alone, so it tells all of it. It's the client's, from the moves it's sent (a gain to a zone of
+the turn's player or of yours, a trash from one of yours), collected by `EventRenderer` and put with the
+`turnStarted` line, so it's shown or skipped with that event (after a dropped connection, an undo). A card the
+viewer didn't see is counted, not named.
+
 **Done: looking at cards.** Cards a player looks at go into a `LookingAtZone`, which only they
 see, and `lookAtFromDeck` records a `GameEvent.LookedAt` with how many after the moves, just as
 a draw does: "You look at Copper, Silver, Gold", "Bob looks at the top 3 cards of their deck". So
