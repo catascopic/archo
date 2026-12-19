@@ -7,12 +7,14 @@ import unittest
 from pathlib import Path
 
 import dominion_client
-from dominion_client.autoplay import DEFAULTS_FILE, AUTOPLAY_TREASURES, SETTINGS, Autoplay, client_folder, coin_of_the_realm, load
+from dominion_client.autoplay import (
+	DEFAULTS_FILE, AUTOPLAY_TREASURES, LISTS, SETTINGS, Autoplay, Situation, changeling, client_folder, coin_of_the_realm, load, supply_pick,
+)
 from dominion_client.client import Client
 from dominion_client.messages import PlayerView, ask_from_json
 from dominion_client.screen import CardBook, Screen
 
-from .fixtures import CARDS, offered, view
+from .fixtures import CARDS, card_ask, offered, view
 
 COIN = "Coin of the Realm"
 ROYAL_CARRIAGE = "Royal Carriage"
@@ -42,7 +44,7 @@ def calling(*mat, actions=0, hand=("Smithy",), phase="ACTION", seat=0, types_now
 
 def autoplayed(question, book=BOOK):
 	"""What the Coin of the Realm setting answers: its reply, or None to ask."""
-	return coin_of_the_realm(question, ask_from_json(question["ask"]), PlayerView.from_json(question["view"]), book)
+	return coin_of_the_realm(Situation(question, ask_from_json(question["ask"]), PlayerView.from_json(question["view"]), book, Autoplay()))
 
 
 DECLINED = {"type": "option", "question": 7, "index": 1}  # "None", after the one Coin of the Realm
@@ -87,6 +89,66 @@ class CoinOfTheRealm(unittest.TestCase):
 		for field in ("options", "keys", "cards"):
 			required["ask"][field] = required["ask"][field][:-1]
 		self.assertIsNone(autoplayed(required), "declining isn't allowed")
+
+
+def picking(*names, asker=None, purpose="GAIN", turn=1):
+	"""A question to pick one of these cards from the Supply (ids from 50): a buy, or a gain for asker (Workshop)."""
+	table = view()
+	table["turn"]["number"] = turn
+	ask = card_ask([offered(50 + i, name, "SUPPLY") for i, name in enumerate(names)], low=0, high=1, purpose=purpose)
+	return {"type": "question", "id": 3, "player": 0, "prompt": "Gain a card", "coffers": 0, "ask": ask, "view": table, "asker": asker}
+
+
+def exchanging(card_id=50, name="Silver", turn=1):
+	"""A question whether to exchange the card gained (by id) for a Changeling."""
+	table = view()
+	table["turn"]["number"] = turn
+	ask = {"type": "yesNo", "purpose": "EXCHANGE", "card": {"id": card_id, "name": name}}
+	return {"type": "question", "id": 4, "player": 0, "prompt": "Exchange it for a Changeling?", "coffers": 0, "ask": ask, "view": table}
+
+
+def exchange_autoplayed(question, pick, changeling_ask=("Ironworks",)):
+	"""What the changeling setting answers to question, after pick (the reply to a picking question, or None)."""
+	last = supply_pick(*pick) if pick is not None else None
+	settings = Autoplay(frozenset({"changeling"}), NOWHERE, changeling_ask=changeling_ask)
+	return changeling(Situation(question, ask_from_json(question["ask"]), PlayerView.from_json(question["view"]), BOOK, settings, last))
+
+
+def picked(question, card_id=50):
+	return question, {"type": "cards", "question": question["id"], "cards": [card_id]}
+
+
+KEPT = {"type": "yesNo", "question": 4, "yes": False}
+
+
+class Changeling(unittest.TestCase):
+	def test_not_asked_when_a_changeling_could_have_been_picked_instead(self):
+		self.assertEqual(KEPT, exchange_autoplayed(exchanging(), picked(picking("Silver", "Changeling", asker="Workshop"))))
+		self.assertEqual(KEPT, exchange_autoplayed(exchanging(), picked(picking("Silver", "Changeling", purpose="BUY"))), "bought")
+
+	def test_asked_when_no_changeling_was_on_offer(self):
+		self.assertIsNone(exchange_autoplayed(exchanging(), picked(picking("Silver", "Village", asker="Workshop"))))
+
+	def test_asked_when_the_card_wasnt_picked(self):
+		self.assertIsNone(exchange_autoplayed(exchanging(), None), "nothing picked yet")
+		self.assertIsNone(exchange_autoplayed(exchanging(card_id=77), picked(picking("Silver", "Changeling"))), "another Silver: Bureaucrat's")
+		self.assertIsNone(exchange_autoplayed(exchanging(turn=2), picked(picking("Silver", "Changeling", turn=1))), "the same card, on a later turn")
+
+	def test_asked_after_a_pick_for_a_card_changeling_ask_names(self):
+		self.assertIsNone(exchange_autoplayed(exchanging(), picked(picking("Silver", "Changeling", asker="Ironworks"))))
+		self.assertEqual(KEPT, exchange_autoplayed(exchanging(), picked(picking("Silver", "Changeling", asker="Ironworks")), changeling_ask=()))
+
+	def test_a_pick_from_outside_the_supply_isnt_one(self):
+		question = picking("Silver", "Changeling")
+		question["ask"]["options"][0]["zone"] = {"kind": "HAND", "name": "hand", "owner": 0}
+		self.assertIsNone(supply_pick(*picked(question)))
+
+	def test_the_client_remembers_the_persons_pick_for_the_exchange(self):
+		lines = iter([])
+		client = Client(Screen(write=[].append), lambda: next(lines, None), Autoplay(frozenset({"changeling"}), NOWHERE))
+		question = picking("Silver", "Changeling", asker="Workshop")
+		client.reply(question, "cards", cards=[50])
+		self.assertEqual(KEPT, client.handle(exchanging()), "not asked")
 
 
 class TheClientAutoplays(unittest.TestCase):
@@ -170,7 +232,7 @@ class TheSettingsFile(unittest.TestCase):
 	def test_the_defaults_name_every_setting_and_count_where_the_file_doesnt_say(self):
 		with DEFAULTS_FILE.open("rb") as file:
 			table = tomllib.load(file)["autoplay"]
-		self.assertEqual({setting.name for setting in SETTINGS} | {AUTOPLAY_TREASURES}, set(table), "every setting, spelled out")
+		self.assertEqual({setting.name for setting in SETTINGS} | set(LISTS), set(table), "every setting, spelled out")
 		settings, problems = load(NOWHERE)
 		self.assertEqual([], problems)
 		self.assertEqual(tuple(table[AUTOPLAY_TREASURES]), settings.autoplay_treasures)
@@ -188,8 +250,8 @@ class TheSettingsFile(unittest.TestCase):
 		self.assertEqual(frozenset({"coin-of-the-realm"}), on, "the rest still counts")
 		self.assertEqual([
 			"FILE: there's no setting [colors], so it's left out.",
-			"FILE: there's no autoplay setting 'coin-of-realm', so it's left out. There are: coin-of-the-realm, treasures.",
-			"FILE: there's no autoplay setting 'royal-seal', so it's left out. There are: coin-of-the-realm, treasures.",
+			"FILE: there's no autoplay setting 'coin-of-realm', so it's left out. There are: coin-of-the-realm, changeling, treasures, changeling-ask.",
+			"FILE: there's no autoplay setting 'royal-seal', so it's left out. There are: coin-of-the-realm, changeling, treasures, changeling-ask.",
 		], problems)
 		on, problems = self.loaded("[autoplay]\ncoin-of-the-realm = 1\n")
 		self.assertEqual((frozenset(), ["FILE: autoplay setting 'coin-of-the-realm' should be true or false, so it's left out."]), (on, problems))

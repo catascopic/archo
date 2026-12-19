@@ -8,7 +8,7 @@ from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 
 from . import menu
-from .autoplay import AUTOPLAY_TREASURES, SETTINGS, Autoplay
+from .autoplay import AUTOPLAY_TREASURES, CHANGELING_ASK, SETTINGS, Autoplay, SupplyPick, supply_pick
 from .events import EventRenderer
 from .messages import (
 	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ZoneRef, ask_from_json,
@@ -119,6 +119,7 @@ class Client:
 		self.details = False  # whether every question says what the cards in it do, as 'info' does (the 'details' command)
 		self.info_names: list[str] = []  # the cards in the question shown last, for 'info': set as it's shown (see show_details)
 		self.numbered: dict[int, str] = {}  # the card each number in the question shown last picks, for 'card 2': set as it's shown
+		self.last_pick: SupplyPick | None = None  # the person's last pick from the Supply, for autoplay (Changeling's)
 		self.autoplay_paused = False  # whether the person has turned autoplay off for now, to be asked everything (the 'autoplay' command)
 		# The ids of the questions the person answered (not autoplay), in order: 'undo' goes back to the last.
 		self.answered: list[int] = []
@@ -705,7 +706,11 @@ class Client:
 
 	# ---- Asking ----
 
-	reply = staticmethod(reply_to)
+	def reply(self, question: dict, kind: str, **fields) -> dict:
+		"""The person's reply to question, a message of this kind (see reply_to), noting it if it picks from the Supply, for autoplay."""
+		reply = reply_to(question, kind, **fields)
+		self.last_pick = supply_pick(question, reply) or self.last_pick
+		return reply
 
 	def prompt(self, question: dict, ask: Ask) -> str:
 		"""
@@ -842,7 +847,7 @@ class Client:
 		ask = ask_from_json(question["ask"])
 		if self.autoplay_paused or ask is None:
 			return None
-		return self.autoplay.answer(question, ask, PlayerView.from_json(question["view"]), self.book)
+		return self.autoplay.answer(question, ask, PlayerView.from_json(question["view"]), self.book, self.last_pick)
 
 	def answer(self, question: dict, autoplay: bool = True) -> dict:
 		"""
@@ -1664,6 +1669,8 @@ class Client:
 			self.line(f"  {setting.name.ljust(width)}  {state}  {setting.about}")
 		if self.autoplay.autoplay_treasures is not None:
 			self.line(f"  {AUTOPLAY_TREASURES} = {", ".join(self.autoplay.autoplay_treasures)}: the Treasures Enter plays, in that order; name any other.")
+		if self.autoplay.changeling_ask:
+			self.line(f"  {CHANGELING_ASK} = {", ".join(self.autoplay.changeling_ask)}: changeling still asks after a pick for one of these.")
 
 	def show_help(self) -> None:
 		self.line()

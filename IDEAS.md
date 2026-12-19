@@ -1214,6 +1214,19 @@ that the server rejects is asked of the person, so it can't loop.
   Inheritance). It's still asked between Throne Room's two plays, whose second needs no Action:
   the question doesn't say it's inside a Throne Room, and asking a few times more there was
   judged fine. Not when Royal Carriage is offered too: that's a real choice.
+- `changeling`: asked whether to exchange a card you gained for a Changeling, the client says no if you
+  could have picked a Changeling instead. That's judged from the question you answered, not worked out: the
+  client remembers your last pick from the Supply (`SupplyPick`, noted as `Client.reply` makes the reply: the
+  cards picked, by id, what the question offered, what asked, and the turn), and a Changeling among its options
+  means the server, which applies every cost and limit, let you take one. So a buy you could afford a Changeling
+  with, or a Workshop gain, isn't asked about; Bureaucrat's Silver, with no pick, is (the card's id isn't the
+  pick's). Still asked if the pick was for a card that `changeling-ask` names (a list setting, like
+  `treasures`; by default Ironworks, Horn of Plenty and Replace): they do something for the gained card's types,
+  which an exchange keeps, so a Silver for the $ and then a Changeling can be worth it. Of the "smart ask"
+  conditions dominion.games has, the others are left out for now: another effect set off by the buy or gain
+  (which the log's tree could tell), Debt or an Embargo token on either pile (only the pile notes' words say
+  it), a card not gained to the discard pile (which mostly matters for Armory-style gains onto the deck), and
+  Exiling (Menagerie isn't in yet).
 
 **What a seed replays.** A seed deals the same kingdom only with the same setup options: naming a
 card or an Event takes it out of the shuffle, and `--expansions` and `--preview` change what's
