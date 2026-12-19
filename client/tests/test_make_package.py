@@ -1,10 +1,10 @@
 """The client's download: make_package.py's folder runs on its own, and keeps its files in itself."""
 
-import json
 import os
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 import zipfile
 from pathlib import Path
@@ -29,10 +29,12 @@ class MakingThePackage(unittest.TestCase):
 		names = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
 		self.assertIn("Dominion.bat", names)
 		self.assertIn("README.txt", names)
+		self.assertIn("recommended-kingdoms.md", names)
 		self.assertIn("dominion_client/client.py", names)
 		self.assertIn("dominion_client/encyclopedia.json", names, "the cards, for the client to read")
-		self.assertEqual([], [name for name in names if not (name in ("Dominion.bat", "README.txt") or name.startswith("dominion_client/"))], "no tests, no dominion_local")
-		self.assertEqual([], [name for name in names if "__pycache__" in name or name.endswith(("dominion.toml", "defaults.toml"))], "no settings")
+		self.assertEqual([], [name for name in names if not (name in ("Dominion.bat", "README.txt", "recommended-kingdoms.md") or name.startswith("dominion_client/"))], "no tests, no dominion_local")
+		self.assertEqual([], [name for name in names if "__pycache__" in name or name.endswith("dominion.toml")], "no settings of the player's")
+		self.assertIn("dominion_client/defaults.toml", names, "the settings' defaults")
 		self.assertIn(b"\r\n", (folder / "Dominion.bat").read_bytes(), "Windows line endings")
 		self.assertNotIn(b"\r\r", (folder / "Dominion.bat").read_bytes())
 		with zipfile.ZipFile(archive) as zipped:
@@ -52,7 +54,8 @@ class MakingThePackage(unittest.TestCase):
 
 	def test_a_server_it_comes_with_is_joined_unless_the_settings_say_another(self):
 		folder, _ = make_package(self.out, server="localhost:1")
-		self.assertEqual("localhost:1", json.loads((folder / "dominion_client" / "defaults.toml").read_text().split("=", 1)[1]))
+		with (folder / "dominion_client" / "defaults.toml").open("rb") as file:
+			self.assertEqual("localhost:1", tomllib.load(file)["server"])
 		(folder / "dominion.toml").write_text('name = "Max"\n', encoding="utf-8")
 		ran = run_client(folder, cwd=folder)
 		self.assertIn("Can't connect", ran.stdout, "to localhost:1, where nothing listens")

@@ -6,7 +6,8 @@ later and nothing else.
 	Dominion/
 		Dominion.bat       runs the client from this folder (package/Dominion.bat)
 		README.txt         how to play (package/README.txt)
-		dominion_client/   the client, the encyclopedia of cards in it
+		recommended-kingdoms.md   the wiki's Recommended Kingdoms, as the options that set each one up (copied as it is)
+		dominion_client/   the client, the encyclopedia of cards in it, and defaults.toml, every setting's default
 
 It has no dominion.toml, the player's settings, which the client makes the first time it runs: so a new
 version unzipped over an old one keeps them. Nor the dominion_local package, which starts a game on this
@@ -15,19 +16,23 @@ machine: it needs the Kotlin project beside it.
 	python make_package.py                         makes build/Dominion and build/Dominion.zip, next to this script
 	python make_package.py --out somewhere         makes them in somewhere instead
 	python make_package.py --server host:port      and the client joins that server when its player's settings name none
+	                                               (it's put in defaults.toml)
 """
 
 import argparse
-import json
 import shutil
 import sys
 import zipfile
 from pathlib import Path
 
+from dominion_client.settings import save_setting
+
 HERE = Path(__file__).resolve().parent
 FOLDER_NAME = "Dominion"
 # Files of the package's own, copied with Windows line endings: a batch file needs them, and Notepad shows them best.
 PACKAGE_FILES = ["Dominion.bat", "README.txt"]
+# Files beside this script, copied as they are.
+COPIED_FILES = ["recommended-kingdoms.md"]
 
 
 def make_package(out: Path, server: str | None = None) -> tuple[Path, Path]:
@@ -36,13 +41,14 @@ def make_package(out: Path, server: str | None = None) -> tuple[Path, Path]:
 	if folder.exists():
 		shutil.rmtree(folder)
 	folder.mkdir(parents=True)
-	shutil.copytree(HERE / "dominion_client", folder / "dominion_client", ignore=shutil.ignore_patterns("__pycache__", "defaults.toml"))
+	shutil.copytree(HERE / "dominion_client", folder / "dominion_client", ignore=shutil.ignore_patterns("__pycache__"))
 	for name in PACKAGE_FILES:
 		text = (HERE / "package" / name).read_text(encoding="utf-8")
 		(folder / name).write_bytes(text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8"))
+	for name in COPIED_FILES:
+		shutil.copyfile(HERE / name, folder / name)
 	if server is not None:
-		# A JSON string is a TOML one.
-		(folder / "dominion_client" / "defaults.toml").write_text(f"server = {json.dumps(server)}\n", encoding="utf-8")
+		save_setting(folder / "dominion_client" / "defaults.toml", "server", server)
 	archive.unlink(missing_ok=True)
 	with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
 		for path in sorted(folder.rglob("*")):

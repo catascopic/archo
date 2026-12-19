@@ -15,7 +15,7 @@ On Windows, double-click Dominion.bat. Elsewhere, run this in this folder:
 	python3 -m dominion_client
 
 The first time, it asks your name (up to 15 characters) and the server to join (its address, or
-host:port if it isn't on port 7777), and keeps them in dominion.toml. To join another server once, name it:
+host:port if it isn't on port 1869), and keeps them in dominion.toml. To join another server once, name it:
 Dominion.bat 192.168.1.20.
 On a server with several games, you choose one or create one from its menu.
 
@@ -26,6 +26,12 @@ In a game, type help to see the commands. A few:
 	supply     the Supply
 	undo       take back your last answer
 	quit       leave (the game waits for you)
+
+Recommended kingdoms
+--------------------
+recommended-kingdoms.md lists the kingdoms the Dominion Strategy Wiki recommends, each as the
+options that set it up exactly. On a server with several games, create one with them: new, then
+-e and the cards (as the file says, --exact is -e and --cards is -c).
 
 Your settings
 -------------

@@ -114,6 +114,9 @@ internal class Connection(private val socket: Socket) {
 /** The longest line a client may send, in characters: far more than any message needs. */
 const val MAX_LINE = 16 * 1024
 
+/** The port a server listens on unless told another. The Python client has the same, as its DEFAULT_PORT (messages.py). */
+const val DEFAULT_PORT = 1869
+
 private class LineTooLong : Exception()
 
 /**

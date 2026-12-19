@@ -16,15 +16,20 @@ class TheFile(unittest.TestCase):
 		self.path = Path(directory.name) / "dominion.toml"
 		self.defaults = Path(directory.name) / "defaults.toml"
 
-	def test_with_no_file_saving_the_name_makes_one_with_every_setting_explained(self):
+	def test_with_no_file_saving_the_name_makes_one_from_the_defaults(self):
 		save_name(self.path, "Ann")
 		self.assertEqual((Settings("Ann"), []), read(self.path, self.defaults))
 		_, problems = autoplay.load(self.path)
 		self.assertEqual([], problems, "autoplay finds nothing wrong in it")
-		text = self.path.read_text(encoding="utf-8")
-		for setting in autoplay.SETTINGS:
-			self.assertIn(f"# {setting.name} = true", text, "each autoplay setting, turned off")
-		self.assertIn("# server = ", text)
+		with self.path.open("rb") as made, autoplay.DEFAULTS_FILE.open("rb") as defaults:
+			self.assertEqual(tomllib.load(defaults)["autoplay"], tomllib.load(made)["autoplay"], "every setting, as the defaults have it")
+		self.assertIn("# server = ", self.path.read_text(encoding="utf-8"))
+
+	def test_a_server_in_the_defaults_isnt_copied_as_the_players_own(self):
+		self.defaults.write_text('server = "desk"\n# name = "Ann"\n\n[autoplay]\n', encoding="utf-8")
+		save_setting(self.path, "name", "Bob", self.defaults)
+		self.assertEqual((Settings("Bob"), []), read(self.path, self.path.with_name("none.toml")), "the server is left to the defaults")
+		self.assertEqual((Settings("Bob", "desk"), []), read(self.path, self.defaults))
 
 	def test_the_name_goes_in_place_of_the_one_there_and_the_rest_stays(self):
 		self.path.write_text('# My notes\nserver = "desk"\nname = "Ann"  # me\n\n[autoplay]\n# name = "not this"\ncoin-of-the-realm = true\n', encoding="utf-8")
@@ -37,7 +42,7 @@ class TheFile(unittest.TestCase):
 		text = self.path.read_text(encoding="utf-8")
 		self.assertEqual(Settings("Ann", "desk:7000"), read(self.path, self.defaults)[0])
 		self.assertNotIn("# server =", text, "the line turned off is the one turned on")
-		self.assertLess(text.index("The server to join"), text.index('server = "desk:7000"'), "under its note")
+		self.assertLess(text.index("the server to join"), text.index('server = "desk:7000"'), "under its note")
 
 	def test_with_no_name_there_it_goes_first_not_in_a_table(self):
 		self.path.write_text('[autoplay]\ncoin-of-the-realm = true\n', encoding="utf-8")

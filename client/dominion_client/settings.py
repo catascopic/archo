@@ -6,11 +6,12 @@ their name in games, and the server to join when none is given.
 	server = "192.168.1.20"
 
 Each is asked for when the client needs it and has none (the name with no name or token given, the server
-with none given, and no rejoin file), and written into the file, which is made then if it isn't there, with every setting in it explained. So a copy of the client is sent with no
-dominion.toml, and a new copy can be put over an old one without losing anyone's settings.
+with none given, and no rejoin file), and written into the file, which is made then if it isn't there, as a copy
+of defaults.toml in the package. So a copy of the client is sent with no dominion.toml, and a new copy can be put
+over an old one without losing anyone's settings.
 
-A copy can also come with a server to join (make_package.py --server): defaults.toml in the package, read
-when the player's own file doesn't say.
+defaults.toml is also read for whatever the player's own file doesn't say. A copy can come with a server to join
+in it (make_package.py --server).
 """
 
 import json
@@ -23,7 +24,7 @@ from pathlib import Path
 from . import autoplay
 
 MAX_NAME_LENGTH = 15  # as the server has it
-DEFAULTS_FILE = Path(__file__).resolve().parent / "defaults.toml"  # what this copy of the client was packaged with, if anything
+DEFAULTS_FILE = autoplay.DEFAULTS_FILE
 
 
 @dataclass(frozen=True)
@@ -86,17 +87,22 @@ def save_name(path: Path, name: str) -> None:
 	save_setting(path, "name", name)
 
 
-def save_setting(path: Path, key: str, value: str) -> None:
+def save_setting(path: Path, key: str, value: str, defaults: Path = DEFAULTS_FILE) -> None:
 	"""
 	Puts one of the player's settings in the file, above every table: in place of the line that sets it, or
 	else of the one that has it turned off ("# server = ..."), or else as the file's first line. The rest is left
-	as it was, notes too. With no file, it's made (starter_text).
+	as it was, notes too. With no file, it's made, as a copy of defaults with their own name and server turned off
+	(TOML can be read with the standard library, but not written).
 	"""
 	setting = f"{key} = {json.dumps(value, ensure_ascii=False)}"  # a JSON string is a TOML one, quotes and all
 	try:
 		text = path.read_text(encoding="utf-8")
 	except FileNotFoundError:
-		text = starter_text()
+		try:
+			# The package's own name or server (make_package.py --server) stays the package's, for a new one to replace.
+			text = re.sub(rf"^({"|".join(autoplay.PLAYER_SETTINGS)})\s*=", r"# \1 =", defaults.read_text(encoding="utf-8"), flags=re.MULTILINE)
+		except FileNotFoundError:
+			text = ""
 	table = TABLE.search(text)
 	top, rest = (text[:table.start()], text[table.start():]) if table else (text, "")
 	for line in (rf"^{key}\s*=.*$", rf"^#\s*{key}\s*=.*$"):
@@ -106,32 +112,6 @@ def save_setting(path: Path, key: str, value: str) -> None:
 	else:
 		top = f"{setting}\n{top}"
 	path.write_text(top + rest, encoding="utf-8")
-
-
-def starter_text() -> str:
-	"""A new settings file: every setting explained, turned off, for save_setting to turn on the player's."""
-	lines = [
-		"# Your settings for the Dominion client. A line starting with # is a note, or a setting turned off:",
-		"# take its # away to turn it on.",
-		"",
-		f"# Your name in games: up to {MAX_NAME_LENGTH} characters. --name gives another for one game.",
-		"# name = \"Ann\"",
-		"",
-		"# The server to join when none is given: \"host\", or \"host:port\" (the port is 7777 if it isn't given).",
-		"# server = \"192.168.1.20\"",
-		"",
-		"# Questions answered for you where one answer is clearly right. 'autoplay' in a game lists them,",
-		"# and turns them off for a while.",
-		"[autoplay]",
-	]
-	for setting in autoplay.SETTINGS:
-		lines += [f"# {setting.about}", f"# {setting.name} = true"]
-	lines += [
-		"# The Treasures Enter plays when you're playing Treasures (any other is played by picking it).",
-		"# Without this, Enter plays them all but those with a cost or a choice.",
-		f"# {autoplay.ENTER_PLAYS} = [\"Copper\", \"Silver\", \"Gold\", \"Platinum\"]",
-	]
-	return "\n".join(lines) + "\n"
 
 
 def ask_server(read_line: Callable[[], str | None], write: Callable[[str], None], default: str, check: Callable[[str], object]) -> str | None:

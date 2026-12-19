@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from dominion_client.client import Client
 from dominion_client.connection import Connection
 from dominion_client.main import parse_address, run
-from dominion_client.messages import PROTOCOL_VERSION, OptionKey, PlayerView
+from dominion_client.messages import DEFAULT_PORT, PROTOCOL_VERSION, OptionKey, PlayerView
 from dominion_client.screen import CardBook, Screen
 
 from .fixtures import CARDS, GAME_OVER, WELCOME, card_ask, cheated, chose, offered, phase_started, played, shuffled, trashed, turn_started, view
@@ -389,7 +389,7 @@ class Sessions(unittest.TestCase):
 		_, _, received = session(script, ["", ""])
 		self.assertEqual([
 			{"type": "cards", "question": 1, "cards": []},
-			{"type": "cards", "question": 2, "cards": [1, 2]},
+			{"type": "cards", "question": 2, "cards": [2, 1]},
 		], received[1:])
 
 	def test_cards_from_two_zones_are_listed_by_zone(self):
@@ -1238,7 +1238,7 @@ class TheBell(unittest.TestCase):
 
 class Addresses(unittest.TestCase):
 	def test_addresses(self):
-		self.assertEqual(("localhost", 7777), parse_address("localhost"))
+		self.assertEqual(("localhost", DEFAULT_PORT), parse_address("localhost"))
 		self.assertEqual(("10.0.0.2", 7000), parse_address("10.0.0.2:7000"))
 
 

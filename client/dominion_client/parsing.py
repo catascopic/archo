@@ -9,14 +9,6 @@ from collections.abc import Callable, Collection, Sequence
 from .messages import CardsAsk, OfferedCard
 
 
-# Treasures that Enter doesn't play when you're playing Treasures, because playing them has a cost, so whether to is a
-# real choice: Spoils is used up (it goes back to its pile), and Cursed Gold gains a Curse. Name one to play it.
-KEPT_BY_ENTER = {"Spoils", "Cursed Gold"}
-
-# Treasures that Enter plays before the rest, because they play another Treasure from the hand
-# (Crown, which asks which one): played after the others, they'd find none left.
-PLAYED_FIRST_BY_ENTER = {"Crown"}
-
 
 class BadInput(Exception):
 	"""What was typed doesn't answer the question: the message is shown and the question asked again."""
@@ -63,15 +55,15 @@ def count_hint(ask: CardsAsk) -> str:
 	return f"{count} Or Enter for none." if ask.optional else count
 
 
-def kept_by_enter(names: Collection[str], plays: Collection[str] | None) -> list[str]:
+def kept_by_enter(names: Collection[str], plays: Sequence[str] | None) -> list[str]:
 	"""
-	Which of these Treasures' names Enter leaves in hand: those not in plays (the player's own list, from dominion.toml),
-	or, with no list, the ones in KEPT_BY_ENTER.
+	Which of these Treasures' names Enter leaves in hand: those not in plays (enter-plays, from the settings); with no
+	list, none.
 	"""
-	return [name for name in names if (name not in plays if plays is not None else name in KEPT_BY_ENTER)]
+	return [name for name in names if plays is not None and name not in plays]
 
 
-def treasure_hint(ask: CardsAsk, plays: Collection[str] | None = None) -> str:
+def treasure_hint(ask: CardsAsk, plays: Sequence[str] | None = None) -> str:
 	"""What Enter does when playing Treasures, given the Treasures on offer."""
 	names = sorted({option.name for option in ask.options})
 	kept = kept_by_enter(names, plays)
@@ -82,7 +74,7 @@ def treasure_hint(ask: CardsAsk, plays: Collection[str] | None = None) -> str:
 	return f"(Enter = all but {" and ".join(kept)}, pick some, or 'done' or 0 to stop)"
 
 
-def range_hint(ask: CardsAsk, play_all_by_default: bool, plays: Collection[str] | None = None) -> str:
+def range_hint(ask: CardsAsk, play_all_by_default: bool, plays: Sequence[str] | None = None) -> str:
 	low, high, optional = ask.min, ask.max, ask.optional
 	if play_all_by_default:
 		return treasure_hint(ask, plays)
@@ -128,7 +120,7 @@ def forced_answer(ask: CardsAsk, groups: list[list[OfferedCard]]) -> list[Offere
 
 def parse_cards(
 	text: str, groups: list[list[OfferedCard]], ask: CardsAsk, play_all_by_default: bool, labels: list[str] | None = None,
-	plays: Collection[str] | None = None, pick: Callable[[str], int] | None = None,
+	plays: Sequence[str] | None = None, pick: Callable[[str], int] | None = None,
 ) -> list[OfferedCard]:
 	"""
 	The options chosen: each word, a number or a name, takes one more copy of the card it names. pick, if given, says which
@@ -137,9 +129,10 @@ def parse_cards(
 	words = tokens(text)
 	if not words:
 		if play_all_by_default:
-			kept = kept_by_enter({option.name for option in ask.options}, plays)
-			played = [option for option in ask.options if option.name not in kept]  # may be none: that stops
-			return sorted(played, key=lambda option: option.name not in PLAYED_FIRST_BY_ENTER)  # stable: the rest keep their order
+			if plays is None:
+				return list(ask.options)
+			# In the list's order (a Treasure that plays another from the hand goes first, to find one there); may be none: that stops.
+			return sorted((option for option in ask.options if option.name in plays), key=lambda option: plays.index(option.name))
 		if ask.min == 0 or ask.optional:
 			return []
 		raise BadInput(count_hint(ask))

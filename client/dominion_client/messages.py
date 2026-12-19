@@ -20,6 +20,10 @@ from typing import ClassVar, Self
 
 PROTOCOL_VERSION = 39
 
+# The port a server listens on unless told another, and so the one an address with none means: the same as the
+# server's DEFAULT_PORT (Connection.kt).
+DEFAULT_PORT = 1869
+
 
 class BadMessage(Exception):
 	"""The server sent something that isn't in the form this client knows: a field it should have is missing."""

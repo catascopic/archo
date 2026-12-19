@@ -1052,12 +1052,17 @@ and waits before closing when it was double-clicked (`%CMDCMDLINE%` names it the
 `dominion.toml`, the player's settings, and `dominion-rejoin.json`, the way back to a game. The download has
 neither, so a new version unzipped over an old one keeps them: the first time the client runs with no name, it
 asks one; and with no server given, kept or in the rejoin file, whatever else is given (`--name`, `--token`), it
-asks that, Enter for this machine's, which it keeps too, so it isn't asked again; and writes the file, every setting in it explained and turned off but those (`settings.py`). Python
+asks that, Enter for this machine's, which it keeps too, so it isn't asked again; and writes the file, made then as a copy of the package's
+`defaults.toml` (`settings.py`). Python
 reads TOML but doesn't write it, so each is written by changing only its line, or the one with it turned off (or adding it at the top,
 before any table), which leaves the rest, notes too, as it was. The name is the player's, all game and the next:
 `--name` gives another for one game, without keeping it. The file can name a server, joined when none is given;
-and a download can come with one (`make_package.py --server`, as `dominion_client/defaults.toml`), which the
-player's own file overrides, and which a new download replaces, since it's the download's and not the player's.
+and a download can come with one (`make_package.py --server`, put in `dominion_client/defaults.toml`), which the
+player's own file overrides, and which a new download replaces, since it's the download's and not the player's: so
+the copy that starts the player's file has the defaults' name and server turned off.
+**The default port** (1869) is `DEFAULT_PORT`, once for each side: in `Connection.kt`, and in the client's
+`messages.py`, used everywhere else on its side (the README says it in words too). A copy of the client sent out
+before keeps its own default, so an address for friends should have its port in it.
 A name is 15 characters at most (`MAX_NAME_LENGTH`, in `Messages.kt` and `settings.py`): the client asks again
 for a longer one, and the server (`serve` and the hub) refuses one, so another client can't send one either. The modules, each using
 only ones before it: `messages`, `parsing` (what's typed), `screen` (how things are shown, and
@@ -1146,7 +1151,9 @@ questions itself, each kind only if the player turns it on, so the engine keeps 
 legal choice and a player who wants them all still gets asked. There will be many settings, so
 they're in a file, not on the command line: `dominion.toml` in the client's folder (the one with
 the package in it), read with the standard library's `tomllib`,
-under `[autoplay]`, each a name and true or false. No file: all off. A setting or table it doesn't
+under `[autoplay]`, each a name and true or false. What it doesn't say, `defaults.toml` in the package
+does: a real TOML file, with every setting spelled out, read first, which a new `dominion.toml` is a copy
+of (Python reads TOML but can't write it, so it's a file, not made in code). A setting or table it doesn't
 know, or a value that isn't true or false, is said at the start and left off; the rest still
 count. The `autoplay` command turns them all off for now, so the person takes full control and
 is asked everything, and again turns them back on, as `details` switches; either way it lists
@@ -1154,8 +1161,11 @@ the settings and the file (with none on, it only lists them). An answer autoplay
 that the server rejects is asked of the person, so it can't loop.
 
 - `enter-plays` is the one setting that isn't true or false but a list of card names: the Treasures
-  Enter plays when playing Treasures, so a player can leave Bank (which has to be played last) or
-  Cursed Gold to name by hand. Without it, Enter plays all but `KEPT_BY_ENTER`. It only says what
+  Enter plays when playing Treasures, in the list's order, and any other is played by naming it. The
+  defaults name only the basic Treasures (Copper, Silver, Gold, Platinum, Potion), so a Treasure with a
+  cost or a choice (Spoils, Cursed Gold, Bank, Crown) is the player's to name. A player can add one, in
+  the place it should be played: Crown first, to find a Treasure in hand. The card names are in the
+  settings, none in the Python. With no list at all (no defaults file), Enter plays them all. It only says what
   Enter means, so the `autoplay` command's "all off" doesn't touch it, and it's read in
   `parse_cards`, not answered as a question.
 - `coin-of-the-realm`: asked only whether to call Coin of the Realm (copies of it alone), the
@@ -2101,7 +2111,7 @@ Round 3 is done:
 - Spoils is used up when played, so playing it is a real choice, unlike any other Treasure.
   When playing Treasures, Enter plays them all except Spoils, and with only Spoils left it plays
   nothing; naming it (or `all`) plays it. The list is a set of names in each client
-  (`KEPT_BY_ENTER`), not a flag on the card: it's how the console answers, not a rule of the
+  (`KEPT_BY_ENTER`, since replaced by the `enter-plays` setting's basic Treasures), not a flag on the card: it's how the console answers, not a rule of the
   game, and it keeps the card definitions and the protocol as they are. Cursed Gold (it gains a
   Curse) is the second, so Enter leaves it in hand too.
 - Hermit's choice is the first to offer cards from two zones at once. The console and the Python

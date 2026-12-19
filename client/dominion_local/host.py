@@ -1,6 +1,6 @@
 """
 Hosting a game for several people on this machine, in one command: builds the Kotlin project if
-anything it's built from has changed, starts its server for that many players on port 7777, shows
+anything it's built from has changed, starts its server for that many players on the default port (1869), shows
 and joins it as you. The others join it with the usual client, which needs only the address: no
 token, since the server seats whoever comes first, until the game is full. Once they have, you,
 as the first to join, see the kingdom and choose it (Enter plays it, r deals another).

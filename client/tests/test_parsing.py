@@ -70,46 +70,25 @@ class ReadingWhatsTyped(unittest.TestCase):
 		self.assertEqual([], parse_cards("done", groups, play, True))
 		self.assertEqual([], parse_cards("0", groups, play, True), "0 stops too")
 
-	def test_enter_leaves_spoils_in_hand_but_naming_it_plays_it(self):
-		options = [card(1, "Copper"), card(2, "Spoils")]
-		groups = grouped_by_name(options)
-		play = cards_ask(options, low=0, high=2, purpose="PLAY")
-		self.assertEqual([1], [o.id for o in parse_cards("", groups, play, True)])
-		self.assertEqual([2], [o.id for o in parse_cards("spoils", groups, play, True)])
-		self.assertEqual([1, 2], [o.id for o in parse_cards("all", groups, play, True)])
-		self.assertTrue(all(word in range_hint(play, True) for word in ("Enter", "Spoils", "done")), "what Enter does, about Spoils, and how to stop")
-		# With only Spoils left, Enter plays nothing.
-		only = cards_ask([card(2, "Spoils")], low=0, high=1, purpose="PLAY")
-		self.assertEqual([], parse_cards("", grouped_by_name(only.options), only, True))
-		self.assertTrue(all(word in range_hint(only, True) for word in ("Enter", "Spoils")))
-
-	def test_enter_leaves_cursed_gold_in_hand_too(self):
-		options = [card(1, "Copper"), card(2, "Cursed Gold")]
-		play = cards_ask(options, low=0, high=2, purpose="PLAY")
-		self.assertEqual([1], [o.id for o in parse_cards("", grouped_by_name(options), play, True)])
-		self.assertEqual([2], [o.id for o in parse_cards("cursed", grouped_by_name(options), play, True)])
-		self.assertIn("Cursed Gold", range_hint(play, True))
-
-	def test_enter_plays_only_the_treasures_a_list_names(self):
-		options = [card(1, "Copper"), card(2, "Bank"), card(3, "Platinum")]
+	def test_enter_plays_only_the_treasures_a_list_names_but_naming_another_plays_it(self):
+		options = [card(1, "Copper"), card(2, "Spoils"), card(3, "Platinum")]
 		groups = grouped_by_name(options)
 		play = cards_ask(options, low=0, high=3, purpose="PLAY")
-		plays = {"Copper", "Silver", "Gold", "Platinum"}
+		plays = ("Copper", "Silver", "Gold", "Platinum")
 		self.assertEqual([1, 3], [o.id for o in parse_cards("", groups, play, True, None, plays)])
-		self.assertEqual([2], [o.id for o in parse_cards("bank", groups, play, True, None, plays)])
-		self.assertIn("Bank", range_hint(play, True, plays))
+		self.assertEqual([2], [o.id for o in parse_cards("spoils", groups, play, True, None, plays)])
+		self.assertEqual([1, 2, 3], [o.id for o in parse_cards("all", groups, play, True, None, plays)])
+		self.assertTrue(all(word in range_hint(play, True, plays) for word in ("Enter", "Spoils", "done")), "what Enter does, what it keeps, and how to stop")
 		# With nothing on offer that it plays, Enter plays nothing, which stops.
-		only = cards_ask([card(2, "Bank")], low=0, high=1, purpose="PLAY")
+		only = cards_ask([card(2, "Spoils")], low=0, high=1, purpose="PLAY")
 		self.assertEqual([], parse_cards("", grouped_by_name(only.options), only, True, None, plays))
-		# Naming Cursed Gold in the list makes Enter play it.
-		gold = [card(1, "Cursed Gold")]
-		ask = cards_ask(gold, low=0, high=1, purpose="PLAY")
-		self.assertEqual([1], [o.id for o in parse_cards("", grouped_by_name(gold), ask, True, None, {"Cursed Gold"})])
+		self.assertTrue(all(word in range_hint(only, True, plays) for word in ("Enter", "Spoils")))
 
-	def test_enter_plays_crown_before_the_treasures_it_could_play_twice(self):
+	def test_enter_plays_the_treasures_in_the_lists_order(self):
 		options = [card(1, "Gold"), card(2, "Crown"), card(3, "Copper")]
 		play = cards_ask(options, low=0, high=3, purpose="PLAY")
-		self.assertEqual([2, 1, 3], [o.id for o in parse_cards("", grouped_by_name(options), play, True)])
+		self.assertEqual([2, 3, 1], [o.id for o in parse_cards("", grouped_by_name(options), play, True, None, ("Crown", "Copper", "Gold"))])
+		self.assertEqual([1, 2, 3], [o.id for o in parse_cards("", grouped_by_name(options), play, True)], "with no list, all of them")
 
 	def test_no_real_choice_is_answered_without_asking(self):
 		options = [card(1, "Copper"), card(2, "Copper")]

@@ -1591,22 +1591,20 @@ class Client:
 			now = " (all off for now)" if self.autoplay_paused else ""
 			self.line(f"Autoplay, as set in {path}{now} (the file is read when the client starts):")
 		else:
-			self.line(f"Autoplay is off. To turn some on, make {path}, with lines like these, and start the client again:")
-			self.line("  [autoplay]")
-			self.line(f"  {SETTINGS[0].name} = true")
+			self.line(f"Autoplay, as the defaults have it (to change it, make {path}, as the package's defaults.toml is, and start the client again):")
 		width = max(len(setting.name) for setting in SETTINGS)
 		for setting in SETTINGS:
 			state = "on " if setting.name in self.autoplay.on else "off"
 			self.line(f"  {setting.name.ljust(width)}  {state}  {setting.about}")
 		if self.autoplay.enter_plays is not None:
-			self.line(f"  {ENTER_PLAYS} = {", ".join(sorted(self.autoplay.enter_plays))}: the Treasures Enter plays; name any other.")
+			self.line(f"  {ENTER_PLAYS} = {", ".join(self.autoplay.enter_plays)}: the Treasures Enter plays, in that order; name any other.")
 
 	def show_help(self) -> None:
 		self.line()
 		self.line("Answer with option numbers or card names: any unambiguous start works (\"sil\" for Silver).")
 		self.line("Separate several with spaces or commas. Repeat one to take more copies: \"copper copper\" or \"1 1\".")
 		self.line("  all      choose every option")
-		self.line("  Enter    choose nothing (when playing Treasures: play them all, but not Spoils or Cursed Gold, or what enter-plays in dominion.toml says); at (y/N) or (Y/n), the capital one")
+		self.line("  Enter    choose nothing (when playing Treasures: play the Treasures enter-plays in dominion.toml names); at (y/N) or (Y/n), the capital one")
 		self.line("  done     when playing Treasures: stop, keeping the rest in hand (0 too)")
 		self.line("  cards    what the numbered cards here do; 'cards all', every card in the game; or some, by number or name: cards 1 3 throne room ('card' too)")
 		self.line("  info     what the cards in this question do: your hand, in play, the cards to choose from, the kingdom")

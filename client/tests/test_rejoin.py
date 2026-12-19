@@ -8,6 +8,7 @@ from pathlib import Path
 
 from dominion_client import main as main_module
 from dominion_client.client import Client
+from dominion_client.messages import DEFAULT_PORT
 from dominion_client.rejoin import FILE_NAME, Rejoin, delete, load, save
 from dominion_client.screen import Screen
 from dominion_client.settings import Settings, read
@@ -147,7 +148,7 @@ class TheStart(unittest.TestCase):
 		self.typed = [""]  # the server: this machine's
 		self.start("--no-rejoin")
 		self.assertEqual("Max", self.hellos[0]["name"])
-		self.assertEqual(["localhost:7777"], self.ran_for)
+		self.assertEqual([f"localhost:{DEFAULT_PORT}"], self.ran_for)
 
 
 class TheName(TheStart):
@@ -157,7 +158,7 @@ class TheName(TheStart):
 		self.typed = ["   ", "Bartholomew Smith", " Ann ", ""]
 		self.assertEqual(0, self.start())
 		self.assertEqual("Ann", self.hellos[0]["name"], "asked again until it will do, its spaces taken off")
-		self.assertEqual(["localhost:7777"], self.ran_for, "Enter for the server: this machine's")
+		self.assertEqual([f"localhost:{DEFAULT_PORT}"], self.ran_for, "Enter for the server: this machine's")
 		self.assertEqual(Settings("Ann", "localhost"), read(self.settings, self.settings.parent / "none.toml")[0], "both kept")
 		self.start()
 		self.assertEqual("Ann", self.hellos[1]["name"], "not asked again")
@@ -174,16 +175,16 @@ class TheName(TheStart):
 	def test_a_server_given_isnt_asked_for(self):
 		self.typed = ["Ann"]
 		self.start("other")
-		self.assertEqual(["other:7777"], self.ran_for)
+		self.assertEqual([f"other:{DEFAULT_PORT}"], self.ran_for)
 		self.assertEqual(Settings("Ann"), read(self.settings, self.settings.parent / "none.toml")[0], "nor kept")
 
 	def test_with_none_given_or_kept_the_server_is_asked_for_whatever_else_is_given(self):
 		self.typed = ["desk"]
 		self.start("--name", "Bob")
-		self.assertEqual(["desk:7777"], self.ran_for)
+		self.assertEqual([f"desk:{DEFAULT_PORT}"], self.ran_for)
 		self.assertEqual(Settings(None, "desk"), read(self.settings, self.settings.parent / "none.toml")[0], "kept, without the name")
 		self.start("--token", "9.Z")
-		self.assertEqual(["desk:7777", "desk:7777"], self.ran_for, "not asked again")
+		self.assertEqual([f"desk:{DEFAULT_PORT}", f"desk:{DEFAULT_PORT}"], self.ran_for, "not asked again")
 		self.assertEqual([], self.typed)
 
 	def test_asked_and_given_none_it_stops(self):
@@ -213,7 +214,7 @@ class TheName(TheStart):
 		self.settings.write_text('name = "Max"\nserver = "example:7000"\n', encoding="utf-8")
 		self.start()
 		self.start("other")
-		self.assertEqual(["example:7000", "other:7777"], self.ran_for)
+		self.assertEqual(["example:7000", f"other:{DEFAULT_PORT}"], self.ran_for)
 
 
 if __name__ == "__main__":

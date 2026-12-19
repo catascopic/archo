@@ -8,6 +8,7 @@ import time
 import unittest
 from pathlib import Path
 
+from dominion_client.messages import DEFAULT_PORT
 from dominion_local.host import host_command, how_to_join, parse_command_line
 from dominion_local.local import (
 	WINDOWS, Server, ServerFailed, build, built_mark, needs_building, read_until_ready, rerolls, server_command, start_a_server,
@@ -155,13 +156,13 @@ class Hosting(unittest.TestCase):
 
 	def test_the_players_and_name_come_first_and_the_rest_goes_to_the_server(self):
 		args, server_args = parse_command_line(["2", "Alice", "--cards", "smithy", "village", "-kyemoji", "-b", "big"])
-		self.assertEqual((2, "Alice", 7777, True, "emoji"), (args.players, args.name, args.port, args.colors, args.symbols))
+		self.assertEqual((2, "Alice", DEFAULT_PORT, True, "emoji"), (args.players, args.name, args.port, args.colors, args.symbols))
 		self.assertEqual(["--cards", "smithy", "village", "-b", "big"], server_args)
 		args, _ = parse_command_line(["2", "Alice", "--port", "7000"])
 		self.assertEqual(7000, args.port)
 
 	def test_the_host_is_told_how_the_others_join(self):
-		told = how_to_join(7777, "desk")
+		told = how_to_join(DEFAULT_PORT, "desk")
 		# The commands to type, here and on another machine.
 		self.assertIn("join NAME", told[0])
 		self.assertIn("Dominion.bat desk", told[1])

@@ -9,12 +9,9 @@ from pathlib import Path
 from . import autoplay, settings as player_settings
 from .client import Client, Quit
 from .connection import Connection, ConnectionLost
-from .messages import PROTOCOL_VERSION
+from .messages import DEFAULT_PORT, PROTOCOL_VERSION
 from .rejoin import FILE_NAME, load as load_rejoin
 from .screen import Screen, add_display_options
-
-
-DEFAULT_PORT = 7777
 
 
 def run(

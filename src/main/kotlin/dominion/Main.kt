@@ -31,6 +31,7 @@ import dominion.cli.resultLines
 import dominion.game.Game
 import dominion.game.Seat
 import dominion.remote.BotKind
+import dominion.remote.DEFAULT_PORT
 import dominion.remote.GameHub
 import dominion.remote.GameServer
 import dominion.remote.GameSettings
@@ -282,8 +283,8 @@ private class ServeCommand : CliktCommand(name = "dominion serve") {
 	private val botWords by option("-b", "--bot", help = "Bots to play too, one word each: big or balanced.")
 		.varargValues().default(emptyList())
 
-	private val port by option("-o", "--port", help = "The port players connect to (default 7777; 0 for any free one, which is printed).")
-		.int().restrictTo(0..65535).default(7777)
+	private val port by option("-o", "--port", help = "The port players connect to (default $DEFAULT_PORT; 0 for any free one, which is printed).")
+		.int().restrictTo(0..65535).default(DEFAULT_PORT)
 
 	private val colors by option(
 		"-k", "--colors",
@@ -370,8 +371,8 @@ private class HubCommand : CliktCommand(name = "dominion hub") {
 	override fun help(context: Context) =
 		"Host games for players who connect from elsewhere: each player connects to the port, says hello with a name, and creates a game (against bots, or for others to join) or joins one. Runs until stopped (Ctrl+C)."
 
-	private val port by option("-o", "--port", help = "The port players connect to (default 7777; 0 for any free one, which is printed).")
-		.int().restrictTo(0..65535).default(7777)
+	private val port by option("-o", "--port", help = "The port players connect to (default $DEFAULT_PORT; 0 for any free one, which is printed).")
+		.int().restrictTo(0..65535).default(DEFAULT_PORT)
 
 	private val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
 		.path(canBeFile = false)
