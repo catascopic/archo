@@ -14,7 +14,22 @@ from collections.abc import Sequence
 
 from .screen import Screen
 
-INDENT = "  "
+INDENT = "  "  # what line_for starts a line with (all but a turn's heading), for describe to put the tree's marks in place of
+
+def tree_marks(depth: int) -> str:
+	"""
+	What a line starts with to show where it is in the log's tree (the server sends each event's depth): ". " for each
+	level it's under, nothing at the top. So "Alice plays Militia", ". Bob plays Caravan Guard", ". . Bob draws a card",
+	". Alice gets +$2". The same as the Kotlin log's (LogLines.kt). Plain ASCII, so it shows on any console.
+	"""
+	return ". " * depth
+
+
+def marked(text: str | None, depth: int) -> str | None:
+	"""The line with its tree marks (tree_marks) in place of its INDENT; a turn's heading, which has none, as it is."""
+	if text is None or not text.startswith(INDENT):
+		return text
+	return tree_marks(depth) + text.removeprefix(INDENT)
 
 
 class EventRenderer:
@@ -41,6 +56,9 @@ class EventRenderer:
 		self.group: tuple[tuple, list[str | None], dict] | None = None
 		# Where the card last taken from the bottom of a deck went (Pearl Diver), so where it goes next can be shown.
 		self.looking_from_bottom: dict | None = None
+		# How deep the event being worded is in the log's tree, and how deep the last move of the group being collected was.
+		self.depth = 0
+		self.group_depth = 0
 		# The Boons taken and not yet discarded: discarding one of those goes without saying.
 		self.boons_taken: list[str] = []
 		# The same for the Hexes.
@@ -49,9 +67,10 @@ class EventRenderer:
 	def describe(self, seen: dict) -> str | None:
 		"""The line for one event in the server's "events" list ({"event": {...}, ...}), or None if it isn't worth one."""
 		event = seen["event"]
+		self.depth = seen.get("depth", 0)
 		# A group that the events stopped short of (a card in it had moved on) is worded as far as it got, before this.
-		unfinished = self.finish_group() if self.group and self.group[0] != self.group_key(event) else None
-		line = self.line_for(event)
+		unfinished = marked(self.finish_group(), self.group_depth) if self.group and self.group[0] != self.group_key(event) else None
+		line = marked(self.line_for(event), self.depth)
 		self.previous = event
 		return line if unfinished is None else unfinished if line is None else f"{unfinished}\n{line}"
 
@@ -374,6 +393,7 @@ class EventRenderer:
 			names = self.group[1] if self.group else []
 			names.append(seen)
 			self.group = key, names, event
+			self.group_depth = self.depth
 			return self.finish_group() if len(names) == event["together"] else None
 		card = self.card(seen)
 		# One card taken from the bottom of a deck: not a whole deck moved card by card (Chancellor).

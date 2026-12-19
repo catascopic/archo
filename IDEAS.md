@@ -614,6 +614,30 @@ That also let the log show the turn player's own discards (Cellar), which it use
 along with Clean-up's. The Python client joins a player's bonuses in a row into one line (`join_bonuses`:
 "Bob gets +2 Actions, +1 Buy, +$2"), by the lines' text, as `collapse_repeats` does with repeats.
 
+**Done: the log as a tree.** Each event has a depth (`Game.logDepths`, beside `Game.log`, sent as
+`SeenEvent.depth` since protocol 40): what happens because of an event is one level under it. A play's
+instructions are under the play, and so are Reactions to it, which come before its instructions (Caravan
+Guard against Militia is beside Militia's +$2, not above it: both happen because of the play). The same goes
+for a bought card's gain under the buy, an Event's effect, a Boon's or Hex's, and an ability's under its
+"resolves" line. `Game.loggedUnder` makes a level, called right after the event is recorded. That's not the
+asker stack (`resolving`), which would put a Duration's "resolves" line level with what it does, and has
+no buy in it. Both logs mark each line with its place (`treeMarks` in `LogLines.kt`, `tree_marks` in
+`events.py`): ". " for each level it's under, and nothing at the top, where a line used to be indented two
+spaces under its turn's heading:
+
+	Alice plays Militia
+	. Bob plays Caravan Guard
+	. . Bob draws a card
+	. Alice gets +$2
+	. Bob discards Estate and 1 other card
+
+A first version marked each line "+" (an event others can happen under: a play, a buy) or "-" after bars
+("| + Bob plays Caravan Guard"); the dots read more quietly. It's plain ASCII, so it shows on any console
+without a fallback. Box drawing was considered: the client prints each line as it comes, so it can't know
+which line is a level's last, and without that, the corners that make box drawing worth it can't be drawn.
+A log printed after the game could have them. The marks are made in one function on each side, so changing
+them later is one change. A bonus line joins the one before only at the same place in the tree.
+
 **Done: looking at cards.** Cards a player looks at go into a `LookingAtZone`, which only they
 see, and `lookAtFromDeck` records a `GameEvent.LookedAt` with how many after the moves, just as
 a draw does: "You look at Copper, Silver, Gold", "Bob looks at the top 3 cards of their deck". So

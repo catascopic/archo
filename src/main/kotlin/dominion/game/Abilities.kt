@@ -171,7 +171,7 @@ class AtStartOfTurn(private val effect: suspend Play.() -> Unit) : Triggered {
 		if (!ability.isOwnersNextTurnStarting(occurrence, resolver, game)) return null
 		return ability.response(game) {
 			game.record(GameEvent.LaterAbilityResolved(ability.owner.id, ability.card))
-			ability.resolveAsPlay(game, effect)
+			game.loggedUnder { ability.resolveAsPlay(game, effect) }
 		}
 	}
 }
@@ -204,7 +204,7 @@ class AtStartOfEachTurn(private val effect: suspend Play.() -> Unit) : Triggered
 		if (occurrence !is Occurrence.TurnStarting || occurrence.player != ability.owner || resolver != ability.owner) return null
 		return ability.response(game) {
 			game.record(GameEvent.LaterAbilityResolved(ability.owner.id, ability.card, eachTurn = true))
-			ability.resolveAsPlay(game, effect)
+			game.loggedUnder { ability.resolveAsPlay(game, effect) }
 		}
 	}
 }
@@ -442,8 +442,7 @@ class AfterPlays(
 		val play = occurrence.play
 		if (play.player != playedBy || !play.condition()) return null
 		return ability.response(game) {
-			ability.recordResolved(game, playedBy)
-			play.effect()
+			ability.resolveLogged(game, playedBy) { play.effect() }
 		}
 	}
 }
@@ -615,8 +614,7 @@ class Ability internal constructor(
 	 */
 	internal fun resolvedBy(by: Player, game: Game, needs: List<Tracked> = emptyList(), effect: suspend TriggerScope.() -> Unit) =
 		response(game, needs) {
-			recordResolved(game, by)
-			TriggerScope(game, by, this).effect()
+			resolveLogged(game, by) { TriggerScope(game, by, this).effect() }
 		}
 
 	/**
@@ -625,6 +623,12 @@ class Ability internal constructor(
 	 */
 	internal fun recordResolved(game: Game, by: Player) {
 		if (source != null) game.record(GameEvent.OngoingAbilityResolved(by.id, source.card))
+	}
+
+	/** Logs that [by] resolves this ([recordResolved]), then runs [block], logged under that line if there's one. */
+	internal suspend fun resolveLogged(game: Game, by: Player, block: suspend () -> Unit) {
+		recordResolved(game, by)
+		if (source != null) game.loggedUnder { block() } else block()
 	}
 
 	/** Runs [effect] as a play of this ability's card, in its owner's turn. */

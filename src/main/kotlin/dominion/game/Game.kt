@@ -249,6 +249,31 @@ class Game(
 		field = mutableListOf<GameEvent>()
 
 	/**
+	 * How deep each event in [log] is, by index: 0 for one at the top, 1 for one that happens because of an
+	 * event at 0 (a play's instructions, a Reaction to it, a bought card's gain), and so on. For clients to
+	 * show the log as a tree. See [loggedUnder].
+	 */
+	val logDepths: List<Int>
+		field = mutableListOf<Int>()
+
+	/** How deep an event recorded now is: how many [loggedUnder] blocks are running. */
+	private var depth = 0
+
+	/**
+	 * Runs [block] with what it records logged one level under the event just recorded: the play, the buy,
+	 * the Event, the Boon or Hex, the ability resolving, which happen because of it. A play's Reactions too,
+	 * since they happen because of the play, before its instructions.
+	 */
+	internal suspend fun <T> loggedUnder(block: suspend () -> T): T {
+		depth += 1
+		try {
+			return block()
+		} finally {
+			depth -= 1
+		}
+	}
+
+	/**
 	 * Each of the game's rules, with the name of the pile, Event or Landmark that brought it into
 	 * the game: the first that names it, piles in kingdom order, then Events, then Landmarks. A pile
 	 * brings its own ([KingdomPile.inGamesUsingThis]), then those of its cards' printed types
@@ -931,6 +956,7 @@ class Game(
 
 	internal fun record(event: GameEvent) {
 		log += event
+		logDepths += depth
 	}
 
 	/**

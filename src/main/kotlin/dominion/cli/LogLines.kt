@@ -27,6 +27,16 @@ import dominion.game.Zone
  * has said already.
  */
 class LogLines(private val game: Game) {
+	/**
+	 * The line for the log's event at [index], as [line] words it, marked to show where it is in the log's tree
+	 * ([treeMarks]); null if it has none.
+	 */
+	fun lineAt(index: Int): String? {
+		val event = game.log[index]
+		val text = line(event) ?: return null
+		return if (text.startsWith(INDENT)) treeMarks(game.logDepths[index]) + text.removePrefix(INDENT) else text
+	}
+
 	/** The line for [event], or null if it has none (see above). */
 	fun line(event: GameEvent): String? = when (event) {
 		is GameEvent.TurnStarted -> {
@@ -156,3 +166,13 @@ class LogLines(private val game: Game) {
 		Bonus.CARDS -> "+${count(amount, "Card")}"
 	}
 }
+
+/** What every line but a turn's heading starts with, before [LogLines.lineAt] marks it. */
+private const val INDENT = "  "
+
+/**
+ * What a log line starts with to show where it is in the log's tree: ". " for each level it's under, nothing at the
+ * top. "Alice plays Militia", ". Bob plays Caravan Guard", ". . Bob draws a card", ". Alice gets +$2".
+ * The same as the Python client's (`events.tree_marks`).
+ */
+fun treeMarks(depth: Int): String = ". ".repeat(depth)

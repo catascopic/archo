@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 39
+const val PROTOCOL_VERSION = 40
 
 /** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
 const val MAX_NAME_LENGTH = 15
@@ -620,9 +620,13 @@ data class OfferedCard(val id: Int, val name: String, val zone: ZoneRef? = null)
 @Serializable
 data class OfferedEvent(val name: String)
 
-/** One event as the player saw it. Clients word the log from the data themselves (protocol 15 stopped sending lines of text). */
+/**
+ * One event as the player saw it. Clients word the log from the data themselves (protocol 15 stopped sending lines of text).
+ * [depth] is how deep it is in the log's tree (since protocol 40): 0 at the top, 1 for what happens because of an event
+ * at 0 (a play's instructions, a Reaction to it), and so on ([dominion.game.Game.logDepths]).
+ */
 @Serializable
-data class SeenEvent(val event: EventData)
+data class SeenEvent(val event: EventData, val depth: Int = 0)
 
 /** What happened, as data: one kind for each of the engine's events ([dominion.game.GameEvent]). Players are seats. */
 @Serializable

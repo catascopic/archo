@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 39
+PROTOCOL_VERSION = 40
 
 # The port a server listens on unless told another, and so the one an address with none means: the same as the
 # server's DEFAULT_PORT (Connection.kt).

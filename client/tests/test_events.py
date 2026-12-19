@@ -1,5 +1,6 @@
 """The log's lines, from the events the server sends. What these check is which events get a line, who is named, and what is shown (cards, amounts, colors), not how it's worded."""
 
+import re
 import unittest
 
 from dominion_client.client import Client
@@ -219,7 +220,7 @@ class Cards(unittest.TestCase):
 		line = lines_of(moved("Copper", looking, deck, "PUT"))[0]
 		self.assertIn("Copper", line)
 		self.assertIn("deck", line)
-		self.assertTrue(line.strip().startswith("You"), "the viewer's own, as 'You'")
+		self.assertTrue(line.startswith("You"), "the viewer's own, as 'You'")
 
 	def test_cards_put_onto_a_deck_that_this_player_couldnt_see_are_just_a_card(self):
 		others = moved(None, zone_ref("HAND", "hand", 1), zone_ref("DECK", "deck", 1), "PUT")
@@ -373,3 +374,43 @@ class Remembering(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+def at(depth, seen):
+	"""The event as the server sends it at that depth in the log's tree."""
+	return {**seen, "depth": depth}
+
+
+class TheTree(unittest.TestCase):
+	"""Each line marked with where it is in the log's tree: ". " for each level it's under, nothing at the top."""
+
+	def test_lines_are_marked_by_their_depth(self):
+		hand, discard = zone_ref("HAND", "hand", 1), zone_ref("DISCARD", "discard pile", 1)
+		lines = lines_of(
+			turn_started(),
+			at(0, played("Militia")),
+			at(1, played("Smithy", player=1)),
+			at(2, {"event": {"type": "bonusGiven", "player": 1, "bonus": "actions", "amount": 1}}),
+			at(1, {"event": {"type": "bonusGiven", "player": 0, "bonus": "coins", "amount": 2}}),
+			at(1, moved("Copper", hand, discard, "DISCARD", together=2)),
+			at(1, moved("Estate", hand, discard, "DISCARD", together=2)),
+			at(0, bought("Silver")),
+		)
+		self.assertIn("===", lines[0], "a turn's heading, unmarked")
+		self.assertEqual([0, 1, 2, 1, 1, 0], [depth_shown(line) for line in lines[1:]])
+
+	def test_a_group_cut_short_is_marked_at_its_own_depth(self):
+		hand, discard = zone_ref("HAND", "hand", 1), zone_ref("DISCARD", "discard pile", 1)
+		shown = lines_of(turn_started(), at(1, moved("Copper", hand, discard, "DISCARD", together=3)), at(0, played("Smithy")))[1:]
+		lines = "\n".join(shown).split("\n")  # worded together, when the play shows the group was cut short
+		self.assertEqual([1, 0], [depth_shown(line) for line in lines])
+
+	def test_with_no_depth_an_event_is_at_the_top(self):
+		self.assertEqual(0, depth_shown(lines_of(played("Smithy"))[0]))
+
+
+def depth_shown(line):
+	"""How many levels deep the line is shown: its ". " marks, before a line that starts with a letter, as each worded line does."""
+	found = re.fullmatch(r"((?:\. )*)[A-Za-z].*", line, re.DOTALL)
+	assert found, line
+	return len(found[1]) // 2

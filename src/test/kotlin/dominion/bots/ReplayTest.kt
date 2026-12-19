@@ -25,7 +25,7 @@ class ReplayTest {
 		val game = Game(listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot())), kingdom, Random(seed), extraPiles = extraPiles)
 		game.playToEnd(turnLimit = 300)
 		val words = LogLines(game)
-		game.log.mapNotNull(words::line)
+		game.log.indices.mapNotNull(words::lineAt)
 	}
 
 	@Test

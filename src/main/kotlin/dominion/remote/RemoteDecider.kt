@@ -335,7 +335,7 @@ class RemoteDecider(
 
 	/** The game's events at [indexes], as [sight] sees them. */
 	private fun seenEvents(game: Game, indexes: IntRange, sight: Sight): List<SeenEvent> =
-		indexes.map { index -> SeenEvent(eventData(game, sight.see(game.log[index]))) }
+		indexes.map { index -> SeenEvent(eventData(game, sight.see(game.log[index])), game.logDepths[index]) }
 }
 
 /**

@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 import dominion_client
-from dominion_client.autoplay import DEFAULTS_FILE, ENTER_PLAYS, SETTINGS, Autoplay, client_folder, coin_of_the_realm, load
+from dominion_client.autoplay import DEFAULTS_FILE, AUTOPLAY_TREASURES, SETTINGS, Autoplay, client_folder, coin_of_the_realm, load
 from dominion_client.client import Client
 from dominion_client.messages import PlayerView, ask_from_json
 from dominion_client.screen import CardBook, Screen
@@ -156,23 +156,23 @@ class TheSettingsFile(unittest.TestCase):
 
 	def test_no_file_and_no_defaults_is_all_off(self):
 		settings, problems = load(NOWHERE, NOWHERE)
-		self.assertEqual((frozenset(), None, []), (settings.on, settings.enter_plays, problems))
+		self.assertEqual((frozenset(), None, []), (settings.on, settings.autoplay_treasures, problems))
 
 	def test_the_defaults_name_every_setting_and_count_where_the_file_doesnt_say(self):
 		with DEFAULTS_FILE.open("rb") as file:
 			table = tomllib.load(file)["autoplay"]
-		self.assertEqual({setting.name for setting in SETTINGS} | {ENTER_PLAYS}, set(table), "every setting, spelled out")
+		self.assertEqual({setting.name for setting in SETTINGS} | {AUTOPLAY_TREASURES}, set(table), "every setting, spelled out")
 		settings, problems = load(NOWHERE)
 		self.assertEqual([], problems)
-		self.assertEqual(tuple(table[ENTER_PLAYS]), settings.enter_plays)
+		self.assertEqual(tuple(table[AUTOPLAY_TREASURES]), settings.autoplay_treasures)
 		with tempfile.TemporaryDirectory() as folder:
 			defaults, path = Path(folder) / "defaults.toml", Path(folder) / "dominion.toml"
 			defaults.write_text('[autoplay]\ncoin-of-the-realm = true\ntreasures = ["Copper"]\n', encoding="utf-8")
 			path.write_text('name = "Ann"\n', encoding="utf-8")
-			self.assertEqual((frozenset({"coin-of-the-realm"}), ("Copper",)), (load(path, defaults)[0].on, load(path, defaults)[0].enter_plays))
+			self.assertEqual((frozenset({"coin-of-the-realm"}), ("Copper",)), (load(path, defaults)[0].on, load(path, defaults)[0].autoplay_treasures))
 			path.write_text('[autoplay]\ncoin-of-the-realm = false\ntreasures = ["Gold", "Silver"]\n', encoding="utf-8")
 			settings, problems = load(path, defaults)
-			self.assertEqual((frozenset(), ("Gold", "Silver"), []), (settings.on, settings.enter_plays, problems), "the player's own win")
+			self.assertEqual((frozenset(), ("Gold", "Silver"), []), (settings.on, settings.autoplay_treasures, problems), "the player's own win")
 
 	def test_what_cant_be_used_is_said_and_left_off(self):
 		on, problems = self.loaded("[autoplay]\ncoin-of-the-realm = true\ncoin-of-realm = true\nroyal-seal = \"yes\"\n[colors]\n")
@@ -190,10 +190,10 @@ class TheSettingsFile(unittest.TestCase):
 			path = Path(folder) / "dominion.toml"
 			path.write_text('[autoplay]\ntreasures = ["Copper", "Gold"]\n', encoding="utf-8")
 			settings, problems = load(path)
-			self.assertEqual((("Copper", "Gold"), []), (settings.enter_plays, problems), "in order")
+			self.assertEqual((("Copper", "Gold"), []), (settings.autoplay_treasures, problems), "in order")
 			path.write_text('[autoplay]\ntreasures = "Gold"\n', encoding="utf-8")
 			settings, problems = load(path, NOWHERE)
-			self.assertEqual((None, 1), (settings.enter_plays, len(problems)))
+			self.assertEqual((None, 1), (settings.autoplay_treasures, len(problems)))
 
 	def test_a_file_that_isnt_toml_turns_autoplay_off(self):
 		on, problems = self.loaded("[autoplay\n")

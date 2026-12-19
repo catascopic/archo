@@ -258,12 +258,14 @@ class Showing(unittest.TestCase):
 
 	def test_a_players_bonuses_in_a_row_are_one_line(self):
 		self.assertEqual(
-			["  Bob plays Festival", "  Bob gets +2 Actions, +1 Buy, +$2", "  You get +1 Action", "  Bob gets +$1"],
+			["Bob plays Festival", ". Bob gets +2 Actions, +1 Buy, +$2", ". You get +1 Action", ". Bob gets +$1"],
 			join_bonuses([
-				"  Bob plays Festival", "  Bob gets +2 Actions", "  Bob gets +1 Buy", "  Bob gets +$2",
-				"  You get +1 Action", "  Bob gets +$1",
+				"Bob plays Festival", ". Bob gets +2 Actions", ". Bob gets +1 Buy", ". Bob gets +$2",
+				". You get +1 Action", ". Bob gets +$1",
 			]),
 		)
+		# Only at the same place in the log's tree: the second is a play's, under it.
+		self.assertEqual(2, len(join_bonuses(["Bob gets +1 Action", ". Bob gets +$1"])))
 
 
 class Columns(unittest.TestCase):

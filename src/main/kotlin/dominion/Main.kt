@@ -497,7 +497,7 @@ private suspend fun watchBots(seed: Int, seedText: String, setup: Setup, random:
 	log.finish(game, resultLines(game))
 	// The same lines as the log file's, every move included.
 	val words = LogLines(game)
-	game.log.mapNotNull(words::line).forEach { println(symbols.render(it)) }
+	game.log.indices.mapNotNull(words::lineAt).forEach { println(symbols.render(it)) }
 	printScores(game, colors)
 }
 

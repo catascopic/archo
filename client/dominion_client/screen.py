@@ -137,11 +137,12 @@ def split_types(types: Sequence[str], width: int) -> list[str]:
 	return lines
 
 
-BONUS_LINE = re.compile(r"(  (?:You get|.+ gets) )\+.*")
+# A line of bonuses, after its place in the log's tree (events.tree_marks): only one at the same place can join it.
+BONUS_LINE = re.compile(r"((?:\. )*(?:You get|.+ gets) )\+.*")
 
 
 def join_bonuses(lines: list[str]) -> list[str]:
-	"""A player's bonuses in a row as one line: "  Bob gets +2 Actions, +1 Buy, +$2" (Festival)."""
+	"""A player's bonuses in a row as one line: ". Bob gets +2 Actions, +1 Buy, +$2" (Festival)."""
 	result: list[str] = []
 	for text in lines:
 		match = BONUS_LINE.fullmatch(text)
@@ -154,7 +155,7 @@ def join_bonuses(lines: list[str]) -> list[str]:
 
 
 def collapse_repeats(lines: list[str]) -> list[str]:
-	"""Runs of the same line as one, with a count: "  You play Copper x3"."""
+	"""Runs of the same line as one, with a count: "You play Copper x3"."""
 	result = []
 	for i, text in enumerate(lines):
 		if i > 0 and lines[i - 1] == text:

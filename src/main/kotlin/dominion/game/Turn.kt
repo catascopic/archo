@@ -266,20 +266,23 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			val play = Play(this, card, self, by)
 			record.recordPlay(by, card)
 			game.record(GameEvent.Played(by.id, card, leftIn))
-			// "When you play …, you first get" (Champion): before Reactions and the card's instructions.
-			for (first in game.modifiers<PlayBonus>(owner = by)) {
-				if (first.which.matches(game, card)) giveBonus(first.bonus, first.amount, play)
+			// What the play makes happen, Reactions to it too, is logged under it.
+			game.loggedUnder {
+				// "When you play …, you first get" (Champion): before Reactions and the card's instructions.
+				for (first in game.modifiers<PlayBonus>(owner = by)) {
+					if (first.which.matches(game, card)) giveBonus(first.bonus, first.amount, play)
+				}
+				// Reactions happen when an Attack is played, before it does anything. So Moat works
+				// against Minion and Replace even though they only sometimes attack.
+				if (game.isType(card, CardType.ATTACK)) {
+					// Lighthouse: already protected when the Attack is played, so Moat isn't even offered.
+					for (other in game.playersAfter(by)) if (game.isProtectedFromAttacks(other)) play.protect(other)
+					game.respondTo(Occurrence.AttackPlayed(play))
+				}
+				val instructions = instructionsFor(play)
+				game.resolving(card.def) { play.instructions() }
+				game.respondTo(Occurrence.CardPlayed(play))
 			}
-			// Reactions happen when an Attack is played, before it does anything. So Moat works
-			// against Minion and Replace even though they only sometimes attack.
-			if (game.isType(card, CardType.ATTACK)) {
-				// Lighthouse: already protected when the Attack is played, so Moat isn't even offered.
-				for (other in game.playersAfter(by)) if (game.isProtectedFromAttacks(other)) play.protect(other)
-				game.respondTo(Occurrence.AttackPlayed(play))
-			}
-			val instructions = instructionsFor(play)
-			game.resolving(card.def) { play.instructions() }
-			game.respondTo(Occurrence.CardPlayed(play))
 			PlayOutcome(play.thisCard, play.setUpHere.toList())
 		}
 
@@ -415,9 +418,11 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			record.coins -= cost.coins + overpaid.coins
 			record.potions -= cost.potions + overpaid.potions
 			game.record(GameEvent.Bought(player.id, choice.def, overpaid))
-			you.plusDebt(cost.debt)
-			game.respondTo(Occurrence.CardBought(player, choice, game.zoneOf(choice) as SupplyPile, cost))
-			you.gainBought(choice.def, overpaid)
+			game.loggedUnder {
+				you.plusDebt(cost.debt)
+				game.respondTo(Occurrence.CardBought(player, choice, game.zoneOf(choice) as SupplyPile, cost))
+				you.gainBought(choice.def, overpaid)
+			}
 		}
 		game.respondTo(Occurrence.BuyPhaseEnded(player))
 	}
@@ -445,8 +450,10 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		record.coins -= event.cost.coins
 		record.recordEventBought(event)
 		game.record(GameEvent.EventBought(player.id, event))
-		you.plusDebt(event.cost.debt)
-		game.resolving(event) { with(event) { EventScope(this@Turn, event).effect() } }
+		game.loggedUnder {
+			you.plusDebt(event.cost.debt)
+			game.resolving(event) { with(event) { EventScope(this@Turn, event).effect() } }
+		}
 	}
 
 	/**

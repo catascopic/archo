@@ -55,7 +55,7 @@ class GameLog private constructor(private val file: Path) {
 		val words = LogLines(game)
 		// A line is made from its event alone, so any events can be worded, the first ones or the last.
 		val lines = buildList {
-			while (written < game.log.size) words.line(game.log[written++])?.let(::add)
+			while (written < game.log.size) words.lineAt(written++)?.let(::add)
 		}
 		if (lines.isNotEmpty()) append(lines.joinToString("\n", postfix = "\n"))
 	}
