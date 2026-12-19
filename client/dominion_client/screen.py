@@ -69,6 +69,7 @@ TYPE_ORDER = [
 
 # Name colors (--colors): the first of these types a card has decides its color; any other card is gray.
 TYPE_COLORS = [
+	("Curse", (170, 90, 200)),
 	("Shelter", (225, 70, 60)),
 	("Victory", (70, 190, 90)),
 	("Treasure", (240, 200, 40)),
@@ -77,7 +78,6 @@ TYPE_COLORS = [
 	("Reserve", (210, 180, 140)),
 	("Duration", (240, 140, 40)),
 	("Night", (74, 96, 107)),
-	("Curse", (170, 90, 200)),
 ]
 ACTION_COLOR = (160, 160, 160)
 BOON_COLOR = (235, 215, 150)  # a Boon has no card types; a pale gold, like the sky on its card

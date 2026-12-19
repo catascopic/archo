@@ -57,3 +57,16 @@ class Picking(unittest.TestCase):
 		for word in ["1", "copper", "cellar", "99"]:
 			with self.subTest(word=word), self.assertRaises(BadInput):
 				self.pick(word, "Silver")
+
+	def test_a_pile_of_different_cards_is_shown_as_its_top_card_and_picked_by_either_name(self):
+		book = CardBook([])
+		view = table("Copper", "Ruins", "Smithy")
+		slots = supply_slots(view, book, supply_numbers(view, book))
+		ruins = next(slot for slot in slots if slot.name == "Ruins")
+		self.assertEqual("Survivors", ruins.shown_name)
+		for word in ["survivors", "ruins", "surv"]:
+			with self.subTest(word=word):
+				self.assertIs(ruins, pick_slot(word, slots, {ruins.number}))
+		empty = table("Ruins", empty=["Ruins"])
+		self.assertEqual("Ruins", supply_slots(empty, book, supply_numbers(empty, book))[0].shown_name, "with no top card, the pile's name")
+

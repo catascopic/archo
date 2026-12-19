@@ -2165,7 +2165,11 @@ Round 5 is done:
   after the Curses. The pile is a `SupplyPile` with `Visibility.TOP_CARD`, which `Sight` already
   handled (a discard pile's rule), so the log names a Ruins gained from the top and nothing else.
   The console and the Python client name the card on top of a pile not named after it ("Ruins
-  … (Survivors on top)").
+  … (Survivors on top)", the card in its color). A question about the Supply (a buy, a gain)
+  shows such a pile as its top card alone ("12) Survivors $0 10"), since that's the one to be had
+  (`Slot.shown_name`; the pile's name only once it's empty): so `cards 12` and `details` tell what
+  that card does, not the pile, and either name picks it ("survivors" or "ruins"). The same goes
+  for Knights and the split piles (Catapult/Rocks). The `supply` command still names the pile.
 - Each card's home pile is now the one it started in (`Supply.homes`), not the pile with its
   name, so a returned Ruins goes back to the Ruins pile. Knights will need the same.
 - `gainFrom(rule)` gains the top card of a rule's pile ("each other player gains a Ruins").

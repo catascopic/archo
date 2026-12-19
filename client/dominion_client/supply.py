@@ -30,6 +30,14 @@ class Slot:
 	pile: PileInfo | None = None
 
 	@property
+	def shown_name(self) -> str:
+		"""
+		What a question shows the slot as: the card on top of its pile, which is the one to be had, for a pile of several
+		different cards (Catapult/Rocks, Ruins, Knights) too; the pile's own name when it's empty, and an Event's.
+		"""
+		return self.pile.top.name if self.pile is not None and self.pile.top is not None else self.name
+
+	@property
 	def is_event(self) -> bool:
 		return self.pile is None
 
@@ -87,16 +95,19 @@ def pick_slot(word: str, slots: Sequence[Slot], choosable: Collection[int]) -> S
 			raise BadInput(f"No pile has the number {number}.")
 	else:
 		key = squashed(word)
-		matches = [slot for slot in slots if squashed(slot.name) == key] or [slot for slot in slots if squashed(slot.name).startswith(key)]
+		# By the card shown or the pile's own name: "catapult" or "catapult/rocks".
+		matches = [slot for slot in slots if key in (squashed(slot.shown_name), squashed(slot.name))] or [
+			slot for slot in slots if squashed(slot.shown_name).startswith(key) or squashed(slot.name).startswith(key)
+		]
 		if len(matches) > 1:
 			matches = [slot for slot in matches if slot.number in choosable] or matches
 		if not matches:
 			raise BadInput(f"Nothing in the Supply matches \"{word}\". Type a number or a name, or 'help'.")
 		if len(matches) > 1:
-			raise BadInput(f"\"{word}\" could be {" or ".join(slot.name for slot in matches)}.")
+			raise BadInput(f"\"{word}\" could be {" or ".join(slot.shown_name for slot in matches)}.")
 	slot = matches[0]
 	if slot.number not in choosable:
 		if slot.pile is not None and slot.pile.size == 0:
 			raise BadInput(f"The {slot.name} pile is empty.")
-		raise BadInput(f"You can't choose {slot.name} now.")
+		raise BadInput(f"You can't choose {slot.shown_name} now.")
 	return slot

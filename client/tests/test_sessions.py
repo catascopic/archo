@@ -14,6 +14,7 @@ from dominion_client.connection import Connection
 from dominion_client.main import parse_address, run
 from dominion_client.messages import DEFAULT_PORT, PROTOCOL_VERSION, OptionKey, PlayerView
 from dominion_client.screen import CardBook, Screen
+from dominion_client.supply import supply_slots
 
 from .fixtures import CARDS, GAME_OVER, WELCOME, card_ask, cheated, chose, offered, phase_started, played, shuffled, trashed, turn_started, view
 
@@ -465,6 +466,31 @@ class Sessions(unittest.TestCase):
 		self.assertFalse(lines_with(listed, "Gold"))
 		self.assertEqual({"type": "cards", "question": 1, "cards": [2]}, received[-1])
 
+	def test_cards_tells_what_the_card_on_top_of_a_numbered_pile_does_and_its_name_picks_the_pile(self):
+		supply = [
+			{"name": "Silver", "top": {"id": 1, "name": "Silver"}, "size": 40, "notes": []},
+			{"name": "Ruins", "top": {"id": 2, "name": "Survivors"}, "size": 10, "notes": []},
+		]
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Gain a card", "coffers": 0,
+					"ask": card_ask([offered(1, "Silver", "SUPPLY"), offered(2, "Survivors", "SUPPLY")], low=1, high=1, purpose="GAIN"),
+					"view": dict(view(), supply=supply)}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["cards 11", "survivors"], reads=reads)
+		told = "".join(shown[reads[0].shown_before:reads[1].shown_before])
+		self.assertIn("Survivors", told, "the card on top")
+		self.assertIn("top 2 cards", told, "what it does")
+		self.assertNotIn("Ten of each", told, "not the pile's text")
+		self.assertEqual({"type": "cards", "question": 1, "cards": [2]}, received[-1])
+
 	def test_a_supply_question_shows_every_pile_numbered_the_same_all_game_and_refuses_one_it_cant_take(self):
 		supply = [
 			{"name": name, "top": {"id": 50 + i, "name": name}, "size": 10, "notes": []}
@@ -764,6 +790,29 @@ class Sessions(unittest.TestCase):
 		text = "".join(shown)
 		self.assertTrue(lines_with(text, "Silver", "$3", "40"))
 		self.assertTrue(lines_with(text, "Ruins", "$0", "10", "Survivors"), "the card on top")
+
+	def test_the_card_on_top_of_a_pile_named_otherwise_is_in_its_color(self):
+		shown = []
+		client = Client(Screen(write=shown.append, colors=True), lambda: None)
+		client.screen.book = CardBook(CARDS + ["Survivors"])
+		supply = [{"name": "Ruins", "top": {"id": 2, "name": "Survivors"}, "size": 10, "notes": []}]
+		client.show_supply(PlayerView.from_json(dict(view(), supply=supply)))
+		self.assertIn(f"{client.screen.paint("Survivors")} on top", "".join(shown))
+
+	def test_a_supply_question_shows_a_pile_named_otherwise_as_its_top_card_and_numbers_that(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS + ["Survivors"])
+		supply = [
+			{"name": "Silver", "top": {"id": 1, "name": "Silver"}, "size": 40, "notes": []},
+			{"name": "Ruins", "top": {"id": 2, "name": "Survivors"}, "size": 10, "notes": []},
+		]
+		table = PlayerView.from_json(dict(view(), supply=supply))
+		slots = supply_slots(table, client.book, client.supply_numbers(table))
+		client.show_supply_table(table, slots, {slot.number for slot in slots})
+		text = "".join(shown)
+		self.assertTrue(lines_with(text, "Survivors", "10"), text)
+		self.assertNotIn("Ruins", text, "the pile's own name isn't needed")
 
 	def test_the_kingdom_shows_a_pile_that_isnt_a_card_with_its_cost(self):
 		shown = []

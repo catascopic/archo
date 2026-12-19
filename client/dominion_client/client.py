@@ -1059,8 +1059,8 @@ class Client:
 			self.line()
 			self.show_counters(view, seat)
 			self.show_supply_table(view, slots, set(index_of))
-			self.numbered = {slot.number: slot.name for slot in slots}  # unshown numbers too: they're the same all game
-			self.show_details([slot.name for slot in slots if not slot.is_basic])
+			self.numbered = {slot.number: slot.shown_name for slot in slots}  # unshown numbers too: they're the same all game
+			self.show_details([slot.shown_name for slot in slots if not slot.is_basic])
 			self.line(f"{self.prompt(question, ask)} {range_hint(ask, False)}")
 
 		def pick(word: str) -> int:
@@ -1081,8 +1081,8 @@ class Client:
 			self.line()
 			self.show_counters(view, seat)
 			self.show_supply_table(view, slots, choosable)
-			self.numbered = {slot.number: slot.name for slot in slots}  # unshown numbers too: they're the same all game
-			self.show_details([slot.name for slot in slots if not slot.is_basic])
+			self.numbered = {slot.number: slot.shown_name for slot in slots}  # unshown numbers too: they're the same all game
+			self.show_details([slot.shown_name for slot in slots if not slot.is_basic])
 			self.line(f"{self.prompt(question, ask)} (pick a card or an Event, or Enter for none)")
 
 		def parse(text: str) -> dict:
@@ -1110,21 +1110,21 @@ class Client:
 
 	def slot_rows(self, slots: Sequence[Slot], choosable: Collection[int]) -> list[tuple[int | None, str]]:
 		"""Each slot as a row, "Village  $3  10" (its cost now and how many are left), lined up; numbered only if it can be chosen."""
-		names = [slot.name for slot in slots]
-		costs = [self.screen.cost(self.book.cost(slot.pile.top.name if slot.pile and slot.pile.top else slot.name)) for slot in slots]
+		# A pile of several different cards (Catapult/Rocks, Ruins) is shown as the card on top: that's the one to be had.
+		names = [slot.shown_name for slot in slots]
+		costs = [self.screen.cost(self.book.cost(name)) for name in names]
 		name_width = max((len(name) for name in names), default=0)
 		cost_width = max((self.screen.shown_width(cost) for cost in costs), default=0)
 		rows: list[tuple[int | None, str]] = []
-		for slot, cost in zip(slots, costs):
+		for slot, shown, cost in zip(slots, names, costs):
 			pile = slot.pile
 			if pile is None:
 				name, left, notes = self.screen.paint_event(slot.name), "", []
 			else:
-				name = self.screen.paint_types(pile.types, slot.name) if pile.top is None else self.screen.paint(pile.top.name, slot.name)
+				name = self.screen.paint_types(pile.types, slot.name) if pile.top is None else self.screen.paint(shown)
 				left = str(pile.size).rjust(2) if pile.size else "empty"
-				# A pile of several different cards (Ruins) says which is on top.
-				notes = ([f"{pile.top.name} on top"] if pile.top is not None and pile.top.name != pile.name else []) + list(map(self.rich, pile.notes))
-			text = f"{name}{" " * (name_width - len(slot.name))}  {cost}{" " * (cost_width - self.screen.shown_width(cost))}  {left}"
+				notes = list(map(self.rich, pile.notes))
+			text = f"{name}{" " * (name_width - len(shown))}  {cost}{" " * (cost_width - self.screen.shown_width(cost))}  {left}"
 			text = (text + (f"  ({", ".join(notes)})" if notes else "")).rstrip()
 			rows.append((slot.number if slot.number in choosable else None, text))
 		return rows
@@ -1439,7 +1439,7 @@ class Client:
 		for pile in view.supply:
 			top = pile.top
 			# A pile of several different cards (Ruins) says which is on top.
-			shown = ([f"{top.name} on top"] if top is not None and top.name != pile.name else []) + list(map(self.rich, pile.notes))
+			shown = ([f"{self.screen.paint(top.name)} on top"] if top is not None and top.name != pile.name else []) + list(map(self.rich, pile.notes))
 			notes = f"  ({", ".join(shown)})" if shown else ""
 			if top is None:
 				# An empty pile has no top card to ask, so it's colored by the types the server sends for it.
