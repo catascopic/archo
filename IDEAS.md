@@ -1572,13 +1572,17 @@ Still needed:
   **How a response is shown: as what reminds you of it (protocol 41).** At the table, what will happen later is
   kept in front of you as a reminder: a Duration stays in play, a Boon to receive next turn sits beside you. So the
   window shows each response as its card only where the card is such a reminder (`remindsOf`, in `Triggers.kt`): in
-  a hand, a play area or on a Tavern mat, set aside, or one of the cards the window is about (a card just gained).
-  An ability whose card has moved on, to a discard pile or a deck, is shown as itself, in its words with its card
-  after them: Blessed Village, gained last turn, with "Receives {card:The Sea's Gift} ({card:Blessed Village})"
-  (or just the card's name, for an ability with no words: Seizer's extra turn, after Clean-up discarded it). Its
-  source is still the card, for the rules and the log; only how it's shown changes. With every response a reminder,
+  a zone that keeps reminders, which each zone says for itself (`Zone.remindsOfAbilities`: a hand, play, a mat,
+  cards set aside), or one of the cards the window is about (a card just gained). An ability whose card has moved
+  on, to a discard pile or a deck, is shown as itself, in the words the status's "In effect" list has for it too
+  (`Ability.whatItDoes`, in `AbilityWords.kt`), with its card after them: Blessed Village, gained last turn, with
+  "Receives {card:The Sea's Gift} ({card:Blessed Village})"; Possession's extra turn, Possession discarded, with
+  "{player:1} takes an extra turn ({card:Possession})"; just the card's name for an ability with no words. Since the
+  2025 rules stop a Duration's later ability once it leaves play, a Duration's is always shown as the card (the
+  1st-edition-only Mandarin, never updated, could still take one out of play; we leave that be). Its source is
+  still the card, for the rules and the log; only how it's shown changes. With every response a reminder,
   the question is a card choice as before; otherwise it's an option question, and each option that's a card says so
-  (`Option.card`, and `Ask.Option.cards` in the protocol), so the client shows those where they are and the rest in
+  (`Option.shownAs`, and `Ask.Option.cards` in the protocol), so the client shows those where they are and the rest in
   a column of their own, OTHER, numbered after them.
 
   **What's in effect, in the status.** The console's `status` ends with an "In effect" list

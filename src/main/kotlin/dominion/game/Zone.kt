@@ -87,6 +87,14 @@ open class Zone internal constructor(
 	val owner: PlayerId?,
 	/** Who can see which cards are here. Most zones are open to everyone. */
 	val visibility: Visibility = Visibility.EVERYONE,
+	/**
+	 * Whether a card here reminds its player of the abilities it's the source of, as a physical card kept where it
+	 * does what it does would: a hand (a Reaction), play (a Duration), a mat (a Reserve) and cards set aside for a
+	 * while. Not a deck or a discard pile, where a card has just moved on (Blessed Village, gained last turn with a
+	 * Boon to receive now), nor cards set aside for a moment (Library's). A response window shows an ability whose
+	 * card is here as the card, and any other in its own words (see `remindsOf`).
+	 */
+	val remindsOfAbilities: Boolean = false,
 ) : Iterable<Card>, Destination {
 
 	protected val cards = ArrayList<Card>()
@@ -169,20 +177,20 @@ class Deck internal constructor(owner: PlayerId) : Zone("deck", owner, Visibilit
  * A public player mat (Tavern mat, Island mat). A separate class so the display can tell a card
  * put on a mat, which everyone sees, from one put back on a deck. See [FaceDownMat] for a private one.
  */
-class PlayerMat internal constructor(name: String, owner: PlayerId) : Zone(name, owner)
+class PlayerMat internal constructor(name: String, owner: PlayerId) : Zone(name, owner, remindsOfAbilities = true)
 
 /**
  * Cards set aside face down (Haven): still their owner's, and the owner may look at them, but
  * nobody else sees which cards they are. A separate class so the display can keep them private.
  */
-open class FaceDownZone internal constructor(name: String, owner: PlayerId) : Zone(name, owner, Visibility.OWNER)
+open class FaceDownZone internal constructor(name: String, owner: PlayerId) : Zone(name, owner, Visibility.OWNER, remindsOfAbilities = true)
 
 /**
  * Cards set aside face up for a while (Blockade's gained card, until it goes to its owner's
  * hand). A separate class so the display shows them to everyone, unlike a zone an effect uses
  * for a moment (Library's).
  */
-class FaceUpZone internal constructor(name: String, owner: PlayerId) : Zone(name, owner)
+class FaceUpZone internal constructor(name: String, owner: PlayerId) : Zone(name, owner, remindsOfAbilities = true)
 
 /**
  * Cards a player is looking at, taken from their deck for the moment (Catacombs, Sentry), which

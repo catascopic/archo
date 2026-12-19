@@ -12,16 +12,6 @@ import dominion.game.AtStartOfEachTurnOf
 import dominion.game.AtStartOfEachTurn
 import dominion.game.AtStartOfNextTurn
 import dominion.game.AtStartOfTurn
-import dominion.game.AttackProtection
-import dominion.game.Bonus
-import dominion.game.BonusChange
-import dominion.game.BuyBan
-import dominion.game.CardBuyingBan
-import dominion.game.CleanUpDraw
-import dominion.game.CleanUpExtraDraw
-import dominion.game.CoinValueChange
-import dominion.game.CostChange
-import dominion.game.FirstPlayReplaced
 import dominion.game.Game
 import dominion.game.GameRule
 import dominion.game.Lifetime
@@ -29,13 +19,13 @@ import dominion.game.Modifier
 import dominion.game.Phrasebook
 import dominion.game.PlayAtStartOfTurn
 import dominion.game.PileTokens
-import dominion.game.PlayBonus
-import dominion.game.PlayerControl
 import dominion.game.SupplyPile
 import dominion.game.WhenBuys
 import dominion.game.WhenDiscards
 import dominion.game.WhenGains
 import dominion.game.WhenTrashed
+import dominion.game.whatItDoes
+import dominion.game.capitalized
 import dominion.game.cardToken
 import dominion.game.pluralOf
 import dominion.game.possessive
@@ -78,7 +68,7 @@ internal fun describe(rule: GameRule, source: String): String? {
  */
 internal fun describe(ability: Ability): String {
 	val card = "${ability.owner.possessive} ${cardToken(ability.name)}"
-	val what = ability.about?.let(Phrasebook::say) ?: whatItDoes(ability)
+	val what = ability.whatItDoes()
 	return when {
 		what == null -> "${whenItWorks(ability)}: $card"
 		// The card is the one to play (Farmhands' set-aside card), so it's named once.
@@ -125,37 +115,7 @@ private fun whenItWorks(ability: Ability): String {
 	}
 }
 
-/** What it does, where its behavior can say; null where that's code, which only [Ability.about] can word. */
-private fun whatItDoes(ability: Ability): String? {
-	val owner = ability.owner
-	return when (val does = ability.does) {
-		AttackProtection -> "Attacks don't affect ${owner.token}"
-		is CostChange -> "${does.which.noun(plural = true)} cost \$${does.amount} less"
-		is BuyBan -> "${owner.token} can't buy ${does.card.token}"
-		is CleanUpDraw -> "${owner.possessive} Clean-up draws ${does.count} cards"
-		is CleanUpExtraDraw -> "${owner.possessive} Clean-up draws ${does.count} more cards"
-		is CardBuyingBan -> "${owner.token} can't buy ${does.which.noun(plural = true)}"
-		is PlayBonus -> "${owner.token} gets ${bonusText(does.bonus, does.amount)} before each ${does.which.noun(plural = false)} they play"
-		is PlayerControl -> "${does.controller.token} makes ${does.controlled.possessive} decisions"
-		is AfterTurn -> "${does.taker.token} takes an extra turn"
-		PlayAtStartOfTurn -> "play ${cardToken(ability.name)}"
-		is CoinValueChange, is BonusChange, is FirstPlayReplaced, is AtStartOfTurn, is AtStartOfNextTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
-		is AtStartOfEachBuyPhase, is AtStartOfEachTurnOf, is AtEndOfEachTurn, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
-	}
-}
-
 /** Whose Adventures tokens are on [pile], for the Supply listing, in rich text: "{player:0}'s +1 Card token". */
 internal fun pileTokenNotes(game: Game, pile: SupplyPile): List<String> = game.players.flatMap { player ->
 	player.extensions.get<PileTokens>()?.on(pile).orEmpty().map { "${player.possessive} ${it.label}" }
 }
-
-/** "+1 Action", "+2 Cards", "+\$1". */
-private fun bonusText(bonus: Bonus, amount: Int): String = when (bonus) {
-	Bonus.COINS -> "+\$$amount"
-	Bonus.CARDS -> "+$amount Card${if (amount == 1) "" else "s"}"
-	Bonus.ACTIONS -> "+$amount Action${if (amount == 1) "" else "s"}"
-	Bonus.BUYS -> "+$amount Buy${if (amount == 1) "" else "s"}"
-}
-
-/** `replaceFirstChar` changes only the first character, here to a capital: "you can't" to "You can't". */
-internal fun String.capitalized() = replaceFirstChar { it.uppercaseChar() }

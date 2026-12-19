@@ -56,9 +56,8 @@ class ScriptedDecider : Decider {
 	}
 
 	/**
-	 * In a response window asked as options (not all of them cards, see `remindsOf`), picks the ability from a card
-	 * named [card]: offered as the card itself, or, where the card has moved on, in its words with the card after them
-	 * (or just named, with no words of its own).
+	 * In a response window asked as options (not all of them cards, see `remindsOf`), picks the response from a card
+	 * named [card], however it's shown: as the card, or, where the card has moved on, in its own words.
 	 */
 	fun response(card: CardDef) {
 		steps += PickOption(response = card)
@@ -160,9 +159,7 @@ class ScriptedDecider : Decider {
 		val index = when {
 			step.index != null -> step.index
 			step.value != null -> choice.options.indexOfFirst { it.value == step.value }
-			step.response != null -> choice.options.indexOfFirst {
-				it.card?.def == step.response || it.label == step.response.token || it.label.endsWith("(${step.response.token})")
-			}
+			step.response != null -> choice.options.indexOfFirst { (it.value as? Offer)?.response?.source?.def == step.response }
 			else -> plainLabels(game, choice).indexOf(step.label)
 		}
 		if (index < 0) throw AssertionError("No option \"${step.label ?: step.value ?: step.response}\" for \"${choice.prompt}\": ${choice.labels}")

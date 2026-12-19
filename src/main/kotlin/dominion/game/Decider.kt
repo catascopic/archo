@@ -133,10 +133,13 @@ sealed interface CardRule {
  * One option in an [OptionChoice]: what it says ([label], for people) and the [value] the card
  * code chose it by, for code (an enum constant such as `CrystalBall.Choice.TRASH`, a card, a
  * Supply pile). A bot compares values, so changing an option's wording can't change what it does.
- * [card] is the card the option is, if it's one, for a client to show where the card is: a response window's
- * question among things that aren't all cards (a Duration in play, beside an Embargo token).
+ *
+ * [shownAs] is the card the option is shown as, for a client to show it where the card is: in a response window
+ * whose responses aren't all cards, a Duration in play among an Embargo token and an ability whose card has moved
+ * on. It's null for an option that isn't shown as a card, even one with a card as its source: an ability its card
+ * is no reminder of (Blessed Village's, in the discard pile, see `remindsOf`) is shown in its own words.
  */
-data class Option(val label: String, val value: Any?, val card: Card? = null)
+data class Option(val label: String, val value: Any?, val shownAs: Card? = null)
 
 /**
  * A value that says how it's shown to players as an option: the engine's own (a pile token). A

@@ -21,12 +21,12 @@ class Player internal constructor(
 	internal val decider: Decider,
 ) {
 	val deck = Deck(id)
-	val hand = Zone("hand", id, Visibility.OWNER)
+	val hand = Zone("hand", id, Visibility.OWNER, remindsOfAbilities = true)
 	/**
 	 * "from play", not "from your in play". `object : Zone(…) { … }` makes a one-off subclass on
 	 * the spot (an object expression), here just to say how it reads.
 	 */
-	val inPlay: Zone = object : Zone("in play", id) {
+	val inPlay: Zone = object : Zone("in play", id, remindsOfAbilities = true) {
 		override fun describe(whose: String) = "play"
 	}
 	val discard = Zone("discard pile", id, Visibility.TOP_CARD)

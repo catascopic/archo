@@ -186,11 +186,6 @@ class Response(
 	internal val orderCantMatter: Boolean = false,
 	/** What asks any question it asks as it resolves: its card's definition, or the ability's ([Ability.asker]). */
 	internal val asker: CardShaped? = source?.def,
-	/**
-	 * What it does, in its card's words, if it's an [Ability]'s that has them ([Ability.about]): how it's shown when its
-	 * card is no reminder of it (see [remindsOf]).
-	 */
-	internal val about: CardText? = null,
 	val resolve: suspend () -> Unit,
 ) {
 
@@ -314,7 +309,7 @@ internal suspend fun Game.respondTo(occurrences: List<Occurrence>) {
  * A response on offer in a window, with the occurrence that set it off. A data class compares by
  * its properties, so two offers of the same response for the same occurrence are equal.
  */
-private data class Offer(val occurrence: Occurrence, val response: Response) {
+internal data class Offer(val occurrence: Occurrence, val response: Response) {
 	/** Which ability this is, set off by which occurrence: what "once per occurrence" counts. */
 	val key: Pair<Occurrence, Any> get() = occurrence to response.ability
 }
@@ -437,9 +432,9 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		val card = response.source
 		when {
 			card == null -> Option(response.label, offer)
-			game.remindsOf(card, occurrences) -> Option(card.token, offer, card = card)
+			game.remindsOf(card, occurrences) -> Option(card.token, offer, shownAs = card)
 			// "Receives {card:The Sea's Gift} ({card:Blessed Village})", or just its card's name with no words of its own.
-			else -> Option(response.about?.let { "${Phrasebook.say(it).replaceFirstChar(Char::uppercaseChar)} (${card.token})" } ?: card.token, offer)
+			else -> Option((response.ability as? Ability)?.whatItDoes()?.let { "${it.capitalized()} (${card.token})" } ?: card.token, offer)
 		}
 	}
 	// Not logged: choosing none of the responses could give away a Reaction in hand.
@@ -448,19 +443,12 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 
 /**
  * Whether [card] is a reminder of an ability it's the source of, so a response window can show the ability as the
- * card: the card is where it does what it does, as a physical card would be kept to remind its player. That's a
- * player's hand (a Reaction), play area (a Duration) or Tavern mat (a Reserve), cards set aside (Horse Traders, a
- * card Farmhands set aside to play), or one of the cards the window is about (a card just gained, for "when you gain
- * this"). Anywhere else, a discard pile or a deck, it's just a card that's moved on (Blessed Village, gained last
- * turn, with a Boon to receive now), and the ability is shown in its own words.
+ * card: it's in a zone that keeps reminders ([Zone.remindsOfAbilities]: a hand, play, a mat, cards set aside), or
+ * it's one of the cards the window is about (a card just gained, for "when you gain this"). Otherwise (Blessed
+ * Village in a discard pile) the ability is shown in its own words.
  */
-internal fun Game.remindsOf(card: Card, occurrences: List<Occurrence>): Boolean {
-	if (occurrences.any { card in it.subjects }) return true
-	val zone = zoneOf(card) ?: return false
-	if (zone is FaceUpZone || zone is FaceDownZone) return true
-	val owner = zone.owner?.let(::player) ?: return false
-	return zone === owner.hand || zone === owner.inPlay || zone === owner.tavernMat
-}
+internal fun Game.remindsOf(card: Card, occurrences: List<Occurrence>): Boolean =
+	occurrences.any { card in it.subjects } || zoneOf(card)?.remindsOfAbilities == true
 
 /** What a batch of [occurrences], all of a kind, are, as a question tells it ([Step.React]). */
 private fun occasionOf(occurrences: List<Occurrence>): Occasion {

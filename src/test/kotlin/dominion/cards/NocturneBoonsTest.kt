@@ -254,7 +254,7 @@ class NocturneBoonsTest : CardTest(
 		alice.script.option("Caravan")
 		nextTurn()
 		val choice = alice.script.optionChoices.last()
-		assertEquals(listOf(caravan(), null), choice.options.map { it.card }, "the Duration is its card, in play; the Boon's ability isn't a card")
+		assertEquals(listOf(caravan(), null), choice.options.map { it.shownAs }, "the Duration is its card, in play; the Boon's ability isn't a card")
 		assertTrue(boons.inFrontOf(alice).isEmpty(), "both resolved")
 		assertEquals(5 + 1 + 1, alice.hand.size, "Clean-up's 5, Caravan's card and The Sea's Gift's")
 	}
