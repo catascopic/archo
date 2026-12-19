@@ -143,7 +143,7 @@ class DurationTest : CardTest(players = 2, kingdom = listOf(Caravan, Haven, Thro
 	fun `with two Durations, the player chooses which resolves first`() {
 		play(Caravan)
 		play(Caravan)
-		alice.script.pick(Caravan) // the window asks once; the other is then the only one left
+		alice.script.response(Caravan) // the window asks once; the other is then the only one left
 
 		nextTurn()
 		assertEquals(5 + 2, alice.hand.size)

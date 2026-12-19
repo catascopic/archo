@@ -116,7 +116,7 @@ class BaseSetFirstEditionTest : CardTest(players = 3, kingdom = listOf(Moat, Tun
 		game.put(bob.hand, Moat)
 		game.put(bob.deck, Gold)
 		game.put(carol.deck, Silver)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		alice.script.pickNothing() // her Estate goes back
 		alice.script.pick(Silver)  // Carol's Silver is discarded
 
@@ -168,7 +168,7 @@ class BaseSetFirstEditionTest : CardTest(players = 3, kingdom = listOf(Moat, Tun
 		game.put(bob.hand, Moat)
 		game.put(bob.deck, Silver, Gold)
 		game.put(carol.deck, Estate, Estate)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 
 		play(Thief)
 

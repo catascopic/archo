@@ -140,7 +140,7 @@ class OutpostTest {
 		alice.script.pick(Outpost)
 		alice.script.pick(Outpost)
 		aliceJustEndsTurn() // Village drew a Copper
-		alice.script.pick(Outpost) // end of turn: which ability first
+		alice.script.response(Outpost) // end of turn: which ability first
 		aliceJustEndsTurn()
 
 		playTurn()
@@ -216,7 +216,7 @@ class OutpostTest {
 		alice.script.pick(Outpost)
 		alice.script.pick(Seizer)
 		aliceJustEndsTurn() // Village drew a Copper
-		alice.script.response(first) // an option, not a card: Seizer was discarded in Clean-up
+		alice.script.response(first) // which extra turn comes first
 	}
 
 	@Test

@@ -54,19 +54,19 @@ class QuestionStepsTest : CardTest(players = 3) {
 		assertEquals(listOf(Step.ActionPhase, Step.Treasures, Step.Buy), choices.map { it.step })
 		val asks = choices.map { asked(game, it).ask as Ask.Cards }
 		assertEquals(listOf("actionPhase", "treasures", "buy"), asks.map { it.step })
-		assertTrue(asks.all { it.reactingTo == null })
 	}
 
 	@Test
 	fun `a reaction says what it's a reaction to`() {
 		game.put(bob.hand, Moat, Copper, Copper, Copper, Copper)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		play(Militia)
 
-		val ask = asked(game, bob.script.cardChoices.single()).ask as Ask.Cards
+		val ask = asked(game, bob.script.optionChoices.single()).ask as Ask.Option
 		assertEquals("react", ask.step)
 		assertEquals(ReactingTo("attackPlayed", alice.id.index, listOf("Militia")), ask.reactingTo)
-		assertEquals(0, ask.min, "revealing Moat is up to Bob")
+		assertEquals(listOf("card", "none"), ask.keys.map { it.kind }, "revealing Moat is up to Bob")
+		assertEquals(listOf(Moat.name, null), ask.cards.map { it?.name }, "Moat shown as the card, in his hand")
 	}
 
 	@Test
@@ -135,15 +135,15 @@ class QuestionStepsTest : CardTest(players = 3) {
 	@Test
 	fun `an Attack's victims are asked by it, a response window by nothing, and a Reaction's own question by the Reaction`() {
 		game.put(bob.hand, Moat, Copper, Copper, Copper, Copper)
-		bob.script.pickNothing() // doesn't reveal Moat
+		bob.script.noResponse() // doesn't reveal Moat
 		bob.script.pick(Copper, Copper)
 		play(Militia)
 		assertEquals(listOf<CardShaped?>(null, Militia), bob.script.askers)
 
 		game.put(carol.hand, Watchtower)
-		carol.script.pick(Watchtower) // reveals it when gaining Witch's Curse
+		carol.script.response(Watchtower) // reveals it when gaining Witch's Curse
 		carol.script.yes()            // trashes the Curse
-		bob.script.pickNothing()      // Bob's Moat, again
+		bob.script.noResponse()      // Bob's Moat, again
 		play(Witch)
 		assertEquals(listOf<CardShaped?>(null, Watchtower), carol.script.askers)
 	}

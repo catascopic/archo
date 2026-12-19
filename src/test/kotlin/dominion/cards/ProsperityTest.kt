@@ -41,7 +41,7 @@ class ProsperityTest : CardTest(
 	fun `Watchtower trashes a Curse gained on someone else's turn`() {
 		game.put(alice.deck, Copper, Copper)
 		game.put(bob.hand, Watchtower)
-		bob.script.pick(Watchtower) // reveal it
+		bob.script.response(Watchtower) // reveal it
 		bob.script.yes() // trash the Curse
 		play(Witch)
 		assertEquals(listOf<CardDef>(Curse), game.trash.defs())
@@ -52,7 +52,7 @@ class ProsperityTest : CardTest(
 	fun `Watchtower puts a gained card onto the deck, and the log says so`() {
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Silver) // Workshop's gain
-		alice.script.pick(Watchtower)
+		alice.script.response(Watchtower)
 		alice.script.no() // don't trash: onto the deck
 		play(Workshop)
 		assertEquals(Silver, alice.deck.top?.def)
@@ -64,7 +64,7 @@ class ProsperityTest : CardTest(
 	fun `revealing Watchtower is optional`() {
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Silver)
-		alice.script.pickNothing() // don't reveal
+		alice.script.noResponse() // don't reveal
 		play(Workshop)
 		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
 	}
@@ -73,7 +73,7 @@ class ProsperityTest : CardTest(
 	fun `a second Watchtower isn't offered once the first has moved the card`() {
 		game.put(alice.hand, Watchtower, Watchtower)
 		alice.script.pick(Silver)
-		alice.script.pick(Watchtower)
+		alice.script.response(Watchtower)
 		alice.script.no()
 		play(Workshop) // the script would fail if asked about the second Watchtower
 		assertEquals(Silver, alice.deck.top?.def)
@@ -84,7 +84,7 @@ class ProsperityTest : CardTest(
 		game.put(alice.hand, Watchtower, Estate)
 		alice.script.pick(Estate) // Replace trashes the Estate...
 		alice.script.pick(Silver) // ...and gains a Silver, which would go onto the deck
-		alice.script.pick(Watchtower)
+		alice.script.response(Watchtower)
 		alice.script.yes() // but Watchtower trashes it first
 		play(Replace)
 		assertEquals(listOf<CardDef>(Estate, Silver), game.trash.defs())
@@ -95,7 +95,7 @@ class ProsperityTest : CardTest(
 	fun `Ironworks still gives +$1 for a Silver that Watchtower trashed`() {
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Silver)
-		alice.script.pick(Watchtower)
+		alice.script.response(Watchtower)
 		alice.script.yes()
 		play(Ironworks)
 		assertEquals(1, turn.coins)
@@ -105,7 +105,7 @@ class ProsperityTest : CardTest(
 	@Test
 	fun `a Watchtower gained to the hand can react to its own gain`() {
 		alice.script.pick(Watchtower) // Artisan gains it to the hand
-		alice.script.pick(Watchtower) // reveal that same Watchtower
+		alice.script.response(Watchtower) // reveal that same Watchtower
 		alice.script.no() // onto the deck
 		play(Artisan) // then Artisan has no card in hand to put on the deck, so it doesn't ask
 		assertEquals(Watchtower, alice.deck.top?.def)
@@ -178,7 +178,7 @@ class ProsperityTest : CardTest(
 	fun `Mint's ability happens even if Watchtower trashed the Mint first`() = runBlocking {
 		game.put(alice.inPlay, Silver)
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
+		alice.script.response(Watchtower) // both want to resolve: Watchtower first
 		alice.script.yes() // trash the Mint
 		alice.gains(Mint) // then Mint's own ability, the only one left, without asking
 		assertEquals(listOf<CardDef>(Mint, Silver), game.trash.defs())
@@ -232,7 +232,7 @@ class ProsperityTest : CardTest(
 	fun `Royal Seal and Watchtower compete for the same card`() = runBlocking {
 		game.put(alice.inPlay, RoyalSeal)
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(RoyalSeal) // Royal Seal first: Watchtower then can't find the card, so isn't offered
+		alice.script.response(RoyalSeal) // Royal Seal first: Watchtower then can't find the card, so isn't offered
 		alice.script.yes()
 		alice.gains(Silver)
 		assertEquals(Silver, alice.deck.top?.def)
@@ -242,7 +242,7 @@ class ProsperityTest : CardTest(
 	fun `once Watchtower has trashed the gained card, Royal Seal has nothing left to do, so isn't offered`() = runBlocking {
 		game.put(alice.inPlay, RoyalSeal)
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(Watchtower)
+		alice.script.response(Watchtower)
 		alice.script.yes() // trash it
 		alice.gains(Silver) // the script would fail if asked about Royal Seal
 		assertEquals(listOf<CardDef>(Silver), game.trash.defs())
@@ -251,7 +251,7 @@ class ProsperityTest : CardTest(
 	@Test
 	fun `Royal Seal first puts the Mint onto the deck, then the Mint trashes the Royal Seal`() = runBlocking {
 		game.put(alice.inPlay, RoyalSeal, Silver)
-		alice.script.pick(RoyalSeal)
+		alice.script.response(RoyalSeal)
 		alice.script.yes()
 		alice.gains(Mint) // then Mint's ability, without asking
 		assertEquals(Mint, alice.deck.top?.def)
@@ -263,7 +263,7 @@ class ProsperityTest : CardTest(
 		// Mint 5: both abilities triggered on the gain, and a triggered ability resolves even if
 		// what let it trigger (Royal Seal being in play) has changed by then.
 		game.put(alice.inPlay, RoyalSeal, Silver)
-		alice.script.pick(Mint) // Mint's ability first: it trashes the Royal Seal
+		alice.script.response(Mint) // Mint's ability first: it trashes the Royal Seal
 		alice.script.yes() // whose ability still resolves, from the trash
 		alice.gains(Mint)
 		assertEquals(Mint, alice.deck.top?.def)
@@ -370,7 +370,7 @@ class CharlatanTest : CardTest(
 	@Test
 	fun `Moat stops Charlatan's Curse`() {
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		play(Charlatan)
 		assertEquals(3, turn.coins)
 		assertTrue(bob.discard.isEmpty())

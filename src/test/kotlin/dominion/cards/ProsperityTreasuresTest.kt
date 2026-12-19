@@ -219,7 +219,7 @@ class ProsperityTreasuresTest : CardTest(
 	@Test
 	fun `Venture discards first, then plays, so a discarded Tunnel gains its Gold before the Treasure is played`() {
 		game.put(alice.deck, Copper, Tunnel)
-		alice.script.pick(Tunnel) // reveal it for a Gold
+		alice.script.response(Tunnel) // reveal it for a Gold
 		play(Venture)
 		val gold = game.log.indexOfFirst { it is GameEvent.Moved && it.reason == MoveReason.GAIN && it.card.def == Gold }
 		val copper = game.log.indexOfFirst { it is GameEvent.Played && it.card.def == Copper }

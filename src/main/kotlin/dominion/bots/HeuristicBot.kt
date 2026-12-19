@@ -114,10 +114,12 @@ import dominion.game.Game
 import dominion.game.NameChoice
 import dominion.game.NameFor
 import dominion.game.GameEvent
+import dominion.game.Offer
 import dominion.game.Option
 import dominion.game.OptionChoice
 import dominion.game.Player
 import dominion.game.Purpose
+import dominion.game.Step
 import dominion.game.SupplyPile
 import dominion.game.PileForToken
 import dominion.game.EstateToken
@@ -307,9 +309,6 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			Purpose.LEAVE_IN_DISCARD -> options.filter {
 				isJunk(game, player, it.def) || game.isType(it, CardType.VICTORY) && !game.isType(it, CardType.ACTION)
 			}
-			Purpose.REACT -> listOfNotNull(
-				options.firstOrNull { wantsToRespond(game, player, it, choice.subject) },
-			)
 			Purpose.EXCHANGE -> emptyList()
 		}
 		return fitToLimits(game, preferred, choice)
@@ -322,6 +321,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * everything except trashing its own cards (Mining Village).
 	 */
 	private fun pickOption(game: Game, player: Player, choice: OptionChoice): Int {
+		if (choice.step is Step.React) return pickResponse(game, player, choice)
 		val values = choice.options.map { it.value }
 		val subject = choice.subject
 		if (values == listOf(true, false)) return 0 // a plain yes/no, not about a card (Chancellor): yes
@@ -836,6 +836,19 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	 * The engine stops offering a response that could no longer move the card, so these need
 	 * no once-only rule.
 	 */
+	/**
+	 * In a response window, the first response it wants ([wantsToRespond], by its card; one that isn't a card's, an
+	 * Embargo token's, always), else none where it may choose none, else the first: when every response must happen,
+	 * their order doesn't matter to it. Each option's value is its offer (null for "None").
+	 */
+	private fun pickResponse(game: Game, player: Player, choice: OptionChoice): Int {
+		val values = choice.options.map { it.value }
+		val wanted = values.indexOfFirst { offer ->
+			offer is Offer && offer.response.source.let { it == null || wantsToRespond(game, player, it, choice.subject) }
+		}
+		return if (wanted >= 0) wanted else values.indexOf(null).takeIf { it >= 0 } ?: 0
+	}
+
 	private fun wantsToRespond(game: Game, player: Player, source: Card, subject: Card?): Boolean {
 		if (source.def is AttackReaction) return source !in revealedSinceLastPlay(game, player)
 		if (source.def == HorseTraders) return true

@@ -81,7 +81,7 @@ class CornucopiaGuildsFirstEditionTest : CardTest(players = 3) {
 	fun `Moat keeps Fortune Teller from touching a deck`() {
 		game.put(bob.hand, Moat)
 		game.put(bob.deck, Estate, Copper)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		play(FortuneTeller)
 		assertEquals(listOf<CardDef>(Estate, Copper), bob.deck.defs())
 		assertTrue(bob.discard.isEmpty())
@@ -133,7 +133,7 @@ class CornucopiaGuildsFirstEditionTest : CardTest(players = 3) {
 	fun `set aside when Alice plays Militia, Horse Traders comes back with +1 Card at the start of Bob's turn`() {
 		val traders = game.put(bob.hand, HorseTraders, Copper, Copper, Copper, Estate).first()
 		game.put(bob.deck, Silver)
-		bob.script.pick(HorseTraders) // set it aside
+		bob.script.response(HorseTraders) // set it aside
 		bob.script.pick(Estate) // then discard down to 3 from the 4 left
 		play(Militia)
 		assertEquals(listOf<CardDef>(Copper, Copper, Copper), bob.hand.defs())
@@ -148,7 +148,7 @@ class CornucopiaGuildsFirstEditionTest : CardTest(players = 3) {
 	@Test
 	fun `a player who keeps Horse Traders in hand discards as usual`() {
 		game.put(bob.hand, HorseTraders, Copper, Copper, Copper, Estate)
-		bob.script.pickNothing()
+		bob.script.noResponse()
 		bob.script.pick(Estate, Copper)
 		play(Militia)
 		assertEquals(listOf<CardDef>(HorseTraders, Copper, Copper), bob.hand.defs())
@@ -158,8 +158,8 @@ class CornucopiaGuildsFirstEditionTest : CardTest(players = 3) {
 	fun `two Horse Traders can both be set aside for one Attack, and each brings a card`() {
 		game.put(bob.hand, HorseTraders, HorseTraders)
 		game.put(bob.deck, Silver, Gold)
-		bob.script.pick(HorseTraders)
-		bob.script.pick(HorseTraders)
+		bob.script.response(HorseTraders)
+		bob.script.response(HorseTraders)
 		play(Militia)
 		assertTrue(bob.hand.isEmpty())
 
@@ -171,8 +171,8 @@ class CornucopiaGuildsFirstEditionTest : CardTest(players = 3) {
 	@Test
 	fun `Horse Traders can be set aside and Moat revealed for the same Attack`() {
 		game.put(bob.hand, HorseTraders, Moat, Copper, Copper, Copper, Copper)
-		bob.script.pick(HorseTraders)
-		bob.script.pick(Moat)
+		bob.script.response(HorseTraders)
+		bob.script.response(Moat)
 		play(Militia)
 		assertEquals(listOf<CardDef>(Moat, Copper, Copper, Copper, Copper), bob.hand.defs(), "Moat kept Militia away")
 	}
@@ -181,9 +181,9 @@ class CornucopiaGuildsFirstEditionTest : CardTest(players = 3) {
 	fun `a Horse Traders drawn by Diplomat can still be set aside for the same Attack`() {
 		game.put(bob.hand, Diplomat, Copper, Copper, Copper, Copper)
 		game.put(bob.deck, Estate, HorseTraders) // top: Horse Traders, Estate
-		bob.script.pick(Diplomat) // reveal it: draw 2, then discard 3
+		bob.script.response(Diplomat) // reveal it: draw 2, then discard 3
 		bob.script.pick(Estate, Copper, Copper)
-		bob.script.pick(HorseTraders)
+		bob.script.response(HorseTraders)
 		play(Militia)
 		assertEquals(listOf<CardDef>(Diplomat, Copper, Copper), bob.hand.defs(), "3 cards left, so Militia takes none")
 	}

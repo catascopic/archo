@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 41
+PROTOCOL_VERSION = 42
 
 # The port a server listens on unless told another, and so the one an address with none means: the same as the
 # server's DEFAULT_PORT (Connection.kt).
@@ -348,8 +348,8 @@ class CardsAsk(FromJson):
 	Choose between min and max of the options, or none if optional. Reply with the options' ids.
 	rule is what the cards chosen must also be together, or None for nothing more:
 	"differentNames" (Pilgrimage) is no two with the same name. See parsing.rule_problem.
-	step is which of the engine's own questions it is, if it is one: "actionPhase", "treasures", "buy", "playFirst",
-	"discardOrPutBack" or "react" (with reacting_to).
+	step is which of the engine's own questions it is, if it is one: "actionPhase", "treasures", "buy", "playFirst" or
+	"discardOrPutBack". (A response window's was one of these until protocol 42; it's an OptionAsk now.)
 	"""
 
 	DESCRIPTION = "cards question"
@@ -363,7 +363,6 @@ class CardsAsk(FromJson):
 	rule: str | None = None
 	zone: ZoneRef | None = None  # where all the options are, if they're all in one zone
 	step: str | None = None
-	reacting_to: ReactingTo | None = None
 
 	def __post_init__(self):
 		object.__setattr__(self, "options", with_zones(self.options, self.zone))
@@ -388,10 +387,17 @@ class OptionKey(FromJson):
 class OptionAsk(FromJson):
 	"""
 	Choose one of the options (in rich text, as the question's prompt is), by its index; keys say what each is, at the
-	same place. step "react" is a response window's, with reacting_to; "putDeckIntoDiscardPile" is Chancellor's yes or no.
-	cards, when any option is a card (a response window's Duration in play, beside an ability whose card has moved
-	on), has one for each option: the card it is, with its zone, or None.
+	same place. step "react" is a response window's (every one, since protocol 42), with reacting_to: which response
+	resolves next, or, where an option's key is "none", whether to use one at all. "putDeckIntoDiscardPile" is
+	Chancellor's yes or no. cards, when any option is shown as a card (a response window's Reaction in hand or Duration
+	in play), has one for each option: the card, with its zone, or None (an ability whose card has moved on, shown in
+	its words; an Embargo token; "None").
 	"""
+
+	def none_index(self) -> int | None:
+		"""The option that's none of the others (a Reaction not revealed), if there is one."""
+		return next((i for i, key in enumerate(self.keys) if key.kind == "none"), None)
+
 
 	DESCRIPTION = "option question"
 

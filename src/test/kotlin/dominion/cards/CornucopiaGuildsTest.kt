@@ -208,7 +208,7 @@ class CornucopiaGuildsTest : CardTest(players = 3, kingdom = listOf(Farmhands, A
 		runBlocking { alice.gains(Farmhands) }
 		alice.script.pick(Village)
 		runBlocking { alice.gains(Farmhands) }
-		alice.script.pick(Village) // play Village first
+		alice.script.response(Village) // play Village first
 		nextTurn()
 		assertEquals(listOf<CardDef>(Village, Smithy), alice.inPlay.defs())
 	}
@@ -324,7 +324,7 @@ class CornucopiaGuildsTest : CardTest(players = 3, kingdom = listOf(Farmhands, A
 		game.put(alice.inPlay, Copper)
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Estate)
-		alice.script.pick(Watchtower) // reveal it
+		alice.script.response(Watchtower) // reveal it
 		alice.script.yes() // trash the Estate
 		play(HornOfPlenty)
 		assertEquals(setOf<CardDef>(Estate, HornOfPlenty), game.trash.defs().toSet())
@@ -443,7 +443,7 @@ class CornucopiaGuildsTest : CardTest(players = 3, kingdom = listOf(Farmhands, A
 	fun `a Curse that Watchtower trashes was still gained, so Soothsayer's victim draws`() {
 		game.put(bob.deck, Copper)
 		game.put(bob.hand, Watchtower)
-		bob.script.pick(Watchtower)
+		bob.script.response(Watchtower)
 		bob.script.yes() // trash it
 		play(Soothsayer)
 		assertEquals(listOf<CardDef>(Curse), game.trash.defs())

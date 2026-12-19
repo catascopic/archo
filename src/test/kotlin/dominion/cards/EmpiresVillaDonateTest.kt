@@ -60,7 +60,7 @@ class VillaTest : CardTest(players = 2, kingdom = listOf(Villa, Treasury, Market
 	fun `moved first by Watchtower, a Villa stays on the deck, but still gives +1 Action and goes back to the Action phase`() {
 		turn.record.phase = Phase.BUY
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
+		alice.script.response(Watchtower) // both want to resolve: Watchtower first
 		alice.script.no() // onto the deck
 		runBlocking { alice.gains(Villa) }
 		assertEquals(listOf<CardDef>(Villa), alice.deck.defs())

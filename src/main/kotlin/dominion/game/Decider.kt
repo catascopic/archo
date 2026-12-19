@@ -16,9 +16,6 @@ enum class Purpose {
 	/** Choosing a card someone else will gain (Swindler). */
 	GIVE,
 
-	/** Choosing a Reaction to reveal (Moat, Diplomat), or none to stop reacting. */
-	REACT,
-
 	/** Setting a card aside to get it back later (Haven: into your hand next turn). Best is one that's no use now. */
 	SET_ASIDE,
 
@@ -176,7 +173,7 @@ data class OptionChoice(
 	val subject: Card? = null,
 	/** The card asking, where its options don't say (a yes or no: Chancellor's), for a client to know the question by. */
 	val asker: CardShaped? = null,
-	/** Which of the engine's own questions this is (a reaction's, among things that aren't cards), or null. */
+	/** Which of the engine's own questions this is (a response window's: [Step.React]), or null. */
 	val step: Step? = null,
 ) {
 	val labels: List<String> get() = options.map { it.label }

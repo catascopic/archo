@@ -66,7 +66,6 @@ internal fun asked(game: Game, choice: CardChoice) = offeredCards(game, choice.o
 		rule = choice.rule?.let(::ruleName),
 		zone = offered.zone,
 		step = choice.step?.let(::stepName),
-		reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
 	),
 ) { reply ->
 	val chosen = cardsById(reply.expect<ClientMessage.Cards>("cards").cards, choice.options)

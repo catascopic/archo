@@ -175,7 +175,7 @@ class KnightsTest : CardTest(
 		game.put(bob.hand, Copper, Copper, Estate, Estate, Silver)
 		game.put(bob.deck, Copper, Copper)
 		game.put(carol.hand, Moat, Copper, Copper, Copper)
-		carol.script.pick(Moat)
+		carol.script.response(Moat)
 		bob.script.pick(Estate, Estate)
 		play(SirMichael)
 		assertEquals(listOf(Estate, Estate, Copper, Copper), bob.discard.defs())

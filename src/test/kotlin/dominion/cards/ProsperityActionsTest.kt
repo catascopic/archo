@@ -91,7 +91,7 @@ class ProsperityActionsTest : CardTest(
 
 	@Test
 	fun `at the start of Alice's turn she may play Clerk from her hand, using no Action`() {
-		alice.script.pick(Clerk)
+		alice.script.response(Clerk)
 		game.put(bob.hand, Copper, Copper, Copper, Copper, Estate)
 		bob.script.pick(Estate)
 		val next = nextTurnWith(Clerk)
@@ -103,7 +103,7 @@ class ProsperityActionsTest : CardTest(
 
 	@Test
 	fun `Alice may keep Clerk in hand at the start of her turn`() {
-		alice.script.pickNothing()
+		alice.script.noResponse()
 		val next = nextTurnWith(Clerk)
 		assertEquals(0, next.coins)
 		assertEquals(listOf<CardDef>(Clerk), alice.hand.defs())
@@ -111,8 +111,8 @@ class ProsperityActionsTest : CardTest(
 
 	@Test
 	fun `each Clerk in hand can be played at the start of the turn`() {
-		alice.script.pick(Clerk)
-		alice.script.pick(Clerk)
+		alice.script.response(Clerk)
+		alice.script.response(Clerk)
 		val next = nextTurnWith(Clerk, Clerk)
 		assertEquals(4, next.coins)
 		assertTrue(alice.hand.isEmpty())
@@ -120,9 +120,9 @@ class ProsperityActionsTest : CardTest(
 
 	@Test
 	fun `Clerk played at the start of a turn is still an Attack that Moat blocks`() {
-		alice.script.pick(Clerk)
+		alice.script.response(Clerk)
 		game.put(bob.hand, Moat, Copper, Copper, Copper, Copper)
-		bob.script.pick(Moat) // reveal it
+		bob.script.response(Moat) // reveal it
 		nextTurnWith(Clerk)
 		assertEquals(5, bob.hand.size)
 	}

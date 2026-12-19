@@ -126,7 +126,7 @@ class PileTokensTest : CardTest(
 		game.put(alice.deck, Copper)
 		game.put(bob.hand, Moat, Copper, Copper, Copper, Copper)
 		alice.puts(PileToken.PLUS_CARD, on = Militia)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		play(Militia)
 		val drawn = game.log.indexOfFirst { it is GameEvent.Moved && it.reason == MoveReason.DRAW && it.to === alice.hand }
 		val revealed = game.log.indexOfFirst { it is GameEvent.Revealed && it.player == bob.id }
@@ -212,7 +212,7 @@ class PileTokensTest : CardTest(
 	fun `Disciple is exchanged for a Teacher`() = runBlocking {
 		repeat(5) { game.put(alice.deck, Copper) }
 		play(Disciple) // no Action in hand: nothing to play
-		alice.script.pick(Disciple)
+		alice.script.response(Disciple)
 		turn.cleanUp()
 		assertTrue(Teacher in alice.discard.defs())
 		assertTrue(Disciple !in alice.discard.defs())
@@ -226,13 +226,13 @@ class PileTokensTest : CardTest(
 		bob.puts(PileToken.PLUS_ACTION, on = Militia)
 		play(Teacher)
 		assertEquals(listOf<CardDef>(Teacher), alice.tavernMat.defs())
-		alice.script.pick(Teacher)
+		alice.script.response(Teacher)
 		alice.script.option(PileToken.PLUS_BUY)
 		alice.script.option("Militia")
 		nextTurn()
 		assertEquals(pile(Militia), pileOf(alice, PileToken.PLUS_BUY))
 		val offered = alice.script.optionChoices.last().labels
 		assertTrue("Smithy" !in offered && "Village" !in offered, "$offered")
-		assertEquals(listOf("+1 Card token", "+1 Action token", "+1 Buy token", "+\$1 token"), alice.script.optionChoices.first().labels)
+		assertEquals(listOf("+1 Card token", "+1 Action token", "+1 Buy token", "+\$1 token"), alice.script.optionChoices[1].labels, "after calling Teacher")
 	}
 }

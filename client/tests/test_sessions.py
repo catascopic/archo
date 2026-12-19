@@ -933,6 +933,33 @@ class Sessions(unittest.TestCase):
 		replies = [message for message in received if message.get("type") == "option"]
 		self.assertEqual([1, 0], [reply["index"] for reply in replies], "a number past the cards picks the rest; a name picks its card")
 
+	def test_a_response_window_that_lets_you_use_none_takes_enter_for_none(self):
+		table = view([{"id": 1, "name": "Moat"}])
+		moat = {"id": 1, "name": "Moat", "zone": {"kind": "HAND", "name": "hand", "owner": 0}}
+		ask = {
+			"type": "option", "step": "react", "options": ["{card:Moat}", "None"], "keys": [{"kind": "card", "name": "Moat"}, {"kind": "none"}],
+			"cards": [moat, None], "reactingTo": {"kind": "attackPlayed", "player": 1, "cards": ["Militia"]},
+		}
+
+		def question(id_: int) -> dict:
+			return {"type": "question", "id": id_, "player": 0, "prompt": "{player:1} played {card:Militia}. Reveal a Reaction?", "coffers": 0, "ask": ask, "view": table}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question(1))
+			c.receive()
+			c.send(question(2))
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		_, shown, received = session(script, ["", "1"])
+		text = "".join(shown)
+		self.assertTrue(lines_with(text, "1) Moat"), text)
+		self.assertFalse(lines_with(text, "2) None"), "none isn't numbered: Enter picks it")
+		self.assertEqual([1, 0], [message["index"] for message in received if message.get("type") == "option"], "Enter is none; 1 is Moat")
+
 	def test_a_question_of_a_kind_it_does_not_know_leaves_the_game(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Do something new", "coffers": 0,
 					"ask": {"type": "somethingNew"}, "view": view()}

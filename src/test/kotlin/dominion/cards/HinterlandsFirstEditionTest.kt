@@ -176,7 +176,7 @@ class HinterlandsFirstEditionTest : CardTest(
 		game.put(bob.hand, Moat)
 		game.put(bob.deck, Estate, Gold)
 		game.put(carol.deck, Estate, Silver)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		alice.script.pick(Silver) // Carol's
 		play(NobleBrigand)
 		assertEquals(listOf<CardDef>(Estate, Gold), bob.deck.defs(), "untouched")
@@ -264,7 +264,7 @@ class HinterlandsFirstEditionTest : CardTest(
 		alice.script.option(Oracle.Choice.DISCARD) // her own Coppers
 		alice.script.option(Oracle.Choice.PUT_BACK) // Bob's
 		bob.script.order(Estate, Gold) // Bob puts the Estate on top
-		carol.script.pick(Moat)
+		carol.script.response(Moat)
 		play(Oracle)
 		assertEquals(listOf<CardDef>(Gold, Estate), bob.deck.defs(), "bottom to top")
 		assertEquals(listOf<CardDef>(Gold, Gold), carol.deck.defs())

@@ -383,7 +383,7 @@ class NocturneBoonsTest : CardTest(
 	fun `an even Idol attacks, and Moat can be revealed against it`() {
 		game.put(alice.inPlay, Idol)
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		play(Idol)
 		assertTrue(bob.discard.isEmpty())
 		assertEquals(listOf<CardDef>(Curse), carol.discard.defs())

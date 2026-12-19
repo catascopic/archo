@@ -24,9 +24,9 @@ class ReactionTest : CardTest() {
 	fun `a Moat drawn by Diplomat can be revealed to the same Attack`() {
 		game.put(bob.deck, Moat, Estate) // Moat on top
 		game.put(bob.hand, Diplomat, Copper, Copper, Copper, Copper)
-		bob.script.pick(Diplomat)
+		bob.script.response(Diplomat)
 		bob.script.pick(Estate, Copper, Copper) // draw Moat and Estate, discard 3
-		bob.script.pick(Moat)                   // the window comes back to Bob: now he has a Moat
+		bob.script.response(Moat)                   // the window comes back to Bob: now he has a Moat
 
 		play(Militia)
 
@@ -37,9 +37,9 @@ class ReactionTest : CardTest() {
 	fun `the same Diplomat can be revealed again while the hand is still 5 or more`() {
 		game.put(bob.deck, Estate, Estate, Estate, Estate)
 		game.put(bob.hand, Diplomat, Copper, Copper, Copper, Copper, Copper)
-		bob.script.pick(Diplomat)                // 6 cards: draw 2, discard 3, leaves 5
+		bob.script.response(Diplomat)                // 6 cards: draw 2, discard 3, leaves 5
 		bob.script.pick(Estate, Estate, Copper)
-		bob.script.pick(Diplomat)                // 5 cards: once more, leaves 4
+		bob.script.response(Diplomat)                // 5 cards: once more, leaves 4
 		bob.script.pick(Estate, Estate, Copper)
 		bob.script.pick(Copper)                  // Militia: down to 3
 
@@ -53,10 +53,10 @@ class ReactionTest : CardTest() {
 		game.put(bob.hand, Moat, Copper, Copper, Copper)
 		game.put(carol.deck, Estate, Estate)
 		game.put(carol.hand, Diplomat, Copper, Copper, Copper, Copper)
-		bob.script.pickNothing()                 // Bob waits...
-		carol.script.pick(Diplomat)
+		bob.script.noResponse()                 // Bob waits...
+		carol.script.response(Diplomat)
 		carol.script.pick(Estate, Estate, Copper)
-		bob.script.pick(Moat)                    // ...and gets asked again after Carol reacts
+		bob.script.response(Moat)                    // ...and gets asked again after Carol reacts
 		carol.script.pick(Copper)                // Militia: Carol down to 3
 
 		play(Militia)
@@ -69,7 +69,7 @@ class ReactionTest : CardTest() {
 	fun `a player isn't asked about their own Attack, or about a Moat that would change nothing`() {
 		game.put(alice.hand, Moat)
 		game.put(bob.hand, Moat, Moat)
-		bob.script.pick(Moat) // the second Moat isn't offered: Bob is already unaffected
+		bob.script.response(Moat) // the second Moat isn't offered: Bob is already unaffected
 
 		play(Militia)
 

@@ -302,7 +302,7 @@ class YoungWitchTest : CardTest(players = 3, kingdom = listOf(YoungWitch), extra
 		game.put(alice.hand, Estate, Estate)
 		game.put(bob.hand, Moat)
 		alice.script.pick(Estate, Estate)
-		bob.script.pickNothing() // doesn't react with Moat when the Attack is played...
+		bob.script.noResponse() // doesn't react with Moat when the Attack is played...
 		bob.script.pick(Moat) // ...but reveals it as the Bane
 		play(YoungWitch)
 		assertEquals(listOf<CardDef>(Copper, Copper), alice.hand.defs())
@@ -313,7 +313,7 @@ class YoungWitchTest : CardTest(players = 3, kingdom = listOf(YoungWitch), extra
 	@Test
 	fun `revealing the Bane is a choice`() {
 		game.put(bob.hand, Moat)
-		bob.script.pickNothing() // no Reaction
+		bob.script.noResponse() // no Reaction
 		bob.script.pickNothing() // no Bane
 		play(YoungWitch)
 		assertTrue(Curse in bob.discard)
@@ -322,7 +322,7 @@ class YoungWitchTest : CardTest(players = 3, kingdom = listOf(YoungWitch), extra
 	@Test
 	fun `a Bane that's a Reaction revealed against the Attack protects anyway, and isn't asked about again`() {
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		play(YoungWitch)
 		assertTrue(bob.discard.isEmpty())
 	}

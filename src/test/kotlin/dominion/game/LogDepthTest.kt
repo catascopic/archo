@@ -24,7 +24,7 @@ class LogDepthTest : CardTest(players = 2) {
 	fun `a Reaction to a play and the play's own instructions are both under it, and the Reaction's under the Reaction`() {
 		repeat(3) { game.put(bob.deck, Copper) }
 		game.put(bob.hand, CaravanGuard, Estate, Estate, Estate, Estate)
-		bob.script.pick(CaravanGuard) // play it against Militia: it draws a Copper
+		bob.script.response(CaravanGuard) // play it against Militia: it draws a Copper
 		bob.script.pick(Estate, Estate) // then down to 3
 		val start = game.log.size
 		play(Militia)

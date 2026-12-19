@@ -437,7 +437,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	fun `Bob may play Caravan Guard against Alice's Attack, keeps it through her Clean-up, and gets the $1 on his turn`() = runBlocking {
 		repeat(10) { game.put(bob.deck, Copper) }
 		game.put(bob.hand, CaravanGuard, Estate, Estate, Estate, Estate)
-		bob.script.pick(CaravanGuard) // play it: it draws a Copper
+		bob.script.response(CaravanGuard) // play it: it draws a Copper
 		bob.script.pick(Estate, Estate) // then Militia: down to 3, from 5
 		val actions = turn.actions
 		play(Militia)
@@ -457,8 +457,8 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		game.put(bob.deck, Copper, CaravanGuard)
 		game.put(bob.hand, CaravanGuard, Estate, Estate, Estate)
 		game.put(alice.hand, CaravanGuard)
-		bob.script.pick(CaravanGuard) // play it: it draws the other
-		bob.script.pick(CaravanGuard) // play that one too: it draws the Copper
+		bob.script.response(CaravanGuard) // play it: it draws the other
+		bob.script.response(CaravanGuard) // play that one too: it draws the Copper
 		bob.script.pick(Estate) // Militia: down to 3, from 4
 		play(Militia) // Alice isn't asked about her own
 		assertEquals(listOf<CardDef>(CaravanGuard, CaravanGuard), bob.inPlay.defs())
@@ -478,8 +478,8 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	@Test
 	fun `after an Action, each Coin of the Realm may be called for +2 Actions and no $, and is discarded in Clean-up`() = runBlocking {
 		game.put(alice.tavernMat, CoinOfTheRealm, CoinOfTheRealm)
-		alice.script.pick(CoinOfTheRealm)
-		alice.script.pick(CoinOfTheRealm)
+		alice.script.response(CoinOfTheRealm)
+		alice.script.response(CoinOfTheRealm)
 		val actions = turn.actions
 		play(Village)
 		assertEquals(actions + 2 + 2 + 2, turn.actions)
@@ -493,7 +493,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	fun `Coin of the Realm isn't offered after a Treasure, and declining leaves it on the mat`() {
 		game.put(alice.tavernMat, CoinOfTheRealm)
 		play(Silver) // not asked
-		alice.script.pickNothing()
+		alice.script.noResponse()
 		play(Village)
 		assertEquals(listOf<CardDef>(CoinOfTheRealm), alice.tavernMat.defs())
 	}
@@ -504,7 +504,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		val actions = turn.actions
 		play(RoyalCarriage) // not asked: it isn't in play to replay
 		assertEquals(listOf<CardDef>(RoyalCarriage), alice.tavernMat.defs())
-		alice.script.pick(RoyalCarriage)
+		alice.script.response(RoyalCarriage)
 		play(Village)
 		assertEquals(2, alice.hand.size, "Village's card, twice")
 		assertEquals(actions + 1 + 2 + 2, turn.actions)
@@ -522,7 +522,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	fun `Royal Carriage replaying a Duration stays in play with it until the Duration is done`() {
 		repeat(20) { game.put(alice.deck, Copper) }
 		game.put(alice.tavernMat, RoyalCarriage)
-		alice.script.pick(RoyalCarriage)
+		alice.script.response(RoyalCarriage)
 		play(Caravan)
 		nextTurn()
 		assertEquals(5 + 2, alice.hand.size)
@@ -534,8 +534,8 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	@Test
 	fun `Duplicate gains a copy of a card costing up to $6, and two give two`() = runBlocking {
 		game.put(alice.tavernMat, Duplicate, Duplicate)
-		alice.script.pick(Duplicate)
-		alice.script.pick(Duplicate) // for the first copy, which is a gain too
+		alice.script.response(Duplicate)
+		alice.script.response(Duplicate) // for the first copy, which is a gain too
 		alice.gains(Gold)
 		assertEquals(listOf<CardDef>(Gold, Gold, Gold), alice.discard.defs())
 		assertEquals(listOf<CardDef>(Duplicate, Duplicate), alice.inPlay.defs())
@@ -551,7 +551,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	@Test
 	fun `Bob may call Duplicate on Alice's turn, and it's discarded in her Clean-up`() = runBlocking {
 		game.put(bob.tavernMat, Duplicate)
-		bob.script.pick(Duplicate)
+		bob.script.response(Duplicate)
 		bob.gains(Silver)
 		assertEquals(listOf<CardDef>(Silver, Silver), bob.discard.defs())
 		turn.cleanUp()
@@ -564,7 +564,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		repeat(5) { game.put(alice.deck, Copper) }
 		repeat(6) { game.put(alice.deck, Estate) } // one for Guide's +1 Card, then the next hand
 		play(Guide)
-		alice.script.pick(Guide)
+		alice.script.response(Guide)
 		val next = nextTurn()
 		assertEquals(List<CardDef>(5) { Copper }, alice.hand.defs())
 		assertEquals(listOf<CardDef>(Guide), alice.inPlay.defs())
@@ -579,7 +579,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		game.put(alice.hand, Guide)
 		alice.script.pick(Guide) // Farmhands sets it aside, to be played next turn
 		runBlocking { alice.gains(Farmhands) }
-		alice.script.pick(Guide) // played to the mat, then called
+		alice.script.response(Guide) // played to the mat, then called
 		nextTurn()
 		assertEquals(listOf<CardDef>(Guide), alice.inPlay.defs())
 		assertEquals(5, alice.hand.size)
@@ -589,7 +589,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	fun `Ratcatcher called at the start of the turn trashes a card from the hand`() {
 		game.put(alice.deck, Copper, Copper, Copper, Copper, Curse, Copper) // the last is drawn by Ratcatcher
 		play(Ratcatcher)
-		alice.script.pick(Ratcatcher)
+		alice.script.response(Ratcatcher)
 		alice.script.pick(Curse)
 		nextTurn()
 		assertEquals(listOf<CardDef>(Curse), game.trash.defs())
@@ -600,7 +600,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 	fun `Transmogrify called at the start of the turn trashes a card and gains one costing up to $1 more, to the hand`() {
 		game.put(alice.deck, Copper, Copper, Copper, Copper, Estate)
 		play(Transmogrify)
-		alice.script.pick(Transmogrify)
+		alice.script.response(Transmogrify)
 		alice.script.pick(Estate)
 		alice.script.pick(Silver)
 		nextTurn()
@@ -615,7 +615,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		assertEquals(1 + 1, turn.buys)
 		assertEquals(listOf<CardDef>(WineMerchant), alice.tavernMat.defs())
 		alice.script.pickNothing() // buys nothing
-		alice.script.pick(WineMerchant)
+		alice.script.response(WineMerchant)
 		turn.buyPhase()
 		assertTrue(alice.tavernMat.isEmpty())
 		assertEquals(listOf<CardDef>(WineMerchant), alice.discard.defs())
@@ -753,7 +753,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		game.put(alice.hand, Watchtower) // a gain would offer it
 		play(Page)
 		val pages = game.supply.pileFor(Page)!!.size
-		alice.script.pick(Page)
+		alice.script.response(Page)
 		turn.cleanUp()
 		assertEquals(listOf<CardDef>(TreasureHunter, Watchtower, Copper), alice.discard.defs(), "then the hand, with Page's Copper")
 		assertEquals(pages + 1, game.supply.pileFor(Page)!!.size, "back on its pile")
@@ -767,7 +767,7 @@ class AdventuresTest : CardTest(players = 3, kingdom = ADVENTURES + listOf(Thron
 		game.put(alice.hand, Peasant) // discarded from the hand: not asked
 		play(Peasant)
 		play(Page)
-		alice.script.pickNothing() // keeps the Peasant
+		alice.script.noResponse() // keeps the Peasant
 		repeat(5) { alice.gains(TreasureHunter) } // the Treasure Hunters run out: the Page isn't asked
 		turn.cleanUp()
 		assertEquals(2, alice.discard.defs().count { it == Peasant })

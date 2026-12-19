@@ -91,7 +91,7 @@ class NocturneActionsTest : CardTest(
 		runBlocking { turn.cleanUp() }
 		game.put(alice.hand, FaithfulHound, Copper, Copper, Estate, Estate)
 		alice.script.pick(FaithfulHound, Estate)
-		alice.script.pick(FaithfulHound) // set it aside
+		alice.script.response(FaithfulHound) // set it aside
 		val bobsTurn = runBlocking { game.beginTurn(bob).also { it.play(game.put(bob.hand, Militia).single()) } }
 		assertEquals(listOf<CardDef>(Estate), alice.discard.defs())
 		assertFalse(FaithfulHound in alice.hand)
@@ -105,7 +105,7 @@ class NocturneActionsTest : CardTest(
 		game.put(alice.deck, Copper)
 		game.put(alice.hand, FaithfulHound)
 		alice.script.pick(FaithfulHound) // Cellar: discard it
-		alice.script.pickNothing() // don't set it aside
+		alice.script.noResponse() // don't set it aside
 		play(Cellar)
 		assertEquals(listOf<CardDef>(FaithfulHound), alice.discard.defs())
 	}
@@ -115,7 +115,7 @@ class NocturneActionsTest : CardTest(
 		repeat(6) { game.put(alice.deck, Copper) }
 		game.put(alice.hand, FaithfulHound)
 		alice.script.pick(FaithfulHound)
-		alice.script.pick(FaithfulHound)
+		alice.script.response(FaithfulHound)
 		play(Cellar)
 		runBlocking { turn.cleanUp() }
 		assertEquals(5 + 1, alice.hand.size)

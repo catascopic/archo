@@ -38,7 +38,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fortress,
 	fun `Chapel trashes its cards at once, then each when-trash ability resolves, in the order the player chooses`() {
 		game.put(alice.hand, Fortress, Fortress, Copper)
 		alice.script.pick(Fortress, Fortress, Copper) // Chapel: trash these
-		alice.script.pick(Fortress) // which Fortress's ability resolves first
+		alice.script.response(Fortress) // which Fortress's ability resolves first
 		play(Chapel)
 
 		assertEquals(listOf<CardDef>(Fortress, Fortress), alice.hand.defs())
@@ -52,7 +52,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fortress,
 	@Test
 	fun `a card trashing itself sets off when-trash abilities before its effect goes on`() {
 		game.put(alice.hand, MarketSquare)
-		alice.script.pick(MarketSquare) // Feast was trashed: discard Market Square for a Gold
+		alice.script.response(MarketSquare) // Feast was trashed: discard Market Square for a Gold
 		alice.script.pick(Duchy) // then Feast gains a card costing up to $5
 		play(Feast)
 
@@ -86,7 +86,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fortress,
 	@Test
 	fun `Watchtower trashing a gained card sets off that card's when-trash ability`() {
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(Watchtower) // reveal it
+		alice.script.response(Watchtower) // reveal it
 		alice.script.yes() // and trash the gained Fortress
 		runBlocking { alice.gains(Fortress) }
 
@@ -100,7 +100,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fortress,
 	fun `discarding down to 3 discards at once, so a Watchtower discarded with a Tunnel is gone before its Gold`() {
 		game.put(bob.hand, Tunnel, Watchtower, Copper, Copper, Copper)
 		bob.script.pick(Tunnel, Watchtower) // Militia: discard these two
-		bob.script.pick(Tunnel) // reveal it for a Gold; Watchtower is no longer in hand to react to that
+		bob.script.response(Tunnel) // reveal it for a Gold; Watchtower is no longer in hand to react to that
 		play(Militia)
 
 		assertEquals(listOf<CardDef>(Tunnel, Watchtower, Gold), bob.discard.defs())
@@ -109,7 +109,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fortress,
 	@Test
 	fun `discarding from the deck sets off when-discard abilities`() {
 		game.put(bob.deck, Tunnel)
-		bob.script.pick(Tunnel) // Sea Hag discarded it: reveal it for a Gold
+		bob.script.response(Tunnel) // Sea Hag discarded it: reveal it for a Gold
 		play(SeaHag)
 
 		assertEquals(listOf<CardDef>(Tunnel, Gold), bob.discard.defs())
@@ -121,7 +121,7 @@ class WhenTrashAndDiscardTest : CardTest(players = 2, kingdom = listOf(Fortress,
 		game.put(alice.hand, Tunnel) // "other than during Clean-up", so it isn't offered
 		play(Pigeon)
 		game.put(alice.inPlay, Copper)
-		alice.script.pick(Pigeon) // put it onto the deck as it's discarded from play
+		alice.script.response(Pigeon) // put it onto the deck as it's discarded from play
 		runBlocking { turn.cleanUp() }
 
 		val moves = game.log.filterIsInstance<GameEvent.Moved>()

@@ -343,6 +343,5 @@ private fun phrasing(purpose: Purpose, doneBy: String? = null): Pair<String, Str
 	Purpose.RETURN_TO_SUPPLY -> "Return" to "to the Supply"
 	Purpose.TAKE_INTO_HAND -> "Take" to "into your hand"
 	Purpose.LEAVE_IN_DISCARD -> "Leave" to "in your discard pile"
-	Purpose.REACT -> "Reveal" to null
 	Purpose.EXCHANGE -> "Exchange" to "for a ${cardToken("Changeling")}"
 }

@@ -132,7 +132,7 @@ class BandOfMisfitsTest : CardTest(
 	fun `an Attack played from the Supply can still be reacted to`() {
 		game.put(bob.hand, Moat, Copper, Copper, Copper, Copper)
 		alice.script.pick(Militia)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 
 		play(BandOfMisfits)
 

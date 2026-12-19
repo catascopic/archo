@@ -58,7 +58,7 @@ class SeasideFirstEditionTest : CardTest(players = 3, kingdom = listOf(Ambassado
 	@Test
 	fun `a player who revealed Moat gains no copy, but Alice still returns hers`() {
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		game.put(alice.hand, Curse)
 		alice.script.pick(Curse)
 		alice.script.pick(Curse)

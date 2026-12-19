@@ -215,7 +215,7 @@ class ProsperityVpTest : CardTest(
 	fun `with no Curses left, Mountebank's victims still gain a Copper, and Moat protects`() {
 		emptyPile(Curse)
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 
 		play(Mountebank)
 

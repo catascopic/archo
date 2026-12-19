@@ -13,7 +13,9 @@ import kotlinx.coroutines.runBlocking
 class ScriptedDecider : Decider {
 	private sealed interface Step
 	private class PickCards(val defs: List<CardDef>) : Step
-	private class PickOption(val index: Int? = null, val label: String? = null, val value: Any? = null, val response: CardDef? = null) : Step
+	private class PickOption(
+		val index: Int? = null, val label: String? = null, val value: Any? = null, val response: CardDef? = null, val noResponse: Boolean = false,
+	) : Step
 	private class Order(val defs: List<CardDef>) : Step
 	private class PickOptions(val labels: List<String> = emptyList(), val values: List<Any> = emptyList()) : Step
 	private class Name(val def: CardDef) : Step
@@ -56,11 +58,16 @@ class ScriptedDecider : Decider {
 	}
 
 	/**
-	 * In a response window asked as options (not all of them cards, see `remindsOf`), picks the response from a card
-	 * named [card], however it's shown: as the card, or, where the card has moved on, in its own words.
+	 * In a response window (asked as options, see `chooseResponse`), picks the response from a card named [card],
+	 * however it's shown: as the card, or, where the card has moved on, in its own words.
 	 */
 	fun response(card: CardDef) {
 		steps += PickOption(response = card)
+	}
+
+	/** In a response window that lets the player use none of its responses (a Moat they keep hidden), uses none. */
+	fun noResponse() {
+		steps += PickOption(noResponse = true)
 	}
 
 	/** The next "how many?" question (Butcher's Coffers, paying off Debt, a bid): [amount]. */
@@ -160,9 +167,10 @@ class ScriptedDecider : Decider {
 			step.index != null -> step.index
 			step.value != null -> choice.options.indexOfFirst { it.value == step.value }
 			step.response != null -> choice.options.indexOfFirst { (it.value as? Offer)?.response?.source?.def == step.response }
+			step.noResponse -> choice.options.indexOfFirst { it.value == null }
 			else -> plainLabels(game, choice).indexOf(step.label)
 		}
-		if (index < 0) throw AssertionError("No option \"${step.label ?: step.value ?: step.response}\" for \"${choice.prompt}\": ${choice.labels}")
+		if (index < 0) throw AssertionError("No option \"${step.label ?: step.value ?: step.response ?: "None"}\" for \"${choice.prompt}\": ${choice.labels}")
 		return Answer.Chosen(index)
 	}
 

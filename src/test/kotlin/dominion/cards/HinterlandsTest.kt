@@ -85,8 +85,8 @@ class HinterlandsTest : CardTest(
 	fun `when another player gains a Province, each Fool's Gold in hand may be trashed for a Gold onto the deck`() = runBlocking {
 		game.put(alice.deck, Copper)
 		game.put(alice.hand, FoolsGold, FoolsGold)
-		alice.script.pick(FoolsGold)
-		alice.script.pick(FoolsGold) // the other one, for the same Province
+		alice.script.response(FoolsGold)
+		alice.script.response(FoolsGold) // the other one, for the same Province
 		bob.gains(Province)
 		assertEquals(listOf<CardDef>(FoolsGold, FoolsGold), game.trash.defs())
 		assertEquals(listOf<CardDef>(Copper, Gold, Gold), alice.deck.defs(), "bottom to top")
@@ -95,7 +95,7 @@ class HinterlandsTest : CardTest(
 	@Test
 	fun `Fool's Gold is optional, and isn't offered for your own Province or another card`() = runBlocking {
 		game.put(alice.hand, FoolsGold)
-		alice.script.pickNothing()
+		alice.script.noResponse()
 		bob.gains(Province)
 		alice.gains(Province) // the script fails if she's asked
 		bob.gains(Duchy)
@@ -147,7 +147,7 @@ class HinterlandsTest : CardTest(
 	fun `Bob may play Guard Dog when Alice plays an Attack, before it does anything, and it's discarded in her Clean-up`() = runBlocking {
 		game.put(bob.deck, Copper, Copper, Copper, Copper)
 		game.put(bob.hand, GuardDog, Estate, Estate, Estate)
-		bob.script.pick(GuardDog) // play it
+		bob.script.response(GuardDog) // play it
 		bob.script.pick(Estate, Estate, Estate, Copper) // then Militia: down to 3, from 7
 		play(Militia)
 		assertEquals(3, bob.hand.size)
@@ -168,8 +168,8 @@ class HinterlandsTest : CardTest(
 	fun `a Guard Dog drawn by another can be played against the same Attack`() {
 		game.put(bob.deck, Copper, Copper, Copper, Copper, Copper, GuardDog, Copper) // the last is the top
 		game.put(bob.hand, GuardDog)
-		bob.script.pick(GuardDog) // play it: it draws the other
-		bob.script.pick(GuardDog) // play that one too
+		bob.script.response(GuardDog) // play it: it draws the other
+		bob.script.response(GuardDog) // play that one too
 		bob.script.pick(Copper, Copper, Copper) // Militia: down to 3, from 6
 		play(Militia)
 		assertEquals(listOf<CardDef>(GuardDog, GuardDog), bob.inPlay.defs())
@@ -366,7 +366,7 @@ class HinterlandsTest : CardTest(
 		game.put(alice.hand, Trader)
 		val duchies = game.supply.pileNamed(Duchy.name)!!.size
 		val silvers = game.supply.pileNamed(Silver.name)!!.size
-		alice.script.pick(Trader) // reveal it
+		alice.script.response(Trader) // reveal it
 		alice.gains(Duchy)
 		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
 		assertEquals(duchies, game.supply.pileNamed(Duchy.name)!!.size, "the Duchy is back")
@@ -380,7 +380,7 @@ class HinterlandsTest : CardTest(
 	fun `Bob may exchange the Curse from Alice's Witch for a Silver`() {
 		game.put(bob.hand, Trader)
 		val curses = game.supply.pileNamed(Curse.name)!!.size
-		bob.script.pick(Trader)
+		bob.script.response(Trader)
 		play(Witch)
 		assertEquals(listOf<CardDef>(Silver), bob.discard.defs())
 		assertEquals(curses - 1, game.supply.pileNamed(Curse.name)!!.size, "only Carol's Curse is gone")
@@ -397,14 +397,14 @@ class HinterlandsTest : CardTest(
 	@Test
 	fun `a second Trader isn't offered once the first has exchanged the card`() = runBlocking {
 		game.put(alice.hand, Trader, Trader)
-		alice.script.pick(Trader) // the script fails if she's asked again
+		alice.script.response(Trader) // the script fails if she's asked again
 		alice.gains(Duchy)
 		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
 	}
 
 	@Test
 	fun `a Trader gained to the hand can exchange itself`() = runBlocking {
-		alice.script.pick(Trader)
+		alice.script.response(Trader)
 		aliceGains(Trader, alice.hand)
 		assertTrue(alice.hand.isEmpty())
 		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
@@ -416,7 +416,7 @@ class HinterlandsTest : CardTest(
 	fun `gaining Trail, you may play it, using no Action`() = runBlocking {
 		game.put(alice.deck, Copper)
 		val actions = turn.actions
-		alice.script.pick(Trail) // play it
+		alice.script.response(Trail) // play it
 		alice.gains(Trail)
 		assertEquals(listOf<CardDef>(Trail), alice.inPlay.defs())
 		assertEquals(listOf<CardDef>(Copper), alice.hand.defs())
@@ -425,7 +425,7 @@ class HinterlandsTest : CardTest(
 
 	@Test
 	fun `playing a gained Trail is optional`() = runBlocking {
-		alice.script.pickNothing()
+		alice.script.noResponse()
 		alice.gains(Trail)
 		assertEquals(listOf<CardDef>(Trail), alice.discard.defs())
 	}
@@ -435,7 +435,7 @@ class HinterlandsTest : CardTest(
 		game.put(alice.deck, Copper)
 		game.put(alice.hand, Trail, Estate)
 		alice.script.pick(Trail, Estate) // Chapel: trash both
-		alice.script.pick(Trail) // play it
+		alice.script.response(Trail) // play it
 		play(Chapel)
 		assertEquals(listOf<CardDef>(Chapel, Trail), alice.inPlay.defs())
 		assertEquals(listOf<CardDef>(Estate), game.trash.defs())
@@ -446,9 +446,9 @@ class HinterlandsTest : CardTest(
 	fun `a Trail that Watchtower trashes as it's gained is played once at most`() = runBlocking {
 		game.put(alice.deck, Copper)
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
+		alice.script.response(Watchtower) // both want to resolve: Watchtower first
 		alice.script.yes() // trash the Trail
-		alice.script.pick(Trail) // its when-trash ability: play it
+		alice.script.response(Trail) // its when-trash ability: play it
 		// Its when-gain ability has lost track of it now, so the script fails if it asks.
 		alice.gains(Trail)
 		assertEquals(listOf<CardDef>(Trail), alice.inPlay.defs())
@@ -460,7 +460,7 @@ class HinterlandsTest : CardTest(
 		game.put(bob.deck, Copper)
 		game.put(bob.hand, Trail, Estate, Copper, Copper, Copper)
 		bob.script.pick(Trail, Estate) // Militia: down to 3
-		bob.script.pick(Trail) // play it
+		bob.script.response(Trail) // play it
 		play(Militia)
 		assertEquals(listOf<CardDef>(Trail), bob.inPlay.defs())
 		assertEquals(3 + 1, bob.hand.size, "Trail's card on top of the 3 (Village Green 5)")
@@ -470,7 +470,7 @@ class HinterlandsTest : CardTest(
 	fun `a Trail that another Trail's draw shuffles into the deck can't be played`() {
 		game.put(alice.hand, Trail, Trail)
 		alice.script.pick(Trail, Trail) // Cellar: discard both
-		alice.script.pick(Trail) // play one: its +1 Card shuffles the other in, and draws it
+		alice.script.response(Trail) // play one: its +1 Card shuffles the other in, and draws it
 		play(Cellar)
 		assertEquals(listOf<CardDef>(Cellar, Trail), alice.inPlay.defs())
 		assertEquals(listOf<CardDef>(Trail), alice.hand.defs())
@@ -493,7 +493,7 @@ class HinterlandsTest : CardTest(
 	fun `Weaver discarded on another player's turn may be played, and is discarded in that Clean-up without asking`() = runBlocking {
 		game.put(bob.hand, Weaver, Copper, Copper, Copper)
 		bob.script.pick(Weaver) // Militia: discard it
-		bob.script.pick(Weaver) // play it
+		bob.script.response(Weaver) // play it
 		bob.script.option(Weaver.Choice.SILVERS)
 		play(Militia)
 		assertEquals(listOf<CardDef>(Weaver), bob.inPlay.defs())
@@ -507,7 +507,7 @@ class HinterlandsTest : CardTest(
 		game.put(alice.deck, Copper)
 		game.put(alice.hand, Weaver)
 		alice.script.pick(Weaver) // Cellar: discard it
-		alice.script.pickNothing() // don't play it
+		alice.script.noResponse() // don't play it
 		play(Cellar)
 		assertEquals(listOf<CardDef>(Weaver), alice.discard.defs())
 	}
@@ -543,7 +543,7 @@ class HinterlandsTest : CardTest(
 	fun `a Berserker that Watchtower put onto the deck is lost track of, so it isn't played`() = runBlocking {
 		play(Village)
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
+		alice.script.response(Watchtower) // both want to resolve: Watchtower first
 		alice.script.no() // onto the deck
 		alice.gains(Berserker)
 		assertEquals(listOf<CardDef>(Berserker), alice.deck.defs())
@@ -593,7 +593,7 @@ class HinterlandsTest : CardTest(
 	@Test
 	fun `a player who revealed Moat when Cauldron was played gets no Curse`() = runBlocking {
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		play(Cauldron)
 		repeat(3) { alice.gains(Village) }
 		assertTrue(bob.discard.isEmpty())
@@ -700,7 +700,7 @@ class HinterlandsTest : CardTest(
 	@Test
 	fun `an Inn shuffled into the deck is lost track of, so Watchtower isn't offered`() = runBlocking {
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(Inn) // its ability first
+		alice.script.response(Inn) // its ability first
 		alice.script.pick(Inn) // shuffle itself in; the script fails if Watchtower is offered next
 		alice.gains(Inn)
 		assertEquals(listOf<CardDef>(Inn), alice.deck.defs())
@@ -834,7 +834,7 @@ class HinterlandsTest : CardTest(
 	fun `Moat protects from Witch's Hut`() {
 		game.put(alice.hand, Village, Smithy)
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		alice.script.pick(Village, Smithy)
 		play(WitchsHut)
 		assertEquals(listOf<CardDef>(Moat), bob.hand.defs())
@@ -886,10 +886,10 @@ class HinterlandsTest : CardTest(
 	@Test
 	fun `Border Village's gain happens even if Watchtower trashed it first`() {
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(Watchtower) // both want to resolve: Watchtower first
+		alice.script.response(Watchtower) // both want to resolve: Watchtower first
 		alice.script.yes() // trash the Border Village
 		alice.script.pick(Silver) // its ability still resolves: gain a cheaper card
-		alice.script.pickNothing() // the Silver's own window: don't reveal Watchtower
+		alice.script.noResponse() // the Silver's own window: don't reveal Watchtower
 		aliceGains(BorderVillage)
 		assertEquals(listOf<CardDef>(BorderVillage), game.trash.defs())
 		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
@@ -899,9 +899,9 @@ class HinterlandsTest : CardTest(
 	fun `a Smithy put on the deck covers the Border Village, so Watchtower loses track of it`() {
 		// The rules' own example (The "lose track" rule, example 4): Border Village gained onto the deck.
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(BorderVillage) // its ability first...
+		alice.script.response(BorderVillage) // its ability first...
 		alice.script.pick(Smithy) // ...gains a Smithy, and in the Smithy's window...
-		alice.script.pick(Watchtower)
+		alice.script.response(Watchtower)
 		alice.script.no() // ...Watchtower puts the Smithy onto the deck, on top of the Border Village
 		aliceGains(BorderVillage, to = alice.deck) // the script would fail if Watchtower were offered again
 		assertEquals(listOf<CardDef>(BorderVillage, Smithy), alice.deck.defs(), "bottom to top")
@@ -922,7 +922,7 @@ class HinterlandsTest : CardTest(
 		game.put(alice.deck, Copper) // for Cellar to draw, so it doesn't shuffle the Tunnel back
 		game.put(alice.hand, Tunnel)
 		alice.script.pick(Tunnel) // Cellar: discard it
-		alice.script.pick(Tunnel) // reveal it
+		alice.script.response(Tunnel) // reveal it
 		play(Cellar)
 		assertEquals(listOf<CardDef>(Tunnel, Gold), alice.discard.defs())
 		assertEquals(listOf<CardDef>(Copper), alice.hand.defs(), "then Cellar draws")
@@ -935,7 +935,7 @@ class HinterlandsTest : CardTest(
 		game.put(alice.deck, Copper)
 		game.put(alice.hand, Tunnel)
 		alice.script.pick(Tunnel)
-		alice.script.pickNothing() // don't reveal it
+		alice.script.noResponse() // don't reveal it
 		play(Cellar)
 		assertEquals(listOf<CardDef>(Tunnel), alice.discard.defs())
 	}
@@ -945,8 +945,8 @@ class HinterlandsTest : CardTest(
 		game.put(alice.deck, Copper, Copper)
 		game.put(alice.hand, Tunnel, Tunnel)
 		alice.script.pick(Tunnel, Tunnel) // Cellar: discard both
-		alice.script.pick(Tunnel) // reveal one...
-		alice.script.pick(Tunnel) // ...then the other
+		alice.script.response(Tunnel) // reveal one...
+		alice.script.response(Tunnel) // ...then the other
 		play(Cellar)
 		assertEquals(listOf<CardDef>(Tunnel, Tunnel, Gold, Gold), alice.discard.defs())
 	}
@@ -955,7 +955,7 @@ class HinterlandsTest : CardTest(
 	fun `Tunnel works on another player's turn, discarded from cards an Attack revealed`() {
 		game.put(bob.deck, Copper, Tunnel)
 		// Bandit: no Treasure to trash but Copper, so Bob just discards both. Then:
-		bob.script.pick(Tunnel) // reveal it for a Gold
+		bob.script.response(Tunnel) // reveal it for a Gold
 		play(Bandit)
 		assertEquals(listOf<CardDef>(Copper, Gold, Tunnel), bob.discard.defs().sortedBy { it.name })
 		assertEquals(Gold, bob.discard.top?.def, "gained after both were discarded")

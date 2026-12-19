@@ -12,7 +12,7 @@ from dominion_client.client import Client
 from dominion_client.messages import PlayerView, ask_from_json
 from dominion_client.screen import CardBook, Screen
 
-from .fixtures import CARDS, card_ask, offered, view
+from .fixtures import CARDS, offered, view
 
 COIN = "Coin of the Realm"
 ROYAL_CARRIAGE = "Royal Carriage"
@@ -29,7 +29,14 @@ def calling(*mat, actions=0, hand=("Smithy",), phase="ACTION", seat=0, types_now
 	table["turn"] |= {"actions": actions, "phase": phase, "actionsIgnored": actions_ignored}
 	if types_now:
 		table["typesNow"] = types_now
-	ask = card_ask([on_mat(10 + i, name) for i, name in enumerate(mat or ("Coin of the Realm",))], low=1, high=1, optional=True, purpose="REACT")
+	mat = mat or ("Coin of the Realm",)
+	# A response window: one option for each card on the mat, shown as the card, and "None", last.
+	ask = {
+		"type": "option", "step": "react", "options": [f"{{card:{name}}}" for name in mat] + ["None"],
+		"keys": [{"kind": "card", "name": name} for name in mat] + [{"kind": "none"}],
+		"cards": [on_mat(10 + i, name) for i, name in enumerate(mat)] + [None],
+		"reactingTo": {"kind": "cardPlayed", "player": seat, "cards": ["Village"]},
+	}
 	return {"type": "question", "id": 7, "player": seat, "prompt": "You played Village. Use an ability?", "coffers": 0, "ask": ask, "view": table}
 
 
@@ -38,7 +45,8 @@ def autoplayed(question, book=BOOK):
 	return coin_of_the_realm(question, ask_from_json(question["ask"]), PlayerView.from_json(question["view"]), book)
 
 
-DECLINED = {"type": "cards", "question": 7, "cards": []}
+DECLINED = {"type": "option", "question": 7, "index": 1}  # "None", after the one Coin of the Realm
+CALLED = {"type": "option", "question": 7, "index": 0}
 NOWHERE = Path(tempfile.gettempdir()) / "no such folder" / "dominion.toml"
 
 
@@ -65,7 +73,7 @@ class CoinOfTheRealm(unittest.TestCase):
 		self.assertEqual(DECLINED, autoplayed(calling(actions_ignored=True)), "after Snowy Village, +2 Actions gives nothing")
 
 	def test_several_copies_are_declined_together(self):
-		self.assertEqual(DECLINED, autoplayed(calling("Coin of the Realm", "Coin of the Realm", actions=2)))
+		self.assertEqual(dict(DECLINED, index=2), autoplayed(calling("Coin of the Realm", "Coin of the Realm", actions=2)))
 
 	def test_left_to_the_player_when_something_else_is_offered_too(self):
 		self.assertIsNone(autoplayed(calling("Coin of the Realm", "Royal Carriage", actions=2)))
@@ -73,10 +81,11 @@ class CoinOfTheRealm(unittest.TestCase):
 
 	def test_only_the_question_whether_to_call(self):
 		question = calling(actions=2)
-		question["ask"]["purpose"] = "TRASH"
+		question["ask"]["step"] = None
 		self.assertIsNone(autoplayed(question))
 		required = calling(actions=2)
-		required["ask"]["optional"] = False
+		for field in ("options", "keys", "cards"):
+			required["ask"][field] = required["ask"][field][:-1]
 		self.assertIsNone(autoplayed(required), "declining isn't allowed")
 
 
@@ -93,7 +102,7 @@ class TheClientAutoplays(unittest.TestCase):
 		self.assertEqual(DECLINED, client.handle(calling(actions=1)))
 		self.assertEqual("", "".join(shown), "nothing shown, nothing asked")
 		off, _ = self.client(["1"], on=frozenset())
-		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, off.handle(calling(actions=1)))
+		self.assertEqual(CALLED, off.handle(calling(actions=1)))
 
 	def test_the_bell_waits_for_a_question_the_person_is_asked(self):
 		client, shown = self.client(["1"])
@@ -107,16 +116,16 @@ class TheClientAutoplays(unittest.TestCase):
 		client, shown = self.client(["1"])
 		client.handle(calling(actions=1))
 		reply = client.handle({"type": "rejected", "question": 7, "reason": "Not now"})
-		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, reply)
+		self.assertEqual(CALLED, reply)
 		self.assertIn("Use an ability?", "".join(shown))
 
 	def test_the_autoplay_command_turns_it_all_off_and_back_on(self):
 		# Asked, since calling could help: the person turns autoplay off, then calls.
 		client, shown = self.client(["autoplay", "1", "1", "autoplay", "1"])
-		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, client.handle(calling(actions=0)))
+		self.assertEqual(CALLED, client.handle(calling(actions=0)))
 		self.assertTrue(client.autoplay_paused)
 		# Now asked even what autoplay would have declined.
-		self.assertEqual({"type": "cards", "question": 7, "cards": [10]}, client.handle(calling(actions=1)))
+		self.assertEqual(CALLED, client.handle(calling(actions=1)))
 		# Turned back on while answering another, and then it declines without asking again.
 		client.handle(calling(actions=0))
 		self.assertFalse(client.autoplay_paused)

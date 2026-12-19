@@ -51,9 +51,9 @@ class WordingTest : CardTest(players = 2) {
 	@Test
 	fun `a reaction prompt names who played what by tokens`() {
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat) // which blocks the attack
+		bob.script.response(Moat) // which blocks the attack
 		play(Militia)
-		val prompt = bob.script.cardChoices.first().prompt
+		val prompt = bob.script.optionChoices.first().prompt
 		assertTrue("{player:${alice.id.index}}" in prompt && "{card:Militia}" in prompt, prompt)
 	}
 

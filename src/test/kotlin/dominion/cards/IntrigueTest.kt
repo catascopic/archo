@@ -55,7 +55,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	@Test
 	fun `Moat is revealed when Minion is played, even if Minion doesn't attack`() {
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		alice.script.option(Minion.Choice.COINS)
 
 		play(Minion)
@@ -84,7 +84,7 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	fun `Diplomat reacts from a hand of 5 by drawing 2 and discarding 3`() {
 		game.put(bob.deck, Estate, Estate)
 		game.put(bob.hand, Diplomat, Copper, Copper, Copper, Copper)
-		bob.script.pick(Diplomat)
+		bob.script.response(Diplomat)
 		bob.script.pick(Estate, Estate, Copper) // Diplomat's discard; now 4 cards, so it isn't offered again
 		bob.script.pick(Copper)                 // then Militia's, down to 3
 
@@ -442,9 +442,9 @@ class IntrigueTest : CardTest(kingdom = listOf(Village, Smithy, Mill, Farm)) {
 	fun `Secret Chamber reacts by drawing 2 and putting 2 back`() {
 		game.put(bob.deck, Gold, Gold)
 		game.put(bob.hand, SecretChamber, Estate, Estate, Copper)
-		bob.script.pick(SecretChamber)
+		bob.script.response(SecretChamber)
 		bob.script.pick(Estate, Estate)  // back onto the deck, in no question of order: they're the same card
-		bob.script.pickNothing()         // Secret Chamber could be revealed again; Bob is done
+		bob.script.noResponse()         // Secret Chamber could be revealed again; Bob is done
 		bob.script.pick(Copper)          // Militia: down to 3 from 4
 
 		play(Militia)

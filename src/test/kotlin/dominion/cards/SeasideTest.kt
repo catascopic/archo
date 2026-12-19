@@ -315,7 +315,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 		play(Corsair)
 		val bobs = turnOf(bob)
 		bobs.play(game.put(bob.hand, Merchant).single())
-		bob.script.pick(Merchant)
+		bob.script.response(Merchant)
 		bobs.play(game.put(bob.hand, Silver).single())
 		assertEquals(2 + 1, bobs.coins)
 		assertEquals(listOf<CardDef>(Silver), game.trash.defs())
@@ -324,7 +324,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 	@Test
 	fun `a player who blocked Corsair with Moat keeps their Silver`() {
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		play(Corsair)
 		bobPlays(Silver)
 		assertEquals(listOf<CardDef>(Silver), bob.inPlay.defs())
@@ -415,7 +415,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 	fun `Watchtower moving the gained card stops Blockade, which is discarded this turn`() = runBlocking {
 		game.put(alice.hand, Watchtower)
 		alice.script.pick(Silver)
-		alice.script.pick(Watchtower)
+		alice.script.response(Watchtower)
 		alice.script.no() // onto the deck instead of trashing it
 		play(Blockade)
 		assertEquals(Silver, alice.deck.top?.def)
@@ -441,7 +441,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 	@Test
 	fun `a player who blocked Blockade with Moat gains no Curse`() = runBlocking {
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		alice.script.pick(Silver)
 		play(Blockade)
 		turnOf(bob)
@@ -473,7 +473,7 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 	@Test
 	fun `when Alice gains a Treasure, Bob may play Pirate on her turn, and it waits for his`() = runBlocking {
 		game.put(bob.hand, Pirate)
-		bob.script.pick(Pirate)
+		bob.script.response(Pirate)
 		alice.gains(Silver)
 		assertEquals(listOf<CardDef>(Pirate), bob.inPlay.defs())
 		assertEquals(listOf<CardDef>(Pirate), turn.playedBy(bob).defs())
@@ -502,9 +502,9 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 	fun `several Pirates can react to one gain, and Alice can react to her own`() = runBlocking {
 		game.put(alice.hand, Pirate)
 		game.put(bob.hand, Pirate, Pirate)
-		alice.script.pick(Pirate)
-		bob.script.pick(Pirate)
-		bob.script.pick(Pirate)
+		alice.script.response(Pirate)
+		bob.script.response(Pirate)
+		bob.script.response(Pirate)
 		alice.gains(Silver)
 		assertEquals(listOf<CardDef>(Pirate), alice.inPlay.defs())
 		assertEquals(listOf<CardDef>(Pirate, Pirate), bob.inPlay.defs())
@@ -569,10 +569,10 @@ class SeasideTest : CardTest(players = 3, kingdom = listOf(ThroneRoom, BandOfMis
 	fun `once Watchtower has trashed a gained Duration, Sailor isn't asked, and still works for the next`() = runBlocking {
 		play(Sailor)
 		game.put(alice.hand, Watchtower)
-		alice.script.pick(Watchtower) // both triggered: Watchtower first
+		alice.script.response(Watchtower) // both triggered: Watchtower first
 		alice.script.yes() // trash it
 		alice.gains(Caravan) // Sailor's ability resolves to the extent possible: not at all, so no question
-		alice.script.pick(Sailor) // Sailor first this time
+		alice.script.response(Sailor) // Sailor first this time
 		alice.script.yes()
 		alice.gains(Caravan)
 		assertEquals(listOf<CardDef>(Sailor, Caravan), alice.inPlay.defs())

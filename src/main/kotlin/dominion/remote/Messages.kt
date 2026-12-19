@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 41
+const val PROTOCOL_VERSION = 42
 
 /** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
 const val MAX_NAME_LENGTH = 15
@@ -493,9 +493,9 @@ sealed interface Ask {
 	 *
 	 * [step] (since protocol 34) says which of the engine's own questions it is, for a client to word: "actionPhase"
 	 * (play an Action card), "treasures" (play Treasures), "buy" (buy a card, with the $ in the view's turn),
-	 * "playFirst" (which card to play first), "discardOrPutBack" (Spy's: discard the revealed card, or not to put it
-	 * back; the zone's owner is whose it is) or "react" (in a response window, which of the abilities resolves next,
-	 * or, if [optional], whether to use one: [reactingTo] is what set it off). A card's question has none.
+	 * "playFirst" (which card to play first) or "discardOrPutBack" (Spy's: discard the revealed card, or not to put it
+	 * back; the zone's owner is whose it is). A card's question has none. (A response window's question, step "react",
+	 * was one of these until protocol 42; it's an [Option] now.)
 	 */
 	@Serializable
 	@SerialName("cards")
@@ -510,17 +510,18 @@ sealed interface Ask {
 		/** Where all of [options] are, if they're all in one zone; if not, each says its own. */
 		val zone: ZoneRef? = null,
 		val step: String? = null,
-		val reactingTo: ReactingTo? = null,
 	) : Ask
 
 	/**
 	 * Choose one of [options], each in rich text as the question's prompt is. [keys] says what each is, at the same place,
 	 * for a client with words of its own ([OptionKey]); the card a choice is from is in its keys.
-	 * Reply with [ClientMessage.Option]. [step] "react" is a response window's question among things that
-	 * aren't all cards (an Embargo token's, or an ability whose card has moved on), with [reactingTo]; see [Cards].
+	 * Reply with [ClientMessage.Option]. [step] "react" (since protocol 42 for every response window) is a response
+	 * window's: which of the abilities resolves next, or, with a "none" option (its key's kind), whether to use one at
+	 * all; [reactingTo] is what set it off.
 	 * Step "putDeckIntoDiscardPile" is "Put your deck into your discard pile?", yes or no (Chancellor's).
-	 * [cards] (since protocol 41), when any option is a card, has one for each option: the card it is, with its zone,
-	 * or null for one that isn't. A client may show those in their zones, as for [Cards], and the rest apart.
+	 * [cards] (since protocol 41), when any option is shown as a card, has one for each option: the card, with its
+	 * zone, or null for one that isn't (an ability whose card has moved on, shown in its words; an Embargo token;
+	 * "None"). A client may show those in their zones, as for [Cards], and the rest apart.
 	 */
 	@Serializable
 	@SerialName("option")

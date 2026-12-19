@@ -414,17 +414,11 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 			is Occurrence.BuyPhaseStarting, is Occurrence.BuyPhaseEnded, is Occurrence.CleanUpStarting -> null
 		}
 	}
-	// Each response is shown as whatever reminds the player of it: its card, where the card is one (see [remindsOf]), or
-	// else what it is: the ability, in its words (Blessed Village's, gained to the discard pile: "Receives The Sea's
-	// Gift"), or a thing that isn't a card (an Embargo token).
-	val sources = offers.map { it.response.source }.distinct()
-	if (sources.all { it != null && game.remindsOf(it, occurrences) }) {
-		val card = chooseCard(prompt, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject, step = step)
-			?: return null
-		return offers.first { it.response.source == card }
-	}
-	// Not all cards, so they're options, those that are cards with their cards, for a client to show where they are.
-	// One option for each distinct thing, with "None" if allowed.
+	// Always options, one for each distinct thing that responds, with "None" if none must. Each is shown as whatever
+	// reminds the player of it: its card, where the card is one (see [remindsOf]), with the card for a client to show
+	// it where it is; or else what it is: the ability, in its words (Blessed Village's, gained to the discard pile:
+	// "Receives The Sea's Gift"), or a thing that isn't a card (an Embargo token). Each option's value is its offer, so
+	// a bot judges it by its card (or by what it is), not its words.
 	val options: List<Offer?> = offers.distinctBy { it.response.source ?: it.response.label } +
 		if (mustChoose) emptyList() else listOf(null)
 	val shown = options.map { offer ->

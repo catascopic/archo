@@ -7,6 +7,7 @@ import dominion.game.Boon
 import dominion.game.Card
 import dominion.game.CardDef
 import dominion.game.CardShaped
+import dominion.game.Offer
 import dominion.game.PileForToken
 import dominion.game.SupplyPile
 import kotlinx.serialization.Serializable
@@ -19,7 +20,8 @@ import kotlinx.serialization.Serializable
  *    constant ("COINS"), [group] the enum's name ("Choice": a card with two kinds of choice has
  *    two), and [card] the card (or Event or Landmark) it belongs to, if it's in one. Together
  *    they name the option for good: `Minion`, `Choice`, `COINS`.
- *  - `"card"`: a card, by [name]; `"pile"`: a Supply pile, by [name]; `"boon"`: a Boon, by [name] (Druid's).
+ *  - `"card"`: a card, by [name] (in a response window, the card a response comes from, whether it's shown as the
+ *    card or in its own words); `"pile"`: a Supply pile, by [name]; `"boon"`: a Boon, by [name] (Druid's).
  *  - `"yesNo"`: [name] is `"yes"` or `"no"`, and [card] the card asking.
  *  - `"none"`: none of the above, where that's an option (a Reaction not revealed).
  *  - `"other"`: anything else, which a client can show only by its label (an Embargo token to use).
@@ -45,6 +47,8 @@ internal fun optionKey(value: Any?, asker: CardShaped? = null): OptionKey = when
 		OptionKey("choice", name = value.name, card = enum.enclosingClass?.let(OWNERS::get), group = enum.simpleName)
 	}
 	is Card -> OptionKey("card", name = value.def.name)
+	// A response window's: the card it comes from, however it's shown (an Embargo token's has none).
+	is Offer -> value.response.source?.let { OptionKey("card", name = it.def.name) } ?: OptionKey("other")
 	is CardDef -> OptionKey("card", name = value.name)
 	is SupplyPile -> OptionKey("pile", name = value.name)
 	is PileForToken -> OptionKey("pile", name = value.pile.name)

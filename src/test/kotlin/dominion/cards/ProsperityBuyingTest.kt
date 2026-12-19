@@ -164,9 +164,9 @@ class ProsperityBuyingTest : CardTest(
 		game.put(alice.hand, Watchtower)
 		play(Hoard)
 		alice.script.pick(Estate)
-		alice.script.pick(Watchtower) // first, of Watchtower and Hoard's ability
+		alice.script.response(Watchtower) // first, of Watchtower and Hoard's ability
 		alice.script.yes() // trash it
-		alice.script.pickNothing() // don't reveal Watchtower for the Gold
+		alice.script.noResponse() // don't reveal Watchtower for the Gold
 		runBlocking { turn.buyPhase() }
 		assertEquals(listOf<CardDef>(Estate), game.trash.defs())
 		assertEquals(listOf<CardDef>(Gold), alice.discard.defs())

@@ -313,7 +313,7 @@ class DarkAgesTest : CardTest(
 	@Test
 	fun `Beggar discarded for an Attack gains 2 Silvers, one onto the deck, and doesn't protect`() {
 		game.put(bob.hand, Beggar, Copper, Copper, Copper, Copper)
-		bob.script.pick(Beggar)
+		bob.script.response(Beggar)
 		bob.script.pick(Copper) // Militia: down to 3
 		play(Militia)
 		assertEquals(Silver, bob.deck.top?.def)
@@ -453,8 +453,8 @@ class DarkAgesTest : CardTest(
 	fun `each Market Square in hand can be discarded for the same trashed card`() {
 		game.put(alice.hand, MarketSquare, MarketSquare, Copper)
 		alice.script.pick(Copper) // Chapel
-		alice.script.pick(MarketSquare)
-		alice.script.pick(MarketSquare)
+		alice.script.response(MarketSquare)
+		alice.script.response(MarketSquare)
 		play(Chapel)
 		assertEquals(listOf(MarketSquare, Gold, MarketSquare, Gold), alice.discard.defs())
 	}
@@ -463,7 +463,7 @@ class DarkAgesTest : CardTest(
 	fun `Market Square reacts to its owner's card trashed on another player's turn, and not to others' cards`() {
 		game.put(bob.deck, Silver)
 		game.put(bob.hand, MarketSquare)
-		bob.script.pick(MarketSquare)
+		bob.script.response(MarketSquare)
 		alice.script.pick(Village) // Swindler: Bob gains a $3 card instead
 		play(Swindler)
 		assertEquals(listOf(MarketSquare, Gold, Village), bob.discard.defs())
@@ -539,7 +539,7 @@ class DarkAgesTest : CardTest(
 		game.put(alice.deck, Copper, Silver)
 		game.put(alice.hand, Rats, Rats)
 		alice.script.pick(Rats, Rats)
-		alice.script.pick(Rats) // which one's ability first: the same either way
+		alice.script.response(Rats) // which one's ability first: the same either way
 		play(Chapel)
 		assertEquals(setOf(Copper, Silver), alice.hand.defs().toSet())
 	}
@@ -805,7 +805,7 @@ class DarkAgesTest : CardTest(
 		game.put(alice.deck, Copper)
 		play(Urchin)
 		game.put(bob.hand, Copper, Copper, Copper, Estate)
-		alice.script.pick(Urchin) // trash it for a Mercenary
+		alice.script.response(Urchin) // trash it for a Mercenary
 		bob.script.pick(Estate) // Militia: down to 3
 		play(Militia)
 		assertEquals(listOf(Urchin), game.trash.defs())
@@ -923,9 +923,9 @@ class DarkAgesTest : CardTest(
 		game.put(alice.deck, Copper, Copper, Copper, Copper)
 		game.put(alice.hand, Cultist)
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat) // against the first
+		bob.script.response(Moat) // against the first
 		alice.script.pick(Cultist)
-		bob.script.pickNothing() // not against the second
+		bob.script.noResponse() // not against the second
 		play(Cultist)
 		assertEquals(1, bob.discard.size)
 	}
@@ -1089,7 +1089,7 @@ class DarkAgesTest : CardTest(
 	fun `Hovel can be trashed from hand when its owner gains a Victory card, and not for other cards`() = runBlocking {
 		game.put(alice.hand, Hovel)
 		alice.gains(Silver) // not asked
-		alice.script.pick(Hovel)
+		alice.script.response(Hovel)
 		alice.gains(Estate)
 		assertEquals(listOf(Hovel), game.trash.defs())
 		assertEquals(listOf(Silver, Estate), alice.discard.defs())
@@ -1100,7 +1100,7 @@ class DarkAgesTest : CardTest(
 		game.put(bob.hand, Hovel)
 		game.put(bob.deck, Estate)
 		alice.script.pick(Estate) // Swindler: Bob gains a $2 card instead
-		bob.script.pick(Hovel)
+		bob.script.response(Hovel)
 		play(Swindler)
 		assertEquals(listOf(Estate, Hovel), game.trash.defs())
 		assertEquals(listOf(Estate), bob.discard.defs())
@@ -1109,7 +1109,7 @@ class DarkAgesTest : CardTest(
 	@Test
 	fun `Hovel can be declined`() = runBlocking {
 		game.put(alice.hand, Hovel)
-		alice.script.pickNothing()
+		alice.script.noResponse()
 		alice.gains(Duchy)
 		assertEquals(listOf(Hovel), alice.hand.defs())
 	}

@@ -99,7 +99,7 @@ class BaseSetTest : CardTest() {
 	fun `Militia makes others discard down to 3 unless they reveal Moat`() {
 		game.put(bob.hand, Moat, Copper, Copper, Copper, Copper)
 		game.put(carol.hand, Copper, Copper, Copper, Copper, Copper)
-		bob.script.pick(Moat)            // reveal Moat
+		bob.script.response(Moat)            // reveal Moat
 		carol.script.pick(Copper, Copper)
 
 		play(Militia)
@@ -112,7 +112,7 @@ class BaseSetTest : CardTest() {
 	@Test
 	fun `a player can choose not to reveal Moat`() {
 		game.put(bob.hand, Moat, Copper, Copper, Copper, Copper)
-		bob.script.pickNothing()         // don't reveal Moat
+		bob.script.noResponse()         // don't reveal Moat
 		bob.script.pick(Copper, Copper)
 
 		play(Militia)

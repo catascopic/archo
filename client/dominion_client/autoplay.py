@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .messages import Ask, CardsAsk, PlayerView, reply_to
+from .messages import Ask, OptionAsk, PlayerView, reply_to
 from .screen import CardBook
 
 SETTINGS_FILE = "dominion.toml"
@@ -43,9 +43,10 @@ def coin_of_the_realm(question: dict, ask: Ask, view: PlayerView, book: CardBook
 	It's offered again after every Action, so waiting never loses anything. Still asked inside a
 	Throne Room, though its second play needs no Action: the question doesn't say it's inside one.
 	"""
-	if not isinstance(ask, CardsAsk) or ask.purpose != "REACT" or not ask.optional:
+	if not isinstance(ask, OptionAsk) or ask.step != "react" or (none := ask.none_index()) is None:
 		return None
-	if not ask.options or any(option.name != "Coin of the Realm" for option in ask.options):
+	responses = [key for i, key in enumerate(ask.keys) if i != none]
+	if not responses or any(key.kind != "card" or key.name != "Coin of the Realm" for key in responses):
 		return None
 	seat, turn = question["player"], view.turn
 	hand = view.players[seat].hand
@@ -53,7 +54,7 @@ def coin_of_the_realm(question: dict, ask: Ask, view: PlayerView, book: CardBook
 		turn is not None and turn.player == seat and turn.phase == "ACTION" and turn.actions == 0 and not turn.actions_ignored
 		and hand is not None and any(book.is_type(card.name, "Action") for card in hand)
 	)
-	return None if could_help else reply_to(question, "cards", cards=[])
+	return None if could_help else reply_to(question, "option", index=none)
 
 
 @dataclass(frozen=True)

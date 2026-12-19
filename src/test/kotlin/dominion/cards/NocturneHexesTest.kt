@@ -102,8 +102,8 @@ class NocturneHexesTest : CardTest(
 	fun `Moat blocks the Hex, which is taken and discarded even when everyone blocks it`() {
 		game.put(bob.hand, Moat)
 		game.put(carol.hand, Moat)
-		bob.script.pick(Moat)
-		carol.script.pick(Moat)
+		bob.script.response(Moat)
+		carol.script.response(Moat)
 		hexes.stack(Greed)
 		play(Skulk)
 		assertTrue(bob.deck.isEmpty() && carol.deck.isEmpty())
@@ -175,7 +175,7 @@ class NocturneHexesTest : CardTest(
 	@Test
 	fun `Werewolf is an Attack in the Action phase too, so Moat can be revealed`() {
 		game.put(bob.hand, Moat)
-		bob.script.pick(Moat)
+		bob.script.response(Moat)
 		play(Werewolf)
 		assertTrue(game.log.any { it is GameEvent.Revealed && it.player == bob.id })
 	}

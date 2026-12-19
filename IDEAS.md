@@ -1580,10 +1580,17 @@ Still needed:
   "{player:1} takes an extra turn ({card:Possession})"; just the card's name for an ability with no words. Since the
   2025 rules stop a Duration's later ability once it leaves play, a Duration's is always shown as the card (the
   1st-edition-only Mandarin, never updated, could still take one out of play; we leave that be). Its source is
-  still the card, for the rules and the log; only how it's shown changes. With every response a reminder,
-  the question is a card choice as before; otherwise it's an option question, and each option that's a card says so
-  (`Option.shownAs`, and `Ask.Option.cards` in the protocol), so the client shows those where they are and the rest in
-  a column of their own, OTHER, numbered after them.
+  still the card, for the rules and the log; only how it's shown changes.
+
+  **A response window is always one option question (protocol 42).** It used to be a card choice when every
+  response was a card, and options otherwise, so the bots, the test script and the client each had to answer the same
+  window two ways, and which way depended on where a card happened to be. Now it's always options, one per thing that
+  responds, with "None" last where none must happen. Each option's value is its `Offer`, so a bot judges a response by
+  its card (`wantsToRespond`, in `pickResponse`) whatever words it's shown in, and a test script picks one by its card
+  (`script.response(Moat)`, `script.noResponse()`). Each option shown as a card says so (`Option.shownAs`, and
+  `Ask.Option.cards` in the protocol); its key is the card it comes from either way. The client shows those where
+  they are, the rest in a column of their own, OTHER, numbered after them, and leaves "None" (key "none") unnumbered,
+  for Enter, as a card question does.
 
   **What's in effect, in the status.** The console's `status` ends with an "In effect" list
   (`cli/AbilityText.kt`, `inEffect`), in rich text, the same for everyone. First the whole game's rules, each
