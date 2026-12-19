@@ -572,6 +572,20 @@ class Sessions(unittest.TestCase):
 		self.assertTrue(lines_with(zones, "HAND", "ISLAND MAT", "BOT'S NATIVE VILLAGE MAT"), zones)
 		self.assertTrue(lines_with(zones, "Copper", "Estate", "2"), "under each its cards, or how many")
 
+	def test_a_zone_set_aside_by_a_card_is_titled_with_the_card_in_its_color(self):
+		shown = []
+		client = Client(Screen(write=shown.append, colors=True), lambda: None)
+		client.screen.book = CardBook(CARDS + ["Crypt"])
+		table = view()
+		table["players"][0]["zones"] = [{"zone": {"kind": "SET_ASIDE", "name": "set aside with Crypt", "owner": 0, "faceDown": True}, "count": 1, "cards": [{"id": 7, "name": "Gold"}]}]
+		table["players"][1]["zones"] = [{"zone": {"kind": "SET_ASIDE", "name": "set aside with Crypt", "owner": 1, "faceDown": True}, "count": 2, "faceDown": True}]
+		client.show_zones(PlayerView.from_json(table), 0)
+		text = "".join(shown)
+		crypt = client.screen.paint("Crypt")
+		self.assertIn(f"SET ASIDE ({crypt})", text)
+		self.assertIn(f"BOT'S SET ASIDE ({crypt})", text)
+		self.assertNotIn("WITH", text)
+
 	def test_info_says_what_the_cards_shown_do_and_details_says_it_with_every_question(self):
 		hand = [{"id": 1, "name": "Copper"}, {"id": 2, "name": "Copper"}, {"id": 3, "name": "Smithy"}, {"id": 4, "name": "Estate"}]
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash up to 2 cards", "coffers": 0,

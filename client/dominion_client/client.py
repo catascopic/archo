@@ -1,6 +1,7 @@
 """One player's side of a game: what the server sends, shown, and its questions answered by the person at the keyboard."""
 
 import queue
+import re
 import signal
 import threading
 from collections.abc import Callable, Collection, Sequence
@@ -39,6 +40,11 @@ PAUSED = "Paused. Type undo (\"undo 3\": your last 3 answers), cards, autoplay o
 
 # Types too many cards have to say what cards from several piles have in common (see piles_title).
 COMMON_TYPES = {"Action", "Treasure", "Victory", "Night", "Duration", "Attack", "Reaction"}
+
+# A zone of cards set aside by a card, as the server names it ("set aside with Crypt", "Ann's set aside by Possession"): what
+# comes before the card, and the card.
+SET_ASIDE_BY = re.compile(r"(.*set aside) (?:with|by) (.+)")
+
 
 # What votes on someone's undo, at any prompt: + (or allow) allows it, - (or refuse) refuses it.
 VOTES = {"+": True, "allow": True, "-": False, "refuse": False}
@@ -988,13 +994,19 @@ class Client:
 		return f"{rare[-1]}s" if rare else "piles"
 
 	def zone_title(self, view: PlayerView, seat: int, zone: ZoneRef | None) -> str:
-		"""A column's title: the zone's name ("HAND", "REVEALED"), with whose it is if it's someone else's ("ANN'S REVEALED")."""
+		"""
+		A column's title: the zone's name ("HAND", "REVEALED"), with whose it is if it's someone else's ("ANN'S REVEALED").
+		Cards set aside by a card are "SET ASIDE (Crypt)", the card named as it is, in its color.
+		"""
 		if zone is None:
 			return "TO CHOOSE FROM"
 		name = "in play" if zone.kind == "PLAY" else zone.name
-		if zone.owner is None or zone.owner == seat:
-			return name.upper()
-		return f"{view.players[zone.owner].name}'s {name}".upper()
+		if zone.owner is not None and zone.owner != seat:
+			name = f"{view.players[zone.owner].name}'s {name}"
+		by_card = SET_ASIDE_BY.fullmatch(name)
+		if by_card:
+			return f"{by_card[1].upper()} ({self.screen.paint_thing(by_card[2])})"
+		return name.upper()
 
 	def show_details(self, names: Sequence[str], in_columns: Collection[str] = ()) -> None:
 		"""

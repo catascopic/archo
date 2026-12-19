@@ -18,7 +18,7 @@ def result_lines(over: GameOver, players: Sequence[str], you: int, screen: Scree
 	name_width = max(len(name) for name in players)
 	score_width = max(len(str(result.score)) for result in over.results)
 	for seat, result in enumerate(over.results):
-		lines.append(f"  {players[seat].ljust(name_width)}  {str(result.score).rjust(score_width)} VP")
+		lines.append(f"  {players[seat].ljust(name_width)}  {" " * (score_width - len(str(result.score)))}{screen.vp(result.score)}")
 
 	for seat, result in enumerate(over.results):
 		owner = "Your" if seat == you else f"{players[seat]}'s"
@@ -44,7 +44,7 @@ def boxed(text: str) -> list[str]:
 def source_lines(sources: Sequence[ScoreSource], score: int, screen: Screen) -> list[str]:
 	"""
 	A player's VP by source, one line each, the biggest first, lined up in columns
-	("  5x Province (6 VP) = 30"), then a TOTAL line, which is score. Names are painted as their kind is.
+	("  5x Province (6 VP) = 30", or "(6🛡️)" with emoji symbols), then a TOTAL line, which is score. Names are painted as their kind is.
 	"""
 	ordered = sorted(sources, key=lambda source: (-source.total, source.name))
 	name_width = max((len(source.name) for source in ordered), default=0)
@@ -52,14 +52,13 @@ def source_lines(sources: Sequence[ScoreSource], score: int, screen: Screen) -> 
 	each_width = max((len(str(source.each)) for source in ordered), default=0)
 	total_width = max([len(str(score)), *(len(str(source.total)) for source in ordered)])
 	lines = []
+	label_width = 5  # "TOTAL", with no rows
 	for source in ordered:
 		padded = source.name.ljust(name_width)
 		name = {"card": screen.paint(source.name, padded), "landmark": screen.paint_landmark(padded), "state": screen.paint_state(padded)}.get(source.kind, padded)
-		lines.append(
-			f"  {str(source.count).rjust(count_width)}x {name} ({str(source.each).rjust(each_width)} VP)"
-			f" = {str(source.total).rjust(total_width)}"
-		)
-	# "=" lines up with the rows above: their text before it is count + "x " + name + " (" + each + " VP)".
-	label_width = count_width + 2 + name_width + 2 + each_width + 4 if ordered else 5
+		label = f"{str(source.count).rjust(count_width)}x {name} ({" " * (each_width - len(str(source.each)))}{screen.vp(source.each)})"
+		# "=" lines up with the rows above, by what each shows (the VP as a symbol or a word, the name in color or not).
+		label_width = screen.shown_width(label)
+		lines.append(f"  {label} = {str(source.total).rjust(total_width)}")
 	lines.append(f"  {"TOTAL".ljust(label_width)} = {str(score).rjust(total_width)}")
 	return lines

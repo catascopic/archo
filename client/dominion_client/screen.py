@@ -274,6 +274,10 @@ class Screen:
 		"""An amount of $: "$3", or "3🪙"."""
 		return f"{amount}🪙" if self.symbols == "emoji" else f"${amount}"
 
+	def vp(self, amount: int) -> str:
+		"""An amount of VP: "6 VP", or "6🛡️"."""
+		return f"{amount}{VICTORY_EMOJI}" if self.symbols == "emoji" else f"{amount} VP"
+
 	def cost(self, cost: Cost | None) -> str:
 		"""
 		A cost in this screen's symbols: "$4", "$4P" with a Potion, "8D" with Debt (the $ is left out

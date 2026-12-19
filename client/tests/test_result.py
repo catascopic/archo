@@ -4,7 +4,7 @@ import unittest
 
 from dominion_client.messages import BadMessage, GameOver
 from dominion_client.result import announcement, result_lines
-from dominion_client.screen import CardBook, Screen
+from dominion_client.screen import VICTORY_EMOJI, CardBook, Screen
 
 from .fixtures import GAME_OVER
 
@@ -53,6 +53,16 @@ class Worded(unittest.TestCase):
 		self.assertLess(lines.index("  2x Province (6 VP) = 12"), lines.index("  2x Estate   (1 VP) =  2"))
 		self.assertIn("  TOTAL              = 14", lines)
 		self.assertIn("  TOTAL = 0", lines, "a player with no VP has only the total")
+
+	def test_with_emoji_symbols_vp_is_a_shield_and_the_totals_still_line_up(self):
+		screen = Screen(symbols="emoji")
+		game_over = over(result(14, [source("Estate", 2, 1), source("Province", 2, 6)]), result(3, []))
+		lines = self.lines(game_over, screen=screen)
+		scores = [line for line in lines if line.startswith("  Max") or line.startswith("  Ann")]
+		self.assertTrue(scores and all(VICTORY_EMOJI in line and "VP" not in line for line in scores), scores)
+		rows = [line for line in lines if " = " in line][:3]  # Max's two sources and his TOTAL
+		self.assertTrue(all(VICTORY_EMOJI in line for line in rows[:2]), rows)
+		self.assertEqual(1, len({screen.shown_width(line[:line.index(" = ")]) for line in rows}), rows)
 
 	def test_names_are_painted_by_what_they_are(self):
 		screen = Screen(colors=True)
