@@ -89,7 +89,7 @@ class QuestionStepsTest : CardTest(players = 3) {
 		alice.script.yes()
 		play(Chancellor)
 
-		val ask = asked(alice.script.optionChoices.single()).ask as Ask.Option
+		val ask = asked(game, alice.script.optionChoices.single()).ask as Ask.Option
 		assertEquals("putDeckIntoDiscardPile", ask.step)
 		assertEquals(listOf<CardShaped?>(Chancellor), alice.script.askers)
 		assertTrue(alice.deck.isEmpty(), "yes puts the deck into the discard pile")

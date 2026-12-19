@@ -1569,6 +1569,18 @@ Still needed:
   doing anything else. Sailor does both; "the next time" Durations (Cage, Search) will end
   theirs too.
 
+  **How a response is shown: as what reminds you of it (protocol 41).** At the table, what will happen later is
+  kept in front of you as a reminder: a Duration stays in play, a Boon to receive next turn sits beside you. So the
+  window shows each response as its card only where the card is such a reminder (`remindsOf`, in `Triggers.kt`): in
+  a hand, a play area or on a Tavern mat, set aside, or one of the cards the window is about (a card just gained).
+  An ability whose card has moved on, to a discard pile or a deck, is shown as itself, in its words with its card
+  after them: Blessed Village, gained last turn, with "Receives {card:The Sea's Gift} ({card:Blessed Village})"
+  (or just the card's name, for an ability with no words: Seizer's extra turn, after Clean-up discarded it). Its
+  source is still the card, for the rules and the log; only how it's shown changes. With every response a reminder,
+  the question is a card choice as before; otherwise it's an option question, and each option that's a card says so
+  (`Option.card`, and `Ask.Option.cards` in the protocol), so the client shows those where they are and the rest in
+  a column of their own, OTHER, numbered after them.
+
   **What's in effect, in the status.** The console's `status` ends with an "In effect" list
   (`cli/AbilityText.kt`, `inEffect`), in rich text, the same for everyone. First the whole game's rules, each
   with the card that brought it (`Game.rulesFrom`): "All game: Curses are also Treasures that

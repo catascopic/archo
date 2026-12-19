@@ -77,7 +77,7 @@ class ProtocolRoundTripTest {
 			roundTrip(game, player, choice.prompt, asked(game, choice)) { bot.chooseCards(game, player, choice) }
 
 		override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice) =
-			roundTrip(game, player, choice.prompt, asked(choice)) { bot.chooseOption(game, player, choice) }
+			roundTrip(game, player, choice.prompt, asked(game, choice)) { bot.chooseOption(game, player, choice) }
 
 		override suspend fun chooseOptions(game: Game, player: Player, choice: OptionChoice, count: Int) =
 			roundTrip(game, player, choice.prompt, asked(choice, count)) { bot.chooseOptions(game, player, choice, count) }

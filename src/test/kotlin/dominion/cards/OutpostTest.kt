@@ -216,7 +216,7 @@ class OutpostTest {
 		alice.script.pick(Outpost)
 		alice.script.pick(Seizer)
 		aliceJustEndsTurn() // Village drew a Copper
-		alice.script.pick(first)
+		alice.script.response(first) // an option, not a card: Seizer was discarded in Clean-up
 	}
 
 	@Test

@@ -13,7 +13,7 @@ import kotlinx.coroutines.runBlocking
 class ScriptedDecider : Decider {
 	private sealed interface Step
 	private class PickCards(val defs: List<CardDef>) : Step
-	private class PickOption(val index: Int? = null, val label: String? = null, val value: Any? = null) : Step
+	private class PickOption(val index: Int? = null, val label: String? = null, val value: Any? = null, val response: CardDef? = null) : Step
 	private class Order(val defs: List<CardDef>) : Step
 	private class PickOptions(val labels: List<String> = emptyList(), val values: List<Any> = emptyList()) : Step
 	private class Name(val def: CardDef) : Step
@@ -53,6 +53,15 @@ class ScriptedDecider : Decider {
 	/** Picks the option that is [value] (a card's own choice: `Charm.Choice.GAIN_ANOTHER`), whatever its words. */
 	fun option(value: Enum<*>) {
 		steps += PickOption(value = value)
+	}
+
+	/**
+	 * In a response window asked as options (not all of them cards, see `remindsOf`), picks the ability from a card
+	 * named [card]: offered as the card itself, or, where the card has moved on, in its words with the card after them
+	 * (or just named, with no words of its own).
+	 */
+	fun response(card: CardDef) {
+		steps += PickOption(response = card)
 	}
 
 	/** The next "how many?" question (Butcher's Coffers, paying off Debt, a bid): [amount]. */
@@ -151,9 +160,12 @@ class ScriptedDecider : Decider {
 		val index = when {
 			step.index != null -> step.index
 			step.value != null -> choice.options.indexOfFirst { it.value == step.value }
+			step.response != null -> choice.options.indexOfFirst {
+				it.card?.def == step.response || it.label == step.response.token || it.label.endsWith("(${step.response.token})")
+			}
 			else -> plainLabels(game, choice).indexOf(step.label)
 		}
-		if (index < 0) throw AssertionError("No option \"${step.label ?: step.value}\" for \"${choice.prompt}\": ${choice.labels}")
+		if (index < 0) throw AssertionError("No option \"${step.label ?: step.value ?: step.response}\" for \"${choice.prompt}\": ${choice.labels}")
 		return Answer.Chosen(index)
 	}
 

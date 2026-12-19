@@ -186,6 +186,11 @@ class Response(
 	internal val orderCantMatter: Boolean = false,
 	/** What asks any question it asks as it resolves: its card's definition, or the ability's ([Ability.asker]). */
 	internal val asker: CardShaped? = source?.def,
+	/**
+	 * What it does, in its card's words, if it's an [Ability]'s that has them ([Ability.about]): how it's shown when its
+	 * card is no reminder of it (see [remindsOf]).
+	 */
+	internal val about: CardText? = null,
 	val resolve: suspend () -> Unit,
 ) {
 
@@ -414,19 +419,47 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 			is Occurrence.BuyPhaseStarting, is Occurrence.BuyPhaseEnded, is Occurrence.CleanUpStarting -> null
 		}
 	}
+	// Each response is shown as whatever reminds the player of it: its card, where the card is one (see [remindsOf]), or
+	// else what it is: the ability, in its words (Blessed Village's, gained to the discard pile: "Receives The Sea's
+	// Gift"), or a thing that isn't a card (an Embargo token).
 	val sources = offers.map { it.response.source }.distinct()
-	if (sources.any { it == null }) {
-		// Something that isn't a card is among them (an Embargo token), so they're named rather
-		// than picked from the cards. One option for each distinct thing, with "None" if allowed.
-		val options: List<Offer?> = offers.distinctBy { it.response.source ?: it.response.label } +
-			if (mustChoose) emptyList() else listOf(null)
-		// Not logged: choosing none of the responses could give away a Reaction in hand.
-		val choice = OptionChoice(prompt, options.map { Option(it?.response?.label ?: "None", it) }, subject, step = step)
-		return choose(options, choice, inLog = false)
+	if (sources.all { it != null && game.remindsOf(it, occurrences) }) {
+		val card = chooseCard(prompt, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject, step = step)
+			?: return null
+		return offers.first { it.response.source == card }
 	}
-	val card = chooseCard(prompt, sources.filterNotNull(), Purpose.REACT, optional = !mustChoose, subject = subject, step = step)
-		?: return null
-	return offers.first { it.response.source == card }
+	// Not all cards, so they're options, those that are cards with their cards, for a client to show where they are.
+	// One option for each distinct thing, with "None" if allowed.
+	val options: List<Offer?> = offers.distinctBy { it.response.source ?: it.response.label } +
+		if (mustChoose) emptyList() else listOf(null)
+	val shown = options.map { offer ->
+		val response = offer?.response ?: return@map Option("None", null)
+		val card = response.source
+		when {
+			card == null -> Option(response.label, offer)
+			game.remindsOf(card, occurrences) -> Option(card.token, offer, card = card)
+			// "Receives {card:The Sea's Gift} ({card:Blessed Village})", or just its card's name with no words of its own.
+			else -> Option(response.about?.let { "${Phrasebook.say(it).replaceFirstChar(Char::uppercaseChar)} (${card.token})" } ?: card.token, offer)
+		}
+	}
+	// Not logged: choosing none of the responses could give away a Reaction in hand.
+	return choose(options, OptionChoice(prompt, shown, subject, step = step), inLog = false)
+}
+
+/**
+ * Whether [card] is a reminder of an ability it's the source of, so a response window can show the ability as the
+ * card: the card is where it does what it does, as a physical card would be kept to remind its player. That's a
+ * player's hand (a Reaction), play area (a Duration) or Tavern mat (a Reserve), cards set aside (Horse Traders, a
+ * card Farmhands set aside to play), or one of the cards the window is about (a card just gained, for "when you gain
+ * this"). Anywhere else, a discard pile or a deck, it's just a card that's moved on (Blessed Village, gained last
+ * turn, with a Boon to receive now), and the ability is shown in its own words.
+ */
+internal fun Game.remindsOf(card: Card, occurrences: List<Occurrence>): Boolean {
+	if (occurrences.any { card in it.subjects }) return true
+	val zone = zoneOf(card) ?: return false
+	if (zone is FaceUpZone || zone is FaceDownZone) return true
+	val owner = zone.owner?.let(::player) ?: return false
+	return zone === owner.hand || zone === owner.inPlay || zone === owner.tavernMat
 }
 
 /** What a batch of [occurrences], all of a kind, are, as a question tells it ([Step.React]). */

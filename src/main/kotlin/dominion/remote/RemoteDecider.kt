@@ -194,7 +194,7 @@ class RemoteDecider(
 		ask(game, player, choice.prompt, asked(game, choice))
 
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> =
-		ask(game, player, choice.prompt, asked(choice))
+		ask(game, player, choice.prompt, asked(game, choice))
 
 	override suspend fun chooseOptions(game: Game, player: Player, choice: OptionChoice, count: Int): Answer<List<Int>> =
 		ask(game, player, choice.prompt, asked(choice, count))

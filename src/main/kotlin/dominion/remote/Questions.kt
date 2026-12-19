@@ -122,9 +122,12 @@ internal fun asked(game: Game, choice: BuyChoice) = Asked(
 	}
 }
 
-internal fun asked(choice: OptionChoice) = Asked(Ask.Option(
+internal fun asked(game: Game, choice: OptionChoice) = Asked(Ask.Option(
 	choice.labels.map(::markup), choice.subject?.let(::seenCard), choice.options.map { optionKey(it.value, choice.asker) },
 	step = choice.step?.let(::stepName), reactingTo = (choice.step as? Step.React)?.let { reactingTo(it.occasion) },
+	// Each option's card, with its own zone, when any is one.
+	cards = if (choice.options.none { it.card != null }) emptyList()
+	else choice.options.map { option -> option.card?.let { OfferedCard(it.id, it.def.name, zoneRef(game, game.zoneOf(it)!!)) } },
 )) { reply ->
 	reply.expect<ClientMessage.Option>("an option").index.also { if (it !in choice.options.indices) bad("There's no option $it") }
 }

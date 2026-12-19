@@ -33,7 +33,7 @@ class OptionKeysTest : CardTest(players = 2) {
 	@Test
 	fun `the question and the log's record of the choice carry the keys`() {
 		val choice = OptionChoice("Choose one", listOf(Option("Attack", Minion.Choice.ATTACK), Option("+\$2", Minion.Choice.COINS)))
-		val ask = asked(choice).ask as Ask.Option
+		val ask = asked(game, choice).ask as Ask.Option
 		assertEquals(listOf(Minion.Choice.ATTACK, Minion.Choice.COINS).map(::optionKey), ask.keys)
 
 		// Nobles: +3 Cards, or +2 Actions

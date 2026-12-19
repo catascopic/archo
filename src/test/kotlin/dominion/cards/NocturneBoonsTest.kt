@@ -243,6 +243,22 @@ class NocturneBoonsTest : CardTest(
 		assertTrue(boons.inFrontOf(alice).isEmpty())
 	}
 
+	@Test
+	fun `next turn, the Boon's ability is offered as itself, not as the Blessed Village gone to the discard pile, beside a Duration in play as its card`() {
+		repeat(8) { game.put(alice.deck, Copper) }
+		boons.stack(TheSeasGift)
+		val caravan = { alice.inPlay.single { it.def == Caravan } }
+		play(Caravan)
+		alice.script.option(BlessedVillage.Choice.NEXT_TURN)
+		runBlocking { alice.gains(BlessedVillage) }
+		alice.script.option("Caravan")
+		nextTurn()
+		val choice = alice.script.optionChoices.last()
+		assertEquals(listOf(caravan(), null), choice.options.map { it.card }, "the Duration is its card, in play; the Boon's ability isn't a card")
+		assertTrue(boons.inFrontOf(alice).isEmpty(), "both resolved")
+		assertEquals(5 + 1 + 1, alice.hand.size, "Clean-up's 5, Caravan's card and The Sea's Gift's")
+	}
+
 	// ---- Pixie, Tracker and their Heirlooms ----
 
 	@Test

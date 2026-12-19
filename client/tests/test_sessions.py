@@ -898,6 +898,32 @@ class Sessions(unittest.TestCase):
 		self.assertTrue(lines_with(status, "looking at", "Bot", "1"), "Bot's, which you can't see")
 		self.assertTrue(lines_with(status, "revealed", "Bot", "Estate"))
 
+	def test_an_option_question_with_cards_among_its_options_shows_them_where_they_are_and_the_rest_apart(self):
+		table = view([{"id": 1, "name": "Copper"}])
+		table["players"][0]["inPlay"] = [{"id": 5, "name": "Ghost"}]
+		ghost = {"id": 5, "name": "Ghost", "zone": {"kind": "PLAY", "name": "in play", "owner": 0}}
+		ask = {"type": "option", "step": "react", "options": ["{card:Ghost}", "Receives {card:The Sea's Gift} ({card:Blessed Village})"], "cards": [ghost, None]}
+
+		def question(id_: int) -> dict:
+			return {"type": "question", "id": id_, "player": 0, "prompt": "Start of your turn. Choose which ability resolves next", "coffers": 0, "ask": ask, "view": table}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question(1))
+			c.receive()
+			c.send(question(2))
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		_, shown, received = session(script, ["2", "ghost"])
+		text = "".join(shown)
+		self.assertTrue(lines_with(text, "IN PLAY", "OTHER"), "the card in its zone's column, the rest in a column of their own")
+		self.assertTrue(lines_with(text, "1) Ghost", "2) Receives The Sea's Gift (Blessed Village)"), text)
+		replies = [message for message in received if message.get("type") == "option"]
+		self.assertEqual([1, 0], [reply["index"] for reply in replies], "a number past the cards picks the rest; a name picks its card")
+
 	def test_a_question_of_a_kind_it_does_not_know_leaves_the_game(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Do something new", "coffers": 0,
 					"ask": {"type": "somethingNew"}, "view": view()}

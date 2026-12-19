@@ -133,8 +133,10 @@ sealed interface CardRule {
  * One option in an [OptionChoice]: what it says ([label], for people) and the [value] the card
  * code chose it by, for code (an enum constant such as `CrystalBall.Choice.TRASH`, a card, a
  * Supply pile). A bot compares values, so changing an option's wording can't change what it does.
+ * [card] is the card the option is, if it's one, for a client to show where the card is: a response window's
+ * question among things that aren't all cards (a Duration in play, beside an Embargo token).
  */
-data class Option(val label: String, val value: Any?)
+data class Option(val label: String, val value: Any?, val card: Card? = null)
 
 /**
  * A value that says how it's shown to players as an option: the engine's own (a pile token). A

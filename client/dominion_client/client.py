@@ -1176,6 +1176,8 @@ class Client:
 		# A plain yes or no that isn't about doing something to a card (Chancellor's): no default.
 		if tuple(options) == ("Yes", "No"):
 			return self.ask_yes_no(question, ask, None, lambda yes: reply(0 if yes else 1))
+		if any(card is not None for card in ask.cards):
+			return self.choose_option_in_columns(question, ask)
 
 		def render() -> None:
 			self.line()
@@ -1183,6 +1185,35 @@ class Client:
 			self.show_options(options, question, ask.keys)
 
 		return self.ask(question, render, lambda text: reply(pick_index(text, [self.plain(option) for option in options])))
+
+	def choose_option_in_columns(self, question: dict, ask: OptionAsk) -> dict:
+		"""
+		An option question some of whose options are cards (a response window's: a Duration in play, beside an ability
+		whose card has moved on, shown in its words): the cards where they are, in columns, as for a cards question, and
+		the rest in a column of their own, OTHER, numbered after them.
+		"""
+		view, seat = PlayerView.from_json(question["view"]), question["player"]
+		cards = [card for card in ask.cards if card is not None]
+		index_of = {card.id: i for i, card in enumerate(ask.cards) if card is not None}
+		others = [i for i, card in enumerate(ask.cards) if card is None]
+		_, grouped, labels, shown, names = self.card_columns(view, seat, cards)
+		# The option each number picks: the cards' groups, in the order card_columns numbers them, then the rest.
+		by_number = [index_of[copies[0].id] for copies in grouped] + others
+		words = labels + [self.plain(ask.options[i]) for i in others]
+
+		def render() -> None:
+			self.line()
+			self.show_counters(view, seat)
+			columns = self.card_columns(view, seat, cards)[0]
+			columns.append(Column("OTHER", [(len(grouped) + k + 1, self.rich(ask.options[i])) for k, i in enumerate(others)]))
+			for text in self.screen.columns(columns):
+				self.line(text)
+			self.numbered = {i + 1: copies[0].name for i, copies in enumerate(grouped)}
+			self.show_other_zones(view, seat, shown)
+			self.show_details(names, in_columns=names)
+			self.line(f"{self.prompt(question, ask)} (pick 1)")
+
+		return self.ask(question, render, lambda text: self.reply(question, "option", index=by_number[pick_index(text, words)]))
 
 	def ask_yes_no(self, question: dict, ask: Ask, default: bool | None, reply: Callable[[bool], dict]) -> dict:
 		"""Asks for y or n. With a default, Enter answers it, and the prompt shows it as the capital letter."""

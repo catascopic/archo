@@ -255,7 +255,7 @@ class PossessionTest {
 		game.put(bob.hand, Chapel, Boomerang)
 		alice.script.pick(Chapel)
 		alice.script.pick(Boomerang) // Chapel trashes it
-		alice.script.pick(first) // which when-trash ability resolves first: Boomerang's or Possession's
+		alice.script.response(first) // which when-trash ability resolves first, as an option: Possession was discarded with Alice's turn
 		alice.script.pickNothing() // buy nothing
 		playTurn()
 	}

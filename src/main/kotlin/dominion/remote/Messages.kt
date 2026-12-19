@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 40
+const val PROTOCOL_VERSION = 41
 
 /** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
 const val MAX_NAME_LENGTH = 15
@@ -517,8 +517,10 @@ sealed interface Ask {
 	 * Choose one of [options], each in rich text as the question's prompt is. [keys] says what each is, at the same place,
 	 * for a client with words of its own ([OptionKey]); the card a choice is from is in its keys.
 	 * Reply with [ClientMessage.Option]. [step] "react" is a response window's question among things that
-	 * aren't all cards (an Embargo token's), with [reactingTo]; see [Cards]. Step "putDeckIntoDiscardPile" is
-	 * "Put your deck into your discard pile?", yes or no (Chancellor's).
+	 * aren't all cards (an Embargo token's, or an ability whose card has moved on), with [reactingTo]; see [Cards].
+	 * Step "putDeckIntoDiscardPile" is "Put your deck into your discard pile?", yes or no (Chancellor's).
+	 * [cards] (since protocol 41), when any option is a card, has one for each option: the card it is, with its zone,
+	 * or null for one that isn't. A client may show those in their zones, as for [Cards], and the rest apart.
 	 */
 	@Serializable
 	@SerialName("option")
@@ -528,6 +530,7 @@ sealed interface Ask {
 		val keys: List<OptionKey> = emptyList(),
 		val step: String? = null,
 		val reactingTo: ReactingTo? = null,
+		val cards: List<OfferedCard?> = emptyList(),
 	) : Ask
 
 	/** Choose [count] different ones of [options], together, worded as for [Option]. Reply with [ClientMessage.Options]. */

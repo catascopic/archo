@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 40
+PROTOCOL_VERSION = 41
 
 # The port a server listens on unless told another, and so the one an address with none means: the same as the
 # server's DEFAULT_PORT (Connection.kt).
@@ -389,6 +389,8 @@ class OptionAsk(FromJson):
 	"""
 	Choose one of the options (in rich text, as the question's prompt is), by its index; keys say what each is, at the
 	same place. step "react" is a response window's, with reacting_to; "putDeckIntoDiscardPile" is Chancellor's yes or no.
+	cards, when any option is a card (a response window's Duration in play, beside an ability whose card has moved
+	on), has one for each option: the card it is, with its zone, or None.
 	"""
 
 	DESCRIPTION = "option question"
@@ -398,6 +400,7 @@ class OptionAsk(FromJson):
 	keys: tuple[OptionKey, ...] = ()
 	step: str | None = None
 	reacting_to: ReactingTo | None = None
+	cards: tuple[OfferedCard | None, ...] = ()
 
 
 @dataclass(frozen=True)

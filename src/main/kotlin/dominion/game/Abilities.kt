@@ -602,7 +602,7 @@ class Ability internal constructor(
 	internal fun response(game: Game, needs: List<Tracked> = emptyList(), resolve: suspend () -> Unit) =
 		Response(
 			source?.card, mandatory = true, needs = needs, ability = sameAs ?: this, label = name,
-			orderCantMatter = orderCantMatter, asker = asker,
+			orderCantMatter = orderCantMatter, asker = asker, about = about,
 		) {
 			if ((does as? Triggered)?.once == true) game.abilities.remove(this)
 			resolve()

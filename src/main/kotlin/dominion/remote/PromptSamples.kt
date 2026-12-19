@@ -90,7 +90,7 @@ private class SamplingDecider(private val bot: Decider, private val samples: Mut
 	}
 
 	override suspend fun chooseOption(game: Game, player: Player, choice: OptionChoice): Answer<Int> {
-		note(game, player, choice.prompt, asked(choice))
+		note(game, player, choice.prompt, asked(game, choice))
 		return bot.chooseOption(game, player, choice)
 	}
 
