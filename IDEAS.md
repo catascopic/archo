@@ -1160,7 +1160,7 @@ is asked everything, and again turns them back on, as `details` switches; either
 the settings and the file (with none on, it only lists them). An answer autoplay gave
 that the server rejects is asked of the person, so it can't loop.
 
-- `enter-plays` is the one setting that isn't true or false but a list of card names: the Treasures
+- `treasures` is the one setting that isn't true or false but a list of card names: the Treasures
   Enter plays when playing Treasures, in the list's order, and any other is played by naming it. The
   defaults name only the basic Treasures (Copper, Silver, Gold, Platinum, Potion), so a Treasure with a
   cost or a choice (Spoils, Cursed Gold, Bank, Crown) is the player's to name. A player can add one, in
@@ -2111,7 +2111,7 @@ Round 3 is done:
 - Spoils is used up when played, so playing it is a real choice, unlike any other Treasure.
   When playing Treasures, Enter plays them all except Spoils, and with only Spoils left it plays
   nothing; naming it (or `all`) plays it. The list is a set of names in each client
-  (`KEPT_BY_ENTER`, since replaced by the `enter-plays` setting's basic Treasures), not a flag on the card: it's how the console answers, not a rule of the
+  (`KEPT_BY_ENTER`, since replaced by the `treasures` setting's basic Treasures), not a flag on the card: it's how the console answers, not a rule of the
   game, and it keeps the card definitions and the protocol as they are. Cursed Gold (it gains a
   Curse) is the second, so Enter leaves it in hand too.
 - Hermit's choice is the first to offer cards from two zones at once. The console and the Python

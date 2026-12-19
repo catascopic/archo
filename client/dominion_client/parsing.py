@@ -57,7 +57,7 @@ def count_hint(ask: CardsAsk) -> str:
 
 def kept_by_enter(names: Collection[str], plays: Sequence[str] | None) -> list[str]:
 	"""
-	Which of these Treasures' names Enter leaves in hand: those not in plays (enter-plays, from the settings); with no
+	Which of these Treasures' names Enter leaves in hand: those not in plays (treasures, from the settings); with no
 	list, none.
 	"""
 	return [name for name in names if plays is not None and name not in plays]

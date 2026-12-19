@@ -147,7 +147,7 @@ class TheSettingsFile(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as folder:
 			path = Path(folder) / "dominion.toml"
 			path.write_text(text, encoding="utf-8")
-			settings, problems = load(path)
+			settings, problems = load(path, NOWHERE)  # the file alone, without the defaults
 			return settings.on, [problem.replace(str(path), "FILE") for problem in problems]
 
 	def test_settings_are_on_when_true(self):
@@ -167,10 +167,10 @@ class TheSettingsFile(unittest.TestCase):
 		self.assertEqual(tuple(table[ENTER_PLAYS]), settings.enter_plays)
 		with tempfile.TemporaryDirectory() as folder:
 			defaults, path = Path(folder) / "defaults.toml", Path(folder) / "dominion.toml"
-			defaults.write_text('[autoplay]\ncoin-of-the-realm = true\nenter-plays = ["Copper"]\n', encoding="utf-8")
+			defaults.write_text('[autoplay]\ncoin-of-the-realm = true\ntreasures = ["Copper"]\n', encoding="utf-8")
 			path.write_text('name = "Ann"\n', encoding="utf-8")
 			self.assertEqual((frozenset({"coin-of-the-realm"}), ("Copper",)), (load(path, defaults)[0].on, load(path, defaults)[0].enter_plays))
-			path.write_text('[autoplay]\ncoin-of-the-realm = false\nenter-plays = ["Gold", "Silver"]\n', encoding="utf-8")
+			path.write_text('[autoplay]\ncoin-of-the-realm = false\ntreasures = ["Gold", "Silver"]\n', encoding="utf-8")
 			settings, problems = load(path, defaults)
 			self.assertEqual((frozenset(), ("Gold", "Silver"), []), (settings.on, settings.enter_plays, problems), "the player's own win")
 
@@ -179,8 +179,8 @@ class TheSettingsFile(unittest.TestCase):
 		self.assertEqual(frozenset({"coin-of-the-realm"}), on, "the rest still counts")
 		self.assertEqual([
 			"FILE: there's no setting [colors], so it's left out.",
-			"FILE: there's no autoplay setting 'coin-of-realm', so it's left out. There are: coin-of-the-realm, enter-plays.",
-			"FILE: there's no autoplay setting 'royal-seal', so it's left out. There are: coin-of-the-realm, enter-plays.",
+			"FILE: there's no autoplay setting 'coin-of-realm', so it's left out. There are: coin-of-the-realm, treasures.",
+			"FILE: there's no autoplay setting 'royal-seal', so it's left out. There are: coin-of-the-realm, treasures.",
 		], problems)
 		on, problems = self.loaded("[autoplay]\ncoin-of-the-realm = 1\n")
 		self.assertEqual((frozenset(), ["FILE: autoplay setting 'coin-of-the-realm' should be true or false, so it's left out."]), (on, problems))
@@ -188,10 +188,10 @@ class TheSettingsFile(unittest.TestCase):
 	def test_the_treasures_enter_plays_are_a_list_of_names(self):
 		with tempfile.TemporaryDirectory() as folder:
 			path = Path(folder) / "dominion.toml"
-			path.write_text('[autoplay]\nenter-plays = ["Copper", "Gold"]\n', encoding="utf-8")
+			path.write_text('[autoplay]\ntreasures = ["Copper", "Gold"]\n', encoding="utf-8")
 			settings, problems = load(path)
 			self.assertEqual((("Copper", "Gold"), []), (settings.enter_plays, problems), "in order")
-			path.write_text('[autoplay]\nenter-plays = "Gold"\n', encoding="utf-8")
+			path.write_text('[autoplay]\ntreasures = "Gold"\n', encoding="utf-8")
 			settings, problems = load(path, NOWHERE)
 			self.assertEqual((None, 1), (settings.enter_plays, len(problems)))
 

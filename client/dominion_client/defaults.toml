@@ -2,7 +2,7 @@
 
 # Your name in games, up to 15 characters (--name gives another for one game), and the server to join
 # when none is given ("host", or "host:port"). Each is asked for and written here the first time.
-# name = "default"
+# name = "Bobby"
 # server = "127.0.0.1"
 
 [autoplay]
@@ -11,4 +11,4 @@
 coin-of-the-realm = true
 
 # The Treasures Enter plays, in this order, when you're playing Treasures. Play any other by picking it.
-enter-plays = ["Copper", "Silver", "Gold", "Platinum", "Potion"]
+treasures = ["Copper", "Silver", "Gold", "Platinum", "Potion"]

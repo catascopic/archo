@@ -7,7 +7,7 @@ from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 
 from . import menu
-from .autoplay import ENTER_PLAYS, SETTINGS, Autoplay
+from .autoplay import AUTOPLAY_TREASURES, SETTINGS, Autoplay
 from .events import EventRenderer
 from .messages import (
 	Ask, AmountAsk, BoonsInfo, BuyAsk, HexesInfo, CardsAsk, Cost, GameOver, NameAsk, OfferedCard, OptionAsk, OptionKey, OptionsAsk, OrderAsk, PaymentAsk, PlayerView, SeenCard, YesNoAsk, ZoneRef, ask_from_json,
@@ -911,9 +911,9 @@ class Client:
 			self.numbered = {i + 1: copies[0].name for i, copies in enumerate(grouped)}
 			self.show_other_zones(view, seat, shown)
 			self.show_details(names, in_columns=names)
-			self.line(f"{self.prompt(question, ask)} {range_hint(ask, play_all, self.autoplay.enter_plays)}")
+			self.line(f"{self.prompt(question, ask)} {range_hint(ask, play_all, self.autoplay.autoplay_treasures)}")
 
-		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels, self.autoplay.enter_plays)))
+		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, play_all, labels, self.autoplay.autoplay_treasures)))
 
 	def card_columns(
 		self, view: PlayerView, seat: int, options: Sequence[OfferedCard],
@@ -1596,15 +1596,15 @@ class Client:
 		for setting in SETTINGS:
 			state = "on " if setting.name in self.autoplay.on else "off"
 			self.line(f"  {setting.name.ljust(width)}  {state}  {setting.about}")
-		if self.autoplay.enter_plays is not None:
-			self.line(f"  {ENTER_PLAYS} = {", ".join(self.autoplay.enter_plays)}: the Treasures Enter plays, in that order; name any other.")
+		if self.autoplay.autoplay_treasures is not None:
+			self.line(f"  {AUTOPLAY_TREASURES} = {", ".join(self.autoplay.autoplay_treasures)}: the Treasures Enter plays, in that order; name any other.")
 
 	def show_help(self) -> None:
 		self.line()
 		self.line("Answer with option numbers or card names: any unambiguous start works (\"sil\" for Silver).")
 		self.line("Separate several with spaces or commas. Repeat one to take more copies: \"copper copper\" or \"1 1\".")
 		self.line("  all      choose every option")
-		self.line("  Enter    choose nothing (when playing Treasures: play the Treasures enter-plays in dominion.toml names); at (y/N) or (Y/n), the capital one")
+		self.line("  Enter    choose nothing (when playing Treasures: play the Treasures listed in treasures in dominion.toml); at (y/N) or (Y/n), the capital one")
 		self.line("  done     when playing Treasures: stop, keeping the rest in hand (0 too)")
 		self.line("  cards    what the numbered cards here do; 'cards all', every card in the game; or some, by number or name: cards 1 3 throne room ('card' too)")
 		self.line("  info     what the cards in this question do: your hand, in play, the cards to choose from, the kingdom")

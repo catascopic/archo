@@ -11,7 +11,7 @@ The settings are in dominion.toml, in the client's folder (the one with the domi
 
 What it doesn't say, defaults.toml in the package does: every setting, as a new dominion.toml starts out.
 
-One more setting is a list of card names, not true or false: enter-plays, the Treasures Enter plays, in that
+One more setting is a list of card names, not true or false: treasures, the Treasures Enter plays, in that
 order, when you're playing Treasures (any other you name to play it). Unlike the others it isn't turned off by
 the 'autoplay' command: it only says what Enter means. With no list at all, Enter plays every Treasure on offer.
 """
@@ -29,7 +29,7 @@ SETTINGS_FILE = "dominion.toml"
 DEFAULTS_FILE = Path(__file__).resolve().parent / "defaults.toml"
 # The file's settings outside [autoplay]: the player's own (see settings.py), which autoplay leaves alone.
 PLAYER_SETTINGS = ("name", "server")
-ENTER_PLAYS = "enter-plays"
+AUTOPLAY_TREASURES = "treasures"
 
 # What a setting does when it's on: the reply to the question, or None to ask the player after all.
 type Rule = Callable[[dict, Ask, PlayerView, CardBook], dict | None]
@@ -80,7 +80,7 @@ class Autoplay:
 
 	on: frozenset[str] = frozenset()
 	path: Path | None = None
-	enter_plays: tuple[str, ...] | None = None  # the Treasures Enter plays, in order; None if no file says (all of them)
+	autoplay_treasures: tuple[str, ...] | None = None  # the Treasures Enter plays, in order; None if no file says (all of them)
 
 	def answer(self, question: dict, ask: Ask, view: PlayerView, book: CardBook) -> dict | None:
 		"""The reply to question, if a setting that's on answers it; otherwise None, to ask the player."""
@@ -116,7 +116,7 @@ def load(path: Path | None = None, defaults: Path = DEFAULTS_FILE) -> tuple[Auto
 	path = path or client_folder() / SETTINGS_FILE
 	names = [setting.name for setting in SETTINGS]
 	on: set[str] = set()
-	enter_plays = None
+	autoplay_treasures = None
 	problems: list[str] = []
 	for file in (defaults, path):  # the player's own last, so theirs win
 		data, wrong = read_toml(file)
@@ -127,17 +127,17 @@ def load(path: Path | None = None, defaults: Path = DEFAULTS_FILE) -> tuple[Auto
 			problems.append(f"{file}: autoplay should be a table, [autoplay], so it's left out.")
 			continue
 		for key, value in table.items():
-			if key == ENTER_PLAYS:
+			if key == AUTOPLAY_TREASURES:
 				if isinstance(value, list) and all(isinstance(name, str) for name in value):
-					enter_plays = tuple(value)
+					autoplay_treasures = tuple(value)
 				else:
 					problems.append(f"{file}: autoplay setting {key!r} should be a list of card names, so it's left out.")
 			elif key not in names:
-				problems.append(f"{file}: there's no autoplay setting {key!r}, so it's left out. There are: {", ".join([*names, ENTER_PLAYS])}.")
+				problems.append(f"{file}: there's no autoplay setting {key!r}, so it's left out. There are: {", ".join([*names, AUTOPLAY_TREASURES])}.")
 			elif not isinstance(value, bool):
 				problems.append(f"{file}: autoplay setting {key!r} should be true or false, so it's left out.")
 			elif value:
 				on.add(key)
 			else:
 				on.discard(key)
-	return Autoplay(frozenset(on), path, enter_plays), problems
+	return Autoplay(frozenset(on), path, autoplay_treasures), problems
