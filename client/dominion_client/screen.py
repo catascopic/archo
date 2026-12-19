@@ -117,6 +117,7 @@ MIN_TEXT_WIDTH = 30  # the narrowest a card's text is wrapped to (Screen.card_ta
 
 
 TYPES_PER_LINE = 2  # how many of a card's types go on a line, at most (split_types)
+TYPES_INDENT = 2  # how far a card's types are indented under its name, in 'cards'
 
 
 def split_types(types: Sequence[str], width: int) -> list[str]:
@@ -300,21 +301,22 @@ class Screen:
 	def card_table(self, painted: Sequence[tuple[str, str]], indent: int = 2) -> list[str]:
 		"""
 		What 'cards' shows of these cards (each its name and its name as shown, painted as what it is), as lines:
-		each card's name and cost over its types on the left, its text on the right, wrapped to fit the screen. The
-		types go on as many lines as they need under the cost too, two to a line at most, split after a hyphen.
+		each card's name and cost over its types (indented under the name) on the left, its text on the right, wrapped to
+		fit the screen. The types go on as many lines as they need under the cost too, two to a line at most, split after
+		a hyphen.
 		"""
 		names = [name for name, _ in painted]
 		costs = [self.cost(self.book.printed_cost(name)) for name in names]
 		name_width = max((len(name) for name in names), default=0)
 		cost_width = max((self.shown_width(cost) for cost in costs), default=0)
-		# As wide as a name and its cost, or as the longest type, which can't be split.
+		# As wide as a name and its cost, or as the longest type (which can't be split) indented under it.
 		longest_type = max((len(card_type) for name in names for card_type in self.book.printed_types(name)), default=0)
-		left_width = max(name_width + (2 + cost_width if cost_width else 0), longest_type)
+		left_width = max(name_width + (2 + cost_width if cost_width else 0), TYPES_INDENT + longest_type)
 		text_width = max(MIN_TEXT_WIDTH, self.available_width() - indent - left_width - COLUMN_GAP)
 		lines = []
 		for (name, shown), cost in zip(painted, costs):
 			left = [f"{shown}{" " * (name_width - len(name))}  {cost}".rstrip() if cost else shown]
-			left += split_types(self.book.printed_types(name), left_width)
+			left += [" " * TYPES_INDENT + types for types in split_types(self.book.printed_types(name), left_width - TYPES_INDENT)]
 			right = self.card_text_lines(name, text_width)
 			lines += self.side_by_side([left, right], [left_width, text_width], indent)
 		return lines

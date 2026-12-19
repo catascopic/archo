@@ -61,8 +61,8 @@ class ShowingCosts(unittest.TestCase):
 	def test_a_landmark_with_no_cost_is_described_without_one(self):
 		screen = Screen("plain", width=100)
 		screen.book = CardBook(["Copper"], landmarks=["Wall"])
-		# The column as wide as "Landmark", the text three after it.
-		self.assertEqual(["  Wall       When scoring, -1{VP} per card you have after the first 15.", "  Landmark"], screen.card_table([("Wall", "Wall")]))
+		# The column as wide as "Landmark" indented under the name, the text three after it.
+		self.assertEqual(["  Wall         When scoring, -1{VP} per card you have after the first 15.", "    Landmark"], screen.card_table([("Wall", "Wall")]))
 
 	def test_a_cards_text_shows_the_cards_it_names_painted(self):
 		plain_screen = Screen("plain")
@@ -307,9 +307,12 @@ class CardTable(unittest.TestCase):
 		self.assertTrue(lines_with_all(lines[-2], "Village", "+1 Card, +2 Actions"), "bonuses together")
 
 	def test_types_go_two_to_a_line(self):
-		lines = self.table(["Gold", "Bridge Troll"], 60)
-		types = [line.strip().split("  ")[0] for line in lines[3:5]]
+		lines = self.table(["Philosopher's Stone", "Bridge Troll"], 70)  # a long name, for room for two types under it
+		troll = next(i for i, line in enumerate(lines) if "Bridge Troll" in line)
+		types = [line.strip().split("  ")[0] for line in lines[troll + 1:troll + 3]]
 		self.assertEqual(["Action-Duration-", "Attack"], types, lines)
+		name_at = lines[troll].index("Bridge Troll")
+		self.assertTrue(all(line.index(types[i]) == name_at + 2 for i, line in enumerate(lines[troll + 1:troll + 3])), "indented under the name")
 		self.assertEqual(["Action-Duration-", "Attack"], split_types(["Action", "Duration", "Attack"], 40), "two at most, however wide")
 		self.assertEqual(["Action-", "Duration-", "Attack"], split_types(["Action", "Duration", "Attack"], 12), "fewer if they don't fit")
 

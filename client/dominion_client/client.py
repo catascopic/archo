@@ -1555,7 +1555,7 @@ class Client:
 			*((state, screen.paint_state(state)) for state in book.states),
 		]
 		self.line()
-		for text in screen.card_table(painted):
+		for text in screen.card_table(painted, indent=0):  # at the left edge: the table is all there is
 			self.line(text)
 
 	def cards_command(self, words: Sequence[str], numbered: dict[int, str]) -> None:
@@ -1574,7 +1574,7 @@ class Client:
 	def show_some_cards(self, names: Sequence[str]) -> None:
 		"""What these cards do, in the table 'cards' shows them all in."""
 		self.line()
-		for text in self.screen.card_table([(name, self.screen.paint_thing(name)) for name in dict.fromkeys(names)]):
+		for text in self.screen.card_table([(name, self.screen.paint_thing(name)) for name in dict.fromkeys(names)], indent=0):
 			self.line(text)
 
 	def card_names(self, words: Sequence[str], numbered: dict[int, str]) -> list[str]:

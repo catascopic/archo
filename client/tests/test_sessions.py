@@ -572,6 +572,15 @@ class Sessions(unittest.TestCase):
 		self.assertTrue(lines_with(zones, "HAND", "ISLAND MAT", "BOT'S NATIVE VILLAGE MAT"), zones)
 		self.assertTrue(lines_with(zones, "Copper", "Estate", "2"), "under each its cards, or how many")
 
+	def test_cards_starts_each_card_at_the_left_edge(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS)
+		client.cards_command(["smithy", "gold"], {})
+		lines = "".join(shown).splitlines()
+		self.assertTrue(any(line.startswith("Smithy") for line in lines), lines)
+		self.assertTrue(any(line.startswith("Gold") for line in lines), lines)
+
 	def test_a_zone_set_aside_by_a_card_is_titled_with_the_card_in_its_color(self):
 		shown = []
 		client = Client(Screen(write=shown.append, colors=True), lambda: None)
