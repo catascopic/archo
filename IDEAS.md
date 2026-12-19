@@ -1200,6 +1200,15 @@ is asked everything, and again turns them back on, as `details` switches; either
 the settings and the file (with none on, it only lists them). An answer autoplay gave
 that the server rejects is asked of the person, so it can't loop.
 
+**Manual mode, for one decision.** An answer with `-m` (or `--manual`) in it, anywhere ("2 -m"), turns
+autoplay off until a question the person would be asked anyway: every question autoplay would have answered
+meanwhile is asked instead, said so, and the first one it wouldn't have ends it. It's for a decision whose
+consequences a setting can't see coming: Ironworks a Silver for the $, then exchange it for a Changeling,
+which `changeling` would otherwise decline. Going back to a question by undo puts manual mode back as it was
+when that question was asked (`Client.manual_before`): undoing the answer that said `-m` takes manual mode back
+with it, and going back to a question asked in manual mode keeps it on. A flag, not a word: a dash can't start a card's name or a
+number, so it can't be read as part of the answer, whatever cards are added; the menu's options are dashes too.
+
 - `treasures` is the one setting that isn't true or false but a list of card names: the Treasures
   Enter plays when playing Treasures, in the list's order, and any other is played by naming it. The
   defaults name only the basic Treasures (Copper, Silver, Gold, Platinum, Potion), so a Treasure with a

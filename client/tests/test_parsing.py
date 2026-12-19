@@ -3,13 +3,19 @@
 import unittest
 
 from dominion_client.parsing import (
-	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, pick_index, range_hint,
+	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, pick_index, range_hint, without_manual_flag,
 )
 
 from .fixtures import card, cards_ask, grouped_by_name
 
 
 class ReadingWhatsTyped(unittest.TestCase):
+	def test_m_is_taken_off_an_answer_wherever_it_is(self):
+		self.assertEqual(("2", True), without_manual_flag("2 -m"))
+		self.assertEqual(("silver gold", True), without_manual_flag("--MANUAL silver gold"))
+		self.assertEqual(("", True), without_manual_flag("-m"), "alone, it's Enter in manual mode")
+		self.assertEqual(("2", False), without_manual_flag("2"))
+
 	def test_an_option_is_picked_by_number_name_or_the_start_of_one(self):
 		names = ["Silver", "Smithy", "Throne Room"]
 		self.assertEqual(1, pick_index("2", names))

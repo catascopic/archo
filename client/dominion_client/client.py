@@ -18,7 +18,7 @@ from .rejoin import Rejoin, delete as delete_rejoin, save as save_rejoin
 from .parsing import (
 	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, parse_yes_no, pick_index, range_hint, squash,
 	written_payment,
-	to_int, tokens,
+	to_int, tokens, without_manual_flag,
 )
 from .result import result_lines
 from .screen import NAME_WIDTH, TYPE_ORDER, CardBook, Column, Screen, collapse_repeats, join_bonuses, plain
@@ -119,6 +119,12 @@ class Client:
 		self.details = False  # whether every question says what the cards in it do, as 'info' does (the 'details' command)
 		self.info_names: list[str] = []  # the cards in the question shown last, for 'info': set as it's shown (see show_details)
 		self.numbered: dict[int, str] = {}  # the card each number in the question shown last picks, for 'card 2': set as it's shown
+		# Answering with -m turns autoplay off until a question the person would be asked anyway ("2 -m": Ironworks a
+		# Silver, then exchange it for a Changeling), so it asks what it would have answered meanwhile.
+		self.manual = False
+		# Whether manual mode was on as each question was asked (by its id), so going back to one by undo puts it back as
+		# it was then: undoing the answer that said -m takes manual mode back with it.
+		self.manual_before: dict[int, bool] = {}
 		self.last_pick: SupplyPick | None = None  # the person's last pick from the Supply, for autoplay (Changeling's)
 		self.autoplay_paused = False  # whether the person has turned autoplay off for now, to be asked everything (the 'autoplay' command)
 		# The ids of the questions the person answered (not autoplay), in order: 'undo' goes back to the last.
@@ -606,6 +612,8 @@ class Client:
 		self.ask_again = None  # the question asked again is the one undone to, which comes next
 		back_to = message["question"]
 		by = message.get("by", self.you)  # an older server sends it only to the player who undid
+		# Manual mode as it was when the question gone back to was asked (if it was: someone else's undo may take back none).
+		self.manual = self.manual_before.get(back_to, self.manual)
 		kept = [question for question in self.answered if question < back_to]
 		taken_back = len(self.answered) - len(kept)  # of the answers the person typed
 		self.answered = kept
@@ -826,7 +834,11 @@ class Client:
 					elif words and words[0] == "debt":
 						reply = self.reply(question, "payOffDebt", count=self.debt_to_pay_off(question, view, words[1:]))
 					else:
+						text, manual = without_manual_flag(text)
 						reply = parse(text)
+						if manual:
+							self.manual = True
+							self.line("Manual: autoplay will ask you instead, until a question you'd be asked anyway.")
 				except BadInput as e:
 					self.line(str(e))
 					continue
@@ -857,8 +869,13 @@ class Client:
 		"""
 		ask = ask_from_json(question["ask"])
 		if autoplay:
+			self.manual_before[question["id"]] = self.manual
 			automatic = self.autoplayed(question)
-			if automatic is not None:
+			if automatic is None:
+				self.manual = False  # a question they'd be asked anyway: manual mode, if it was on, ends with it
+			elif self.manual:
+				self.line("Manual: asked, though autoplay would have answered this.")
+			else:
 				return automatic
 		rang, self.rang = self.rang, False
 		if self.waited:
@@ -1689,6 +1706,7 @@ class Client:
 		self.line("  coffers  on your turn, at any question: spend Coffers for +{$1} each (\"coffers 2\"; alone, 1)")
 		self.line("  debt     on your turn, at any question: pay off Debt, {$1} each (\"debt 2\"; alone, all you can)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
+		self.line("  -m       with an answer (\"2 -m\"): be asked what autoplay would answer, until a question you'd be asked anyway")
 		self.line("  undo     undo your last decision, or n decisions (\"undo 3\": your last 3), taking back everyone's moves since")
 		if self.undo_rule != "free":
 			self.line("  + / -    allow or refuse someone else's undo, when they ask (or allow / refuse)")

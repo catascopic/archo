@@ -19,6 +19,20 @@ def tokens(text: str) -> list[str]:
 	return [word for word in re.split(r"[,\s]+", text) if word]
 
 
+# What an answer ends or starts with to say: don't autoplay until a question I'd be asked anyway (manual mode).
+MANUAL_FLAGS = ("-m", "--manual")
+
+
+def without_manual_flag(text: str) -> tuple[str, bool]:
+	"""
+	The answer typed, without -m (or --manual), and whether it had one: "2 -m" is "2", in manual mode. A dash can't
+	start a card's name or an option number, so it can't be mistaken for part of the answer.
+	"""
+	words = text.split()
+	kept = [word for word in words if word.lower() not in MANUAL_FLAGS]
+	return " ".join(kept), len(kept) < len(words)
+
+
 def to_int(word: str) -> int | None:
 	try:
 		return int(word)

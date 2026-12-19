@@ -166,6 +166,28 @@ class TheClientAutoplays(unittest.TestCase):
 		off, _ = self.client(["1"], on=frozenset())
 		self.assertEqual(CALLED, off.handle(calling(actions=1)))
 
+	def test_an_answer_with_m_has_autoplay_ask_until_a_question_asked_anyway(self):
+		client, _ = self.client(["1 -m", "1", "1"])
+		self.assertEqual(CALLED, client.handle(calling(actions=0)), "asked anyway, answered with -m: the answer is still 1")
+		self.assertEqual(CALLED, client.handle(calling(actions=1)), "autoplay would decline this, but it's asked")
+		self.assertEqual(CALLED, client.handle(calling(actions=0)), "asked anyway: manual mode ends with it")
+		self.assertEqual(DECLINED, client.handle(calling(actions=1)), "autoplay answers again")
+
+	def test_undoing_the_answer_that_said_m_takes_manual_mode_back(self):
+		client, _ = self.client(["1 -m", "1"])
+		self.assertEqual(CALLED, client.handle(calling(actions=0)), "answered with -m")
+		client.handle({"type": "undone", "question": 7, "events": 0})
+		self.assertEqual(CALLED, client.handle(calling(actions=0)), "asked again, answered without -m")
+		self.assertEqual(DECLINED, dict(client.handle(dict(calling(actions=1), id=8)), question=7), "autoplay answers: manual mode went with the undone answer")
+
+	def test_going_back_to_a_question_inside_manual_mode_keeps_it(self):
+		client, _ = self.client(["1 -m", "1", "1", "1"])
+		client.handle(calling(actions=0))  # -m
+		client.handle(dict(calling(actions=1), id=8))  # asked, in manual mode
+		client.handle({"type": "undone", "question": 8, "events": 0})
+		client.handle(dict(calling(actions=1), id=8))  # asked again, as undone to
+		self.assertEqual(CALLED, dict(client.handle(dict(calling(actions=1), id=9)), question=7), "manual mode was on when 8 was asked, so still on")
+
 	def test_the_bell_waits_for_a_question_the_person_is_asked(self):
 		client, shown = self.client(["1"])
 		client.handle({"type": "waiting", "player": 1})

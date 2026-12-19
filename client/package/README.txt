@@ -37,7 +37,8 @@ Your settings
 -------------
 dominion.toml, in this folder, is made the first time you play, and explains each setting: your
 name, the server to join, and autoplay (questions answered for you where one answer is clearly
-right). Open it in any text editor.
+right). Open it in any text editor. To be asked what autoplay would answer, just after one decision,
+add -m to that answer ("2 -m"): you're asked until a question you'd be asked anyway.
 
 Leaving and coming back
 -----------------------
