@@ -22,6 +22,12 @@ import kotlinx.serialization.json.Json
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
 const val PROTOCOL_VERSION = 39
 
+/** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
+const val MAX_NAME_LENGTH = 15
+
+/** Why a name longer than [MAX_NAME_LENGTH] is refused. */
+val nameTooLong = "A name is $MAX_NAME_LENGTH characters at most"
+
 /**
  * How messages are written: the kind in "type", values left out when they're null (a card nobody
  * saw), defaults written out so a client can rely on every other field, and fields a client

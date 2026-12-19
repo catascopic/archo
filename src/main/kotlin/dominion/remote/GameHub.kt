@@ -118,6 +118,8 @@ class GameHub(
 			else hosted.room.talkTo(connection, hello)
 		} else if (hello.name.isNullOrBlank()) {
 			connection.send(ServerMessage.Error("Say a name, to create or join a game, or a token to come back to one"))
+		} else if (hello.name.trim().length > MAX_NAME_LENGTH) {
+			connection.send(ServerMessage.Error(nameTooLong))
 		} else {
 			choose(connection, hello)
 		}

@@ -1,5 +1,5 @@
 """
-The file the client keeps in its working directory to come back to a game: where, as whom, and
+The file the client keeps in its folder (beside dominion.toml) to come back to a game: where, as whom, and
 with what token. It's written once the server has seated the player, so it's there however they
 leave (quitting, a crash, a lost connection), and removed when the game is over or the server
 says the token is no good. Starting the client with no name or token reads it.

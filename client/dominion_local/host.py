@@ -10,15 +10,15 @@ as the first to join, see the kingdom and choose it (Enter plays it, r deals ano
 	python -m dominion_local.host 2 Alice -b big             with a bot too
 
 console.bat, in the folder above the Kotlin project, opens a console where `host 2 Alice` runs
-this, and `join Bob` joins the game from another console on this machine. From another machine:
-`python dominion.pyz ADDRESS --name Bob`.
+this, and `join Bob` joins the game from another console on this machine. From another machine, the
+client's download (make_package.py): `Dominion.bat ADDRESS`.
 
 The server runs as long as this does, as in a local game (local.py, whose code this shares): when
 you leave, the game ends for everyone. One server takes one port, so a second game at once needs another
 (--port).
 
-It works only from the source tree, beside the Kotlin project it builds and runs, so make_pyz.py
-keeps it in a package of its own, dominion_local, which dominion.pyz leaves out.
+It works only from the source tree, beside the Kotlin project it builds and runs, so it's in a
+package of its own, dominion_local, which the client's download (make_package.py) leaves out.
 """
 
 import argparse
@@ -42,7 +42,7 @@ def how_to_join(port: int, machine: str) -> list[str]:
 	elsewhere = machine if port == DEFAULT_PORT else f"{machine}:{port}"
 	return [
 		f"The others join with `join NAME{address}` in an ARCHO console on this machine,",
-		f"or from another machine with `python dominion.pyz {elsewhere} --name NAME` (or this machine's IP address).",
+		f"or from another machine with the client's download, `Dominion.bat {elsewhere}` (or this machine's IP address).",
 		"The game lasts as long as you're in it: when you leave, the server stops.",
 	]
 

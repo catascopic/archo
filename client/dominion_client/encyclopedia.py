@@ -2,7 +2,7 @@
 The encyclopedia of cards, Events and Landmarks: what each one is as printed (its cost, types and
 text), which the server doesn't send. It's encyclopedia.json, in this package beside this file (the Kotlin
 project writes it there: `dominion encyclopedia`), an array with an object for each set (see Encyclopedia.kt
-there for the format). So the package is all the client needs, as a folder or in the archive make_pyz.py makes.
+there for the format). So the package is all the client needs, as it is in the download make_package.py makes.
 """
 
 import functools

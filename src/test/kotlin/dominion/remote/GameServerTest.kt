@@ -173,6 +173,7 @@ class GameServerTest {
 				}
 				refused(ClientMessage.Hello(99, name = "Cal"), "This server speaks protocol $PROTOCOL_VERSION, not 99")
 				refused(ClientMessage.Hello(PROTOCOL_VERSION, name = " "), "Say a name to join, or a token to come back")
+				refused(ClientMessage.Hello(PROTOCOL_VERSION, name = "A".repeat(MAX_NAME_LENGTH + 1)), nameTooLong)
 				refused(ClientMessage.Hello(PROTOCOL_VERSION, token = "made up"), "No one in this game has that token")
 				refused(ClientMessage.Hello(PROTOCOL_VERSION, name = "ann"), "ann is taken")
 				refused(ClientMessage.Hello(PROTOCOL_VERSION, name = "BOT"), "BOT is taken")

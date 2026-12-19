@@ -164,11 +164,11 @@ class Hosting(unittest.TestCase):
 		told = how_to_join(7777, "desk")
 		# The commands to type, here and on another machine.
 		self.assertIn("join NAME", told[0])
-		self.assertIn("python dominion.pyz desk --name NAME", told[1])
+		self.assertIn("Dominion.bat desk", told[1])
 		# On another port, it's in them.
 		told = how_to_join(7000, "desk")
 		self.assertIn("join NAME localhost:7000", told[0])
-		self.assertIn("python dominion.pyz desk:7000 --name NAME", told[1])
+		self.assertIn("Dominion.bat desk:7000", told[1])
 
 
 # The start script installDist builds, which the local game runs.

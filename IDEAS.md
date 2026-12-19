@@ -199,7 +199,7 @@ from the name, `slug_of` in the Python client). What differs from the printed ca
 view: `typesNow` (now against the *printed* types, so Charlatan's Curses are in it all game) and the new
 `costsNow` (name to cost, for the cards that cost something other than printed: Bridge, Quarry, Highway,
 cost tokens), so a question's cards cost what the view of that question says. The Python client reads the
-file as `encyclopedia.py`, from the package itself (so in the `dominion.pyz` too), and shows a card's text from it, its paragraphs divided by " / ".
+file as `encyclopedia.py`, from the package itself (so in the download too), and shows a card's text from it, its paragraphs divided by " / ".
 
 **Structured prompts, a card choice's first (protocol 23).** A card question (`Ask.Cards`) has `wording`, what the
 engine's own prompt was worded from, for a client with words of its own: `allowed`, a `SpecInfo` (the
@@ -1038,13 +1038,27 @@ Decided along the way:
 
 ### The Python client
 
-Standard library only, and sent as one file so it's copied to another machine and run:
-`python dominion.pyz host --name Max` (or `--token` to come back). It started as one
+Standard library only, so it's copied to another machine and run with nothing but Python. It started as one
 `dominion_client.py`, and was split into a package once it passed 1,400 lines, with autoplay
-settings still to come. `client/make_pyz.py` zips the package into `dominion.pyz` (the
-standard library's `zipapp`: Python runs a zip that has a `__main__.py`), with a `__main__.py`
-of its own that passes on `main()`'s exit status, which zipapp's generated one drops. In the
-client folder, `python -m dominion_client` runs the package directly. The modules, each using
+settings still to come. It was sent as one file for a while, `dominion.pyz` (a zip of the package that Python
+runs, the standard library's `zipapp`); now it's a folder, zipped (`client/make_package.py`): `Dominion.bat`,
+`README.txt` and the package, from `client/package/` and the package itself. A folder because the download is a
+zip anyway: the code can be read, and an error names a file there. `Dominion.bat` goes to its own folder and
+runs `python -m dominion_client` (the Python launcher, `py -3`, if it's there), after checking for Python 3.12,
+and waits before closing when it was double-clicked (`%CMDCMDLINE%` names it then). In the client folder,
+`python -m dominion_client` runs the package the same way.
+
+**What's kept in the client's folder**, the one with the package in it, wherever the client is started from:
+`dominion.toml`, the player's settings, and `dominion-rejoin.json`, the way back to a game. The download has
+neither, so a new version unzipped over an old one keeps them: the first time the client runs with no name, it
+asks one and writes the file, every setting in it explained and turned off but the name (`settings.py`). Python
+reads TOML but doesn't write it, so the name is written by changing only its line (or adding it at the top,
+before any table), which leaves the rest, notes too, as it was. The name is the player's, all game and the next:
+`--name` gives another for one game, without keeping it. The file can name a server, joined when none is given;
+and a download can come with one (`make_package.py --server`, as `dominion_client/defaults.toml`), which the
+player's own file overrides, and which a new download replaces, since it's the download's and not the player's.
+A name is 15 characters at most (`MAX_NAME_LENGTH`, in `Messages.kt` and `settings.py`): the client asks again
+for a longer one, and the server (`serve` and the hub) refuses one, so another client can't send one either. The modules, each using
 only ones before it: `messages`, `parsing` (what's typed), `screen` (how things are shown, and
 `CardBook`), `autoplay` (below), `menu` (a hub's games, and creating or joining one),
 `connection`, `client` (`Client`), `main` (the command line and reconnecting).
@@ -1068,7 +1082,7 @@ already shown. `quit` just leaves: the game waits, and the token brings the play
 Its tests (`client/tests`, a test module for each of the package's, run with `python -m unittest`
 in the client folder) check the messages and the input rules, and whole sessions against a fake
 server on a real socket: a game, a rejected reply, Coffers, a dropped connection, a refused
-hello, and quitting. One makes the `.pyz` and runs it from another folder.
+hello, and quitting. One makes the download and runs it from another folder.
 
 It waits for the server in half-second slices, not one blocking read: on Windows, Ctrl+C can't
 interrupt a read from a socket, so it did nothing until the next message came. Since a file from
@@ -1129,8 +1143,8 @@ player leaves, so there's no "come back with --token", and no waiting to reconne
 **Autoplay** (`dominion_client/autoplay.py`), as dominion.games has it: the client answers some
 questions itself, each kind only if the player turns it on, so the engine keeps offering every
 legal choice and a player who wants them all still gets asked. There will be many settings, so
-they're in a file, not on the command line: `dominion.toml` in the client's folder (next to
-`dominion.pyz`, or the folder with the package), read with the standard library's `tomllib`,
+they're in a file, not on the command line: `dominion.toml` in the client's folder (the one with
+the package in it), read with the standard library's `tomllib`,
 under `[autoplay]`, each a name and true or false. No file: all off. A setting or table it doesn't
 know, or a value that isn't true or false, is said at the start and left off; the rest still
 count. The `autoplay` command turns them all off for now, so the person takes full control and
@@ -2834,5 +2848,5 @@ kingdom. Naming a choice brings its card into the game (`SetupChoices.implied`).
 commands, made by `tools/recommended_kingdoms.py` from the wiki's pages (saved in
 `resources/recommended`), kingdoms with cards the engine doesn't have yet listed apart at the
 end. `RecommendedKingdomsTest` sets each up. Where the wiki doesn't say (Obelisk's pile), the
-first Action pile of the kingdom is used, and the file says so. The wiki's Farrier for Ferryman
+first Action pile of the kingdom is used. Only the current editions' kingdoms are listed: those with a 1st edition set, or a card a 2nd edition removed, are left out. The wiki's Farrier for Ferryman
 is its own mistake, so that one is listed as refused, and tested to be.

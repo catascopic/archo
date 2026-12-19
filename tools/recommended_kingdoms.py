@@ -151,10 +151,10 @@ def missing(kingdom: Kingdom, known: set[str]) -> list[str]:
 	return [n for n in dict.fromkeys(names) if n not in known]
 
 
-def arguments(kingdom: Kingdom, types_of: dict[str, list[str]]) -> tuple[list[str], list[str]]:
-	"""The `--exact` arguments for a kingdom, and notes about choices made for the recommendation that left them open."""
+def arguments(kingdom: Kingdom, types_of: dict[str, list[str]]) -> list[str]:
+	"""The `--exact` arguments for a kingdom."""
 	cards = [one_word(c) for c in kingdom.cards]
-	setup, flags, notes = [], [], []
+	setup, flags = [], []
 	for extra in kingdom.extras:
 		if "\n" in extra:
 			label, name = extra.split("\n")
@@ -173,7 +173,6 @@ def arguments(kingdom: Kingdom, types_of: dict[str, list[str]]) -> tuple[list[st
 		for card in kingdom.cards:
 			if "Action" in types_of.get(card.split("/")[0], []):
 				setup.append(f"Obelisk:{one_word(card)}")
-				notes.append(f"The recommendation doesn't say which pile Obelisk uses: {card} is used here.")
 				break
 	# Druid's 3 Boons are one choice: Druid:A,B,C.
 	boons = [s.removeprefix("Druid:") for s in setup if s.startswith("Druid:")]
@@ -181,7 +180,18 @@ def arguments(kingdom: Kingdom, types_of: dict[str, list[str]]) -> tuple[list[st
 	words = ["--exact", "--cards", *cards]
 	if setup:
 		words += ["--setup", *setup]
-	return words + flags, notes
+	return words + flags
+
+
+def removed_names() -> set[str]:
+	"""The cards a 2nd edition removed, which only a 1st edition kingdom has."""
+	return {c["name"] for entry in json.load(open(os.path.join(PROJECT, "client", "dominion_client", "encyclopedia.json"), encoding="utf-8"))
+		for removed in entry.get("removed", {}).values() for c in removed if "name" in c}
+
+
+def first_edition(kingdom: Kingdom, removed: set[str]) -> bool:
+	"""Whether a kingdom is a 1st edition one: listed with a 1st edition set, or with a card the 2nd edition removed."""
+	return any(part.endswith("1E") for heading in kingdom.headings for part in heading) or any(c in removed for c in kingdom.cards)
 
 
 def types_of_cards() -> dict[str, list[str]]:
@@ -204,7 +214,8 @@ def main():
 	BOONS.update(boon_names())
 	known = known_names()
 	types = types_of_cards()
-	kingdoms = unique(read_pages())
+	removed = removed_names()
+	kingdoms = [k for k in unique(read_pages()) if not first_edition(k, removed)]
 	playable = [k for k in kingdoms if not missing(k, known)]
 	waiting = [k for k in kingdoms if missing(k, known)]
 	illegal = [k for k in playable if any("is a mistake" in n for n in k.notes)]
@@ -235,7 +246,7 @@ def main():
 		"- `--exact` means nothing is left to chance: the 10 cards are the ones named, with Young Witch's Bane, Ferryman's",
 		"  pile, Obelisk's pile and Druid's 3 Boons named by `--setup`. Only the Events and Landmarks named are used (they're among",
 		"  the `--cards`), and Colonies and Shelters only where the recommendation has them.",
-		"- A kingdom of 1st edition cards no longer printed (Thief, Spy, Great Hall...) is here too, under its edition.",
+		"- Only kingdoms of the current editions are here, not the 1st edition ones.",
 		f"- {len(playable)} kingdoms can be played now. {len(waiting)} more are recommended with cards of sets the game doesn't have yet:",
 		"  they're listed at the end, with what each is missing.",
 		"",
@@ -247,11 +258,7 @@ def main():
 	for heading, group in by_heading.items():
 		lines += [f"## {section_name(heading) if len(heading) > 1 else heading[0] + ' alone'}", ""]
 		for k in group:
-			words, notes = arguments(k, types)
-			lines += [f"### {k.title}", "", "```", " ".join(words), "```", ""]
-			# The wiki's own note on Obelisk says what mine does.
-			shown = notes + [n for n in k.notes if not (notes and "which pile to use with Obelisk" in n)]
-			lines += [f"- {note}" for note in shown] + ([""] if shown else [])
+			lines += [f"### {k.title}", "", "```", " ".join(arguments(k, types)), "```", ""]
 
 	if illegal:
 		lines += [
@@ -261,9 +268,7 @@ def main():
 			"",
 		]
 		for k in illegal:
-			words, notes = arguments(k, types)
-			lines += [f"### {k.title}", "", "```", " ".join(words), "```", ""]
-			lines += [f"- {n}" for n in k.notes] + [""]
+			lines += [f"### {k.title}", "", "```", " ".join(arguments(k, types)), "```", ""]
 
 	lines += ["## Not playable yet", "", "Kingdoms with cards of sets that aren't in the game: what each is missing.", ""]
 	for k in ordered(waiting):

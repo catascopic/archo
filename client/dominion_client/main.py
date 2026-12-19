@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import autoplay
+from . import autoplay, settings as player_settings
 from .client import Client, Quit
 from .connection import Connection, ConnectionLost
 from .messages import PROTOCOL_VERSION
@@ -61,7 +61,7 @@ def run(
 def left_message(client: Client) -> str:
 	"""What's said when the player leaves: with their token, if the game waits for them."""
 	if client.token and client.can_come_back:
-		saved = f" (it's also in {client.rejoin_file.name}: run the client again here to come back)" if client.rejoin_file is not None else ""
+		saved = f" (it's also in {client.rejoin_file.name}: run the client again to come back)" if client.rejoin_file is not None else ""
 		return f"You left the game. It waits for you: come back with --token {client.token}{saved}"
 	return "You left."
 
@@ -94,22 +94,56 @@ def read_console_line() -> str | None:
 		return None
 
 
-def main(argv: list[str] | None = None, rejoin_file: Path | None = None) -> int:
-	"""rejoin_file is where the way back to a game is kept: dominion-rejoin.json in the working directory."""
-	rejoin_file = rejoin_file or Path(FILE_NAME)
+def first_name(settings_file: Path, read_line: Callable[[], str | None]) -> str | None:
+	"""The name asked for, with none in the settings, and written there for next time; None if none is given."""
+	name = player_settings.ask_name(read_line, lambda text: print(text, end="", flush=True))
+	if name is None:
+		print()
+		return None
+	try:
+		player_settings.save_name(settings_file, name)
+		print(f"Saved in {settings_file}: change it there.")
+	except OSError as e:
+		print(f"Couldn't save it in {settings_file}, so you'll be asked again next time: {e}")
+	return name
+
+
+def main(
+	argv: list[str] | None = None, rejoin_file: Path | None = None, settings_file: Path | None = None,
+	read_line: Callable[[], str | None] = read_console_line,
+) -> int:
+	"""
+	rejoin_file is where the way back to a game is kept, and settings_file the player's settings: by default
+	dominion-rejoin.json and dominion.toml in the client's folder. read_line reads what the person types.
+	"""
+	folder = autoplay.client_folder()
+	rejoin_file = rejoin_file or folder / FILE_NAME
+	settings_file = settings_file or folder / autoplay.SETTINGS_FILE
 	parser = argparse.ArgumentParser(
 		description="Play Dominion on a server: a game hosted with `dominion serve`, or one you create or join on `dominion hub`.",
 	)
-	parser.add_argument("server", nargs="?", help=f"host or host:port (default: localhost:{DEFAULT_PORT}, or where {FILE_NAME} says)")
-	parser.add_argument("-n", "--name", help="your name, to join a game (on a hub, to create or join one)")
+	parser.add_argument(
+		"server", nargs="?",
+		help=f"host or host:port (default: where {FILE_NAME} says, or {settings_file.name}'s server, or localhost:{DEFAULT_PORT})",
+	)
+	parser.add_argument(
+		"-n", "--name",
+		help=f"your name, for this game (on a hub, to create or join one); without it, {settings_file.name}'s, asked for if it has none",
+	)
 	parser.add_argument("-t", "--token", help="the token you were given, to come back to your place in a game")
 	parser.add_argument("--no-rejoin", action="store_true", help=f"don't go back to the game {FILE_NAME} says you're in")
 	add_display_options(parser)
 	args = parser.parse_args(argv)
+	if args.name is not None:
+		try:
+			args.name = player_settings.check_name(args.name)
+		except ValueError as e:
+			parser.error(str(e))
+	mine, problems = player_settings.read(settings_file)
 	# With no name or token, the game the file says you're in, on the server it says (or the one given, if it's the same).
 	saved = None if args.name or args.token or args.no_rejoin else load_rejoin(rejoin_file)
 	try:
-		host, port = parse_address(args.server or (saved.server if saved else "localhost"))
+		host, port = parse_address(args.server or (saved.server if saved else mine.server or "localhost"))
 	except ValueError as e:
 		parser.error(str(e))
 	if saved is not None and args.server and parse_address(saved.server) != (host, port):
@@ -117,12 +151,18 @@ def main(argv: list[str] | None = None, rejoin_file: Path | None = None) -> int:
 	if saved is not None:
 		args.name, args.token = saved.name, saved.token
 	elif not args.name and not args.token:
-		parser.error(f"give --name to join a game, or --token to come back to one (or run it where {FILE_NAME} is)")
+		for problem in problems:
+			print(problem)
+		problems = []
+		args.name = mine.name or first_name(settings_file, read_line)
+		if args.name is None:
+			return 1
 	# Whatever the console's code page, never fail on a character it can't show.
 	sys.stdout.reconfigure(encoding="utf-8" if args.symbols == "emoji" else sys.stdout.encoding, errors="replace")
 	hello = {"type": "hello", "protocol": PROTOCOL_VERSION}
 	hello.update({"token": args.token} if args.token else {"name": args.name})
-	settings, problems = autoplay.load()
+	settings, autoplay_problems = autoplay.load(settings_file)
+	problems += autoplay_problems
 	client = Client(Screen(args.symbols, args.colors), read_console_line, settings)
 	client.rejoin_file = rejoin_file
 	client.server_address = f"{host}:{port}"

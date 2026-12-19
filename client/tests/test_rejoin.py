@@ -1,5 +1,7 @@
 """The file that keeps the way back to a game: written when seated, removed when the game ends or the token is refused."""
 
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -94,6 +96,8 @@ class TheStart(unittest.TestCase):
 		directory = tempfile.TemporaryDirectory()
 		self.addCleanup(directory.cleanup)
 		self.path = Path(directory.name) / FILE_NAME
+		self.settings = Path(directory.name) / "dominion.toml"
+		self.typed: list[str] = []  # what the person types, if asked
 		self.hellos = []
 		self.ran_for = []
 
@@ -107,7 +111,11 @@ class TheStart(unittest.TestCase):
 		self.addCleanup(setattr, main_module, "run", original)
 
 	def start(self, *argv):
-		return main_module.main(list(argv), self.path)
+		def read_line():
+			return self.typed.pop(0) if self.typed else None
+
+		with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), encoding="utf-8")):  # one main can reconfigure
+			return main_module.main(list(argv), self.path, self.settings, read_line)
 
 	def test_with_a_file_and_no_arguments_it_comes_back(self):
 		save(self.path, Rejoin("example:7000", "Ann", "1.T"))
@@ -125,20 +133,56 @@ class TheStart(unittest.TestCase):
 
 	def test_a_different_server_given_does_not_use_the_file(self):
 		save(self.path, Rejoin("example:7000", "Ann", "1.T"))
-		with self.assertRaises(SystemExit):
-			self.start("other:7000")
-		self.assertEqual([], self.hellos)
+		self.settings.write_text('name = "Max"\n', encoding="utf-8")
+		self.start("other:7000")
+		self.assertEqual({"type": "hello", "protocol": self.hellos[0]["protocol"], "name": "Max"}, self.hellos[0], "the settings' name")
 		self.start("example:7000")
-		self.assertEqual("1.T", self.hellos[0]["token"])
+		self.assertEqual("1.T", self.hellos[1]["token"])
 
 	def test_no_rejoin_ignores_the_file(self):
 		save(self.path, Rejoin("example:7000", "Ann", "1.T"))
-		with self.assertRaises(SystemExit):
-			self.start("--no-rejoin")
+		self.settings.write_text('name = "Max"\n', encoding="utf-8")
+		self.start("--no-rejoin")
+		self.assertEqual("Max", self.hellos[0]["name"])
+		self.assertEqual(["localhost:7777"], self.ran_for)
 
-	def test_with_no_file_it_asks_for_a_name_as_before(self):
+
+class TheName(TheStart):
+	"""The name: the one given, or the settings', or asked for once and kept in the settings."""
+
+	def test_with_no_name_anywhere_it_asks_once_and_keeps_it(self):
+		self.typed = ["   ", "Bartholomew Smith", " Ann "]
+		self.assertEqual(0, self.start())
+		self.assertEqual("Ann", self.hellos[0]["name"], "asked again until it will do, its spaces taken off")
+		self.assertIn('name = "Ann"', self.settings.read_text(encoding="utf-8"))
+		self.start()
+		self.assertEqual("Ann", self.hellos[1]["name"], "not asked again")
+		self.assertEqual([], self.typed)
+
+	def test_asked_and_given_none_it_stops(self):
+		self.assertEqual(1, self.start())
+		self.assertEqual([], self.hellos)
+		self.assertFalse(self.settings.exists())
+
+	def test_a_name_given_is_for_this_game_and_must_fit(self):
+		self.start("--name", "Bob")
+		self.assertEqual("Bob", self.hellos[0]["name"])
+		self.assertFalse(self.settings.exists(), "not kept")
 		with self.assertRaises(SystemExit):
-			self.start()
+			self.start("--name", "Bartholomew Smith")
+
+	def test_a_name_in_the_settings_that_wont_do_is_asked_for_again(self):
+		self.settings.write_text('name = "Bartholomew Smith"\n', encoding="utf-8")
+		self.typed = ["Ann"]
+		self.start()
+		self.assertEqual("Ann", self.hellos[0]["name"])
+		self.assertEqual('name = "Ann"\n', self.settings.read_text(encoding="utf-8"), "put in its place")
+
+	def test_the_settings_server_is_joined_when_none_is_given(self):
+		self.settings.write_text('name = "Max"\nserver = "example:7000"\n', encoding="utf-8")
+		self.start()
+		self.start("other")
+		self.assertEqual(["example:7000", "other:7777"], self.ran_for)
 
 
 if __name__ == "__main__":

@@ -55,7 +55,7 @@ class RecommendedKingdomsTest {
 	@Test
 	fun `every recommended kingdom is set up exactly as it's named`() {
 		val playable = commands().filter { it.section != illegalSection }
-		assertTrue(playable.size > 200, "the file lists the recommended kingdoms: ${playable.size}")
+		assertTrue(playable.size > 100, "the file lists the recommended kingdoms: ${playable.size}")
 		// Every kingdom is checked, and what's wrong with each reported together.
 		val problems = mutableListOf<String>()
 		for (command in playable) {

@@ -328,6 +328,7 @@ internal class GameRoom(
 			everyoneHere.isCompleted -> refuse(if (over) "The game is over" else "The game has started")
 			remotes.size >= remoteSeats -> refuse("The game is full: its creator is choosing the kingdom")
 			name.isEmpty() -> refuse("Say a name to join, or a token to come back")
+			name.length > MAX_NAME_LENGTH -> refuse(nameTooLong)
 			(remotes.map { it.name } + bots.map { it.name }).any { it.equals(name, ignoreCase = true) } -> refuse("$name is taken")
 			else -> Remote(name, token = tokenPrefix + UUID.randomUUID()).also { remote ->
 				remotes += remote

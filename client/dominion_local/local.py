@@ -13,8 +13,8 @@ host.py hosts a game for several people the same way (`host 2 Alice`), with the 
 Options it doesn't know (--cards, --seed, --expansions, --colonies, ...) go to the server:
 `dominion serve --help` lists them.
 
-It works only from the source tree, beside the Kotlin project it builds and runs, so make_pyz.py
-keeps it in a package of its own, dominion_local, which dominion.pyz leaves out.
+It works only from the source tree, beside the Kotlin project it builds and runs, so it's in a
+package of its own, dominion_local, which the client's download (make_package.py) leaves out.
 
 The server runs as a process of its own, with --stop-when-input-closes: this holds the server's
 input open, and closing it stops the server. If this program dies instead, the operating system

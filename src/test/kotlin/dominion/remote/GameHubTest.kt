@@ -220,6 +220,12 @@ class GameHubTest {
 			stranger.skipTo<ServerMessage.Error>()
 			assertNull(stranger.receiveOrNullAfterClose())
 		}
+		// So is a name that's too long, before the games are sent.
+		client().use { stranger ->
+			stranger.send(ClientMessage.Hello(PROTOCOL_VERSION, name = "Bartholomew Smith"))
+			assertEquals(ServerMessage.Error(nameTooLong), stranger.next<ServerMessage.Error>())
+			assertNull(stranger.receiveOrNullAfterClose())
+		}
 	}
 
 	@Test

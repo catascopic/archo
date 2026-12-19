@@ -3,7 +3,7 @@ Autoplay: questions the client answers by itself, each kind only if the player t
 dominion.games has them. The server still asks everything the rules allow; autoplay just saves
 asking the person when one answer is clearly right.
 
-The settings are in dominion.toml, in the client's folder (next to dominion.pyz), under
+The settings are in dominion.toml, in the client's folder (the one with the dominion_client package in it), under
 [autoplay], each a name and true or false:
 
 	[autoplay]
@@ -30,6 +30,8 @@ from .messages import Ask, CardsAsk, PlayerView, reply_to
 from .screen import CardBook
 
 SETTINGS_FILE = "dominion.toml"
+# The file's settings outside [autoplay]: the player's own (see settings.py), which autoplay leaves alone.
+PLAYER_SETTINGS = ("name", "server")
 ENTER_PLAYS = "enter-plays"
 
 # What a setting does when it's on: the reply to the question, or None to ask the player after all.
@@ -94,9 +96,8 @@ class Autoplay:
 
 
 def client_folder() -> Path:
-	"""Where the client is: the folder with dominion.pyz in it, or the one with the dominion_client package."""
-	place = Path(__file__).resolve().parent.parent  # the archive, or the folder the package is in
-	return place.parent if place.is_file() else place
+	"""Where the client is: the folder with the dominion_client package in it, where its files are kept (settings, the rejoin file)."""
+	return Path(__file__).resolve().parent.parent
 
 
 def load(path: Path | None = None) -> tuple[Autoplay, list[str]]:
@@ -112,7 +113,7 @@ def load(path: Path | None = None) -> tuple[Autoplay, list[str]]:
 		return Autoplay(path=path), []
 	except (OSError, tomllib.TOMLDecodeError) as e:
 		return Autoplay(path=path), [f"Can't read {path}, so autoplay is off: {e}"]
-	problems = [f"{path}: there's no setting [{key}], so it's left out." for key in data if key != "autoplay"]
+	problems = [f"{path}: there's no setting [{key}], so it's left out." for key in data if key not in ("autoplay", *PLAYER_SETTINGS)]
 	table = data.get("autoplay", {})
 	if not isinstance(table, dict):
 		return Autoplay(path=path), problems + [f"{path}: autoplay should be a table, [autoplay], so autoplay is off."]

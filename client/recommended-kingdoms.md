@@ -15,51 +15,9 @@ it against the balanced bot, as `play --exact --cards ...`.
 - `--exact` means nothing is left to chance: the 10 cards are the ones named, with Young Witch's Bane, Ferryman's
   pile, Obelisk's pile and Druid's 3 Boons named by `--setup`. Only the Events and Landmarks named are used (they're among
   the `--cards`), and Colonies and Shelters only where the recommendation has them.
-- A kingdom of 1st edition cards no longer printed (Thief, Spy, Great Hall...) is here too, under its edition.
-- 277 kingdoms can be played now. 158 more are recommended with cards of sets the game doesn't have yet:
+- Only kingdoms of the current editions are here, not the 1st edition ones.
+- 123 kingdoms can be played now. 132 more are recommended with cards of sets the game doesn't have yet:
   they're listed at the end, with what each is missing.
-
-## Dominion 1E alone
-
-### Big Money
-
-```
---exact --cards Adventurer Bureaucrat Chancellor Chapel Feast Laboratory Market Mine Moneylender ThroneRoom
-```
-
-- Second Edition Changes: name – "Silver & Gold" out – Adventurer, Chancellor, Feast, Market; in – Bandit, Harbinger, Merchant, Vassal
-
-### First Game
-
-```
---exact --cards Cellar Market Militia Mine Moat Remodel Smithy Village Woodcutter Workshop
-```
-
-- Second Edition Changes: out – Woodcutter; in – Merchant
-
-### Interaction
-
-```
---exact --cards Bureaucrat Chancellor CouncilRoom Festival Library Militia Moat Spy Thief Village
-```
-
-- This kingdom was completely removed in Dominion 2E.
-
-### Size Distortion
-
-```
---exact --cards Cellar Chapel Feast Gardens Laboratory Thief Village Witch Woodcutter Workshop
-```
-
-- Second Edition Changes: out – Cellar, Feast, Laboratory, Thief, Village, Woodcutter; in – Artisan, Bandit, Bureaucrat, Festival, Sentry, Throne Room
-
-### Village Square
-
-```
---exact --cards Bureaucrat Cellar Festival Library Market Remodel Smithy ThroneRoom Village Woodcutter
-```
-
-- This kingdom was completely removed in Dominion 2E.
 
 ## Dominion alone
 
@@ -119,69 +77,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Cellar Festival Library Sentry Vassal Courtier Diplomat Minion Nobles Pawn
 ```
 
-## Dominion 1E & Intrigue 1E
-
-### Deconstruction
-
-```
---exact --cards Remodel Spy Thief ThroneRoom Bridge MiningVillage Saboteur SecretChamber Swindler Torturer
-```
-
-- This kingdom was replaced in Dominion/Intrigue 2E. The new kingdom with the same name has only Remodel, Swindler, and Throne Room in common.
-
-### Hand Madness
-
-```
---exact --cards Bureaucrat Chancellor CouncilRoom Militia Mine Workshop Courtyard Minion Nobles Steward
-```
-
-- This kingdom was completely removed in Dominion/Intrigue 2E.
-
-### Hand Madness
-
-```
---exact --cards Courtyard Minion Nobles Steward Torturer Bureaucrat Chancellor CouncilRoom Militia Mine
-```
-
-- This kingdom was completely removed in Dominion/Intrigue 2E.
-
-### Underlings
-
-```
---exact --cards Cellar Festival Library Witch Baron Masquerade Minion Nobles Pawn Steward
-```
-
-- Second Edition Changes: out – Baron, Masquerade, Steward, Witch; in – Courtier, Diplomat, Sentry, Vassal
-
-## Dominion 2E & Seaside 1E
-
-### Give and Take
-
-```
---exact --cards Library Market Moneylender Witch Ambassador FishingVillage Haven Island Salvager Smugglers
-```
-
-- This kingdom was unchanged between Dominion 1E and 2E.
-- This kingdom was completely removed in Seaside 2E.
-
-### Reach for Tomorrow
-
-```
---exact --cards Artisan Cellar CouncilRoom Vassal Village Cutpurse GhostShip Lookout SeaHag TreasureMap
-```
-
-- Seaside Second Edition Changes: out – Ghost Ship, Sea Hag; in – Monkey, Sea Witch
-- Second Edition Changes: out – Ghost Ship, Sea Hag; in – Monkey, Sea Witch
-
-### Repetition
-
-```
---exact --cards Festival Harbinger Militia Workshop Caravan Explorer Outpost PearlDiver PirateShip Treasury
-```
-
-- Seaside Second Edition Changes: out – Explorer, Pearl Diver, Pirate Ship; in – Pirate, Remodel, Sea Chart
-- Second Edition Changes: out – Explorer, Pearl Diver, Pirate Ship; in – Pirate, Remodel, Sea Chart
-
 ## Dominion & Seaside
 
 ### Reach for Tomorrow
@@ -195,26 +90,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Festival Harbinger Militia Remodel Workshop Caravan Outpost Pirate SeaChart Treasury
 ```
-
-## Dominion 1E & Seaside 1E
-
-### Reach for Tomorrow
-
-```
---exact --cards Adventurer Cellar CouncilRoom Spy Village Cutpurse GhostShip Lookout SeaHag TreasureMap
-```
-
-- Second Edition Changes: out – Adventurer, Spy; in – Artisan, Vassal
-- Dominion Second Edition Changes: out – Adventurer, Spy; in – Artisan, Vassal
-
-### Repetition
-
-```
---exact --cards Chancellor Festival Militia Workshop Caravan Explorer Outpost PearlDiver PirateShip Treasury
-```
-
-- Second Edition Changes: out – Chancellor; in – Harbinger
-- Dominion Second Edition Changes: out – Chancellor; in – Harbinger
 
 ## Dominion & Alchemy
 
@@ -236,35 +111,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Alchemist Apothecary Golem Herbalist Transmute Cellar Festival Militia Poacher Smithy
 ```
 
-## Dominion 1E & Alchemy
-
-### Chemistry Lesson
-
-```
---exact --cards Alchemist Golem PhilosophersStone University Bureaucrat Market Moat Remodel Witch Woodcutter
-```
-
-- Dominion Second Edition Changes: out – Woodcutter; in – Vassal
-- Second Edition Changes: out – Woodcutter; in – Vassal
-
-### Forbidden Arts
-
-```
---exact --cards Apprentice Familiar Possession University Cellar CouncilRoom Gardens Laboratory Thief ThroneRoom
-```
-
-- Dominion Second Edition Changes: out – Thief; in – Bandit
-- Second Edition Changes: out – Thief; in – Bandit
-
-### Potion Mixers
-
-```
---exact --cards Alchemist Apothecary Golem Herbalist Transmute Cellar Chancellor Festival Militia Smithy
-```
-
-- Dominion Second Edition Changes: out – Chancellor; in – Poacher
-- Second Edition Changes: out – Chancellor; in – Poacher
-
 ## Dominion & Prosperity
 
 ### Biggest Money
@@ -278,155 +124,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Bureaucrat CouncilRoom Merchant Moat Village Collection Expand KingsCourt Rabble Vault --colonies
 ```
-
-## Dominion 1E & Prosperity 1E
-
-### Biggest Money
-
-```
---exact --cards Adventurer Laboratory Mine Moneylender Spy Bank GrandMarket Mint RoyalSeal Venture --colonies
-```
-
-- Second Edition Changes: out – Adventurer, Spy; in – Artisan, Harbinger
-- Dominion Second Edition Changes: out – Adventurer, Spy; in – Artisan, Harbinger
-
-### The Good Life
-
-```
---exact --cards Bureaucrat Cellar Chancellor Gardens Village Contraband CountingHouse Hoard Monument Mountebank --colonies
-```
-
-- Second Edition Changes: out – Chancellor; in – Artisan
-- Dominion Second Edition Changes: out – Chancellor; in – Artisan
-
-### The King's Army
-
-```
---exact --cards Bureaucrat CouncilRoom Moat Spy Village Expand Goons KingsCourt Rabble Vault --colonies
-```
-
-- Second Edition Changes: out – Spy; in – Merchant
-- Dominion Second Edition Changes: out – Spy; in – Merchant
-
-## Dominion 2E & Prosperity 1E
-
-### Biggest Money
-
-```
---exact --cards Artisan Harbinger Laboratory Mine Moneylender Bank GrandMarket Mint RoyalSeal Venture --colonies
-```
-
-- Prosperity Second Edition Changes: out – Royal Seal, Venture; in – Crystal Ball, Tiara
-- Second Edition Changes: out – Royal Seal, Venture; in – Crystal Ball, Tiara
-
-### The Good Life
-
-```
---exact --cards Artisan Bureaucrat Cellar Gardens Village Contraband CountingHouse Hoard Monument Mountebank --colonies
-```
-
-- This kingdom was completely removed in Prosperity 2E.
-
-### The King's Army
-
-```
---exact --cards Bureaucrat CouncilRoom Merchant Moat Village Expand Goons KingsCourt Rabble Vault --colonies
-```
-
-- Prosperity Second Edition Changes: out – Goons; in – Collection
-- Second Edition Changes: out – Goons; in – Collection
-
-## Dominion 2E & Cornucopia & Guilds 1E
-
-### Arts and Crafts
-
-```
---exact --cards Advisor Baker Journeyman MerchantGuild Stonemason Cellar Festival Laboratory Moneylender Workshop
-```
-
-- This kingdom was unchanged between Dominion 1E and 2E.
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-### Bad Omens
-
-```
---exact --cards FortuneTeller Hamlet HornofPlenty Jester Remake Bureaucrat Laboratory Merchant Poacher ThroneRoom
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-### Bounty of the Hunt
-
-```
---exact --cards Harvest HornofPlenty HuntingParty Menagerie Tournament Cellar Festival Militia Moneylender Smithy
-```
-
-- This kingdom was unchanged between Dominion 1E and 2E.
-- Second Edition Changes: out – Harvest, Tournament; in – Farrier, Ferryman, Joust
-- Cornucopia & Guilds Second Edition Changes: out – Harvest, Tournament; in – Farrier, Ferryman, Joust
-
-### Clean Living
-
-```
---exact --cards Baker Butcher CandlestickMaker Doctor Soothsayer Bandit Gardens Militia Moneylender Village
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-### Gilding the Lily
-
-```
---exact --cards CandlestickMaker Herald Masterpiece Plaza Taxman Library Market Merchant Remodel Sentry
-```
-
-- Second Edition Changes: out – Herald, Masterpiece, Taxman; in – Footpad, Remake, Vassal, Young Witch
-- Cornucopia & Guilds Second Edition Changes: out – Herald, Masterpiece, Taxman; in – Footpad, Remake, Young Witch
-
-### The Jester's Workshop
-
-```
---exact --cards Fairgrounds FarmingVillage HorseTraders Jester YoungWitch Artisan Laboratory Market Remodel Workshop --setup Bane:Merchant
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-## Dominion 1E & Cornucopia & Guilds 1E
-
-### Bad Omens
-
-```
---exact --cards FortuneTeller Hamlet HornofPlenty Jester Remake Adventurer Bureaucrat Laboratory Spy ThroneRoom
-```
-
-- Dominion Second Edition Changes: out – Adventurer, Spy; in – Merchant, Poacher
-- Second Edition Changes: out – Adventurer, Spy; in – Merchant, Poacher
-
-### Clean Living
-
-```
---exact --cards Baker Butcher CandlestickMaker Doctor Soothsayer Gardens Militia Moneylender Thief Village
-```
-
-- Dominion Second Edition Changes: out – Thief; in – Bandit
-- Second Edition Changes: out – Thief; in – Bandit
-
-### Gilding the Lily
-
-```
---exact --cards CandlestickMaker Herald Masterpiece Plaza Taxman Adventurer Chancellor Library Market Remodel
-```
-
-- Dominion Second Edition Changes: out – Adventurer, Chancellor; in – Merchant, Sentry
-- Second Edition Changes: out – Adventurer, Chancellor; in – Merchant, Sentry
-
-### The Jester's Workshop
-
-```
---exact --cards Fairgrounds FarmingVillage HorseTraders Jester YoungWitch Feast Laboratory Market Remodel Workshop --setup Bane:Chancellor
-```
-
-- Dominion Second Edition Changes: out – Chancellor, Feast; in – Artisan, Merchant
-- Second Edition Changes: out – Chancellor, Feast; in – Artisan, Merchant
 
 ## Dominion & Cornucopia & Guilds
 
@@ -450,56 +147,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Cellar Library Moneylender ThroneRoom Workshop Berserker Highway Nomads Oasis Trail
 ```
 
-## Dominion 1E & Hinterlands 1E
-
-### Adventures Abroad
-
-```
---exact --cards Adventurer Chancellor Festival Laboratory Remodel Crossroads Farmland FoolsGold Oracle SpiceMerchant
-```
-
-- Second Edition Changes: out – Adventurer, Chancellor; in – Sentry, Vassal
-- Dominion Second Edition Changes: out – Adventurer, Chancellor; in – Sentry, Vasal
-
-## Dominion 2E & Hinterlands 1E
-
-### Adventures Abroad
-
-```
---exact --cards Festival Laboratory Remodel Sentry Vassal Crossroads Farmland FoolsGold Oracle SpiceMerchant
-```
-
-- Hinterlands Second Edition Changes: out – Farmland, Oracle, Spice Merchant; in – Guard Dog, Souk, Witch's Hut
-- Second Edition Changes: out – Farmland, Oracle, Spice Merchant; in – Guard Dog, Souk, Witch's Hut
-
-### Highway Robbery
-
-```
---exact --cards Cellar Library Moneylender ThroneRoom Workshop Highway Inn Margrave NobleBrigand Oasis
-```
-
-- This kingdom was unchanged between Dominion 1E and 2E.
-- Hinterlands Second Edition Changes: name – "Happy Trails" out – Inn, Margrave, Noble Brigand; in – Berserker, Nomads, Trail
-- Second Edition Changes: name – "Happy Trails" out – Inn, Margrave, Noble Brigand; in – Berserker, Nomads, Trail
-
-## Dominion 1E & Dark Ages
-
-### Chivalry and Revelry
-
-```
---exact --cards Altar Knights Rats Scavenger Squire Festival Gardens Laboratory Library Remodel --shelters
-```
-
-- This kingdom was unchanged between Dominion 1E and 2E.
-
-### High and Low
-
-```
---exact --cards Hermit HuntingGrounds Mystic PoorHouse WanderingMinstrel Cellar Moneylender ThroneRoom Witch Workshop --shelters
-```
-
-- This kingdom was unchanged between Dominion 1E and 2E.
-
 ## Dominion & Adventures
 
 ### Level Up
@@ -513,26 +160,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Amulet Duplicate Giant Messenger TreasureTrove Bandit Bureaucrat Gardens Moneylender Witch Bonfire Raid
 ```
-
-## Dominion 1E & Adventures
-
-### Level Up
-
-```
---exact --cards Dungeon Gear Guide LostCity Miser Market Militia Spy ThroneRoom Workshop Training
-```
-
-- Dominion Second Edition Changes: out – Spy; in – Merchant
-- Second Edition Changes: out – Spy; in – Merchant
-
-### Son of Size Distortion
-
-```
---exact --cards Amulet Duplicate Giant Messenger TreasureTrove Bureaucrat Gardens Moneylender Thief Witch Bonfire Raid
-```
-
-- Dominion Second Edition Changes: out – Thief; in – Bandit
-- Second Edition Changes: out – Thief; in – Bandit
 
 ## Dominion & Empires
 
@@ -582,32 +209,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Baron Courtier Duke Farm Ironworks Masquerade Mill Nobles Patrol Replace
 ```
 
-## Intrigue 1E alone
-
-### Best Wishes
-
-```
---exact --cards Coppersmith Courtyard Masquerade Scout ShantyTown Steward Torturer TradingPost Upgrade WishingWell
-```
-
-- Second Edition Changes: out – Coppersmith, Masquerade, Scout, Steward, Trading Post; in – Baron, Conspirator, Diplomat, Duke, Secret Passage
-
-### The Plot Thickens
-
-```
---exact --cards Conspirator Farm Ironworks Pawn Saboteur ShantyTown Steward Swindler TradingPost Tribute
-```
-
-- Second Edition Changes: out – Harem, Saboteur, Shanty Town, Tribute; in – Lurker, Mining Village, Secret Passage, Torturer
-
-### Victory Dance
-
-```
---exact --cards Baron Duke GreatHall Farm Ironworks Masquerade Nobles Pawn Scout Upgrade
-```
-
-- Second Edition Changes: out – Great Hall, Pawn, Scout, Upgrade; in – Courtier, Mill, Patrol, Replace
-
 ## Intrigue & Seaside
 
 ### A Star to Steer By
@@ -622,34 +223,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Patrol Pawn Replace ShantyTown TradingPost Cutpurse Island Lighthouse SeaChart Wharf
 ```
 
-## Intrigue 2E & Seaside 1E
-
-### A Star to Steer By
-
-```
---exact --cards Courtier Diplomat SecretPassage Swindler WishingWell GhostShip Haven Lookout Outpost TreasureMap
-```
-
-- Seaside Second Edition Changes: out – Ghost Ship, Haven, Outpost; in – Bazaar, Monkey, Tide Pools
-- Second Edition Changes: out – Ghost Ship, Haven, Outpost; in – Bazaar, Monkey, Tide Pools
-
-### Bridge Crossing
-
-```
---exact --cards Bridge Conspirator Duke Lurker Nobles Embargo NativeVillage Salvager Smugglers Treasury
-```
-
-- This kingdom was completely removed in Seaside 2E.
-
-### Shore Patrol
-
-```
---exact --cards Patrol Pawn Replace ShantyTown TradingPost Cutpurse Island Lighthouse Warehouse Wharf
-```
-
-- Seaside Second Edition Changes: out – Warehouse; in – Sea Chart
-- Second Edition Changes: out – Warehouse; in – Sea Chart
-
 ## Intrigue & Alchemy
 
 ### Pools, Tools, and Fools
@@ -658,88 +231,11 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Apothecary Apprentice Golem ScryingPool Baron Ironworks Lurker Nobles TradingPost WishingWell
 ```
 
-### Secret Research
-
-```
---exact --cards Familiar Herbalist PhilosophersStone University Bridge Masquerade Minion Nobles ShantyTown Torturer
-```
-
-- This kingdom was unchanged between Intrigue 1E and 2E.
-
 ### Servants
 
 ```
 --exact --cards Golem Possession ScryingPool Transmute Vineyard Conspirator Mill Minion Pawn Steward
 ```
-
-## Intrigue 1E & Alchemy
-
-### Pools, Tools, and Fools
-
-```
---exact --cards Apothecary Apprentice Golem ScryingPool Baron Coppersmith Ironworks Nobles TradingPost WishingWell
-```
-
-- Intrigue Second Edition Changes: out – Coppersmith; in – Lurker
-- Second Edition Changes: out – Coppersmith; in – Lurker
-
-### Servants
-
-```
---exact --cards Golem Possession ScryingPool Transmute Vineyard Conspirator GreatHall Minion Pawn Steward
-```
-
-- Intrigue Second Edition Changes: out – Great Hall; in – Mill
-- Second Edition Changes: out – Great Hall; in – Mill
-
-## Intrigue 1E & Prosperity 1E
-
-### All Along the Watchtower
-
-```
---exact --cards Bridge GreatHall MiningVillage Pawn Torturer Hoard Talisman TradeRoute Vault Watchtower --colonies
-```
-
-- Second Edition Changes: out – Great Hall; in – Mill
-- Intrigue Second Edition Changes: out – Great Hall; in – Mill
-
-### Lucky Seven
-
-```
---exact --cards Bridge Coppersmith Swindler Tribute WishingWell Bank Expand Forge KingsCourt Vault --colonies
-```
-
-- Second Edition Changes: out – Coppersmith, Tribute; in – Lurker, Patrol
-- Intrigue Second Edition Changes: out – Coppersmith, Tribute; in – Lurker, Patrol
-
-## Intrigue 2E & Prosperity 1E
-
-### All Along the Watchtower
-
-```
---exact --cards Bridge Mill MiningVillage Pawn Torturer Hoard Talisman TradeRoute Vault Watchtower --colonies
-```
-
-- This kingdom was completely removed in Prosperity 2E.
-
-### Lucky Seven
-
-```
---exact --cards Bridge Lurker Patrol Swindler WishingWell Bank Expand Forge KingsCourt Vault --colonies
-```
-
-- Prosperity Second Edition Changes: out – Bridge, Lurker, Swindler, Vault; in – Baron, Mining Village, Tiara, Upgrade
-- Second Edition Changes: out – Bridge, Lurker, Swindler, Vault; in – Baron, Mining Village, Tiara, Upgrade
-
-### Paths to Victory
-
-```
---exact --cards Baron Farm Pawn ShantyTown Upgrade Bishop CountingHouse Goons Monument Peddler --colonies
-```
-
-- This kingdom was unchanged between Intrigue 1E and 2E.
-- Prosperity Second Edition Changes: out – Counting House, Goons; in – Collection, Magnate
-- Second Edition Changes: out – Counting House, Goons; in – Collection, Magnate
 
 ## Intrigue & Prosperity
 
@@ -754,87 +250,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Baron Farm Pawn ShantyTown Upgrade Bishop Collection Magnate Monument Peddler --colonies
 ```
-
-## Intrigue 1E & Cornucopia & Guilds 1E
-
-### Decisions, Decisions
-
-```
---exact --cards Butcher CandlestickMaker Masterpiece MerchantGuild Taxman Bridge Duke MiningVillage Pawn Upgrade
-```
-
-- This kingdom was completely removed in Intrigue 2E.
-
-### Name that Card
-
-```
---exact --cards Advisor Baker Doctor Masterpiece Plaza Courtyard Farm Nobles Tribute WishingWell
-```
-
-- Intrigue Second Edition Changes: out – Tribute; in – Replace
-- Second Edition Changes: out – Tribute; in – Replace
-
-### Small Victories
-
-```
---exact --cards FortuneTeller Hamlet HuntingParty Remake Tournament Conspirator Duke GreatHall Farm Pawn
-```
-
-- This kingdom was completely removed in Intrigue 2E.
-
-### The Spice of Life
-
-```
---exact --cards Fairgrounds HornofPlenty Remake Tournament YoungWitch Coppersmith Courtyard GreatHall MiningVillage Tribute --setup Bane:WishingWell
-```
-
-- Intrigue Second Edition Changes: out – Coppersmith, Great Hall, Tribute; in – Courtier, Diplomat, Replace
-- Second Edition Changes: out – Coppersmith, Great Hall, Tribute; in – Courtier, Diplomat, Replace
-
-### Tricks of the Trade
-
-```
---exact --cards Butcher Herald Journeyman Soothsayer Stonemason Conspirator Coppersmith GreatHall Masquerade Nobles
-```
-
-- Intrigue Second Edition Changes: out – Coppersmith, Great Hall; in – Mill, Secret Passage
-- Second Edition Changes: out – Coppersmith, Great Hall; in – Mill, Secret Passage
-
-## Intrigue 2E & Cornucopia & Guilds 1E
-
-### Last Laughs
-
-```
---exact --cards FarmingVillage Harvest HorseTraders HuntingParty Jester Minion Nobles Pawn Steward Swindler
-```
-
-- This kingdom was unchanged between Intrigue 1E and 2E.
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-### Name that Card
-
-```
---exact --cards Advisor Baker Doctor Masterpiece Plaza Courtyard Farm Nobles Replace WishingWell
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-### The Spice of Life
-
-```
---exact --cards Fairgrounds HornofPlenty Remake Tournament YoungWitch Courtier Courtyard Diplomat MiningVillage Replace --setup Bane:WishingWell
-```
-
-- Second Edition Changes: out – Tournament; in – Joust
-- Cornucopia & Guilds Second Edition Changes: out – Tournament; in – Joust
-
-### Tricks of the Trade
-
-```
---exact --cards Butcher Herald Journeyman Soothsayer Stonemason Conspirator Masquerade Mill Nobles SecretPassage
-```
-
-- This kingdom was unchanged between Cornucopia & Guilds 1E and 2E.
 
 ## Intrigue & Cornucopia & Guilds
 
@@ -858,38 +273,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards GuardDog Inn Scheme Trail Wheelwright Conspirator Duke Farm Masquerade Upgrade
 ```
 
-## Intrigue 1E & Hinterlands 1E
-
-### Money for Nothing
-
-```
---exact --cards Cache Cartographer JackofAllTrades SilkRoad Tunnel Coppersmith GreatHall Pawn ShantyTown Torturer
-```
-
-- Intrigue Second Edition Changes: out – Coppersmith, Great Hall; in – Replace, Patrol
-- Second Edition Changes: out – Coppersmith, Great Hall; in – Replace, Patrol
-
-## Intrigue 2E & Hinterlands 1E
-
-### Money for Nothing
-
-```
---exact --cards Cache Cartographer JackofAllTrades SilkRoad Tunnel Patrol Pawn Replace ShantyTown Torturer
-```
-
-- Second Edition Changes: out – Cache, Silk Road; in – Weaver, Wheelwright
-- Hinterlands Second Edition Changes: out – Cache, Silk Road; in – Weaver, Wheelwright
-
-### The Duke's Ball
-
-```
---exact --cards Duchess Haggler Inn NobleBrigand Scheme Conspirator Duke Farm Masquerade Upgrade
-```
-
-- This kingdom was unchanged between Intrigue 1E and 2E.
-- Second Edition Changes: out – Duchess, Haggler, Noble Brigand; in – Guard Dog, Trail, Wheelwright
-- Hinterlands Second Edition Changes: out – Duchess, Haggler, Noble Brigand; in – Guard Dog, Trail, Wheelwright
-
 ## Intrigue & Dark Ages
 
 ### Invasion
@@ -903,45 +286,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Armory Ironmonger Mystic Rebuild Vagrant Baron Conspirator Nobles SecretPassage WishingWell --shelters
 ```
-
-## Intrigue 1E & Dark Ages
-
-### Invasion
-
-```
---exact --cards Beggar Marauder Rogue Squire Urchin Farm MiningVillage Swindler Torturer Upgrade --shelters
-```
-
-- Intrigue Second Edition Changes: out – Mining Village; in – Diplomat
-- Second Edition Changes: out – Mining Village; in – Diplomat
-
-### Prophecy
-
-```
---exact --cards Armory Ironmonger Mystic Rebuild Vagrant Baron Conspirator GreatHall Nobles WishingWell --shelters
-```
-
-- Intrigue Second Edition Changes: out – Great Hall; in – Secret Passage
-- Second Edition Changes: out – Great Hall; in – Secret Passage
-
-## Intrigue 1E & Adventures
-
-### Masters of Finance
-
-```
---exact --cards Artificer DistantLands Gear Transmogrify WineMerchant Bridge Pawn ShantyTown Steward Upgrade Ball Borrow
-```
-
-- This kingdom was unchanged between Intrigue 1E and 2E.
-
-### Royalty Factory
-
-```
---exact --cards BridgeTroll Duplicate Page Raze RoyalCarriage Conspirator Farm Nobles SecretChamber Swindler Pilgrimage
-```
-
-- Intrigue Second Edition Changes: out – Secret Chamber; in – Courtier
-- Second Edition Changes: out – Secret Chamber; in – Courtier
 
 ## Intrigue & Adventures
 
@@ -993,51 +337,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Bazaar Blockade Caravan Corsair Haven Island Lookout Pirate Warehouse Wharf
 ```
 
-## Seaside 1E alone
-
-### Buried Treasure
-
-```
---exact --cards Ambassador Cutpurse FishingVillage Lighthouse Outpost PearlDiver Tactician TreasureMap Warehouse Wharf
-```
-
-- Second Edition Changes: out – Ambassador, Pearl Diver, Warehouse, Wharf; in – Astrolabe, Monkey, Sailor, Sea Chart
-
-### High Seas
-
-```
---exact --cards Bazaar Caravan Embargo Explorer Haven Island Lookout PirateShip Smugglers Wharf
-```
-
-- Second Edition Changes: out – Embargo, Explorer, Pirate Ship; in – Blockade, Corsair, Pirate
-
-### Shipwrecks
-
-```
---exact --cards GhostShip MerchantShip NativeVillage Navigator PearlDiver Salvager SeaHag Smugglers Treasury Warehouse
-```
-
-- This kingdom was completely removed in Seaside 2E.
-
-## Seaside 1E & Alchemy
-
-### Forewarned
-
-```
---exact --cards Apothecary Golem Possession ScryingPool Transmute Cutpurse Embargo GhostShip NativeVillage TreasureMap
-```
-
-- This kingdom was completely removed in Seaside 2E.
-
-### Gummed Up
-
-```
---exact --cards Apprentice Familiar Herbalist PhilosophersStone Vineyard Ambassador Haven SeaHag Smugglers Warehouse
-```
-
-- Seaside Second Edition Changes: out – Ambassador, Sea Hag, Smugglers; in – Sailor, Sea Chart, Sea Witch
-- Second Edition Changes: out – Ambassador, Sea Hag, Smugglers; in – Sailor, Sea Chart, Sea Witch
-
 ## Seaside & Alchemy
 
 ### Gummed Up
@@ -1045,24 +344,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Apprentice Familiar Herbalist PhilosophersStone Vineyard Haven Sailor SeaChart SeaWitch Warehouse
 ```
-
-## Seaside 1E & Prosperity 1E
-
-### Exploding Kingdom
-
-```
---exact --cards Bishop City GrandMarket KingsCourt Quarry FishingVillage Lookout Outpost Tactician Wharf --colonies
-```
-
-- This kingdom was unchanged between Prosperity/Seaside 1E and 2E.
-
-### Pirate Bay
-
-```
---exact --cards Expand Hoard Mint TradeRoute Watchtower Bazaar Lighthouse PirateShip Smugglers Warehouse --colonies
-```
-
-- This kingdom was replaced in Prosperity/Seaside 2E. The new kingdom with the same name has only Mint and Watchtower in common.
 
 ## Seaside & Prosperity
 
@@ -1079,80 +360,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Fairgrounds Farmhands Farrier Footpad HuntingParty Blockade FishingVillage Monkey Smugglers TidePools
 ```
-
-### Island Builder
-
-```
---exact --cards Advisor Baker MerchantGuild Plaza Stonemason Island NativeVillage Salvager SeaChart Treasury
-```
-
-- This kingdom was unchanged between Cornucopia & Guilds 1E and 2E.
-
-## Seaside 1E & Cornucopia & Guilds 1E
-
-### Collector
-
-```
---exact --cards Fairgrounds FarmingVillage FortuneTeller Harvest HuntingParty Embargo FishingVillage MerchantShip Navigator Smugglers
-```
-
-- Seaside Second Edition Changes: out – Embargo, Navigator; in – Blockade, Tide Pools
-- Second Edition Changes: out – Embargo, Navigator; in – Blockade, Tide Pools
-
-### Collider
-
-```
---exact --cards HornofPlenty HorseTraders Jester Menagerie Tournament Lighthouse Salvager TreasureMap Treasury Warehouse
-```
-
-- This kingdom was completely removed in Seaside 2E.
-
-### Ghosts & Taxes
-
-```
---exact --cards Butcher CandlestickMaker Herald Soothsayer Taxman Cutpurse GhostShip Haven Outpost Smugglers
-```
-
-- This kingdom was completely removed in Seaside 2E.
-
-### Island Builder
-
-```
---exact --cards Baker Doctor MerchantGuild Plaza Stonemason Island NativeVillage Salvager Tactician Treasury
-```
-
-- Seaside Second Edition Changes: out – Doctor, Tactician; in – Advisor, Sea Chart
-- Second Edition Changes: out – Doctor, Tactician; in – Advisor, Sea Chart
-
-## Seaside 2E & Cornucopia & Guilds 1E
-
-### Collector
-
-```
---exact --cards Fairgrounds FarmingVillage FortuneTeller Harvest HuntingParty Blockade FishingVillage MerchantShip Smugglers TidePools
-```
-
-- Second Edition Changes: name – Collecting out – Farming Village, Fortune Teller, Harvest, Merchant Ship; in – Farmhands, Farrier, Footpad, Monkey
-- Cornucopia & Guilds Second Edition Changes: name – Collecting out – Farming Village, Fortune Teller, Harvest, Merchant Ship; in – Farmhands, Farrier, Footpad, Monkey
-
-## Seaside 1E & Hinterlands 1E
-
-### Diplomacy
-
-```
---exact --cards Embassy Farmland IllGottenGains NobleBrigand Trader Ambassador Bazaar Caravan Embargo Smugglers
-```
-
-- This kingdom was completely removed and replaced by Runners.
-- This kingdom was completely removed in Seaside/Hinterlands 2E.
-
-### Travelers
-
-```
---exact --cards Cartographer Crossroads Farmland SilkRoad Stables Cutpurse Island Lookout MerchantShip Warehouse
-```
-
-- Second Edition Changes: out – Silk Road; in – Souk
 
 ## Seaside & Hinterlands
 
@@ -1182,26 +389,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Count Graverobber Hermit Rats Scavenger Corsair NativeVillage Salvager TreasureMap Treasury --shelters
 ```
 
-## Seaside 1E & Dark Ages
-
-### Peasants
-
-```
---exact --cards DeathCart Feodum PoorHouse Urchin Vagrant FishingVillage Haven Island Lighthouse Warehouse --shelters
-```
-
-- Seaside Second Edition Changes: out – Death Cart, Feodum, Urchin; in – Armory, Band of Misfits, Forager
-- Second Edition Changes: out – Death Cart, Feodum, Urchin; in – Armory, Band of Misfits, Forager
-
-### Watery Graves
-
-```
---exact --cards Count Graverobber Hermit Scavenger Urchin NativeVillage PirateShip Salvager TreasureMap Treasury --shelters
-```
-
-- Seaside Second Edition Changes: out – Pirate Ship, Urchin; in – Corsair, Rats
-- Second Edition Changes: out – Pirate Ship, Urchin; in – Corsair, Rats
-
 ## Seaside & Adventures
 
 ### Gifts and Mathoms
@@ -1215,45 +402,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Amulet Dungeon HauntedWoods Page SwampHag Astrolabe Caravan FishingVillage MerchantShip Sailor Mission
 ```
-
-## Seaside 1E & Adventures
-
-### Gifts and Mathoms
-
-```
---exact --cards BridgeTroll CaravanGuard Hireling LostCity Messenger Ambassador Embargo Haven Salvager Smugglers Expedition Quest
-```
-
-- Seaside Second Edition Changes: out – Ambassador, Embargo; in – Blockade, Sailer
-- Second Edition Changes: out – Ambassador, Embargo; in – Blockade, Sailer
-
-### Prince of Orange
-
-```
---exact --cards Amulet Dungeon HauntedWoods Page SwampHag Caravan FishingVillage MerchantShip Tactician TreasureMap Mission
-```
-
-- Seaside Second Edition Changes: out – Tactician, Treasure Map; in – Astrolabe, Sailor
-- Second Edition Changes: out – Tactician, Treasure Map; in – Astrolabe, Sailor
-
-## Seaside 1E & Empires
-
-### Boxed In
-
-```
---exact --cards Castles ChariotRace EncampmentPlunder Enchantress GladiatorFortune Salvager Smugglers Tactician Warehouse Wharf Tax Wall
-```
-
-- This kingdom was unchanged between Seaside 1E and 2E.
-
-### King of the Sea
-
-```
---exact --cards Archive FarmersMarket Overlord Temple WildHunt Explorer Haven NativeVillage PirateShip SeaHag Delve Fountain
-```
-
-- Seaside Second Edition Changes: out – Explorer, Pirate Ship, Sea Hag; in – Corsair, Pirate, Sea Witch
-- Second Edition Changes: out – Explorer, Pirate Ship, Sea Hag; in – Corsair, Pirate, Sea Witch
 
 ## Seaside & Empires
 
@@ -1277,45 +425,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Cobbler DenofSin GhostTown Raider SecretCave Caravan Corsair MerchantShip Sailor Tactician
 ```
 
-## Seaside 1E & Nocturne
-
-### Forbidden Isle
-
-```
---exact --cards BlessedVillage Cemetery Idol Tracker TragicHero FishingVillage GhostShip Lookout Salvager TreasureMap
-```
-
-- Seaside Second Edition Changes: out – Fishing Village, Ghost Ship, Lookout, Treasure Map; in – Bazaar, Monkey, Pirate, Tide Pools
-- Second Edition Changes: out – Fishing Village, Ghost Ship, Lookout, Treasure Map; in – Bazaar, Monkey, Pirate, Tide Pools
-
-### The New Black
-
-```
---exact --cards Cobbler DenofSin GhostTown Raider SecretCave Caravan Haven MerchantShip Outpost Tactician
-```
-
-- Seaside Second Edition Changes: out – Haven, Outpost; in – Corsair, Sailor
-- Second Edition Changes: out – Haven, Outpost; in – Corsair, Sailor
-
-## Alchemy & Prosperity 1E
-
-### Counting Contest
-
-```
---exact --cards Apothecary Golem Herbalist PhilosophersStone Bank CountingHouse Goons Hoard Quarry Rabble --colonies
-```
-
-- This kingdom was completely removed in Prosperity 2E.
-
-### Lower Learning
-
-```
---exact --cards Apprentice Familiar University Vineyard Bishop Mint Peddler Talisman Vault WorkersVillage --colonies
-```
-
-- Prosperity Second Edition Changes: out – Talisman, Vault; in – Anvil, Charlatan
-- Second Edition Changes: out – Talisman, Vault; in – Anvil, Charlatan
-
 ## Alchemy & Prosperity
 
 ### Lower Learning
@@ -1331,60 +440,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Apothecary Familiar Golem University CandlestickMaker Carnival Herald Infirmary Jester Menagerie
 ```
-
-## Alchemy & Cornucopia & Guilds 1E
-
-### Clown College
-
-```
---exact --cards Alchemist Familiar Golem PhilosophersStone University Jester Harvest HorseTraders Menagerie Remake
-```
-
-- Cornucopia & Guilds Second Edition Changes: out – Alchemist, Harvest, Horse Traders, Philosopher's Stone, Remake; in – Apothecary, Candlestick Maker, Carnival, Herald, Infirmary
-- Second Edition Changes: out – Alchemist, Harvest, Horse Traders, Philosopher's Stone, Remake; in – Apothecary, Candlestick Maker, Carnival, Herald, Infirmary
-
-### Illuminati
-
-```
---exact --cards Apprentice Golem PhilosophersStone ScryingPool University Butcher Herald Masterpiece MerchantGuild Stonemason
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-### Tonics & Toxins
-
-```
---exact --cards Alchemist Familiar Herbalist Transmute Vineyard Baker CandlestickMaker Doctor Plaza Soothsayer
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-### Wine & Dine
-
-```
---exact --cards Apothecary Apprentice ScryingPool Transmute Vineyard Fairgrounds Hamlet HornofPlenty HuntingParty YoungWitch --setup Bane:Herbalist
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-## Alchemy & Hinterlands 1E
-
-### Schemes and Dreams
-
-```
---exact --cards Apothecary Apprentice Herbalist PhilosophersStone Transmute Duchess FoolsGold IllGottenGains JackofAllTrades Scheme
-```
-
-- This kingdom was completely removed in Hinterlands 2E.
-
-### Wine Country
-
-```
---exact --cards Apprentice Familiar Golem University Vineyard Crossroads Farmland Haggler Highway NomadCamp
-```
-
-- Hinterlands Second Edition Changes: out – Crossroads, Haggler, Nomad Camp; in – Guard Dog, Margrave, Nomads
-- Second Edition Changes: out – Crossroads, Haggler, Nomad Camp; in – Guard Dog, Margrave, Nomads
 
 ## Alchemy & Hinterlands
 
@@ -1452,32 +507,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Bishop City Collection Forge Hoard Peddler Tiara Vault WarChest WorkersVillage --colonies
 ```
 
-## Prosperity 1E alone
-
-### Beginners
-
-```
---exact --cards Bank CountingHouse Expand Goons Monument Rabble RoyalSeal Venture Watchtower WorkersVillage --colonies
-```
-
-- Second Edition Changes: out – Counting House, Goons, Royal Seal, Venture; in – Clerk, Crystal Ball, Magnate, Tiara
-
-### Big Actions
-
-```
---exact --cards City Expand GrandMarket KingsCourt Loan Mint Quarry Rabble Talisman Vault --colonies
-```
-
-- This kingdom was completely removed in Prosperity 2E.
-
-### Friendly Interactive
-
-```
---exact --cards Bishop City Contraband Forge Hoard Peddler RoyalSeal TradeRoute Vault WorkersVillage --colonies
-```
-
-- Second Edition Changes: out – Contraband, Royal Seal, Vault; in – Collection, Tiara, War Chest
-
 ## Prosperity & Cornucopia & Guilds
 
 ### Detours
@@ -1485,61 +514,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Farmhands HornofPlenty Jester Joust Remake Clerk CrystalBall Forge Hoard Magnate --colonies
 ```
-
-### Quarrymen
-
-```
---exact --cards Baker Butcher CandlestickMaker MerchantGuild Soothsayer Charlatan City Expand GrandMarket Quarry --colonies
-```
-
-- This kingdom was unchanged between Cornucopia & Guilds 1E and 2E.
-
-## Prosperity 1E & Cornucopia & Guilds 1E
-
-### Detours
-
-```
---exact --cards FarmingVillage HornofPlenty Jester Remake Tournament Hoard Peddler Rabble TradeRoute Venture --colonies
-```
-
-- Prosperity Second Edition Changes: out – Peddler, Rabble, Trade Route, Venture; in – Clerk, Crystal Ball, Forge, Magnate
-- Second Edition Changes: out – Peddler, Rabble, Trade Route, Venture; in – Clerk, Crystal Ball, Forge, Magnate
-
-### Metal & Meat
-
-```
---exact --cards Butcher CandlestickMaker Plaza Stonemason Taxman Forge KingsCourt Monument Venture Watchtower --colonies
-```
-
-- This kingdom was completely removed in Prosperity 2E.
-
-### Penny Pinching
-
-```
---exact --cards Advisor Doctor Herald Journeyman MerchantGuild Bank CountingHouse Goons Peddler RoyalSeal --colonies
-```
-
-- This kingdom was completely removed in Prosperity 2E.
-
-### Quarrymen
-
-```
---exact --cards Baker MerchantGuild Soothsayer Stonemason Taxman City Expand GrandMarket Mountebank Quarry --colonies
-```
-
-- Prosperity Second Edition Changes: out – Mountebank, Stonemason, Taxman; in – Butcher, Candlestick Maker, Charlatan
-- Second Edition Changes: out – Mountebank, Stonemason, Taxman; in – Butcher, Candlestick Maker, Charlatan
-
-## Prosperity 2E & Cornucopia & Guilds 1E
-
-### Detours
-
-```
---exact --cards FarmingVillage HornofPlenty Jester Remake Tournament Clerk CrystalBall Forge Hoard Magnate --colonies
-```
-
-- Second Edition Changes: out – Farming Village, Tournament; in – Farmhands, Joust
-- Cornucopia & Guilds Second Edition Changes: out – Farming Village, Tournament; in – Farmhands, Joust
 
 ## Prosperity & Hinterlands
 
@@ -1555,40 +529,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Cauldron Develop FoolsGold GuardDog Inn Bank Clerk CrystalBall Monument Tiara --colonies
 ```
 
-## Prosperity 1E & Hinterlands 1E
-
-### Instant Gratification
-
-```
---exact --cards Farmland Haggler IllGottenGains NobleBrigand Trader Bishop Expand Hoard Mint Watchtower
-```
-
-- Second Edition Changes: out – Farmland, Ill-Gotten Gains, Noble Brigand, Trader; in – Berserker, Cauldron, Oasis, Trail
-
-### Instant Gratification
-
-```
---exact --cards Bishop Expand Hoard Mint Watchtower Farmland Haggler IllGottenGains NobleBrigand Trader --colonies
-```
-
-- Second Edition Changes: out – Farmland, Ill-Gotten Gains, Noble Brigand, Trader; in – Berserker, Cauldron, Oasis, Trail
-
-### Treasure Trove
-
-```
---exact --cards Cache Develop FoolsGold IllGottenGains Mandarin Bank Monument RoyalSeal TradeRoute Venture
-```
-
-- Second Edition Changes: out – Cache, Ill-Gotten Gains, Noble Brigand, Royal Seal, Trade Route, Venture; in – Cauldron, Clerk, Crystal Ball, Guard Dog, Inn, Tiara
-
-### Treasure Trove
-
-```
---exact --cards Bank Monument RoyalSeal TradeRoute Venture Cache Develop FoolsGold IllGottenGains Mandarin --colonies
-```
-
-- Second Edition Changes: out – Cache, Ill-Gotten Gains, Mandarin, Royal Seal, Trade Route, Venture; in – Cauldron, Clerk, Crystal Ball, Guard Dog, Inn, Tiara
-
 ## Prosperity & Dark Ages
 
 ### Honor Among Thieves
@@ -1602,26 +542,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Counterfeit Forager MarketSquare Pillage Squire Anvil City CrystalBall Magnate WarChest --colonies --shelters
 ```
-
-## Prosperity 1E & Dark Ages
-
-### Honor Among Thieves
-
-```
---exact --cards BanditCamp Procession Rebuild Rogue Squire Forge Hoard Peddler Quarry Watchtower --colonies --shelters
-```
-
-- Prosperity Second Edition Changes: out – Peddler, Rebuild; in – Collection, Marauder
-- Second Edition Changes: out – Peddler, Rebuild; in – Collection, Marauder
-
-### One Man's Trash
-
-```
---exact --cards Counterfeit Forager Graverobber MarketSquare Rogue City GrandMarket Monument Talisman Venture --colonies --shelters
-```
-
-- Prosperity Second Edition Changes: out – Grand Market, Graverobber, Monument, Rouge, Talisman, Venture; in – Anvil, Crystal Ball, Magnate, Pillage, Squire, War Chest
-- Second Edition Changes: out – Grand Market, Graverobber, Monument, Rouge, Talisman, Venture; in – Anvil, Crystal Ball, Magnate, Pillage, Squire, War Chest
 
 ## Prosperity & Adventures
 
@@ -1637,26 +557,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards DistantLands Giant Hireling Miser Storyteller Expand Hoard KingsCourt Peddler WarChest Ball Ferry --colonies
 ```
 
-## Prosperity 1E & Adventures
-
-### Last Will and Monument
-
-```
---exact --cards CoinoftheRealm Dungeon Messenger Relic TreasureTrove Bishop CountingHouse Monument Rabble Vault Inheritance --colonies
-```
-
-- Prosperity Second Edition Changes: out – Counting House, Rabble, Treasure Trove; in – Collection, Magnate, Port
-- Second Edition Changes: out – Counting House, Rabble, Treasure Trove; in – Collection, Magnate, Port
-
-### Think Big
-
-```
---exact --cards DistantLands Giant Hireling Miser Storyteller Contraband Expand Hoard KingsCourt Peddler Ball Ferry --colonies
-```
-
-- Prosperity Second Edition Changes: out – Contraband; in – War Chest
-- Second Edition Changes: out – Contraband; in – War Chest
-
 ## Prosperity & Empires
 
 ### Big Time
@@ -1665,34 +565,11 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Capital GladiatorFortune PatricianEmporium RoyalBlacksmith Villa Bank Forge GrandMarket Investment Tiara Dominate Obelisk --setup Obelisk:GladiatorFortune --colonies
 ```
 
-- The recommendation doesn't say which pile Obelisk uses: Gladiator/Fortune is used here.
-
 ### Gilded Gates
 
 ```
 --exact --cards ChariotRace CityQuarter EncampmentPlunder Groundskeeper WildHunt Anvil Collection Mint Peddler WarChest Basilica Palace --colonies
 ```
-
-## Prosperity 1E & Empires
-
-### Big Time
-
-```
---exact --cards Capital GladiatorFortune PatricianEmporium RoyalBlacksmith Villa Bank Forge GrandMarket Loan RoyalSeal Dominate Obelisk --setup Obelisk:GladiatorFortune --colonies
-```
-
-- The recommendation doesn't say which pile Obelisk uses: Gladiator/Fortune is used here.
-- Prosperity Second Edition Changes: out – Loan, Royal Seal; in – Investment, Tiara
-- Second Edition Changes: out – Loan, Royal Seal; in – Investment, Tiara
-
-### Gilded Gates
-
-```
---exact --cards ChariotRace CityQuarter EncampmentPlunder Groundskeeper WildHunt Bishop Mint Monument Peddler Talisman Basilica Palace --colonies
-```
-
-- Prosperity Second Edition Changes: out – Bishop, Monument, Talisman; in – Anvil, Collection, War Chest
-- Second Edition Changes: out – Bishop, Monument, Talisman; in – Anvil, Collection, War Chest
 
 ## Prosperity & Nocturne
 
@@ -1708,26 +585,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Crypt Guardian NightWatchman Raider Vampire Charlatan CrystalBall Investment Tiara WarChest --colonies
 ```
 
-## Prosperity 1E & Nocturne
-
-### Day at the Races
-
-```
---exact --cards BlessedVillage Cemetery Druid Tormentor TragicHero Bishop Peddler Talisman TradeRoute Watchtower --setup Druid:TheForestsGift,TheRiversGift,TheSwampsGift --colonies
-```
-
-- Prosperity Second Edition Changes: out – Talisman, Trade Route; in – Anvil, Clerk
-- Second Edition Changes: out – Talisman, Trade Route; in – Anvil, Clerk
-
-### Treasures of the Night
-
-```
---exact --cards Crypt Guardian NightWatchman Raider Vampire Bank Contraband Loan RoyalSeal Venture --colonies
-```
-
-- Prosperity Second Edition Changes: out – Bank, Contraband, Loan, Royal Seal, Venture; in – Charlatan, Crystal Ball, Investment, Tiara, War Chest
-- Second Edition Changes: out – Bank, Contraband, Loan, Royal Seal, Venture; in – Charlatan, Crystal Ball, Investment, Tiara, War Chest
-
 ## Cornucopia & Guilds alone
 
 ### Baking Contest
@@ -1742,24 +599,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Advisor CandlestickMaker Carnival Fairgrounds Farmhands HornofPlenty Infirmary Jester MerchantGuild Soothsayer
 ```
 
-## Cornucopia & Guilds 1E alone
-
-### Baking Contest
-
-```
---exact --cards Baker FarmingVillage Harvest Herald Journeyman Masterpiece Menagerie Remake Stonemason Tournament
-```
-
-- Second Edition Changes: out – Farming Village, Harvest, Journeyman, Masterpiece, Tournament; in – Farrier, Hamlet, Hunting Party, Joust, Shop
-
-### Misfortune
-
-```
---exact --cards Advisor CandlestickMaker Doctor Fairgrounds FarmingVillage FortuneTeller HorseTraders Jester Soothsayer Taxman
-```
-
-- Second Edition Changes: out – Doctor, Farming Villager, Fortune Teller, Horse Traders, Taxman; in – Carnival, Farmhands, Infirmary, Horn of Plenty, Merchant Guild
-
 ## Cornucopia & Guilds & Hinterlands
 
 ### Blue Harvest
@@ -1773,97 +612,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Butcher Herald Soothsayer Stonemason YoungWitch BorderVillage Cauldron Develop Stables Trader --setup Bane:Oasis
 ```
-
-## Cornucopia & Guilds 1E & Hinterlands 1E
-
-### Blue Harvest
-
-```
---exact --cards Hamlet HornofPlenty HorseTraders Jester Tournament FoolsGold Mandarin NobleBrigand Trader Tunnel
-```
-
-- Hinterlands Second Edition Changes: out – Mandarin, Noble Brigand, Trader; in – Trail, Weaver, Witch's Hut
-- Second Edition Changes: out – Mandarin, Noble Brigand, Trader; in – Trail, Weaver, Witch's Hut
-
-### Exchanges
-
-```
---exact --cards Butcher Herald Masterpiece Soothsayer Stonemason BorderVillage Develop IllGottenGains Stables Trader
-```
-
-- Hinterlands Second Edition Changes: out – Ill-Gotten Gains; in – Cauldron
-- Second Edition Changes: out – Ill-Gotten Gains; in – Cauldron
-
-### Road to Riches
-
-```
---exact --cards Advisor Baker CandlestickMaker Journeyman MerchantGuild Crossroads Farmland Highway SpiceMerchant Tunnel
-```
-
-- This kingdom was unchanged between Hinterlands 1E and 2E.
-
-### Traveling Circus
-
-```
---exact --cards Fairgrounds FarmingVillage HuntingParty Jester Menagerie BorderVillage Embassy FoolsGold NomadCamp Oasis
-```
-
-- This kingdom was unchanged between Hinterlands 1E and 2E.
-
-## Cornucopia & Guilds 1E & Hinterlands 2E
-
-### Blue Harvest
-
-```
---exact --cards Hamlet HornofPlenty HorseTraders Jester Tournament FoolsGold Trail Tunnel Weaver WitchsHut
-```
-
-- Second Edition Changes: out – Horse Traders, Jester, Tournament; in – Farrier, Ferryman, Guard Dog, Joust
-- Cornucopia & Guilds Second Edition Changes: out – Horse Traders, Jester, Tournament; in – Farrier, Ferryman, Guard Dog, Joust
-
-### Exchanges
-
-```
---exact --cards Butcher Herald Masterpiece Soothsayer Stonemason BorderVillage Cauldron Develop Stables Trader
-```
-
-- Second Edition Changes: out – Masterpiece; in – Oasis, Young Witch
-- Cornucopia & Guilds Second Edition Changes: out – Masterpiece; in – Oasis, Young Witch
-
-## Cornucopia & Guilds 1E & Dark Ages
-
-### Class Struggle
-
-```
---exact --cards Butcher Doctor Journeyman MerchantGuild Taxman Feodum Fortress Knights MarketSquare PoorHouse --shelters
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-### Dark Carnival
-
-```
---exact --cards Fairgrounds Hamlet HornofPlenty Menagerie BandofMisfits Cultist Fortress Hermit JunkDealer Knights --shelters
-```
-
-- Second Edition Changes: out – Band of Misfits; in – Death Cart, Ferryman
-- Cornucopia & Guilds Second Edition Changes: out – Band of Misfits; in – Death Cart, Ferryman
-
-### Stoneground
-
-```
---exact --cards Advisor Baker CandlestickMaker Plaza Stonemason HuntingGrounds Ironmonger Marauder Procession Rogue --shelters
-```
-
-- Second Edition Changes: out – Baker, Candlestick Maker; in – Farrier, Shop
-
-### To the Victor
-
-```
---exact --cards Harvest HuntingParty Remake Tournament BanditCamp Counterfeit DeathCart Marauder Pillage Sage --shelters
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
 
 ## Cornucopia & Guilds & Dark Ages
 
@@ -1893,42 +641,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Artificer Miser Page Ranger Relic Carnival Farmhands Footpad Menagerie Shop TravellingFair
 ```
 
-## Cornucopia & Guilds 1E & Adventures
-
-### Queen of Tan
-
-```
---exact --cards CoinoftheRealm Duplicate Guide Ratcatcher RoyalCarriage Advisor Butcher CandlestickMaker Herald Journeyman Pathfinding Save
-```
-
-- Cornucopia & Guilds Second Edition Changes: out – Butcher, Candlestick Maker; in – Merchant Guild, Transmogrify, Young Witch
-- Second Edition Changes: out – Butcher, Candlestick Maker; in – Merchant Guild, Transmogrify, Young Witch
-
-### Seacraft and Witchcraft
-
-```
---exact --cards Peasant Storyteller SwampHag Transmogrify WineMerchant FortuneTeller Hamlet HornofPlenty Tournament YoungWitch Ferry Seaway --setup Bane:Guide
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-### Spendthrift
-
-```
---exact --cards Artificer Gear Magpie Miser Storyteller Doctor Masterpiece MerchantGuild Soothsayer Stonemason LostArts
-```
-
-- This kingdom was completely removed in Cornucopia & Guilds 2E.
-
-### The Hero's Return
-
-```
---exact --cards Artificer Miser Page Ranger Relic Fairgrounds FarmingVillage HorseTraders Jester Menagerie TravellingFair
-```
-
-- Cornucopia & Guilds Second Edition Changes: out – Fairgrounds, Farming Village, Horse Traders, Jester; in – Carnival, Farmhands, Footpad, Shop
-- Second Edition Changes: out – Fairgrounds, Farming Village, Horse Traders, Jester; in – Carnival, Farmhands, Footpad, Shop
-
 ## Cornucopia & Guilds & Empires
 
 ### Cash Flow
@@ -1942,26 +654,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Ferryman Jester Menagerie Remake Shop Groundskeeper Overlord Sacrifice SettlersBustlingVillage WildHunt Annex Colonnade --setup Ferryman:Villa
 ```
-
-## Cornucopia & Guilds 1E & Empires
-
-### Cash Flow
-
-```
---exact --cards Baker Butcher Doctor Herald Soothsayer Castles CityQuarter Engineer GladiatorFortune RoyalBlacksmith Baths MountainPass
-```
-
-- Second Edition Changes: out – Butcher, Doctor; in – Carnival, Infirmary, Villa
-- Cornucopia & Guilds Second Edition Changes: out – Butcher, Doctor; in – Carnival, Infirmary, Villa
-
-### Zookeepers
-
-```
---exact --cards Fairgrounds HorseTraders Jester Menagerie Tournament Overlord Sacrifice SettlersBustlingVillage Villa WildHunt Annex Colonnade
-```
-
-- Second Edition Changes: out – Fairgrounds, Horse Traders, Tournament; in – Groundskeeper, Ferryman, Remake, Shop
-- Cornucopia & Guilds Second Edition Changes: out – Fairgrounds, Horse Traders, Tournament; in – Groundskeeper, Ferryman, Remake, Shop
 
 ## Cornucopia & Guilds & Nocturne
 
@@ -1977,26 +669,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Baker Carnival Fairgrounds Farmhands MerchantGuild DevilsWorkshop Exorcist Monastery Pixie Shepherd
 ```
 
-## Cornucopia & Guilds 1E & Nocturne
-
-### Happy Chaos
-
-```
---exact --cards Doctor Harvest Herald Jester Masterpiece BlessedVillage Changeling FaithfulHound Fool SacredGrove
-```
-
-- Second Edition Changes: out – Doctor, Fool, Harvest, Herald, Masterpiece; in – Carnival, Infirmary, Leprechaun, Secret Cave, Shop, Young Witch
-- Cornucopia & Guilds Second Edition Changes: out – Doctor, Fool, Harvest, Herald, Masterpiece; in – Carnival, Infirmary, Leprechaun, Secret Cave, Shop, Young Witch
-
-### The Endless Fair
-
-```
---exact --cards Baker Fairgrounds FarmingVillage FortuneTeller MerchantGuild DevilsWorkshop Exorcist Monastery Pixie Shepherd
-```
-
-- Second Edition Changes: out – Farming Village, Fortune Teller; in – Carnival, Farmhands
-- Cornucopia & Guilds Second Edition Changes: out – Farming Village, Fortune Teller; in – Carnival, Farmhands
-
 ## Hinterlands alone
 
 ### Bargains
@@ -2010,40 +682,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Cartographer Crossroads Develop JackofAllTrades Margrave Nomads Oasis SpiceMerchant Stables Weaver
 ```
-
-## Hinterlands 1E alone
-
-### Bargains
-
-```
---exact --cards BorderVillage Cache Duchess FoolsGold Haggler Highway NomadCamp Scheme SpiceMerchant Trader
-```
-
-- Second Edition Changes: out – Cache, Duchess, Nomad Camp, Spice Merchant; in – Cauldron, Souk, Trail, Wheelwright
-
-### Fair Trades
-
-```
---exact --cards BorderVillage Cartographer Develop Duchess Farmland IllGottenGains NobleBrigand SilkRoad Stables Trader
-```
-
-- This kingdom was completely removed in Hinterlands 1E.
-
-### Gambits
-
-```
---exact --cards Cartographer Crossroads Embassy Inn JackofAllTrades Mandarin NomadCamp Oasis Oracle Tunnel
-```
-
-- This kingdom was completely removed.
-
-### Introduction
-
-```
---exact --cards Cache Crossroads Develop Haggler JackofAllTrades Margrave NomadCamp Oasis SpiceMerchant Stables
-```
-
-- Second Edition Changes: out – Cache, Haggler, Nomad Camp; in – Cartographer, Nomads, Weaver
 
 ## Hinterlands & Dark Ages
 
@@ -2059,26 +697,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards Catacombs Count Feodum Fortress WanderingMinstrel Cartographer Develop FoolsGold Weaver WitchsHut --shelters
 ```
 
-## Hinterlands 1E & Dark Ages
-
-### Expeditions
-
-```
---exact --cards Altar Catacombs Ironmonger PoorHouse Storeroom Crossroads Farmland Highway SpiceMerchant Tunnel --shelters
-```
-
-- Hinterlands Second Edition Changes: out – Crossroads, Farmland, Tunnel; in – Nomads, Oasis, Scheme
-- Second Edition Changes: out – Crossroads, Farmland, Tunnel; in – Nomads, Oasis, Scheme
-
-### Far From Home
-
-```
---exact --cards Beggar Count Feodum Marauder WanderingMinstrel Cartographer Develop Embassy FoolsGold Haggler --shelters
-```
-
-- Hinterlands Second Edition Changes: out – Beggar, Embassy, Haggler, Marauder; in – Catacombs, Fortress, Weaver, Witch's Hut
-- Second Edition Changes: out – Beggar, Embassy, Haggler, Marauder; in – Catacombs, Fortress, Weaver, Witch's Hut
-
 ## Hinterlands & Adventures
 
 ### Journeys
@@ -2092,26 +710,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards HauntedWoods LostCity Page Port WineMerchant Berserker GuardDog Haggler SpiceMerchant Trader Raid
 ```
-
-## Hinterlands 1E & Adventures
-
-### Journeys
-
-```
---exact --cards BridgeTroll DistantLands Giant Guide Ranger Cartographer Crossroads Highway Inn SilkRoad Expedition Inheritance
-```
-
-- Hinterlands Second Edition Changes: out – Silk Road; in – Trail
-- Second Edition Changes: out – Silk Road; in – Trail
-
-### Traders and Raiders
-
-```
---exact --cards HauntedWoods LostCity Page Port WineMerchant Develop Farmland Haggler SpiceMerchant Trader Raid
-```
-
-- Hinterlands Second Edition Changes: out – Develop, Farmland; in – Berserker, Guard Dog
-- Second Edition Changes: out – Develop, Farmland; in – Berserker, Guard Dog
 
 ## Hinterlands & Empires
 
@@ -2127,26 +725,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 --exact --cards CatapultRocks Enchantress Forum PatricianEmporium Villa BorderVillage Cauldron Haggler Stables Wheelwright Donate Labyrinth
 ```
 
-## Hinterlands 1E & Empires
-
-### Expansion
-
-```
---exact --cards Castles Charm EncampmentPlunder Engineer Legionary Cache Farmland Highway SpiceMerchant Tunnel Battlefield Fountain
-```
-
-- Hinterlands Second Edition Changes: out – Cache, Highway; in – Oasis, Stables
-- Second Edition Changes: out – Cache, Highway; in – Oasis, Stables
-
-### Simple Plans
-
-```
---exact --cards CatapultRocks Forum PatricianEmporium Temple Villa BorderVillage Develop Haggler IllGottenGains Stables Donate Labyrinth
-```
-
-- Hinterlands Second Edition Changes: out – Develop, Ill-Gotten Gains, Temple; in – Cauldron, Enchantress, Wheelwright
-- Second Edition Changes: out – Develop, Ill-Gotten Gains, Temple; in – Cauldron, Enchantress, Wheelwright
-
 ## Hinterlands & Nocturne
 
 ### Counting Sheep
@@ -2160,26 +738,6 @@ it against the balanced bot, as `play --exact --cards ...`.
 ```
 --exact --cards Cartographer Inn Oasis Scheme Souk Cobbler Conclave Druid FaithfulHound Werewolf --setup Druid:TheMountainsGift,TheSkysGift,TheSunsGift
 ```
-
-## Hinterlands 1E & Nocturne
-
-### Counting Sheep
-
-```
---exact --cards Crossroads Farmland Haggler NobleBrigand Tunnel Bard Crypt Leprechaun Pooka Shepherd
-```
-
-- Second Edition Changes: out – Bard, Haggler, Noble Brigand; in – Oasis, Secret Cave, Weaver
-- Hinterlands Second Edition Changes: out – Bard, Haggler, Noble Brigand; in – Oasis, Secret Cave, Weaver
-
-### Search Party
-
-```
---exact --cards Cartographer Highway Inn Oasis Scheme Cobbler Conclave Druid FaithfulHound Werewolf --setup Druid:TheMountainsGift,TheSkysGift,TheSunsGift
-```
-
-- Second Edition Changes: out – Highway; in – Souk
-- Hinterlands Second Edition Changes: out – Highway; in – Souk
 
 ## Dark Ages alone
 
@@ -2337,8 +895,6 @@ Recommended, but against the rules, so the server refuses them: a test checks th
 --exact --cards Ferryman HornofPlenty HuntingParty Joust Menagerie Cellar Festival Militia Moneylender Smithy --setup Ferryman:Farrier
 ```
 
-- Note that Farrier is chosen as the pile for Ferryman even though it doesn't cost $3 or $4. This is a mistake but the recommendation is to use Farrier anyway.
-
 ## Not playable yet
 
 Kingdoms with cards of sets that aren't in the game: what each is missing.
@@ -2364,16 +920,10 @@ Kingdoms with cards of sets that aren't in the game: what each is missing.
 - **Cold Calculation** (Intrigue & Rising Sun): Craftsman, Ninja, Snake Witch, Tanuki, Tea House, Amass, Harsh Winter
 - **Solving the Puzzle** (Intrigue & Rising Sun): Artist, Gold Mine, Mountain Shrine, Riverboat, Ronin, Card for Riverboat: Upgrade, Enlightenment
 - **Digging for Treasure** (Seaside & Renaissance): Border Guard, Flag Bearer, Inventor, Sculptor, Swashbuckler, Crop Rotation, Silos
-- **Digging for Treasure** (Seaside 1E & Renaissance): Border Guard, Flag Bearer, Inventor, Sculptor, Swashbuckler, Crop Rotation, Silos
 - **Free Shipping** (Seaside & Renaissance): Acting Troupe, Cargo Ship, Lackeys, Research, Spices, Innovation
-- **Free Shipping** (Seaside 1E & Renaissance): Acting Troupe, Cargo Ship, Lackeys, Research, Spices, Innovation
 - **Innsmouth** (Seaside & Menagerie): Animal Fair, Barge, Coven, Groom, Sheepdog, Invest, Way of the Goat
-- **Innsmouth** (Seaside 1E & Menagerie): Animal Fair, Barge, Coven, Fisherman, Sheepdog, Invest, Way of the Goat
 - **Ruritania** (Seaside & Menagerie): Bounty Hunter, Cavalry, Falconer, Sleigh, Village Green, Alliance, Way of the Monkey
-- **Ruritania** (Seaside 1E & Menagerie): Bounty Hunter, Cavalry, Falconer, Sleigh, Village Green, Alliance, Way of the Monkey
 - **Forward Thinking** (Seaside & Allies): Guildmaster, Highwayman, Odysseys, Royal Galley, Sentinel, Cave Dwellers
-- **Forward Thinking** (Seaside 1E & Allies): Guildmaster, Highwayman, Odysseys, Royal Galley, Sentinel, Cave Dwellers
-- **Treasure Hunt** (Seaside 1E & Allies): Emissary, Forts, Marquis, Swap, Town, Market Towns
 - **Treasure Island** (Seaside & Plunder): Abundance, Buried Treasure, Crew, Longship, Stowaway, Launch, Trait for Treasure Map: Inherited
 - **Wine-dark Seas** (Seaside & Plunder): Cabin Boy, Cage, Enlarge, Frigate, Rope, Trait for Frigate: Cheap
 - **Invasion Fleet** (Seaside & Rising Sun): Alley, Kitsune, Ninja, Rice Broker, Riverboat, Card for Riverboat: Bazaar, Pile for Approaching Army: Blockade, Approaching Army
@@ -2385,48 +935,28 @@ Kingdoms with cards of sets that aren't in the game: what each is missing.
 - **Fast Track** (Alchemy & Rising Sun): Fishmonger, Imperial Envoy, Riverboat, Root Cellar, Rustic Village, Samurai, Card for Riverboat: Apprentice, Progress
 - **Lazy Mischief** (Alchemy & Rising Sun): Alley, Aristocrat, Change, Kitsune, Litter, Ninja, Receive Tribute, Biding Time
 - **Dreamers of Dreams** (Prosperity & Renaissance): Cargo Ship, Old Witch, Priest, Scepter, Scholar, Academy
-- **Dreamers of Dreams** (Prosperity 1E & Renaissance): Cargo Ship, Old Witch, Priest, Scepter, Scholar, Academy
-- **Movers and Shakers** (Prosperity & Renaissance): Hideout, Patron, Research, Treasurer, Villain, Capitalism, Citadel
-- **Birth of a Nation** (Prosperity 1E & Menagerie): Animal Fair, Camel Train, Mastermind, Paddock, Stockpile, Reap, Way of the Otter
 - **Limited Time Offer** (Prosperity & Menagerie): Destrier, Displace, Fisherman, Supplies, Wayfarer, Desperation, Way of the Frog
-- **Limited Time Offer** (Prosperity 1E & Menagerie): Destrier, Displace, Fisherman, Supplies, Wayfarer, Desperation, Way of the Frog
 - **Otter Chaos** (Prosperity & Menagerie): Animal Fair, Camel Train, Hunting Lodge, Mastermind, Paddock, Reap, Way of the Otter
 - **Bank of Toadies** (Prosperity & Allies): Broker, Marquis, Odysseys, Sycophant, Town, League of Bankers
-- **Bank of Toadies** (Prosperity 1E & Allies): Broker, Marquis, Odysseys, Sycophant, Town, League of Bankers
 - **Inventing Mania** (Prosperity & Allies): Augurs, Bauble, Capital City, Carpenter, Importer, Family of Inventors
-- **Inventing Mania** (Prosperity 1E & Allies): Augurs, Bauble, Capital City, Carpenter, Importer, Family of Inventors
 - **Buying Happiness** (Prosperity & Plunder): Cage, Mining Road, Pendant, Stowaway, Swamp Shacks, Looting, Trait for Magnate: Fawning
 - **Pretty Trinkets** (Prosperity & Plunder): Figurine, Jewelled Egg, King's Cache, Rope, Silver Mine, Trait for Rope: Fated
 - **Autumn Harvest** (Prosperity & Rising Sun): Aristocrat, Change, Imperial Envoy, Ninja, Rustic Village, Continue, Good Harvest
 - **River Trade** (Prosperity & Rising Sun): Craftsman, Litter, River Shrine, Riverboat, Root Cellar, Card for Riverboat: City, Flourishing Trade
 - **Combo Corner** (Cornucopia & Guilds & Renaissance): Ducat, Experiment, Hideout, Sculptor, Seer, Mountain Village, Canal
-- **Combo Corner** (Cornucopia & Guilds 1E & Renaissance): Ducat, Experiment, Hideout, Sculptor, Seer, Canal
 - **Filling the Coffers** (Cornucopia & Guilds & Renaissance): Priest, Recruiter, Spices, Swashbuckler, Treasurer, City Gate, Star Chart
-- **Filling the Coffers** (Cornucopia & Guilds 1E & Renaissance): Priest, Recruiter, Spices, Swashbuckler, Treasurer, City Gate, Star Chart
 - **Living in Exile** (Cornucopia & Guilds & Menagerie): Gatekeeper, Hostelry, Livery, Scrap, Stockpile, Enclave, Way of the Mule
-- **Living in Exile** (Cornucopia & Guilds 1E & Menagerie): Gatekeeper, Hostelry, Livery, Scrap, Stockpile, Enclave, Way of the Mule
 - **Thrill of the Hunt** (Cornucopia & Guilds & Menagerie): Black Cat, Bounty Hunter, Camel Train, Mastermind, Village Green, Pursue, Way of the Rat
-- **Thrill of the Hunt** (Cornucopia & Guilds 1E & Menagerie): Black Cat, Bounty Hunter, Camel Train, Mastermind, Village Green, Pursue, Way of the Rat
 - **Forest Scouts** (Cornucopia & Guilds & Allies): Augurs, Emissary, Innkeeper, Royal Galley, Sentinel, Forest Dwellers
-- **Forest Scouts** (Cornucopia & Guilds 1E & Allies): Augurs, Emissary, Innkeeper, Royal Galley, Sentinel, Forest Dwellers
 - **Huge Collections** (Cornucopia & Guilds & Allies): Clashes, Contract, Forts, Galleria, Sentinel, Woodworkers' Guild
-- **Huge Collections** (Cornucopia & Guilds 1E & Allies): Clashes, Contract, Forts, Galleria, Sentinel, Woodworkers' Guild
 - **Of Heralds and Hunters** (Cornucopia & Guilds & Plunder): Cabin Boy, Flagship, Fortune Hunter, Pendant, Pickaxe, Trait for Fortune Hunter: Inspiring
-- **Of Heralds and Hunters** (Cornucopia & Guilds 1E & Plunder): Cabin Boy, Flagship, Fortune Hunter, Pendant, Pickaxe, Trait for Fortune Hunter: Inspiring
-- **Through the Swamp** (Cornucopia & Guilds 1E & Plunder): Cage, Pilgrim, Swamp Shacks, Taskmaster, Tools, Journey, Trait for Pilgrim: Patient
 - **From the Shadows** (Cornucopia & Guilds & Rising Sun): Alley, Artist, Fishmonger, Poet, Tanuki, Gather, Rapid Expansion
 - **Winter Solstice** (Cornucopia & Guilds & Rising Sun): Change, Daimyo, Gold Mine, Snake Witch, Tea House, Harsh Winter
 - **A Penny Saved** (Hinterlands & Renaissance): Ducat, Patron, Scepter, Seer, Swashbuckler, Barracks, Guildhall
-- **A Penny Saved** (Hinterlands 1E & Renaissance): Ducat, Patron, Scepter, Seer, Swashbuckler, Barracks, Guildhall
 - **Sweetened Deals** (Hinterlands & Renaissance): Flag Bearer, Lackeys, Mountain Village, Silk Merchant, Spices, Silos
-- **Sweetened Deals** (Hinterlands 1E & Renaissance): Flag Bearer, Lackeys, Mountain Village, Silk Merchant, Spices, Silos
 - **Big Blue** (Hinterlands & Menagerie): Black Cat, Falconer, Sheepdog, Sleigh, Village Green, Banish, Way of the Turtle
-- **Big Blue** (Hinterlands 1E & Menagerie): Black Cat, Falconer, Sheepdog, Sleigh, Village Green, Banish, Way of the Turtle
 - **Intersection** (Hinterlands & Menagerie): Cardinal, Hostelry, Livery, Mastermind, Supplies, Card for Mouse: Crossroads, Gamble, Way of the Mouse
-- **Intersection** (Hinterlands 1E & Menagerie): Cardinal, Hostelry, Livery, Mastermind, Supplies, Card for Mouse: Crossroads, Gamble, Way of the Mouse
-- **Expertise** (Hinterlands 1E & Allies): Barbarian, Highwayman, Specialist, Townsfolk, Underling, Order of Masons
 - **Longest Tunnel** (Hinterlands & Allies): Bauble, Capital City, Carpenter, Contract, Innkeeper, Fellowship of Scribes
-- **Longest Tunnel** (Hinterlands 1E & Allies): Bauble, Capital City, Carpenter, Contract, Innkeeper, Fellowship of Scribes
 - **Desert Dreams** (Hinterlands & Plunder): Enlarge, Grotto, Harbor Village, Mapmaker, Pendant, Trait for Nomads: Reckless
 - **Viking Schemes** (Hinterlands & Plunder): Cabin Boy, Crew, Crucible, Frigate, Wealthy Village, Scrounge, Trait for Berserker: Rich
 - **Paperwork** (Hinterlands & Rising Sun): Craftsman, Imperial Envoy, River Shrine, Riverboat, Tanuki, Card for Riverboat: Witch's Hut, Foresight, Bureaucracy

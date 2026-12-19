@@ -2,13 +2,17 @@
 A console client for Dominion games hosted with `dominion serve`, or created and joined on a
 server that hosts several (`dominion hub`), which shows a menu of them first.
 
-	python dominion.pyz --name Max                    a server on this machine, port 7777
-	python dominion.pyz 192.168.1.20 --name Max       a server on another machine
-	python dominion.pyz 192.168.1.20:7000 --token T   come back to your place in a game
-	python dominion.pyz                               come back to the game dominion-rejoin.json says (see rejoin.py)
+	python -m dominion_client                                the server in dominion.toml (or this machine's), as the name there
+	python -m dominion_client 192.168.1.20                   a server on another machine
+	python -m dominion_client --name Max                     as another name, for this game
+	python -m dominion_client 192.168.1.20:7000 --token T    come back to your place in a game
 
-dominion.pyz is this package as one file, to send to anyone who wants to play: make_pyz.py makes
-it. In the client folder, `python -m dominion_client` runs the package the same way.
+Run with no name or token, it comes back to the game dominion-rejoin.json says, if there is one (see rejoin.py);
+the first time, with no name in dominion.toml, it asks one, and keeps it there (see settings.py). Both files are
+kept in the client's folder, the one with this package in it.
+
+make_package.py makes the download to send to anyone who wants to play: a folder with this package in it and
+Dominion.bat, which runs it, and the same as a zip.
 
 It plays like the console game: you see the log as your player sees it, then each question,
 answered by typing, with the same commands (help, cards, supply, status, coffers, quit). The
@@ -28,6 +32,7 @@ The modules, each using only ones listed before it:
 	supply       the Supply's numbers, the same all game, and a pile picked by number or name
 	events       the log's lines, worded from the events' data
 	autoplay     questions answered without asking, as the player sets in dominion.toml
+	settings     the player's own settings in dominion.toml: their name, asked for once and kept there, and the server
 	menu         a server with several games (dominion hub): the games shown, and creating or
 	             joining one
 	rejoin       dominion-rejoin.json, which keeps the way back to a game: written once seated, removed at the end
@@ -37,5 +42,5 @@ The modules, each using only ones listed before it:
 
 Starting a server on this machine for a test game is not part of the client: that is the
 dominion_local package beside this one (see its __init__.py), which uses this one and is left out
-of dominion.pyz.
+of the download.
 """

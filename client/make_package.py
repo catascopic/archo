@@ -1,0 +1,64 @@
+"""
+Makes the client's download: a folder, Dominion, and the same as a zip, Dominion.zip, to send to anyone who
+wants to play. They unzip it and run Dominion.bat (or `python3 -m dominion_client` in it), with Python 3.12 or
+later and nothing else.
+
+	Dominion/
+		Dominion.bat       runs the client from this folder (package/Dominion.bat)
+		README.txt         how to play (package/README.txt)
+		dominion_client/   the client, the encyclopedia of cards in it
+
+It has no dominion.toml, the player's settings, which the client makes the first time it runs: so a new
+version unzipped over an old one keeps them. Nor the dominion_local package, which starts a game on this
+machine: it needs the Kotlin project beside it.
+
+	python make_package.py                         makes build/Dominion and build/Dominion.zip, next to this script
+	python make_package.py --out somewhere         makes them in somewhere instead
+	python make_package.py --server host:port      and the client joins that server when its player's settings name none
+"""
+
+import argparse
+import json
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+FOLDER_NAME = "Dominion"
+# Files of the package's own, copied with Windows line endings: a batch file needs them, and Notepad shows them best.
+PACKAGE_FILES = ["Dominion.bat", "README.txt"]
+
+
+def make_package(out: Path, server: str | None = None) -> tuple[Path, Path]:
+	"""Makes the folder and the zip in out, replacing any that are there, and gives their paths."""
+	folder, archive = out / FOLDER_NAME, out / f"{FOLDER_NAME}.zip"
+	if folder.exists():
+		shutil.rmtree(folder)
+	folder.mkdir(parents=True)
+	shutil.copytree(HERE / "dominion_client", folder / "dominion_client", ignore=shutil.ignore_patterns("__pycache__", "defaults.toml"))
+	for name in PACKAGE_FILES:
+		text = (HERE / "package" / name).read_text(encoding="utf-8")
+		(folder / name).write_bytes(text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8"))
+	if server is not None:
+		# A JSON string is a TOML one.
+		(folder / "dominion_client" / "defaults.toml").write_text(f"server = {json.dumps(server)}\n", encoding="utf-8")
+	archive.unlink(missing_ok=True)
+	with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
+		for path in sorted(folder.rglob("*")):
+			zipped.write(path, path.relative_to(out).as_posix())
+	return folder, archive
+
+
+def main(argv: list[str] | None = None) -> int:
+	parser = argparse.ArgumentParser(description="Make the client's download: the Dominion folder, and Dominion.zip.")
+	parser.add_argument("--out", type=Path, default=HERE / "build", help="where to make them (default: build, next to this script)")
+	parser.add_argument("--server", help="the server it joins when its player's settings name none: host or host:port")
+	args = parser.parse_args(argv)
+	folder, archive = make_package(args.out, args.server)
+	print(f"Made {folder} and {archive}")
+	return 0
+
+
+if __name__ == "__main__":
+	sys.exit(main())
