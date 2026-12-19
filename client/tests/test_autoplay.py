@@ -121,6 +121,23 @@ def picked(question, card_id=50):
 KEPT = {"type": "yesNo", "question": 4, "yes": False}
 
 
+def ordering(card_id=50, name="Fortress", turn=1, changeling_shown=False):
+	"""A response window as the card gained (by id) is: which resolves next, Tracker's (in play) or Changeling's exchange."""
+	table = view()
+	table["turn"]["number"] = turn
+	tracker = {"id": 30, "name": "Tracker", "zone": {"kind": "PLAY", "name": "in play", "owner": 0}}
+	shown = {"id": 31, "name": "Changeling", "zone": {"kind": "HAND", "name": "hand", "owner": 0}} if changeling_shown else None
+	ask = {
+		"type": "option", "step": "react", "options": ["{card:Tracker}", "{card:Changeling}"], "subject": {"id": card_id, "name": name},
+		"keys": [{"kind": "card", "name": "Tracker"}, {"kind": "card", "name": "Changeling"}], "cards": [tracker, shown],
+		"reactingTo": {"kind": "cardGained", "player": 0, "cards": [name]},
+	}
+	return {"type": "question", "id": 4, "player": 0, "prompt": "You gained Fortress. Choose which ability resolves next", "coffers": 0, "ask": ask, "view": table}
+
+
+CHANGELING_FIRST = {"type": "option", "question": 4, "index": 1}
+
+
 class Changeling(unittest.TestCase):
 	def test_not_asked_when_a_changeling_could_have_been_picked_instead(self):
 		self.assertEqual(KEPT, exchange_autoplayed(exchanging(), picked(picking("Silver", "Changeling", asker="Workshop"))))
@@ -137,6 +154,16 @@ class Changeling(unittest.TestCase):
 	def test_asked_after_a_pick_for_a_card_changeling_ask_names(self):
 		self.assertIsNone(exchange_autoplayed(exchanging(), picked(picking("Silver", "Changeling", asker="Ironworks"))))
 		self.assertEqual(KEPT, exchange_autoplayed(exchanging(), picked(picking("Silver", "Changeling", asker="Ironworks")), changeling_ask=()))
+
+	def test_among_other_abilities_changelings_resolves_first_when_it_would_be_declined(self):
+		bought = picked(picking("Fortress", "Changeling", purpose="BUY"))
+		self.assertEqual(CHANGELING_FIRST, exchange_autoplayed(ordering(), bought))
+
+	def test_among_other_abilities_the_order_is_asked_when_the_exchange_would_be(self):
+		self.assertIsNone(exchange_autoplayed(ordering(), picked(picking("Fortress", "Village", purpose="BUY"))), "no Changeling on offer")
+		self.assertIsNone(exchange_autoplayed(ordering(), picked(picking("Fortress", "Changeling", asker="Ironworks"))), "changeling-ask")
+		self.assertIsNone(exchange_autoplayed(ordering(card_id=77), picked(picking("Fortress", "Changeling"))), "not the card picked")
+		self.assertIsNone(exchange_autoplayed(ordering(changeling_shown=True), picked(picking("Fortress", "Changeling"))), "a Changeling card, not the exchange")
 
 	def test_a_pick_from_outside_the_supply_isnt_one(self):
 		question = picking("Silver", "Changeling")

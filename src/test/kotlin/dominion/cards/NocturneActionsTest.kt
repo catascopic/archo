@@ -1,6 +1,8 @@
 package dominion.cards
 
 import dominion.game.token
+import dominion.remote.OptionKey
+import dominion.remote.optionKey
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.CardType
@@ -167,6 +169,8 @@ class ChangelingTest : CardTest(players = 3, kingdom = listOf(Changeling, DenOfS
 		alice.gainsNow(Silver)
 		val window = alice.script.optionChoices.first()
 		assertTrue(Changeling.token in window.labels, "${window.labels}")
+		val exchange = window.options.first { it.label == Changeling.token }
+		assertEquals(OptionKey("card", name = Changeling.name), optionKey(exchange.value), "keyed as the card, for a client to know it by")
 		assertEquals(listOf<CardDef>(Changeling), alice.discard.defs())
 	}
 

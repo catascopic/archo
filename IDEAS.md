@@ -1231,7 +1231,10 @@ number, so it can't be read as part of the answer, whatever cards are added; the
   with, or a Workshop gain, isn't asked about; Bureaucrat's Silver, with no pick, is (the card's id isn't the
   pick's). Still asked if the pick was for a card that `changeling-ask` names (a list setting, like
   `treasures`; by default Ironworks, Horn of Plenty and Replace): they do something for the gained card's types,
-  which an exchange keeps, so a Silver for the $ and then a Changeling can be worth it. Of the "smart ask"
+  which an exchange keeps, so a Silver for the $ and then a Changeling can be worth it. Where the exchange would be
+  declined and comes in a response window with other abilities (Tracker's), the window isn't asked either:
+  Changeling's goes first (its option keyed as the card, `card` "Changeling", though it's a rule's, not a card's),
+  since declining does nothing, and going first leaves the card where the rest find it. Of the "smart ask"
   conditions dominion.games has, the others are left out for now: another effect set off by the buy or gain
   (which the log's tree could tell), Debt or an Embargo token on either pile (only the pile notes' words say
   it), a card not gained to the discard pile (which mostly matters for Armory-style gains onto the deck), and

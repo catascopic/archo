@@ -12,7 +12,8 @@ coin-of-the-realm = true
 
 # Don't ask to exchange a card you've gained for a Changeling if you could have picked a Changeling
 # instead: bought one, or gained one for the card that let you gain. Still asked if that card is one of
-# changeling-ask's, whose bonus for what you gain (an Action's +1 Action) an exchange keeps.
+# changeling-ask's, whose bonus for what you gain (an Action's +1 Action) an exchange keeps. Nor asked
+# where the exchange comes among other abilities (Tracker's) when it would be declined: it goes first.
 changeling = true
 changeling-ask = ["Ironworks", "Replace"]
 

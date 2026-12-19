@@ -112,16 +112,33 @@ def changeling(situation: Situation) -> dict | None:
 	server offered a Changeling then. Asked, if the card wasn't picked so (Bureaucrat's Silver), or the pick was for
 	a card that changeling-ask names: those (Ironworks, Replace) do something for the card's types as it's gained,
 	which an exchange keeps, so taking the card and then the Changeling can be worth it.
+
+	And asked which ability resolves next, as the card is gained, with Changeling's among them (Tracker's too): if
+	the exchange would be declined, Changeling's, first. Declining does nothing, so the order can't matter; and first,
+	the rest still find the card where it is (once Tracker has put it onto the deck, it can't be exchanged).
 	"""
-	question, ask, pick = situation.question, situation.ask, situation.last_pick
-	if not isinstance(ask, YesNoAsk) or ask.purpose != "EXCHANGE" or pick is None:
-		return None
-	turn = situation.view.turn
-	if ask.card.id not in pick.cards or pick.turn != (turn and turn.number):
-		return None
-	if "Changeling" not in pick.offered or pick.asker in situation.settings.changeling_ask:
-		return None
-	return reply_to(question, "yesNo", yes=False)
+	question, ask = situation.question, situation.ask
+	if isinstance(ask, YesNoAsk) and ask.purpose == "EXCHANGE":
+		return reply_to(question, "yesNo", yes=False) if exchange_declined(situation, ask.card.id) else None
+	if isinstance(ask, OptionAsk) and ask.step == "react" and ask.subject is not None:
+		gained = ask.reacting_to is not None and ask.reacting_to.kind == "cardGained"
+		# Changeling's exchange, a rule's: keyed as the card, and not shown as one (a Changeling card has no response).
+		exchange = next((
+			i for i, key in enumerate(ask.keys)
+			if key.kind == "card" and key.name == "Changeling" and (not ask.cards or ask.cards[i] is None)
+		), None)
+		if gained and exchange is not None and exchange_declined(situation, ask.subject.id):
+			return reply_to(question, "option", index=exchange)
+	return None
+
+
+def exchange_declined(situation: Situation, card: int) -> bool:
+	"""Whether changeling declines exchanging the card gained (by id) for a Changeling: see changeling."""
+	pick, turn = situation.last_pick, situation.view.turn
+	return (
+		pick is not None and card in pick.cards and pick.turn == (turn and turn.number)
+		and "Changeling" in pick.offered and pick.asker not in situation.settings.changeling_ask
+	)
 
 
 @dataclass(frozen=True)
@@ -141,7 +158,7 @@ SETTINGS = (
 	),
 	Setting(
 		"changeling",
-		"Don't ask to exchange a card for a Changeling if you could have picked a Changeling instead (unless it was for a card changeling-ask names).",
+		"Don't ask to exchange a card for a Changeling if you could have picked a Changeling instead (unless it was for a card changeling-ask names), nor where it comes among other abilities.",
 		changeling,
 	),
 )

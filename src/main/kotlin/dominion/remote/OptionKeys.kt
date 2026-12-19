@@ -47,8 +47,13 @@ internal fun optionKey(value: Any?, asker: CardShaped? = null): OptionKey = when
 		OptionKey("choice", name = value.name, card = enum.enclosingClass?.let(OWNERS::get), group = enum.simpleName)
 	}
 	is Card -> OptionKey("card", name = value.def.name)
-	// A response window's: the card it comes from, however it's shown (an Embargo token's has none).
-	is Offer -> value.response.source?.let { OptionKey("card", name = it.def.name) } ?: OptionKey("other")
+	// A response window's: the card it comes from, however it's shown; or for a rule's, what it's named after, if it's
+	// a card (Changeling's exchange) or a Boon. An Embargo token's is "other": it's named after the token, not a card.
+	is Offer -> value.response.source?.let { OptionKey("card", name = it.def.name) } ?: when (val asker = value.response.asker?.takeIf { it.name == value.response.label }) {
+		is CardDef -> OptionKey("card", name = asker.name)
+		is Boon -> OptionKey("boon", name = asker.name)
+		else -> OptionKey("other")
+	}
 	is CardDef -> OptionKey("card", name = value.name)
 	is SupplyPile -> OptionKey("pile", name = value.name)
 	is PileForToken -> OptionKey("pile", name = value.pile.name)
