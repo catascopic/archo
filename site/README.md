@@ -12,14 +12,24 @@ server's), behind a Cloudflare Tunnel:
 ## Releasing
 
 A release is a tag whose name starts with `client-`. Make one when the game server you deploy speaks
-the client's protocol, so the download never gets ahead of it:
+the client's protocol, so the download never gets ahead of it. On your own machine, with everything
+committed, on master:
 
 ```powershell
-git tag client-43
+.\release.bat
+```
+
+It checks that nothing is left uncommitted and that the server and the client speak the same protocol, picks the
+tag (`client-44` for protocol 44's first release, then `client-44.1`, `client-44.2`, ...), and asks before it pushes
+master (if GitHub doesn't have the commit yet) and the tag. `release.bat --dry-run` only says what it would do. By
+hand, it's an annotated tag (`-a`, so it has a date of its own, which is how `publish.py` tells the newest), pushed:
+
+```powershell
+git tag -a client-44 -m "Client release client-44"
 ```
 
 ```powershell
-git push origin client-43
+git push origin client-44
 ```
 
 Within a few minutes the site publishes it. The download is named by its version
