@@ -55,7 +55,7 @@ WINDOWS = os.name == "nt"
 
 # What the server is built from, in the Kotlin project: its sources (not its tests), the phrasebook (which goes into
 # the jar, for the cards' own words) and the build's settings.
-BUILD_INPUTS = ["src/main", "data/phrasebook.json", "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradle"]
+BUILD_INPUTS = ["src/main", "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradle"]
 
 # The server's line saying it's ready, with the port it took: "Waiting for 1 player on port 51234."
 WAITING = re.compile(r"^Waiting for .* on port (\d+)\.$")

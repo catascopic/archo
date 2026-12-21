@@ -38,7 +38,7 @@ class EncyclopediaTest {
 	fun `the file says what the card definitions say`() {
 		val words = wordsIn(file, phrasebookFile)
 		assertEquals(encyclopedia(words), file, "client/dominion/encyclopedia.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
-		assertEquals(phrasebook(words), phrasebookFile, "data/phrasebook.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
+		assertEquals(phrasebook(words), phrasebookFile, "src/main/resources/phrasebook.json is out of date: run `dominion encyclopedia` (gradlew run --args=encyclopedia)")
 	}
 
 	@Test

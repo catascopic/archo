@@ -5,7 +5,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /*
- * The words of cards' own that aren't in their code but in the phrasebook (`data/phrasebook.json`, which
+ * The words of cards' own that aren't in their code but in the phrasebook (`src/main/resources/phrasebook.json`, which
  * the build puts in the jar, where the server reads it): the labels of a card's choices (`options`), and
  * the phrases it adds to its questions (`phrases`): a prompt of its own, a suffix, a `where` clause. The
  * server words every question itself, in rich text (below), so no client reads the phrasebook.
@@ -187,7 +187,7 @@ internal object Phrasebook {
 	/** Each entry's `options` and `phrases`, by its name. `by lazy` works the value out on first use, then keeps it. */
 	private val sections: Map<String, Map<String, Map<String, String>>> by lazy {
 		val text = Phrasebook::class.java.getResourceAsStream("/phrasebook.json")?.use { it.readBytes().decodeToString() }
-			?: error("The phrasebook isn't in the jar: the build puts data/phrasebook.json there")
+			?: error("The phrasebook isn't in the jar: the build puts src/main/resources/phrasebook.json there")
 		val entries = Json.parseToJsonElement(text).jsonObject
 		listOf("options", "phrases").associateWith { section ->
 			entries.mapNotNull { (name, entry) ->

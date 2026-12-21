@@ -354,7 +354,7 @@ object Scepter : KingdomCard("Scepter", 5, CardType.COMMAND), Treasure {
 object BorderGuard : KingdomCard("Border Guard", 2), Action {
 	enum class Choice : WordedChoice { LANTERN, HORN }
 
-	override val inGamesUsingThis = listOf(GameRule.Artifact(Lantern), GameRule.Artifact(Horn))
+	override val inGamesUsingThis = listOf(GameRule.IncludeArtifact(Lantern), GameRule.IncludeArtifact(Horn))
 
 	override suspend fun Play.effect() {
 		plusActions(1)
@@ -375,7 +375,7 @@ object BorderGuard : KingdomCard("Border Guard", 2), Action {
 
 /** +$2. When you gain or trash it, take the Flag. */
 object FlagBearer : KingdomCard("Flag Bearer", 4), Action, WhenGainOrTrashThis {
-	override val inGamesUsingThis = listOf(GameRule.Artifact(Flag))
+	override val inGamesUsingThis = listOf(GameRule.IncludeArtifact(Flag))
 
 	override suspend fun Play.effect() {
 		plusCoins(2)
@@ -394,7 +394,7 @@ object FlagBearer : KingdomCard("Flag Bearer", 4), Action, WhenGainOrTrashThis {
 object Treasurer : KingdomCard("Treasurer", 5), Action {
 	enum class Choice : WordedChoice { TRASH, GAIN, KEY }
 
-	override val inGamesUsingThis = listOf(GameRule.Artifact(Key))
+	override val inGamesUsingThis = listOf(GameRule.IncludeArtifact(Key))
 
 	override suspend fun Play.effect() {
 		plusCoins(3)
@@ -411,7 +411,7 @@ object Treasurer : KingdomCard("Treasurer", 5), Action {
  * shuffled it into your deck), +1 Coffers, and with 4 or more Coffers, take the Treasure Chest.
  */
 object Swashbuckler : KingdomCard("Swashbuckler", 5), Action {
-	override val inGamesUsingThis = listOf(GameRule.Artifact(TreasureChest))
+	override val inGamesUsingThis = listOf(GameRule.IncludeArtifact(TreasureChest))
 
 	override suspend fun Play.effect() {
 		plusCards(3)

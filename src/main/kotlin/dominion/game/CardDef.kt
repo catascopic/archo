@@ -353,7 +353,7 @@ sealed interface GameRule {
 	 * the Doom type brings Deluded/Envious and Miserable/Twice Miserable, and Fool Lost in the Woods.
 	 * Nothing is set up: a State is taken as it's needed ([PlayerScope.takeState]).
 	 */
-	class States(val states: List<State>) : GameRule {
+	class IncludeStates(val states: List<State>) : GameRule {
 		override fun toString() = "States"
 	}
 
@@ -361,11 +361,8 @@ sealed interface GameRule {
 	 * [artifact] is kept available, for the game's cards to give out (Renaissance: Flag Bearer
 	 * brings the Flag, and Border Guard brings Lantern and Horn, one rule each). Nothing is set
 	 * up: nobody has it until a card gives it ([PlayerScope.takeArtifact]).
-	 *
-	 * Inside `GameRule`, a plain `Artifact` would mean this class itself, so the Artifact it
-	 * brings is named in full.
 	 */
-	class Artifact(val artifact: dominion.game.Artifact) : GameRule {
+	class IncludeArtifact(val artifact: Artifact) : GameRule {
 		override fun toString() = "$artifact"
 	}
 }

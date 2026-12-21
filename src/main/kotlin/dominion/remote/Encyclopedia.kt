@@ -108,7 +108,7 @@ import java.nio.file.Path
  * The text was imported once from the Dominion Strategy Wiki's list of cards (resources/cards.html,
  * by tools/import_card_text.py) and is the file's own from then on, to edit by hand.
  *
- * The phrasebook (`data/phrasebook.json`, [phrasebook]) is in `data`, written by the same command: the words
+ * The phrasebook (`src/main/resources/phrasebook.json`, [phrasebook]) is with the server's resources, written by the same command: the words
  * the server words its questions with, which no client reads. It's a JSON object with an entry, by name, for
  * each card, Event, Landmark, Boon, Hex or State that has words of its own, in the encyclopedia's order:
  *
@@ -405,11 +405,11 @@ internal fun sectionIn(file: JsonObject, section: String): Map<String, Map<Strin
 internal fun wordsIn(file: JsonArray, phrasebook: JsonObject): Words =
 	Words(textsIn(file), sectionIn(phrasebook, "options"), sectionIn(phrasebook, "phrases"), briefsIn(file))
 
-/** Where the phrasebook is: in the project's `data` folder, which the build puts in the jar. (The encyclopedia is in the Python client's package.) */
-internal fun phrasebookPath(): Path = Path.of("data", "phrasebook.json").toAbsolutePath()
+/** Where the phrasebook is: with the server's resources, which the build puts in the jar. (The encyclopedia is in the Python client's package.) */
+internal fun phrasebookPath(): Path = Path.of("src", "main", "resources", "phrasebook.json").toAbsolutePath()
 
 /**
- * Writes the encyclopedia to [path], and the phrasebook in `data` ([phrasebookPath]), keeping the words of
+ * Writes the encyclopedia to [path], and the phrasebook with the resources ([phrasebookPath]), keeping the words of
  * each card that's in the files there already. Gives how many entries there are, and how many of them have
  * no text.
  */

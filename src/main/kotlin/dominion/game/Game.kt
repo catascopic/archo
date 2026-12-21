@@ -420,14 +420,14 @@ class Game(
 	/** Where each Hex is, in a game with a Doom card ([GameRule.HexDeck]); null in other games. */
 	val hexes: HexPlaces? = rules.filterIsInstance<GameRule.HexDeck>().firstOrNull()?.let { HexPlaces(it.hexes, it.hexes.shuffled(random)) }
 
-	/** The States the game's cards may give out ([GameRule.States]), in the order the rules list them. */
-	val states: List<State> = rules.filterIsInstance<GameRule.States>().flatMap { it.states }.distinct()
+	/** The States the game's cards may give out ([GameRule.IncludeStates]), in the order the rules list them. */
+	val states: List<State> = rules.filterIsInstance<GameRule.IncludeStates>().flatMap { it.states }.distinct()
 
 	/** Who has [state] now, if anyone: for one of a kind (Lost in the Woods), taken from whoever has it. */
 	fun holderOf(state: State): Player? = players.firstOrNull { state in it.states }
 
-	/** The Artifacts the game's cards may give out ([GameRule.Artifact]), in the order the rules list them. */
-	val artifacts: List<Artifact> = rules.filterIsInstance<GameRule.Artifact>().map { it.artifact }.distinct()
+	/** The Artifacts the game's cards may give out ([GameRule.IncludeArtifact]), in the order the rules list them. */
+	val artifacts: List<Artifact> = rules.filterIsInstance<GameRule.IncludeArtifact>().map { it.artifact }.distinct()
 
 	/** Who has each Artifact that someone has: changed only by [PlayerScope.takeArtifact]. */
 	private val artifactHolders = mutableMapOf<Artifact, Player>()
@@ -786,7 +786,7 @@ class Game(
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
 				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile,
 				is GameRule.SupplyPileChoice, is GameRule.BoonsSetAside, is GameRule.ShuffledSupplyPile, is GameRule.Heirloom, is GameRule.BoonDeck,
-				is GameRule.HexDeck, is GameRule.States, is GameRule.Artifact -> null
+				is GameRule.HexDeck, is GameRule.IncludeStates, is GameRule.IncludeArtifact -> null
 			}
 		}
 		if (added.isEmpty()) return card.types
@@ -1160,7 +1160,7 @@ class Game(
 				}
 				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.ShuffledSupplyPile,
 				is GameRule.SupplyPileChoice, is GameRule.BoonsSetAside, is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck,
-				is GameRule.States, is GameRule.Artifact -> {}
+				is GameRule.IncludeStates, is GameRule.IncludeArtifact -> {}
 			}
 		}
 		return piles

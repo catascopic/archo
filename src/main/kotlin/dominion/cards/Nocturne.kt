@@ -520,7 +520,7 @@ object Idol : KingdomCard("Idol", 5, CardType.ATTACK, CardType.FATE), Treasure {
 object Fool : KingdomCard("Fool", 3, CardType.FATE), Action {
 	enum class Phrases : CardPhrase { NEXT }
 
-	override val inGamesUsingThis = listOf(GameRule.Heirloom(LuckyCoin), GameRule.States(listOf(LostInTheWoods)))
+	override val inGamesUsingThis = listOf(GameRule.Heirloom(LuckyCoin), GameRule.IncludeStates(listOf(LostInTheWoods)))
 
 	override suspend fun Play.effect() {
 		if (has(LostInTheWoods)) return
@@ -1076,7 +1076,7 @@ object TwiceMiserable : State("Twice Miserable") {
 }
 
 /** The States in the pool that the Hexes give, which the Doom type brings (see `RULES_BY_TYPE`). */
-val DoomStates = GameRule.States(listOf(Deluded, Envious, Miserable, TwiceMiserable))
+val DoomStates = GameRule.IncludeStates(listOf(Deluded, Envious, Miserable, TwiceMiserable))
 
 /** Nocturne's States, all five. */
 val STATES: List<State> = listOf(LostInTheWoods, Deluded, Envious, Miserable, TwiceMiserable)
