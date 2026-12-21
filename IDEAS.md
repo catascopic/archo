@@ -1291,6 +1291,12 @@ number, so it can't be read as part of the answer, whatever cards are added; the
   (which the log's tree could tell), Debt or an Embargo token on either pile (only the pile notes' words say
   it), a card not gained to the discard pile (which mostly matters for Armory-style gains onto the deck), and
   Exiling (Menagerie isn't in yet).
+- `pageant`: asked whether to pay Pageant $1 for +1 Coffers, at the end of the Buy phase, the client says yes:
+  $ left then is lost, and a Coffers can be spent later. The one thing that competes for that $ is a Wine
+  Merchant on your Tavern mat, discarded at the same time if you have $2 left, so it's still asked when paying
+  would leave less than $2 with one there. Where Pageant comes among the window's abilities (with that Wine
+  Merchant) is still the player's: choosing Wine Merchant first decides to discard it, and the Wine Merchant drops
+  out of the window once Pageant leaves too little for it, as the server looks again after each response.
 
 **What a seed replays.** A seed deals the same kingdom only with the same setup options: naming a
 card or an Event takes it out of the shuffle, and `--sets` and `--preview` change what's

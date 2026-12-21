@@ -17,5 +17,9 @@ coin-of-the-realm = true
 changeling = true
 changeling-ask = ["Ironworks", "Replace"]
 
+# Pay Pageant's $1 for +1 Coffers at the end of your Buy phase without asking: $ left then is lost. Still
+# asked when paying would leave less than $2 with a Wine Merchant on your Tavern mat, which needs $2 to go.
+pageant = true
+
 # The Treasures Enter plays, in this order, when you're playing Treasures. Play any other by picking it.
 treasures = ["Copper", "Silver", "Gold", "Platinum", "Potion"]

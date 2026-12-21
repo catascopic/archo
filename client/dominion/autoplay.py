@@ -141,6 +141,29 @@ def exchange_declined(situation: Situation, card: int) -> bool:
 	)
 
 
+def pageant(situation: Situation) -> dict | None:
+	"""
+	Asked whether to pay $1 to Pageant for +1 Coffers, at the end of your Buy phase: yes, as $ left then is lost and a
+	Coffers can be spent later. Asked, though, while a Wine Merchant on your Tavern mat could still be discarded and
+	paying would leave less than the $2 it needs: Pageant first, the Wine Merchant can't go back to your hand.
+	"""
+	question, ask, view = situation.question, situation.ask, situation.view
+	if not isinstance(ask, OptionAsk) or ask.step is not None or len(ask.keys) != 2:
+		return None
+	if any(key.kind != "yesNo" or key.card != "Pageant" for key in ask.keys):
+		return None
+	yes = next(i for i, key in enumerate(ask.keys) if key.name == "yes")
+	seat, turn = question["player"], view.turn
+	mats = view.players[seat].zones
+	wine_merchant = any(
+		zone.zone.name == "Tavern mat" and any(card.name == "Wine Merchant" for card in zone.cards or ())
+		for zone in mats
+	)
+	if wine_merchant and (turn is None or turn.coins - 1 < 2):
+		return None
+	return reply_to(question, "option", index=yes)
+
+
 @dataclass(frozen=True)
 class Setting:
 	"""One kind of question autoplay can answer: its name in the file, what it does, and the rule."""
@@ -160,6 +183,11 @@ SETTINGS = (
 		"changeling",
 		"Don't ask to exchange a card for a Changeling if you could have picked a Changeling instead (unless it was for a card changeling-ask names), nor where it comes among other abilities.",
 		changeling,
+	),
+	Setting(
+		"pageant",
+		"Pay Pageant $1 for +1 Coffers without asking, unless it would leave too little to discard a Wine Merchant from your Tavern mat.",
+		pageant,
 	),
 )
 

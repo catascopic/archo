@@ -8,7 +8,7 @@ from pathlib import Path
 
 import dominion
 from dominion.autoplay import (
-	DEFAULTS_FILE, AUTOPLAY_TREASURES, LISTS, SETTINGS, Autoplay, Situation, changeling, client_folder, coin_of_the_realm, load, supply_pick,
+	DEFAULTS_FILE, AUTOPLAY_TREASURES, LISTS, SETTINGS, Autoplay, Situation, changeling, client_folder, coin_of_the_realm, load, pageant, supply_pick,
 )
 from dominion.client import Client
 from dominion.messages import PlayerView, ask_from_json
@@ -178,6 +178,45 @@ class Changeling(unittest.TestCase):
 		self.assertEqual(KEPT, client.handle(exchanging()), "not asked")
 
 
+def paying_pageant(coins=3, mat=(), asker="Pageant"):
+	"""Alice (seat 0) is asked, at the end of her Buy phase, whether to pay $1 to Pageant, with $coins and her Tavern mat holding mat."""
+	table = view()
+	table["turn"] |= {"phase": "BUY", "coins": coins}
+	if mat:
+		cards = [{"id": 10 + i, "name": name} for i, name in enumerate(mat)]
+		table["players"][0]["zones"] = [{"zone": {"kind": "MAT", "name": "Tavern mat", "owner": 0}, "count": len(mat), "cards": cards}]
+	ask = {
+		"type": "option", "options": ["Yes", "No"],
+		"keys": [{"kind": "yesNo", "name": "yes", "card": asker}, {"kind": "yesNo", "name": "no", "card": asker}],
+	}
+	return {"type": "question", "id": 7, "player": 0, "prompt": "Pay {$1} for +1 Coffers?", "coffers": 0, "ask": ask, "view": table}
+
+
+def pageant_autoplayed(question):
+	return pageant(Situation(question, ask_from_json(question["ask"]), PlayerView.from_json(question["view"]), BOOK, Autoplay()))
+
+
+PAID = {"type": "option", "question": 7, "index": 0}
+
+
+class Pageant(unittest.TestCase):
+	def test_paid_without_asking(self):
+		self.assertEqual(PAID, pageant_autoplayed(paying_pageant(coins=1)))
+		self.assertEqual(PAID, pageant_autoplayed(paying_pageant(coins=2, mat=("Coin of the Realm",))))
+
+	def test_asked_when_paying_would_leave_too_little_for_a_wine_merchant(self):
+		self.assertIsNone(pageant_autoplayed(paying_pageant(coins=2, mat=("Wine Merchant",))))
+
+	def test_paid_with_a_wine_merchant_when_enough_is_left_for_it(self):
+		self.assertEqual(PAID, pageant_autoplayed(paying_pageant(coins=3, mat=("Wine Merchant",))))
+
+	def test_only_pageants_question(self):
+		self.assertIsNone(pageant_autoplayed(paying_pageant(asker="Pirate Ship")))
+		window = paying_pageant()
+		window["ask"]["step"] = "react"
+		self.assertIsNone(pageant_autoplayed(window), "where Pageant comes among other abilities is the player's")
+
+
 class TheClientAutoplays(unittest.TestCase):
 	def client(self, typed=(), on=frozenset({"coin-of-the-realm"})):
 		lines = iter(typed)
@@ -299,8 +338,8 @@ class TheSettingsFile(unittest.TestCase):
 		self.assertEqual(frozenset({"coin-of-the-realm"}), on, "the rest still counts")
 		self.assertEqual([
 			"FILE: there's no setting [colors], so it's left out.",
-			"FILE: there's no autoplay setting 'coin-of-realm', so it's left out. There are: coin-of-the-realm, changeling, treasures, changeling-ask.",
-			"FILE: there's no autoplay setting 'royal-seal', so it's left out. There are: coin-of-the-realm, changeling, treasures, changeling-ask.",
+			"FILE: there's no autoplay setting 'coin-of-realm', so it's left out. There are: coin-of-the-realm, changeling, pageant, treasures, changeling-ask.",
+			"FILE: there's no autoplay setting 'royal-seal', so it's left out. There are: coin-of-the-realm, changeling, pageant, treasures, changeling-ask.",
 		], problems)
 		on, problems = self.loaded("[autoplay]\ncoin-of-the-realm = 1\n")
 		self.assertEqual((frozenset(), ["FILE: autoplay setting 'coin-of-the-realm' should be true or false, so it's left out."]), (on, problems))
