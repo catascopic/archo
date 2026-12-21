@@ -157,7 +157,7 @@ class RemoteDecider(
 	 * For a player who comes back once the game is over, with a connection the game no longer
 	 * sends to: the welcome, everything that happened, and the result. Call it after [finish].
 	 */
-	fun ended(game: Game): List<ServerMessage> = sentSoFar(game) + gameOver(game)
+	fun ended(game: Game, endedBy: Int? = null): List<ServerMessage> = sentSoFar(game) + gameOver(game, endedBy)
 
 	/** The welcome, and the events sent so far, seen again from the start, with a new Sight, since it keeps track as it goes. */
 	private fun sentSoFar(game: Game): List<ServerMessage> = buildList {
@@ -184,10 +184,10 @@ class RemoteDecider(
 		outgoing.send(ServerMessage.Undone(lastQuestion + 1, sent, by))
 	}
 
-	/** Sends the last events and the result. Call it when the game is over. */
-	suspend fun finish(game: Game) {
+	/** Sends the last events and the result. Call it when the game is over, or the player in seat [endedBy] ended it. */
+	suspend fun finish(game: Game, endedBy: Int? = null) {
 		catchUp(game)
-		outgoing.send(gameOver(game))
+		outgoing.send(gameOver(game, endedBy))
 	}
 
 	override suspend fun chooseCards(game: Game, player: Player, choice: CardChoice): Answer<List<Card>> =

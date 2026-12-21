@@ -1,5 +1,5 @@
 """
-The player's own settings, in dominion.toml in the client's folder (beside autoplay's, which are in it too):
+The player's own settings, in settings.toml in the client's folder (beside autoplay's, which are in it too):
 their name in games, and the server to join when none is given.
 
 	name = "Ann"
@@ -7,7 +7,7 @@ their name in games, and the server to join when none is given.
 
 Each is asked for when the client needs it and has none (the name with no name or token given, the server
 with none given, and no rejoin file), and written into the file, which is made then if it isn't there, as a copy
-of defaults.toml in the package. So a copy of the client is sent with no dominion.toml, and a new copy can be put
+of defaults.toml in the package. So a copy of the client is sent with no settings.toml, and a new copy can be put
 over an old one without losing anyone's settings.
 
 defaults.toml is also read for whatever the player's own file doesn't say. A copy can come with a server to join

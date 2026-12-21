@@ -11,7 +11,7 @@ later and nothing else.
 		dominion/   the client, the encyclopedia of cards in it, and defaults.toml, every setting's default,
 		                   and version.json: which version this is, the protocol it speaks, and the site it's from
 
-It has no dominion.toml, the player's settings, which the client makes the first time it runs: so a new
+It has no settings.toml, the player's settings, which the client makes the first time it runs: so a new
 version unzipped over an old one keeps them. Nor the dominion_local package, which starts a game on this
 machine: it needs the Kotlin project beside it.
 

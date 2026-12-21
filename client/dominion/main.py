@@ -122,15 +122,36 @@ def first_name(settings_file: Path, read_line: Callable[[], str | None]) -> str 
 	return name
 
 
+# What the files in the client's folder were called before (in versions up to protocol 44), by what they're called now.
+OLD_NAMES = {autoplay.SETTINGS_FILE: "dominion.toml", FILE_NAME: "dominion-rejoin.json"}
+
+
+def move_old_files(folder: Path) -> None:
+	"""
+	Gives the files in folder that have their old names (OLD_NAMES) the new ones, where there isn't
+	one already: an update unzips over the folder and keeps the player's files, which would then be
+	left unread. A file that can't be moved is left as it is.
+	"""
+	for new, old in OLD_NAMES.items():
+		if (folder / old).exists() and not (folder / new).exists():
+			try:
+				(folder / old).rename(folder / new)
+			except OSError:
+				pass
+
+
 def main(
 	argv: list[str] | None = None, rejoin_file: Path | None = None, settings_file: Path | None = None,
 	read_line: Callable[[], str | None] = read_console_line,
 ) -> int:
 	"""
 	rejoin_file is where the way back to a game is kept, and settings_file the player's settings: by default
-	dominion-rejoin.json and dominion.toml in the client's folder. read_line reads what the person types.
+	rejoin.json and settings.toml in the client's folder (where files with their old names are given the
+	new ones first: see move_old_files). read_line reads what the person types.
 	"""
 	folder = autoplay.client_folder()
+	if rejoin_file is None or settings_file is None:
+		move_old_files(folder)
 	rejoin_file = rejoin_file or folder / FILE_NAME
 	settings_file = settings_file or folder / autoplay.SETTINGS_FILE
 	parser = argparse.ArgumentParser(

@@ -36,7 +36,7 @@ class MakingThePackage(unittest.TestCase):
 		self.assertIn("dominion/encyclopedia.json", names, "the cards, for the client to read")
 		self.assertIn("Update.bat", names)
 		self.assertEqual([], [name for name in names if not (name in ("Dominion.bat", "Update.bat", "README.txt", "recommended-kingdoms.txt") or name.startswith("dominion/"))], "no tests, no dominion_local")
-		self.assertEqual([], [name for name in names if "__pycache__" in name or name.endswith("dominion.toml")], "no settings of the player's")
+		self.assertEqual([], [name for name in names if "__pycache__" in name or name.endswith("settings.toml")], "no settings of the player's")
 		self.assertIn("dominion/defaults.toml", names, "the settings' defaults")
 		self.assertIn(b"\r\n", (folder / "Dominion.bat").read_bytes(), "Windows line endings")
 		self.assertNotIn(b"\r\r", (folder / "Dominion.bat").read_bytes())
@@ -52,14 +52,14 @@ class MakingThePackage(unittest.TestCase):
 			# It asks a name, and keeps it in its own folder, not where it was started; nothing listens on port 1.
 			ran = run_client(folder, "localhost:1", cwd=Path(elsewhere), stdin="Max\n")
 			self.assertEqual(1, ran.returncode, "it couldn't connect")
-			self.assertIn('name = "Max"', (folder / "dominion.toml").read_text(encoding="utf-8"))
+			self.assertIn('name = "Max"', (folder / "settings.toml").read_text(encoding="utf-8"))
 			self.assertEqual([], list(Path(elsewhere).iterdir()), "nothing left where it was started")
 
 	def test_a_server_it_comes_with_is_joined_unless_the_settings_say_another(self):
 		folder, _ = make_package(self.out, server="localhost:1")
 		with (folder / "dominion" / "defaults.toml").open("rb") as file:
 			self.assertEqual("localhost:1", tomllib.load(file)["server"])
-		(folder / "dominion.toml").write_text('name = "Max"\n', encoding="utf-8")
+		(folder / "settings.toml").write_text('name = "Max"\n', encoding="utf-8")
 		ran = run_client(folder, cwd=folder)
 		self.assertIn("Can't connect", ran.stdout, "to localhost:1, where nothing listens")
 		self.assertEqual(1, ran.returncode)

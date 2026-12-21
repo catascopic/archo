@@ -13,7 +13,12 @@ from .screen import Screen
 
 def result_lines(over: GameOver, players: Sequence[str], you: int, screen: Screen) -> list[str]:
 	"""The lines to show for the end of the game, to the player in seat you: "You win!" for them, a name for anyone else."""
-	lines = [f"Game over after {over.turns} turns.", "", *boxed(announcement(over.winners, players, you)), ""]
+	if over.ended_by is not None:
+		# Ended before its end: who was ahead then isn't a winner, so there's no box.
+		who = "You" if over.ended_by == you else players[over.ended_by]
+		lines = [f"{who} ended the game after {over.turns} turns.", ""]
+	else:
+		lines = [f"Game over after {over.turns} turns.", "", *boxed(announcement(over.winners, players, you)), ""]
 
 	name_width = max(len(name) for name in players)
 	score_width = max(len(str(result.score)) for result in over.results)

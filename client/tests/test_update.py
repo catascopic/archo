@@ -48,7 +48,7 @@ class Updating(unittest.TestCase):
 		base = Path(directory.name)
 		# The copy the player has: version 1, with their settings and a file of their own.
 		self.folder, _ = make_package(base / "installed", version="client-1-aaaaaaa", site=SITE)
-		(self.folder / "dominion.toml").write_text('name = "Max"\n', encoding="utf-8")
+		(self.folder / "settings.toml").write_text('name = "Max"\n', encoding="utf-8")
 		(self.folder / "notes.txt").write_text("mine\n", encoding="utf-8")
 		# What the site has: version 2, with a module the first didn't have.
 		newer, _ = make_package(base / "newer", version="client-2-bbbbbbb", site=SITE)
@@ -75,7 +75,7 @@ class Updating(unittest.TestCase):
 		self.assertEqual(0, self.update(), self.said)
 		self.assertEqual("client-2-bbbbbbb", self.version())
 		self.assertTrue((self.folder / "dominion" / "added.py").is_file(), "a file new in it")
-		self.assertEqual('name = "Max"\n', (self.folder / "dominion.toml").read_text(encoding="utf-8"), "the settings kept")
+		self.assertEqual('name = "Max"\n', (self.folder / "settings.toml").read_text(encoding="utf-8"), "the settings kept")
 		self.assertEqual("mine\n", (self.folder / "notes.txt").read_text(encoding="utf-8"), "a file of the player's kept")
 		self.assertEqual(batch_written, batch.stat().st_mtime_ns, "a file the same as it was isn't written: the batch file may be running")
 
@@ -144,7 +144,7 @@ class UpdatingFromARealSite(unittest.TestCase):
 			self.assertEqual(0, ran.returncode, ran.stdout + ran.stderr)
 			stamp = json.loads((folder / "dominion" / "version.json").read_text(encoding="utf-8"))
 			self.assertEqual("client-2-bbbbbbb", stamp["version"])
-			self.assertFalse((folder / "dominion.toml").exists(), "it stopped: it didn't go on to ask a name and play")
+			self.assertFalse((folder / "settings.toml").exists(), "it stopped: it didn't go on to ask a name and play")
 
 
 if __name__ == "__main__":

@@ -309,7 +309,7 @@ class Client:
 				raise Quit()
 			command = text.strip().lower()
 			if command in ("quit", "exit"):
-				raise Quit()
+				return self.leave()
 			if command in VOTES:
 				if self.undo_request is not request:
 					self.line("It was decided before you voted.")
@@ -353,6 +353,28 @@ class Client:
 			raise TakenBack()
 		return text
 
+	def leave(self) -> dict:
+		"""
+		'quit' during the game. In a game against bots only, the person is asked whether to end it for
+		good: then it gives the message that does ("abandon"), and the server sends the result, which
+		ends the game here too. Otherwise, or if they'd rather keep it, they leave it (Quit), to come
+		back to with their token (or the rejoin file). A game with other people goes on without them.
+		"""
+		if self.with_people or not self.can_come_back:
+			raise Quit()
+		while True:
+			self.screen.write("End this game for good? y ends it, n leaves it to come back to later > ")
+			try:
+				text = self.read()
+			except KeyboardInterrupt:
+				raise Quit()
+			match (text or "n").strip().lower():
+				case "y" | "yes":
+					return {"type": "abandon"}
+				case "n" | "no":
+					raise Quit()
+			self.line("Type y to end the game for good, or n to leave it, to come back to later.")
+
 	def paused(self) -> dict | None:
 		"""
 		Ctrl+C during the game, while waiting for the server or at a question: a pause, in which the
@@ -385,7 +407,7 @@ class Client:
 				self.line("Back to the game.")
 				return None
 			elif command in ("quit", "exit"):
-				raise Quit()
+				return self.leave()
 			elif words[:1] in (["cards"], ["card"]):
 				try:
 					self.cards_command(words[1:], {})  # no question shown, so no numbers
@@ -638,6 +660,8 @@ class Client:
 		self.undo_rule = message.get("undo", "free")
 		self.events_received = 0  # the events come again from the start
 		self.new_renderer([])
+		# Whether anyone else in the game is a person: with only bots, quitting can end the game for good (see leave).
+		self.with_people = any(seat != message["you"] and seat not in message.get("bots", []) for seat in range(len(self.players)))
 		if not self.welcomed:
 			self.welcomed = True
 			you = message["you"]
@@ -771,7 +795,8 @@ class Client:
 				# The same pause as while waiting, from which an undo is sent instead of an answer.
 				undo = self.paused()
 				if undo is not None:
-					self.asked_undo(question)
+					if undo["type"] == "undo":
+						self.asked_undo(question)
 					return undo
 				show()
 				self.show_open_vote()
@@ -781,7 +806,7 @@ class Client:
 			text = text.strip()
 			command = text.lower()
 			if command in ("quit", "exit"):
-				raise Quit()
+				return self.leave()
 			elif command in ("help", "?"):
 				self.show_help()
 			elif command == "info":
@@ -1691,7 +1716,7 @@ class Client:
 		self.line("Answer with option numbers or card names: any unambiguous start works (\"sil\" for Silver).")
 		self.line("Separate several with spaces or commas. Repeat one to take more copies: \"copper copper\" or \"1 1\".")
 		self.line("  all      choose every option")
-		self.line("  Enter    choose nothing (when playing Treasures: play the Treasures listed in treasures in dominion.toml); at (y/N) or (Y/n), the capital one")
+		self.line("  Enter    choose nothing (when playing Treasures: play the Treasures listed in treasures in settings.toml); at (y/N) or (Y/n), the capital one")
 		self.line("  done     when playing Treasures: stop, keeping the rest in hand (0 too)")
 		self.line("  cards    what the numbered cards here do; 'cards all', every card in the game; or some, by number or name: cards 1 3 throne room ('card' too)")
 		self.line("  info     what the cards in this question do: your hand, in play, the cards to choose from, the kingdom")
@@ -1708,7 +1733,7 @@ class Client:
 		if self.undo_rule != "free":
 			self.line("  + / -    allow or refuse someone else's undo, when they ask (or allow / refuse)")
 		self.line("  Ctrl+C   pause mode: allows you to enter commands or use undo while waiting for another player. Ctrl+C while paused quits the game.")
-		self.line("  quit     leave the game. Use --token to return")
+		self.line("  quit     leave the game, to come back to later (run the client again). Against bots only, you can end it for good instead")
 		if self.cheats:
 			self.line("  give     cheats are on: put a card from its pile into a hand (\"give me Gold\", \"give Bot Chapel\"); with -d, onto the deck")
 			self.line("  endgame  cheats are on: end the game, when this turn is over")

@@ -15,7 +15,7 @@ On Windows, double-click Dominion.bat. Elsewhere, run this in this folder:
 	python3 -m dominion
 
 The first time, it asks your name (up to 15 characters) and the server to join (its address, or
-host:port if it isn't on port 1869), and keeps them in dominion.toml. To join another server once, name it:
+host:port if it isn't on port 1869), and keeps them in settings.toml. To join another server once, name it:
 Dominion.bat 192.168.1.20.
 On a server with several games, you choose one or create one from its menu.
 
@@ -34,15 +34,16 @@ line that creates a game of it: paste one at the menu of a server with several g
 
 Your settings
 -------------
-dominion.toml, in this folder, is made the first time you play, and explains each setting: your
+settings.toml, in this folder, is made the first time you play, and explains each setting: your
 name, the server to join, and autoplay (questions answered for you where one answer is clearly
 right). Open it in any text editor. To be asked what autoplay would answer, just after one decision,
 add -m to that answer ("2 -m"): you're asked until a question you'd be asked anyway.
 
 Leaving and coming back
 -----------------------
-While you're in a game, dominion-rejoin.json in this folder keeps your place: if you quit, or the
+While you're in a game, rejoin.json in this folder keeps your place: if you quit, or the
 connection drops, run the client again and it takes you back. It's removed when the game is over.
+In a game against bots only, quit asks whether to end the game for good instead.
 
 Updating
 --------
@@ -53,7 +54,7 @@ folder yourself.
 
 Either way, your settings and your place in a game are kept: they aren't in the download. Keep
 files of your own out of the dominion folder, which is the download's: the client itself. If anything ever goes wrong, delete this folder and download it
-again (keep dominion.toml, your settings).
+again (keep settings.toml, your settings).
 
 Command line
 ------------

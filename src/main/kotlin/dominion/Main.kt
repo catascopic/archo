@@ -39,6 +39,7 @@ import dominion.remote.UndoRule
 import dominion.remote.Pool
 import dominion.remote.Dealing
 import dominion.remote.PreparedGame
+import dominion.remote.PublicAddress
 import dominion.remote.Setup
 import dominion.remote.setUp
 import dominion.remote.writeEncyclopedia
@@ -390,6 +391,11 @@ private class HubCommand : CliktCommand(name = "dominion hub") {
 		help = "Minutes a game waits once everyone in it has lost the connection, before it's ended (default 30).",
 	).int().restrictTo(min = 1).default(30)
 
+	private val showAddress by option(
+		"--show-address",
+		help = "Also print this machine's public address, for players to join at: it's asked of a public service (api.ipify.org). For a hub behind a router, the port has to be forwarded to this machine.",
+	).flag()
+
 	override fun run() {
 		val listener = try {
 			ServerSocket(port)
@@ -397,6 +403,14 @@ private class HubCommand : CliktCommand(name = "dominion hub") {
 			throw CliktError("Can't take connections on port $port: ${e.message}")
 		}
 		println("Hosting games on port ${listener.localPort}.")
+		// Looked up beside the hub, which takes connections meanwhile; a slow or failed lookup only prints later, or says so.
+		if (showAddress) thread(isDaemon = true, name = "public address") {
+			val address = PublicAddress.lookUp()
+			println(
+				if (address == null) "Couldn't find this machine's public address (api.ipify.org didn't answer)."
+				else "Players join at ${PublicAddress.joinAddress(address, listener.localPort)}",
+			)
+		}
 		val home = System.getProperty("user.home")
 		val logs = logDir ?: Path.of(home, "dominion-logs")
 		val saves = saveDir ?: Path.of(home, "dominion-saves")

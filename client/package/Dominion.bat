@@ -1,6 +1,6 @@
 @echo off
 rem Plays Dominion: double-click this, or run it with options (Dominion.bat --help, Dominion.bat 192.168.1.20).
-rem It runs the client in this folder, so its settings (dominion.toml) and the way back to a game are kept here.
+rem It runs the client in this folder, so its settings (settings.toml) and the way back to a game are kept here.
 setlocal
 cd /d "%~dp0"
 rem UTF-8, for the emoji and the cards' symbols.

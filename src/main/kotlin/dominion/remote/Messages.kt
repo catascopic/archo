@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 43
+const val PROTOCOL_VERSION = 44
 
 /** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
 const val MAX_NAME_LENGTH = 15
@@ -290,11 +290,13 @@ sealed interface ServerMessage {
 	/**
 	 * The game is over, as data for the client to word: how many [turns] it took, the seats of the
 	 * [winners] (more than one for a tie that's still a tie after the fewest-turns rule), and each
-	 * seat's [results], in seat order. The same for every player.
+	 * seat's [results], in seat order. The same for every player. [endedBy] is the seat of the
+	 * player who ended it before its end ([ClientMessage.Abandon]), if one did: then [winners] are
+	 * only who was ahead.
 	 */
 	@Serializable
 	@SerialName("gameOver")
-	data class GameOver(val turns: Int, val winners: List<Int>, val results: List<PlayerResult>) : ServerMessage {
+	data class GameOver(val turns: Int, val winners: List<Int>, val results: List<PlayerResult>, val endedBy: Int? = null) : ServerMessage {
 		/** Each seat's score, in seat order. (A property without a stored value isn't in the JSON.) */
 		val scores: List<Int> get() = results.map { it.score }
 	}
@@ -399,6 +401,17 @@ sealed interface ClientMessage {
 	@Serializable
 	@SerialName("start")
 	data object Start : ClientMessage
+
+	/**
+	 * Abandon the game: end it for good, now, in a game whose only person is this player (the rest
+	 * are bots). Everyone is sent the game as it is ([ServerMessage.GameOver], with
+	 * [ServerMessage.GameOver.endedBy]), and the game is over, so its tokens bring no one back to
+	 * it. Refused, as an undo is, in a game with other people, who'd be left with nothing, and
+	 * before the game starts. (Not the `endgame` cheat, [EndGame], which plays on to the end.)
+	 */
+	@Serializable
+	@SerialName("abandon")
+	data object Abandon : ClientMessage
 
 	/** To a server with several games, after the hello: join game [game] ([GameSummary.id]). Refused, as [CreateGame] is, if it can't be. */
 	@Serializable

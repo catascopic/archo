@@ -273,6 +273,7 @@ class GameHub(
 			}, turnLimit)
 			finished = true
 			hosted.save?.delete()
+			hosted.room.endedByName?.let { hosted.log?.note("\n$it ended the game.") }
 			hosted.log?.finish(game, resultLines(game))
 			say("Game ${hosted.id} is over.")
 			delay(keepAfterOver)

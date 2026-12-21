@@ -43,8 +43,10 @@ bin/
 
 ### Python ###
 __pycache__/
-# The client's settings (autoplay): each player's own.
+# The client's settings (autoplay): each player's own. (dominion.toml is their old name.)
+client/settings.toml
 client/dominion.toml
 
 ### Dominion client ###
+rejoin.json
 dominion-rejoin.json

@@ -151,6 +151,13 @@ internal class GameRoom(
 	/** Numbers every reply taken in the game being played, everyone's: shared by its deciders. */
 	private var order = ReplyOrder()
 
+	/** Completed when the game's one person ends it ([end]), who's [endedBy]. */
+	private val ending = CompletableDeferred<Unit>()
+	private var endedBy: Remote? = null
+
+	/** Who ended the game before its end, if anyone did ([ClientMessage.Abandon]): for the log, once [run] has returned. */
+	val endedByName: String? get() = endedBy?.name
+
 	/** The undo waiting for the others to allow it, if one is. */
 	private var request: UndoRequest? = null
 
@@ -229,7 +236,12 @@ internal class GameRoom(
 				if (cheats) setUpWithCheats(now)
 				now.playToEnd(turnLimit)
 			}
-			val undo = nextUndo(playing) ?: break
+			val undo = nextUndo(playing)
+			if (undo == null) {
+				// Over, or ended by its player: then the game stops where it waits for them.
+				if (endedBy != null) playing.cancelAndJoin()
+				break
+			}
 			// Stopping the game's coroutine ends it where it waits, for the player's reply.
 			playing.cancelAndJoin()
 			game = replayTo(undo.first, undo.second, newRandom, newGame)
@@ -240,7 +252,8 @@ internal class GameRoom(
 		request?.timeLimit?.cancel()
 		request = null
 		report()
-		for (remote in remotes) remote.decider.finish(game)
+		val endedBy = endedBy?.seat
+		for (remote in remotes) remote.decider.finish(game, endedBy)
 		result = game
 		// Closing a channel ends the `for` loop reading it once what's in it has been read.
 		for (remote in remotes) remote.outgoing.close()
@@ -255,9 +268,10 @@ internal class GameRoom(
 	 */
 	private suspend fun nextUndo(playing: Deferred<*>): Pair<Remote, Int>? {
 		while (true) {
-			// `select` waits for whichever comes first: the game's end, or an undo.
+			// `select` waits for whichever comes first: the game's end, its player ending it, or an undo.
 			val undo = select<Pair<Remote, Int>?> {
 				playing.onAwait { null }
+				ending.onAwait { null }
 				undos.onReceive { it }
 			} ?: return null
 			// A destructuring declaration: a `Pair`'s two values, each in a name of its own.
@@ -299,6 +313,7 @@ internal class GameRoom(
 				// A connection that's been replaced by a newer one is no longer listened to.
 				remote.connection !== connection -> break
 				message is ClientMessage.Undo -> undo(remote, message.question)
+				message is ClientMessage.Abandon -> end(remote)
 				message is ClientMessage.UndoVote -> vote(remote, message)
 				message is ClientMessage.Reroll -> chooseKingdom(remote, connection) { reroll() }
 				message is ClientMessage.Start -> chooseKingdom(remote, connection) { start() }
@@ -346,7 +361,7 @@ internal class GameRoom(
 		val ended = result
 		if (ended != null) {
 			connection.send(ServerMessage.Seated(remote.name, remote.token))
-			remote.decider.ended(ended).forEach(connection::send)
+			remote.decider.ended(ended, endedBy?.seat).forEach(connection::send)
 			connection.close()
 			return
 		}
@@ -526,6 +541,24 @@ internal class GameRoom(
 	 * Tells [remote] their undo is refused, and why: for the question they're being asked, which
 	 * still stands (a client that asked from it asks it again), or, between questions, as an error.
 	 */
+	/**
+	 * [remote] ends the game for good ([ClientMessage.Abandon]): [play] stops it, between whatever it's
+	 * doing, and sends everyone the game as it is. Refused, with the reason, as an undo is, unless
+	 * they're the only person in it.
+	 */
+	private fun end(remote: Remote) {
+		val reason = when {
+			game == null -> "The game hasn't started"
+			over || ending.isCompleted -> "The game is over"
+			remotes.size > 1 -> "Only a game against bots can be ended: the others would be left with nothing. Quit to leave it, and come back with your token"
+			else -> null
+		}
+		if (reason != null) return refuseUndo(remote, reason)
+		say("${remote.name} ended the game.")
+		endedBy = remote
+		ending.complete(Unit)
+	}
+
 	private fun refuseUndo(remote: Remote, reason: String) {
 		val asking = if (game != null) remote.decider.asking else null
 		remote.connection?.send(if (asking != null) ServerMessage.Rejected(asking, markup(reason)) else ServerMessage.Error(markup(reason)))

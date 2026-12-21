@@ -83,7 +83,8 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 )
 
 /** The last message to a player: the result, as data, the same for everyone. The client words it. */
-internal fun gameOver(game: Game) = ServerMessage.GameOver(
+internal fun gameOver(game: Game, endedBy: Int? = null) = ServerMessage.GameOver(
+	endedBy = endedBy,
 	turns = game.turnNumber,
 	winners = winnersOf(game).map { it.id.index },
 	results = game.players.map { player ->

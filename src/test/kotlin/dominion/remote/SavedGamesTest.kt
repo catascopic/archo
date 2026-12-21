@@ -177,6 +177,32 @@ class SavedGamesTest {
 	}
 
 	@Test
+	fun `a game its one person abandons is over at once, leaves nothing saved, and its token gives only the result`() {
+		lateinit var token: String
+		withHub { port ->
+			TestClient(port).use { ann ->
+				ann.menu("Ann")
+				ann.send(ClientMessage.CreateGame(againstABot(36)))
+				token = ann.skipTo<ServerMessage.Seated>().token
+				val you = ann.skipTo<ServerMessage.Welcome>().you
+				ann.answer(5, Random(6))
+				ann.send(ClientMessage.Abandon)
+				assertEquals(you, ann.skipTo<ServerMessage.GameOver>().endedBy)
+			}
+			assertEquals(emptyList(), saved(), "gone at once")
+			TestClient(port).use { ann ->
+				ann.comeBack(token, "Ann")
+				assertEquals(you(ann), ann.skipTo<ServerMessage.GameOver>().endedBy, "the result, with who ended it")
+				assertEquals(null, ann.receiveOrNullAfterClose(), "and nothing more: the game is over")
+			}
+			TestClient(port).use { cy -> assertEquals(emptyList(), cy.menu("Cy"), "not on the list") }
+		}
+	}
+
+	/** Ann's seat, from the welcome she's sent again on coming back. */
+	private fun you(ann: TestClient) = ann.skipTo<ServerMessage.Welcome>().you
+
+	@Test
 	fun `a game dropped before it starts leaves nothing saved`() {
 		withHub { port ->
 			TestClient(port).use { ann ->

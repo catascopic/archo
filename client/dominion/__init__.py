@@ -2,14 +2,14 @@
 A console client for Dominion games hosted with `dominion serve`, or created and joined on a
 server that hosts several (`dominion hub`), which shows a menu of them first.
 
-	python -m dominion                                the server in dominion.toml (or this machine's), as the name there
+	python -m dominion                                the server in settings.toml (or this machine's), as the name there
 	python -m dominion 192.168.1.20                   a server on another machine
 	python -m dominion --name Max                     as another name, for this game
 	python -m dominion 192.168.1.20:7000 --token T    come back to your place in a game
 	python -m dominion -U                             update to the newest version on the site it came from
 
-Run with no name or token, it comes back to the game dominion-rejoin.json says, if there is one (see rejoin.py);
-the first time, with no name in dominion.toml, it asks one, and keeps it there (see settings.py). Both files are
+Run with no name or token, it comes back to the game rejoin.json says, if there is one (see rejoin.py);
+the first time, with no name in settings.toml, it asks one, and keeps it there (see settings.py). Both files are
 kept in the client's folder, the one with this package in it.
 
 make_package.py makes the download to send to anyone who wants to play: a folder with this package in it and
@@ -32,11 +32,11 @@ The modules, each using only ones listed before it:
 	screen       how things are shown: amounts, colors, the cards' types and costs, columns, the log's lines
 	supply       the Supply's numbers, the same all game, and a pile picked by number or name
 	events       the log's lines, worded from the events' data
-	autoplay     questions answered without asking, as the player sets in dominion.toml
-	settings     the player's own settings in dominion.toml: their name, asked for once and kept there, and the server
+	autoplay     questions answered without asking, as the player sets in settings.toml
+	settings     the player's own settings in settings.toml: their name, asked for once and kept there, and the server
 	menu         a server with several games (dominion hub): the games shown, and creating or
 	             joining one
-	rejoin       dominion-rejoin.json, which keeps the way back to a game: written once seated, removed at the end
+	rejoin       rejoin.json, which keeps the way back to a game: written once seated, removed at the end
 	update       -U: this copy brought up to the newest version on the site it came from (version.json says which)
 	connection   the connection to the server: a line of JSON each way
 	client       one player's side of a game: what comes, shown, and the questions answered

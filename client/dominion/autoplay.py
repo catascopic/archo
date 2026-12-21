@@ -3,13 +3,13 @@ Autoplay: questions the client answers by itself, each kind only if the player t
 dominion.games has them. The server still asks everything the rules allow; autoplay just saves
 asking the person when one answer is clearly right.
 
-The settings are in dominion.toml, in the client's folder (the one with the dominion package in it), under
+The settings are in settings.toml, in the client's folder (the one with the dominion package in it), under
 [autoplay], each a name and true or false:
 
 	[autoplay]
 	coin-of-the-realm = true
 
-What it doesn't say, defaults.toml in the package does: every setting, as a new dominion.toml starts out.
+What it doesn't say, defaults.toml in the package does: every setting, as a new settings.toml starts out.
 
 One more setting is a list of card names, not true or false: treasures, the Treasures Enter plays, in that
 order, when you're playing Treasures (any other you name to play it). Unlike the others it isn't turned off by
@@ -25,7 +25,7 @@ from pathlib import Path
 from .messages import Ask, BuyAsk, CardsAsk, OptionAsk, PlayerView, YesNoAsk, ask_from_json, reply_to
 from .screen import CardBook
 
-SETTINGS_FILE = "dominion.toml"
+SETTINGS_FILE = "settings.toml"
 # Every setting's default, and what a new settings file starts as (with the package's server, if it has one).
 DEFAULTS_FILE = Path(__file__).resolve().parent / "defaults.toml"
 # The file's settings outside [autoplay]: the player's own (see settings.py), which autoplay leaves alone.
@@ -202,7 +202,7 @@ def read_toml(path: Path) -> tuple[dict, list[str]]:
 
 def load(path: Path | None = None, defaults: Path = DEFAULTS_FILE) -> tuple[Autoplay, list[str]]:
 	"""
-	The settings in the file at path (by default dominion.toml in the client's folder), each the defaults' where
+	The settings in the file at path (by default settings.toml in the client's folder), each the defaults' where
 	it doesn't say, and what's wrong with them, if anything: what can't be used is left out, and the rest still counts.
 	"""
 	path = path or client_folder() / SETTINGS_FILE

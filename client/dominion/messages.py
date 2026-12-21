@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 43
+PROTOCOL_VERSION = 44
 
 # The port a server listens on unless told another, and so the one an address with none means: the same as the
 # server's DEFAULT_PORT (Connection.kt).
@@ -311,6 +311,7 @@ class GameOver(FromJson):
 	turns: int
 	winners: tuple[int, ...]
 	results: tuple[PlayerResult, ...]
+	ended_by: int | None = None  # the seat of the player who ended it early ("abandon"), if one did
 
 
 # What a question asks, one class for each way the server asks. A purpose or why is the engine's

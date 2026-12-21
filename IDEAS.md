@@ -656,7 +656,7 @@ version, protocol and site, for `-U`.
 **Done: `-U`/`--update` in the client** (`update.py`). It reads `latest.json` from the site `version.json`
 names, and if its version is another, downloads the zip, checks its checksum, checks every name in it stays in
 the folder, and only then writes each file over the one in the client's folder, skipping those the same as
-they were; then it stops. So `dominion.toml` and the rejoin file, not in the zip, are kept; a module a newer
+they were; then it stops. So `settings.toml` and the rejoin file, not in the zip, are kept; a module a newer
 version dropped is left behind, which is harmless, and a player can always delete the folder and download it
 again. "Another", not "newer": the site is the truth, so a release taken back is followed too. A copy run from
 the repository has no `version.json`, and refuses (git updates it).
@@ -1017,6 +1017,14 @@ against bots), join one that's waiting, or come back to theirs. In steps:
 
 Decided along the way:
 
+- **A game against bots can be ended for good.** (Protocol 44.) Leaving a game keeps it for
+  coming back to, and the client comes back to it by itself (the rejoin file), so there had to be
+  a way to be done with one. `quit`, in a game whose only person is you, asks whether to end it for
+  good; yes sends `abandon`, and the room stops the game where it is and sends everyone the result
+  as it stands (`gameOver`, with `endedBy`: the client says who ended it, and names no winner). The
+  game is then over like any other: its save file goes, it's off the list, its token gives only the
+  result, and the client removes its rejoin file. Not in a game with other people, who'd be left with
+  nothing: resigning, or a bot taking over a seat, would be for that, and isn't done.
 - **Undo is a setting of each game: free, majority or unanimous.** Done (protocol 13):
   `GameSettings.undo` (`UndoRule`), `serve --undo`, the menu's `new 3 -u majority`, shown in the
   welcome and the list of games. Free is as before: anyone goes back at any time, taking back
@@ -1130,8 +1138,11 @@ and waits before closing when it was double-clicked (`%CMDCMDLINE%` names it the
 `python -m dominion` runs the package the same way.
 
 **What's kept in the client's folder**, the one with the package in it, wherever the client is started from:
-`dominion.toml`, the player's settings, and `dominion-rejoin.json`, the way back to a game. The download has
-neither, so a new version unzipped over an old one keeps them: the first time the client runs with no name, it
+`settings.toml`, the player's settings, and `rejoin.json`, the way back to a game. The download has
+neither, so a new version unzipped over an old one keeps them. (They were `dominion.toml` and
+`dominion-rejoin.json`, too like the `dominion` package and `Dominion.bat` beside them: the client
+gives files with the old names the new ones when it starts, `move_old_files` in `main.py`, as an
+update keeps them but the new client wouldn't read them.) The first time the client runs with no name, it
 asks one; and with no server given, kept or in the rejoin file, whatever else is given (`--name`, `--token`), it
 asks that, Enter for this machine's, which it keeps too, so it isn't asked again; and writes the file, made then as a copy of the package's
 `defaults.toml` (`settings.py`). Python
@@ -1230,10 +1241,10 @@ player leaves, so there's no "come back with --token", and no waiting to reconne
 **Autoplay** (`dominion/autoplay.py`), as dominion.games has it: the client answers some
 questions itself, each kind only if the player turns it on, so the engine keeps offering every
 legal choice and a player who wants them all still gets asked. There will be many settings, so
-they're in a file, not on the command line: `dominion.toml` in the client's folder (the one with
+they're in a file, not on the command line: `settings.toml` in the client's folder (the one with
 the package in it), read with the standard library's `tomllib`,
 under `[autoplay]`, each a name and true or false. What it doesn't say, `defaults.toml` in the package
-does: a real TOML file, with every setting spelled out, read first, which a new `dominion.toml` is a copy
+does: a real TOML file, with every setting spelled out, read first, which a new `settings.toml` is a copy
 of (Python reads TOML but can't write it, so it's a file, not made in code). A setting or table it doesn't
 know, or a value that isn't true or false, is said at the start and left off; the rest still
 count. The `autoplay` command turns them all off for now, so the person takes full control and

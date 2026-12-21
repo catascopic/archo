@@ -1,4 +1,4 @@
-"""The player's settings in dominion.toml: the name, kept there without disturbing the rest, and the server."""
+"""The player's settings in settings.toml: the name, kept there without disturbing the rest, and the server."""
 
 import tempfile
 import tomllib
@@ -13,7 +13,7 @@ class TheFile(unittest.TestCase):
 	def setUp(self):
 		directory = tempfile.TemporaryDirectory()
 		self.addCleanup(directory.cleanup)
-		self.path = Path(directory.name) / "dominion.toml"
+		self.path = Path(directory.name) / "settings.toml"
 		self.defaults = Path(directory.name) / "defaults.toml"
 
 	def test_with_no_file_saving_the_name_makes_one_from_the_defaults(self):

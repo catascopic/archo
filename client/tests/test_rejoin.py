@@ -98,7 +98,7 @@ class TheStart(unittest.TestCase):
 		directory = tempfile.TemporaryDirectory()
 		self.addCleanup(directory.cleanup)
 		self.path = Path(directory.name) / FILE_NAME
-		self.settings = Path(directory.name) / "dominion.toml"
+		self.settings = Path(directory.name) / "settings.toml"
 		self.typed: list[str] = []  # what the person types, if asked
 		self.hellos = []
 		self.ran_for = []
@@ -219,3 +219,26 @@ class TheName(TheStart):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class FilesWithTheirOldNames(unittest.TestCase):
+	"""dominion.toml and dominion-rejoin.json, kept by an update, are given the names the client reads now."""
+
+	def setUp(self):
+		directory = tempfile.TemporaryDirectory()
+		self.addCleanup(directory.cleanup)
+		self.folder = Path(directory.name)
+
+	def test_are_renamed(self):
+		(self.folder / "dominion.toml").write_text('name = "Max"\n', encoding="utf-8")
+		(self.folder / "dominion-rejoin.json").write_text("{}", encoding="utf-8")
+		main_module.move_old_files(self.folder)
+		self.assertEqual(['name = "Max"\n', "{}"], [(self.folder / name).read_text(encoding="utf-8") for name in main_module.OLD_NAMES])
+		self.assertEqual([], [name for name in main_module.OLD_NAMES.values() if (self.folder / name).exists()])
+
+	def test_dont_replace_a_file_with_the_new_name(self):
+		(self.folder / "dominion.toml").write_text('name = "Old"\n', encoding="utf-8")
+		(self.folder / "settings.toml").write_text('name = "New"\n', encoding="utf-8")
+		main_module.move_old_files(self.folder)
+		self.assertEqual('name = "New"\n', (self.folder / "settings.toml").read_text(encoding="utf-8"))
+		self.assertTrue((self.folder / "dominion.toml").exists(), "left as it was")

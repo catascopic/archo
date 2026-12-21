@@ -49,7 +49,7 @@ def autoplayed(question, book=BOOK):
 
 DECLINED = {"type": "option", "question": 7, "index": 1}  # "None", after the one Coin of the Realm
 CALLED = {"type": "option", "question": 7, "index": 0}
-NOWHERE = Path(tempfile.gettempdir()) / "no such folder" / "dominion.toml"
+NOWHERE = Path(tempfile.gettempdir()) / "no such folder" / "settings.toml"
 
 
 class CoinOfTheRealm(unittest.TestCase):
@@ -265,7 +265,7 @@ def setting_state(listing: str, setting: str) -> str | None:
 class TheSettingsFile(unittest.TestCase):
 	def loaded(self, text):
 		with tempfile.TemporaryDirectory() as folder:
-			path = Path(folder) / "dominion.toml"
+			path = Path(folder) / "settings.toml"
 			path.write_text(text, encoding="utf-8")
 			settings, problems = load(path, NOWHERE)  # the file alone, without the defaults
 			return settings.on, [problem.replace(str(path), "FILE") for problem in problems]
@@ -286,7 +286,7 @@ class TheSettingsFile(unittest.TestCase):
 		self.assertEqual([], problems)
 		self.assertEqual(tuple(table[AUTOPLAY_TREASURES]), settings.autoplay_treasures)
 		with tempfile.TemporaryDirectory() as folder:
-			defaults, path = Path(folder) / "defaults.toml", Path(folder) / "dominion.toml"
+			defaults, path = Path(folder) / "defaults.toml", Path(folder) / "settings.toml"
 			defaults.write_text('[autoplay]\ncoin-of-the-realm = true\ntreasures = ["Copper"]\n', encoding="utf-8")
 			path.write_text('name = "Ann"\n', encoding="utf-8")
 			self.assertEqual((frozenset({"coin-of-the-realm"}), ("Copper",)), (load(path, defaults)[0].on, load(path, defaults)[0].autoplay_treasures))
@@ -307,7 +307,7 @@ class TheSettingsFile(unittest.TestCase):
 
 	def test_the_treasures_enter_plays_are_a_list_of_names(self):
 		with tempfile.TemporaryDirectory() as folder:
-			path = Path(folder) / "dominion.toml"
+			path = Path(folder) / "settings.toml"
 			path.write_text('[autoplay]\ntreasures = ["Copper", "Gold"]\n', encoding="utf-8")
 			settings, problems = load(path)
 			self.assertEqual((("Copper", "Gold"), []), (settings.autoplay_treasures, problems), "in order")

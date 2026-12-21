@@ -1478,3 +1478,52 @@ class VotingOnUndo(unittest.TestCase):
 		status, shown, received = session(script, [plus_later, "estate"])
 		self.assertEqual(0, status)
 		self.assertFalse(any(message["type"] == "undoVote" for message in received))
+
+
+class LeavingAGameAgainstBots(unittest.TestCase):
+	"""'quit' in a game where everyone else is a bot: end it for good (abandon), or leave it to come back to."""
+	WELCOME = WELCOME | {"bots": [1]}
+	QUESTION = {"type": "question", "id": 1, "player": 0, "prompt": "Pick one", "coffers": 0,
+				"ask": {"type": "option", "options": ["Trash", "Discard"]}, "view": view()}
+
+	def test_yes_ends_it_and_the_result_comes_with_who_ended_it(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T9"}, self.WELCOME, self.QUESTION)
+			self.assertEqual({"type": "abandon"}, c.receive())
+			c.send(GAME_OVER | {"endedBy": 0})
+			c.close()
+
+		status, shown, received = session(script, ["quit", "maybe", "y"])
+		self.assertEqual(0, status)
+		self.assertEqual(["hello", "abandon"], [message["type"] for message in received])
+		self.assertTrue(lines_with(shown, "ended", "12"), "who ended it, after how many turns")
+		self.assertFalse(lines_with(shown, "wins!"), "no winner announced")
+
+	def test_no_leaves_it_to_come_back_to(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T9"}, self.WELCOME, self.QUESTION)
+			c.file.readline()  # nothing more comes: the connection ends
+			c.close()
+
+		status, shown, received = session(script, ["quit", "n"])
+		self.assertEqual(0, status)
+		self.assertEqual(["hello"], [message["type"] for message in received])
+		self.assertIn("T9", shown, "the token to come back with")
+
+	def test_with_other_people_quit_just_leaves(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T9"}, WELCOME, self.QUESTION)
+			c.file.readline()
+			c.close()
+
+		reads = []
+		status, shown, received = session(script, ["quit"], reads=reads)
+		self.assertEqual(0, status)
+		self.assertEqual(1, len(reads), "nothing asked after quit")
+		self.assertEqual(["hello"], [message["type"] for message in received])
