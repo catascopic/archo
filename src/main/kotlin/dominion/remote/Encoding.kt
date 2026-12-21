@@ -105,6 +105,15 @@ private fun scoreSourceKind(kind: ScoreSource.Kind): ScoreSourceKind = when (kin
 /** An event, as [Sight.see] gave it for one player, as data. */
 internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.TurnStarted -> EventData.TurnStarted(event.player.index, event.turnNumber, event.extra, event.controlledBy?.index)
+	is GameEvent.TurnEnded -> EventData.TurnEnded(
+		event.player.index,
+		event.changes.map { changed ->
+			CardsChangedData(
+				changed.player.index, changed.gained.map { it.name }, changed.lost.map { it.name },
+				changed.unseenGained.map { it?.index }, changed.unseenLost.map { it?.index },
+			)
+		},
+	)
 	is GameEvent.CardMove -> {
 		val placement = event.placement
 		EventData.Move(

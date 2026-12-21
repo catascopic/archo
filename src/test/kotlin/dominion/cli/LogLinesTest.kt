@@ -65,7 +65,11 @@ class LogLinesTest : CardTest(players = 2) {
 			val played = Game(seats, kingdom, random, extraPiles = extraPiles).also { it.playToEnd(turnLimit = 30) }
 			val words = LogLines(played)
 			val missing = played.log.filter { words.line(it) == null }
-			assertTrue(missing.all { it is GameEvent.CardMove && it.reason == MoveReason.PLAY }, missing.take(3).toString())
+			// A turn's end has a line only if someone's cards changed in it.
+			assertTrue(
+				missing.all { it is GameEvent.CardMove && it.reason == MoveReason.PLAY || it is GameEvent.TurnEnded && it.changes.isEmpty() },
+				missing.take(3).toString(),
+			)
 		}
 	}
 }

@@ -550,6 +550,7 @@ class Game(
 		turnNumber += 1
 		currentPlayer = player
 		val turn = beginTurn(player, startedBy)
+		val before = cardKinds()
 		// After it begins, so abilities set up for it (Possession's control) are working.
 		record(GameEvent.TurnStarted(player.id, turnNumber, extra, controllerOf(player)?.id))
 		try {
@@ -557,6 +558,7 @@ class Game(
 		} finally {
 			current = null
 		}
+		record(GameEvent.TurnEnded(player.id, changesSince(before)))
 		betweenTurns(player)
 	}
 
@@ -626,6 +628,29 @@ class Game(
 	suspend fun playToEnd(turnLimit: Int = 1000): Map<Player, Int> {
 		while (!isOver && turnNumber < turnLimit) playTurn()
 		return players.associateWith(::score)
+	}
+
+	/** The kinds of every card each player has, wherever they are: what a turn's [GameEvent.TurnEnded] compares with. */
+	internal fun cardKinds(): Map<PlayerId, List<CardDef>> = players.associate { player -> player.id to cardsOf(player).map { it.def } }
+
+	/**
+	 * How the cards each player has changed since [before] ([cardKinds]), for those whose did: what's
+	 * there now and wasn't then, and the other way round, copy for copy, in order of name.
+	 */
+	internal fun changesSince(before: Map<PlayerId, List<CardDef>>): List<CardsChanged> = cardKinds().mapNotNull { (player, now) ->
+		val then = before.getValue(player)
+		CardsChanged(player, now.withoutCopiesIn(then).sortedBy { it.name }, then.withoutCopiesIn(now).sortedBy { it.name })
+			.takeUnless { it.isEmpty }
+	}
+
+	/**
+	 * This list with one element taken out for each in [other]: [a, a, b] without [a] is [a, b]. (Kotlin's
+	 * `-` on lists takes out every copy of each, as a set would.) `remove` takes out the first copy, and
+	 * says whether it found one.
+	 */
+	private fun <T> List<T>.withoutCopiesIn(other: List<T>): List<T> {
+		val left = other.toMutableList()
+		return filterNot { left.remove(it) }
 	}
 
 	/** Every card [player] has, wherever it is. */

@@ -468,9 +468,6 @@ class Client:
 				# The person answers, even if autoplay did before: it would only be turned down again.
 				return self.answer(self.question, autoplay=False)
 		elif kind == "gameOver":
-			last = self.renderer.end_of_game() if self.renderer is not None else None
-			if last is not None:
-				self.line(last)
 			self.line()
 			for text in result_lines(GameOver.from_json(message), self.players, self.you, self.screen):
 				self.line(text)

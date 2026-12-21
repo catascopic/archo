@@ -21,6 +21,13 @@ sealed interface GameEvent {
 	) : GameEvent
 
 	/**
+	 * [player]'s turn is over (before what happens between turns: Outpost's extra turn is a turn of
+	 * its own), with how the cards each player has changed in it ([changes]): only those whose
+	 * changed. The game records every card truly; [Sight] takes out of it what a viewer didn't see.
+	 */
+	data class TurnEnded(val player: PlayerId, val changes: List<CardsChanged>) : GameEvent
+
+	/**
 	 * A card moved: [Moved] says which, [UnseenMove] is the same move for a viewer who couldn't
 	 * see which card it was ([Sight]). A `sealed interface` inside a sealed interface makes a
 	 * family within the family: `is GameEvent.CardMove` matches both, and a `when` that handles
@@ -247,4 +254,22 @@ sealed interface GameEvent {
 
 	/** [player] returned [state] to the pool (Deluded, Envious). */
 	data class StateReturned(val player: PlayerId, val state: State) : GameEvent
+}
+
+/**
+ * How the cards [player] has (wherever they are) changed over a turn: the cards they have now and
+ * didn't at its start ([gained]: not only gained, but given to them, as Masquerade passes), and those
+ * they had and don't now ([lost]: trashed, passed, returned), as kinds of card, so a card that left
+ * and came back (Fortress, trashed and back in hand) isn't in either. For a viewer who didn't see
+ * which card some moves were ([Sight]), those are [unseenGained] and [unseenLost] instead: for each,
+ * the player it came from or went to, or null for nobody's (the Supply).
+ */
+data class CardsChanged(
+	val player: PlayerId,
+	val gained: List<CardDef>,
+	val lost: List<CardDef>,
+	val unseenGained: List<PlayerId?> = emptyList(),
+	val unseenLost: List<PlayerId?> = emptyList(),
+) {
+	val isEmpty: Boolean get() = gained.isEmpty() && lost.isEmpty() && unseenGained.isEmpty() && unseenLost.isEmpty()
 }

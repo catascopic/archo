@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 42
+const val PROTOCOL_VERSION = 43
 
 /** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
 const val MAX_NAME_LENGTH = 15
@@ -632,12 +632,36 @@ data class OfferedEvent(val name: String)
 @Serializable
 data class SeenEvent(val event: EventData, val depth: Int = 0)
 
+/**
+ * How the cards [player] has, wherever they are, changed over a turn: the cards they have now and
+ * didn't at its start ([gained], by name, a name once for each copy), and those they had and don't
+ * now ([lost]). A card the viewer didn't see which it was (passed by Masquerade between two other
+ * players) is counted instead: in [unseenGained] or [unseenLost], as the seat of the player it came
+ * from or went to, or null for nobody's (the Supply).
+ */
+@Serializable
+data class CardsChangedData(
+	val player: Int,
+	val gained: List<String>,
+	val lost: List<String>,
+	val unseenGained: List<Int?> = emptyList(),
+	val unseenLost: List<Int?> = emptyList(),
+)
+
 /** What happened, as data: one kind for each of the engine's events ([dominion.game.GameEvent]). Players are seats. */
 @Serializable
 sealed interface EventData {
 	@Serializable
 	@SerialName("turnStarted")
 	data class TurnStarted(val player: Int, val number: Int, val extra: Boolean, val controlledBy: Int? = null) : EventData
+
+	/**
+	 * [player]'s turn is over, with how the cards each player has changed in it, for those whose did,
+	 * as this player can tell: see [CardsChangedData].
+	 */
+	@Serializable
+	@SerialName("turnEnded")
+	data class TurnEnded(val player: Int, val changes: List<CardsChangedData>) : EventData
 
 	/**
 	 * A card moved; [card] is null if the player didn't see which. [placement] is where in [to] it

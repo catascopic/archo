@@ -1404,6 +1404,9 @@ it (the Python client's `test_events.py`).
 - **Pearl Diver**: everyone sees that the bottom card was looked at and where it went, only its
   owner which card it was.
 - **Passed cards (Masquerade)** are seen by the two players involved, nobody else.
+- **A turn's changes to what each player has** (`TurnEnded`, the turn's summary) are a diff of
+  the turn's start and end, so a Fortress trashed and back in hand isn't in it; a card passed by
+  Masquerade between two other players is counted, with who passed it to whom, not named.
 - **Possession**: the controlling player sees whatever the player whose turn it is sees, for
   that turn only (Possession's entry).
 - **Someone watching** (the log with no viewer, the bots' demo) sees only what's open to everyone.

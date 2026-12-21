@@ -2,6 +2,7 @@ package dominion.cli
 
 import dominion.game.readable
 import dominion.game.Bonus
+import dominion.game.CardDef
 import dominion.game.CommonToken
 import dominion.game.Cost
 import dominion.game.Game
@@ -37,11 +38,21 @@ class LogLines(private val game: Game) {
 		return if (text.startsWith(INDENT)) treeMarks(game.logDepths[index]) + text.removePrefix(INDENT) else text
 	}
 
+	/** Each kind of card in [cards] once, after [sign], with a count for copies: "+Silver x2". `groupingBy` and `eachCount` count them, in the order each first comes. */
+	private fun counted(sign: String, cards: List<CardDef>): List<String> =
+		cards.groupingBy { it }.eachCount().map { (card, count) -> "$sign$card" + if (count > 1) " x$count" else "" }
+
 	/** The line for [event], or null if it has none (see above). */
 	fun line(event: GameEvent): String? = when (event) {
 		is GameEvent.TurnStarted -> {
 			val controlled = event.controlledBy?.let { ", controlled by ${name(it)}" } ?: ""
 			"\n=== Turn ${event.turnNumber}: ${name(event.player)}${if (event.extra) " (extra turn$controlled)" else ""} ==="
+		}
+		is GameEvent.TurnEnded -> event.changes.takeIf { it.isNotEmpty() }?.joinToString("; ", prefix = "  Cards changed: ") { changed ->
+			val cards = counted("+", changed.gained) + counted("-", changed.lost) +
+				changed.unseenGained.map { from -> "+a card" + (from?.let { " from ${name(it)}" } ?: "") } +
+				changed.unseenLost.map { to -> "-a card" + (to?.let { " to ${name(it)}" } ?: "") }
+			"${name(changed.player)} ${cards.joinToString(", ")}"
 		}
 		// A sealed interface inside a sealed interface: this one case is both of its kinds, and the `when` needs no more.
 		is GameEvent.CardMove -> move(event)

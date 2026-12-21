@@ -493,7 +493,8 @@ text color, so Actions look uncolored.
    prompt. Before, Herbalist and Tiara posed theirs as a one-card `chooseCard` just to carry a
    purpose. A plain `yesNo` is left for questions not about a card (Chancellor).
  - The console overrides `confirm` too, for a default by purpose: Enter is no to trashing (a slip
-   never trashes a card) and yes to playing (Vassal, Sailor); setting aside and putting onto the
+   never trashes a card) and to exchanging for a Changeling (nor gives up the card gained), and
+   yes to playing (Vassal, Sailor); setting aside and putting onto the
    deck are judgment calls, so they need y or n, as does a plain `yesNo`. The prompt shows which,
    the capital letter being Enter's answer: `(y/N)`, `(Y/n)`, `(y/n)`. The default is the
    console's, not the card's: a bot never presses Enter, and a script answers every question.
@@ -638,21 +639,30 @@ which line is a level's last, and without that, the corners that make box drawin
 A log printed after the game could have them. The marks are made in one function on each side, so changing
 them later is one change. A bonus line joins the one before only at the same place in the tree.
 
-**Done: a summary after each other player's turn.** Before the next turn's heading (and, for the last turn,
-before the result), the Python client says what that player gained in their turn, and which of your cards were
-trashed in it and which you gained (a Witch's Curse):
+**Done: a summary after each turn.** At the end of each turn, yours too, the Python client says
+how the cards each player has (wherever they are: "your deck" as the end of the game counts it) changed in it:
+the turn's player always, "nothing" if theirs didn't, and then anyone else whose did (a Witch's Curse).
 
 	[Summary]
-	Ann gained:  Smithy x2, Gold
-	You trashed: Silver
-	You gained:  Copper
+	Ann: +Smithy x2, +Gold, -Estate
+	You: +Curse
+	Bob: +1 card from Ann, -1 card to Cy
 
-"nothing" if they gained none; your rows only if there's something in them. Not after your own turn. Ideally it
-would only tell you what you didn't decide yourself (not the Silver you chose to trash), but that can't be told
-from the moves alone, so it tells all of it. It's the client's, from the moves it's sent (a gain to a zone of
-the turn's player or of yours, a trash from one of yours), collected by `EventRenderer` and put with the
-`turnStarted` line, so it's shown or skipped with that event (after a dropped connection, an undo). A card the
-viewer didn't see is counted, not named.
+It's a diff, not a list of gains and trashes, so a card that left and came back isn't in it (a Fortress
+trashed and back in hand), and a card that changed hands without being gained or trashed is (Masquerade's
+pass). The server makes it, not the client: the game takes a snapshot of the kinds of card each player has
+at a turn's start (`Game.cardKinds`) and compares it with the end, recording a `GameEvent.TurnEnded` with the
+`CardsChanged` of each player whose changed, before what happens between turns (Outpost's extra turn is a turn
+of its own, with its own end). It's sent as the `turnEnded` event (protocol 43), and the log has a line for it.
+
+The one thing in it a player mightn't be allowed to know is which card Masquerade passed between two others,
+the only way I know of for a card to change hands unseen (gains come from the Supply or the trash, which are
+open, and trashed cards land face up). So `Sight`, which already decides who sees each move, keeps the moves
+of the turn that changed a card's owner without its viewer seeing which card, and takes them out of the turn's
+changes: each becomes a count, with the player it came from or went to ("+1 card from Ann"). The two players
+in the pass see which card, so "Bob +Estate, because I gave it to him" falls out of the same rule. What's left
+is exactly what the moves the viewer saw add up to, and a test checks that over bot games with every kingdom
+card, for each viewer and for the game itself, which also checks the snapshot against the moves.
 
 **Done: looking at cards.** Cards a player looks at go into a `LookingAtZone`, which only they
 see, and `lookAtFromDeck` records a `GameEvent.LookedAt` with how many after the moves, just as
