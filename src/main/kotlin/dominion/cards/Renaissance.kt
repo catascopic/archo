@@ -550,9 +550,10 @@ object Silos : Project("Silos", 4) {
 	override fun OngoingScope.forOwners() {
 		atStartOfEachTurn {
 			val coppers = chooseCards(named(Copper), hand, Purpose.DISCARD, 0, ANY_NUMBER)
-			if (coppers.isEmpty()) return@atStartOfEachTurn
-			reveal(coppers)
-			draw(discardAll(coppers).size)
+			if (!coppers.isEmpty()) {
+				reveal(coppers)
+				draw(discardAll(coppers).size)
+			}
 		}
 	}
 }
@@ -609,9 +610,10 @@ object Guildhall : Project("Guildhall", 5) {
 object Piazza : Project("Piazza", 5) {
 	override fun OngoingScope.forOwners() {
 		atStartOfEachTurn {
-			val revealed = revealFromDeck(1)
-			val top = revealed.singleOrNull() ?: return@atStartOfEachTurn
-			if (top.isAction) playNow(game.track(top)) else putOnDeck(top)
+			val top = revealFromDeck(1).singleOrNull()
+			if (top != null) {
+				if (top.isAction) playNow(game.track(top)) else putOnDeck(top)
+			}
 		}
 	}
 }
