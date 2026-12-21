@@ -5,6 +5,8 @@ import dominion.cards.BlessedVillage
 import dominion.cards.Hideout
 import dominion.cards.Pixie
 import dominion.cards.Priest
+import dominion.cards.Research
+import dominion.cards.Scepter
 import dominion.cards.TheEarthsGift
 import dominion.cards.TheFieldsGift
 import dominion.cards.TheForestsGift
@@ -186,6 +188,8 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			Purpose.TRASH -> isJunk(game, player, choice.card.def) || surplus(game, player, choice.card.def) > 0
 			// The top card of its deck (Jack of All Trades): discarded unless it's worth drawing.
 			Purpose.DISCARD -> !worthTopDecking(game, player, choice.card)
+			// A card just gained (Cargo Ship): kept for the next hand if it's worth drawing.
+			Purpose.SET_ASIDE if choice.card !in player.hand -> worthTopDecking(game, player, choice.card)
 			// Changeling: what it chose to gain is what it wants, not a Changeling.
 			Purpose.EXCHANGE -> false
 			else -> true
@@ -333,6 +337,12 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			val worthDrawing = game.isType(subject, CardType.ACTION) ||
 				game.isType(subject, CardType.TREASURE) && subject.def != Copper && subject.def != Curse
 			return values.indexOf(if (worthDrawing) PearlDiver.Choice.TOP else PearlDiver.Choice.BOTTOM)
+		}
+		// Scepter: replaying an Action costing $4 or more beats +$2.
+		if (Scepter.Choice.REPLAY in values) {
+			val replayable = game.currentTurn?.playedAndStillInPlay(player).orEmpty().filter { game.isType(it, CardType.ACTION) }
+			val worthIt = replayable.any { game.priceOf(it.def) >= 4 }
+			return values.indexOf(if (worthIt) Scepter.Choice.REPLAY else Scepter.Choice.COINS)
 		}
 		// Wild Hunt: the Estate once there are 3 VP or more on the pile to take with it, else the draw.
 		if (WildHunt.Choice.ESTATE in values) {
@@ -983,7 +993,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		/** The Boons that are worth more received in the bot's own Action phase than in its Buy phase. */
 		val BOONS_FOR_THE_ACTION_PHASE: Set<Boon> = setOf(TheFieldsGift, TheForestsGift, TheSeasGift, TheWindsGift)
 
-		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader, Altar, Forager, JunkDealer, Rats, Exorcist, Remake, Hideout, Priest)
+		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader, Altar, Forager, JunkDealer, Rats, Exorcist, Remake, Hideout, Priest, Research)
 
 		/** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */
 		const val MONEY_TO_KEEP = 6

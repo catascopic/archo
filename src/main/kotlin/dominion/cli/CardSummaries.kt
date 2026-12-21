@@ -471,6 +471,10 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Priest to "+\$2. Trash a card from your hand. For the rest of this turn, +\$2 for each card you trash.",
 	Scholar to "Discard your hand. +7 Cards.",
 	Seer to "+1 Card, +1 Action. Reveal your top 3 cards; those costing \$2 to \$4 go into your hand, the rest back.",
+	CargoShip to "+\$2. Once this turn, you can set aside a card you gain, to put into your hand next turn.",
+	Improve to "+\$2. At the start of Clean-up, you can trash an Action you'd discard from play, for one costing exactly \$1 more.",
+	Research to "+1 Action. Trash a card from your hand; set aside a card from your deck per \$1 it costs, for your hand next turn.",
+	Scepter to "Choose: +\$2; or replay an Action you played this turn that's still in play.",
 
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )

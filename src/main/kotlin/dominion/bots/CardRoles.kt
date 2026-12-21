@@ -21,6 +21,7 @@ import dominion.cards.Dungeon
 import dominion.cards.Guide
 import dominion.cards.Patrician
 import dominion.cards.Ratcatcher
+import dominion.cards.Research
 import dominion.cards.RoyalCarriage
 import dominion.cards.Seer
 import dominion.cards.Settlers
@@ -130,7 +131,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Page, TreasureHunter, Fugitive, Champion,
 	Archive, ChariotRace, CityQuarter, Crown, Forum, Groundskeeper,
 	Encampment, Patrician, Emporium, Settlers, BustlingVillage, Villa,
-	ActingTroupe, Experiment, Hideout, MountainVillage, Seer,
+	ActingTroupe, Experiment, Hideout, MountainVillage, Seer, Research,
 	Patron, // its Villager pays back the Action
 )
 

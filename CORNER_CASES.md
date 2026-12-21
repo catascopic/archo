@@ -1447,6 +1447,24 @@ Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
 - **Seer's "costing from $2 to $4" leaves out a Potion or Debt in a cost** (Transmute, $0P). The
   rest go back in the order chosen. *Seer: card costs.*
 
+#### Renaissance's abilities set up for later
+*Rules: each card's entry; Durations that set aside cards; Play a card multiple times.*
+`RenaissanceTest`.
+
+- **Cargo Ship sets aside one card gained after it's played**: declining one leaves it for the
+  next, and once one is set aside, later gains aren't asked about. It's a Duration only while it
+  holds a card, so with none it's discarded this turn. Throne Room on it sets aside two, and stays
+  in play with it. *Cargo Ship.*
+- **Improve chooses from what Clean-up would discard from play**: itself, but not a Duration
+  that's staying. **A Cargo Ship holding nothing can be Improved, and its ability can still set
+  aside the card Improve gains, which then stays aside for the rest of the game**, since its Cargo
+  Ship is gone. *Improve; Cargo Ship 6.*
+- **Research sets aside a card per $1 the trashed card costs now** (fewer after Bridge), as many as
+  the deck and discard pile have; with none (a $0 card), it's discarded this turn. *Research.*
+- **Scepter replays only an Action played this turn and still in play**: not one that left play
+  (Acting Troupe, trashed), nor a Duration still in play from an earlier turn. Replaying a Duration
+  keeps Scepter in play with it. With nothing to replay, it's +$2 without asking. *Scepter.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

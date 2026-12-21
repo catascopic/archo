@@ -946,6 +946,13 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/**
+	 * The cards in your play area that Clean-up would discard from play this turn: those no ability
+	 * with a turn still to come keeps there (Improve). A Duration that's staying isn't one, nor a
+	 * throne-room staying with it.
+	 */
+	val wouldDiscardFromPlay: List<Card> get() = game.abilities.keptInPlay(game, player).let { kept -> inPlay.filterNot { it in kept } }
+
+	/**
 	 * "An Action card you don't have a copy of in play" (Shop, Conclave, Imp), judged by name as the
 	 * play area is when the spec is checked. A card being played is in play already, so it never
 	 * allows another of itself.

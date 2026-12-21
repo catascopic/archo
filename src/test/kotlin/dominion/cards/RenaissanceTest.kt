@@ -5,6 +5,7 @@ import dominion.game.CardTest
 import dominion.game.GameEvent
 import dominion.game.Phase
 import dominion.game.PlayerScope
+import dominion.game.Turn
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
@@ -26,9 +27,15 @@ class RenaissanceTest : CardTest(
 	kingdom = listOf(
 		ActingTroupe, Ducat, Lackeys, Recruiter, Sculptor, SilkMerchant, Spices, Villain,
 		Experiment, Hideout, Inventor, MountainVillage, OldWitch, Patron, Priest, Scholar, Seer,
-		Village, Bridge, Transmute, Bureaucrat, Chapel,
+		CargoShip, Improve, Research, Scepter,
+		Village, Bridge, Transmute, Bureaucrat, Chapel, Caravan,
 	),
 ) {
+	/** Ends [after] (Alice's first turn by default) and starts her next one, skipping the others'. */
+	private fun nextTurn(after: Turn = turn): Turn = runBlocking {
+		after.cleanUp()
+		game.beginTurn(alice).also { it.startOfTurn() }
+	}
 
 	// ---- Acting Troupe ----
 
@@ -468,5 +475,213 @@ class RenaissanceTest : CardTest(
 		assertEquals(listOf<CardDef>(Village, Estate), alice.hand.defs())
 		// Transmute costs $0 and a Potion: not from $2 to $4. Gold costs $6.
 		assertEquals(listOf<CardDef>(Copper, Transmute, Gold), alice.deck.defs())
+	}
+
+	// ---- Cargo Ship ----
+
+	@Test
+	fun `Cargo Ship gives +$2, and sets aside a card gained after it, which comes to hand next turn`() {
+		repeat(10) { game.put(alice.deck, Copper) }
+		play(CargoShip)
+		assertEquals(2, turn.coins)
+		alice.script.yes()
+		runBlocking { alice.gains(Silver) }
+		assertTrue(alice.discard.isEmpty(), "set aside, not in the discard pile")
+		nextTurn()
+		assertTrue(Silver in alice.hand.defs())
+		assertEquals(listOf<CardDef>(CargoShip), alice.inPlay.defs(), "a Duration while it held a card")
+	}
+
+	@Test
+	fun `Cargo Ship sets aside one card only, and a declined gain leaves it for the next`() {
+		play(CargoShip)
+		alice.script.no()
+		runBlocking { alice.gains(Copper) }
+		alice.script.yes()
+		runBlocking { alice.gains(Gold) }
+		runBlocking { alice.gains(Silver) } // not asked
+		assertEquals(listOf<CardDef>(Copper, Silver), alice.discard.defs())
+	}
+
+	@Test
+	fun `Cargo Ship that set nothing aside is discarded this turn`() {
+		play(CargoShip)
+		alice.script.no()
+		runBlocking { alice.gains(Silver) }
+		runBlocking { turn.cleanUp() }
+		assertTrue(alice.inPlay.isEmpty())
+	}
+
+	@Test
+	fun `Throne Room on Cargo Ship sets aside two cards, and stays in play with it`() {
+		repeat(10) { game.put(alice.deck, Copper) }
+		game.put(alice.hand, CargoShip)
+		alice.script.pick(CargoShip)
+		play(ThroneRoom)
+		assertEquals(4, turn.coins)
+		alice.script.yes()
+		runBlocking { alice.gains(Silver) }
+		alice.script.yes()
+		runBlocking { alice.gains(Gold) }
+		nextTurn()
+		assertTrue(alice.hand.defs().containsAll(listOf(Silver, Gold)))
+		assertEquals(listOf<CardDef>(ThroneRoom, CargoShip), alice.inPlay.defs())
+	}
+
+	// ---- Improve ----
+
+	@Test
+	fun `Improve at the start of Clean-up trashes an Action from play for a card costing exactly $1 more`() {
+		play(Village)
+		play(Improve)
+		assertEquals(2, turn.coins)
+		alice.script.pick(Village)
+		alice.script.pick(Bureaucrat) // $4
+		runBlocking { turn.cleanUp() }
+		assertEquals(listOf<CardDef>(Village), game.trash.defs())
+		assertTrue(Bureaucrat in game.cardsOf(alice).defs(), "gained (and maybe shuffled into the new hand)")
+	}
+
+	@Test
+	fun `Improve can trash itself, or nothing`() {
+		play(Improve)
+		alice.script.pick(Improve)
+		alice.script.pick(Bureaucrat)
+		runBlocking { turn.cleanUp() }
+		assertEquals(listOf<CardDef>(Improve), game.trash.defs())
+		play(Improve)
+		alice.script.pickNothing()
+		runBlocking { turn.cleanUp() }
+		assertEquals(listOf<CardDef>(Improve), game.trash.defs())
+	}
+
+	@Test
+	fun `Improve can't choose a Duration staying in play`() {
+		game.put(alice.deck, Copper)
+		play(Caravan)
+		play(Improve)
+		alice.script.pickNothing()
+		runBlocking { turn.cleanUp() }
+		val offered = alice.script.cardChoices.last().options.map { it.def }
+		assertEquals(listOf<CardDef>(Improve), offered)
+	}
+
+	@Test
+	fun `Improve trashing a Cargo Ship that holds nothing, the card gained may be set aside on it, for good`() {
+		repeat(15) { game.put(alice.deck, Copper) }
+		play(CargoShip)
+		play(Improve)
+		alice.script.pick(CargoShip)
+		alice.script.pick(Bureaucrat) // $4
+		alice.script.yes() // Cargo Ship's ability sets it aside
+		val next = nextTurn()
+		val third = nextTurn(after = next)
+		nextTurn(after = third)
+		assertFalse(Bureaucrat in alice.hand.defs() || Bureaucrat in alice.deck.defs() || Bureaucrat in alice.discard.defs())
+		assertTrue(Bureaucrat in game.cardsOf(alice).defs(), "still Alice's, set aside")
+	}
+
+	// ---- Research ----
+
+	@Test
+	fun `Research trashes a card and sets aside one from the deck per $1 it cost, for the next turn`() {
+		repeat(8) { game.put(alice.deck, Copper) }
+		game.put(alice.hand, Silver)
+		alice.script.pick(Silver)
+		play(Research)
+		assertEquals(2, turn.actions)
+		assertEquals(5, alice.deck.size, "3 set aside")
+		nextTurn()
+		assertEquals(5 + 3, alice.hand.size)
+		assertEquals(listOf<CardDef>(Research), alice.inPlay.defs())
+	}
+
+	@Test
+	fun `Research goes by the cost now, after reductions`() {
+		repeat(8) { game.put(alice.deck, Copper) }
+		game.put(alice.hand, Silver)
+		play(Bridge)
+		alice.script.pick(Silver)
+		play(Research)
+		assertEquals(6, alice.deck.size, "2 set aside")
+	}
+
+	@Test
+	fun `Research trashing a card costing $0 sets nothing aside, and is discarded this turn`() {
+		repeat(5) { game.put(alice.deck, Copper) }
+		game.put(alice.hand, Copper)
+		alice.script.pick(Copper)
+		play(Research)
+		runBlocking { turn.cleanUp() }
+		assertTrue(alice.inPlay.isEmpty())
+	}
+
+	@Test
+	fun `Research sets aside what there is when the deck runs out`() {
+		game.put(alice.deck, Copper)
+		game.put(alice.hand, Gold)
+		alice.script.pick(Gold)
+		play(Research)
+		assertTrue(alice.deck.isEmpty())
+		runBlocking { turn.cleanUp() }
+		assertEquals(listOf<CardDef>(Research), alice.inPlay.defs())
+	}
+
+	// ---- Scepter ----
+
+	@Test
+	fun `Scepter with no Action to replay gives +$2 without asking`() {
+		play(Scepter)
+		assertEquals(2, turn.coins)
+	}
+
+	@Test
+	fun `Scepter replays an Action played this turn that's still in play`() {
+		play(Bridge)
+		alice.script.option(Scepter.Choice.REPLAY)
+		alice.script.pick(Bridge)
+		play(Scepter)
+		assertEquals(2, turn.coins, "Bridge's +$1 twice")
+		assertEquals(3, turn.buys)
+	}
+
+	@Test
+	fun `Scepter may still choose +$2 with an Action to replay`() {
+		play(Bridge)
+		alice.script.option(Scepter.Choice.COINS)
+		play(Scepter)
+		assertEquals(3, turn.coins)
+	}
+
+	@Test
+	fun `Scepter can't replay an Action that has left play`() {
+		play(ActingTroupe) // trashed
+		play(Scepter)
+		assertEquals(2, turn.coins)
+		assertEquals(4, alice.villagers)
+	}
+
+	@Test
+	fun `Scepter can't replay a Duration still in play from an earlier turn`() {
+		repeat(10) { game.put(alice.deck, Copper) }
+		play(Caravan)
+		val next = nextTurn()
+		val scepter = game.put(alice.hand, Scepter).single()
+		runBlocking { next.play(scepter) }
+		assertEquals(2, next.coins)
+	}
+
+	@Test
+	fun `Scepter replaying a Duration stays in play with it`() {
+		repeat(10) { game.put(alice.deck, Copper) }
+		play(Caravan)
+		alice.script.option(Scepter.Choice.REPLAY)
+		alice.script.pick(Caravan)
+		play(Scepter)
+		val next = nextTurn()
+		assertEquals(listOf<CardDef>(Caravan, Scepter), alice.inPlay.defs())
+		assertEquals(5 + 2, alice.hand.size, "both plays' +1 Card next turn")
+		runBlocking { next.cleanUp() }
+		assertTrue(alice.inPlay.isEmpty())
 	}
 }

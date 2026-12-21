@@ -4711,6 +4711,38 @@
         "text": [
           "+1 Card\n+1 Action\nReveal the top 3 cards of your deck. Put the ones costing from {$2} to {$4} into your hand. Put the rest back in any order."
         ]
+      },
+      {
+        "name": "Cargo Ship",
+        "cost": { "coins": 3 },
+        "types": ["Action", "Duration"],
+        "text": [
+          "+{$2}\nOnce this turn, when you gain a card, you may set it aside face up (on this). At the start of your next turn, put it into your hand."
+        ]
+      },
+      {
+        "name": "Improve",
+        "cost": { "coins": 3 },
+        "types": ["Action"],
+        "text": [
+          "+{$2}\nAt the start of Clean-up, you may trash an Action card you would discard from play this turn, to gain a card costing exactly {$1} more than it."
+        ]
+      },
+      {
+        "name": "Research",
+        "cost": { "coins": 4 },
+        "types": ["Action", "Duration"],
+        "text": [
+          "+1 Action\nTrash a card from your hand. Per {$1} it costs, set aside a card from your deck face down (on this). At the start of your next turn, put those cards into your hand."
+        ]
+      },
+      {
+        "name": "Scepter",
+        "cost": { "coins": 5 },
+        "types": ["Treasure", "Command"],
+        "text": [
+          "Choose one: +{$2}; or replay a non-Command Action card you played this turn that's still in play."
+        ]
       }
     ]
   },

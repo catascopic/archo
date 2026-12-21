@@ -19,6 +19,7 @@ import dominion.cards.Pathfinding
 import dominion.cards.Plan
 import dominion.cards.Plunder
 import dominion.cards.Rocks
+import dominion.cards.Scepter
 import dominion.cards.Seaway
 import dominion.cards.Training
 import dominion.game.KingdomPile
@@ -247,6 +248,7 @@ object BalancedBuyRules : BuyRules {
 			Plunder -> 12 // a Silver that scores
 			Rocks -> 11 // a Silver that brings another
 			Spices -> 12 // a Silver with +1 Buy, and 2 Coffers when gained
+			Scepter -> 11 // a Silver, or a second play of a good Action
 			RoyalSeal -> 11 // a Silver that can put good gains on the deck
 			Tiara, CrystalBall -> 11
 			Contraband -> 12 // $3 and +1 Buy, though the others choose what it can't buy

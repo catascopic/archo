@@ -71,8 +71,11 @@ class TurnRecord internal constructor(
 	/** The number of the latest time each phase came this turn. */
 	private val latestOf = mutableMapOf(Phase.ACTION to 1)
 
-	/** Who played what, in order: other players can play cards on this turn too (Pirate). */
-	private val playLog = mutableListOf<Pair<Player, Card>>()
+	/**
+	 * Who played what, in order: other players can play cards on this turn too (Pirate). Each card
+	 * with its handle as it was played, which says whether it has left play since.
+	 */
+	private val playLog = mutableListOf<Pair<Player, Tracked>>()
 
 	/** The Events bought this turn, each once, in the order first bought (for "once per turn": Alms). */
 	val eventsBought: Set<Event>
@@ -82,7 +85,7 @@ class TurnRecord internal constructor(
 		eventsBought += event
 	}
 
-	internal fun recordPlay(player: Player, card: Card) {
+	internal fun recordPlay(player: Player, card: Tracked) {
 		playLog += player to card
 	}
 
@@ -110,7 +113,10 @@ class TurnRecord internal constructor(
 	val played: List<Card> get() = playedBy(player)
 
 	/** Every card [by] played this turn, once per play: "this turn" for them too, on someone else's turn. */
-	fun playedBy(by: Player): List<Card> = playLog.filter { it.first == by }.map { it.second }
+	fun playedBy(by: Player): List<Card> = playLog.filter { it.first == by }.map { it.second.card }
+
+	/** The handles of [by]'s plays this turn, in order: see [Turn.playedAndStillInPlay]. */
+	internal fun playHandles(by: Player): List<Tracked> = playLog.filter { it.first == by }.map { it.second }
 
 	fun timesPlayed(card: CardDef): Int = played.count { it.def == card }
 
@@ -244,6 +250,15 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 * [by] is usually this turn's player, but not always: Pirate is played by whoever reacts
 	 * with it. Their card is discarded in this turn's Clean-up, unless something keeps it.
 	 */
+	/**
+	 * The cards [by] played this turn that are still in play, each once: none of them has left
+	 * play since it was played, even to come back (Scepter: "a card you played this turn that's
+	 * still in play"). So not a Duration played on an earlier turn, nor a card played without
+	 * entering play (Band of Misfits).
+	 */
+	fun playedAndStillInPlay(by: Player = player): List<Card> =
+		record.playHandles(by).filter { game.isTrackable(it) && it.zone === by.inPlay }.map { it.card }.distinct()
+
 	suspend fun play(card: Card, times: Int = 1, by: Player = player): List<PlayOutcome> {
 		require(game.isPlayable(card)) { "${card.def} can't be played" }
 		if (game.zoneOf(card) !== by.inPlay) game.move(card, by.inPlay, reason = MoveReason.PLAY)
@@ -264,7 +279,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	private suspend fun resolve(card: Card, self: Tracked, times: Int, leftIn: Zone?, by: Player): List<PlayOutcome> =
 		(1..times).map {
 			val play = Play(this, card, self, by)
-			record.recordPlay(by, card)
+			record.recordPlay(by, self)
 			game.record(GameEvent.Played(by.id, card, leftIn))
 			// What the play makes happen, Reactions to it too, is logged under it.
 			game.loggedUnder {

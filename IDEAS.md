@@ -3079,7 +3079,7 @@ are all in.
    - Bots: Experiment, Hideout, Mountain Village, Seer and Patron (whose Villager pays back its
      Action) are non-terminals; Hideout and Mountain Village villages. Hideout and Priest play
      only with junk to trash, as other cards that must trash do (`MUST_TRASH`).
-3. **Abilities set up for later.** Cargo Ship, Research, Improve, Scepter. New:
+3. **Abilities set up for later.** Cargo Ship, Research, Improve, Scepter. **Done**; as built, below. New:
    - Cargo Ship is a Duration only while it holds a card. Its "once this turn, when you gain a
      card, you may set it aside" is a once-only `whenGains` for the turn (Charm's `nextTimeOnly`).
      If it sets a card aside, an `atStartOfNextTurn` puts the card into your hand, and the card
@@ -3099,6 +3099,23 @@ are all in.
      Action. Scepter is a Treasure, so it never replays itself. A Duration it replays keeps
      Scepter in play as long as the Duration stays, as with Royal Carriage (*Play a card multiple
      times*).
+
+   As built, where it differs from the above:
+   - Cargo Ship works as Archive does: its play makes its zone and sets up its next-turn ability
+     at once, with a new `atStartOfNextTurnIfAnyIn(zone)`, which lasts while the zone holds cards
+     (`Lifetime.WhileAnyIn`). So it's a later ability of the play from the start, which a
+     throne-room stays in play with, and the zone's being empty at Clean-up is what lets it go.
+     Its once-only gain ability ends itself when it sets a card aside (`endThisAbility`), not
+     when it's first set off, since a declined gain leaves it for the next.
+   - Improve's "an Action you would discard from play" is `PlayerScope.wouldDiscardFromPlay`,
+     what Clean-up's own `keptInPlay` leaves out.
+   - Scepter's "played this turn and still in play" is `Turn.playedAndStillInPlay`: the turn's
+     play log keeps each play's handle now, which says whether the card has left play since.
+     With nothing to replay, Scepter gives +$2 without asking. The replay is `playAsThroneRoom`
+     with `firstIsReplay`, as Royal Carriage's is.
+   - Bots: Research is a non-terminal that plays only with junk to trash (`MUST_TRASH`); a card
+     gained with Cargo Ship in play is set aside if it's worth drawing; Scepter replays an Action
+     costing $4 or more, and is bought as a Silver.
 4. **Artifacts.** Flag Bearer with Flag, Treasurer with Key, Swashbuckler with Treasure Chest,
    and Border Guard with Lantern and Horn. New:
    - `Artifact`, card-shaped beside `State` (in `CardShaped` and a new `game/Artifacts.kt`), with

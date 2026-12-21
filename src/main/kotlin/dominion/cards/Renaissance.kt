@@ -1,10 +1,12 @@
 package dominion.cards
 
 import dominion.game.Action
+import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Card
 import dominion.game.CardPhrase
 import dominion.game.CardType
+import dominion.game.GainLimit
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.Occurrence
@@ -18,6 +20,7 @@ import dominion.game.Treasure
 import dominion.game.Trigger
 import dominion.game.WhenGainOrTrashThis
 import dominion.game.WhenGainThis
+import dominion.game.WordedChoice
 import dominion.game.atLeast
 import dominion.game.attack
 import dominion.game.between
@@ -26,7 +29,7 @@ import dominion.game.named
 // Renaissance (2018, with the errata since), added in rounds: see IDEAS.md, "Renaissance". Every
 // card is its current version; the set had no new edition, so there's no 1st-edition section.
 // Round 1 is Villagers, and the cards that need only Coffers and Villagers; round 2, cards that
-// need little else (Patron, a reveal that other cards answer).
+// need little else (Patron, a reveal that other cards answer); round 3, abilities set up for later.
 
 // ---- Coffers and Villagers ----
 
@@ -254,8 +257,87 @@ object Seer : KingdomCard("Seer", 5), Action {
 	}
 }
 
+// ---- Abilities set up for later ----
+
+/**
+ * +$2. Once this turn, when you gain a card, you may set it aside on this, face up, and put it into
+ * your hand at the start of your next turn. Only gains after it's played; declining one leaves it
+ * for the next. It's a Duration only while it holds a card: with none, it's discarded in
+ * Clean-up. Played twice by a throne-room, it may set aside two cards. If it's lost track of
+ * (Improve trashed it), a card it sets aside stays aside for the rest of the game (Cargo Ship).
+ */
+object CargoShip : KingdomCard("Cargo Ship", 3, CardType.DURATION), Action {
+	enum class Phrases : CardPhrase { SET_ASIDE_A_GAIN, FOR_NEXT_TURN }
+
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		val ship = newFaceUpZone(by = CargoShip)
+		atStartOfNextTurnIfAnyIn(ship) { putAllIntoHand(ship) }
+		thisTurn {
+			whenGains(player, about = Phrases.SET_ASIDE_A_GAIN, movesGainedCard = true) { gained ->
+				if (mayDo(Purpose.SET_ASIDE, gained.card, suffix = Phrases.FOR_NEXT_TURN) && setAside(gained, ship)) endThisAbility()
+			}
+		}
+	}
+}
+
+/**
+ * +$2. At the start of Clean-up this turn, you may trash an Action card that Clean-up would
+ * discard from play (this Improve too; not a Duration staying, nor a Cargo Ship holding a card),
+ * and gain a card costing exactly $1 more. Each play gives one (Improve).
+ */
+object Improve : KingdomCard("Improve", 3), Action {
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		atStartOfCleanUp {
+			val improve = GainLimit(+1, exact = true)
+			val trashed = trash(ActionCard, from = wouldDiscardFromPlay, optional = true, thenGain = improve) ?: return@atStartOfCleanUp
+			gainCardFor(trashed, improve)
+		}
+	}
+}
+
+/**
+ * +1 Action. Trash a card from your hand, and set aside a card from your deck face down per $1 it
+ * costs now, after cost reductions, to put into your hand at the start of your next turn. With
+ * none set aside (it cost $0, or the deck ran out), it's discarded this turn (Research).
+ */
+object Research : KingdomCard("Research", 4, CardType.DURATION), Action {
+	override suspend fun Play.effect() {
+		plusActions(1)
+		val trashed = trashFromHand(AnyCard) ?: return
+		val aside = newFaceDownZone(by = Research)
+		repeat(costOf(trashed.def).coins) { setAsideFromDeck(aside) }
+		if (aside.isEmpty()) return
+		atStartOfNextTurn { putAllIntoHand(aside) }
+	}
+}
+
+/**
+ * Choose +$2, or to replay a non-Command Action card you played this turn that's still in play: it
+ * mustn't have left play since, even to come back. Replaying a Duration keeps Scepter in play with
+ * it, as a throne-room is. With no such Action, it's +$2 without asking (Scepter, 2024).
+ */
+object Scepter : KingdomCard("Scepter", 5, CardType.COMMAND), Treasure {
+	override val coinValue = 0
+
+	override suspend fun Play.effect() {
+		val replayable = turn.playedAndStillInPlay(player).filter { it.isAction && !it.isCommand }
+		when (if (replayable.isEmpty()) Choice.COINS else choose(Choice.entries)) {
+			Choice.COINS -> plusCoins(2)
+			Choice.REPLAY -> {
+				val action = chooseCard(AnyCard, replayable, Purpose.PLAY, optional = false) ?: return
+				playAsThroneRoom(action, times = 1, firstIsReplay = true)
+			}
+		}
+	}
+
+	enum class Choice : WordedChoice { COINS, REPLAY }
+}
+
 /** The Renaissance Kingdom cards we have so far. */
 val RENAISSANCE: List<KingdomPile> = listOf(
 	ActingTroupe, Ducat, Lackeys, Recruiter, Sculptor, SilkMerchant, Spices, Villain,
 	Experiment, Hideout, Inventor, MountainVillage, OldWitch, Patron, Priest, Scholar, Seer,
+	CargoShip, Improve, Research, Scepter,
 )

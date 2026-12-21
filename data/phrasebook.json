@@ -598,6 +598,18 @@
       "WHEN_YOU_TRASH": "+{$2} for each card you trash"
     }
   },
+  "Cargo Ship": {
+    "phrases": {
+      "SET_ASIDE_A_GAIN": "a card gained may be set aside for your next turn (once)",
+      "FOR_NEXT_TURN": "on {card:Cargo Ship}, for your next turn"
+    }
+  },
+  "Scepter": {
+    "options": {
+      "COINS": "+{$2}",
+      "REPLAY": "Replay an Action card"
+    }
+  },
   "Snowy Village": {
     "phrases": {
       "NO_ACTIONS": "+Actions give nothing"

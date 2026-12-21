@@ -109,6 +109,14 @@ class Play internal constructor(
 		setUpAbility(Lifetime.WhileAnyIn(zone), AtStartOfEachTurn(effect))
 
 	/**
+	 * At the start of this player's next turn, [effect] happens, if any cards are in [zone] then.
+	 * [zone] may be empty now and filled later this turn (Cargo Ship sets aside a card it gains):
+	 * a Duration stays in play only while it holds some, so with none at Clean-up it leaves then.
+	 */
+	fun atStartOfNextTurnIfAnyIn(zone: Zone, effect: suspend Play.() -> Unit): Ability =
+		setUpAbility(Lifetime.WhileAnyIn(zone), AtStartOfTurn(effect))
+
+	/**
 	 * [taker] takes an extra turn after this one: extra turns always come between turns. Each
 	 * card says when it doesn't happen, as [condition], checked then rather than now: Outpost and
 	 * the other 2023 extra-turn cards give at most a second turn in a row, Possession at most one
