@@ -2988,8 +2988,9 @@ Obelisk's pile (`SupplyPileChoice`, `Game.pileChosenFor`) and Druid's 3 Boons (`
 choices named (`unchosenSupplyPiles`, `unchosenBoons`), and uses no random numbers for the
 kingdom. Naming a choice brings its card into the game (`SetupChoices.implied`).
 
-`client/recommended-kingdoms.md` has the wiki's recommended kingdoms as the `play --exact`
-commands, made by `tools/recommended_kingdoms.py` from the wiki's pages (saved in
+`client/recommended-kingdoms.txt` has the wiki's recommended kingdoms, in plain text for players (it's in the
+download), each as the line that creates a game of it at a server's menu (`new -e -c ...`; the same options
+work after `play`), made by `tools/recommended_kingdoms.py` from the wiki's pages (saved in
 `resources/recommended`), kingdoms with cards the engine doesn't have yet listed apart at the
 end. `RecommendedKingdomsTest` sets each up. Where the wiki doesn't say (Obelisk's pile), the
 first Action pile of the kingdom is used. Only the current editions' kingdoms are listed: those with a 1st edition set, or a card a 2nd edition removed, are left out. The wiki's Farrier for Ferryman

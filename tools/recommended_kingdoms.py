@@ -1,6 +1,8 @@
 """
-Makes client/recommended-kingdoms.md: the Recommended Kingdoms of the Dominion Strategy Wiki, as the
-`--exact` arguments that set each one up.
+Makes client/recommended-kingdoms.txt: the Recommended Kingdoms of the Dominion Strategy Wiki, each as the line a
+player types at a server's menu to create a game of it (new -e -c ...), in plain text, for the client's download.
+Don't edit the file: run this again. A test (RecommendedKingdomsTest) checks that every line sets up the kingdom
+it names. The same options work after `play` in the console that console.bat opens (play -e -c ...).
 
 It reads the wiki's pages saved as HTML (one per expansion, in resources/recommended: each lists its
 own kingdoms and those it makes with every other expansion, so most kingdoms are on two pages and
@@ -8,7 +10,7 @@ are listed once here) and client/dominion/encyclopedia.json, to tell the cards t
 doesn't yet (Renaissance, Menagerie, Allies, Plunder, Rising Sun), whose kingdoms are listed apart.
 
 Run it from the dominion folder (it needs Python 3.12):  python tools/recommended_kingdoms.py
-The folder of pages and the file to write can be given: recommended_kingdoms.py PAGES_DIR OUT.md
+The folder of pages and the file to write can be given: recommended_kingdoms.py PAGES_DIR OUT.txt
 """
 import glob
 import html
@@ -16,11 +18,12 @@ import json
 import os
 import re
 import sys
+import textwrap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(HERE)
 PAGES = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(PROJECT), "resources", "recommended")
-OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(PROJECT, "client", "recommended-kingdoms.md")
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(PROJECT, "client", "recommended-kingdoms.txt")
 
 # The order the wiki's pages and the sets go in.
 SETS = [
@@ -152,7 +155,7 @@ def missing(kingdom: Kingdom, known: set[str]) -> list[str]:
 
 
 def arguments(kingdom: Kingdom, types_of: dict[str, list[str]]) -> list[str]:
-	"""The `--exact` arguments for a kingdom."""
+	"""The options that create a game of exactly a kingdom: -e (--exact), -c (--cards), and the rest."""
 	cards = [one_word(c) for c in kingdom.cards]
 	setup, flags = [], []
 	for extra in kingdom.extras:
@@ -177,7 +180,7 @@ def arguments(kingdom: Kingdom, types_of: dict[str, list[str]]) -> list[str]:
 	# Druid's 3 Boons are one choice: Druid:A,B,C.
 	boons = [s.removeprefix("Druid:") for s in setup if s.startswith("Druid:")]
 	setup = [s for s in setup if not s.startswith("Druid:")] + ([f"Druid:{','.join(boons)}"] if boons else [])
-	words = ["--exact", "--cards", *cards]
+	words = ["-e", "-c", *cards]
 	if setup:
 		words += ["--setup", *setup]
 	return words + flags
@@ -206,6 +209,10 @@ def types_of_cards() -> dict[str, list[str]]:
 	return types
 
 
+# The section of recommended kingdoms that are against the rules (RecommendedKingdomsTest looks for it by name).
+ILLEGAL_SECTION = "Kingdoms that can't be set up"
+
+
 def section_name(heading: tuple[str, ...]) -> str:
 	return " & ".join(heading)
 
@@ -228,51 +235,59 @@ def main():
 	def ordered(group: list[Kingdom]):
 		return sorted(group, key=lambda k: ([SETS.index(re.sub(r" [12]E$", "", p)) for p in first_heading(k)], len(first_heading(k)), k.title))
 
+	def heading(text: str, under: str = "-") -> list[str]:
+		return [text, under * len(text), ""]
+
+	def kingdom(k: Kingdom) -> list[str]:
+		# The command on a line of its own, never wrapped, so it can be copied whole.
+		return [k.title, "    new " + " ".join(arguments(k, types)), ""]
+
 	lines = [
-		"# Recommended Kingdoms",
+		*heading("Recommended Kingdoms", "="),
+		"The Dominion Strategy Wiki's Recommended Kingdoms, each as the line that creates a game of it:",
+		"https://wiki.dominionstrategy.com/index.php/Recommended_Kingdoms",
 		"",
-		"The Dominion Strategy Wiki's [Recommended Kingdoms](https://wiki.dominionstrategy.com/index.php/Recommended_Kingdoms),",
-		"each as the command that sets it up exactly. Made by `tools/recommended_kingdoms.py` from the wiki's pages (saved in",
-		"`resources/recommended`): don't edit this file, run that again. A test (`RecommendedKingdomsTest`) checks that",
-		"every command here sets up the kingdom it names.",
+		*heading("Playing one"),
+		"On a server with several games, its menu (where you create or join one) takes a line from here as it",
+		"is: copy it, paste it there, and press Enter. That's a game for you against a bot. For a game with",
+		"other people, put how many of you there are after new, like this: new 2 -e -c ... ('new -h' at the",
+		"menu lists everything new takes).",
 		"",
-		"## Running one",
+		"What the options mean:",
 		"",
-		"Each block is the arguments of a game: put one after `play` in the console that `console.bat` opens, which plays",
-		"it against the balanced bot, as `play --exact --cards ...`.",
+		"    -e            exactly this kingdom, nothing left to chance: no Events or Landmarks but these,",
+		"                  and Colonies and Shelters only if it says",
+		"    -c            the 10 cards, and the kingdom's Events and Landmarks",
+		"    --setup       Young Witch's Bane, Ferryman's pile, Obelisk's pile and Druid's 3 Boons",
+		"    --colonies    play with Platinum and Colony",
+		"    --shelters    start with Shelters instead of Estates",
 		"",
-		"- `host 2 Alice --exact --cards ...` is the same for a game with another person; `new -e -c ...` creates one on a",
-		"  hub (`dominion hub`), where `--exact` is `-e`, `--cards` is `-c`, and `--setup` and `--shelters` are as here.",
-		"- `--exact` means nothing is left to chance: the 10 cards are the ones named, with Young Witch's Bane, Ferryman's",
-		"  pile, Obelisk's pile and Druid's 3 Boons named by `--setup`. Only the Events and Landmarks named are used (they're among",
-		"  the `--cards`), and Colonies and Shelters only where the recommendation has them.",
-		"- Only kingdoms of the current editions are here, not the 1st edition ones.",
-		f"- {len(playable)} kingdoms can be played now. {len(waiting)} more are recommended with cards of sets the game doesn't have yet:",
-		"  they're listed at the end, with what each is missing.",
+		f"Only kingdoms of the current editions are here. {len(playable)} can be played now; {len(waiting)} more use cards",
+		"of expansions the game doesn't have yet, and are listed at the end with what each is missing.",
 		"",
 	]
 
 	by_heading: dict[tuple[str, ...], list[Kingdom]] = {}
 	for k in ordered(playable):
 		by_heading.setdefault(first_heading(k), []).append(k)
-	for heading, group in by_heading.items():
-		lines += [f"## {section_name(heading) if len(heading) > 1 else heading[0] + ' alone'}", ""]
+	for heading_sets, group in by_heading.items():
+		lines += heading(section_name(heading_sets) if len(heading_sets) > 1 else heading_sets[0] + " alone")
 		for k in group:
-			lines += [f"### {k.title}", "", "```", " ".join(arguments(k, types)), "```", ""]
+			lines += kingdom(k)
 
 	if illegal:
-		lines += [
-			"## Kingdoms that can't be set up",
-			"",
-			"Recommended, but against the rules, so the server refuses them: a test checks that it does.",
-			"",
-		]
+		lines += heading(ILLEGAL_SECTION)
+		lines += ["Recommended, but against the rules, so the server refuses them.", ""]
 		for k in illegal:
-			lines += [f"### {k.title}", "", "```", " ".join(arguments(k, types)), "```", ""]
+			lines += kingdom(k)
 
-	lines += ["## Not playable yet", "", "Kingdoms with cards of sets that aren't in the game: what each is missing.", ""]
+	lines += heading("Not playable yet")
+	lines += ["Kingdoms with cards of expansions that aren't in the game yet, and what each is missing.", ""]
 	for k in ordered(waiting):
-		lines += [f"- **{k.title}** ({section_name(first_heading(k))}): {', '.join(missing(k, known))}"]
+		# Wrapped only between names: a no-break space inside each, which textwrap doesn't break at, put back after.
+		names = ", ".join(name.replace(" ", "\u00a0") for name in missing(k, known))
+		text = f"{k.title} ({section_name(first_heading(k))}): {names}"
+		lines += [line.replace("\u00a0", " ") for line in textwrap.wrap(text, width=100, subsequent_indent="    ", break_on_hyphens=False)]
 	lines += [""]
 
 	with open(OUT, "w", encoding="utf-8", newline="\n") as out:

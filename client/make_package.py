@@ -7,7 +7,7 @@ later and nothing else.
 		Dominion.bat       runs the client from this folder (package/Dominion.bat)
 		Update.bat         updates it from the site it came from, keeping the player's settings (Dominion.bat -U)
 		README.txt         how to play (package/README.txt)
-		recommended-kingdoms.md   the wiki's Recommended Kingdoms, as the options that set each one up (copied as it is)
+		recommended-kingdoms.txt  the wiki's Recommended Kingdoms, as the line that creates a game of each (copied as it is)
 		dominion/   the client, the encyclopedia of cards in it, and defaults.toml, every setting's default,
 		                   and version.json: which version this is, the protocol it speaks, and the site it's from
 
@@ -39,7 +39,7 @@ FOLDER_NAME = "ArchoDominion"
 # Files of the package's own, copied with Windows line endings: a batch file needs them, and Notepad shows them best.
 PACKAGE_FILES = ["Dominion.bat", "Update.bat", "README.txt"]
 # Files beside this script, copied as they are.
-COPIED_FILES = ["recommended-kingdoms.md"]
+COPIED_FILES = ["recommended-kingdoms.txt"]
 
 
 def make_package(out: Path, server: str | None = None, version: str | None = None, site: str | None = None) -> tuple[Path, Path]:

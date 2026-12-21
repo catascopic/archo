@@ -28,7 +28,7 @@ class Publishing(unittest.TestCase):
 		client = self.origin / "client"
 		shutil.copytree(ROOT / "client" / "dominion", client / "dominion", ignore=shutil.ignore_patterns("__pycache__"))
 		shutil.copytree(ROOT / "client" / "package", client / "package")
-		for name in ("make_package.py", "recommended-kingdoms.md"):
+		for name in ("make_package.py", "recommended-kingdoms.txt"):
 			shutil.copyfile(ROOT / "client" / name, client / name)
 		shutil.copytree(ROOT / "site", self.origin / "site", ignore=shutil.ignore_patterns("__pycache__", "tests"))
 		(self.origin / "src").mkdir()

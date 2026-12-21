@@ -10,42 +10,45 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * `client/recommended-kingdoms.md` lists the Recommended Kingdoms as the `--exact` arguments
- * that set them up (`tools/recommended_kingdoms.py` makes it). These check that each command does:
+ * `client/recommended-kingdoms.txt` lists the Recommended Kingdoms as the line that creates a game
+ * of each at a server's menu, `new -e -c ...` (`tools/recommended_kingdoms.py` makes it). These check
+ * that each line does:
  * that it's a game of exactly the cards, Events and Landmarks it names, and that setup is
  * refused for the one recommendation that's against the rules.
  */
 class RecommendedKingdomsTest {
 	/** One command of the file: the words of its options, and what's in the file's section for it. */
 	private class Command(val line: String, val section: String) {
-		/** The words after an option, up to the next one: `--cards a b c --setup x` has `a b c` after `--cards`. */
+		/** The words after an option, up to the next one: `-c a b c --setup x` has `a b c` after `-c`. */
 		fun after(option: String): List<String> {
 			val words = line.split(" ")
 			val start = words.indexOf(option)
 			if (start < 0) return emptyList()
-			return words.drop(start + 1).takeWhile { !it.startsWith("--") }
+			return words.drop(start + 1).takeWhile { !it.startsWith("-") }
 		}
 
 		fun has(option: String) = option in line.split(" ")
 
 		fun settings() = GameSettings(
-			bots = listOf("big"), cards = after("--cards"), setup = after("--setup"), exact = true,
+			bots = listOf("big"), cards = after("-c"), setup = after("--setup"), exact = has("-e"),
 			colonies = if (has("--colonies")) true else null, shelters = if (has("--shelters")) true else null,
 		)
 	}
 
-	/** Every command in the file, with the heading of the `##` section it's in. */
+	/**
+	 * Every command in the file, with the heading of the section it's in: a heading is the line above one
+	 * of dashes. A command is a line of its own, indented, so the example in "Playing one" isn't one.
+	 */
 	private fun commands(): List<Command> {
 		var section = ""
-		var inBlock = false
+		var previous = ""
 		val found = mutableListOf<Command>()
-		for (line in File("client/recommended-kingdoms.md").readLines()) {
+		for (line in File("client/recommended-kingdoms.txt").readLines()) {
 			when {
-				line.startsWith("## ") -> section = line.removePrefix("## ")
-				line.startsWith("```") -> inBlock = !inBlock
-				// `startsWith` and `inBlock` pick out the command lines, not the example in "Running one".
-				inBlock && line.startsWith("--exact --cards ") && "..." !in line -> found += Command(line, section)
+				line.isNotEmpty() && line.all { it == '-' } -> section = previous
+				line.startsWith("    new -e -c ") -> found += Command(line.removePrefix("    new "), section)
 			}
+			previous = line
 		}
 		return found
 	}

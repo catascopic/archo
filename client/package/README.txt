@@ -29,9 +29,8 @@ In a game, type help to see the commands. A few:
 
 Recommended kingdoms
 --------------------
-recommended-kingdoms.md lists the kingdoms the Dominion Strategy Wiki recommends, each as the
-options that set it up exactly. On a server with several games, create one with them: new, then
--e and the cards (as the file says, --exact is -e and --cards is -c).
+recommended-kingdoms.txt lists the kingdoms the Dominion Strategy Wiki recommends, each as the
+line that creates a game of it: paste one at the menu of a server with several games.
 
 Your settings
 -------------
