@@ -1752,7 +1752,9 @@ Still needed:
   A trigger said only sometimes goes after the others of its kind, or in a `concerning` of its
   own. The other ways considered: equality by the ability's properties fails on its lambdas
   (each look makes new ones, and two that differ only in theirs would be equal), and a key
-  named in card code, though stable, makes every ability name itself. Since nothing keeps them, none can happen just once or end itself
+  named in card code, though stable, makes every ability name itself.
+
+  Since nothing keeps them, none can happen just once or end itself
   (`endThisAbility`): "once" works by removing a kept ability, so for these it would quietly
   happen every time. Both fail loudly instead. And `whileInPlay` and a
   rule's `setUp` should only say which abilities there are, leaving every check to the
