@@ -890,8 +890,8 @@ class Client:
 			case OptionsAsk():
 				return self.choose_options(question, ask)
 			case YesNoAsk():
-				# Enter answers where a slip costs little: no to trashing, yes to playing.
-				default = {"TRASH": False, "PLAY": True}.get(ask.purpose)
+				# Enter answers where a slip costs little: no to trashing or exchanging for a Changeling, yes to playing.
+				default = {"TRASH": False, "EXCHANGE": False, "PLAY": True}.get(ask.purpose)
 				return self.ask_yes_no(question, ask, default, lambda yes: self.reply(question, "yesNo", yes=yes))
 			case AmountAsk():
 				return self.choose_amount(question, ask)

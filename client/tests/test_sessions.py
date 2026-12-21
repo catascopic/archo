@@ -960,6 +960,21 @@ class Sessions(unittest.TestCase):
 		self.assertFalse(lines_with(text, "2) None"), "none isn't numbered: Enter picks it")
 		self.assertEqual([1, 0], [message["index"] for message in received if message.get("type") == "option"], "Enter is none; 1 is Moat")
 
+	def test_enter_declines_an_exchange_for_a_changeling(self):
+		ask = {"type": "yesNo", "purpose": "EXCHANGE", "card": {"id": 50, "name": "Silver"}}
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Exchange {card:Silver} for a {card:Changeling}?", "coffers": 0, "ask": ask, "view": view()}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		_, _, received = session(script, [""])
+		self.assertEqual([False], [message["yes"] for message in received if message.get("type") == "yesNo"])
+
 	def test_a_question_of_a_kind_it_does_not_know_leaves_the_game(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Do something new", "coffers": 0,
 					"ask": {"type": "somethingNew"}, "view": view()}
