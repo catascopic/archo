@@ -208,9 +208,7 @@ object Patron : KingdomCard("Patron", 4, CardType.REACTION), Action, Trigger {
 
 	override fun PlayerScope.onCardsRevealed(occurrence: Occurrence.CardsRevealed, card: Card): Response? =
 		// You revealing it, and it yours: wherever it is, a zone of yours (a hand, cards set aside to reveal).
-		if (occurrence.revealer == player && card in occurrence.revealed && game.ownerOf(card) == player &&
-			game.currentTurn?.phase == Phase.ACTION
-		) {
+		if (occurrence.revealer == player && card in occurrence.revealed && game.ownerOf(card) == player && turn.phase == Phase.ACTION) {
 			// Each Patron's +1 Coffers is the same, so which goes first can't matter.
 			Response(card, mandatory = true, orderCantMatter = true) { plusCoffers(1) }
 		} else {
@@ -236,7 +234,7 @@ object Priest : KingdomCard("Priest", 4), Action {
 /** Discard your hand, even an empty one, then +7 Cards (Scholar). */
 object Scholar : KingdomCard("Scholar", 5), Action {
 	override suspend fun Play.effect() {
-		discardAll(hand.toList())
+		discardAll(hand)
 		plusCards(7)
 	}
 }
@@ -252,7 +250,7 @@ object Seer : KingdomCard("Seer", 5), Action {
 		plusActions(1)
 		val revealed = revealFromDeck(3)
 		putAllIntoHand(revealed.filter { (AnyCard costing between(2, 4)).matches(game, it) })
-		putBackInAnyOrder(revealed.toList())
+		putBackInAnyOrder(revealed)
 	}
 }
 
