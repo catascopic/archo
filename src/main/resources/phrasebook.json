@@ -667,6 +667,18 @@
       "ONTO_DECK": "may put a {card:Border Guard} discarded from play onto the deck, once this turn"
     }
   },
+  "Governor": {
+    "options": {
+      "CARDS": "+3 Cards, and each other player +1 Card",
+      "TREASURE": "gain a {card:Gold}, and each other player a {card:Silver}",
+      "REMODEL": "you may trash a card from your hand for one costing exactly {$2} more, and each other player for {$1} more"
+    }
+  },
+  "Prince": {
+    "phrases": {
+      "EACH_TURN": "on {card:Prince}, to play at the start of each of your turns"
+    }
+  },
   "Snowy Village": {
     "phrases": {
       "NO_ACTIONS": "+Actions give nothing"

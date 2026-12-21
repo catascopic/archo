@@ -1530,6 +1530,32 @@ and the setup in `KingdomTest` and `GameSettingsTest`.
 - **Projects are dealt with the other landscapes, 2 at most in all**, and `--projects` limits them as
   `--events` does Events; with no Projects to deal, a seed deals what it did. *Setup (Renaissance).*
 
+### Promos
+
+#### Governor
+*Rules: Governor.* `PromosTest`.
+
+- **Each option is for everyone, you first and then the others in turn order**: +3 Cards and +1
+  Card, a Gold and a Silver, or a trash for a card costing exactly $2 or $1 more. With the last,
+  each player may decline, and chooses after the players before them have done theirs.
+
+#### Prince
+*Rules: Prince (2022); Play a card while leaving it; Play a card at the start of your turn;
+Duration cards: Later abilities stopping.* `PromosTest`.
+
+- **Prince sets aside only an Action costing up to $4 that isn't a Duration or a Command**, and
+  asks nothing with none in hand; it may set aside nothing, and then leaves play in Clean-up.
+- **The card is played at the start of each of your turns, leaving it set aside**: it never enters
+  play, so it can't move itself (Mining Village isn't offered its trash). Prince stays in play as
+  long as the card is set aside.
+- **Throne Room and Prince set aside two cards**, each played every turn, and the Throne Room stays
+  in play with Prince.
+- **A Throne Room set aside on Prince that plays another Prince**: that Prince's first play sets up
+  a card played from that turn on, as a Prince played at the start of the turn plays its card then
+  too. The replay's ability, its Throne Room never in play, works that turn only, so its card is
+  played that turn and never again. Prince's own entry says that card is never played at all; the
+  engine follows the general rules ("Later abilities stopping": they still happen this turn).
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

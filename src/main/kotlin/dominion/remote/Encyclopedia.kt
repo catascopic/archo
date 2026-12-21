@@ -28,6 +28,7 @@ import dominion.cards.NOCTURNE_NON_SUPPLY
 import dominion.cards.RENAISSANCE
 import dominion.cards.PREVIEW
 import dominion.cards.PRIZES
+import dominion.cards.PROMOS
 import dominion.cards.PROSPERITY
 import dominion.cards.PROSPERITY_FIRST_EDITION
 import dominion.cards.Potion
@@ -185,6 +186,7 @@ private val SETS = listOf(
 	SetContents("Empires", EMPIRES, events = EMPIRES_EVENTS, landmarks = EMPIRES_LANDMARKS),
 	SetContents("Nocturne", NOCTURNE, loose = NOCTURNE_NON_SUPPLY, boons = BOONS, hexes = HEXES, states = STATES),
 	SetContents("Renaissance", RENAISSANCE, artifacts = ARTIFACTS, projects = RENAISSANCE_PROJECTS),
+	SetContents("Promos", PROMOS),
 	SetContents("Preview", PREVIEW),
 )
 

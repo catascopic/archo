@@ -3314,6 +3314,18 @@ Decided before round 1:
   discard), not by a general "when you would resolve" mechanism. That mechanism is for when a
   second card needs it.
 
+## Promos
+
+Promo cards, sold on their own, are a set of their own, `cards/Promos.kt` (`PROMOS`), each as it reads
+now. They're in random kingdoms as any expansion's cards are (`CURRENT_KINGDOM_CARDS`), `--sets promos`
+deals from them, and the encyclopedia has them as "Promos". Governor and Prince so far.
+- Governor is three options of the engine's usual kinds; its "remodel" is Upgrade's
+  `trashFromHand(AnyCard, GainLimit(+n, exact = true), optional = true)` for each player in turn.
+- Prince is Archive's shape: a face-up zone set aside "with Prince", and
+  `atStartOfEachTurnWhileAnyIn(zone) { playLeavingIt(...) }`, which keeps it in play while the card
+  is there. The engine's lose-track rules give the rest: the card can't move itself, and a Throne
+  Room played leaving it gives a Duration's replay this turn only.
+
 ## Exact setup and recommended kingdoms
 
 `--setup Card:Choice` and `--exact` (settings `setup` and `exact`) make a game with nothing left

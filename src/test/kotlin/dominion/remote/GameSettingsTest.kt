@@ -81,7 +81,7 @@ class GameSettingsTest {
 		assertEquals(1, setup.projects.size)
 		assertEquals(setup.projects, settings.prepare().setup.projects)
 		assertEquals("--events 0 --landmarks 0 --projects 1", settings.setupWords())
-		assertEquals(listOf(Barracks), GameSettings(bots = listOf("big"), cards = listOf("barracks"), seed = 3).prepare().setup.projects)
+		assertEquals(listOf(Barracks), GameSettings(bots = listOf("big"), cards = listOf("barracks"), projects = "1", seed = 3).prepare().setup.projects)
 		assertFailsWith<BadSettings> { GameSettings(bots = listOf("big"), expansions = listOf("base"), projects = "1").prepare() }
 	}
 

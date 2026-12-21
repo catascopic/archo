@@ -28,6 +28,7 @@ val ALL_KINGDOM_CARDS: List<KingdomPile> = buildList {
 	addAll(EMPIRES)
 	addAll(NOCTURNE)
 	addAll(RENAISSANCE)
+	addAll(PROMOS)
 	addAll(PREVIEW)
 }
 
@@ -53,6 +54,7 @@ val CURRENT_KINGDOM_CARDS: List<KingdomPile> = buildList {
 	addAll(EMPIRES)
 	addAll(NOCTURNE)
 	addAll(RENAISSANCE)
+	addAll(PROMOS)
 }
 
 /**
@@ -72,6 +74,7 @@ val EXPANSIONS: Map<String, List<KingdomPile>> = mapOf(
 	"Empires" to EMPIRES,
 	"Nocturne" to NOCTURNE,
 	"Renaissance" to RENAISSANCE,
+	"Promos" to PROMOS,
 	"Preview" to PREVIEW,
 )
 

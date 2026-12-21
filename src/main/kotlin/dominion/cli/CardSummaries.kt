@@ -492,6 +492,10 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Research to "+1 Action. Trash a card from your hand; set aside a card from your deck per \$1 it costs, for your hand next turn.",
 	Scepter to "Choose: +\$2; or replay an Action you played this turn that's still in play.",
 
+	// Promos
+	Governor to "+1 Action. Choose: everyone +1 Card (you +3); everyone gains a Silver (you a Gold); or everyone can trash a card from their hand for one costing exactly \$1 more (you \$2).",
+	Prince to "You can set aside an Action costing up to \$4 from your hand (not a Duration or Command), to play at the start of each of your turns, leaving it there.",
+
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )
 
