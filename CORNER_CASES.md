@@ -290,6 +290,12 @@ Later abilities stopping.* (`DurationTest`, with Caravan)
   Haven's are face down: only their owner sees them. **If its ability is stopped, they stay set
   aside for the rest of the game**: with Band of Misfits → Throne Room → Haven, only the
   replay's card. *Durations that set aside cards.*
+- **What the start of a turn brings in can still answer it**, since its window looks again after
+  each ability: a Clerk that Den of Sin draws can be played; a Hireling that Ghost plays draws
+  this turn already, once for each play; a Ratcatcher that Ghost plays can be called. But a
+  Duration that Ghost plays (Caravan) waits for the next turn: "at the start of your next turn"
+  isn't this one. *Advanced timing rules: More concurrent abilities can trigger; Play a card at
+  the start of your turn.* (`NocturneTest`)
 
 ### Extra turns
 *Rules: Outpost; Abilities between turns; Game end; Clean-up phase.* (`OutpostTest`)

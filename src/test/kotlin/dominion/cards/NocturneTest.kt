@@ -384,11 +384,51 @@ class NocturneTest : CardTest(
 		val second = nextTurn()
 		assertEquals(listOf<CardDef>(Ghost, Caravan), alice.inPlay.defs())
 		assertEquals(3, second.actions, "Caravan's +1 Action twice")
+		// Played at the start of this turn, its "at the start of your next turn" isn't this turn's.
+		assertEquals(5 + 2, alice.hand.size, "Caravan's +1 Card twice, and no more")
 		val third = nextTurn(after = second)
 		assertEquals(5 + 2, alice.hand.size, "Caravan's next-turn card, from each play")
 		assertEquals(listOf<CardDef>(Ghost, Caravan), alice.inPlay.defs())
 		runBlocking { third.cleanUp() }
 		assertTrue(alice.inPlay.isEmpty())
+	}
+
+	// ---- More abilities triggering at the start of a turn (More concurrent abilities can trigger) ----
+
+	@Test
+	fun `a Clerk that Den of Sin draws at the start of the turn can be played then`() {
+		play(DenOfSin)
+		game.put(alice.deck, Copper, Clerk)
+		repeat(5) { game.put(alice.deck, Copper) }
+		alice.script.response(Clerk)
+		val next = nextTurn()
+		assertEquals(listOf<CardDef>(DenOfSin, Clerk), alice.inPlay.defs())
+		assertEquals(2, next.coins)
+		assertEquals(1, next.actions, "playing it uses no Action")
+	}
+
+	@Test
+	fun `Hireling played by Ghost at the start of the turn draws that turn already, once for each play`() {
+		game.put(alice.deck, Hireling)
+		play(Ghost)
+		repeat(10) { game.put(alice.deck, Copper) }
+		nextTurn()
+		assertEquals(5 + 2, alice.hand.size)
+		nextTurn()
+		assertEquals(5 + 2, alice.hand.size, "and the turns after")
+	}
+
+	@Test
+	fun `a Reserve played by Ghost at the start of the turn can be called that turn`() {
+		game.put(alice.deck, Ratcatcher)
+		play(Ghost)
+		repeat(6) { game.put(alice.deck, Copper) }
+		game.put(alice.deck, Estate)
+		alice.script.response(Ratcatcher) // call it
+		alice.script.pick(Estate)
+		nextTurn()
+		assertEquals(listOf<CardDef>(Estate), game.trash.defs())
+		assertFalse(Ratcatcher in alice.tavernMat)
 	}
 
 	@Test
