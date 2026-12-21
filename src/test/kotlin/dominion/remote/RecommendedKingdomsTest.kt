@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 
 /**
  * `client/recommended-kingdoms.txt` lists the Recommended Kingdoms as the line that creates a game
- * of each at a server's menu, `new -e -c ...` (`tools/recommended_kingdoms.py` makes it). These check
+ * of each at a server's menu, `new -x -c ...` (`tools/recommended_kingdoms.py` makes it). These check
  * that each line does:
  * that it's a game of exactly the cards, Events and Landmarks it names, and that setup is
  * refused for the one recommendation that's against the rules.
@@ -30,7 +30,7 @@ class RecommendedKingdomsTest {
 		fun has(option: String) = option in line.split(" ")
 
 		fun settings() = GameSettings(
-			bots = listOf("big"), cards = after("-c"), setup = after("--setup"), exact = has("-e"),
+			bots = listOf("big"), cards = after("-c"), setup = after("--setup"), exact = has("-x"),
 			colonies = if (has("--colonies")) true else null, shelters = if (has("--shelters")) true else null,
 		)
 	}
@@ -46,7 +46,7 @@ class RecommendedKingdomsTest {
 		for (line in File("client/recommended-kingdoms.txt").readLines()) {
 			when {
 				line.isNotEmpty() && line.all { it == '-' } -> section = previous
-				line.startsWith("    new -e -c ") -> found += Command(line.removePrefix("    new "), section)
+				line.startsWith("    new -x -c ") -> found += Command(line.removePrefix("    new "), section)
 			}
 			previous = line
 		}

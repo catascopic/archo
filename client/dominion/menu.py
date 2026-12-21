@@ -22,10 +22,10 @@ HELP = [
 	"  new -b big              against the big money bot (-b big big: two of them)",
 	"  new 2                   for 2 people: you, and someone who joins (-b adds bots)",
 	"  new -c smithy village   with those cards, and the rest random: a word each (throneroom)",
-	"                          also: -x for expansions, -s for a seed, -C for Colonies, --shelters,",
+	"                          also: -s for sets (expansions), --seed, -C for Colonies, --shelters,",
 	"                          -p for preview cards, --cheat, and how many Events and Landmarks:",
 	"                          --events 1, --landmarks 0..1, --landscapes ..2 (a number or a range)",
-	"  new -e -c ... --setup Ferryman:Fortress   exactly that kingdom, nothing left to chance (see NEW_HELP)",
+	"  new -x -c ... --setup Ferryman:Fortress   exactly that kingdom, nothing left to chance (see NEW_HELP)",
 	"  new 3 -u majority       undo only if most of the people allow it (or unanimous: everyone)",
 	"  join 1                  join game 1 (or just 1)",
 	"  Enter                   the games again",
@@ -40,13 +40,13 @@ NEW_HELP = [
 	"  -b, --bot NAME...        the bots, one word each: big, balanced. Repeat a name for more bots",
 	"                           (-b big big). Bots take seats on top of PLAYERS.",
 	"  -c, --cards NAME...      cards that must be in the kingdom, a word each (throneroom). The rest is random.",
-	"  -x, --expansions NAME... deal the random cards only from these expansions.",
+	"  -s, --sets NAME...       deal the random cards only from these sets (expansions).",
 	"  --setup CARD:CHOICE...   a choice setup makes at random, made instead: YoungWitch:Moat (or Bane:Moat),",
 	"                           Ferryman:Fortress, Obelisk:ThroneRoom. The cards that have it are in the game too.",
-	"  -e, --exact              leave nothing to chance: name all 10 cards (-c, --setup) and every choice, and",
+	"  -x, --exact              leave nothing to chance: name all 10 cards (-c, --setup) and every choice, and",
 	"                           only the Events and Landmarks named are used; Colonies and Shelters only if",
 	"                           -C and --shelters say. It can't be dealt again in the lobby.",
-	"  -s, --seed N             deal from this seed: the same seed gives the same kingdom, so it can't be",
+	"  --seed N                 deal from this seed: the same seed gives the same kingdom, so it can't be",
 	"                           dealt again in the lobby.",
 	"  --events N               how many Events: a number or a range (2, 0..2, ..1, 1..).",
 	"  --landmarks N            how many Landmarks, the same way.",
@@ -59,7 +59,7 @@ NEW_HELP = [
 	"  --no-shelters            play without them.",
 	"  --cheat                  turn cheats on, for testing: give a card, endgame.",
 	"  -h, --help               this.",
-	"Unless -s or -e is given, once everyone has joined you see the kingdom and play it or deal another.",
+	"Unless --seed or -x is given, once everyone has joined you see the kingdom and play it or deal another.",
 	"'help' says what else can be typed here.",
 ]
 
@@ -102,11 +102,11 @@ def new_parser() -> NewParser:
 	parser.add_argument("players", nargs="?", type=people, default=1)
 	# `extend` with `+`: a word each, and an option given twice adds to the first.
 	parser.add_argument("-c", "--cards", nargs="+", action="extend", default=absent)
-	parser.add_argument("-x", "--expansions", nargs="+", action="extend", default=absent)
+	parser.add_argument("-s", "--sets", dest="expansions", nargs="+", action="extend", default=absent)
 	parser.add_argument("--setup", nargs="+", action="extend", default=absent)
-	parser.add_argument("-e", "--exact", action="store_true", default=absent)
+	parser.add_argument("-x", "--exact", action="store_true", default=absent)
 	parser.add_argument("-b", "--bot", dest="bots", nargs="+", action="extend", default=absent)
-	parser.add_argument("-s", "--seed", type=int, default=absent)
+	parser.add_argument("--seed", type=int, default=absent)
 	parser.add_argument("--events", type=how_many, default=absent)
 	parser.add_argument("--landmarks", type=how_many, default=absent)
 	parser.add_argument("--landscapes", type=how_many, default=absent)

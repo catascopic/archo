@@ -10,7 +10,7 @@ the kingdom (Enter plays it, r deals another), as it does in any game with --rer
 
 console.bat, in the folder above the Kotlin project, opens a console where `play` runs this.
 host.py hosts a game for several people the same way (`host 2 Alice`), with the code here.
-Options it doesn't know (--cards, --seed, --expansions, --colonies, ...) go to the server:
+Options it doesn't know (--cards, --seed, --sets, --colonies, ...) go to the server:
 `dominion serve --help` lists them.
 
 It works only from the source tree, beside the Kotlin project it builds and runs, so it's in a
@@ -198,7 +198,7 @@ def start_a_server(command: list[str], say: Callable[[str], None]) -> Server:
 
 def rerolls(server_args: list[str]) -> list[str]:
 	"""The server option that lets the player deal another kingdom: none with a seed or --exact, which fix it."""
-	fixed = any(arg in ("-s", "--seed", "-e", "--exact") or arg.startswith("--seed=") for arg in server_args)
+	fixed = any(arg in ("--seed", "-x", "--exact") or arg.startswith("--seed=") for arg in server_args)
 	return [] if fixed else ["--reroll"]
 
 
@@ -209,7 +209,7 @@ def new_parser(description: str) -> argparse.ArgumentParser:
 	"""
 	parser = argparse.ArgumentParser(
 		description=description,
-		epilog="Other options (--cards, --seed, --expansions, --colonies, ...) go to the server: `dominion serve --help` lists them.",
+		epilog="Other options (--cards, --seed, --sets, --colonies, ...) go to the server: `dominion serve --help` lists them.",
 		# Otherwise the start of a server option would be taken for one of these: --col for --colors, not --colonies.
 		allow_abbrev=False,
 	)

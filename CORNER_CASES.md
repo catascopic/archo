@@ -559,7 +559,7 @@ and each Reward and Prize; Crown 3.*
   rest being the top of the shuffled Boons; the same Boon can't be named twice. (`GameSettingsTest`)
 - **`--exact` leaves nothing to chance**: all 10 kingdom cards named, the Bane, Ferryman's pile,
   Obelisk's pile and all 3 of Druid's Boons too; only the Events and Landmarks named are used;
-  Colonies and Shelters only if said. It's refused with `--expansions`, `--preview`, the counts of
+  Colonies and Shelters only if said. It's refused with `--sets`, `--preview`, the counts of
   Events and Landmarks, and `--reroll`, all of which are for random cards. The deck is still
   shuffled as usual. (`GameSettingsTest`)
 - **Joust** may set aside a Province ("do X to"): with no Rewards left it still can, for

@@ -995,7 +995,7 @@ against bots), join one that's waiting, or come back to theirs. In steps:
    Done, in `menu.py` (reading what's typed, and showing the games) and `Client.choose_game`,
    so the same client plays on `serve` and on a hub, telling them apart by what answers its
    hello. `new` takes `play`'s and `host`'s words: a number of people first (1, against the
-   balanced bot unless `-b` names others), then `serve`'s options (`-c`, `-b`, `-x`, `-s`,
+   balanced bot unless `-b` names others), then `serve`'s options (`-c`, `-b`, `-s`, `--seed`,
    `-C`, `--shelters`, `-p`, `--cheat`). `join 1`, or just `1`, joins; a game not listed or
    started is caught before it's sent. Lists that come while a choice is on its way aren't
    shown (its answer comes next); one that changes while the person types is noted where they
@@ -1105,7 +1105,7 @@ Decided along the way:
   asks it for another, and the game, the log and the save file's header read it only when the game starts
   (the log moved to then too: its name has the seed), so an undo replays the kingdom last dealt. A fixed
   `seed` deals one kingdom, so a reroll is refused (and `serve` won't take both); the Python menu's `new`
-  sets `reroll` unless given `-s`, and `play`/`host` pass `--reroll` to their server. A game brought back
+  sets `reroll` unless given `--seed`, and `play`/`host` pass `--reroll` to their server. A game brought back
   from a save never reviews, and the others (tests, `serve` without it) start when full, as before. The
   one thing the client lacks is a vote: only the creator chooses, while the others wait.
 - **The Kotlin console is retired**, now that the Python client is the standard. Done:
@@ -1282,7 +1282,7 @@ number, so it can't be read as part of the answer, whatever cards are added; the
   Exiling (Menagerie isn't in yet).
 
 **What a seed replays.** A seed deals the same kingdom only with the same setup options: naming a
-card or an Event takes it out of the shuffle, and `--expansions` and `--preview` change what's
+card or an Event takes it out of the shuffle, and `--sets` and `--preview` change what's
 shuffled, so the same seed alone deals another kingdom. So each game's title and log give the
 seed with the setup options it was given (`seedText`, from `SetupOptions.setupWords`): "seed
 372704, with --cards save". Names are shown as they were typed, which read back the same. The
@@ -2458,7 +2458,7 @@ needs, the biggest engine changes last:
    - Setup: `buildKingdom` with Events to deal shuffles them in with the piles and deals until
      the kingdom is full, keeping at most `MAX_EVENTS` (2), named ones included. With none to
      deal it's the old shuffle, so seeds replay as before. `--cards` takes Event names
-     (`parseKingdomNames`), and `--expansions` deals the expansions' Events (`EXPANSION_EVENTS`).
+     (`parseKingdomNames`), and `--sets` deals the expansions' Events (`EXPANSION_EVENTS`).
    - The console's buy question lists the Supply's cards, then the Events ("Expedition $3
      (Event)"), and takes one by number or name; `supply` and `cards` end with the Events.
    - The protocol is version 2: `Ask.Buy` (cards, and `OfferedEvent`s), answered with
@@ -2666,7 +2666,7 @@ rule for the whole game. Rounds, by what each needs:
      brings (`inGamesUsingThis`, as a pile's and an Event's: setup and abilities that last all
      game), and what it scores (`ScoringScope.victoryPoints()`). Each is an `object` in Empires.kt.
    - `Landscape`, a sealed interface over `Event` and `Landmark`: what's dealt beside the kingdom.
-     `--cards` names either, `--expansions` brings an expansion's, and a random game gets up to 2
+     `--cards` names either, `--sets` brings an expansion's, and a random game gets up to 2
      of them together (`MAX_LANDSCAPES`, was `MAX_EVENTS`; `parseExpansionLandscapes`, was
      `parseExpansionEvents`, now for either).
    - `--events`, `--landmarks` and `--landscapes` (LandscapeLimits.kt) set how many, each a
@@ -2989,7 +2989,7 @@ choices named (`unchosenSupplyPiles`, `unchosenBoons`), and uses no random numbe
 kingdom. Naming a choice brings its card into the game (`SetupChoices.implied`).
 
 `client/recommended-kingdoms.txt` has the wiki's recommended kingdoms, in plain text for players (it's in the
-download), each as the line that creates a game of it at a server's menu (`new -e -c ...`; the same options
+download), each as the line that creates a game of it at a server's menu (`new -x -c ...`; the same options
 work after `play`), made by `tools/recommended_kingdoms.py` from the wiki's pages (saved in
 `resources/recommended`), kingdoms with cards the engine doesn't have yet listed apart at the
 end. `RecommendedKingdomsTest` sets each up. Where the wiki doesn't say (Obelisk's pile), the

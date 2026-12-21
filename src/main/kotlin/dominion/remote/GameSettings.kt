@@ -136,7 +136,7 @@ data class GameSettings(
 	fun checkExact() {
 		if (!exact) return
 		val random = listOfNotNull(
-			"--expansions".takeIf { expansions.isNotEmpty() }, "--preview".takeIf { preview },
+			"--sets".takeIf { expansions.isNotEmpty() }, "--preview".takeIf { preview },
 			"--events".takeIf { events != null }, "--landmarks".takeIf { landmarks != null }, "--landscapes".takeIf { landscapes != null },
 		)
 		if (random.isNotEmpty()) throw BadSettings("--exact leaves nothing to chance, so ${random.joinToString(" and ")} would do nothing: leave them out.")
@@ -157,7 +157,7 @@ data class GameSettings(
 
 	/**
 	 * The settings that decide the setup, besides the seed, as they'd be typed on the command line:
-	 * "--cards save --expansions adv base". A seed deals the same kingdom only with these the same
+	 * "--cards save --sets adv base". A seed deals the same kingdom only with these the same
 	 * too, since naming a card or choosing expansions changes what the seed shuffles. So they go
 	 * with the seed in each game's title and log. Empty if none was given.
 	 */
@@ -166,7 +166,7 @@ data class GameSettings(
 		cards.takeIf { it.isNotEmpty() }?.let { "--cards " + oneWordEach(it) },
 		setup.takeIf { it.isNotEmpty() }?.let { "--setup " + setupWordsAsTyped(it) },
 		"--exact".takeIf { exact },
-		expansions.takeIf { it.isNotEmpty() }?.let { "--expansions " + oneWordEach(it) },
+		expansions.takeIf { it.isNotEmpty() }?.let { "--sets " + oneWordEach(it) },
 		"--preview".takeIf { preview },
 		"--colonies".takeIf { colonies == true },
 		"--no-colonies".takeIf { colonies == false },

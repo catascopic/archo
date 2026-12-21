@@ -1,8 +1,8 @@
 """
 Makes client/recommended-kingdoms.txt: the Recommended Kingdoms of the Dominion Strategy Wiki, each as the line a
-player types at a server's menu to create a game of it (new -e -c ...), in plain text, for the client's download.
+player types at a server's menu to create a game of it (new -x -c ...), in plain text, for the client's download.
 Don't edit the file: run this again. A test (RecommendedKingdomsTest) checks that every line sets up the kingdom
-it names. The same options work after `play` in the console that console.bat opens (play -e -c ...).
+it names. The same options work after `play` in the console that console.bat opens (play -x -c ...).
 
 It reads the wiki's pages saved as HTML (one per expansion, in resources/recommended: each lists its
 own kingdoms and those it makes with every other expansion, so most kingdoms are on two pages and
@@ -155,7 +155,7 @@ def missing(kingdom: Kingdom, known: set[str]) -> list[str]:
 
 
 def arguments(kingdom: Kingdom, types_of: dict[str, list[str]]) -> list[str]:
-	"""The options that create a game of exactly a kingdom: -e (--exact), -c (--cards), and the rest."""
+	"""The options that create a game of exactly a kingdom: -x (--exact), -c (--cards), and the rest."""
 	cards = [one_word(c) for c in kingdom.cards]
 	setup, flags = [], []
 	for extra in kingdom.extras:
@@ -180,7 +180,7 @@ def arguments(kingdom: Kingdom, types_of: dict[str, list[str]]) -> list[str]:
 	# Druid's 3 Boons are one choice: Druid:A,B,C.
 	boons = [s.removeprefix("Druid:") for s in setup if s.startswith("Druid:")]
 	setup = [s for s in setup if not s.startswith("Druid:")] + ([f"Druid:{','.join(boons)}"] if boons else [])
-	words = ["-e", "-c", *cards]
+	words = ["-x", "-c", *cards]
 	if setup:
 		words += ["--setup", *setup]
 	return words + flags
@@ -250,12 +250,12 @@ def main():
 		*heading("Playing one"),
 		"On a server with several games, its menu (where you create or join one) takes a line from here as it",
 		"is: copy it, paste it there, and press Enter. That's a game for you against a bot. For a game with",
-		"other people, put how many of you there are after new, like this: new 2 -e -c ... ('new -h' at the",
+		"other people, put how many of you there are after new, like this: new 2 -x -c ... ('new -h' at the",
 		"menu lists everything new takes).",
 		"",
 		"What the options mean:",
 		"",
-		"    -e            exactly this kingdom, nothing left to chance: no Events or Landmarks but these,",
+		"    -x            exactly this kingdom, nothing left to chance: no Events or Landmarks but these,",
 		"                  and Colonies and Shelters only if it says",
 		"    -c            the 10 cards, and the kingdom's Events and Landmarks",
 		"    --setup       Young Witch's Bane, Ferryman's pile, Obelisk's pile and Druid's 3 Boons",

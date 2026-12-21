@@ -34,9 +34,9 @@ class SetupOptionsTest {
 
 	@Test
 	fun `the cards and expansions are shown as typed, a word each, and the setup flags given, in their long forms`() {
-		val setup = read("-c", "save", "Lost City", "-x", "adv", "base", "-p", "-N", "--shelters", "--seed", "7")
-		assertEquals("--cards save LostCity --expansions adv base --preview --no-colonies --shelters", setup.setupWords())
-		assertEquals("seed 7, with --cards save LostCity --expansions adv base --preview --no-colonies --shelters", seedText(7, setup.setupWords()))
+		val setup = read("-c", "save", "Lost City", "-s", "adv", "base", "-p", "-N", "--shelters", "--seed", "7")
+		assertEquals("--cards save LostCity --sets adv base --preview --no-colonies --shelters", setup.setupWords())
+		assertEquals("seed 7, with --cards save LostCity --sets adv base --preview --no-colonies --shelters", seedText(7, setup.setupWords()))
 	}
 
 	@Test
@@ -52,17 +52,17 @@ class SetupOptionsTest {
 
 	@Test
 	fun `--exact is shown after the cards and choices, and refused with options that need random cards`() {
-		val setup = read("-e", "-c", "smithy", "--setup", "Bane:Moat")
+		val setup = read("-x", "-c", "smithy", "--setup", "Bane:Moat")
 		assertEquals("--cards smithy --setup Bane:Moat --exact", setup.setupWords())
 		setup.checkExact()
-		assertFailsWith<IllegalArgumentException> { read("--exact", "-x", "base").checkExact() }
+		assertFailsWith<IllegalArgumentException> { read("--exact", "-s", "base").checkExact() }
 		assertFailsWith<IllegalArgumentException> { read("--exact", "--landscapes", "1").checkExact() }
-		read("-x", "base", "--landscapes", "1").checkExact() // only exact refuses them
+		read("-s", "base", "--landscapes", "1").checkExact() // only exact refuses them
 	}
 
 	@Test
 	fun `the options shown read back as the same options`() {
-		val words = read("-c", "save,lostcity", "-x", "adv", "-C", "--no-shelters").setupWords()
+		val words = read("-c", "save,lostcity", "-s", "adv", "-C", "--no-shelters").setupWords()
 		val again = read(*words.split(" ").toTypedArray())
 		assertEquals(words, again.setupWords())
 		assertEquals(read("-c", "save,lostcity").cards(), again.cards())

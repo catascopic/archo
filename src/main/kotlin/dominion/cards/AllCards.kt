@@ -53,7 +53,7 @@ val CURRENT_KINGDOM_CARDS: List<KingdomPile> = buildList {
 }
 
 /**
- * The expansions `--expansions` can name, each with the cards it puts into random kingdoms. The
+ * The expansions `--sets` can name, each with the cards it puts into random kingdoms. The
  * 1st-edition cards aren't listed: they're only used when named.
  */
 val EXPANSIONS: Map<String, List<KingdomPile>> = mapOf(
@@ -77,7 +77,7 @@ val ALL_EVENTS: List<Event> = ADVENTURES_EVENTS + EMPIRES_EVENTS
 /** The Events in print today: random games deal from these. */
 val CURRENT_EVENTS: List<Event> = ADVENTURES_EVENTS + EMPIRES_EVENTS
 
-/** The Events of each expansion in [EXPANSIONS] that has any, which `--expansions` deals from too. */
+/** The Events of each expansion in [EXPANSIONS] that has any, which `--sets` deals from too. */
 val EXPANSION_EVENTS: Map<String, List<Event>> = mapOf("Adventures" to ADVENTURES_EVENTS, "Empires" to EMPIRES_EVENTS)
 
 /** Every Landmark we have. Like Events, setup deals them along with the kingdom. */

@@ -41,7 +41,7 @@ class NewGame(unittest.TestCase):
 		self.assertEqual({"players": 3, "bots": ["big"], "reroll": True}, parse_new(["3", "-b", "big"]))
 
 	def test_the_options_are_the_servers(self):
-		words = "-c throne room smithy -b big big -s 42 -x base intrigue -C --shelters -p --cheat".split()
+		words = "-c throne room smithy -b big big --seed 42 -s base intrigue -C --shelters -p --cheat".split()
 		self.assertEqual({
 			"cards": ["throne", "room", "smithy"], "bots": ["big", "big"], "seed": 42, "expansions": ["base", "intrigue"],
 			"colonies": True, "shelters": True, "preview": True, "cheats": True, "players": 1, "reroll": False,
@@ -51,7 +51,7 @@ class NewGame(unittest.TestCase):
 	def test_an_exact_kingdom_is_not_dealt_again_and_setup_choices_are_sent_a_word_each(self):
 		self.assertEqual(
 			{"setup": ["Ferryman:Fortress", "Obelisk:ThroneRoom"], "exact": True, "cards": ["smithy"], "players": 1, "bots": ["balanced"], "reroll": False},
-			parse_new(["-e", "-c", "smithy", "--setup", "Ferryman:Fortress", "Obelisk:ThroneRoom"]),
+			parse_new(["-x", "-c", "smithy", "--setup", "Ferryman:Fortress", "Obelisk:ThroneRoom"]),
 		)
 		self.assertEqual({"setup": ["Bane:Moat"], "players": 1, "bots": ["balanced"], "reroll": True}, parse_new(["--setup", "Bane:Moat"]))
 
@@ -67,7 +67,7 @@ class NewGame(unittest.TestCase):
 		self.assertEqual({"undo": "unanimous", "players": 2, "reroll": True}, parse_new(["2", "--undo", "unanimous"]))
 
 	def test_words_that_dont_make_settings_are_refused(self):
-		for words in (["-c"], ["-c", "-b", "big"], ["-s"], ["-s", "x"], ["--bogus"], ["smithy"], ["7"], ["0"], ["2", "3"], ["-u"], ["-u", "most"], ["--events"], ["--events", "lots"], ["--landmarks", "1...2"], ["--landscapes", "-1"], ["--events", "-c", "smithy"]):
+		for words in (["-c"], ["-c", "-b", "big"], ["-s"], ["--seed"], ["--seed", "x"], ["-e"], ["--bogus"], ["smithy"], ["7"], ["0"], ["2", "3"], ["-u"], ["-u", "most"], ["--events"], ["--events", "lots"], ["--landmarks", "1...2"], ["--landscapes", "-1"], ["--events", "-c", "smithy"]):
 			with self.subTest(words=words), self.assertRaises(BadInput):
 				parse_new(words)
 

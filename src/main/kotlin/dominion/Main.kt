@@ -87,9 +87,9 @@ YoungWitch:Moat). The card is in the game too, and so is Obelisk's pile, unless 
 --exact leaves nothing to chance, for a recommended kingdom: name all 10 cards (--cards and --setup), and
 each pile above that the cards in the game choose, or it's an error. Only the Events and Landmarks you name
 are used, and Colonies and Shelters only with --colonies and --shelters. It can't be dealt again (--reroll), and
---expansions, --preview and the counts of Events and Landmarks would do nothing, so they're refused.
+--sets, --preview and the counts of Events and Landmarks would do nothing, so they're refused.
 
---expansions takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds,
+--sets takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds,
 Hinterlands, DarkAges and Preview, and random cards come only from the ones named. Without it, they come from
 all but Preview.
 
@@ -112,7 +112,7 @@ dominion demo --bot big balanced"""
  * `by SetupOptions()`. Internal, not private, for its tests.
  */
 internal class SetupOptions : OptionGroup() {
-	val seed by option("-s", "--seed", help = "Replay a kingdom and shuffle.").int()
+	val seed by option("--seed", help = "Replay a kingdom and shuffle.").int()
 
 	// `varargValues` takes every word up to the next option, each a name: PowerShell splits `witch,moat` into two words.
 	val cardWords by option("-c", "--cards", help = "Cards, Events and Landmarks to include, a word each (throneroom, or \"Throne Room\" in quotes; the start of a name is enough if it's the only one); the rest of the 10 cards are random, and a random game can have up to 2 Events and Landmarks.")
@@ -122,10 +122,10 @@ internal class SetupOptions : OptionGroup() {
 	val choiceWords by option("--setup", metavar = "CARD:CHOICE", help = "Choices setup makes at random, made instead, a word each: YoungWitch:Moat (or Bane:Moat) for Young Witch's Bane, Ferryman:Fortress for Ferryman's pile, Obelisk:ThroneRoom for Obelisk's pile, Druid:TheSkysGift (three times, once for each Boon) for the Boons Druid sets aside. The cards that have the choice, and Obelisk's pile, are in the game too.")
 		.varargValues().default(emptyList())
 
-	val exact by option("-e", "--exact", help = "Leave nothing to chance: all 10 cards are named (--cards, --setup), and so are Young Witch's Bane, Ferryman's pile, Obelisk's pile and Druid's 3 Boons if they're in the game. Only the Events and Landmarks you name are used, and Colonies and Shelters only if --colonies and --shelters say. For a recommended kingdom.")
+	val exact by option("-x", "--exact", help = "Leave nothing to chance: all 10 cards are named (--cards, --setup), and so are Young Witch's Bane, Ferryman's pile, Obelisk's pile and Druid's 3 Boons if they're in the game. Only the Events and Landmarks you name are used, and Colonies and Shelters only if --colonies and --shelters say. For a recommended kingdom.")
 		.flag()
 
-	val expansionWords by option("-x", "--expansions", help = "Random cards (and Events and Landmarks) only from these expansions: ${EXPANSIONS.keys.joinToString()}.")
+	val expansionWords by option("-s", "--sets", help = "Random cards (and Events and Landmarks) only from these sets (expansions): ${EXPANSIONS.keys.joinToString()}.")
 		.varargValues().default(emptyList())
 
 	val preview by option("-p", "--preview", help = "Random cards can also be preview cards.").flag()
