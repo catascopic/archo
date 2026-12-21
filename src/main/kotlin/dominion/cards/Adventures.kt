@@ -12,6 +12,7 @@ import dominion.game.CardType
 import dominion.game.GainLimit
 import dominion.game.GameRule
 import dominion.game.JourneyToken
+import dominion.game.NonDurationNonCommandAction
 import dominion.game.Occurrence
 import dominion.game.Response
 import dominion.game.ScoringScope
@@ -901,7 +902,7 @@ object Training : Event("Training", 6) {
  */
 object Inheritance : Event("Inheritance", 7, Limit.ONCE_PER_GAME) {
 	override suspend fun EventScope.effect() {
-		val allowed = ActionCard costing upTo(4) except CardType.COMMAND except CardType.DURATION
+		val allowed = NonDurationNonCommandAction costing upTo(4)
 		val card = chooseCard(allowed, game.supply.topCards, Purpose.INHERIT, optional = false) ?: return
 		moveEstateToken(card)
 	}

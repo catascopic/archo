@@ -1,13 +1,13 @@
 package dominion.cards
 
 import dominion.game.Action
-import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.CardPhrase
 import dominion.game.CardType
 import dominion.game.GainLimit
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
+import dominion.game.NonDurationNonCommandAction
 import dominion.game.Play
 import dominion.game.PlayerScope
 import dominion.game.Purpose
@@ -65,7 +65,7 @@ object Prince : KingdomCard("Prince", 8, CardType.DURATION, CardType.COMMAND), A
 	enum class Phrases : CardPhrase { EACH_TURN }
 
 	override suspend fun Play.effect() {
-		val allowed = ActionCard costing upTo(4) except CardType.DURATION except CardType.COMMAND
+		val allowed = NonDurationNonCommandAction costing upTo(4)
 		val chosen = chooseCard(allowed, hand, Purpose.SET_ASIDE, optional = true, suffix = Phrases.EACH_TURN) ?: return
 		val onPrince = newFaceUpZone(by = Prince)
 		if (!setAside(game.track(chosen), onPrince)) return

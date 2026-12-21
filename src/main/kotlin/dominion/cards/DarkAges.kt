@@ -12,6 +12,7 @@ import dominion.game.GainLimit
 import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
+import dominion.game.NonDurationNonCommandAction
 import dominion.game.WordedChoice
 import dominion.game.CardPhrase
 import dominion.game.NameFor
@@ -66,7 +67,7 @@ object Armory : KingdomCard("Armory", 4), Action {
  */
 object BandOfMisfits : KingdomCard("Band of Misfits", 5, CardType.COMMAND), Action {
 	override suspend fun Play.effect() {
-		val allowed = ActionCard costing lessThan(BandOfMisfits) except CardType.COMMAND except CardType.DURATION
+		val allowed = NonDurationNonCommandAction costing lessThan(BandOfMisfits)
 		val choice = chooseCard(allowed, game.supply.topCards, Purpose.PLAY, optional = false) ?: return
 		playLeavingIt(choice)
 	}

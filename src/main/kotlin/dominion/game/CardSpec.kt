@@ -65,9 +65,9 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	infix fun except(card: CardDef): CardSpec = CardSpec(head, qualifiers + Except(card))
 
 	/**
-	 * Without cards of a type: `ActionCard except CardType.COMMAND except CardType.DURATION` is
-	 * "an Action card that isn't a Command or Duration". Types left out one after another are
-	 * worded together.
+	 * Without cards of a type: `ActionCard except CardType.DURATION except CardType.COMMAND` is
+	 * "an Action card that isn't a Duration or Command" ([NonDurationNonCommandAction]). Types left
+	 * out one after another are worded together.
 	 */
 	infix fun except(type: CardType): CardSpec {
 		val last = qualifiers.lastOrNull()
@@ -86,11 +86,20 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 
 	/**
 	 * The noun phrase, without an article: "Treasure other than Copper", "cards costing up to $4".
-	 * A [where]'s words come last, however it was built ("a card costing less than $6 sharing a type
-	 * with Gold": Locusts), as a client words it. `sortedBy` keeps the order of those it ranks the same.
+	 * Types left out come after the other qualifiers, and a [where]'s words last, however it was built:
+	 * "an Action card costing up to $4 that isn't a Duration or Command" (Prince), "a card costing less
+	 * than $6 sharing a type with Gold" (Locusts). `sortedBy` keeps the order of those it ranks the same.
 	 */
-	fun noun(plural: Boolean = false): String =
-		(listOf(head.noun(plural)) + qualifiers.sortedBy { it is Where }.map { it.description }).joinToString(" ")
+	fun noun(plural: Boolean = false): String {
+		val inOrder = qualifiers.sortedBy { qualifier ->
+			when (qualifier) {
+				is ExceptTypes -> 1
+				is Where -> 2
+				else -> 0
+			}
+		}
+		return (listOf(head.noun(plural)) + inOrder.map { it.description }).joinToString(" ")
+	}
 
 	/** One of these, with its article: "a Treasure", "an Action card". */
 	fun one(): String = withArticle(noun())
@@ -257,6 +266,13 @@ val AnyCard = CardSpec(CardSpec.Anything)
 val TreasureCard = ofType(CardType.TREASURE)
 val ActionCard = ofType(CardType.ACTION)
 val VictoryCard = ofType(CardType.VICTORY)
+
+/**
+ * An Action card that isn't a Duration or a Command: what a card that plays another card may play
+ * (Band of Misfits, Overlord, Inheritance's Estates, Prince). Commands are left out so that no
+ * card plays others in a loop; Durations since 2025.
+ */
+val NonDurationNonCommandAction = ActionCard except CardType.DURATION except CardType.COMMAND
 
 fun ofType(type: CardType) = CardSpec(CardSpec.OfType(type))
 

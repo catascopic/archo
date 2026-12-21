@@ -17,6 +17,7 @@ import dominion.game.Extension
 import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
+import dominion.game.NonDurationNonCommandAction
 import dominion.game.WordedChoice
 import dominion.game.CardPhrase
 import dominion.game.Landmark
@@ -238,7 +239,7 @@ object Engineer : KingdomCard("Engineer", 0, debt = 4), Action {
  */
 object Overlord : KingdomCard("Overlord", 0, CardType.COMMAND, debt = 8), Action {
 	override suspend fun Play.effect() {
-		val allowed = ActionCard costing upTo(5) except CardType.COMMAND except CardType.DURATION
+		val allowed = NonDurationNonCommandAction costing upTo(5)
 		val choice = chooseCard(allowed, game.supply.topCards, Purpose.PLAY, optional = false) ?: return
 		playLeavingIt(choice)
 	}
