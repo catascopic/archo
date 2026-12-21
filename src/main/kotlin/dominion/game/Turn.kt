@@ -132,6 +132,13 @@ class TurnRecord internal constructor(
 	/** What cards keep for this turn only (War Chest's names), gone with the turn. See [Extension]. */
 	val extensions = Extensions()
 
+	/**
+	 * What has used its "once per turn" ability this turn (Innovation, Horn). One use a turn in all,
+	 * not one for each player: only one player can use each of these on a turn. Once-per-turn
+	 * Events go by [eventsBought] instead, which is also what "once per game" looks back through.
+	 */
+	val usedThisTurn: MutableSet<CardShaped> = mutableSetOf()
+
 	override fun toString() = "$player's turn $number"
 }
 
@@ -166,6 +173,9 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	fun timesPlayed(card: CardDef): Int = record.timesPlayed(card)
 
 	val extensions: Extensions get() = record.extensions
+
+	/** See [TurnRecord.usedThisTurn]. */
+	val usedThisTurn: MutableSet<CardShaped> get() = record.usedThisTurn
 
 	/**
 	 * What +[amount] [bonus] would give this turn's player right now, after the [BonusChange]s in

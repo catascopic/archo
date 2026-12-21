@@ -3177,8 +3177,9 @@ are all in.
    - Who has each Artifact is a private map on `Game` (`holderOf`, `artifactsOf`), changed only by
      `PlayerScope.takeArtifact`, which records `GameEvent.ArtifactTaken` with whom it came from.
    - Horn is Herbalist's `whenDiscards` (from play, moving the card), kept for the holder; its
-     "once per turn" is a turn extension (`Horn.Used`) rather than `endThisAbility`, since an
-     Artifact's abilities are worked out again each time, so there's no one ability to end.
+     "once per turn" is the turn's `usedThisTurn` (see Innovation, round 6) rather than
+     `endThisAbility`, since an Artifact's abilities are worked out again each time, so there's no
+     one ability to end.
    - Treasure Chest is `atStartOfEachBuyPhase`, as Arena's ability is, and Flag the
      `drawExtraInCleanUp` that Expedition uses.
    - Protocol 46: the welcome's `artifacts`, each player's `artifacts` in the view, and the
@@ -3272,8 +3273,12 @@ are all in.
      the same handle, so a card that has moved is replayed where it is, as Throne Room's second play
      would be. Which play is the first of the turn is its place in the turn's record of plays
      (`Play.isFirstPlayThisTurn`): a replay is a later play, as are the cards a play plays.
-   - Innovation's "once per turn" is a turn extension (`Innovation.Used`), set before the card is
-     played.
+   - Innovation's "once per turn", like Horn's, is the turn's `usedThisTurn`, a set of the
+     card-shaped things used this turn, added to before the card is played. One use a turn in all is
+     enough: only the turn's player can use Innovation, and only one player has Horn. A Project's or
+     an Artifact's abilities are worked out afresh, so `endThisAbility` can't end them, and keying
+     uses by the ability's identity would lean on it more than it can bear. Once-per-turn Events
+     stay with `eventsBought`, which "once per game" looks back through.
    - Star Chart is a triggered ability in a window of its own, `Occurrence.Shuffling`, not a hook in
      `Game.draw`: with others like it (Avoid, Order of Astrologers) the player orders them, and under
      Possession it's the shuffler who's asked. The window has a `Shuffle`, whose `putOnTopAfter` says

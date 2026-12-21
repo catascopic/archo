@@ -441,14 +441,11 @@ object Flag : Artifact("Flag") {
 object Horn : Artifact("Horn") {
 	enum class Phrases : CardPhrase { ONTO_DECK }
 
-	/** Horn has been used this turn. */
-	class Used : Extension
-
 	override fun OngoingScope.whileHeld() {
 		whenDiscards(player, about = Phrases.ONTO_DECK, condition = { discarded, from ->
-			from == inPlay && discarded.card.def == BorderGuard && turn.extensions.get<Used>() == null
+			from == inPlay && discarded.card.def == BorderGuard && Horn !in turn.usedThisTurn
 		}, movesDiscardedCard = true) { borderGuard ->
-			if (mayPutOnDeck(borderGuard)) turn.extensions.getOrPut(::Used)
+			if (mayPutOnDeck(borderGuard)) turn.usedThisTurn += Horn
 		}
 	}
 }
@@ -679,16 +676,13 @@ object Citadel : Project("Citadel", 8) {
 object Innovation : Project("Innovation", 6) {
 	enum class Phrases : CardPhrase { PLAY }
 
-	/** Innovation has played a card this turn. */
-	class Used : Extension
-
 	override fun OngoingScope.forOwners() {
 		whenGains(player, about = Phrases.PLAY, condition = { gained ->
-			isYourTurn() && gained.card.isAction && turn.extensions.get<Used>() == null
+			isYourTurn() && gained.card.isAction && Innovation !in turn.usedThisTurn
 		}, movesGainedCard = true) { gained ->
 			// Used before it's played: an Action the played card gains isn't played too.
 			if (mayDo(Purpose.PLAY, gained.card)) {
-				turn.extensions.getOrPut(::Used)
+				turn.usedThisTurn += Innovation
 				playNow(gained)
 			}
 		}
