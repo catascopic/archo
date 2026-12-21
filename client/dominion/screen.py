@@ -83,6 +83,7 @@ ACTION_COLOR = (160, 160, 160)
 BOON_COLOR = (235, 215, 150)  # a Boon has no card types; a pale gold, like the sky on its card
 HEX_COLOR = (150, 120, 190)  # a Hex's dusky violet
 STATE_COLOR = (200, 200, 210)  # a State's pale gray, which its card's frame is
+ARTIFACT_COLOR = (205, 165, 110)  # an Artifact's tan, which its card's frame is
 
 
 def color_of_types(types: Sequence[str]) -> tuple[int, int, int]:
@@ -170,7 +171,7 @@ def collapse_repeats(lines: list[str]) -> list[str]:
 
 class CardBook:
 	"""
-	The game's cards, by name, from the welcome: the cards, Events, Landmarks, Boons, Hexes and States in it. What each is, as
+	The game's cards, by name, from the welcome: the cards, Events, Landmarks, Boons, Hexes, States and Artifacts in it. What each is, as
 	printed, is the encyclopedia's (its cost, types and text), which also has the kingdom's piles that
 	aren't cards (Knights), by name, for showing the kingdom, though they aren't listed with the cards.
 	types_now and costs_now are the latest view's: the cards whose types or cost are different for now.
@@ -179,7 +180,7 @@ class CardBook:
 	def __init__(
 		self, cards: list[str], events: list[str] | None = None, landmarks: list[str] | None = None,
 		encyclopedia: Encyclopedia | None = None, boons: list[str] | None = None,
-		hexes: list[str] | None = None, states: list[str] | None = None,
+		hexes: list[str] | None = None, states: list[str] | None = None, artifacts: list[str] | None = None,
 	):
 		self.cards = cards
 		self.events = events or []
@@ -187,20 +188,21 @@ class CardBook:
 		self.boons = boons or []
 		self.hexes = hexes or []
 		self.states = states or []
-		self.names = [*cards, *self.events, *self.landmarks, *self.boons, *self.hexes, *self.states]
+		self.artifacts = artifacts or []
+		self.names = [*cards, *self.events, *self.landmarks, *self.boons, *self.hexes, *self.states, *self.artifacts]
 		self.encyclopedia = encyclopedia or default_encyclopedia()
 		self.types_now: dict[str, tuple[str, ...]] = {}
 		self.costs_now: dict[str, Cost] = {}
 
 	def knows(self, name: str) -> bool:
-		"""Whether this is a card, Event, Landmark, Boon, Hex, State or pile that can be described."""
+		"""Whether this is a card, Event, Landmark, Boon, Hex, State, Artifact or pile that can be described."""
 		return name in self.names or name in self.encyclopedia
 
 	def printed_types(self, name: str) -> Sequence[str]:
 		return self.encyclopedia.types(name)
 
 	def printed_cost(self, name: str) -> Cost | None:
-		"""A card's printed cost; None for what has none (a Landmark, a Boon, a Hex, a State) or isn't known."""
+		"""A card's printed cost; None for what has none (a Landmark, a Boon, a Hex, a State, an Artifact) or isn't known."""
 		return self.encyclopedia.cost(name)
 
 	def types(self, name: str) -> Sequence[str]:
@@ -434,9 +436,9 @@ class Screen:
 		return f"\x1b[1m{name}\x1b[0m" if self.colors else f"*{name}"
 
 	def paint_thing(self, name: str) -> str:
-		"""Anything card-shaped by name, painted as its kind is: a card by its types, a Boon, Hex or State, an Event, a Landmark."""
+		"""Anything card-shaped by name, painted as its kind is: a card by its types, a Boon, Hex, State or Artifact, an Event, a Landmark."""
 		types = self.book.printed_types(name)
-		for kind, paint in (("Boon", self.paint_boon), ("Hex", self.paint_hex), ("State", self.paint_state),
+		for kind, paint in (("Boon", self.paint_boon), ("Hex", self.paint_hex), ("State", self.paint_state), ("Artifact", self.paint_artifact),
 				("Event", self.paint_event), ("Landmark", self.paint_landmark)):
 			if kind in types:
 				return paint(name)
@@ -468,6 +470,10 @@ class Screen:
 	def paint_state(self, text: str) -> str:
 		"""text, a State's name, in a pale gray, if colors are on."""
 		return self.paint_rgb(STATE_COLOR, text)
+
+	def paint_artifact(self, text: str) -> str:
+		"""text, an Artifact's name, in a tan, if colors are on."""
+		return self.paint_rgb(ARTIFACT_COLOR, text)
 
 	def paint_rgb(self, rgb: tuple[int, int, int], text: str) -> str:
 		"""text in this color, if colors are on."""

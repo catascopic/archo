@@ -761,7 +761,12 @@ internal fun Game.abilitiesInEffect(): List<Ability> {
 			abilitiesSaid(player, null, Lifetime.Unlimited, state.name, from = state, asker = state) { with(state) { whileHeld() } }
 		}
 	}
-	return abilities.inEffect(this) + printed + fromRules + fromTokens + fromStates
+	// The Artifacts, from whoever has each now (Flag, Key).
+	val fromArtifacts = artifacts.flatMap { artifact ->
+		val holder = holderOf(artifact) ?: return@flatMap emptyList()
+		abilitiesSaid(holder, null, Lifetime.Unlimited, artifact.name, from = artifact, asker = artifact) { with(artifact) { whileHeld() } }
+	}
+	return abilities.inEffect(this) + printed + fromRules + fromTokens + fromStates + fromArtifacts
 }
 
 /**

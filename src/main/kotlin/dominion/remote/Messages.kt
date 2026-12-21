@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 45
+const val PROTOCOL_VERSION = 46
 
 /** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
 const val MAX_NAME_LENGTH = 15
@@ -202,6 +202,8 @@ sealed interface ServerMessage {
 		val hexes: List<String> = emptyList(),
 		/** The names of the States the game's cards may give out (Nocturne), each side of a two-sided one (since protocol 33). */
 		val states: List<String> = emptyList(),
+		/** The names of the Artifacts the game's cards may give out (Renaissance) (since protocol 46). */
+		val artifacts: List<String> = emptyList(),
 		/** Whether cheats are on (`--cheat`): any player can [ClientMessage.Give] a card. */
 		val cheats: Boolean = false,
 		/** The seats of the bots: the other seats are people, who can keep the game waiting. */
@@ -912,6 +914,11 @@ sealed interface EventData {
 	@Serializable
 	@SerialName("stateReturned")
 	data class StateReturned(val player: Int, val state: String) : EventData
+
+	/** [player] took the Artifact [artifact], from the player in seat [from] if anyone had it (since protocol 46). */
+	@Serializable
+	@SerialName("artifactTaken")
+	data class ArtifactTaken(val player: Int, val artifact: String, val from: Int? = null) : EventData
 }
 
 /**
@@ -1020,6 +1027,8 @@ data class PlayerInfo(
 	val hexes: List<String> = emptyList(),
 	/** The States they have, face-up side, in the order taken (since protocol 33). */
 	val states: List<String> = emptyList(),
+	/** The Artifacts they have (since protocol 46). */
+	val artifacts: List<String> = emptyList(),
 )
 
 /** A mat or cards set aside, with its cards if the viewer may see them, how many there are, which anyone may, and whether it's face down. */

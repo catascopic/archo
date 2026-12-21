@@ -1,5 +1,6 @@
 package dominion.cards
 
+import dominion.game.Artifact
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.GameEvent
@@ -9,6 +10,7 @@ import dominion.game.Turn
 import dominion.game.defs
 import dominion.game.put
 import dominion.game.script
+import dominion.game.takeArtifact
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -28,6 +30,7 @@ class RenaissanceTest : CardTest(
 		ActingTroupe, Ducat, Lackeys, Recruiter, Sculptor, SilkMerchant, Spices, Villain,
 		Experiment, Hideout, Inventor, MountainVillage, OldWitch, Patron, Priest, Scholar, Seer,
 		CargoShip, Improve, Research, Scepter,
+		BorderGuard, FlagBearer, Swashbuckler, Treasurer,
 		Village, Bridge, Transmute, Bureaucrat, Chapel, Caravan,
 	),
 ) {
@@ -36,6 +39,10 @@ class RenaissanceTest : CardTest(
 		after.cleanUp()
 		game.beginTurn(alice).also { it.startOfTurn() }
 	}
+
+	private fun takes(artifact: Artifact, player: dominion.game.Player = alice) = PlayerScope(game, player).takeArtifact(artifact)
+
+	private fun artifactsOf(player: dominion.game.Player): List<Artifact> = game.artifactsOf(player)
 
 	// ---- Acting Troupe ----
 
@@ -683,5 +690,189 @@ class RenaissanceTest : CardTest(
 		assertEquals(5 + 2, alice.hand.size, "both plays' +1 Card next turn")
 		runBlocking { next.cleanUp() }
 		assertTrue(alice.inPlay.isEmpty())
+	}
+
+	// ---- Artifacts ----
+
+	@Test
+	fun `the Artifacts are in the game with the cards that give them, and nobody has one at first`() {
+		assertEquals(listOf<Artifact>(Lantern, Horn, Flag, TreasureChest, Key), game.artifacts)
+		assertTrue(game.players.all { artifactsOf(it).isEmpty() })
+	}
+
+	@Test
+	fun `taking an Artifact takes it from whoever has it`() {
+		takes(Key, bob)
+		takes(Key)
+		assertEquals(listOf<Artifact>(Key), artifactsOf(alice))
+		assertTrue(artifactsOf(bob).isEmpty())
+		val taken = game.log.filterIsInstance<GameEvent.ArtifactTaken>().last()
+		assertEquals(bob.id, taken.from)
+	}
+
+	// ---- Border Guard ----
+
+	@Test
+	fun `Border Guard puts one of the top 2 into your hand and discards the other`() {
+		game.put(alice.deck, Copper, Village)
+		alice.script.pick(Village)
+		play(BorderGuard)
+		assertEquals(2, turn.actions)
+		assertEquals(listOf<CardDef>(Village), alice.hand.defs())
+		assertEquals(listOf<CardDef>(Copper), alice.discard.defs())
+		assertTrue(artifactsOf(alice).isEmpty(), "not both Actions")
+	}
+
+	@Test
+	fun `Border Guard revealing 2 Actions takes Lantern or Horn`() {
+		game.put(alice.deck, Village, Chapel)
+		alice.script.pick(Village)
+		alice.script.option(BorderGuard.Choice.LANTERN)
+		play(BorderGuard)
+		assertEquals(listOf<Artifact>(Lantern), artifactsOf(alice))
+	}
+
+	@Test
+	fun `Border Guard with Lantern reveals 3 and discards 2, and takes Horn only if all 3 are Actions`() {
+		takes(Lantern)
+		game.put(alice.deck, Copper, Village, Chapel)
+		alice.script.pick(Village)
+		play(BorderGuard)
+		assertEquals(listOf<CardDef>(Village), alice.hand.defs())
+		assertEquals(2, alice.discard.size)
+		assertEquals(listOf<Artifact>(Lantern), artifactsOf(alice), "a Copper among them")
+		game.put(alice.deck, Bridge, Village, Chapel)
+		alice.script.pick(Bridge)
+		alice.script.option(BorderGuard.Choice.HORN)
+		play(BorderGuard)
+		assertEquals(listOf<Artifact>(Lantern, Horn), artifactsOf(alice))
+	}
+
+	@Test
+	fun `Border Guard with too few cards to reveal takes no Artifact, and a lone card goes into your hand`() {
+		game.put(alice.deck, Village)
+		play(BorderGuard)
+		assertEquals(listOf<CardDef>(Village), alice.hand.defs())
+		takes(Lantern)
+		game.put(alice.deck, Village, Chapel)
+		alice.script.pick(Chapel)
+		play(BorderGuard)
+		assertEquals(listOf<Artifact>(Lantern), artifactsOf(alice), "2 Actions, but Lantern needs 3")
+	}
+
+	// ---- Horn ----
+
+	@Test
+	fun `Horn puts a Border Guard discarded from play in Clean-up onto the deck, once a turn`() {
+		repeat(10) { game.put(alice.deck, Copper) }
+		takes(Horn)
+		game.put(alice.inPlay, BorderGuard, BorderGuard)
+		alice.script.yes()
+		runBlocking { turn.cleanUp() }
+		assertEquals(1, alice.hand.defs().count { it == BorderGuard }, "put on the deck, then drawn")
+		assertEquals(1, alice.discard.defs().count { it == BorderGuard })
+	}
+
+	@Test
+	fun `Horn may be declined`() {
+		repeat(10) { game.put(alice.deck, Copper) }
+		takes(Horn)
+		game.put(alice.inPlay, BorderGuard)
+		alice.script.no()
+		runBlocking { turn.cleanUp() }
+		assertEquals(listOf<CardDef>(BorderGuard), alice.discard.defs())
+	}
+
+	// ---- Flag Bearer and Flag ----
+
+	@Test
+	fun `Flag Bearer gives +$2, and gaining or trashing it takes the Flag`() {
+		play(FlagBearer)
+		assertEquals(2, turn.coins)
+		assertTrue(artifactsOf(alice).isEmpty(), "playing it doesn't")
+		runBlocking { PlayerScope(game, bob).gain(FlagBearer) }
+		assertEquals(listOf<Artifact>(Flag), artifactsOf(bob))
+		val bearer = game.put(alice.hand, FlagBearer).single()
+		runBlocking { PlayerScope(game, alice).trash(bearer) }
+		assertEquals(listOf<Artifact>(Flag), artifactsOf(alice))
+	}
+
+	@Test
+	fun `Flag draws one more card for the next hand`() {
+		repeat(10) { game.put(alice.deck, Copper) }
+		takes(Flag)
+		runBlocking { turn.cleanUp() }
+		assertEquals(6, alice.hand.size)
+	}
+
+	// ---- Treasurer and Key ----
+
+	@Test
+	fun `Treasurer gives +$3 and may trash a Treasure from your hand`() {
+		game.put(alice.hand, Silver, Estate)
+		alice.script.option(Treasurer.Choice.TRASH)
+		alice.script.pick(Silver)
+		play(Treasurer)
+		assertEquals(3, turn.coins)
+		assertEquals(listOf<CardDef>(Silver), game.trash.defs())
+	}
+
+	@Test
+	fun `Treasurer may gain a Treasure from the trash to your hand`() {
+		game.put(game.trash, Gold, Estate)
+		alice.script.option(Treasurer.Choice.GAIN)
+		alice.script.pick(Gold)
+		play(Treasurer)
+		assertEquals(listOf<CardDef>(Gold), alice.hand.defs())
+		assertEquals(listOf<CardDef>(Estate), game.trash.defs())
+	}
+
+	@Test
+	fun `Treasurer may take the Key, which gives +$1 at the start of each of your turns`() {
+		repeat(10) { game.put(alice.deck, Copper) }
+		alice.script.option(Treasurer.Choice.KEY)
+		play(Treasurer)
+		assertEquals(listOf<Artifact>(Key), artifactsOf(alice))
+		val next = nextTurn()
+		assertEquals(1, next.coins)
+	}
+
+	// ---- Swashbuckler and Treasure Chest ----
+
+	@Test
+	fun `Swashbuckler with an empty discard pile after drawing gives no Coffers`() {
+		repeat(3) { game.put(alice.deck, Copper) }
+		play(Swashbuckler)
+		assertEquals(3, alice.hand.size)
+		assertEquals(0, alice.coffers)
+	}
+
+	@Test
+	fun `Swashbuckler drawing a shuffle of the whole discard pile gives no Coffers`() {
+		game.put(alice.deck, Copper)
+		repeat(4) { game.put(alice.discard, Copper) }
+		play(Swashbuckler)
+		assertEquals(0, alice.coffers)
+	}
+
+	@Test
+	fun `Swashbuckler gives +1 Coffers with cards in the discard pile, and the Treasure Chest at 4`() {
+		repeat(6) { game.put(alice.deck, Copper) }
+		game.put(alice.discard, Estate)
+		play(Swashbuckler)
+		assertEquals(1, alice.coffers)
+		assertTrue(artifactsOf(alice).isEmpty())
+		runBlocking { PlayerScope(game, alice).plusCoffers(2) }
+		play(Swashbuckler)
+		assertEquals(4, alice.coffers)
+		assertEquals(listOf<Artifact>(TreasureChest), artifactsOf(alice))
+	}
+
+	@Test
+	fun `Treasure Chest gains a Gold at the start of your Buy phase`() {
+		takes(TreasureChest)
+		alice.script.pickNothing() // no buy
+		runBlocking { turn.buyPhase() }
+		assertEquals(listOf<CardDef>(Gold), alice.discard.defs())
 	}
 }

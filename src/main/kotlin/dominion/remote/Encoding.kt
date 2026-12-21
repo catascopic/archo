@@ -77,6 +77,7 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	boons = game.boons?.all?.map { it.name }.orEmpty(),
 	hexes = game.hexes?.all?.map { it.name }.orEmpty(),
 	states = game.states.map { it.name },
+	artifacts = game.artifacts.map { it.name },
 	cheats = cheats,
 	bots = bots,
 	undo = undo,
@@ -186,6 +187,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.StateTaken -> EventData.StateTaken(event.player.index, event.state.name, event.from?.index)
 	is GameEvent.StateFlipped -> EventData.StateFlipped(event.player.index, event.state.name, event.to.name)
 	is GameEvent.StateReturned -> EventData.StateReturned(event.player.index, event.state.name)
+	is GameEvent.ArtifactTaken -> EventData.ArtifactTaken(event.player.index, event.artifact.name, event.from?.index)
 }
 
 /**
@@ -231,6 +233,7 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 				boons = game.boons?.inFrontOf(player)?.map { it.name }.orEmpty(),
 				hexes = game.hexes?.inFrontOf(player)?.map { it.name }.orEmpty(),
 				states = player.states.map { it.name },
+				artifacts = game.artifactsOf(player).map { it.name },
 			)
 		},
 		supply = game.supply.piles.map { pile ->

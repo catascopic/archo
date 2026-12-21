@@ -3,6 +3,7 @@ package dominion.remote
 import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.ALL_LANDMARKS
+import dominion.cards.ARTIFACTS
 import dominion.cards.BOONS
 import dominion.cards.EVERY_CARD
 import dominion.cards.HEXES
@@ -41,9 +42,9 @@ class EncyclopediaTest {
 	}
 
 	@Test
-	fun `every card, Event, Landmark, Boon, Hex and State is in it once, with its text`() {
+	fun `every card, Event, Landmark, Boon, Hex, State and Artifact is in it once, with its text`() {
 		val inGame = (EVERY_CARD.map { it.name } + ALL_KINGDOM_CARDS.flatMap { it.kinds.map { card -> card.name } } +
-			ALL_EVENTS.map { it.name } + ALL_LANDMARKS.map { it.name } + BOONS.map { it.name } + HEXES.map { it.name } + STATES.map { it.name } + Potion.name +
+			ALL_EVENTS.map { it.name } + ALL_LANDMARKS.map { it.name } + BOONS.map { it.name } + HEXES.map { it.name } + STATES.map { it.name } + ARTIFACTS.map { it.name } + Potion.name +
 			ALL_KINGDOM_CARDS.filter { it !is KingdomCard }.map { it.name } + listOf("Ruins", "Prizes", "Rewards")).toSet()
 		val names = entries.map { it["name"]!!.jsonPrimitive.content }
 		assertEquals(inGame, names.toSet(), "the cards in the game and in the file")

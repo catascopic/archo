@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 45
+PROTOCOL_VERSION = 46
 
 # The port a server listens on unless told another, and so the one an address with none means: the same as the
 # server's DEFAULT_PORT (Connection.kt).
@@ -208,6 +208,7 @@ class PlayerInfo(FromJson):
 	boons: tuple[str, ...] = ()  # in front of them: taken and not received yet, or kept until Clean-up
 	hexes: tuple[str, ...] = ()  # in front of them while it's being received
 	states: tuple[str, ...] = ()  # the States they have, face-up side
+	artifacts: tuple[str, ...] = ()  # the Artifacts they have
 
 
 @dataclass(frozen=True)

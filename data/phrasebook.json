@@ -610,6 +610,24 @@
       "REPLAY": "Replay an Action card"
     }
   },
+  "Border Guard": {
+    "options": {
+      "LANTERN": "Take {card:Lantern}",
+      "HORN": "Take {card:Horn}"
+    }
+  },
+  "Treasurer": {
+    "options": {
+      "TRASH": "Trash a Treasure from your hand",
+      "GAIN": "Gain a Treasure from the trash to your hand",
+      "KEY": "Take {card:Key}"
+    }
+  },
+  "Horn": {
+    "phrases": {
+      "ONTO_DECK": "may put a {card:Border Guard} discarded from play onto the deck, once this turn"
+    }
+  },
   "Snowy Village": {
     "phrases": {
       "NO_ACTIONS": "+Actions give nothing"

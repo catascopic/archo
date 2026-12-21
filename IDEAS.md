@@ -3117,7 +3117,7 @@ are all in.
      gained with Cargo Ship in play is set aside if it's worth drawing; Scepter replays an Action
      costing $4 or more, and is bought as a Silver.
 4. **Artifacts.** Flag Bearer with Flag, Treasurer with Key, Swashbuckler with Treasure Chest,
-   and Border Guard with Lantern and Horn. New:
+   and Border Guard with Lantern and Horn. **Done**; as built, below. New:
    - `Artifact`, card-shaped beside `State` (in `CardShaped` and a new `game/Artifacts.kt`), with
      a `whileHeld` ability as States have. Each one is held by at most one player, so where they
      are is a map on `Game` from Artifact to player. `PlayerScope.takeArtifact` moves it, from
@@ -3142,6 +3142,19 @@ are all in.
      shows a player's Artifacts in their status.
    - Bots: Treasurer takes the Key when it has no Treasure worth trashing and none worth taking
      from the trash. Border Guard takes Lantern first, then Horn.
+
+   As built, where it differs from the above:
+   - Who has each Artifact is a private map on `Game` (`holderOf`, `artifactsOf`), changed only by
+     `PlayerScope.takeArtifact`, which records `GameEvent.ArtifactTaken` with whom it came from.
+   - Horn is Herbalist's `whenDiscards` (from play, moving the card), kept for the holder; its
+     "once per turn" is a turn extension (`Horn.Used`) rather than `endThisAbility`, since an
+     Artifact's abilities are worked out again each time, so there's no one ability to end.
+   - Treasure Chest is `atStartOfEachBuyPhase`, as Arena's ability is, and Flag the
+     `drawExtraInCleanUp` that Expedition uses.
+   - Protocol 46: the welcome's `artifacts`, each player's `artifacts` in the view, and the
+     `artifactTaken` event. The client shows them in a tan, in the status and the `cards` table.
+   - Bots: Border Guard is a non-terminal. Treasurer gains a Treasure better than Copper from
+     the trash first, then trashes a junk Treasure, and otherwise takes the Key.
 5. **Projects.** Buying them, and the Projects whose abilities use timings the engine has:
    Cathedral, City Gate, Pageant, Exploration, Fair, Silos, Sinister Plot, Academy, Guildhall,
    Piazza, Barracks, Crop Rotation, Road Network, Sewers, Canal. New:

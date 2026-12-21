@@ -78,6 +78,14 @@ class Lines(unittest.TestCase):
 		self.assertTrue(lines_with_all(lines[1], "Ann", "Miserable", "Twice Miserable"))
 		self.assertTrue(lines_with_all(lines[2], "Ann", "Deluded"))
 
+	def test_an_artifact_taken_has_a_line_saying_from_whom(self):
+		first, second = lines_of(
+			{"event": {"type": "artifactTaken", "player": 0, "artifact": "Key"}},
+			{"event": {"type": "artifactTaken", "player": 1, "artifact": "Key", "from": 0}},
+		)
+		self.assertIn("Key", first)
+		self.assertTrue(lines_with_all(second, "Key", "Ann"))
+
 	def test_the_boons_being_shuffled_has_a_line(self):
 		self.assertEqual(1, len(lines_of({"event": {"type": "boonsShuffled", "count": 12}})))
 

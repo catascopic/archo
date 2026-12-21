@@ -543,6 +543,7 @@ class Client:
 			self.screen.book = CardBook(
 				cards, setup.get("events", []), setup.get("landmarks", []),
 				boons=setup.get("boons", []), hexes=setup.get("hexes", []), states=setup.get("states", []),
+				artifacts=setup.get("artifacts", []),
 			)
 			self.line()
 			self.show_setup(setup)
@@ -667,6 +668,7 @@ class Client:
 		self.screen.book = CardBook(
 			message["cards"], message.get("events", []), message.get("landmarks", []),
 			boons=message.get("boons", []), hexes=message.get("hexes", []), states=message.get("states", []),
+			artifacts=message.get("artifacts", []),
 		)
 		self.players = message["players"]
 		self.you = message["you"]
@@ -1568,6 +1570,8 @@ class Client:
 				self.line(f"{whose} Hex: {", ".join(map(self.screen.paint_hex, each.hexes))}")
 			if each.states:
 				self.line(f"{whose} States: {", ".join(map(self.screen.paint_state, each.states))}")
+			if each.artifacts:
+				self.line(f"{whose} Artifacts: {", ".join(map(self.screen.paint_artifact, each.artifacts))}")
 			if each.vp_tokens > 0:
 				self.line(f"{whose} VP tokens: {each.vp_tokens}")
 			if each.villagers > 0:
@@ -1639,7 +1643,7 @@ class Client:
 		self.line(f"Trash: {self.screen.grouped(names_of(view.trash)) or "(empty)"}")
 
 	def show_cards(self) -> None:
-		"""The 'cards' command: every card in the game, then the Events, Landmarks, Boons, Hexes and States, in one table (see Screen.card_table)."""
+		"""The 'cards' command: every card in the game, then the Events, Landmarks, Boons, Hexes, States and Artifacts, in one table (see Screen.card_table)."""
 		screen, book = self.screen, self.book
 		painted = [
 			*((card, screen.paint(card)) for card in book.cards),
@@ -1648,6 +1652,7 @@ class Client:
 			*((boon, screen.paint_boon(boon)) for boon in book.boons),
 			*((hex_, screen.paint_hex(hex_)) for hex_ in book.hexes),
 			*((state, screen.paint_state(state)) for state in book.states),
+			*((artifact, screen.paint_artifact(artifact)) for artifact in book.artifacts),
 		]
 		self.line()
 		for text in screen.card_table(painted, indent=0):  # at the left edge: the table is all there is

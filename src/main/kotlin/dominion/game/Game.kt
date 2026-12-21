@@ -426,6 +426,23 @@ class Game(
 	/** Who has [state] now, if anyone: for one of a kind (Lost in the Woods), taken from whoever has it. */
 	fun holderOf(state: State): Player? = players.firstOrNull { state in it.states }
 
+	/** The Artifacts the game's cards may give out ([GameRule.Artifacts]), in the order the rules list them. */
+	val artifacts: List<Artifact> = rules.filterIsInstance<GameRule.Artifacts>().flatMap { it.artifacts }.distinct()
+
+	/** Who has each Artifact that someone has: changed only by [PlayerScope.takeArtifact]. */
+	private val artifactHolders = mutableMapOf<Artifact, Player>()
+
+	/** Who has [artifact] now, if anyone. */
+	fun holderOf(artifact: Artifact): Player? = artifactHolders[artifact]
+
+	/** The Artifacts [player] has, in the order of [artifacts]. */
+	fun artifactsOf(player: Player): List<Artifact> = artifacts.filter { artifactHolders[it] == player }
+
+	internal fun giveArtifact(artifact: Artifact, to: Player) {
+		require(artifact in artifacts) { "$artifact isn't in this game" }
+		artifactHolders[artifact] = to
+	}
+
 	/** [items] in a random order, by the game's own [random], so a seed sets it (the Boon deck, shuffled again). */
 	internal fun <T> shuffled(items: List<T>): List<T> = items.shuffled(random)
 
@@ -769,7 +786,7 @@ class Game(
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
 				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile,
 				is GameRule.SupplyPileChoice, is GameRule.BoonsSetAside, is GameRule.ShuffledSupplyPile, is GameRule.Heirloom, is GameRule.BoonDeck,
-				is GameRule.HexDeck, is GameRule.States -> null
+				is GameRule.HexDeck, is GameRule.States, is GameRule.Artifacts -> null
 			}
 		}
 		if (added.isEmpty()) return card.types
@@ -1143,7 +1160,7 @@ class Game(
 				}
 				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.ShuffledSupplyPile,
 				is GameRule.SupplyPileChoice, is GameRule.BoonsSetAside, is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck,
-				is GameRule.States -> {}
+				is GameRule.States, is GameRule.Artifacts -> {}
 			}
 		}
 		return piles

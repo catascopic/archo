@@ -1465,6 +1465,26 @@ Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
   (Acting Troupe, trashed), nor a Duration still in play from an earlier turn. Replaying a Duration
   keeps Scepter in play with it. With nothing to replay, it's +$2 without asking. *Scepter.*
 
+#### Artifacts
+*Rules: States and Artifacts; each card's and Artifact's entry.* `RenaissanceTest`.
+
+- **There's one of each Artifact, and taking one takes it from whoever has it**; its ability
+  moves with it. *States and Artifacts.*
+- **Border Guard puts one revealed card into the hand and discards the rest; a lone card just
+  goes into the hand.** It takes Lantern or Horn only if it revealed as many as it should (2, or 3
+  with Lantern), all Actions: with fewer cards to reveal, even after shuffling, there's no
+  Artifact. *Border Guard; Lantern.*
+- **Horn works in Clean-up, once a turn**: of two Border Guards discarded from play together, only
+  one may go onto the deck, where the new hand draws it. *Horn.*
+- **Flag Bearer takes the Flag when gained or trashed, not when played**; the Flag adds a card to
+  the hand drawn in Clean-up. *Flag Bearer; Flag.*
+- **Treasurer's options can each be chosen with nothing to do**; the Treasure from the trash goes
+  into the hand. Key gives +$1 at the start of each of its holder's turns. *Treasurer; Key.*
+- **Swashbuckler looks at the discard pile after drawing**: a draw that shuffled the whole
+  discard pile in leaves it empty, so no Coffers. The Treasure Chest needs 4 Coffers counting the
+  one just taken, and gains a Gold at the start of its holder's Buy phases. *Swashbuckler;
+  Treasure Chest.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

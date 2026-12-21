@@ -3,13 +3,17 @@ package dominion.cards
 import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
+import dominion.game.Artifact
 import dominion.game.Card
 import dominion.game.CardPhrase
 import dominion.game.CardType
+import dominion.game.Extension
 import dominion.game.GainLimit
+import dominion.game.GameRule
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.Occurrence
+import dominion.game.OngoingScope
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
@@ -17,6 +21,7 @@ import dominion.game.Purpose
 import dominion.game.Response
 import dominion.game.Tracked
 import dominion.game.Treasure
+import dominion.game.TreasureCard
 import dominion.game.Trigger
 import dominion.game.WhenGainOrTrashThis
 import dominion.game.WhenGainThis
@@ -24,12 +29,15 @@ import dominion.game.WordedChoice
 import dominion.game.atLeast
 import dominion.game.attack
 import dominion.game.between
+import dominion.game.has
 import dominion.game.named
+import dominion.game.takeArtifact
 
 // Renaissance (2018, with the errata since), added in rounds: see IDEAS.md, "Renaissance". Every
 // card is its current version; the set had no new edition, so there's no 1st-edition section.
 // Round 1 is Villagers, and the cards that need only Coffers and Villagers; round 2, cards that
-// need little else (Patron, a reveal that other cards answer); round 3, abilities set up for later.
+// need little else (Patron, a reveal that other cards answer); round 3, abilities set up for later;
+// round 4, Artifacts.
 
 // ---- Coffers and Villagers ----
 
@@ -335,9 +343,137 @@ object Scepter : KingdomCard("Scepter", 5, CardType.COMMAND), Treasure {
 	enum class Choice : WordedChoice { COINS, REPLAY }
 }
 
+// ---- Artifacts ----
+
+/**
+ * +1 Action. Reveal the top 2 cards of your deck, put one into your hand and discard the other;
+ * if both were Actions, take Lantern or Horn. With Lantern, it's 3 revealed, 2 discarded, and all
+ * 3 have to be Actions. With fewer to reveal than that (after shuffling), there's no Artifact, and
+ * a lone card just goes into your hand (Border Guard).
+ */
+object BorderGuard : KingdomCard("Border Guard", 2), Action {
+	enum class Choice : WordedChoice { LANTERN, HORN }
+
+	override val inGamesUsingThis = listOf(GameRule.Artifacts(listOf(Lantern, Horn)))
+
+	override suspend fun Play.effect() {
+		plusActions(1)
+		val count = if (has(Lantern)) 3 else 2
+		val revealed = revealFromDeck(count)
+		val allActions = revealed.size == count && revealed.all { it.isAction }
+		val kept = revealed.singleOrNull() ?: chooseCard(AnyCard, revealed, Purpose.TAKE_INTO_HAND, optional = false)
+		kept?.let { putIntoHand(it) }
+		discardAll(revealed)
+		if (allActions) {
+			when (choose(Choice.entries)) {
+				Choice.LANTERN -> takeArtifact(Lantern)
+				Choice.HORN -> takeArtifact(Horn)
+			}
+		}
+	}
+}
+
+/** +$2. When you gain or trash it, take the Flag. */
+object FlagBearer : KingdomCard("Flag Bearer", 4), Action, WhenGainOrTrashThis {
+	override val inGamesUsingThis = listOf(GameRule.Artifacts(listOf(Flag)))
+
+	override suspend fun Play.effect() {
+		plusCoins(2)
+	}
+
+	override suspend fun PlayerScope.whenGainOrTrashThis(card: Tracked) {
+		takeArtifact(Flag)
+	}
+}
+
+/**
+ * +$3, and one of: trash a Treasure from your hand; gain a Treasure from the trash to your hand
+ * (a non-Kingdom one too: Gold, Potion); or take the Key. Either of the first two can be chosen
+ * with nothing to do it to.
+ */
+object Treasurer : KingdomCard("Treasurer", 5), Action {
+	enum class Choice : WordedChoice { TRASH, GAIN, KEY }
+
+	override val inGamesUsingThis = listOf(GameRule.Artifacts(listOf(Key)))
+
+	override suspend fun Play.effect() {
+		plusCoins(3)
+		when (choose(Choice.entries)) {
+			Choice.TRASH -> trashFromHand(TreasureCard)
+			Choice.GAIN -> chooseCard(TreasureCard, game.trash, Purpose.GAIN, optional = false)?.let { gain(it, dest = hand) }
+			Choice.KEY -> takeArtifact(Key)
+		}
+	}
+}
+
+/**
+ * +3 Cards. Then if your discard pile has any cards in it (after the draw, which may have
+ * shuffled it into your deck), +1 Coffers, and with 4 or more Coffers, take the Treasure Chest.
+ */
+object Swashbuckler : KingdomCard("Swashbuckler", 5), Action {
+	override val inGamesUsingThis = listOf(GameRule.Artifacts(listOf(TreasureChest)))
+
+	override suspend fun Play.effect() {
+		plusCards(3)
+		if (discardPile.isEmpty()) return
+		plusCoffers(1)
+		if (player.coffers >= 4) takeArtifact(TreasureChest)
+	}
+}
+
+/** Whoever has it draws one more card when drawing their hand in Clean-up. */
+object Flag : Artifact("Flag") {
+	override fun OngoingScope.whileHeld() {
+		drawExtraInCleanUp(1)
+	}
+}
+
+/**
+ * Once per turn, when whoever has it discards a Border Guard from play, they may put it onto
+ * their deck. That works in Clean-up, when Border Guards are usually discarded.
+ */
+object Horn : Artifact("Horn") {
+	enum class Phrases : CardPhrase { ONTO_DECK }
+
+	/** Horn has been used this turn. */
+	class Used : Extension
+
+	override fun OngoingScope.whileHeld() {
+		whenDiscards(player, about = Phrases.ONTO_DECK, condition = { discarded, from ->
+			from == inPlay && discarded.card.def == BorderGuard && turn.extensions.get<Used>() == null
+		}, movesDiscardedCard = true) { borderGuard ->
+			if (mayPutOnDeck(borderGuard)) turn.extensions.getOrPut(::Used)
+		}
+	}
+}
+
+/** At the start of each of its holder's turns, +$1. */
+object Key : Artifact("Key") {
+	override fun OngoingScope.whileHeld() {
+		atStartOfEachTurn { plusCoins(1) }
+	}
+}
+
+/**
+ * Border Guards its holder plays reveal 3 cards and discard 2, and need all 3 to be Actions to
+ * take Horn. Nothing of its own: Border Guard asks who has it (Border Guard).
+ */
+object Lantern : Artifact("Lantern")
+
+/** At the start of each of its holder's Buy phases, they gain a Gold. */
+object TreasureChest : Artifact("Treasure Chest") {
+	override fun OngoingScope.whileHeld() {
+		atStartOfEachBuyPhase { gain(Gold) }
+	}
+}
+
 /** The Renaissance Kingdom cards we have so far. */
 val RENAISSANCE: List<KingdomPile> = listOf(
 	ActingTroupe, Ducat, Lackeys, Recruiter, Sculptor, SilkMerchant, Spices, Villain,
 	Experiment, Hideout, Inventor, MountainVillage, OldWitch, Patron, Priest, Scholar, Seer,
 	CargoShip, Improve, Research, Scepter,
+	BorderGuard, FlagBearer, Swashbuckler, Treasurer,
 )
+
+/** The Artifacts, in the order the rules list them. */
+val ARTIFACTS: List<Artifact> = listOf(Flag, Horn, Key, Lantern, TreasureChest)

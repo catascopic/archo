@@ -1,6 +1,7 @@
 package dominion.bots
 
 import dominion.cards.ActingTroupe
+import dominion.cards.BorderGuard
 import dominion.cards.Experiment
 import dominion.cards.Hideout
 import dominion.cards.MountainVillage
@@ -131,7 +132,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Page, TreasureHunter, Fugitive, Champion,
 	Archive, ChariotRace, CityQuarter, Crown, Forum, Groundskeeper,
 	Encampment, Patrician, Emporium, Settlers, BustlingVillage, Villa,
-	ActingTroupe, Experiment, Hideout, MountainVillage, Seer, Research,
+	ActingTroupe, Experiment, Hideout, MountainVillage, Seer, Research, BorderGuard,
 	Patron, // its Villager pays back the Action
 )
 

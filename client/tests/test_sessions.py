@@ -856,6 +856,20 @@ class Sessions(unittest.TestCase):
 		self.assertTrue(lines_with(misery, "Hex") and "Twice Miserable" in misery, cards)
 		self.assertTrue(last and lines_with(entry, "State") and "-2" in entry, cards)
 
+	def test_the_artifacts_are_shown_with_the_status_and_the_cards(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS, artifacts=["Flag", "Key"])
+		table = view()
+		table["players"][1]["artifacts"] = ["Key"]
+		client.show_full_status(PlayerView.from_json(table), 0)
+		self.assertTrue(lines_with("".join(shown), "Bot", "Key"), "Bot's Artifact")
+		shown.clear()
+		client.show_cards()
+		cards = "".join(shown).strip().splitlines()
+		entry, _ = card_entry(cards, "Flag")
+		self.assertTrue(lines_with(entry, "Artifact"), cards)
+
 	def test_a_game_without_boons_shows_none(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)

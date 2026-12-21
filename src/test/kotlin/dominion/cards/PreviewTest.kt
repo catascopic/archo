@@ -138,5 +138,6 @@ class PreviewBotGameTest {
 	/** VP from kingdom Victory cards other than Distant Lands, worked out the old way. */
 	private fun otherVictoryPoints(game: Game, cards: List<CardDef>) =
 		cards.count { it == Gardens } * (cards.size / 10) + cards.count { it == Duke } * cards.count { it == Duchy } +
-			cards.count { it == Farm || it == Nobles || it == Island || it == Cemetery } * 2 + cards.count { it == Mill || it == GreatHall } * 1
+			cards.count { it == Farm || it == Nobles || it == Island || it == Cemetery } * 2 + cards.count { it == Mill || it == GreatHall } * 1 +
+			cards.count { it == Pasture } * cards.count { it == Estate }
 }

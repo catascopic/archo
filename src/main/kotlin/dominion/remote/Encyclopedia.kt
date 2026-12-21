@@ -3,6 +3,7 @@ package dominion.remote
 import dominion.cards.ADVENTURES
 import dominion.cards.ADVENTURES_EVENTS
 import dominion.cards.ALCHEMY
+import dominion.cards.ARTIFACTS
 import dominion.cards.BASE_SET
 import dominion.cards.BASE_SET_FIRST_EDITION
 import dominion.cards.BASIC_CARDS
@@ -36,6 +37,7 @@ import dominion.cards.SEASIDE_FIRST_EDITION
 import dominion.cards.SHELTERS
 import dominion.cards.TRAVELLER_UPGRADES
 import dominion.cli.pileSummaryOf
+import dominion.game.Artifact
 import dominion.game.Boon
 import dominion.game.Hex
 import dominion.game.State
@@ -67,10 +69,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /*
- * The encyclopedia: a file (`client/dominion/encyclopedia.json`, inside the Python client's package, so the client is complete without the rest) with every card, Event, Landmark, Boon, Hex and State as a client
+ * The encyclopedia: a file (`client/dominion/encyclopedia.json`, inside the Python client's package, so the client is complete without the rest) with every card, Event, Landmark, Boon, Hex, State and Artifact as a client
  * may want to show it, which a client reads itself, so the server needn't send each card's cost,
  * types and text. It is a JSON array with an object for each set, holding the arrays `cards`, `piles`,
- * `events`, `landmarks`, `boons`, `hexes` and `states`, those that it has, and `removed`, with the same arrays for what its 2nd
+ * `events`, `landmarks`, `boons`, `hexes`, `states` and `artifacts`, those that it has, and `removed`, with the same arrays for what its 2nd
  * edition removed (only `cards`, so far):
  *
  *     { "set": "Hinterlands",
@@ -142,6 +144,7 @@ private class SetContents(
 	val boons: List<Boon> = emptyList(),
 	val hexes: List<Hex> = emptyList(),
 	val states: List<State> = emptyList(),
+	val artifacts: List<Artifact> = emptyList(),
 )
 
 /** A pile that isn't in the kingdom, but some cards belong to: [types] if all its cards have them, and what it's for. */
@@ -178,7 +181,7 @@ private val SETS = listOf(
 	SetContents("Adventures", ADVENTURES, loose = TRAVELLER_UPGRADES, events = ADVENTURES_EVENTS),
 	SetContents("Empires", EMPIRES, events = EMPIRES_EVENTS, landmarks = EMPIRES_LANDMARKS),
 	SetContents("Nocturne", NOCTURNE, loose = NOCTURNE_NON_SUPPLY, boons = BOONS, hexes = HEXES, states = STATES),
-	SetContents("Renaissance", RENAISSANCE),
+	SetContents("Renaissance", RENAISSANCE, artifacts = ARTIFACTS),
 	SetContents("Preview", PREVIEW),
 )
 
@@ -189,6 +192,7 @@ private const val LANDMARKS = "landmarks"
 private const val BOONS_ARRAY = "boons"
 private const val HEXES_ARRAY = "hexes"
 private const val STATES_ARRAY = "states"
+private const val ARTIFACTS_ARRAY = "artifacts"
 private const val PILES = "piles"
 private const val REMOVED = "removed"
 
@@ -269,7 +273,9 @@ private fun entry(hex: Hex, words: Words): JsonObject = namedEntry(hex, "Hex", w
 
 private fun entry(state: State, words: Words): JsonObject = namedEntry(state, "State", words)
 
-/** An entry for something card-shaped with no cost: a Boon, Hex or State, whose type is its kind. */
+private fun entry(artifact: Artifact, words: Words): JsonObject = namedEntry(artifact, "Artifact", words)
+
+/** An entry for something card-shaped with no cost: a Boon, Hex, State or Artifact, whose type is its kind. */
 private fun namedEntry(thing: CardShaped, type: String, words: Words): JsonObject = buildJsonObject {
 	put("name", thing.name)
 	put("types", buildJsonArray { add(JsonPrimitive(type)) })
@@ -332,6 +338,7 @@ internal fun encyclopedia(words: Words): JsonArray = buildJsonArray {
 				BOONS_ARRAY to set.boons.map { entry(it, words) },
 				HEXES_ARRAY to set.hexes.map { entry(it, words) },
 				STATES_ARRAY to set.states.map { entry(it, words) },
+				ARTIFACTS_ARRAY to set.artifacts.map { entry(it, words) },
 			)
 			for ((key, entries) in arrays) if (entries.isNotEmpty()) put(key, JsonArray(entries))
 			val removedPiles = set.removedPiles.map { entry(it, words) }
@@ -364,11 +371,11 @@ internal fun briefsIn(file: JsonArray): Map<String, List<String>> =
 
 /**
  * Everything that can have words of its own, in the encyclopedia's order: each set's cards (with those its 2nd
- * edition removed), Events, Landmarks, Boons, Hexes and States.
+ * edition removed), Events, Landmarks, Boons, Hexes, States and Artifacts.
  */
 private fun everythingInOrder(): List<CardShaped> = SETS.flatMap { set ->
 	inOrder(set.cards, set.loose).map { it.first } + inOrder(set.firstEdition, set.looseFirstEdition).map { it.first } +
-		set.events + set.landmarks + set.boons + set.hexes + set.states
+		set.events + set.landmarks + set.boons + set.hexes + set.states + set.artifacts
 }
 
 /** The phrasebook, made from the cards, with the words from [words]: see the file's description above. */

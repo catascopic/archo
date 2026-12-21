@@ -124,6 +124,7 @@ class LogLines(private val game: Game) {
 		is GameEvent.StateTaken -> "  ${name(event.player)} takes ${event.state}" + (event.from?.let { " from ${name(it)}" } ?: "")
 		is GameEvent.StateFlipped -> "  ${name(event.player)} flips ${event.state} over to ${event.to}"
 		is GameEvent.StateReturned -> "  ${name(event.player)} returns ${event.state}"
+		is GameEvent.ArtifactTaken -> "  ${name(event.player)} takes ${event.artifact}" + (event.from?.let { " from ${name(it)}" } ?: "")
 	}
 
 	/**

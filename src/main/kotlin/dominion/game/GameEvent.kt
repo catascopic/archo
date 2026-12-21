@@ -260,6 +260,9 @@ sealed interface GameEvent {
 
 	/** [player] returned [state] to the pool (Deluded, Envious). */
 	data class StateReturned(val player: PlayerId, val state: State) : GameEvent
+
+	/** [player] took [artifact] (Renaissance): from the player [from], if anyone had it. */
+	data class ArtifactTaken(val player: PlayerId, val artifact: Artifact, val from: PlayerId? = null) : GameEvent
 }
 
 /**

@@ -4743,6 +4743,76 @@
         "text": [
           "Choose one: +{$2}; or replay a non-Command Action card you played this turn that's still in play."
         ]
+      },
+      {
+        "name": "Border Guard",
+        "cost": { "coins": 2 },
+        "types": ["Action"],
+        "text": [
+          "+1 Action\nReveal the top 2 cards of your deck. Put one into your hand and discard the other. If both were Actions, take the {card:Lantern} or {card:Horn}."
+        ]
+      },
+      {
+        "name": "Flag Bearer",
+        "cost": { "coins": 4 },
+        "types": ["Action"],
+        "text": [
+          "+{$2}",
+          "When you gain or trash this, take the {card:Flag}."
+        ]
+      },
+      {
+        "name": "Swashbuckler",
+        "cost": { "coins": 5 },
+        "types": ["Action"],
+        "text": [
+          "+3 Cards\nIf your discard pile has any cards in it: +1 Coffers, then if you have at least 4 Coffers tokens, take the {card:Treasure Chest}."
+        ]
+      },
+      {
+        "name": "Treasurer",
+        "cost": { "coins": 5 },
+        "types": ["Action"],
+        "text": [
+          "+{$3}\nChoose one: Trash a Treasure from your hand; or gain a Treasure from the trash to your hand; or take the {card:Key}."
+        ]
+      }
+    ],
+    "artifacts": [
+      {
+        "name": "Flag",
+        "types": ["Artifact"],
+        "text": [
+          "When drawing your hand, +1 Card."
+        ]
+      },
+      {
+        "name": "Horn",
+        "types": ["Artifact"],
+        "text": [
+          "Once per turn, when you discard a {card:Border Guard} from play, you may put it onto your deck."
+        ]
+      },
+      {
+        "name": "Key",
+        "types": ["Artifact"],
+        "text": [
+          "At the start of your turn, +{$1}."
+        ]
+      },
+      {
+        "name": "Lantern",
+        "types": ["Artifact"],
+        "text": [
+          "{card:Border Guard}s you play reveal 3 cards and discard 2. (It takes all 3 being Actions to take the {card:Horn}.)"
+        ]
+      },
+      {
+        "name": "Treasure Chest",
+        "types": ["Artifact"],
+        "text": [
+          "At the start of your Buy phase, gain a {card:Gold}."
+        ]
       }
     ]
   },

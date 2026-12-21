@@ -2,7 +2,9 @@ package dominion.bots
 
 import dominion.cards.Altar
 import dominion.cards.BlessedVillage
+import dominion.cards.BorderGuard
 import dominion.cards.Hideout
+import dominion.cards.Lantern
 import dominion.cards.Pixie
 import dominion.cards.Priest
 import dominion.cards.Research
@@ -43,6 +45,7 @@ import dominion.cards.Teacher
 import dominion.cards.Ratcatcher
 import dominion.cards.RoyalCarriage
 import dominion.cards.Transmogrify
+import dominion.cards.Treasurer
 import dominion.cards.WildHunt
 import dominion.cards.WineMerchant
 import dominion.cards.Miser
@@ -337,6 +340,21 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			val worthDrawing = game.isType(subject, CardType.ACTION) ||
 				game.isType(subject, CardType.TREASURE) && subject.def != Copper && subject.def != Curse
 			return values.indexOf(if (worthDrawing) PearlDiver.Choice.TOP else PearlDiver.Choice.BOTTOM)
+		}
+		// Border Guard: Lantern first, then Horn.
+		if (BorderGuard.Choice.LANTERN in values) {
+			return values.indexOf(if (game.holderOf(Lantern) == player) BorderGuard.Choice.HORN else BorderGuard.Choice.LANTERN)
+		}
+		// Treasurer: a Treasure better than Copper from the trash; else trash a junk Treasure; else the Key.
+		if (Treasurer.Choice.KEY in values) {
+			val worthGaining = game.trash.any { game.isType(it, CardType.TREASURE) && it.def != Copper && !isJunk(game, player, it.def) }
+			val junk = player.hand.any { game.isType(it, CardType.TREASURE) && isJunk(game, player, it.def) }
+			val pick = when {
+				worthGaining -> Treasurer.Choice.GAIN
+				junk -> Treasurer.Choice.TRASH
+				else -> Treasurer.Choice.KEY
+			}
+			return values.indexOf(pick)
 		}
 		// Scepter: replaying an Action costing $4 or more beats +$2.
 		if (Scepter.Choice.REPLAY in values) {

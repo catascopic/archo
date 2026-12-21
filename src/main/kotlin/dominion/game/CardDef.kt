@@ -356,6 +356,15 @@ sealed interface GameRule {
 	class States(val states: List<State>) : GameRule {
 		override fun toString() = "States"
 	}
+
+	/**
+	 * [artifacts] are kept available, for the game's cards to give out (Renaissance: Border Guard
+	 * brings Lantern and Horn, Flag Bearer the Flag). Nothing is set up: nobody has one until a
+	 * card gives it ([PlayerScope.takeArtifact]).
+	 */
+	class Artifacts(val artifacts: List<Artifact>) : GameRule {
+		override fun toString() = "Artifacts"
+	}
 }
 
 /** A card that does something when played: Actions and Treasures. */
