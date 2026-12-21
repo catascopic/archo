@@ -4,7 +4,7 @@ Publishes the client's download on the site: run on the site's server, in a spar
 (client-*) isn't the one published yet, checks it out, packages the client (client/make_package.py), and puts
 it in the folder the site serves (app.py):
 
-	Dominion-client-43-1a2b3c4.zip   the download, named by its version, so no cache keeps an old one under its name
+	ArchoDominion-client-43-1a2b3c4.zip   the download, named by its version, so no cache keeps an old one under its name
 	latest.json                      the version published, its zip and the zip's checksum: what the client's -U reads
 	PATH.png ...                     the page's images (site/*.png, *.jpg, *.svg), copied as they are
 	index.html                       the page (site/index.html), with the download's name and size filled in
@@ -92,7 +92,7 @@ def page(template: str, zip_name: str, version: str, size: int) -> str:
 
 def remove_old_zips(out: Path, keep: int = KEEP) -> None:
 	"""Removes all but the newest keep zips. One being downloaded can't be removed on Windows: it's left for next time."""
-	zips = sorted(out.glob("Dominion-*.zip"), key=lambda path: path.stat().st_mtime, reverse=True)
+	zips = sorted(out.glob("ArchoDominion-*.zip"), key=lambda path: path.stat().st_mtime, reverse=True)
 	for old in zips[keep:]:
 		try:
 			old.unlink()
@@ -122,10 +122,10 @@ def publish(repo: Path, out: Path, site: str, server: str | None = None, fetch: 
 		made = subprocess.run(command, capture_output=True, text=True)
 		if made.returncode != 0:
 			raise RuntimeError(f"make_package.py failed: {made.stderr.strip()}")
-		archive = Path(building) / "Dominion.zip"
+		archive = Path(building) / "ArchoDominion.zip"
 		data = archive.read_bytes()
-		stamp = json.loads((Path(building) / "Dominion" / "dominion_client" / "version.json").read_text(encoding="utf-8"))
-	zip_name = f"Dominion-{version}.zip"
+		stamp = json.loads((Path(building) / "ArchoDominion" / "dominion" / "version.json").read_text(encoding="utf-8"))
+	zip_name = f"ArchoDominion-{version}.zip"
 	replace(lambda path: path.write_bytes(data), out / zip_name)
 	latest = {
 		"version": version, "tag": tag, "commit": commit, "protocol": stamp["protocol"],

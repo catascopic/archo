@@ -169,7 +169,7 @@ checks that no two names share one. Replies still name a card by its game id, an
 by name, which a client maps through the welcome. A card renamed by an erratum would change its
 slug, so it would keep its old name for `slugOf` if that ever happens.
 
-**The encyclopedia (`client/dominion_client/encyclopedia.json`, moved there from `data/` so the client package is all a player needs).** Every card, Event and Landmark in one file a client reads
+**The encyclopedia (`client/dominion/encyclopedia.json`, moved there from `data/` so the client package is all a player needs).** Every card, Event and Landmark in one file a client reads
 itself, so the server needn't send each card's cost, types and text (done on the server's side: the
 clients aren't using it yet; the welcome still sends `cost`, `types` and `summary`). It's an array with an object
 for each set (`{"set": "Base", "cards": [...], "removed": {"cards": [...]}}`; `Basic` is Copper to
@@ -647,7 +647,7 @@ GitHub pushing, so GitHub holds no key to it and nothing outside needs to reach 
 
 A release is a tag (`client-43`), not every push: the download must never get ahead of the game server, which
 refuses a client of another protocol, so you tag when you deploy a server it should match. A release's
-download is named by its version (`Dominion-client-43-1a2b3c4.zip`), so a cache (Cloudflare caches zips) never
+download is named by its version (`ArchoDominion-client-43-1a2b3c4.zip`), so a cache (Cloudflare caches zips) never
 serves an old one under the new name; `latest.json` says which is current, with its checksum, and isn't cached.
 The zip, then `latest.json`, then the page are each written whole and put in place, in that order, so the page
 never names a zip that isn't there. The package's `version.json` (`make_package.py --version --site`) says its
@@ -941,7 +941,7 @@ It also covers resuming, the lobby, and each refusal.
    Done: `remote/`.
 3. The server: a `dominion serve` command that seats remote players and bots in one game, set
    up from the command line as now. Done: `GameServer`, over plain TCP for now.
-4. The Python client. Done: the `client/dominion_client` package, which plays like the console game.
+4. The Python client. Done: the `client/dominion` package, which plays like the console game.
 5. Many games on one server: see below.
 
 ### Many games on one server
@@ -1120,14 +1120,14 @@ Decided along the way:
 ### The Python client
 
 Standard library only, so it's copied to another machine and run with nothing but Python. It started as one
-`dominion_client.py`, and was split into a package once it passed 1,400 lines, with autoplay
+`dominion.py`, and was split into a package once it passed 1,400 lines, with autoplay
 settings still to come. It was sent as one file for a while, `dominion.pyz` (a zip of the package that Python
 runs, the standard library's `zipapp`); now it's a folder, zipped (`client/make_package.py`): `Dominion.bat`,
 `README.txt` and the package, from `client/package/` and the package itself. A folder because the download is a
 zip anyway: the code can be read, and an error names a file there. `Dominion.bat` goes to its own folder and
-runs `python -m dominion_client` (the Python launcher, `py -3`, if it's there), after checking for Python 3.12,
+runs `python -m dominion` (the Python launcher, `py -3`, if it's there), after checking for Python 3.12,
 and waits before closing when it was double-clicked (`%CMDCMDLINE%` names it then). In the client folder,
-`python -m dominion_client` runs the package the same way.
+`python -m dominion` runs the package the same way.
 
 **What's kept in the client's folder**, the one with the package in it, wherever the client is started from:
 `dominion.toml`, the player's settings, and `dominion-rejoin.json`, the way back to a game. The download has
@@ -1138,7 +1138,7 @@ asks that, Enter for this machine's, which it keeps too, so it isn't asked again
 reads TOML but doesn't write it, so each is written by changing only its line, or the one with it turned off (or adding it at the top,
 before any table), which leaves the rest, notes too, as it was. The name is the player's, all game and the next:
 `--name` gives another for one game, without keeping it. The file can name a server, joined when none is given;
-and a download can come with one (`make_package.py --server`, put in `dominion_client/defaults.toml`), which the
+and a download can come with one (`make_package.py --server`, put in `dominion/defaults.toml`), which the
 player's own file overrides, and which a new download replaces, since it's the download's and not the player's: so
 the copy that starts the player's file has the defaults' name and server turned off.
 **The default port** (1869) is `DEFAULT_PORT`, once for each side: in `Connection.kt`, and in the client's
@@ -1227,7 +1227,7 @@ player leaves, so there's no "come back with --token", and no waiting to reconne
   any folder. An alias rather than a script: a `.cmd` gets "Terminate batch job (Y/N)?" from cmd
   after a Ctrl+C, and a `.py` file can't be run by its name alone.
 
-**Autoplay** (`dominion_client/autoplay.py`), as dominion.games has it: the client answers some
+**Autoplay** (`dominion/autoplay.py`), as dominion.games has it: the client answers some
 questions itself, each kind only if the player turns it on, so the engine keeps offering every
 legal choice and a player who wants them all still gets asked. There will be many settings, so
 they're in a file, not on the command line: `dominion.toml` in the client's folder (the one with

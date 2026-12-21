@@ -3,9 +3,9 @@
 import argparse
 import unittest
 
-from dominion_client.client import Client
-from dominion_client.messages import Cost, OrderAsk, PlayerView, ask_from_json
-from dominion_client.screen import CardBook, Column, Screen, add_display_options, collapse_repeats, join_bonuses, plain, split_types
+from dominion.client import Client
+from dominion.messages import Cost, OrderAsk, PlayerView, ask_from_json
+from dominion.screen import CardBook, Column, Screen, add_display_options, collapse_repeats, join_bonuses, plain, split_types
 
 from .fixtures import CARDS, view
 

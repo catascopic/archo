@@ -10,14 +10,14 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from dominion_client.messages import PROTOCOL_VERSION
+from dominion.messages import PROTOCOL_VERSION
 from make_package import make_package
 
 
 def run_client(folder: Path, *args: str, cwd: Path, stdin: str = "") -> subprocess.CompletedProcess:
-	"""The client in folder, as Dominion.bat runs it (python -m dominion_client), but from cwd and with only folder on the path."""
+	"""The client in folder, as Dominion.bat runs it (python -m dominion), but from cwd and with only folder on the path."""
 	env = dict(os.environ, PYTHONPATH=str(folder), PYTHONDONTWRITEBYTECODE="1")
-	return subprocess.run([sys.executable, "-m", "dominion_client", *args], capture_output=True, text=True, cwd=cwd, env=env, input=stdin)
+	return subprocess.run([sys.executable, "-m", "dominion", *args], capture_output=True, text=True, cwd=cwd, env=env, input=stdin)
 
 
 class MakingThePackage(unittest.TestCase):
@@ -32,16 +32,16 @@ class MakingThePackage(unittest.TestCase):
 		self.assertIn("Dominion.bat", names)
 		self.assertIn("README.txt", names)
 		self.assertIn("recommended-kingdoms.md", names)
-		self.assertIn("dominion_client/client.py", names)
-		self.assertIn("dominion_client/encyclopedia.json", names, "the cards, for the client to read")
+		self.assertIn("dominion/client.py", names)
+		self.assertIn("dominion/encyclopedia.json", names, "the cards, for the client to read")
 		self.assertIn("Update.bat", names)
-		self.assertEqual([], [name for name in names if not (name in ("Dominion.bat", "Update.bat", "README.txt", "recommended-kingdoms.md") or name.startswith("dominion_client/"))], "no tests, no dominion_local")
+		self.assertEqual([], [name for name in names if not (name in ("Dominion.bat", "Update.bat", "README.txt", "recommended-kingdoms.md") or name.startswith("dominion/"))], "no tests, no dominion_local")
 		self.assertEqual([], [name for name in names if "__pycache__" in name or name.endswith("dominion.toml")], "no settings of the player's")
-		self.assertIn("dominion_client/defaults.toml", names, "the settings' defaults")
+		self.assertIn("dominion/defaults.toml", names, "the settings' defaults")
 		self.assertIn(b"\r\n", (folder / "Dominion.bat").read_bytes(), "Windows line endings")
 		self.assertNotIn(b"\r\r", (folder / "Dominion.bat").read_bytes())
 		with zipfile.ZipFile(archive) as zipped:
-			self.assertEqual(sorted(f"Dominion/{name}" for name in names), sorted(name for name in zipped.namelist() if not name.endswith("/")), "the folder, in a folder")
+			self.assertEqual(sorted(f"ArchoDominion/{name}" for name in names), sorted(name for name in zipped.namelist() if not name.endswith("/")), "the folder, in a folder")
 
 	def test_it_runs_from_its_folder_wherever_it_is_started(self):
 		folder, _ = make_package(self.out)
@@ -57,7 +57,7 @@ class MakingThePackage(unittest.TestCase):
 
 	def test_a_server_it_comes_with_is_joined_unless_the_settings_say_another(self):
 		folder, _ = make_package(self.out, server="localhost:1")
-		with (folder / "dominion_client" / "defaults.toml").open("rb") as file:
+		with (folder / "dominion" / "defaults.toml").open("rb") as file:
 			self.assertEqual("localhost:1", tomllib.load(file)["server"])
 		(folder / "dominion.toml").write_text('name = "Max"\n', encoding="utf-8")
 		ran = run_client(folder, cwd=folder)
@@ -66,12 +66,12 @@ class MakingThePackage(unittest.TestCase):
 
 	def test_it_says_its_version_protocol_and_site(self):
 		folder, _ = make_package(self.out, version="client-43", site="https://dominion.example.com")
-		stamp = json.loads((folder / "dominion_client" / "version.json").read_text(encoding="utf-8"))
+		stamp = json.loads((folder / "dominion" / "version.json").read_text(encoding="utf-8"))
 		self.assertEqual({"version": "client-43", "protocol": PROTOCOL_VERSION, "site": "https://dominion.example.com"}, stamp)
 
 	def test_made_by_hand_it_has_no_version_or_site(self):
 		folder, _ = make_package(self.out)
-		stamp = json.loads((folder / "dominion_client" / "version.json").read_text(encoding="utf-8"))
+		stamp = json.loads((folder / "dominion" / "version.json").read_text(encoding="utf-8"))
 		self.assertEqual((None, None), (stamp["version"], stamp["site"]))
 
 

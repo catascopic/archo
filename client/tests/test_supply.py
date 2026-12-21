@@ -2,10 +2,10 @@
 
 import unittest
 
-from dominion_client.messages import PlayerView
-from dominion_client.parsing import BadInput
-from dominion_client.screen import CardBook
-from dominion_client.supply import pick_slot, supply_numbers, supply_slots
+from dominion.messages import PlayerView
+from dominion.parsing import BadInput
+from dominion.screen import CardBook
+from dominion.supply import pick_slot, supply_numbers, supply_slots
 
 from .fixtures import view
 

@@ -12,7 +12,7 @@ Playing
 -------
 On Windows, double-click Dominion.bat. Elsewhere, run this in this folder:
 
-	python3 -m dominion_client
+	python3 -m dominion
 
 The first time, it asks your name (up to 15 characters) and the server to join (its address, or
 host:port if it isn't on port 1869), and keeps them in dominion.toml. To join another server once, name it:
@@ -48,14 +48,15 @@ connection drops, run the client again and it takes you back. It's removed when 
 Updating
 --------
 Double-click Update.bat (or in a terminal in this folder, Dominion.bat -U; elsewhere, python3 -m
-dominion_client -U). It gets the newest version from the site this one came from and puts it over
-this folder, then stops: run it again to play. Or download the new version and unzip it over this folder yourself.
+dominion -U). It gets the newest version from the site this one came from and puts it over this
+folder, then stops: run it again to play. Or download the new version and unzip it over this
+folder yourself.
 
 Either way, your settings and your place in a game are kept: they aren't in the download. Keep
-files of your own out of the dominion_client folder, which is the download's. If anything ever
-goes wrong, delete this folder and download it again (keep dominion.toml, your settings).
+files of your own out of the dominion folder, which is the download's: the client itself. If anything ever goes wrong, delete this folder and download it
+again (keep dominion.toml, your settings).
 
 Command line
 ------------
-Dominion.bat --help (or python3 -m dominion_client --help) lists the options: --name for another
+Dominion.bat --help (or python3 -m dominion --help) lists the options: --name for another
 name for one game, --plain for plain text with no emoji or colors, and more.

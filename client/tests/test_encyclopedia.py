@@ -5,10 +5,10 @@ import pkgutil
 import re
 import unittest
 
-from dominion_client.client import Client
-from dominion_client.encyclopedia import Encyclopedia, default, entries_in, slug_of
-from dominion_client.messages import Cost, PlayerView
-from dominion_client.screen import CardBook, Screen
+from dominion.client import Client
+from dominion.encyclopedia import Encyclopedia, default, entries_in, slug_of
+from dominion.messages import Cost, PlayerView
+from dominion.screen import CardBook, Screen
 
 from .fixtures import CARDS, view
 
@@ -107,7 +107,7 @@ class ShortTexts(unittest.TestCase):
 					self.assertIn(marked, book, (name, line))
 
 	def test_every_card_of_the_sets_that_have_them_has_one(self):
-		data = json.loads(pkgutil.get_data("dominion_client", "encyclopedia.json").decode("utf-8"))
+		data = json.loads(pkgutil.get_data("dominion", "encyclopedia.json").decode("utf-8"))
 		for part in data:
 			if part["set"] in self.SETS_WITH_BRIEFS:
 				for entry in entries_in(part):

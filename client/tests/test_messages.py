@@ -3,7 +3,7 @@
 import unittest
 from dataclasses import FrozenInstanceError
 
-from dominion_client.messages import (
+from dominion.messages import (
 	AmountAsk, BadMessage, BuyAsk, CardsAsk, Cost, NameAsk, OfferedCard, OptionAsk, OptionsAsk, OrderAsk, PaymentAsk, PileInfo, PlayerView, YesNoAsk,
 	ask_from_json,
 )

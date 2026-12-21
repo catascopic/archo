@@ -6,12 +6,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from dominion_client import main as main_module
-from dominion_client.client import Client
-from dominion_client.messages import DEFAULT_PORT
-from dominion_client.rejoin import FILE_NAME, Rejoin, delete, load, save
-from dominion_client.screen import Screen
-from dominion_client.settings import Settings, read
+from dominion import main as main_module
+from dominion.client import Client
+from dominion.messages import DEFAULT_PORT
+from dominion.rejoin import FILE_NAME, Rejoin, delete, load, save
+from dominion.screen import Screen
+from dominion.settings import Settings, read
 
 from .fixtures import GAME_OVER, WELCOME
 

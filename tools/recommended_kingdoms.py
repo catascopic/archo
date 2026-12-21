@@ -4,7 +4,7 @@ Makes client/recommended-kingdoms.md: the Recommended Kingdoms of the Dominion S
 
 It reads the wiki's pages saved as HTML (one per expansion, in resources/recommended: each lists its
 own kingdoms and those it makes with every other expansion, so most kingdoms are on two pages and
-are listed once here) and client/dominion_client/encyclopedia.json, to tell the cards the engine has from those it
+are listed once here) and client/dominion/encyclopedia.json, to tell the cards the engine has from those it
 doesn't yet (Renaissance, Menagerie, Allies, Plunder, Rising Sun), whose kingdoms are listed apart.
 
 Run it from the dominion folder (it needs Python 3.12):  python tools/recommended_kingdoms.py
@@ -75,7 +75,7 @@ def read_pages() -> list[dict]:
 def known_names() -> set[str]:
 	"""Every card, Event and Landmark in the encyclopedia, 1st edition cards no longer printed included."""
 	names = set()
-	for entry in json.load(open(os.path.join(PROJECT, "client", "dominion_client", "encyclopedia.json"), encoding="utf-8")):
+	for entry in json.load(open(os.path.join(PROJECT, "client", "dominion", "encyclopedia.json"), encoding="utf-8")):
 		for key, value in entry.items():
 			if key == "removed":
 				for removed in value.values():
@@ -87,7 +87,7 @@ def known_names() -> set[str]:
 
 def boon_names() -> set[str]:
 	"""The Boons, which a kingdom lists among its extras when Druid sets three aside."""
-	return {b["name"] for entry in json.load(open(os.path.join(PROJECT, "client", "dominion_client", "encyclopedia.json"), encoding="utf-8")) for b in entry.get("boons", [])}
+	return {b["name"] for entry in json.load(open(os.path.join(PROJECT, "client", "dominion", "encyclopedia.json"), encoding="utf-8")) for b in entry.get("boons", [])}
 
 
 def one_word(name: str) -> str:
@@ -185,7 +185,7 @@ def arguments(kingdom: Kingdom, types_of: dict[str, list[str]]) -> list[str]:
 
 def removed_names() -> set[str]:
 	"""The cards a 2nd edition removed, which only a 1st edition kingdom has."""
-	return {c["name"] for entry in json.load(open(os.path.join(PROJECT, "client", "dominion_client", "encyclopedia.json"), encoding="utf-8"))
+	return {c["name"] for entry in json.load(open(os.path.join(PROJECT, "client", "dominion", "encyclopedia.json"), encoding="utf-8"))
 		for removed in entry.get("removed", {}).values() for c in removed if "name" in c}
 
 
@@ -196,7 +196,7 @@ def first_edition(kingdom: Kingdom, removed: set[str]) -> bool:
 
 def types_of_cards() -> dict[str, list[str]]:
 	types = {}
-	for entry in json.load(open(os.path.join(PROJECT, "client", "dominion_client", "encyclopedia.json"), encoding="utf-8")):
+	for entry in json.load(open(os.path.join(PROJECT, "client", "dominion", "encyclopedia.json"), encoding="utf-8")):
 		for key, value in entry.items():
 			if isinstance(value, list):
 				types.update({c["name"]: c.get("types", []) for c in value if isinstance(c, dict) and "name" in c})

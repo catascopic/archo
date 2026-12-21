@@ -2,11 +2,11 @@
 A console client for Dominion games hosted with `dominion serve`, or created and joined on a
 server that hosts several (`dominion hub`), which shows a menu of them first.
 
-	python -m dominion_client                                the server in dominion.toml (or this machine's), as the name there
-	python -m dominion_client 192.168.1.20                   a server on another machine
-	python -m dominion_client --name Max                     as another name, for this game
-	python -m dominion_client 192.168.1.20:7000 --token T    come back to your place in a game
-	python -m dominion_client -U                             update to the newest version on the site it came from
+	python -m dominion                                the server in dominion.toml (or this machine's), as the name there
+	python -m dominion 192.168.1.20                   a server on another machine
+	python -m dominion --name Max                     as another name, for this game
+	python -m dominion 192.168.1.20:7000 --token T    come back to your place in a game
+	python -m dominion -U                             update to the newest version on the site it came from
 
 Run with no name or token, it comes back to the game dominion-rejoin.json says, if there is one (see rejoin.py);
 the first time, with no name in dominion.toml, it asks one, and keeps it there (see settings.py). Both files are

@@ -17,7 +17,7 @@ class TheApp(unittest.TestCase):
 		folder = Path(directory.name)
 		(folder / "index.html").write_text("<p>page</p>", encoding="utf-8")
 		(folder / "latest.json").write_text("{}", encoding="utf-8")
-		(folder / "Dominion-client-1-abc1234.zip").write_bytes(b"zip")
+		(folder / "ArchoDominion-client-1-abc1234.zip").write_bytes(b"zip")
 		(folder / "PATH.png").write_bytes(b"png")
 		(folder / "secret.txt").write_text("not for serving", encoding="utf-8")
 		self.client = create_app(folder).test_client()
@@ -29,7 +29,7 @@ class TheApp(unittest.TestCase):
 			self.assertEqual("no-cache", response.headers["Cache-Control"], path)
 
 	def test_a_download_is_kept_for_good(self):
-		response = self.client.get("/Dominion-client-1-abc1234.zip")
+		response = self.client.get("/ArchoDominion-client-1-abc1234.zip")
 		self.assertEqual(200, response.status_code)
 		self.assertIn("immutable", response.headers["Cache-Control"])
 

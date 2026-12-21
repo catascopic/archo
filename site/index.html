@@ -6,13 +6,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Archo-Dominion</title>
 <style>
+	html { color: white; background-color: black; }
 	body { max-width: 42em; margin: 1em auto; padding: 0 0.5em; }
 	img { max-width: 100%; height: auto; border: 1px solid black; }
-	code { color: white; background-color: black; padding: 0 1px; }
+	code { color: lime; }
 </style>
 </head>
 <body>
-<h1>Archo-Dominion</h1>
+<h1><img src="logo.gif"></h1>
 <p>A command-line client for playing Dominion with friends or bots.</p>
 
 <p><b><a href="{{zip}}">Download the client</a></b> (version {{version}}, {{size}})</p>
@@ -29,13 +30,13 @@
 
 <h2>2. Run the client</h2>
 <ol>
-	<li>Download the zipped client from the link at the top (or, for convenience, <a href="{{zip}}">right here</a>) and save it anywhere you'd like. Unzip it, and it will create a folder called <b>Dominion</b>.</li>
-	<li>On Windows, double-click <b>Dominion.bat</b> in the folder.	(Cross-platform: open a terminal in the Dominion folder and run <code>python -m dominion_client</code>).</li>
+	<li>Download the zipped client from the link at the top (or, for convenience, <a href="{{zip}}">right here</a>) and save it anywhere you'd like. Unzip it, and it will create a folder called <b>ArchoDominion</b>.</li>
+	<li>On Windows, double-click <b>Dominion.bat</b> in the folder.	(Cross-platform: open a terminal in the ArchoDominion folder and run <code>python -m dominion</code>).</li>
 	<li>The first time you run it, it will ask you to create a username.  Once you've connected to the game server, use the command line as instructed to create or join a game!</li>
 </ol>
 
 <h2>Updating</h2>
-<p>Run <b>Update.bat</b> in the Dominion folder. (Cross-platform: <code>python -m dominion_client -U</code>). It fetches the newest version from this website and overwrites what's in your folder while keeping your settings.</p>
+<p>Run <b>Update.bat</b> in the ArchoDominion folder. (Cross-platform: <code>python -m dominion -U</code>). It fetches the newest version from this website and overwrites what's in your folder while keeping your settings.</p>
 
 <p>For help with the client, check out <b>README.txt</b>. Also included is <b>recommended-kingdoms.md</b>, a complete list of the recommended kingdoms for each expansion, with the command line arguments necessary for creating the game.</p>
 

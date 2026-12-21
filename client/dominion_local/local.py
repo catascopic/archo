@@ -41,12 +41,12 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
-from dominion_client import autoplay
-from dominion_client.client import Client
-from dominion_client.connection import Connection
-from dominion_client.main import read_console_line, run
-from dominion_client.messages import PROTOCOL_VERSION
-from dominion_client.screen import Screen, add_display_options
+from dominion import autoplay
+from dominion.client import Client
+from dominion.connection import Connection
+from dominion.main import read_console_line, run
+from dominion.messages import PROTOCOL_VERSION
+from dominion.screen import Screen, add_display_options
 
 # The Kotlin project: this file is in client/dominion_local/ inside it.
 PROJECT = Path(__file__).resolve().parents[2]

@@ -1,6 +1,6 @@
 """What the tests share: the game's cards, and messages as the server would send them."""
 
-from dominion_client.messages import PROTOCOL_VERSION, CardsAsk, OfferedCard
+from dominion.messages import PROTOCOL_VERSION, CardsAsk, OfferedCard
 
 
 # The names of the cards in the games these tests play: the encyclopedia (the real one) says what each is.

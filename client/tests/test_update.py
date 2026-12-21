@@ -15,28 +15,28 @@ import urllib.error
 import zipfile
 from pathlib import Path
 
-from dominion_client.update import update
+from dominion.update import update
 from make_package import make_package
 
 SITE = "https://dominion.example.com"
 
 
 def zipped(folder: Path, extra: dict[str, bytes] | None = None) -> bytes:
-	"""The folder as the site's zip has it (each file under Dominion/), with extra files added (name: content)."""
+	"""The folder as the site's zip has it (each file under ArchoDominion/), with extra files added (name: content)."""
 	buffer = io.BytesIO()
 	with zipfile.ZipFile(buffer, "w") as archive:
 		for path in sorted(folder.rglob("*")):
 			if path.is_file():
-				archive.write(path, f"Dominion/{path.relative_to(folder).as_posix()}")
+				archive.write(path, f"ArchoDominion/{path.relative_to(folder).as_posix()}")
 		for name, content in (extra or {}).items():
-			archive.writestr(f"Dominion/{name}", content)
+			archive.writestr(f"ArchoDominion/{name}", content)
 	return buffer.getvalue()
 
 
 def latest(version: str, data: bytes, zip_name: str | None = None) -> bytes:
 	"""latest.json, as publish.py writes it, for a zip of data."""
 	return json.dumps({
-		"version": version, "zip": zip_name or f"Dominion-{version}.zip", "sha256": hashlib.sha256(data).hexdigest(),
+		"version": version, "zip": zip_name or f"ArchoDominion-{version}.zip", "sha256": hashlib.sha256(data).hexdigest(),
 		"size": len(data), "protocol": 0,
 	}).encode()
 
@@ -52,8 +52,8 @@ class Updating(unittest.TestCase):
 		(self.folder / "notes.txt").write_text("mine\n", encoding="utf-8")
 		# What the site has: version 2, with a module the first didn't have.
 		newer, _ = make_package(base / "newer", version="client-2-bbbbbbb", site=SITE)
-		self.data = zipped(newer, {"dominion_client/added.py": b"# new in version 2\n"})
-		self.site = {f"{SITE}/latest.json": latest("client-2-bbbbbbb", self.data), f"{SITE}/Dominion-client-2-bbbbbbb.zip": self.data}
+		self.data = zipped(newer, {"dominion/added.py": b"# new in version 2\n"})
+		self.site = {f"{SITE}/latest.json": latest("client-2-bbbbbbb", self.data), f"{SITE}/ArchoDominion-client-2-bbbbbbb.zip": self.data}
 		self.fetched: list[str] = []
 		self.said: list[str] = []
 
@@ -64,17 +64,17 @@ class Updating(unittest.TestCase):
 		return self.site[url]
 
 	def update(self) -> int:
-		return update(self.folder, self.folder / "dominion_client" / "version.json", self.fetch, self.said.append)
+		return update(self.folder, self.folder / "dominion" / "version.json", self.fetch, self.said.append)
 
 	def version(self) -> str:
-		return json.loads((self.folder / "dominion_client" / "version.json").read_text(encoding="utf-8"))["version"]
+		return json.loads((self.folder / "dominion" / "version.json").read_text(encoding="utf-8"))["version"]
 
 	def test_a_newer_version_is_unzipped_over_the_folder_keeping_what_isnt_in_it(self):
 		batch = self.folder / "Dominion.bat"
 		batch_written = batch.stat().st_mtime_ns
 		self.assertEqual(0, self.update(), self.said)
 		self.assertEqual("client-2-bbbbbbb", self.version())
-		self.assertTrue((self.folder / "dominion_client" / "added.py").is_file(), "a file new in it")
+		self.assertTrue((self.folder / "dominion" / "added.py").is_file(), "a file new in it")
 		self.assertEqual('name = "Max"\n', (self.folder / "dominion.toml").read_text(encoding="utf-8"), "the settings kept")
 		self.assertEqual("mine\n", (self.folder / "notes.txt").read_text(encoding="utf-8"), "a file of the player's kept")
 		self.assertEqual(batch_written, batch.stat().st_mtime_ns, "a file the same as it was isn't written: the batch file may be running")
@@ -86,15 +86,15 @@ class Updating(unittest.TestCase):
 		self.assertEqual("client-1-aaaaaaa", self.version())
 
 	def test_a_download_with_the_wrong_checksum_changes_nothing(self):
-		self.site[f"{SITE}/Dominion-client-2-bbbbbbb.zip"] = self.data[:-10]
+		self.site[f"{SITE}/ArchoDominion-client-2-bbbbbbb.zip"] = self.data[:-10]
 		self.assertEqual(1, self.update())
 		self.assertEqual("client-1-aaaaaaa", self.version())
-		self.assertFalse((self.folder / "dominion_client" / "added.py").exists())
+		self.assertFalse((self.folder / "dominion" / "added.py").exists())
 
 	def test_a_download_with_a_file_outside_the_folder_changes_nothing(self):
 		bad = zipped(self.folder, {"../escaped.txt": b"no"})
 		self.site[f"{SITE}/latest.json"] = latest("client-2-bbbbbbb", bad)
-		self.site[f"{SITE}/Dominion-client-2-bbbbbbb.zip"] = bad
+		self.site[f"{SITE}/ArchoDominion-client-2-bbbbbbb.zip"] = bad
 		self.assertEqual(1, self.update())
 		self.assertFalse((self.folder.parent / "escaped.txt").exists())
 		self.assertEqual("client-1-aaaaaaa", self.version())
@@ -110,7 +110,7 @@ class Updating(unittest.TestCase):
 		self.assertEqual("client-1-aaaaaaa", self.version())
 
 	def test_a_copy_with_no_version_isnt_updated(self):
-		(self.folder / "dominion_client" / "version.json").unlink()
+		(self.folder / "dominion" / "version.json").unlink()
 		self.assertEqual(1, self.update())
 		self.assertEqual([], self.fetched, "it doesn't know where to look")
 
@@ -136,13 +136,13 @@ class UpdatingFromARealSite(unittest.TestCase):
 			folder, _ = make_package(base / "installed", version="client-1-aaaaaaa", site=site)
 			newer, _ = make_package(base / "newer", version="client-2-bbbbbbb", site=site)
 			data = zipped(newer)
-			(served / "Dominion-client-2-bbbbbbb.zip").write_bytes(data)
+			(served / "ArchoDominion-client-2-bbbbbbb.zip").write_bytes(data)
 			(served / "latest.json").write_bytes(latest("client-2-bbbbbbb", data))
 
 			env = dict(os.environ, PYTHONPATH=str(folder), PYTHONDONTWRITEBYTECODE="1")
-			ran = subprocess.run([sys.executable, "-m", "dominion_client", "-U"], capture_output=True, text=True, cwd=base, env=env, timeout=60)
+			ran = subprocess.run([sys.executable, "-m", "dominion", "-U"], capture_output=True, text=True, cwd=base, env=env, timeout=60)
 			self.assertEqual(0, ran.returncode, ran.stdout + ran.stderr)
-			stamp = json.loads((folder / "dominion_client" / "version.json").read_text(encoding="utf-8"))
+			stamp = json.loads((folder / "dominion" / "version.json").read_text(encoding="utf-8"))
 			self.assertEqual("client-2-bbbbbbb", stamp["version"])
 			self.assertFalse((folder / "dominion.toml").exists(), "it stopped: it didn't go on to ask a name and play")
 

@@ -8,7 +8,7 @@ import time
 import unittest
 from pathlib import Path
 
-from dominion_client.messages import DEFAULT_PORT
+from dominion.messages import DEFAULT_PORT
 from dominion_local.host import host_command, how_to_join, parse_command_line
 from dominion_local.local import (
 	WINDOWS, Server, ServerFailed, build, built_mark, needs_building, read_until_ready, rerolls, server_command, start_a_server,

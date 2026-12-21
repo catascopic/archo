@@ -10,9 +10,9 @@ import re
 import unittest
 from pathlib import Path
 
-from dominion_client.encyclopedia import default
-from dominion_client.messages import OptionAsk, OptionsAsk, ask_from_json
-from dominion_client.screen import THING, TOKEN, CardBook, Screen
+from dominion.encyclopedia import default
+from dominion.messages import OptionAsk, OptionsAsk, ask_from_json
+from dominion.screen import THING, TOKEN, CardBook, Screen
 
 SAMPLES = Path(__file__).resolve().parent / "prompt-samples.jsonl"
 

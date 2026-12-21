@@ -20,8 +20,8 @@ from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
 VERSION_FILE = Path(__file__).resolve().parent / "version.json"
-FOLDER_IN_ZIP = "Dominion"  # the zip holds the client's folder (make_package.py's FOLDER_NAME)
-ZIP_NAME = re.compile(r"Dominion-[A-Za-z0-9._-]+\.zip")  # as the site names them: no other path
+FOLDER_IN_ZIP = "ArchoDominion"  # the zip holds the client's folder (make_package.py's FOLDER_NAME)
+ZIP_NAME = re.compile(r"ArchoDominion-[A-Za-z0-9._-]+\.zip")  # as the site names them: no other path
 TIMEOUT_SECONDS = 30
 
 Fetch = Callable[[str], bytes]
@@ -88,7 +88,7 @@ def this_version(version_file: Path) -> dict:
 
 def unzip_over(data: bytes, folder: Path) -> int:
 	"""
-	Writes each file in the zip (its folder's, Dominion/...) over the one in folder, unless it's the same already;
+	Writes each file in the zip (its folder's, ArchoDominion/...) over the one in folder, unless it's the same already;
 	gives how many it wrote. Every name is checked before anything is written: none may lead out of the folder.
 	"""
 	with zipfile.ZipFile(io.BytesIO(data)) as zipped:

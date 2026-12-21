@@ -25,8 +25,8 @@ import argparse
 import socket
 import sys
 
-from dominion_client.client import Client
-from dominion_client.main import DEFAULT_PORT
+from dominion.client import Client
+from dominion.main import DEFAULT_PORT
 from dominion_local.local import PROJECT, Server, new_parser, rerolls, serve_and_play, start_script
 
 

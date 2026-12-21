@@ -6,13 +6,13 @@ import tomllib
 import unittest
 from pathlib import Path
 
-import dominion_client
-from dominion_client.autoplay import (
+import dominion
+from dominion.autoplay import (
 	DEFAULTS_FILE, AUTOPLAY_TREASURES, LISTS, SETTINGS, Autoplay, Situation, changeling, client_folder, coin_of_the_realm, load, supply_pick,
 )
-from dominion_client.client import Client
-from dominion_client.messages import PlayerView, ask_from_json
-from dominion_client.screen import CardBook, Screen
+from dominion.client import Client
+from dominion.messages import PlayerView, ask_from_json
+from dominion.screen import CardBook, Screen
 
 from .fixtures import CARDS, card_ask, offered, view
 
@@ -321,4 +321,4 @@ class TheSettingsFile(unittest.TestCase):
 		self.assertTrue(problems[0].startswith("Can't read FILE, so its settings are left out: "), problems)
 
 	def test_it_is_in_the_client_folder(self):
-		self.assertEqual(Path(dominion_client.__file__).resolve().parent.parent, client_folder())
+		self.assertEqual(Path(dominion.__file__).resolve().parent.parent, client_folder())

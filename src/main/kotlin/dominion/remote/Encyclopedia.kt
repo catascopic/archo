@@ -66,7 +66,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /*
- * The encyclopedia: a file (`client/dominion_client/encyclopedia.json`, inside the Python client's package, so the client is complete without the rest) with every card, Event, Landmark, Boon, Hex and State as a client
+ * The encyclopedia: a file (`client/dominion/encyclopedia.json`, inside the Python client's package, so the client is complete without the rest) with every card, Event, Landmark, Boon, Hex and State as a client
  * may want to show it, which a client reads itself, so the server needn't send each card's cost,
  * types and text. It is a JSON array with an object for each set, holding the arrays `cards`, `piles`,
  * `events`, `landmarks`, `boons`, `hexes` and `states`, those that it has, and `removed`, with the same arrays for what its 2nd

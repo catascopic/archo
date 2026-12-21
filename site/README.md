@@ -23,7 +23,7 @@ git push origin client-43
 ```
 
 Within a few minutes the site publishes it. The download is named by its version
-(`Dominion-client-43-1a2b3c4.zip`), so Cloudflare never serves an old one under the new name, and
+(`ArchoDominion-client-43-1a2b3c4.zip`), so Cloudflare never serves an old one under the new name, and
 `latest.json` says which one is current, for the client's `-U`.
 
 ## Setting it up on the server

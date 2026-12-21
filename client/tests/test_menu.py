@@ -4,9 +4,9 @@ import threading
 import time
 import unittest
 
-from dominion_client.menu import HELP, NEW_HELP, NEW_PARSER, describe_games, help_for, parse_new, read_choice
-from dominion_client.messages import PROTOCOL_VERSION
-from dominion_client.parsing import BadInput
+from dominion.menu import HELP, NEW_HELP, NEW_PARSER, describe_games, help_for, parse_new, read_choice
+from dominion.messages import PROTOCOL_VERSION
+from dominion.parsing import BadInput
 
 from .fixtures import GAME_OVER, WELCOME
 from .test_sessions import reply_to, session, while_typing

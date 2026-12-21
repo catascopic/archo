@@ -1,5 +1,5 @@
 """
-Runs the client: python -m dominion_client --name Max.
+Runs the client: python -m dominion --name Max.
 
 Nothing here may need Python 3.12, which the rest of the package does, so that an older Python is told it's too old
 rather than failing on the package's syntax. Dominion.bat says the same before it runs this; this says it elsewhere.

@@ -2,7 +2,7 @@
 
 import unittest
 
-from dominion_client.parsing import (
+from dominion.parsing import (
 	BadInput, forced_answer, parse_amount, parse_cards, parse_name, parse_options, parse_order, parse_payment, pick_index, range_hint, without_manual_flag,
 )
 

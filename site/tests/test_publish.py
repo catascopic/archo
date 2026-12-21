@@ -26,7 +26,7 @@ class Publishing(unittest.TestCase):
 		self.origin.mkdir()
 		self.git(self.origin, "init", "--quiet", "--initial-branch=master")
 		client = self.origin / "client"
-		shutil.copytree(ROOT / "client" / "dominion_client", client / "dominion_client", ignore=shutil.ignore_patterns("__pycache__"))
+		shutil.copytree(ROOT / "client" / "dominion", client / "dominion", ignore=shutil.ignore_patterns("__pycache__"))
 		shutil.copytree(ROOT / "client" / "package", client / "package")
 		for name in ("make_package.py", "recommended-kingdoms.md"):
 			shutil.copyfile(ROOT / "client" / name, client / name)
@@ -59,10 +59,10 @@ class Publishing(unittest.TestCase):
 		self.assertIn("client-1", said)
 		self.assertEqual("client-1", latest["tag"])
 		archive = self.out / latest["zip"]
-		self.assertTrue(archive.name.startswith("Dominion-client-1-") and archive.name.endswith(".zip"), archive.name)
+		self.assertTrue(archive.name.startswith("ArchoDominion-client-1-") and archive.name.endswith(".zip"), archive.name)
 		self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), latest["sha256"])
 		with zipfile.ZipFile(archive) as zipped:
-			stamp = json.loads(zipped.read("Dominion/dominion_client/version.json"))
+			stamp = json.loads(zipped.read("ArchoDominion/dominion/version.json"))
 		self.assertEqual({"version": latest["version"], "protocol": latest["protocol"], "site": SITE}, stamp, "the package knows its version and site")
 		self.assertIn(f'href="{latest["zip"]}"', (self.out / "index.html").read_text(encoding="utf-8"), "the page links to it")
 		self.assertEqual((ROOT / "site" / "PATH.png").read_bytes(), (self.out / "PATH.png").read_bytes(), "and has its image")
@@ -78,19 +78,19 @@ class Publishing(unittest.TestCase):
 			publish(self.clone, self.out, SITE)
 			names.append(json.loads((self.out / "latest.json").read_text(encoding="utf-8"))["zip"])
 		self.assertIn("client-4", names[-1])
-		self.assertEqual(sorted(names[1:]), sorted(path.name for path in self.out.glob("Dominion-*.zip")), "the newest three kept")
+		self.assertEqual(sorted(names[1:]), sorted(path.name for path in self.out.glob("ArchoDominion-*.zip")), "the newest three kept")
 
 	def test_a_package_server_is_baked_in(self):
 		publish(self.clone, self.out, SITE, server="example.com:1869")
 		latest = json.loads((self.out / "latest.json").read_text(encoding="utf-8"))
 		with zipfile.ZipFile(self.out / latest["zip"]) as zipped:
-			self.assertIn('server = "example.com:1869"', zipped.read("Dominion/dominion_client/defaults.toml").decode("utf-8"))
+			self.assertIn('server = "example.com:1869"', zipped.read("ArchoDominion/dominion/defaults.toml").decode("utf-8"))
 
 
 class ThePage(unittest.TestCase):
 	def test_the_download_is_filled_in(self):
-		filled = page('<a href="{{zip}}">{{version}}, {{size}}</a>', "Dominion-client-1-abc.zip", "client-1-abc", 2_400_000)
-		self.assertEqual('<a href="Dominion-client-1-abc.zip">client-1-abc, 2.4 MB</a>', filled)
+		filled = page('<a href="{{zip}}">{{version}}, {{size}}</a>', "ArchoDominion-client-1-abc.zip", "client-1-abc", 2_400_000)
+		self.assertEqual('<a href="ArchoDominion-client-1-abc.zip">client-1-abc, 2.4 MB</a>', filled)
 
 	def test_the_sites_page_has_every_placeholder_filled(self):
 		filled = page((ROOT / "site" / "index.html").read_text(encoding="utf-8"), "Dominion-x.zip", "x", 1)

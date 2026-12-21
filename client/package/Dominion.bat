@@ -18,7 +18,7 @@ if not defined PYTHON goto :no_python
 
 rem On one line, and then out: cmd reads a batch file as it goes, so when -U replaces this file while the client
 rem runs, nothing more of it is read. Its exit status is the client's.
-%PYTHON% -m dominion_client %* & exit /b
+%PYTHON% -m dominion %* & exit /b
 
 :no_python
 echo Dominion needs Python 3.12 or later, and it isn't here.

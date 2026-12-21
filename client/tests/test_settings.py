@@ -5,8 +5,8 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from dominion_client import autoplay
-from dominion_client.settings import MAX_NAME_LENGTH, Settings, check_name, read, save_name, save_setting
+from dominion import autoplay
+from dominion.settings import MAX_NAME_LENGTH, Settings, check_name, read, save_name, save_setting
 
 
 class TheFile(unittest.TestCase):

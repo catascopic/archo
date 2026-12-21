@@ -9,12 +9,12 @@ import time
 import unittest
 from dataclasses import dataclass
 
-from dominion_client.client import Client
-from dominion_client.connection import Connection
-from dominion_client.main import parse_address, run
-from dominion_client.messages import DEFAULT_PORT, PROTOCOL_VERSION, OptionKey, PlayerView
-from dominion_client.screen import CardBook, Screen
-from dominion_client.supply import supply_slots
+from dominion.client import Client
+from dominion.connection import Connection
+from dominion.main import parse_address, run
+from dominion.messages import DEFAULT_PORT, PROTOCOL_VERSION, OptionKey, PlayerView
+from dominion.screen import CardBook, Screen
+from dominion.supply import supply_slots
 
 from .fixtures import CARDS, GAME_OVER, WELCOME, card_ask, cheated, chose, offered, phase_started, played, shuffled, trashed, turn_started, view
 

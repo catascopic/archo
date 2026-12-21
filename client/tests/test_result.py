@@ -2,9 +2,9 @@
 
 import unittest
 
-from dominion_client.messages import BadMessage, GameOver
-from dominion_client.result import announcement, result_lines
-from dominion_client.screen import VICTORY_EMOJI, CardBook, Screen
+from dominion.messages import BadMessage, GameOver
+from dominion.result import announcement, result_lines
+from dominion.screen import VICTORY_EMOJI, CardBook, Screen
 
 from .fixtures import GAME_OVER
 

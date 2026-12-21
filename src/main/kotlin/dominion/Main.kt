@@ -453,7 +453,7 @@ fun main(args: Array<String>) {
 		"serve" -> ServeCommand().main(args.drop(1))
 		"hub" -> HubCommand().main(args.drop(1))
 		"encyclopedia" -> {
-			val (entries, withoutText) = writeEncyclopedia(Path.of(args.getOrElse(1) { "client/dominion_client/encyclopedia.json" }))
+			val (entries, withoutText) = writeEncyclopedia(Path.of(args.getOrElse(1) { "client/dominion/encyclopedia.json" }))
 			println("Wrote $entries entries, $withoutText of them without text.")
 		}
 		"prompt-samples" -> {

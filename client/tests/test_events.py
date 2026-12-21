@@ -3,9 +3,9 @@
 import re
 import unittest
 
-from dominion_client.client import Client
-from dominion_client.events import EventRenderer
-from dominion_client.screen import CardBook, Screen
+from dominion.client import Client
+from dominion.events import EventRenderer
+from dominion.screen import CardBook, Screen
 
 from .fixtures import CARDS, WELCOME, card_ref, chose, drawn, moved, phase_started, played, trashed, turn_started, zone_ref
 

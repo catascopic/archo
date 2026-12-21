@@ -3,7 +3,7 @@ Autoplay: questions the client answers by itself, each kind only if the player t
 dominion.games has them. The server still asks everything the rules allow; autoplay just saves
 asking the person when one answer is clearly right.
 
-The settings are in dominion.toml, in the client's folder (the one with the dominion_client package in it), under
+The settings are in dominion.toml, in the client's folder (the one with the dominion package in it), under
 [autoplay], each a name and true or false:
 
 	[autoplay]
@@ -185,7 +185,7 @@ class Autoplay:
 
 
 def client_folder() -> Path:
-	"""Where the client is: the folder with the dominion_client package in it, where its files are kept (settings, the rejoin file)."""
+	"""Where the client is: the folder with the dominion package in it, where its files are kept (settings, the rejoin file)."""
 	return Path(__file__).resolve().parent.parent
 
 
