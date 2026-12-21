@@ -1501,7 +1501,7 @@ class LeavingAGameAgainstBots(unittest.TestCase):
 		self.assertTrue(lines_with(shown, "ended", "12"), "who ended it, after how many turns")
 		self.assertFalse(lines_with(shown, "wins!"), "no winner announced")
 
-	def test_no_leaves_it_to_come_back_to(self):
+	def test_no_or_enter_leaves_it_to_come_back_to(self):
 		def script(server):
 			c = server.accept()
 			c.receive()
@@ -1509,7 +1509,7 @@ class LeavingAGameAgainstBots(unittest.TestCase):
 			c.file.readline()  # nothing more comes: the connection ends
 			c.close()
 
-		status, shown, received = session(script, ["quit", "n"])
+		status, shown, received = session(script, ["quit", ""])  # Enter: no, the default
 		self.assertEqual(0, status)
 		self.assertEqual(["hello"], [message["type"] for message in received])
 		self.assertIn("T9", shown, "the token to come back with")

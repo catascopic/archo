@@ -362,18 +362,23 @@ class Client:
 		"""
 		if self.with_people or not self.can_come_back:
 			raise Quit()
+		self.line("No leaves it, to come back to later.")
 		while True:
-			self.screen.write("End this game for good? y ends it, n leaves it to come back to later > ")
+			self.screen.write("End this game for good? (y/N) > ")
 			try:
 				text = self.read()
 			except KeyboardInterrupt:
 				raise Quit()
-			match (text or "n").strip().lower():
-				case "y" | "yes":
-					return {"type": "abandon"}
-				case "n" | "no":
-					raise Quit()
-			self.line("Type y to end the game for good, or n to leave it, to come back to later.")
+			if text is None:
+				raise Quit()
+			try:
+				end = parse_yes_no(text.strip(), default=False)
+			except BadInput as e:
+				self.line(str(e))
+				continue
+			if end:
+				return {"type": "abandon"}
+			raise Quit()
 
 	def paused(self) -> dict | None:
 		"""
