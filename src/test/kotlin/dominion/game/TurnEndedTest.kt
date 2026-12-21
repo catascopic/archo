@@ -87,6 +87,31 @@ class TurnEndedTest : CardTest(players = 3) {
 		)
 	}
 
+	@Test
+	fun `a player who passes a card and is passed one of the same kind still shows both to those who saw neither`() {
+		game.put(alice.hand, Copper)
+		game.put(bob.hand, Estate)
+		game.put(carol.hand, Copper)
+		alice.script.pick(Copper)  // to Bob
+		bob.script.pick(Estate)    // to Carol
+		carol.script.pick(Copper)  // to Alice: so nothing of Alice's has changed
+		alice.script.pickNothing() // Masquerade's trash
+		val masquerade = game.put(alice.hand, Masquerade).single()
+
+		val changes = turnOf(null, bob) { turn.play(masquerade) }
+
+		assertEquals(
+			CardsChanged(alice.id, emptyList(), emptyList(), unseenGained = listOf(carol.id), unseenLost = listOf(bob.id)),
+			changes.getValue(null).single { it.player == alice.id },
+			"someone watching: a card in and a card out, though the game sees no change in Alice's",
+		)
+		assertEquals(
+			CardsChanged(alice.id, gained = emptyList(), lost = listOf(Copper), unseenGained = listOf(carol.id)),
+			changes.getValue(bob).single { it.player == alice.id },
+			"Bob saw the Copper Alice passed him, not the one she was passed",
+		)
+	}
+
 	/**
 	 * Over bot games with every kingdom card: what each turn's end says changed, for the game and for
 	 * each viewer, is what the moves of the turn that change whose a card is add up to, as that viewer
