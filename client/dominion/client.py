@@ -543,7 +543,7 @@ class Client:
 			self.screen.book = CardBook(
 				cards, setup.get("events", []), setup.get("landmarks", []),
 				boons=setup.get("boons", []), hexes=setup.get("hexes", []), states=setup.get("states", []),
-				artifacts=setup.get("artifacts", []),
+				artifacts=setup.get("artifacts", []), projects=setup.get("projects", []),
 			)
 			self.line()
 			self.show_setup(setup)
@@ -668,7 +668,7 @@ class Client:
 		self.screen.book = CardBook(
 			message["cards"], message.get("events", []), message.get("landmarks", []),
 			boons=message.get("boons", []), hexes=message.get("hexes", []), states=message.get("states", []),
-			artifacts=message.get("artifacts", []),
+			artifacts=message.get("artifacts", []), projects=message.get("projects", []),
 		)
 		self.players = message["players"]
 		self.you = message["you"]
@@ -709,6 +709,9 @@ class Client:
 		landmarks = welcome.get("landmarks", [])
 		if landmarks:
 			self.line("Landmarks: " + ", ".join(self.screen.paint_landmark(landmark) for landmark in landmarks))
+		projects = welcome.get("projects", [])
+		if projects:
+			self.line("Projects: " + ", ".join(f"{self.screen.paint_project(project)} {self.screen.cost(self.book.cost(project))}" for project in projects))
 		for pile, card in welcome.get("extraPiles", {}).items():
 			self.line(f"{pile}: {self.screen.paint(card)}")
 		if welcome.get("boons"):
@@ -1162,13 +1165,17 @@ class Client:
 		return self.ask(question, render, lambda text: reply(parse_cards(text, grouped, ask, False, pick=pick)))
 
 	def choose_buy(self, question: dict, ask: BuyAsk) -> dict:
-		"""The Buy phase with Events: the whole Supply and the Events, numbered as all game, one chosen by number or name, or Enter to stop."""
+		"""The Buy phase with Events or Projects: the whole Supply and them, numbered as all game, one chosen by number or name, or Enter to stop."""
 		view, seat = PlayerView.from_json(question["view"]), question["player"]
 		slots = supply_slots(view, self.book, self.supply_numbers(view))
 		by_top = {slot.pile.top.id: slot for slot in slots if slot.pile is not None and slot.pile.top is not None}
 		cards = {by_top[card.id].number: card for card in ask.cards if card.id in by_top}
 		events = {event.name for event in ask.events}
-		choosable = set(cards) | {slot.number for slot in slots if slot.is_event and slot.name in events}
+		projects = {project.name for project in ask.projects}
+		choosable = set(cards) | {
+			slot.number for slot in slots if (slot.is_event and slot.name in events) or (slot.is_project and slot.name in projects)
+		}
+		landscapes = " or ".join(kind for kind, offered in (("an Event", ask.events), ("a Project", ask.projects)) if offered)
 
 		def render() -> None:
 			self.line()
@@ -1176,7 +1183,7 @@ class Client:
 			self.show_supply_table(view, slots, choosable)
 			self.numbered = {slot.number: slot.shown_name for slot in slots}  # unshown numbers too: they're the same all game
 			self.show_details([slot.shown_name for slot in slots if not slot.is_basic])
-			self.line(f"{self.prompt(question, ask)} (pick a card or an Event, or Enter for none)")
+			self.line(f"{self.prompt(question, ask)} (pick a card{f" or {landscapes}" if landscapes else ""}, or Enter for none)")
 
 		def parse(text: str) -> dict:
 			words = tokens(text)
@@ -1187,17 +1194,25 @@ class Client:
 			slot = pick_slot(words[0], slots, choosable)
 			if slot.is_event:
 				return self.reply(question, "buy", event=slot.name)
+			if slot.is_project:
+				return self.reply(question, "buy", project=slot.name)
 			return self.reply(question, "buy", card=cards[slot.number].id)
 
 		return self.ask(question, render, parse)
 
 	def show_supply_table(self, view: PlayerView, slots: Sequence[Slot], choosable: Collection[int]) -> None:
-		"""Every Supply pile and Event, those that can be chosen with their numbers, in two columns: the basic cards with the Events below them, and the kingdom."""
+		"""
+		Every Supply pile, Event and Project, those that can be chosen with their numbers, in two columns: the basic
+		cards with the Events and Projects below them, and the kingdom.
+		"""
 		basics = self.slot_rows([slot for slot in slots if slot.is_basic], choosable)
-		kingdom = self.slot_rows([slot for slot in slots if not slot.is_basic and not slot.is_event], choosable)
+		kingdom = self.slot_rows([slot for slot in slots if not slot.is_basic and slot.pile is not None], choosable)
 		events = self.slot_rows([slot for slot in slots if slot.is_event], choosable)
 		if events:
 			basics += [(None, ""), (None, "EVENTS"), *events]
+		projects = self.slot_rows([slot for slot in slots if slot.is_project], choosable)
+		if projects:
+			basics += [(None, ""), (None, "PROJECTS"), *projects]
 		for text in self.screen.columns([Column("BASIC CARDS", basics), Column("KINGDOM", kingdom)]):
 			self.line(text)
 
@@ -1212,7 +1227,8 @@ class Client:
 		for slot, shown, cost in zip(slots, names, costs):
 			pile = slot.pile
 			if pile is None:
-				name, left, notes = self.screen.paint_event(slot.name), "", []
+				paint = self.screen.paint_project if slot.is_project else self.screen.paint_event
+				name, left, notes = paint(slot.name), "", []
 			else:
 				name = self.screen.paint_types(pile.types, slot.name) if pile.top is None else self.screen.paint(shown)
 				left = str(pile.size).rjust(2) if pile.size else "empty"
@@ -1572,6 +1588,8 @@ class Client:
 				self.line(f"{whose} States: {", ".join(map(self.screen.paint_state, each.states))}")
 			if each.artifacts:
 				self.line(f"{whose} Artifacts: {", ".join(map(self.screen.paint_artifact, each.artifacts))}")
+			if each.projects:
+				self.line(f"{whose} Projects: {", ".join(map(self.screen.paint_project, each.projects))}")
 			if each.vp_tokens > 0:
 				self.line(f"{whose} VP tokens: {each.vp_tokens}")
 			if each.villagers > 0:
@@ -1622,6 +1640,10 @@ class Client:
 		for landmark in self.book.landmarks:
 			vp = view.landmark_vp.get(landmark, 0)
 			self.line(f"  {self.screen.paint_landmark(landmark.ljust(NAME_WIDTH))} (Landmark)" + (f"  {vp} VP" if vp else ""))
+		for project in self.book.projects:
+			owners = [player.name for player in view.players if project in player.projects]
+			owned = f"  ({", ".join(owners)})" if owners else ""
+			self.line(f"  {self.screen.paint_project(project.ljust(NAME_WIDTH))} {self.screen.cost(self.book.cost(project))}  (Project){owned}")
 		if view.boons is not None:
 			self.line(f"  {self.boons_line(view.boons)}")
 		if view.hexes is not None:
@@ -1643,12 +1665,13 @@ class Client:
 		self.line(f"Trash: {self.screen.grouped(names_of(view.trash)) or "(empty)"}")
 
 	def show_cards(self) -> None:
-		"""The 'cards' command: every card in the game, then the Events, Landmarks, Boons, Hexes, States and Artifacts, in one table (see Screen.card_table)."""
+		"""The 'cards' command: every card in the game, then the Events, Landmarks, Projects, Boons, Hexes, States and Artifacts, in one table (see Screen.card_table)."""
 		screen, book = self.screen, self.book
 		painted = [
 			*((card, screen.paint(card)) for card in book.cards),
 			*((event, screen.paint_event(event)) for event in book.events),
 			*((landmark, screen.paint_landmark(landmark)) for landmark in book.landmarks),
+			*((project, screen.paint_project(project)) for project in book.projects),
 			*((boon, screen.paint_boon(boon)) for boon in book.boons),
 			*((hex_, screen.paint_hex(hex_)) for hex_ in book.hexes),
 			*((state, screen.paint_state(state)) for state in book.states),

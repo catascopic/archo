@@ -2,6 +2,7 @@ package dominion.remote
 
 import dominion.bots.HeuristicBot
 import dominion.cards.Alms
+import dominion.cards.Barracks
 import dominion.cards.Ferryman
 import dominion.cards.Fortress
 import dominion.cards.Moat
@@ -71,6 +72,17 @@ class GameSettingsTest {
 		assertEquals(2, GameSettings(bots = listOf("big"), landscapes = "2", seed = 9).prepare().setup.let { it.events.size + it.landmarks.size })
 		assertEquals("--events 1 --landmarks 0", settings.setupWords())
 		assertEquals("--landscapes ..2", GameSettings(landscapes = " ..2 ").setupWords())
+	}
+
+	@Test
+	fun `--projects sets how many Projects, and one named is in the game`() {
+		val settings = GameSettings(bots = listOf("big"), projects = "1", events = "0", landmarks = "0", seed = 5)
+		val setup = settings.prepare().setup
+		assertEquals(1, setup.projects.size)
+		assertEquals(setup.projects, settings.prepare().setup.projects)
+		assertEquals("--events 0 --landmarks 0 --projects 1", settings.setupWords())
+		assertEquals(listOf(Barracks), GameSettings(bots = listOf("big"), cards = listOf("barracks"), seed = 3).prepare().setup.projects)
+		assertFailsWith<BadSettings> { GameSettings(bots = listOf("big"), expansions = listOf("base"), projects = "1").prepare() }
 	}
 
 	@Test

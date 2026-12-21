@@ -68,6 +68,7 @@ class LogLines(private val game: Game) {
 		is GameEvent.Bought ->
 			"  ${name(event.player)} buys ${event.card}" + if (event.overpaid == Cost.ZERO) "" else ", overpaying ${event.overpaid}"
 		is GameEvent.EventBought -> "  ${name(event.player)} buys the Event ${event.event}"
+		is GameEvent.ProjectBought -> "  ${name(event.player)} buys the Project ${event.project}"
 		is GameEvent.Given ->
 			"  ${name(event.by)} cheats: ${event.card} ${if (event.onDeck) "onto" else "into"} ${name(event.to)}'s ${if (event.onDeck) "deck" else "hand"}"
 		is GameEvent.EndedByCheat -> "  ${name(event.by)} cheats: the game ends with this turn"

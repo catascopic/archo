@@ -27,6 +27,7 @@ class ScriptedDecider : Decider {
 	private class Give(val gift: Answer.Give) : Step
 	private class EndGame(val by: PlayerId) : Step
 	private class BuyEvent(val event: Event) : Step
+	private class BuyProject(val project: Project) : Step
 
 	private val steps = ArrayDeque<Step>()
 
@@ -142,6 +143,11 @@ class ScriptedDecider : Decider {
 		steps += BuyEvent(event)
 	}
 
+	/** The next buy, in a game with Projects: [project]. */
+	fun buy(project: Project) {
+		steps += BuyProject(project)
+	}
+
 	val isFinished: Boolean get() = steps.isEmpty()
 
 	/** The prompt of every question answered so far, in order (not those a Coffers spend put off), read as plain words ([readable]). */
@@ -239,6 +245,11 @@ class ScriptedDecider : Decider {
 			if (event !in choice.events) throw AssertionError("$event isn't among the Events for \"${choice.prompt}\": ${choice.events}")
 			return Answer.Chosen(Purchase.OfEvent(event))
 		}
+		if (steps.firstOrNull() is BuyProject) {
+			val project = next<BuyProject>(game, player, choice.prompt).project
+			if (project !in choice.projects) throw AssertionError("$project isn't among the Projects for \"${choice.prompt}\": ${choice.projects}")
+			return Answer.Chosen(Purchase.OfProject(project))
+		}
 		val step = next<PickCards>(game, player, choice.prompt)
 		return Answer.Chosen(pickMatching(step.defs, choice.cards, choice.prompt).singleOrNull()?.let(Purchase::OfCard))
 	}
@@ -290,9 +301,10 @@ fun scriptedGame(
 	events: List<Event> = emptyList(),
 	landmarks: List<Landmark> = emptyList(),
 	pileChoices: Map<GameRule.SupplyPileChoice, String> = emptyMap(),
+	projects: List<Project> = emptyList(),
 ) = Game(
 	List(players) { Seat(NAMES[it], ScriptedDecider()) }, kingdom, Random(0), startingDeck = emptyList(), extraPiles = extraPiles,
-	pileChoices = pileChoices, events = events, landmarks = landmarks,
+	pileChoices = pileChoices, events = events, landmarks = landmarks, projects = projects,
 )
 
 val Player.script: ScriptedDecider get() = decider as ScriptedDecider
@@ -316,8 +328,9 @@ abstract class CardTest(
 	extraPiles: Map<GameRule.ExtraKingdomPile, KingdomPile> = emptyMap(),
 	events: List<Event> = emptyList(),
 	landmarks: List<Landmark> = emptyList(),
+	projects: List<Project> = emptyList(),
 ) {
-	protected val game = scriptedGame(players, kingdom, extraPiles, events, landmarks)
+	protected val game = scriptedGame(players, kingdom, extraPiles, events, landmarks, projects = projects)
 	protected val alice: Player get() = game.players[0]
 	protected val bob: Player get() = game.players[1]
 

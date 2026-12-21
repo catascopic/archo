@@ -623,6 +623,25 @@
       "KEY": "Take {card:Key}"
     }
   },
+  "Pageant": {
+    "phrases": {
+      "PAY": "Pay {$1} for +1 Coffers?"
+    }
+  },
+  "Sinister Plot": {
+    "options": {
+      "ADD": "Add a token to {card:Sinister Plot}",
+      "REMOVE": "Remove your tokens for +1 Card each"
+    },
+    "phrases": {
+      "TOKENS": "{card:Sinister Plot}: {n|token}"
+    }
+  },
+  "Crop Rotation": {
+    "phrases": {
+      "FOR_CARDS": "for +2 Cards"
+    }
+  },
   "Horn": {
     "phrases": {
       "ONTO_DECK": "may put a {card:Border Guard} discarded from play onto the deck, once this turn"

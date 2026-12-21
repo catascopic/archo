@@ -85,15 +85,20 @@ class EventScope internal constructor(
 			.also { game.abilities.add(it) }
 }
 
-/** What the Buy phase offers: [cards] from the Supply and [events] that can be bought now. See [Decider.chooseBuy]. */
-data class BuyChoice(val prompt: String, val cards: List<Card>, val events: List<Event>)
+/** What the Buy phase offers: [cards] from the Supply, and [events] and [projects] that can be bought now. See [Decider.chooseBuy]. */
+data class BuyChoice(val prompt: String, val cards: List<Card>, val events: List<Event>, val projects: List<Project> = emptyList()) {
+	/** Whether there's nothing to buy. */
+	val isEmpty: Boolean get() = cards.isEmpty() && events.isEmpty() && projects.isEmpty()
+}
 
 /**
- * What a player buys: a card or an Event. A `sealed interface` lists every kind there is, like a
+ * What a player buys: a card, an Event or a Project. A `sealed interface` lists every kind there is, like a
  * Java sealed interface, so a `when` over it needs no `else`.
  */
 sealed interface Purchase {
 	data class OfCard(val card: Card) : Purchase
 
 	data class OfEvent(val event: Event) : Purchase
+
+	data class OfProject(val project: Project) : Purchase
 }

@@ -88,7 +88,12 @@ sealed interface Modifier : Behavior
  * The cards [which] allows cost $[amount] less (Bridge: $1, any card; Quarry: $2, Action cards).
  * For everyone. Data, not code, so it can say what it does. See [Game.costOf].
  */
-class CostChange(val amount: Int, val which: CardSpec) : Modifier
+class CostChange(
+	val amount: Int,
+	val which: CardSpec,
+	/** Only during this player's turns, if given (Canal: "during your turns"). */
+	val onlyOnTurnsOf: Player? = null,
+) : Modifier
 
 /** Treasures make what [change] says, given the $ so far (Coppersmith). See [Game.coinValueOf]. */
 class CoinValueChange(val change: (card: Card, value: Int) -> Int) : Modifier
@@ -281,6 +286,20 @@ class AtStartOfEachBuyPhase(private val player: Player, private val effect: susp
 
 	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
 		if (occurrence !is Occurrence.BuyPhaseStarting || occurrence.player != player || resolver != player) return null
+		return ability.resolvedBy(player, game) { effect() }
+	}
+}
+
+/**
+ * At the end of each of [player]'s Buy phases, they do [effect] (Pageant), after what they set up
+ * for the end of this Buy phase (Treasury) or not, in the order they choose. Not once: a
+ * Project's, every turn. See [OngoingScope.atEndOfEachBuyPhase].
+ */
+class AtEndOfEachBuyPhase(private val player: Player, private val effect: suspend TriggerScope.() -> Unit) : Triggered {
+	override val once = false
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
+		if (occurrence !is Occurrence.BuyPhaseEnded || occurrence.player != player || resolver != player) return null
 		return ability.resolvedBy(player, game) { effect() }
 	}
 }
@@ -742,7 +761,7 @@ internal fun Game.abilitiesInEffect(): List<Ability> {
 	// A `Map` can be gone through as entries, and `(rule, card)` takes each entry apart.
 	// What a rule came from, as something that can ask (Mountain Pass): a Kingdom card, an Event or a Landmark.
 	// `filterIsInstance` keeps the ones of a type: a split pile (Knights) isn't one card.
-	val sources = (kingdom + extraPiles.values).filterIsInstance<CardShaped>() + events + landmarks
+	val sources = (kingdom + extraPiles.values).filterIsInstance<CardShaped>() + events + landmarks + projects
 	val fromRules = rulesFrom.flatMap { (rule, source) ->
 		if (rule !is GameRule.GlobalAbilities) emptyList()
 		else players.flatMap { player ->
@@ -766,7 +785,13 @@ internal fun Game.abilitiesInEffect(): List<Ability> {
 		val holder = holderOf(artifact) ?: return@flatMap emptyList()
 		abilitiesSaid(holder, null, Lifetime.Unlimited, artifact.name, from = artifact, asker = artifact) { with(artifact) { whileHeld() } }
 	}
-	return abilities.inEffect(this) + printed + fromRules + fromTokens + fromStates + fromArtifacts
+	// The Projects, for each player with a cube on one (Barracks, Canal).
+	val fromProjects = projects.flatMap { project ->
+		ownersOf(project).flatMap { owner ->
+			abilitiesSaid(owner, null, Lifetime.Unlimited, project.name, from = project, asker = project) { with(project) { forOwners() } }
+		}
+	}
+	return abilities.inEffect(this) + printed + fromRules + fromTokens + fromStates + fromArtifacts + fromProjects
 }
 
 /**

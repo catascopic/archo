@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 46
+PROTOCOL_VERSION = 47
 
 # The port a server listens on unless told another, and so the one an address with none means: the same as the
 # server's DEFAULT_PORT (Connection.kt).
@@ -209,6 +209,7 @@ class PlayerInfo(FromJson):
 	hexes: tuple[str, ...] = ()  # in front of them while it's being received
 	states: tuple[str, ...] = ()  # the States they have, face-up side
 	artifacts: tuple[str, ...] = ()  # the Artifacts they have
+	projects: tuple[str, ...] = ()  # the Projects they have a cube on
 
 
 @dataclass(frozen=True)
@@ -496,13 +497,23 @@ class OfferedEvent(FromJson):
 
 
 @dataclass(frozen=True)
+class OfferedProject(FromJson):
+	"""A Project offered to buy: its name (its cost is in the encyclopedia)."""
+
+	DESCRIPTION = "offered Project"
+
+	name: str
+
+
+@dataclass(frozen=True)
 class BuyAsk(FromJson):
-	"""The Buy phase in a game with Events: one of the cards or the Events, or nothing to stop buying."""
+	"""The Buy phase in a game with Events or Projects: one of the cards, Events or Projects, or nothing to stop buying."""
 
 	DESCRIPTION = "buy question"
 
 	cards: tuple[OfferedCard, ...]
 	events: tuple[OfferedEvent, ...]
+	projects: tuple[OfferedProject, ...] = ()
 	zone: ZoneRef | None = None  # where all the cards are (the Supply)
 
 	def __post_init__(self):

@@ -2,7 +2,7 @@
 The Supply's numbers, the same all game, so they can be typed from memory: the basic cards are always
 1 to 10 (Copper, Silver, Gold, Estate, Duchy, Province, Curse, then Potion, Platinum and Colony, their
 numbers kept for them in a game without them), the kingdom from 11, cheapest first, then the Bane
-(Young Witch's), then Ruins, which is seldom wanted, then the Events. A question about the Supply
+(Young Witch's), then Ruins, which is seldom wanted, then the Events, then the Projects. A question about the Supply
 shows every pile with its number, those that can't be chosen too.
 """
 
@@ -23,11 +23,12 @@ RUINS = "Ruins"
 
 @dataclass(frozen=True)
 class Slot:
-	"""A numbered place in the Supply: a pile (as the view has it now), or an Event (pile None)."""
+	"""A numbered place in the Supply: a pile (as the view has it now), or an Event or a Project (pile None)."""
 
 	number: int
 	name: str
 	pile: PileInfo | None = None
+	project: bool = False  # a Project, not an Event, when there's no pile
 
 	@property
 	def shown_name(self) -> str:
@@ -39,7 +40,11 @@ class Slot:
 
 	@property
 	def is_event(self) -> bool:
-		return self.pile is None
+		return self.pile is None and not self.project
+
+	@property
+	def is_project(self) -> bool:
+		return self.project
 
 	@property
 	def is_basic(self) -> bool:
@@ -48,7 +53,7 @@ class Slot:
 
 def supply_numbers(view: PlayerView, book: CardBook, bane: str | None = None) -> dict[str, int]:
 	"""
-	The number of each Supply pile and Event, by name: worked out once for a game (from its first
+	The number of each Supply pile, Event and Project, by name: worked out once for a game (from its first
 	view), since the kingdom's order, by printed cost, can't be told from a pile that's used up.
 	"""
 	numbers = {pile.name: BASIC_NUMBERS[pile.name] for pile in view.supply if pile.name in BASIC_NUMBERS}
@@ -59,7 +64,7 @@ def supply_numbers(view: PlayerView, book: CardBook, bane: str | None = None) ->
 
 	kingdom = sorted((pile for pile in rest if pile.name not in (bane, RUINS)), key=lambda pile: (*astuple(cost(pile)), pile.name))
 	last = [pile for pile in rest if pile.name == bane] + [pile for pile in rest if pile.name == RUINS]
-	following = [pile.name for pile in kingdom + last] + list(book.events)
+	following = [pile.name for pile in kingdom + last] + list(book.events) + list(book.projects)
 	for number, name in enumerate(following, FIRST_KINGDOM_NUMBER):
 		numbers[name] = number
 	return numbers
@@ -70,12 +75,13 @@ def astuple(cost: Cost) -> tuple[int, int, int]:
 
 
 def supply_slots(view: PlayerView, book: CardBook, numbers: dict[str, int]) -> list[Slot]:
-	"""Every Supply pile and Event as it is now, in number order. One the numbers don't have (which shouldn't happen) comes last."""
-	names = [pile.name for pile in view.supply] + list(book.events)
+	"""Every Supply pile, Event and Project as it is now, in number order. One the numbers don't have (which shouldn't happen) comes last."""
+	names = [pile.name for pile in view.supply] + list(book.events) + list(book.projects)
 	after = max(numbers.values(), default=FIRST_KINGDOM_NUMBER - 1)
 	extra = {name: after + i for i, name in enumerate((name for name in names if name not in numbers), 1)}
 	piles = {pile.name: pile for pile in view.supply}
-	slots = [Slot(numbers.get(name) or extra[name], name, piles.get(name)) for name in names]
+	projects = set(book.projects)
+	slots = [Slot(numbers.get(name) or extra[name], name, piles.get(name), name in projects) for name in names]
 	return sorted(slots, key=lambda slot: slot.number)
 
 

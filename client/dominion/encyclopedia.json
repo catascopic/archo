@@ -4778,6 +4778,128 @@
         ]
       }
     ],
+    "projects": [
+      {
+        "name": "Cathedral",
+        "cost": { "coins": 3 },
+        "types": ["Project"],
+        "text": [
+          "At the start of your turn, trash a card from your hand."
+        ]
+      },
+      {
+        "name": "City Gate",
+        "cost": { "coins": 3 },
+        "types": ["Project"],
+        "text": [
+          "At the start of your turn, +1 Card, then put a card from your hand onto your deck."
+        ]
+      },
+      {
+        "name": "Pageant",
+        "cost": { "coins": 3 },
+        "types": ["Project"],
+        "text": [
+          "At the end of your Buy phase, you may pay {$1} for +1 Coffers."
+        ]
+      },
+      {
+        "name": "Sewers",
+        "cost": { "coins": 3 },
+        "types": ["Project"],
+        "text": [
+          "When you trash a card other than with this, you may trash a card from your hand."
+        ]
+      },
+      {
+        "name": "Exploration",
+        "cost": { "coins": 4 },
+        "types": ["Project"],
+        "text": [
+          "At the end of your Buy phase, if you didn't gain any cards during it, +1 Coffers and +1 Villager."
+        ]
+      },
+      {
+        "name": "Fair",
+        "cost": { "coins": 4 },
+        "types": ["Project"],
+        "text": [
+          "At the start of your turn, +1 Buy."
+        ]
+      },
+      {
+        "name": "Silos",
+        "cost": { "coins": 4 },
+        "types": ["Project"],
+        "text": [
+          "At the start of your turn, discard any number of {card:Copper}s, revealed, and draw that many cards."
+        ]
+      },
+      {
+        "name": "Sinister Plot",
+        "cost": { "coins": 4 },
+        "types": ["Project"],
+        "text": [
+          "At the start of your turn, add a token here, or remove your tokens here for +1 Card each."
+        ]
+      },
+      {
+        "name": "Academy",
+        "cost": { "coins": 5 },
+        "types": ["Project"],
+        "text": [
+          "When you gain an Action card, +1 Villager."
+        ]
+      },
+      {
+        "name": "Guildhall",
+        "cost": { "coins": 5 },
+        "types": ["Project"],
+        "text": [
+          "When you gain a Treasure, +1 Coffers."
+        ]
+      },
+      {
+        "name": "Piazza",
+        "cost": { "coins": 5 },
+        "types": ["Project"],
+        "text": [
+          "At the start of your turn, reveal the top card of your deck. If it's an Action, play it."
+        ]
+      },
+      {
+        "name": "Road Network",
+        "cost": { "coins": 5 },
+        "types": ["Project"],
+        "text": [
+          "When another player gains a Victory card, +1 Card."
+        ]
+      },
+      {
+        "name": "Barracks",
+        "cost": { "coins": 6 },
+        "types": ["Project"],
+        "text": [
+          "At the start of your turn, +1 Action."
+        ]
+      },
+      {
+        "name": "Crop Rotation",
+        "cost": { "coins": 6 },
+        "types": ["Project"],
+        "text": [
+          "At the start of your turn, you may discard a Victory card for +2 Cards."
+        ]
+      },
+      {
+        "name": "Canal",
+        "cost": { "coins": 7 },
+        "types": ["Project"],
+        "text": [
+          "During your turns, cards cost {$1} less."
+        ]
+      }
+    ],
     "artifacts": [
       {
         "name": "Flag",

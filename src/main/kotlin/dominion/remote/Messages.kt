@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 46
+const val PROTOCOL_VERSION = 47
 
 /** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
 const val MAX_NAME_LENGTH = 15
@@ -41,7 +41,7 @@ val protocolJson = Json {
 }
 
 /**
- * One game on a server with several ([ServerMessage.Games]): its number, its kingdom (and Events and Landmarks),
+ * One game on a server with several ([ServerMessage.Games]): its number, its kingdom (and Events, Landmarks and Projects),
  * the people in it so far of the [seats] for people, its bots, whether it has started (then no one
  * else can join), whether cheats are on, and who has to allow an undo.
  */
@@ -51,6 +51,8 @@ data class GameSummary(
 	val kingdom: List<String>,
 	val events: List<String> = emptyList(),
 	val landmarks: List<String> = emptyList(),
+	/** Since protocol 47. */
+	val projects: List<String> = emptyList(),
 	val people: List<String>,
 	val seats: Int,
 	val bots: List<String> = emptyList(),
@@ -62,7 +64,7 @@ data class GameSummary(
 /**
  * How a game is set up, as data: the [kingdom] (a pile that isn't a card of the same name, Knights,
  * by its name), the cards chosen for extra piles by what each is for ("Bane" to "Pawn"), the
- * [events] and [landmarks], whether it's with Platinum and Colony and with Shelters, and the [seed]
+ * [events], [landmarks] and [projects] (since protocol 47), whether it's with Platinum and Colony and with Shelters, and the [seed]
  * that dealt it. The same fields as [ServerMessage.Welcome]'s, which sends them again at the start.
  */
 @Serializable
@@ -73,6 +75,7 @@ data class SetupInfo(
 	val shelters: Boolean = false,
 	val events: List<String> = emptyList(),
 	val landmarks: List<String> = emptyList(),
+	val projects: List<String> = emptyList(),
 	val seed: Int = 0,
 )
 
@@ -196,6 +199,8 @@ sealed interface ServerMessage {
 		val events: List<String> = emptyList(),
 		/** The names of the game's Landmarks (Empires). */
 		val landmarks: List<String> = emptyList(),
+		/** The names of the game's Projects (Renaissance) (since protocol 47). */
+		val projects: List<String> = emptyList(),
 		/** The names of the game's Boons (Nocturne), all twelve in a game with a Fate card (since protocol 32). */
 		val boons: List<String> = emptyList(),
 		/** The names of the game's Hexes (Nocturne), all twelve in a game with a Doom card (since protocol 33). */
@@ -459,12 +464,18 @@ sealed interface ClientMessage {
 	data class Name(override val question: Int, val name: String, override val timeline: Int = 0) : Reply
 
 	/**
-	 * What to buy ([Ask.Buy]): the card with id [card], or the Event named [event], or neither to
-	 * stop buying. Not both.
+	 * What to buy ([Ask.Buy]): the card with id [card], or the Event named [event], or the Project
+	 * named [project] (since protocol 47), or none of them to stop buying. Only one.
 	 */
 	@Serializable
 	@SerialName("buy")
-	data class Buy(override val question: Int, val card: Int? = null, val event: String? = null, override val timeline: Int = 0) : Reply
+	data class Buy(
+		override val question: Int,
+		val card: Int? = null,
+		val event: String? = null,
+		override val timeline: Int = 0,
+		val project: String? = null,
+	) : Reply
 
 	/** Spend [count] Coffers for +$1 each instead of answering: the question is then asked again, with a new number. */
 	@Serializable
@@ -609,12 +620,18 @@ sealed interface Ask {
 	data class Name(val why: String, val about: Int, val suggestions: List<String>, val card: String? = null) : Ask
 
 	/**
-	 * The Buy phase in a game with Events: one of [cards] or [events], or nothing to stop buying.
-	 * Reply with [ClientMessage.Buy]. (Without Events, buying is an [Ask.Cards] with purpose "BUY".)
+	 * The Buy phase in a game with Events or Projects: one of [cards], [events] or [projects] (since
+	 * protocol 47), or nothing to stop buying. Reply with [ClientMessage.Buy]. (Without Events or
+	 * Projects, buying is an [Ask.Cards] with purpose "BUY".)
 	 */
 	@Serializable
 	@SerialName("buy")
-	data class Buy(val cards: List<OfferedCard>, val events: List<OfferedEvent>, val zone: ZoneRef? = null) : Ask
+	data class Buy(
+		val cards: List<OfferedCard>,
+		val events: List<OfferedEvent>,
+		val zone: ZoneRef? = null,
+		val projects: List<OfferedProject> = emptyList(),
+	) : Ask
 
 	/**
 	 * Put [cards] in order, top first. Reply with [ClientMessage.Cards], all of them. [purpose] (since
@@ -646,6 +663,10 @@ data class OfferedCard(val id: Int, val name: String, val zone: ZoneRef? = null)
 /** An Event offered to buy: its name. */
 @Serializable
 data class OfferedEvent(val name: String)
+
+/** A Project offered to buy: its name. */
+@Serializable
+data class OfferedProject(val name: String)
 
 /**
  * One event as the player saw it. Clients word the log from the data themselves (protocol 15 stopped sending lines of text).
@@ -734,6 +755,11 @@ sealed interface EventData {
 	@Serializable
 	@SerialName("eventBought")
 	data class EventBought(val player: Int, val event: String) : EventData
+
+	/** [player] bought the Project [project], putting a cube on it (since protocol 47). */
+	@Serializable
+	@SerialName("projectBought")
+	data class ProjectBought(val player: Int, val project: String) : EventData
 
 	/** A cheat (`--cheat`): [by] put a [card] from its pile into [to]'s hand, or on top of their [deck]. */
 	@Serializable
@@ -1029,6 +1055,8 @@ data class PlayerInfo(
 	val states: List<String> = emptyList(),
 	/** The Artifacts they have (since protocol 46). */
 	val artifacts: List<String> = emptyList(),
+	/** The Projects they have a cube on, in the welcome's order (since protocol 47). */
+	val projects: List<String> = emptyList(),
 )
 
 /** A mat or cards set aside, with its cards if the viewer may see them, how many there are, which anyone may, and whether it's face down. */

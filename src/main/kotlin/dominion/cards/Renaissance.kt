@@ -1,5 +1,6 @@
 package dominion.cards
 
+import dominion.game.ANY_NUMBER
 import dominion.game.Action
 import dominion.game.ActionCard
 import dominion.game.AnyCard
@@ -17,19 +18,23 @@ import dominion.game.OngoingScope
 import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
+import dominion.game.Project
 import dominion.game.Purpose
 import dominion.game.Response
 import dominion.game.Tracked
 import dominion.game.Treasure
 import dominion.game.TreasureCard
 import dominion.game.Trigger
+import dominion.game.VictoryCard
 import dominion.game.WhenGainOrTrashThis
 import dominion.game.WhenGainThis
 import dominion.game.WordedChoice
+import dominion.game.about
 import dominion.game.atLeast
 import dominion.game.attack
 import dominion.game.between
 import dominion.game.has
+import dominion.game.inWords
 import dominion.game.named
 import dominion.game.takeArtifact
 
@@ -37,7 +42,7 @@ import dominion.game.takeArtifact
 // card is its current version; the set had no new edition, so there's no 1st-edition section.
 // Round 1 is Villagers, and the cards that need only Coffers and Villagers; round 2, cards that
 // need little else (Patron, a reveal that other cards answer); round 3, abilities set up for later;
-// round 4, Artifacts.
+// round 4, Artifacts; round 5, Projects (those the engine's timings cover).
 
 // ---- Coffers and Villagers ----
 
@@ -467,12 +472,196 @@ object TreasureChest : Artifact("Treasure Chest") {
 	}
 }
 
+// ---- Projects ----
+
+/** At the start of each of your turns, trash a card from your hand (not optional). */
+object Cathedral : Project("Cathedral", 3) {
+	override fun OngoingScope.forOwners() {
+		atStartOfEachTurn { trashFromHand(1) }
+	}
+}
+
+/** At the start of each of your turns, +1 Card, then put a card from your hand onto your deck. */
+object CityGate : Project("City Gate", 3) {
+	override fun OngoingScope.forOwners() {
+		atStartOfEachTurn {
+			plusCards(1)
+			putOnDeckFromHand(1)
+		}
+	}
+}
+
+/** At the end of each of your Buy phases, you may pay $1 for +1 Coffers: once a Buy phase. */
+object Pageant : Project("Pageant", 3) {
+	enum class Phrases : CardPhrase { PAY }
+
+	override fun OngoingScope.forOwners() {
+		atEndOfEachBuyPhase {
+			if (turn.coins >= 1 && yesNo(Phrases.PAY.about()) && payCoins(1)) plusCoffers(1)
+		}
+	}
+}
+
+/** Sewers can trash a card that sets off another Sewers, but not its own. */
+object Sewers : Project("Sewers", 3) {
+	/** The cards Sewers is trashing right now: their trashing doesn't set Sewers off again. */
+	class Trashing : Extension {
+		val cards = mutableSetOf<Card>()
+	}
+
+	override fun OngoingScope.forOwners() {
+		whenTrashes(player, condition = { trashed, _ -> game.extensions.get<Trashing>()?.cards?.contains(trashed.card) != true }) {
+			val card = chooseCard(AnyCard, hand, Purpose.TRASH, optional = true) ?: return@whenTrashes
+			val trashing = game.extensions.getOrPut(::Trashing).cards
+			trashing += card
+			try {
+				trash(card)
+			} finally {
+				trashing -= card
+			}
+		}
+	}
+}
+
+/**
+ * At the end of each of your Buy phases, if you gained no cards during it (bought or not), +1
+ * Coffers and +1 Villager. With several Buy phases (Villa), each counts only its own gains.
+ */
+object Exploration : Project("Exploration", 4) {
+	override fun OngoingScope.forOwners() {
+		atEndOfEachBuyPhase {
+			if (gainedThisTurn(Phase.BUY).isEmpty()) {
+				plusCoffers(1)
+				plusVillagers(1)
+			}
+		}
+	}
+}
+
+/** At the start of each of your turns, +1 Buy. */
+object Fair : Project("Fair", 4) {
+	override fun OngoingScope.forOwners() {
+		atStartOfEachTurn { plusBuys(1) }
+	}
+}
+
+/** At the start of each of your turns, discard any number of Coppers, revealing them, and draw that many cards. */
+object Silos : Project("Silos", 4) {
+	override fun OngoingScope.forOwners() {
+		atStartOfEachTurn {
+			val coppers = chooseCards(named(Copper), hand, Purpose.DISCARD, 0, ANY_NUMBER)
+			if (coppers.isEmpty()) return@atStartOfEachTurn
+			reveal(coppers)
+			draw(discardAll(coppers).size)
+		}
+	}
+}
+
+/**
+ * At the start of each of your turns, add a token here, or remove all of yours for +1 Card each.
+ * Each player's tokens are their own; removing none draws nothing.
+ */
+object SinisterPlot : Project("Sinister Plot", 4) {
+	enum class Choice : WordedChoice { ADD, REMOVE }
+
+	enum class Phrases : CardPhrase { TOKENS }
+
+	/** A player's tokens on Sinister Plot. */
+	class Tokens : Extension {
+		var count = 0
+
+		override fun shown() = listOfNotNull(if (count > 0) Phrases.TOKENS.about(n = count).inWords() else null)
+	}
+
+	override fun OngoingScope.forOwners() {
+		atStartOfEachTurn {
+			val tokens = player.extensions.getOrPut(::Tokens)
+			when (choose(Choice.entries)) {
+				Choice.ADD -> tokens.count += 1
+				Choice.REMOVE -> {
+					val removed = tokens.count
+					tokens.count = 0
+					plusCards(removed)
+				}
+			}
+		}
+	}
+}
+
+/** When you gain an Action card, on anyone's turn, +1 Villager. */
+object Academy : Project("Academy", 5) {
+	override fun OngoingScope.forOwners() {
+		whenGains(player, condition = { gained -> gained.card.isAction }) { plusVillagers(1) }
+	}
+}
+
+/** When you gain a Treasure, on anyone's turn, +1 Coffers. */
+object Guildhall : Project("Guildhall", 5) {
+	override fun OngoingScope.forOwners() {
+		whenGains(player, condition = { gained -> gained.card.isTreasure }) { plusCoffers(1) }
+	}
+}
+
+/**
+ * At the start of each of your turns, reveal the top card of your deck, and if it's an Action,
+ * play it (not optional; it uses no Action). Otherwise it stays on the deck.
+ */
+object Piazza : Project("Piazza", 5) {
+	override fun OngoingScope.forOwners() {
+		atStartOfEachTurn {
+			val revealed = revealFromDeck(1)
+			val top = revealed.singleOrNull() ?: return@atStartOfEachTurn
+			if (top.isAction) playNow(game.track(top)) else putOnDeck(top)
+		}
+	}
+}
+
+/** When another player gains a Victory card, on anyone's turn, +1 Card. */
+object RoadNetwork : Project("Road Network", 5) {
+	override fun OngoingScope.forOwners() {
+		for (other in game.playersAfter(player)) {
+			whenGains(other, condition = { gained -> gained.card.isVictory }, doneBy = player) { plusCards(1) }
+		}
+	}
+}
+
+/** At the start of each of your turns, +1 Action. */
+object Barracks : Project("Barracks", 6) {
+	override fun OngoingScope.forOwners() {
+		atStartOfEachTurn { plusActions(1) }
+	}
+}
+
+/** At the start of each of your turns, you may discard a Victory card for +2 Cards. */
+object CropRotation : Project("Crop Rotation", 6) {
+	enum class Phrases : CardPhrase { FOR_CARDS }
+
+	override fun OngoingScope.forOwners() {
+		atStartOfEachTurn {
+			if (discard(VictoryCard, hand, optional = true, suffix = Phrases.FOR_CARDS) != null) plusCards(2)
+		}
+	}
+}
+
+/** During your turns, cards cost $1 less (not Events or Projects, which nothing changes). */
+object Canal : Project("Canal", 7) {
+	override fun OngoingScope.forOwners() {
+		reduceCosts(1, onlyOnYourTurns = true)
+	}
+}
+
 /** The Renaissance Kingdom cards we have so far. */
 val RENAISSANCE: List<KingdomPile> = listOf(
 	ActingTroupe, Ducat, Lackeys, Recruiter, Sculptor, SilkMerchant, Spices, Villain,
 	Experiment, Hideout, Inventor, MountainVillage, OldWitch, Patron, Priest, Scholar, Seer,
 	CargoShip, Improve, Research, Scepter,
 	BorderGuard, FlagBearer, Swashbuckler, Treasurer,
+)
+
+/** The Projects we have so far, by cost, as the rules list them. */
+val RENAISSANCE_PROJECTS: List<Project> = listOf(
+	Cathedral, CityGate, Pageant, Sewers, Exploration, Fair, Silos, SinisterPlot,
+	Academy, Guildhall, Piazza, RoadNetwork, Barracks, CropRotation, Canal,
 )
 
 /** The Artifacts, in the order the rules list them. */

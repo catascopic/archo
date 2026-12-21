@@ -4,9 +4,11 @@ import dominion.cards.ADVENTURES_EVENTS
 import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.ALL_LANDMARKS
+import dominion.cards.ALL_PROJECTS
 import dominion.cards.Alms
 import dominion.cards.Arena
 import dominion.cards.Ball
+import dominion.cards.Barracks
 import dominion.cards.EXPANSION_EVENTS
 import dominion.cards.Trade
 import dominion.cards.TradeRoute
@@ -273,6 +275,40 @@ class KingdomTest {
 		// And ones that can be met: the total's bounds are what the kinds allow together.
 		assertEquals(0..2, counts(LandscapeLimits()).total)
 		assertEquals(1..2, counts(LandscapeLimits(landscapes = CountRange.parse("1.."), events = CountRange.parse("..1"), landmarks = CountRange.parse("..1"))).total)
+	}
+
+	// ---- Projects ----
+
+	@Test
+	fun `Projects are named with the cards, Events and Landmarks`() {
+		val named = parseKingdomNames(listOf("witch", "arena", "barracks", "alms"), ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS, ALL_PROJECTS)
+		assertEquals(listOf(Witch), named.piles)
+		assertEquals(listOf(Barracks), named.projects)
+		assertEquals(listOf(Alms, Arena, Barracks), named.landscapes)
+	}
+
+	@Test
+	fun `Projects are dealt with the other landscapes, no more than 2 of them together`() {
+		val pool = ALL_EVENTS + ALL_LANDMARKS + ALL_PROJECTS
+		val dealt = (1..300).map { seed -> buildKingdom(emptyList(), emptyList(), CURRENT_KINGDOM_CARDS, pool, Random(seed)) }
+		assertTrue(dealt.all { it.landscapes.size <= 2 && it.piles.size == 10 })
+		assertTrue(dealt.any { it.projects.isNotEmpty() } && dealt.any { it.events.isNotEmpty() && it.projects.isNotEmpty() })
+	}
+
+	@Test
+	fun `--projects limits the Projects, and the others share what's left of the total`() {
+		val pool = ALL_EVENTS + ALL_LANDMARKS + ALL_PROJECTS
+		fun dealt(seed: Int, limits: LandscapeLimits) = buildKingdom(emptyList(), emptyList(), CURRENT_KINGDOM_CARDS, pool, Random(seed), limits = limits)
+		val exactly = (1..60).map { dealt(it, LandscapeLimits(projects = CountRange.parse("2"))) }
+		assertTrue(exactly.all { it.projects.size == 2 && it.events.isEmpty() && it.landmarks.isEmpty() })
+		val none = (1..60).map { dealt(it, LandscapeLimits(projects = CountRange.parse("0"), landscapes = CountRange.parse("2"))) }
+		assertTrue(none.all { it.projects.isEmpty() && it.landscapes.size == 2 })
+		val mixed = (1..200).map { dealt(it, LandscapeLimits(projects = CountRange.parse("1"), landscapes = CountRange.parse("2"))) }
+		assertTrue(mixed.all { it.projects.size == 1 && it.landscapes.size == 2 })
+		assertTrue(mixed.any { it.events.size == 1 } && mixed.any { it.landmarks.size == 1 })
+		assertFailsWith<IllegalArgumentException> {
+			landscapeCounts(LandscapeLimits(projects = CountRange.parse("2")), 0, 0, 5, 5, namedProjects = 0, freeProjects = 1)
+		}
 	}
 
 	@Test

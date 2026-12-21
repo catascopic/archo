@@ -1485,6 +1485,32 @@ Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
   one just taken, and gains a Gold at the start of its holder's Buy phases. *Swashbuckler;
   Treasure Chest.*
 
+#### Projects
+*Rules: Projects (Renaissance); each Project's Card Reference entry.* `ProjectsTest`, `ProjectBotTest`,
+and the setup in `KingdomTest` and `GameSettingsTest`.
+
+- **Buying a Project takes a Buy and its cost, and puts one of the player's 2 cubes on it.** It's
+  offered only to a player without a cube on it, with fewer than 2 Projects and no Debt, who can
+  afford it. Several players can own the same Project, and each gets its ability. Buying one
+  gains no card. *Projects.*
+- **Abilities at the start of the turn from different Projects resolve in the order the player
+  chooses** (Fair and Barracks). *Triggered abilities.*
+- **Cathedral's trash isn't optional; Piazza's play isn't either**, and Piazza's card uses no
+  Action. A card Piazza reveals that isn't an Action stays on the deck. *Cathedral; Piazza.*
+- **Pageant is asked once a Buy phase, and only with $1 left to pay.** *Pageant.*
+- **Exploration counts every card gained in the Buy phase, bought or not**; buying a Project or an
+  Event gains nothing, so it still pays. With several Buy phases, each counts its own. *Exploration
+  (2022).*
+- **Sinister Plot's tokens are each player's own**; removing none draws nothing. *Sinister Plot.*
+- **Academy, Guildhall and Road Network work on anyone's turn**; Road Network only for other
+  players' Victory gains. *Academy; Guildhall; Road Network.*
+- **Sewers triggers once for each card trashed, and not for its own trash**; a card trashed with it
+  can still set off other when-trash abilities. It can be declined. *Sewers.*
+- **Canal lowers costs during its owner's turns only**, and not Projects' or Events' costs, which
+  nothing changes. *Canal.*
+- **Projects are dealt with the other landscapes, 2 at most in all**, and `--projects` limits them as
+  `--events` does Events; with no Projects to deal, a seed deals what it did. *Setup (Renaissance).*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

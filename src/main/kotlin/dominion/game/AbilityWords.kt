@@ -13,7 +13,7 @@ private fun whatItsBehaviorDoes(ability: Ability): String? {
 	val owner = ability.owner
 	return when (val does = ability.does) {
 		AttackProtection -> "Attacks don't affect ${owner.token}"
-		is CostChange -> "${does.which.noun(plural = true)} cost \$${does.amount} less"
+		is CostChange -> "${does.which.noun(plural = true)} cost \$${does.amount} less" + (does.onlyOnTurnsOf?.let { " during ${it.possessive} turns" } ?: "")
 		is BuyBan -> "${owner.token} can't buy ${does.card.token}"
 		is CleanUpDraw -> "${owner.possessive} Clean-up draws ${does.count} cards"
 		is CleanUpExtraDraw -> "${owner.possessive} Clean-up draws ${does.count} more cards"
@@ -23,7 +23,7 @@ private fun whatItsBehaviorDoes(ability: Ability): String? {
 		is AfterTurn -> "${does.taker.token} takes an extra turn"
 		PlayAtStartOfTurn -> "play ${cardToken(ability.name)}"
 		is CoinValueChange, is BonusChange, is FirstPlayReplaced, is AtStartOfTurn, is AtStartOfNextTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
-		is AtStartOfEachBuyPhase, is AtStartOfEachTurnOf, is AtEndOfEachTurn, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
+		is AtStartOfEachBuyPhase, is AtEndOfEachBuyPhase, is AtStartOfEachTurnOf, is AtEndOfEachTurn, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
 	}
 }
 

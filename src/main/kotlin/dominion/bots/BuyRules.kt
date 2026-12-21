@@ -1,6 +1,10 @@
 package dominion.bots
 
+import dominion.cards.Academy
 import dominion.cards.Altar
+import dominion.cards.Barracks
+import dominion.cards.Canal
+import dominion.cards.Cathedral
 import dominion.cards.Cemetery
 import dominion.cards.Changeling
 import dominion.game.CardDef
@@ -10,17 +14,25 @@ import dominion.game.Event
 import dominion.game.PileToken
 import dominion.game.PileTokens
 import dominion.cards.Alms
+import dominion.cards.CityGate
 import dominion.cards.Expedition
+import dominion.cards.Exploration
+import dominion.cards.Fair
 import dominion.cards.Ferry
 import dominion.cards.Fortune
+import dominion.cards.Guildhall
 import dominion.cards.Inheritance
 import dominion.cards.LostArts
+import dominion.cards.Pageant
 import dominion.cards.Pathfinding
+import dominion.cards.Piazza
 import dominion.cards.Plan
 import dominion.cards.Plunder
 import dominion.cards.Rocks
 import dominion.cards.Scepter
 import dominion.cards.Seaway
+import dominion.cards.Sewers
+import dominion.cards.SinisterPlot
 import dominion.cards.Training
 import dominion.game.KingdomPile
 import dominion.cards.Anvil
@@ -96,6 +108,7 @@ import dominion.cards.WishingWell
 import dominion.cards.YoungWitch
 import dominion.game.Game
 import dominion.game.Player
+import dominion.game.Project
 
 /**
  * What a bot wants to gain. [HeuristicBot] makes every other decision itself and asks these rules
@@ -114,6 +127,12 @@ interface BuyRules {
 
 	/** Which of [events] to buy, asked only when no card is worth buying; null for none (Big Money never does). */
 	fun eventToBuy(game: Game, player: Player, events: List<Event>): Event? = null
+
+	/**
+	 * Which of [projects] to buy instead of [instead], the card it would buy otherwise (null when no card is worth
+	 * buying); null for none (Big Money never does).
+	 */
+	fun projectToBuy(game: Game, player: Player, projects: List<Project>, instead: CardDef?): Project? = null
 }
 
 internal fun provincesLeft(game: Game) = game.supply.pileNamed(Province.name)?.size ?: 0
@@ -187,6 +206,37 @@ object BalancedBuyRules : BuyRules {
 		val hasActions = game.cardsOf(player).any { game.isType(it, CardType.ACTION) }
 		val newToken = TOKEN_EVENTS.firstOrNull { (event, token) -> event in events && hasActions && tokens?.pileOf(token) == null }
 		return newToken?.first ?: Expedition.takeIf { it in events }
+	}
+
+	/**
+	 * The Projects that pay off every turn, best first, those that need Actions or junk only while the deck has them.
+	 * Bought instead of a Silver or a Gold while the game is far from its end, as they pay off longer then, if they cost
+	 * about as much (not Fair for Gold); and with nothing worth buying, any of them. The others need judgment this bot
+	 * doesn't have yet.
+	 */
+	override fun projectToBuy(game: Game, player: Player, projects: List<Project>, instead: CardDef?): Project? {
+		if (instead != null && (instead !in listOf(Silver, Gold) || nearEnd(game, 4))) return null
+		val most = instead?.let { game.costOf(it).coins - 1 }
+		val cards = game.cardsOf(player)
+		val actions = cards.count { game.isType(it, CardType.ACTION) }
+		val junk = cards.count { it.def == Curse || it.def == Estate || it.def == Copper }
+		val wanted = listOf(
+			Barracks to true,
+			Canal to true,
+			Fair to true,
+			Academy to (actions >= 3),
+			Piazza to (actions >= 5),
+			Guildhall to true,
+			SinisterPlot to true,
+			Exploration to true,
+			Cathedral to (junk >= 6),
+			Sewers to (junk >= 6),
+			CityGate to (instead == null),
+			Pageant to (instead == null),
+		)
+		return wanted.firstOrNull { (project, worthIt) ->
+			worthIt && project in projects && (most == null || project.cost.coins >= most)
+		}?.first
 	}
 
 	/** The Events that put out a token, best first: a +1 Card token beats a +1 Action, and so on. */

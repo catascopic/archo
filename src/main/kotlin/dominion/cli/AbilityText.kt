@@ -4,6 +4,7 @@ import dominion.game.Ability
 import dominion.game.AfterPlays
 import dominion.game.AfterTurn
 import dominion.game.AtEndOfBuyPhase
+import dominion.game.AtEndOfEachBuyPhase
 import dominion.game.AtEndOfEachTurn
 import dominion.game.AtEndOfTurn
 import dominion.game.AtStartOfCleanUp
@@ -97,6 +98,7 @@ private fun whenItWorks(ability: Ability): String {
 			else "At the start of each of $whose turns"
 		is AtStartOfEachTurnOf -> "At the start of each of $whose turns"
 		is AtStartOfEachBuyPhase -> "At the start of each of $whose Buy phases"
+		is AtEndOfEachBuyPhase -> "At the end of each of $whose Buy phases"
 		is AtEndOfBuyPhase -> "At the end of $whose Buy phase"
 		is AtStartOfCleanUp -> "At the start of $whose Clean-up"
 		is AtEndOfTurn ->

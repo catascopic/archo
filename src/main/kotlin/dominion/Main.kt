@@ -75,20 +75,20 @@ Whether to play with Platinum and Colony is random, more likely the more Prosper
 the kingdom (never with none), unless --colonies or --no-colonies says. So is whether to start with
 Shelters instead of Estates, by the Dark Ages cards, unless --shelters or --no-shelters says.
 
-A random game deals up to 2 landscape cards (Events and Landmarks) along with the kingdom. --events,
---landmarks and --landscapes (Events and Landmarks together) set how many, each a number or a range:
---events 1 is exactly 1, --events 0..2 anywhere from 0 to 2, --landmarks ..1 at most 1, --landscapes 1..
-at least 1. Ones you name with --cards count. With --landscapes, its range is final; without it, the
-limit is 2, or what --events and --landmarks ask for if that's more.
+A random game deals up to 2 landscape cards (Events, Landmarks and Projects) along with the kingdom.
+--events, --landmarks, --projects and --landscapes (all of them together) set how many, each a number or
+a range: --events 1 is exactly 1, --events 0..2 anywhere from 0 to 2, --landmarks ..1 at most 1,
+--landscapes 1.. at least 1. Ones you name with --cards count. With --landscapes, its range is final;
+without it, the limit is 2, or what --events, --landmarks and --projects ask for if that's more.
 
 Young Witch's Bane, Ferryman's pile and Obelisk's pile are random too; --setup chooses them, a word each,
 as Card:Choice: --setup YoungWitch:Moat Ferryman:Fortress Obelisk:ThroneRoom (Bane:Moat is the same as
 YoungWitch:Moat). The card is in the game too, and so is Obelisk's pile, unless it's the Bane.
 
 --exact leaves nothing to chance, for a recommended kingdom: name all 10 cards (--cards and --setup), and
-each pile above that the cards in the game choose, or it's an error. Only the Events and Landmarks you name
+each pile above that the cards in the game choose, or it's an error. Only the landscape cards you name
 are used, and Colonies and Shelters only with --colonies and --shelters. It can't be dealt again (--reroll), and
---sets, --preview and the counts of Events and Landmarks would do nothing, so they're refused.
+--sets, --preview and the counts of landscape cards would do nothing, so they're refused.
 
 --sets takes any of BaseSet, Intrigue, Seaside, Prosperity, Alchemy, CornucopiaGuilds,
 Hinterlands, DarkAges and Preview, and random cards come only from the ones named. Without it, they come from
@@ -116,7 +116,7 @@ internal class SetupOptions : OptionGroup() {
 	val seed by option("--seed", help = "Replay a kingdom and shuffle.").int()
 
 	// `varargValues` takes every word up to the next option, each a name: PowerShell splits `witch,moat` into two words.
-	val cardWords by option("-c", "--cards", help = "Cards, Events and Landmarks to include, a word each (throneroom, or \"Throne Room\" in quotes; the start of a name is enough if it's the only one); the rest of the 10 cards are random, and a random game can have up to 2 Events and Landmarks.")
+	val cardWords by option("-c", "--cards", help = "Cards, Events, Landmarks and Projects to include, a word each (throneroom, or \"Throne Room\" in quotes; the start of a name is enough if it's the only one); the rest of the 10 cards are random, and a random game can have up to 2 Events and Landmarks.")
 		.varargValues().default(emptyList())
 
 	// Each is Card:Choice, with no spaces: YoungWitch:Moat (or Bane:Moat), Ferryman:Fortress, Obelisk:ThroneRoom.
@@ -126,7 +126,7 @@ internal class SetupOptions : OptionGroup() {
 	val exact by option("-x", "--exact", help = "Leave nothing to chance: all 10 cards are named (--cards, --setup), and so are Young Witch's Bane, Ferryman's pile, Obelisk's pile and Druid's 3 Boons if they're in the game. Only the Events and Landmarks you name are used, and Colonies and Shelters only if --colonies and --shelters say. For a recommended kingdom.")
 		.flag()
 
-	val expansionWords by option("-s", "--sets", help = "Random cards (and Events and Landmarks) only from these sets (expansions): ${EXPANSIONS.keys.joinToString()}.")
+	val expansionWords by option("-s", "--sets", help = "Random cards (and landscape cards) only from these sets (expansions): ${EXPANSIONS.keys.joinToString()}.")
 		.varargValues().default(emptyList())
 
 	val preview by option("-p", "--preview", help = "Random cards can also be preview cards.").flag()
@@ -144,7 +144,12 @@ internal class SetupOptions : OptionGroup() {
 
 	val landmarkCount by option("--landmarks", metavar = "N", help = "How many Landmarks a random game has: a number, or a range (0..2, ..1, 1..).")
 
-	val landscapeCount by option("--landscapes", metavar = "N", help = "How many Events and Landmarks together: a number, or a range. Without it, up to 2 (more only if --events and --landmarks ask).")
+	val projectCount by option("--projects", metavar = "N", help = "How many Projects a random game has: a number, or a range (0..2, ..1, 1..).")
+
+	val landscapeCount by option(
+		"--landscapes", metavar = "N",
+		help = "How many Events, Landmarks and Projects together: a number, or a range. Without it, up to 2 (more only if the others ask).",
+	)
 
 	val logDir by option("-l", "--log-dir", help = "The folder each game's log is saved to (default: dominion-logs in your home folder).")
 		.path(canBeFile = false)
@@ -158,7 +163,7 @@ internal class SetupOptions : OptionGroup() {
 	) = GameSettings(
 		cards = cardWords, expansions = expansionWords, preview = preview, colonies = colonies(), shelters = shelters(),
 		seed = seed, players = players, bots = bots, cheats = cheats, undo = undo, reroll = reroll,
-		events = eventCount, landmarks = landmarkCount, landscapes = landscapeCount, setup = choiceWords, exact = exact,
+		events = eventCount, landmarks = landmarkCount, landscapes = landscapeCount, projects = projectCount, setup = choiceWords, exact = exact,
 	)
 
 	/** Refuses --exact with what asks for random cards ([GameSettings.checkExact]). */
@@ -170,10 +175,10 @@ internal class SetupOptions : OptionGroup() {
 	/** The limits on landscape cards given, checked against the cards named and the pool ([GameSettings.checkedLandscapeLimits]). */
 	fun landscapeLimits(): LandscapeLimits = settings().checkedLandscapeLimits()
 
-	/** The cards, Events and Landmarks named with --cards. */
+	/** The cards and landscapes named with --cards. */
 	fun cards(): KingdomNames = settings().kingdomNames()
 
-	/** Where random kingdom cards, Events and Landmarks come from. */
+	/** Where random kingdom cards and landscapes come from. */
 	fun pool(): Pool = settings().pool()
 
 	/** The options given that decide the setup, besides the seed, as they'd be typed again: see [GameSettings.setupWords]. */
@@ -214,7 +219,7 @@ private class Options(
 	val logDir: Path,
 	/** The setup options given besides the seed ([SetupOptions.setupWords]), for the title. */
 	val setupWords: String,
-	/** How many Events and Landmarks were asked for (--events, --landmarks, --landscapes). */
+	/** How many landscape cards were asked for (--events, --landmarks, --projects, --landscapes). */
 	val limits: LandscapeLimits,
 	/** The choices named with --setup. */
 	val choices: SetupChoices,

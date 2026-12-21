@@ -23,8 +23,8 @@ HELP = [
 	"  new 2                   for 2 people: you, and someone who joins (-b adds bots)",
 	"  new -c smithy village   with those cards, and the rest random: a word each (throneroom)",
 	"                          also: -s for sets (expansions), --seed, -C for Colonies, --shelters,",
-	"                          -p for preview cards, --cheat, and how many Events and Landmarks:",
-	"                          --events 1, --landmarks 0..1, --landscapes ..2 (a number or a range)",
+	"                          -p for preview cards, --cheat, and how many Events, Landmarks and Projects:",
+	"                          --events 1, --landmarks 0..1, --projects 1, --landscapes ..2 (a number or a range)",
 	"  new -x -c ... --setup Ferryman:Fortress   exactly that kingdom, nothing left to chance (see NEW_HELP)",
 	"  new 3 -u majority       undo only if most of the people allow it (or unanimous: everyone)",
 	"  join 1                  join game 1 (or just 1)",
@@ -44,13 +44,14 @@ NEW_HELP = [
 	"  --setup CARD:CHOICE...   a choice setup makes at random, made instead: YoungWitch:Moat (or Bane:Moat),",
 	"                           Ferryman:Fortress, Obelisk:ThroneRoom. The cards that have it are in the game too.",
 	"  -x, --exact              leave nothing to chance: name all 10 cards (-c, --setup) and every choice, and",
-	"                           only the Events and Landmarks named are used; Colonies and Shelters only if",
+	"                           only the Events, Landmarks and Projects named are used; Colonies and Shelters only if",
 	"                           -C and --shelters say. It can't be dealt again in the lobby.",
 	"  --seed N                 deal from this seed: the same seed gives the same kingdom, so it can't be",
 	"                           dealt again in the lobby.",
 	"  --events N               how many Events: a number or a range (2, 0..2, ..1, 1..).",
 	"  --landmarks N            how many Landmarks, the same way.",
-	"  --landscapes N           how many Events and Landmarks together, the same way.",
+	"  --projects N             how many Projects, the same way.",
+	"  --landscapes N           how many Events, Landmarks and Projects together, the same way.",
 	"  -u, --undo RULE          who has to allow an undo: free (default), majority or unanimous.",
 	"  -p, --preview            allow the preview cards, from sets not yet finished.",
 	"  -C, --colonies           play with Platinum and Colony (otherwise by chance, by the kingdom).",
@@ -109,6 +110,7 @@ def new_parser() -> NewParser:
 	parser.add_argument("--seed", type=int, default=absent)
 	parser.add_argument("--events", type=how_many, default=absent)
 	parser.add_argument("--landmarks", type=how_many, default=absent)
+	parser.add_argument("--projects", type=how_many, default=absent)
 	parser.add_argument("--landscapes", type=how_many, default=absent)
 	# Who has to allow an undo.
 	parser.add_argument("-u", "--undo", type=str.lower, choices=("free", "majority", "unanimous"), default=absent)
@@ -187,5 +189,9 @@ def describe_games(games: list[dict]) -> list[str]:
 		kingdom = ", ".join(game["kingdom"])
 		events = game.get("events", [])
 		landmarks = game.get("landmarks", [])
-		lines.append(f"     {kingdom}" + (f"; Events: {", ".join(events)}" if events else "") + (f"; Landmarks: {", ".join(landmarks)}" if landmarks else ""))
+		projects = game.get("projects", [])
+		lines.append(
+			f"     {kingdom}" + (f"; Events: {", ".join(events)}" if events else "") + (f"; Landmarks: {", ".join(landmarks)}" if landmarks else "")
+			+ (f"; Projects: {", ".join(projects)}" if projects else "")
+		)
 	return lines

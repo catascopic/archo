@@ -362,6 +362,8 @@ class EventRenderer:
 				return f"{INDENT}{self.subject(event["player"], "flip", "flips")} {state} over to {to}"
 			case "stateReturned":
 				return f"{INDENT}{self.subject(event["player"], "return", "returns")} {self.screen.paint_state(event["state"])}"
+			case "projectBought":
+				return f"{INDENT}{self.subject(event["player"], "buy", "buys")} {self.screen.paint_project(event["project"])}"
 			case "artifactTaken":
 				source = f" from {self.player(event["from"])}" if event.get("from") is not None else ""
 				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {self.screen.paint_artifact(event["artifact"])}{source}"

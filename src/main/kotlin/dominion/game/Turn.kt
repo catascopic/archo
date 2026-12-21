@@ -433,18 +433,28 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 				val cost = game.costOf(card.def)
 				cost.coins <= coins && cost.potions <= potions && game.canBuy(player, card.def)
 			}
-			// A game without Events asks as it always has, a choice of cards; one with them, a choice of either.
-			val choice = if (game.events.isEmpty()) {
+			// A game without Events or Projects asks as it always has, a choice of cards; one with them, a choice of any.
+			val choice = if (game.events.isEmpty() && game.projects.isEmpty()) {
 				you.chooseCards(CardPick(AnyCard, game.supply.topCards, Purpose.BUY, max = 1, prompt = prompt, filter = canAfford, step = Step.Buy)).singleOrNull()
 			} else {
-				val purchase = you.chooseBuy(prompt, cards = { game.supply.topCards.filter(canAfford) }, events = {
-					game.events.filter { it.cost.coins <= coins && game.canBuy(player, it) }
-				})
-				if (purchase is Purchase.OfEvent) {
-					buyEvent(purchase.event)
-					continue
+				val purchase = you.chooseBuy(
+					prompt,
+					cards = { game.supply.topCards.filter(canAfford) },
+					events = { game.events.filter { it.cost.coins <= coins && game.canBuy(player, it) } },
+					projects = { game.projects.filter { it.cost.coins <= coins && game.canBuy(player, it) } },
+				)
+				when (purchase) {
+					is Purchase.OfEvent -> {
+						buyEvent(purchase.event)
+						continue
+					}
+					is Purchase.OfProject -> {
+						buyProject(purchase.project)
+						continue
+					}
+					is Purchase.OfCard -> purchase.card
+					null -> null
 				}
-				(purchase as Purchase.OfCard?)?.card
 			} ?: break
 			val overpaid = if (choice.def is Overpay) you.chooseOverpayment(choice) else Cost.ZERO
 			val cost = game.costOf(choice.def)
@@ -488,6 +498,17 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 			you.plusDebt(event.cost.debt)
 			game.resolving(event) { with(event) { EventScope(this@Turn, event).effect() } }
 		}
+	}
+
+	/**
+	 * Buys [project]: a Buy and its cost, and one of the player's cubes goes on it. Nothing
+	 * happens then: its ability works from now on, while the cube is there, which is always.
+	 */
+	private fun buyProject(project: Project) {
+		record.buys -= 1
+		record.coins -= project.cost.coins
+		game.placeCube(project, player)
+		game.record(GameEvent.ProjectBought(player.id, project))
 	}
 
 	/**

@@ -86,6 +86,10 @@ class Lines(unittest.TestCase):
 		self.assertIn("Key", first)
 		self.assertTrue(lines_with_all(second, "Key", "Ann"))
 
+	def test_a_project_bought_has_a_line(self):
+		line, = lines_of({"event": {"type": "projectBought", "player": 1, "project": "Barracks"}})
+		self.assertTrue(lines_with_all(line, "Barracks", "Ann"))
+
 	def test_the_boons_being_shuffled_has_a_line(self):
 		self.assertEqual(1, len(lines_of({"event": {"type": "boonsShuffled", "count": 12}})))
 

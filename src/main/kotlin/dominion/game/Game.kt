@@ -213,6 +213,8 @@ class Game(
 	val events: List<Event> = emptyList(),
 	/** The Landmarks in this game (Empires), which give VP. Setup chooses them with the kingdom, as Events are. */
 	val landmarks: List<Landmark> = emptyList(),
+	/** The Projects in this game (Renaissance), which can be bought as Events are. Setup chooses them with the kingdom, as Events are. */
+	val projects: List<Project> = emptyList(),
 ) {
 	init {
 		require(seats.size in PLAYER_COUNTS) { "Dominion is for 2 to 6 players" }
@@ -248,6 +250,9 @@ class Game(
 
 	/** What plays have set up to work for a while or happen later, until it ends. See [Ability]. */
 	internal val abilities = Abilities()
+
+	/** Who has a cube on each Project, in the order they bought it: changed only by [placeCube]. Cubes are never taken off. */
+	private val projectCubes: Map<Project, MutableList<Player>> = projects.associateWith { mutableListOf() }
 
 	/** What cards keep for the whole game that the engine doesn't track itself. See [Extension]. */
 	val extensions = Extensions()
@@ -315,7 +320,7 @@ class Game(
 		for (pile in kingdom + extraPiles.values) {
 			for (rule in rulesOf(pile)) putIfAbsent(rule, pile.name)
 		}
-		for (landscape in events + landmarks) {
+		for (landscape in events + landmarks + projects) {
 			for (rule in landscape.inGamesUsingThis) putIfAbsent(rule, landscape.name)
 		}
 	}
@@ -716,8 +721,10 @@ class Game(
 		val queries = GameQueries(this)
 		// `with(card) { … }` makes the card's member extensions (`ownCost`) callable on `queries`.
 		val own = with(card) { queries.ownCost() }
+		val turnOf = current?.player
 		val coins = modifiers<CostChange>().fold(own) { soFar, change ->
-			if (change.which.matches(this, card)) soFar - change.amount else soFar
+			val applies = change.which.matches(this, card) && (change.onlyOnTurnsOf == null || change.onlyOnTurnsOf == turnOf)
+			if (applies) soFar - change.amount else soFar
 		}
 		return card.printedCost.copy(coins = maxOf(0, coins))
 	}
@@ -741,6 +748,25 @@ class Game(
 		Event.Limit.NONE -> true
 		Event.Limit.ONCE_PER_TURN -> current?.eventsBought?.contains(event) != true
 		Event.Limit.ONCE_PER_GAME -> turns.none { it.player == player && event in it.eventsBought }
+	}
+
+	/**
+	 * Whether [player] may buy [project] now, cost aside: not while they have Debt, not once
+	 * they've used both their cubes, and not one they have a cube on already. Like a card, only in
+	 * their own Buy phase, which the caller sees to.
+	 */
+	fun canBuy(player: Player, project: Project): Boolean =
+		player.debt == 0 && project in projects && player !in ownersOf(project) && projectsOf(player).size < Project.CUBES_PER_PLAYER
+
+	/** The players with a cube on [project], in the order they bought it. */
+	fun ownersOf(project: Project): List<Player> = projectCubes[project].orEmpty()
+
+	/** The Projects [player] has a cube on, in the order of [projects]. */
+	fun projectsOf(player: Player): List<Project> = projects.filter { player in ownersOf(it) }
+
+	internal fun placeCube(project: Project, player: Player) {
+		require(canBuy(player, project)) { "$player can't put a cube on $project" }
+		projectCubes.getValue(project) += player
 	}
 
 	/** How much $ playing the Treasure [card] makes right now. */

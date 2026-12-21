@@ -5,12 +5,15 @@ import dominion.bots.HeuristicBot
 import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.ALL_LANDMARKS
+import dominion.cards.ALL_PROJECTS
 import dominion.cards.CURRENT_EVENTS
 import dominion.cards.CURRENT_KINGDOM_CARDS
 import dominion.cards.CURRENT_LANDMARKS
+import dominion.cards.CURRENT_PROJECTS
 import dominion.cards.EXPANSIONS
 import dominion.cards.EXPANSION_EVENTS
 import dominion.cards.EXPANSION_LANDMARKS
+import dominion.cards.EXPANSION_PROJECTS
 import dominion.cards.PREVIEW
 import dominion.cards.PROSPERITY
 import dominion.cards.PROSPERITY_FIRST_EDITION
@@ -39,6 +42,7 @@ import dominion.game.GameRule
 import dominion.game.KingdomPile
 import dominion.game.Landmark
 import dominion.game.PLAYER_COUNTS
+import dominion.game.Project
 import dominion.game.Seat
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -79,6 +83,7 @@ data class GameSettings(
 	val events: String? = null,
 	val landmarks: String? = null,
 	val landscapes: String? = null,
+	val projects: String? = null,
 	/**
 	 * Choices setup would make at random, made instead, a word each: "YoungWitch:Moat" (or "Bane:Moat"),
 	 * "Ferryman:Fortress", "Obelisk:ThroneRoom" ([SetupChoices]). What they name comes into the game too.
@@ -95,12 +100,14 @@ data class GameSettings(
 	val exact: Boolean = false,
 ) {
 	/**
-	 * How many Events, Landmarks and landscape cards in all the game is to have, as typed ("2",
+	 * How many Events, Landmarks, Projects and landscape cards in all the game is to have, as typed ("2",
 	 * "0..2", "..1": [CountRange]); null is not asking. Checked against [cards] and [pool] by
 	 * [prepare], so asking for what no game can have is refused there.
 	 */
 	fun landscapeLimits(): LandscapeLimits = reading {
-		LandscapeLimits(events?.let(CountRange::parse), landmarks?.let(CountRange::parse), landscapes?.let(CountRange::parse))
+		LandscapeLimits(
+			events?.let(CountRange::parse), landmarks?.let(CountRange::parse), landscapes?.let(CountRange::parse), projects?.let(CountRange::parse),
+		)
 	}
 
 	/** [landscapeLimits], checked: that the cards named and the pool allow a game with them. */
@@ -113,6 +120,7 @@ data class GameSettings(
 				landscapeCounts(
 					limits, named.events.size, named.landmarks.size,
 					(pool.events - named.events.toSet()).size, (pool.landmarks - named.landmarks.toSet()).size,
+					named.projects.size, (pool.projects - named.projects.toSet()).size,
 				)
 			}
 		}
@@ -124,9 +132,9 @@ data class GameSettings(
 		parseSetupChoices(setup, ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS)
 	}
 
-	/** The cards, Events and Landmarks named in [cards], and those the choices in [setup] bring into the game. */
+	/** The cards, Events, Landmarks and Projects named in [cards], and those the choices in [setup] bring into the game. */
 	fun kingdomNames(): KingdomNames = reading {
-		parseKingdomNames(cards, ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS) + setupChoices().implied
+		parseKingdomNames(cards, ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS, ALL_PROJECTS) + setupChoices().implied
 	}
 
 	/**
@@ -137,22 +145,24 @@ data class GameSettings(
 		if (!exact) return
 		val random = listOfNotNull(
 			"--sets".takeIf { expansions.isNotEmpty() }, "--preview".takeIf { preview },
-			"--events".takeIf { events != null }, "--landmarks".takeIf { landmarks != null }, "--landscapes".takeIf { landscapes != null },
+			"--events".takeIf { events != null }, "--landmarks".takeIf { landmarks != null }, "--projects".takeIf { projects != null },
+			"--landscapes".takeIf { landscapes != null },
 		)
 		if (random.isNotEmpty()) throw BadSettings("--exact leaves nothing to chance, so ${random.joinToString(" and ")} would do nothing: leave them out.")
 		if (reroll) throw BadSettings("--exact has one kingdom, so it can't be dealt again (--reroll).")
 	}
 
 	/**
-	 * Where random kingdom cards, Events and Landmarks come from: without [expansions], the expansions
+	 * Where random kingdom cards and landscapes come from: without [expansions], the expansions
 	 * in print; and with [exact], nowhere.
 	 */
 	fun pool(): Pool = reading {
-		if (exact) return@reading Pool(emptyList(), emptyList(), emptyList())
+		if (exact) return@reading Pool(emptyList(), emptyList(), emptyList(), emptyList())
 		val base = if (expansions.isEmpty()) CURRENT_KINGDOM_CARDS else parseExpansions(expansions, EXPANSIONS)
 		val events = if (expansions.isEmpty()) CURRENT_EVENTS else parseExpansionLandscapes(expansions, EXPANSIONS, EXPANSION_EVENTS)
 		val landmarks = if (expansions.isEmpty()) CURRENT_LANDMARKS else parseExpansionLandscapes(expansions, EXPANSIONS, EXPANSION_LANDMARKS)
-		Pool(if (preview) (base + PREVIEW).distinct() else base, events, landmarks)
+		val projects = if (expansions.isEmpty()) CURRENT_PROJECTS else parseExpansionLandscapes(expansions, EXPANSIONS, EXPANSION_PROJECTS)
+		Pool(if (preview) (base + PREVIEW).distinct() else base, events, landmarks, projects)
 	}
 
 	/**
@@ -175,6 +185,7 @@ data class GameSettings(
 		// Each as the range reads back, so "1..2 " and "1..2" come out the same.
 		events?.let { "--events " + CountRange.parse(it) },
 		landmarks?.let { "--landmarks " + CountRange.parse(it) },
+		projects?.let { "--projects " + CountRange.parse(it) },
 		landscapes?.let { "--landscapes " + CountRange.parse(it) },
 	).joinToString(" ")
 
@@ -313,7 +324,7 @@ internal enum class BotKind(val title: String, val make: () -> Decider) {
 }
 
 /**
- * The kingdom, its Events and Landmarks, whether the game is with Colonies and with Shelters, and
+ * The kingdom, its Events, Landmarks and Projects, whether the game is with Colonies and with Shelters, and
  * the extra piles its cards asked for (Young Witch's Bane).
  */
 class Setup(
@@ -327,11 +338,13 @@ class Setup(
 	val pileChoices: Map<GameRule.SupplyPileChoice, String> = emptyMap(),
 	/** The Boons named for the choices of that kind (Druid's), by name; the rest are left to chance. */
 	val boonChoices: Map<GameRule.BoonsSetAside, List<String>> = emptyMap(),
+	val projects: List<Project> = emptyList(),
 ) {
 	/** What's printed before the game, the Kingdom's names in [colors]. */
 	fun describe(colors: NameColors) = "Kingdom: " + kingdom.joinToString { "${colors.paint(it.types, it.name)} ${it.printedCost}" } +
 		(if (events.isEmpty()) "" else "\nEvents: " + events.joinToString { "${colors.paint(it)} ${it.cost}" }) +
 		(if (landmarks.isEmpty()) "" else "\nLandmarks: " + landmarks.joinToString { colors.paint(it) }) +
+		(if (projects.isEmpty()) "" else "\nProjects: " + projects.joinToString { "${colors.paint(it)} ${it.cost}" }) +
 		extraPiles.entries.joinToString("") { (pile, card) -> "\n$pile: ${colors.paint(card.types, card.name)}" } +
 		(if (colonies) "\nWith Platinum and Colony." else "") +
 		if (shelters) "\nWith Shelters." else ""
@@ -344,13 +357,14 @@ class Setup(
 		shelters = shelters,
 		events = events.map { it.name },
 		landmarks = landmarks.map { it.name },
+		projects = projects.map { it.name },
 		seed = seed,
 	)
 
 	fun game(seats: List<Seat>, random: Random) =
 		Game(
 			seats, kingdom, random, usesColonies = colonies, usesShelters = shelters, extraPiles = extraPiles, events = events,
-			landmarks = landmarks, pileChoices = pileChoices, boonChoices = boonChoices,
+			landmarks = landmarks, pileChoices = pileChoices, boonChoices = boonChoices, projects = projects,
 		)
 }
 
@@ -384,7 +398,9 @@ internal fun setUp(
 	}
 	// A card named for an extra pile is kept out of the random kingdom, which can't deal it too.
 	// (With none named this leaves the pool as it was, so the same seed deals the same kingdom.)
-	val dealt = buildKingdom(cards.piles, cards.landscapes, pool.piles - namedExtraPiles.values.toSet(), pool.events + pool.landmarks, random, limits = limits)
+	val dealt = buildKingdom(
+		cards.piles, cards.landscapes, pool.piles - namedExtraPiles.values.toSet(), pool.events + pool.landmarks + pool.projects, random, limits = limits,
+	)
 	val kingdom = dealt.piles
 	// Exact, they're off unless said: the kingdom isn't dealt, so there's no random card to roll for.
 	val withColonies = colonies ?: if (exact) false else decideColonies(kingdom, PROSPERITY + PROSPERITY_FIRST_EDITION, random)
@@ -408,8 +424,8 @@ internal fun setUp(
 			"Nothing is left to chance, so $missing more of the $rule have to be named: --setup, as Card:Choice, once for each."
 		}
 	}
-	return Setup(kingdom, dealt.events, withColonies, withShelters, extraPiles, dealt.landmarks, pileChoices, boonChoices)
+	return Setup(kingdom, dealt.events, withColonies, withShelters, extraPiles, dealt.landmarks, pileChoices, boonChoices, dealt.projects)
 }
 
-/** Where random kingdom cards ([piles]), Events and Landmarks come from. */
-class Pool(val piles: List<KingdomPile>, val events: List<Event>, val landmarks: List<Landmark> = emptyList())
+/** Where random kingdom cards ([piles]), Events, Landmarks and Projects come from. */
+class Pool(val piles: List<KingdomPile>, val events: List<Event>, val landmarks: List<Landmark> = emptyList(), val projects: List<Project> = emptyList())

@@ -3181,6 +3181,35 @@ are all in.
    - Bots: the balanced bot buys a Project only with nothing better to buy. It favours the ones
      that pay off every turn (Barracks, Fair, Academy with Actions, Guildhall with Treasures) and
      takes Cathedral or Sewers only while it has junk. Big Money buys none.
+
+   As built, where it differs from the above:
+   - Who has a cube on each Project is a private map on `Game` (`ownersOf`, `projectsOf`), changed
+     only by `placeCube`, which buying calls (`Turn.buyProject`). `Abilities` works out each owner's
+     `forOwners` abilities every time, as it does a State's.
+   - Protocol 47: each player's `projects` in the view, as their Artifacts are, rather than a
+     `projectCubes` map: the client lists each Project's owners from them. Also the welcome's and
+     the hub's game summary's `projects`, the buy question's `OfferedProject`s, a `buy` reply's
+     `project`, and the `projectBought` event. The client numbers the Projects after the Events,
+     shows them in a pink under "PROJECTS" in the buy question, and has `--projects` in its menu.
+   - Pageant and Exploration use a new timing, `atEndOfEachBuyPhase` (`AtEndOfEachBuyPhase`), the
+     lasting kind of `atEndOfBuyPhase`. Pageant pays with `PlayerScope.payCoins`, and isn't asked
+     with no $ left.
+   - Canal is `reduceCosts(1, onlyOnYourTurns = true)`: a `CostChange` can be for one player's turns
+     (`onlyOnTurnsOf`), and the "In effect" list says so. Projects' and Events' costs never change.
+   - Sinister Plot's tokens are a player extension (`SinisterPlot.Tokens`), shown in their status.
+   - Sewers skips the trash of each card it's trashing right now (`Sewers.Trashing`, a game
+     extension): only that card, so a trash its trashing sets off does set Sewers off again.
+   - The deal with limits draws the number of Events first, then of Landmarks, and the Projects
+     get the rest. With no Projects in the pool, no Landmark number is drawn, so seeds deal as they
+     did. Random games now have Projects in the pool, though, so a seed of an old game without
+     limits deals differently; saved games keep their setup text, so they're unaffected.
+   - Start-of-turn abilities from different Projects (Fair and Barracks) ask which goes first, as
+     any two different abilities in a window do, though the order of these can't matter.
+   - Bots: the buy rules are asked about Projects before the card they'd buy, and told which it is
+     (`projectToBuy(..., instead)`): the balanced bot buys a Project instead of a Silver or Gold
+     while the game is far from its end, if it costs about as much, and with nothing else worth
+     buying, any it wants (Pageant and City Gate only then). It takes its Sinister Plot tokens off
+     once there are 2.
 6. **Projects that change the engine.** Citadel, Innovation, Star Chart, Capitalism, Fleet. New:
    - Citadel (2021): "the first time you play an Action card during each of your turns, play it
      again afterwards". This is a `PlayBonus`-like before-play check that turns the play into a

@@ -9,6 +9,7 @@ import dominion.cards.Pixie
 import dominion.cards.Priest
 import dominion.cards.Research
 import dominion.cards.Scepter
+import dominion.cards.SinisterPlot
 import dominion.cards.TheEarthsGift
 import dominion.cards.TheFieldsGift
 import dominion.cards.TheForestsGift
@@ -168,14 +169,22 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 	override suspend fun choosePayment(game: Game, player: Player, choice: PaymentChoice): Answer<Cost> =
 		Answer.Chosen(choice.subject?.let { overpayment(game, player, it, choice.most) } ?: Cost.ZERO)
 
-	/** In a game with Events: a card as it buys any, and with no card worth buying, an Event if [buyRules] wants one. */
+	/**
+	 * In a game with Events or Projects: a card as it buys any, unless [buyRules] would rather have a Project instead;
+	 * and with no card worth buying, an Event or Project if [buyRules] wants one.
+	 */
 	override suspend fun chooseBuy(game: Game, player: Player, choice: BuyChoice): Answer<Purchase?> {
-		if (choice.cards.isNotEmpty()) {
+		val card = if (choice.cards.isEmpty()) null else {
 			val asCards = CardChoice(choice.prompt, Purpose.BUY, choice.cards, 0, 1)
 			coffersForBuy(game, player, asCards)?.let { return Answer.SpendCoffers(it) }
-			pickCards(game, player, asCards).singleOrNull()?.let { return Answer.Chosen(Purchase.OfCard(it)) }
+			pickCards(game, player, asCards).singleOrNull()
 		}
-		return Answer.Chosen(buyRules.eventToBuy(game, player, choice.events)?.let(Purchase::OfEvent))
+		if (choice.projects.isNotEmpty()) {
+			buyRules.projectToBuy(game, player, choice.projects, instead = card?.def)?.let { return Answer.Chosen(Purchase.OfProject(it)) }
+		}
+		if (card != null) return Answer.Chosen(Purchase.OfCard(card))
+		buyRules.eventToBuy(game, player, choice.events)?.let { return Answer.Chosen(Purchase.OfEvent(it)) }
+		return Answer.Chosen(null)
 	}
 
 	/**
@@ -340,6 +349,11 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 			val worthDrawing = game.isType(subject, CardType.ACTION) ||
 				game.isType(subject, CardType.TREASURE) && subject.def != Copper && subject.def != Curse
 			return values.indexOf(if (worthDrawing) PearlDiver.Choice.TOP else PearlDiver.Choice.BOTTOM)
+		}
+		// Sinister Plot: draw once there are 2 tokens to take.
+		if (SinisterPlot.Choice.REMOVE in values) {
+			val tokens = player.extensions.get<SinisterPlot.Tokens>()?.count ?: 0
+			return values.indexOf(if (tokens >= 2) SinisterPlot.Choice.REMOVE else SinisterPlot.Choice.ADD)
 		}
 		// Border Guard: Lantern first, then Horn.
 		if (BorderGuard.Choice.LANTERN in values) {

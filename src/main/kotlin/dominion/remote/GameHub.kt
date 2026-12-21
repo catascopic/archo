@@ -372,6 +372,7 @@ private class Hosted(
 		kingdom = prepared.setup.kingdom.map { it.name },
 		events = prepared.setup.events.map { it.name },
 		landmarks = prepared.setup.landmarks.map { it.name },
+		projects = prepared.setup.projects.map { it.name },
 		people = state.people,
 		seats = prepared.settings.players,
 		bots = bots,

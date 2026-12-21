@@ -5,9 +5,25 @@ import dominion.game.Event
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
 import dominion.game.Landmark
+import dominion.game.Project
 import dominion.game.SplitPile
 import dominion.cards.*
+import dominion.cards.Academy
+import dominion.cards.Barracks
+import dominion.cards.Canal
+import dominion.cards.Cathedral
+import dominion.cards.CityGate
 import dominion.cards.Collection // named outright: otherwise Kotlin's own Collection interface wins over the * import
+import dominion.cards.CropRotation
+import dominion.cards.Exploration
+import dominion.cards.Fair
+import dominion.cards.Guildhall
+import dominion.cards.Pageant
+import dominion.cards.Piazza
+import dominion.cards.RoadNetwork
+import dominion.cards.Sewers
+import dominion.cards.Silos
+import dominion.cards.SinisterPlot
 
 /**
  * What every Knight does after its own ability. A `const val` is worked out when the code is
@@ -548,6 +564,26 @@ private val LANDMARK_SUMMARIES: Map<Landmark, String> = mapOf(
 )
 
 fun summaryOf(landmark: Landmark): String = LANDMARK_SUMMARIES[landmark] ?: "(no summary yet)"
+
+private val PROJECT_SUMMARIES: Map<Project, String> = mapOf(
+	Academy to "Gaining an Action card gives +1 Villager.",
+	Barracks to "Each turn starts with +1 Action.",
+	Canal to "During your turns, cards cost $1 less.",
+	Cathedral to "Each turn starts with trashing a card from your hand.",
+	CityGate to "Each turn starts with +1 Card, then putting a card from your hand onto your deck.",
+	CropRotation to "Each turn starts with a chance to discard a Victory card for +2 Cards.",
+	Exploration to "A Buy phase in which you gain nothing ends with +1 Coffers and +1 Villager.",
+	Fair to "Each turn starts with +1 Buy.",
+	Guildhall to "Gaining a Treasure gives +1 Coffers.",
+	Pageant to "Each Buy phase ends with a chance to pay $1 for +1 Coffers.",
+	Piazza to "Each turn starts by revealing your top card, which is played if it's an Action.",
+	RoadNetwork to "Another player gaining a Victory card gives you +1 Card.",
+	Sewers to "Trashing a card other than with Sewers lets you trash a card from your hand.",
+	Silos to "Each turn starts with discarding any Coppers for a card each.",
+	SinisterPlot to "Each turn starts with adding a token here, or taking yours off for +1 Card each.",
+)
+
+fun summaryOf(project: Project): String = PROJECT_SUMMARIES[project] ?: "(no summary yet)"
 
 /**
  * What a Kingdom pile is, for showing the kingdom: a card's summary, or for a pile of different

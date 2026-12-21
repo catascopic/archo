@@ -104,19 +104,22 @@ private fun ruleName(rule: CardRule): String = when (rule) {
 	CardRule.DifferentNames -> "differentNames"
 }
 
-/** A card from the Supply by id, or an Event by name, or neither to stop: one of what's offered, and not both. */
+/** A card from the Supply by id, or an Event or a Project by name, or none to stop: one of what's offered, and only one. */
 internal fun asked(game: Game, choice: BuyChoice) = Asked(
 	Ask.Buy(
 		cards = offeredCards(game, choice.cards).cards,
 		events = choice.events.map { OfferedEvent(it.name) },
 		zone = offeredCards(game, choice.cards).zone,
+		projects = choice.projects.map { OfferedProject(it.name) },
 	),
 ) { reply ->
 	val buy = reply.expect<ClientMessage.Buy>("buy")
 	when {
-		buy.card != null && buy.event != null -> bad("Buy a card or an Event, not both")
+		listOfNotNull(buy.card, buy.event, buy.project).size > 1 -> bad("Buy a card, an Event or a Project: only one")
 		buy.card != null -> Purchase.OfCard(cardsById(listOf(buy.card), choice.cards).single())
 		buy.event != null -> Purchase.OfEvent(choice.events.find { it.name.equals(buy.event, ignoreCase = true) } ?: bad("${buy.event} isn't an Event you can buy now"))
+		buy.project != null ->
+			Purchase.OfProject(choice.projects.find { it.name.equals(buy.project, ignoreCase = true) } ?: bad("${buy.project} isn't a Project you can buy now"))
 		else -> null
 	}
 }

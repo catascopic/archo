@@ -74,6 +74,7 @@ internal fun welcome(game: Game, you: PlayerId, cheats: Boolean = false, bots: L
 	cards = game.cardsInGame.map { it.name },
 	events = game.events.map { it.name },
 	landmarks = game.landmarks.map { it.name },
+	projects = game.projects.map { it.name },
 	boons = game.boons?.all?.map { it.name }.orEmpty(),
 	hexes = game.hexes?.all?.map { it.name }.orEmpty(),
 	states = game.states.map { it.name },
@@ -141,6 +142,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.Bought ->
 		EventData.Bought(event.player.index, event.card.name, event.overpaid.takeUnless { it == Cost.ZERO }?.let(::costInfo))
 	is GameEvent.EventBought -> EventData.EventBought(event.player.index, event.event.name)
+	is GameEvent.ProjectBought -> EventData.ProjectBought(event.player.index, event.project.name)
 	is GameEvent.Given -> EventData.Given(event.by.index, event.to.index, event.card.name, event.onDeck)
 	is GameEvent.EndedByCheat -> EventData.EndedByCheat(event.by.index)
 	is GameEvent.PileTokenMoved -> EventData.PileTokenMoved(event.player.index, event.token.name, event.pile, event.token.label)
@@ -234,6 +236,7 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 				hexes = game.hexes?.inFrontOf(player)?.map { it.name }.orEmpty(),
 				states = player.states.map { it.name },
 				artifacts = game.artifactsOf(player).map { it.name },
+				projects = game.projectsOf(player).map { it.name },
 			)
 		},
 		supply = game.supply.piles.map { pile ->

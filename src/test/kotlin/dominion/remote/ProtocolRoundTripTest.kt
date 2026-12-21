@@ -63,6 +63,7 @@ class ProtocolRoundTripTest {
 		is Ask.Buy -> when (value) {
 			is Purchase.OfCard -> ClientMessage.Buy(1, card = value.card.id)
 			is Purchase.OfEvent -> ClientMessage.Buy(1, event = value.event.name)
+			is Purchase.OfProject -> ClientMessage.Buy(1, project = value.project.name)
 			else -> ClientMessage.Buy(1)
 		}
 	}

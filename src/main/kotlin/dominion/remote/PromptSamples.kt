@@ -3,6 +3,7 @@ package dominion.remote
 import dominion.cards.ALL_EVENTS
 import dominion.cards.ALL_KINGDOM_CARDS
 import dominion.cards.ALL_LANDMARKS
+import dominion.cards.ALL_PROJECTS
 import dominion.cli.KingdomNames
 import dominion.game.AmountChoice
 import dominion.game.Answer
@@ -40,7 +41,7 @@ fun writePromptSamples(file: Path, games: Int = 60): Int {
 	val samples = linkedMapOf<String, String>() // each kind of question to its line, in the order first asked
 	for (seed in 1..games) {
 		val random = Random(seed)
-		val setup = setUp(KingdomNames(emptyList(), emptyList()), Pool(ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS), null, null, random)
+		val setup = setUp(KingdomNames(emptyList(), emptyList()), Pool(ALL_KINGDOM_CARDS, ALL_EVENTS, ALL_LANDMARKS, ALL_PROJECTS), null, null, random)
 		val players = 2 + seed % 3
 		val seats = (1..players).map { Seat("Bot $it", SamplingDecider(BotKind.BALANCED.make(), samples)) }
 		val game = setup.game(seats, random)

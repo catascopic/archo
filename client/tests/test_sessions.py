@@ -763,6 +763,43 @@ class Sessions(unittest.TestCase):
 		self.assertEqual({"type": "buy", "question": 2, "card": 50}, replies[1])
 		self.assertEqual({"type": "buy", "question": 3}, replies[2])
 
+	def test_with_projects_the_buy_question_lists_them_after_the_events_and_takes_one(self):
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Buy a card (you have $4)", "coffers": 0,
+					"ask": {"type": "buy", "cards": [offered(50, "Silver", "SUPPLY")], "events": [{"name": "Alms"}], "projects": [{"name": "Fair"}]},
+					"view": view()}
+		welcome = dict(WELCOME, events=["Alms"], projects=["Fair", "Canal"])
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, welcome, question)
+			c.receive()
+			c.send(dict(question, id=2))
+			c.receive()
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["canal", "fair", "12"], reads=reads)
+		before = shown[:reads[0].shown_before]
+		self.assertTrue(lines_with(before, "12)", "Fair", "$4"), "the Projects, after the Events")
+		self.assertTrue(lines_with(before, "Canal", "$7"), "one that can't be bought is shown too")
+		self.assertTrue(reply_to(reads, shown, 0), "Canal can't be bought")
+		self.assertEqual({"type": "buy", "question": 1, "project": "Fair"}, received[-2])
+		self.assertEqual({"type": "buy", "question": 2, "project": "Fair"}, received[-1])
+
+	def test_the_supply_shows_who_has_each_project(self):
+		shown = []
+		client = Client(Screen(write=shown.append), lambda: None)
+		client.screen.book = CardBook(CARDS, projects=["Barracks", "Canal"])
+		table = view()
+		table["players"][1]["projects"] = ["Barracks"]
+		client.show_supply(PlayerView.from_json(table))
+		supply = "".join(shown).strip().splitlines()
+		name = table["players"][1]["name"]
+		self.assertTrue(lines_with(supply[-2], "Barracks", "$6", "Project", name), supply)
+		self.assertNotIn(name, supply[-1], "no one has Canal")
+
 	def test_the_supply_and_cards_listings_end_with_the_events(self):
 		shown = []
 		client = Client(Screen(write=shown.append), lambda: None)

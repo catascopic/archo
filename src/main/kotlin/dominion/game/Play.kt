@@ -340,10 +340,13 @@ class OngoingScope internal constructor(
 	 *
 	 * [which] is a [CardSpec], not a lambda, so the reduction can say which cards it's for
 	 * ("Action cards cost $2 less"). Types are asked of the game, as with any spec.
+	 *
+	 * With [onlyOnYourTurns], it works only while it's this player's turn (Canal: "during your
+	 * turns"), though it lasts all game.
 	 */
-	fun reduceCosts(amount: Int, which: CardSpec = AnyCard) {
+	fun reduceCosts(amount: Int, which: CardSpec = AnyCard, onlyOnYourTurns: Boolean = false) {
 		require(amount >= 0) { "A cost reduction can't be negative: $amount" }
-		setUp(CostChange(amount, which))
+		setUp(CostChange(amount, which, onlyOnTurnsOf = player.takeIf { onlyOnYourTurns }))
 	}
 
 	/** You can't buy [card] (Contraband). */
@@ -482,6 +485,13 @@ class OngoingScope internal constructor(
 	 */
 	fun atStartOfEachBuyPhase(about: CardText? = null, effect: suspend TriggerScope.() -> Unit) =
 		setUp(AtStartOfEachBuyPhase(player, effect), about)
+
+	/**
+	 * At the end of each of [player]'s Buy phases, they do [effect] (Pageant). For a Project's
+	 * ability, like [atStartOfEachBuyPhase].
+	 */
+	fun atEndOfEachBuyPhase(about: CardText? = null, effect: suspend TriggerScope.() -> Unit) =
+		setUp(AtEndOfEachBuyPhase(player, effect), about)
 
 	/**
 	 * At the start of each of [player]'s turns, they do [effect] (Lost in the Woods). For a State's
