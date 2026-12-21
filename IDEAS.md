@@ -2988,6 +2988,170 @@ Decided before round 1:
   lets files and packages in one module refer to each other in a cycle, as `game` and `cards`
   already do.
 
+## Renaissance
+
+Planned. The set has had no new edition, only errata, so it goes in one file, cards/Renaissance.kt,
+with the cards as they read now. The errata that change what a card does:
+- Lantern (2019): it now works on any Border Guard played, not only your own.
+- Citadel (2021): it plays the card twice instead of replaying it afterwards.
+- Patron (2022): its +1 Coffers comes only in an Action phase, which may be another player's.
+- Exploration (2022): it counts every card gained in the Buy phase, not only the ones bought.
+- Innovation (2022): it works on any Action you gain on your turn, but only once per turn.
+- Scepter (2024): it's a Command card, and replays only non-Command cards.
+
+The set has 25 Kingdom cards, 20 Projects and 5 Artifacts (Flag, Horn, Key, Lantern, Treasure
+Chest). Most of what's new is engine:
+- **Villagers.** A token like Coffers, spent for +1 Action at any time in your Action phase.
+- **Artifacts.** Each one is unique and card-shaped, and its ability works for whoever has it.
+  It's taken from whoever has it, as Lost in the Woods is.
+- **Projects.** They're landscapes bought as Events are. Buying one puts one of your two cubes on
+  it, and its ability then works for you for the rest of the game.
+- **New timings.** "When you would shuffle" (Star Chart), "when this is revealed" (Patron),
+  "cards you'd discard from play this turn" (Improve), and a round of turns after the game ends
+  (Fleet).
+
+The rounds below are ordered by what each needs, starting with Villagers, since a third of the
+set uses them. Every round extends the protocol, the Python client, the encyclopedia (text from
+`resources/cards.html` by `tools/import_card_text.py`, then edited by hand), the phrasebook, the
+prompt samples, `CORNER_CASES.md` and the bots for what it adds, as the Nocturne rounds did. The
+recommended kingdoms that use Renaissance start to pass `RecommendedKingdomsTest` once their cards
+are all in.
+
+1. **Villagers, and the cards that need only Coffers and Villagers.** Acting Troupe, Lackeys,
+   Ducat, Spices, Silk Merchant, Recruiter, Sculptor, Villain. New:
+   - `Player.villagers`, a field like `coffers`, with `plusVillagers` and
+     `GameEvent.VillagersTaken`. Spending them is an `Instead` answer like `SpendCoffers`
+     (`Answer.SpendVillagers`), at any question on your own turn while it's your Action phase.
+     Each one gives +1 Action at once (`GameEvent.VillagersSpent`). Under Possession, the
+     possessing player spends the possessed player's Villagers (Possession 8), as with Coffers.
+   - "When you gain or trash this" (Silk Merchant; Flag Bearer later) is the existing
+     `whenGained` and `whenTrashed`, written as two abilities.
+   - Villain's "a card costing $2 or more" is a `CostLimit` spec. Recruiter's Villagers come
+     from the trashed card's $ only (`.coins`).
+   - Protocol: each player's `villagers` in the view, the reply `spendVillagers`, and the two
+     events. The Python client gets `villagers N` (alone for all of them) and shows them in the
+     status.
+   - Bots spend a Villager when they're out of Actions with an Action in hand worth playing.
+     Acting Troupe and Lackeys count as villages for how many terminals a deck can hold.
+2. **Cards that need little else.** Scholar, Seer, Hideout, Mountain Village, Old Witch,
+   Experiment, Priest, Inventor, Patron. New:
+   - Experiment's "unless gained with Experiment" is Port's `gainWithoutItsWhenGain`. It's
+     returned to its pile after its instructions, as Encampment is, and the lose-track rule
+     covers a throne-room playing it.
+   - Priest: "for the rest of this turn, when you trash a card, +$2", a `whenTrashes` set up by
+     the play for the turn. It adds up when played more than once, and it doesn't count the card
+     the play itself trashes, since that trash happens before the ability is set up.
+   - Inventor's cost reduction is Bridge's, for the turn, and adds up the same way.
+   - Patron: "when something causes you to reveal this" needs a reveal that other cards can
+     respond to. Every reveal goes through one primitive (`PlayerScope.reveal`, and the reveal of
+     a Reaction such as Moat), which records `GameEvent.Revealed` and now also opens a window for
+     a new occurrence, `CardsRevealed`. Patron answers it while any player's Action phase is on
+     (2022), once for each Patron revealed. The bots need nothing new for this.
+3. **Abilities set up for later.** Cargo Ship, Research, Improve, Scepter. New:
+   - Cargo Ship is a Duration only while it holds a card. Its "once this turn, when you gain a
+     card, you may set it aside" is a once-only `whenGains` for the turn (Charm's `nextTimeOnly`).
+     If it sets a card aside, an `atStartOfNextTurn` puts the card into your hand, and the card
+     stays in play until then, as with Secret Cave. If it doesn't, Cargo Ship is discarded in
+     Clean-up.
+   - Research sets aside face down as many cards as the trashed card costs in $, one zone per
+     play (Archive's `newFaceDownZone`). It stays in play only if it set some aside.
+   - Improve: "at the start of Clean-up, you may trash an Action you would discard from play
+     this turn". This needs a query for the cards in play that Clean-up will discard: those no
+     ability still to come is holding (the rule Clean-up already uses). Improve can't choose
+     Durations that are staying or a Cargo Ship that holds a card. It can choose itself, and a
+     Cargo Ship that holds nothing. That Cargo Ship's ability can still set aside the card Improve
+     gains, and then the card stays set aside for the rest of the game, since its Cargo Ship is
+     gone (Cargo Ship's card reference). Improve's gain is "costing exactly $1 more".
+   - Scepter: the choice between +$2 and replaying a non-Command Action you played this turn
+     that's still in play. The replay is `playLeavingIt`, and the bots pick the most valuable
+     Action. Scepter is a Treasure, so it never replays itself. A Duration it replays keeps
+     Scepter in play as long as the Duration stays, as with Royal Carriage (*Play a card multiple
+     times*).
+4. **Artifacts.** Flag Bearer with Flag, Treasurer with Key, Swashbuckler with Treasure Chest,
+   and Border Guard with Lantern and Horn. New:
+   - `Artifact`, card-shaped beside `State` (in `CardShaped` and a new `game/Artifacts.kt`), with
+     a `whileHeld` ability as States have. Each one is held by at most one player, so where they
+     are is a map on `Game` from Artifact to player. `PlayerScope.takeArtifact` moves it, from
+     whoever had it, and records `GameEvent.ArtifactTaken`. Their abilities are worked out from
+     who holds what, added to `Game.abilitiesInEffect` after the States'. The cards bring them as
+     a `GameRule.Artifacts`, as Fool brings Lost in the Woods.
+   - Flag: "when drawing your hand, +1 Card" is `CleanUpExtraDraw` (Expedition's), for the
+     holder. Key: +$1 at the start of the holder's turns (`AtStartOfEachTurnOf`). Treasure Chest:
+     gain a Copper at the start of the holder's Buy phase (`BuyPhaseStarting`).
+   - Horn: "once per turn, when you discard a Border Guard from play, you may put it onto your
+     deck". This is a `WhenDiscardThisFromPlay`-style response that works in Clean-up too, used
+     up for the turn once it's used.
+   - Lantern (2019): when any Border Guard is played by the player who has Lantern, it reveals 3
+     and discards 2, and all 3 must be Actions for the holder to take Horn or Lantern. Border
+     Guard's code asks `has(Lantern)` for the counts, which is simpler than a "when you would
+     resolve" mechanism. That mechanism would be needed only if something else could change the
+     counts. Under Possession, the player who has Lantern is the possessed player.
+   - Treasurer gains a Treasure from the trash to your hand. Swashbuckler's "if your discard pile
+     has any cards in it" is checked after the draw.
+   - Protocol: the Artifacts in the welcome, as the States are, each player's `artifacts` in the
+     view, and the `artifactTaken` event. The encyclopedia gets an `artifacts` array. The client
+     shows a player's Artifacts in their status.
+   - Bots: Treasurer takes the Key when it has no Treasure worth trashing and none worth taking
+     from the trash. Border Guard takes Lantern first, then Horn.
+5. **Projects.** Buying them, and the Projects whose abilities use timings the engine has:
+   Cathedral, City Gate, Pageant, Exploration, Fair, Silos, Sinister Plot, Academy, Guildhall,
+   Piazza, Barracks, Crop Rotation, Road Network, Sewers, Canal. New:
+   - `Project` (game/Project.kt), a `Landscape` beside `Event` and `Landmark`: a name, a cost, and
+     the abilities it gives its owners (`forOwners`, worked out like a State's). Each player has
+     at most 2 cubes and can't buy the same Project twice: `Game.canBuy(player, project)`.
+     `Game.projectCubes` records who has a cube on each Project, and buying one records
+     `GameEvent.ProjectBought` and takes a Buy and $, as an Event does. Cubes are never removed.
+   - The buy question's `BuyChoice` and `Purchase` get a third kind, `OfProject`, and the remote
+     `Ask.Buy` gets `OfferedProject`s.
+   - Setup: Projects are dealt in with the Events and Landmarks (at most 2 landscapes in all).
+     They get a limit of their own (`--projects`, a `CountRange` like `--events`), `--sets`
+     brings Renaissance's, and `--cards` takes Project names.
+   - Sinister Plot keeps a count of tokens for each player on it, as a game extension.
+   - Canal is a `CostChange` of −$1 during its owners' turns. Sewers is a `whenTrashes` that
+     skips trashes it caused itself (its own trash). Road Network is a `whenGains` on other
+     players' Victory gains.
+   - Pageant, at the end of your Buy phase, offers $1 for +1 Coffers. Exploration (2022), at
+     the end of your Buy phase, gives +1 Coffers and +1 Villager if you gained no cards in that
+     Buy phase (`gainedBy(player, inPhase)`).
+   - Protocol: the Projects in the welcome, the cubes in the view (`projectCubes`), and the
+     `projectBought` event. The client lists the Projects after the Landmarks, with each one's
+     owners.
+   - Bots: the balanced bot buys a Project only with nothing better to buy. It favours the ones
+     that pay off every turn (Barracks, Fair, Academy with Actions, Guildhall with Treasures) and
+     takes Cathedral or Sewers only while it has junk. Big Money buys none.
+6. **Projects that change the engine.** Citadel, Innovation, Star Chart, Capitalism, Fleet. New:
+   - Citadel (2021): "the first time you play an Action card during each of your turns, play it
+     again afterwards". This is a `PlayBonus`-like before-play check that turns the play into a
+     throne-room play of the card, so the lose-track rule is the same as Throne Room's.
+   - Innovation (2022): "once per turn, when you gain an Action card on your turn, you may set it
+     aside, and if you do, play it". This is a `whenGains` that is used up for the turn once it's
+     used, and plays the card from where it was set aside.
+   - Star Chart: "when you shuffle, you may pick one of the cards to go on top". `Game`'s
+     shuffling gets a hook: before a shuffle of the discard pile into the deck, the player is
+     asked (through the decider, from `Game.draw`) for a card to keep aside, and that card goes
+     on top after the shuffle. Inn's and other shuffles go through the same hook. Avoid and Order
+     of Astrologers can use it later.
+   - Capitalism: "during your turns, Action cards with +$ amounts in their text are also
+     Treasures". `Game.typesOf` already changes an Estate's types by whose turn it is. Capitalism
+     adds Treasure for Action cards marked `plusCoinsInText`, a new `CardDef` property set by
+     hand. A test checks the property against the encyclopedia text (`+{$`). Such a card is
+     played in the Buy phase as Crown is, and the Python client's Enter doesn't play them
+     (`treasures` plays only the basic Treasures).
+   - Fleet: "after the game ends, there's an extra round of turns just for players with this".
+     When the game would end, if anyone has a cube on Fleet and no Fleet round has been played,
+     the game plays one turn each, in turn order from the next player, for each owner, and then
+     ends whatever the piles say. `Game.isOver` gets a phase for this. The view says so.
+   - The bots don't buy Capitalism or Star Chart. They buy Citadel and Innovation as they buy
+     villages, and Fleet only late.
+
+Decided before round 1:
+- Villagers and Coffers are counts on `Player`, not extensions: the engine itself spends them.
+- Artifacts are card-shaped, like States, and never `Card`s. Projects are landscapes, like
+  Events.
+- Lantern and Horn are checked in Border Guard's own code (`has(Lantern)`, a Horn ability on
+  discard), not by a general "when you would resolve" mechanism. That mechanism is for when a
+  second card needs it.
+
 ## Exact setup and recommended kingdoms
 
 `--setup Card:Choice` and `--exact` (settings `setup` and `exact`) make a game with nothing left
