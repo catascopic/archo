@@ -19,11 +19,12 @@ class TheApp(unittest.TestCase):
 		(folder / "latest.json").write_text("{}", encoding="utf-8")
 		(folder / "ArchoDominion-client-1-abc1234.zip").write_bytes(b"zip")
 		(folder / "PATH.png").write_bytes(b"png")
+		(folder / "logo.gif").write_bytes(b"gif")
 		(folder / "secret.txt").write_text("not for serving", encoding="utf-8")
 		self.client = create_app(folder).test_client()
 
 	def test_the_page_its_images_and_latest_json_are_fetched_fresh(self):
-		for path in ("/", "/latest.json", "/PATH.png"):
+		for path in ("/", "/latest.json", "/PATH.png", "/logo.gif"):
 			response = self.client.get(path)
 			self.assertEqual(200, response.status_code, path)
 			self.assertEqual("no-cache", response.headers["Cache-Control"], path)

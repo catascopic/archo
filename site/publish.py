@@ -6,7 +6,7 @@ it in the folder the site serves (app.py):
 
 	ArchoDominion-client-43-1a2b3c4.zip   the download, named by its version, so no cache keeps an old one under its name
 	latest.json                      the version published, its zip and the zip's checksum: what the client's -U reads
-	PATH.png ...                     the page's images (site/*.png, *.jpg, *.svg), copied as they are
+	PATH.png ...                     the page's images (site/*.png, *.jpg, *.gif, *.svg), copied as they are
 	index.html                       the page (site/index.html), with the download's name and size filled in
 
 Each is written whole and then put in place, in that order, so the page never names a zip or an image that isn't there.
@@ -33,7 +33,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 TAG_PREFIX = "client-"
-IMAGES = ("*.png", "*.jpg", "*.svg")  # the page's images, in site/
+IMAGES = ("*.png", "*.jpg", "*.gif", "*.svg")  # the page's images, in site/
 KEEP = 3  # zips kept, the one published included
 
 

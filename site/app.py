@@ -20,7 +20,7 @@ from flask import Flask, abort, send_from_directory
 from waitress import serve
 
 ZIP_NAME = re.compile(r"ArchoDominion-[A-Za-z0-9._-]+\.zip")
-IMAGE_NAME = re.compile(r"[A-Za-z0-9_-]+\.(png|jpg|svg)")  # the page's
+IMAGE_NAME = re.compile(r"[A-Za-z0-9_-]+\.(png|jpg|gif|svg)")  # the page's
 YEAR = 365 * 24 * 60 * 60
 
 

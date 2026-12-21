@@ -65,7 +65,8 @@ class Publishing(unittest.TestCase):
 			stamp = json.loads(zipped.read("ArchoDominion/dominion/version.json"))
 		self.assertEqual({"version": latest["version"], "protocol": latest["protocol"], "site": SITE}, stamp, "the package knows its version and site")
 		self.assertIn(f'href="{latest["zip"]}"', (self.out / "index.html").read_text(encoding="utf-8"), "the page links to it")
-		self.assertEqual((ROOT / "site" / "PATH.png").read_bytes(), (self.out / "PATH.png").read_bytes(), "and has its image")
+		for image in ("PATH.png", "logo.gif"):
+			self.assertEqual((ROOT / "site" / image).read_bytes(), (self.out / image).read_bytes(), f"and has its image {image}")
 		self.assertFalse((self.clone / "src").exists(), "the clone has the client and the site, not the server")
 
 		self.assertIn("already", publish(self.clone, self.out, SITE))
