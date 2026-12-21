@@ -1382,6 +1382,41 @@ Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
 - **Lost in the Woods may discard a card at the start of each of its holder's turns to receive a
   Boon.** *Lost in the Woods.*
 
+### Renaissance
+
+#### Villagers
+*Rules: Coffers and Villagers (§ IV); Snowy Village; Possession.* `VillagersTest`,
+`VillagersPossessionTest`.
+
+- **Villagers can be spent at any question in your own Action phase**, in the middle of resolving
+  a card too, for +1 Action each, and the question is then asked again. Not in the Buy phase, and
+  not on anyone else's turn. *Coffers and Villagers.*
+- **Out of Actions, the Action phase goes on while you have Villagers**: an Action played then
+  spends one first. One is spent only when there's no Action left, and stopping keeps the rest.
+  With no Action in hand, nothing is asked.
+- **After Snowy Village, Villagers give no Actions** (they can still be spent, for nothing), so
+  the Action phase stops when the Actions run out. *Snowy Village 3.*
+- **Under Possession, the possessing player spends the possessed player's Villagers, never their
+  own.** *Possession 8.*
+
+#### Renaissance's cards that need only Coffers and Villagers
+*Rules: each card's entry.* `RenaissanceTest`.
+
+- **Throne Room on Acting Troupe gives 8 Villagers**, though it's trashed the first time.
+  *Acting Troupe 1.*
+- **Ducat makes no $.** Gaining it, you may trash a Copper from your hand; with none, nothing is
+  asked. *Ducat 1–2.*
+- **Lackeys' Villagers come with gaining it, on any player's turn**, to spend on the gainer's own.
+- **Recruiter counts the trashed card's $ after cost changes** (after Bridge, a Silver gives 2), and
+  a Potion in the cost gives none. *Recruiter 1.*
+- **Sculptor's Villager is for a gained Treasure only**: none for an Action, and none when nothing
+  was gained (Possession takes it). *Sculptor 2.*
+- **Silk Merchant gives +1 Coffers and +1 Villager both when gained and when trashed.**
+- **Spices' Coffers can be spent at once**, in the Buy phase it's gained in. *Spices.*
+- **Villain's "costing $2 or more" counts $ only, after cost changes**: a card costing $0 and a
+  Potion doesn't qualify, nor an Estate after Bridge, while a Silver still does. A victim with none
+  reveals their hand; one with fewer than 5 cards isn't asked. *Villain.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

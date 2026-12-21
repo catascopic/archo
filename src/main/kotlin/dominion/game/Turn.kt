@@ -346,19 +346,38 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	}
 
 	/**
-	 * Plays Action cards while there are Actions. The turn is already in its Action phase: from
-	 * its start, or back from the Buy phase (Villa).
+	 * Plays Action cards while there are Actions, or Villagers to spend for them. The turn is
+	 * already in its Action phase: from its start, or back from the Buy phase (Villa).
+	 *
+	 * Villagers can be spent at any time in the Action phase ([Answer.SpendVillagers]), but a
+	 * player out of Actions wouldn't otherwise be asked anything to spend them at. So the phase
+	 * goes on asking while they have Villagers, and an Action chosen with no Actions left spends
+	 * one first, which the prompt warns of. Not after Snowy Village, when a Villager would give no
+	 * Action.
 	 */
 	internal suspend fun actionPhase() {
-		while (actions > 0) {
-			val action = you.chooseCard("Play an Action card", you.hand, Purpose.PLAY, optional = true, step = Step.ActionPhase) {
-				game.isType(it, CardType.ACTION)
+		while (actions > 0 || villagersWouldGiveAnAction()) {
+			// The prompt is a lambda, worded again if the player spends Villagers or Coffers and is asked again.
+			val prompt = {
+				if (actions > 0) "Play an Action card"
+				else "Play an Action card, spending a Villager (you have ${player.villagers})"
 			}
-				?: break
+			val pick = CardPick(
+				AnyCard, you.hand, Purpose.PLAY, max = 1, optional = true, prompt = prompt, step = Step.ActionPhase,
+				filter = { game.isType(it, CardType.ACTION) },
+			)
+			val action = you.chooseCards(pick).singleOrNull() ?: break
+			// Spending Villagers instead of answering only adds Actions, so with none now, the loop's
+			// check still holds: a Villager gives one.
+			if (actions == 0) you.spendVillagers(1)
 			record.actions -= 1
 			play(action)
 		}
 	}
+
+	/** Whether this turn's player could spend a Villager now and get an Action for it (not after Snowy Village). */
+	private fun villagersWouldGiveAnAction(): Boolean =
+		game.villagersSpendableBy(player) > 0 && adjustBonus(Bonus.ACTIONS, 1) > 0
 
 	/**
 	 * First what happens at the start of the Buy phase (Arena). Then plays Treasures, then buys;

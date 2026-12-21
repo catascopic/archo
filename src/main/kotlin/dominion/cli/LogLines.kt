@@ -100,6 +100,8 @@ class LogLines(private val game: Game) {
 		}
 		is GameEvent.CoffersTaken -> "  ${name(event.player)} takes ${event.amount} Coffers (${event.total} now)"
 		is GameEvent.CoffersSpent -> "  ${name(event.player)} spends ${event.amount} Coffers for +\$${event.amount} (${event.left} left)"
+		is GameEvent.VillagersTaken -> "  ${name(event.player)} takes ${event.amount} Villagers (${event.total} now)"
+		is GameEvent.VillagersSpent -> "  ${name(event.player)} spends ${event.amount} Villagers for +${event.amount} Actions (${event.left} left)"
 		is GameEvent.DebtTaken ->
 			"  ${name(event.player)} takes ${event.amount} Debt${event.from?.let { " from the $it pile" }.orEmpty()} (${event.total} now)"
 		is GameEvent.DebtPaidOff -> "  ${name(event.player)} pays off ${event.amount} Debt for \$${event.amount} (${event.left} left)"

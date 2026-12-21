@@ -9,10 +9,10 @@ import time
 import unittest
 from dataclasses import dataclass
 
-from dominion.client import Client
+from dominion.client import Client, costs_a_villager
 from dominion.connection import Connection
 from dominion.main import parse_address, run
-from dominion.messages import DEFAULT_PORT, PROTOCOL_VERSION, OptionKey, PlayerView
+from dominion.messages import DEFAULT_PORT, PROTOCOL_VERSION, OptionKey, PlayerView, ask_from_json
 from dominion.screen import CardBook, Screen
 from dominion.supply import supply_slots
 
@@ -341,6 +341,51 @@ class Sessions(unittest.TestCase):
 		status, shown, _ = session(script, [])
 		self.assertEqual(1, status)
 		self.assertIn("Max is taken", shown, "why")
+
+	def test_villager_spends_villagers_instead_of_answering_and_alone_one(self):
+		ask = card_ask([offered(1, "Smithy")], low=0, high=1, purpose="PLAY") | {"step": "actionPhase"}
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Play an Action card", "coffers": 0, "villagers": 3,
+					"ask": ask, "view": view(villagers=3)}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()  # villagers 2
+			c.send(question | {"villagers": 1, "view": view(villagers=1, actions=3)})
+			c.receive()  # villager: 1
+			c.send(question | {"villagers": 0, "view": view(villagers=0, actions=4)})
+			c.receive()  # the answer
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["villager 4", "villagers 2", "villager", "villager", "1"], reads=reads)
+		self.assertEqual([
+			{"type": "spendVillagers", "question": 1, "count": 2},
+			{"type": "spendVillagers", "question": 1, "count": 1},
+			{"type": "cards", "question": 1, "cards": [1]},
+		], received[1:])
+		self.assertTrue(lines_with(shown[:reads[0].shown_before], "Villagers 3"), "the Villagers on the status line")
+		self.assertTrue(reply_to(reads, shown, 0), "too many: told, not sent")
+		self.assertTrue(reply_to(reads, shown, 3), "none left: told, not sent")
+
+	def test_villager_isnt_sent_outside_your_action_phase(self):
+		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash a card", "coffers": 0, "villagers": 0,
+					"ask": card_ask([offered(1, "Estate")], low=0, high=1), "view": view(villagers=2)}
+
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "T1"}, WELCOME, question)
+			c.receive()  # the answer
+			c.send(GAME_OVER)
+			c.close()
+
+		reads = []
+		_, shown, received = session(script, ["villager", "1"], reads=reads)
+		self.assertEqual([{"type": "cards", "question": 1, "cards": [1]}], received[1:])
+		self.assertTrue(reply_to(reads, shown, 0), "told why, not sent")
 
 	def test_debt_pays_off_debt_instead_of_answering_and_alone_all_it_can(self):
 		question = {"type": "question", "id": 1, "player": 0, "prompt": "Trash a card", "coffers": 0, "debt": 3,
@@ -1527,3 +1572,28 @@ class LeavingAGameAgainstBots(unittest.TestCase):
 		self.assertEqual(0, status)
 		self.assertEqual(1, len(reads), "nothing asked after quit")
 		self.assertEqual(["hello"], [message["type"] for message in received])
+
+
+class CostsAVillager(unittest.TestCase):
+	"""When the Action phase's prompt warns that playing an Action spends a Villager: with no Actions left and Villagers to spend."""
+
+	ACTION_PHASE = card_ask([offered(1, "Smithy")], low=0, high=1, purpose="PLAY") | {"step": "actionPhase"}
+
+	def question(self, actions, villagers, ask=None):
+		return {"type": "question", "id": 1, "player": 0, "prompt": "Play an Action card", "coffers": 0, "villagers": villagers,
+				"ask": ask or self.ACTION_PHASE, "view": view(villagers=villagers, actions=actions)}
+
+	def costs(self, question):
+		return costs_a_villager(question, ask_from_json(question["ask"]))
+
+	def test_with_no_actions_left_and_villagers_it_does(self):
+		self.assertTrue(self.costs(self.question(actions=0, villagers=2)))
+
+	def test_with_actions_left_it_doesnt(self):
+		self.assertFalse(self.costs(self.question(actions=1, villagers=2)))
+
+	def test_with_no_villagers_to_spend_it_doesnt(self):
+		self.assertFalse(self.costs(self.question(actions=0, villagers=0)))
+
+	def test_another_question_doesnt(self):
+		self.assertFalse(self.costs(self.question(actions=0, villagers=2, ask=card_ask([offered(1, "Estate")], low=0, high=1))))

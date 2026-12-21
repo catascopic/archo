@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 44
+const val PROTOCOL_VERSION = 45
 
 /** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
 const val MAX_NAME_LENGTH = 15
@@ -225,8 +225,10 @@ sealed interface ServerMessage {
 
 	/**
 	 * A question for this player, numbered [id]: what to decide ([ask]), for whom ([player], a seat:
-	 * someone else's, during a turn this player controls), how many Coffers they could spend and
-	 * how much Debt they could pay off instead of answering, and the table as they see it now.
+	 * someone else's, during a turn this player controls), how many Coffers and Villagers they could
+	 * spend and how much Debt they could pay off instead of answering, and the table as they see it
+	 * now. [villagers] (since protocol 45) is how many Villagers: all they have in their own Action
+	 * phase, otherwise none.
 	 * [prompt] is the question in the server's words, in rich text (since protocol 38): amounts as tokens
 	 * ([markup]: `{$3}`), a card as `{card:Gold}` (its name, or a pile's, a Boon's...) and another player
 	 * as `{player:1}` (a seat), for a client to color or name; the player asked is "you". [asker] (since protocol 35) is the name of what's asking: the card being
@@ -248,6 +250,7 @@ sealed interface ServerMessage {
 		val timeline: Int = 0,
 		val debt: Int = 0,
 		val asker: String? = null,
+		val villagers: Int = 0,
 	) : ServerMessage
 
 	/** A reply to question [question] couldn't be used, and why. The question still stands, unless it's an old one. */
@@ -465,6 +468,11 @@ sealed interface ClientMessage {
 	@Serializable
 	@SerialName("spendCoffers")
 	data class SpendCoffers(override val question: Int, val count: Int, override val timeline: Int = 0) : Reply
+
+	/** Spend [count] Villagers for +1 Action each instead of answering (since protocol 45): the question is then asked again, with a new number. */
+	@Serializable
+	@SerialName("spendVillagers")
+	data class SpendVillagers(override val question: Int, val count: Int, override val timeline: Int = 0) : Reply
 
 	/** Pay $[count] to pay off that much Debt instead of answering: the question is then asked again, with a new number. */
 	@Serializable
@@ -820,6 +828,16 @@ sealed interface EventData {
 	@SerialName("coffersSpent")
 	data class CoffersSpent(val player: Int, val amount: Int, val left: Int) : EventData
 
+	/** Since protocol 45. */
+	@Serializable
+	@SerialName("villagersTaken")
+	data class VillagersTaken(val player: Int, val amount: Int, val total: Int) : EventData
+
+	/** Since protocol 45. */
+	@Serializable
+	@SerialName("villagersSpent")
+	data class VillagersSpent(val player: Int, val amount: Int, val left: Int) : EventData
+
 	@Serializable
 	@SerialName("debtTaken")
 	data class DebtTaken(val player: Int, val amount: Int, val total: Int, val from: String? = null) : EventData
@@ -990,6 +1008,8 @@ data class PlayerInfo(
 	val vpTokens: Int,
 	val coffers: Int,
 	val score: Int,
+	/** Their Villager tokens (Renaissance), which everyone sees (since protocol 45). */
+	val villagers: Int = 0,
 	/** Their Debt tokens (Empires), which everyone sees. */
 	val debt: Int = 0,
 	/** What cards keep for them, in words ("Pirate Ship mat: 1 token"). */

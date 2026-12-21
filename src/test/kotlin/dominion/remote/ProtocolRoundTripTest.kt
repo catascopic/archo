@@ -118,12 +118,14 @@ class ProtocolRoundTripTest {
 			val botAnswer = answer()
 			val reply = when (botAnswer) {
 				is Answer.SpendCoffers -> ClientMessage.SpendCoffers(1, botAnswer.count)
+				is Answer.SpendVillagers -> ClientMessage.SpendVillagers(1, botAnswer.count)
 				is Answer.PayOffDebt -> ClientMessage.PayOffDebt(1, botAnswer.count)
 				is Answer.Give, is Answer.EndGame -> error("Bots don't cheat")
 				is Answer.Chosen -> replyTo(question.ask, botAnswer.value)
 			}
 			val received = roundTripped<ClientMessage>(reply) as ClientMessage.Reply
 			if (received is ClientMessage.SpendCoffers) return Answer.SpendCoffers(received.count)
+			if (received is ClientMessage.SpendVillagers) return Answer.SpendVillagers(received.count)
 			if (received is ClientMessage.PayOffDebt) return Answer.PayOffDebt(received.count)
 			val read = asked.read(received)
 			assertEquals((botAnswer as Answer.Chosen).value, read)

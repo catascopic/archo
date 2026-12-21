@@ -3033,6 +3033,25 @@ are all in.
      status.
    - Bots spend a Villager when they're out of Actions with an Action in hand worth playing.
      Acting Troupe and Lackeys count as villages for how many terminals a deck can hold.
+
+   **Done.** As built, it differs from the plan in a few places:
+   - The Action phase goes on while the player has Villagers they could spend for an Action
+     (`Turn.actionPhase`), not only while they have Actions. An Action chosen with none left
+     spends one Villager first, so players and bots never need to spend them by hand there. The
+     prompt says so ("Play an Action card, spending a Villager"), and the Python client shows it
+     in its warning color (`costs_a_villager`). After Snowy Village a Villager gives nothing
+     (Snowy Village 3), so the phase stops with the Actions.
+   - `villagersSpendableBy` is all of the player's Villagers in their own Action phase, and none
+     otherwise, as `coffersSpendableBy` is for Coffers. A Villager spent is +1 Action through
+     `giveBonus`, so `BonusChange`s apply to it as to any +Action.
+   - "Costing $2 or more" is a new qualifier, `atLeast` (`CostFloor`), comparing $ only.
+   - Protocol 45: the question's `villagers`, each player's `villagers` in the view, the reply
+     `spendVillagers`, and the events `villagersTaken` and `villagersSpent`. The client's
+     command is `villager` (or `villagers`), alone for one, as `coffers` is.
+   - The bots needed nothing to spend Villagers: they play what they're offered. Only Acting
+     Troupe is a village to them; Lackeys gives its Villagers once, when gained, so it's a
+     terminal. The balanced bot buys Spices as a Silver with more; Ducat and Lackeys cost $2,
+     and like any card under $3 it doesn't buy them.
 2. **Cards that need little else.** Scholar, Seer, Hideout, Mountain Village, Old Witch,
    Experiment, Priest, Inventor, Patron. New:
    - Experiment's "unless gained with Experiment" is Port's `gainWithoutItsWhenGain`. It's

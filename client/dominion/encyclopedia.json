@@ -4568,6 +4568,79 @@
     ]
   },
   {
+    "set": "Renaissance",
+    "cards": [
+      {
+        "name": "Acting Troupe",
+        "cost": { "coins": 3 },
+        "types": ["Action"],
+        "text": [
+          "+4 Villagers\nTrash this."
+        ]
+      },
+      {
+        "name": "Ducat",
+        "cost": { "coins": 2 },
+        "types": ["Treasure"],
+        "text": [
+          "+1 Coffers\n+1 Buy",
+          "When you gain this, you may trash a {card:Copper} from your hand."
+        ]
+      },
+      {
+        "name": "Lackeys",
+        "cost": { "coins": 2 },
+        "types": ["Action"],
+        "text": [
+          "+2 Cards",
+          "When you gain this, +2 Villagers."
+        ]
+      },
+      {
+        "name": "Recruiter",
+        "cost": { "coins": 5 },
+        "types": ["Action"],
+        "text": [
+          "+2 Cards\nTrash a card from your hand. +1 Villager per {$1} it costs."
+        ]
+      },
+      {
+        "name": "Sculptor",
+        "cost": { "coins": 5 },
+        "types": ["Action"],
+        "text": [
+          "Gain a card to your hand costing up to {$4}. If it's a Treasure, +1 Villager."
+        ]
+      },
+      {
+        "name": "Silk Merchant",
+        "cost": { "coins": 4 },
+        "types": ["Action"],
+        "text": [
+          "+2 Cards\n+1 Buy",
+          "When you gain or trash this, +1 Coffers and +1 Villager."
+        ]
+      },
+      {
+        "name": "Spices",
+        "cost": { "coins": 5 },
+        "types": ["Treasure"],
+        "text": [
+          "{$2}\n+1 Buy",
+          "When you gain this, +2 Coffers."
+        ]
+      },
+      {
+        "name": "Villain",
+        "cost": { "coins": 5 },
+        "types": ["Action", "Attack"],
+        "text": [
+          "+2 Coffers\nEach other player with 5 or more cards in hand discards one costing {$2} or more (or reveals they can't)."
+        ]
+      }
+    ]
+  },
+  {
     "set": "Preview",
     "cards": [
       {

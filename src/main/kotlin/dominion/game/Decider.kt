@@ -335,8 +335,8 @@ data class GainLimit private constructor(
 
 /**
  * A decider's reply to a question: either an answer to it ([Chosen]), or something the player
- * may do whenever they're asked anything instead ([Instead]: [SpendCoffers], [PayOffDebt],
- * [Give]). After that,
+ * may do whenever they're asked anything instead ([Instead]: [SpendCoffers], [SpendVillagers],
+ * [PayOffDebt], [Give]). After that,
  * the engine asks the same question again, made afresh (spending Coffers can make more cards
  * affordable).
  *
@@ -361,6 +361,12 @@ sealed interface Answer<out T> {
 	 * turn, and only as many as they have: see [Game.coffersSpendableBy].
 	 */
 	data class SpendCoffers(val count: Int) : Instead
+
+	/**
+	 * Spend [count] Villager tokens, for +1 Action each, before answering. Only in the player's own
+	 * Action phase, and only as many as they have: see [Game.villagersSpendableBy].
+	 */
+	data class SpendVillagers(val count: Int) : Instead
 
 	/**
 	 * Pay $[count] to pay off that much Debt, before answering. Only on the player's own turn, and

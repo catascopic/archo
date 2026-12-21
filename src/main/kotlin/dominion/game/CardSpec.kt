@@ -33,6 +33,9 @@ class CardSpec private constructor(private val head: Head, private val qualifier
 	/** Narrowed to cards whose cost is in [range]: `AnyCard costing between(3, 6)`. */
 	infix fun costing(range: CostRange): CardSpec = CardSpec(head, qualifiers + range)
 
+	/** Narrowed to cards costing at least [floor]'s $: `AnyCard costing atLeast(2)`. */
+	infix fun costing(floor: CostFloor): CardSpec = CardSpec(head, qualifiers + floor)
+
 	/**
 	 * A card of either type: `ActionCard or TreasureCard` is "an Action or Treasure" (Farmhands).
 	 * Or either card by name: `named(Silver) or named(Gold)` is "a Silver or Gold" (Noble Brigand).
@@ -222,6 +225,18 @@ class CostRange internal constructor(val low: Int, val high: Int) : CardSpec.Qua
 }
 
 fun between(low: Int, high: Int) = CostRange(low, high)
+
+/**
+ * "Costing $2 or more" (Villain): the $ alone, as text naming only $ means, so a Potion or Debt
+ * in a cost doesn't count toward it (Transmute, $0P, isn't "$2 or more"). With cost changes:
+ * after a Bridge, a Silver costs $2 and still is.
+ */
+class CostFloor internal constructor(val coins: Int) : CardSpec.Qualifier {
+	override val description get() = "costing ${Cost(coins)} or more"
+	override fun matches(game: Game, card: CardDef) = game.costOf(card).coins >= coins
+}
+
+fun atLeast(coins: Int) = CostFloor(coins)
 
 /** "Costing up to $[coins]": `upTo(4)`. */
 fun upTo(coins: Int) = upTo(Cost(coins))

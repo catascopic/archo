@@ -151,6 +151,15 @@ class Tokens(unittest.TestCase):
 		ship = {"event": {"type": "pirateShipTokenAdded", "player": 1, "total": 4}}
 		self.assertIn("4", lines_of(ship)[0])
 
+	def test_villagers_taken_and_spent_say_who_and_how_many(self):
+		taken = lines_of({"event": {"type": "villagersTaken", "player": 1, "amount": 2, "total": 5}})[0]
+		self.assertIn("Ann", taken)
+		self.assertIn("2", taken)
+		self.assertIn("5", taken)
+		spent = lines_of({"event": {"type": "villagersSpent", "player": 0, "amount": 3, "left": 1}})[0]
+		self.assertIn("3", spent)
+		self.assertIn("1", spent)
+
 	def test_a_pile_token_says_which_token_by_its_label(self):
 		token = {"event": {"type": "pileTokenMoved", "player": 0, "token": "PLUS_CARD", "pile": "Silver", "label": "+1 Card token"}}
 		line = lines_of(token)[0]

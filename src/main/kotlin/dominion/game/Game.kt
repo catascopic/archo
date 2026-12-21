@@ -69,6 +69,13 @@ class Player internal constructor(
 		internal set
 
 	/**
+	 * Villager tokens on this player's Villagers mat (Renaissance): each can be spent for +1 Action
+	 * at any time during their own Action phase. See [Game.villagersSpendableBy].
+	 */
+	var villagers = 0
+		internal set
+
+	/**
 	 * Debt tokens (Empires): taken when buying a card or Event with Debt in its cost, or from a
 	 * card (Capital). While they have any, they can't buy anything; they pay it off at $1 a token
 	 * at any time during their own turn. See [Game.debtPayableBy].
@@ -582,6 +589,15 @@ class Game(
 	 * [player]'s tokens, never their own (Possession 8).
 	 */
 	fun coffersSpendableBy(player: Player): Int = if (current?.player == player) player.coffers else 0
+
+	/**
+	 * How many Villager tokens [player] could spend right now: all of them during their own Action
+	 * phase, at any time in it (in the middle of resolving a card too), and none otherwise. Under
+	 * Possession, as with Coffers, the possessing player spends [player]'s, never their own
+	 * (Possession 8). After Snowy Village they can still be spent, for nothing.
+	 */
+	fun villagersSpendableBy(player: Player): Int =
+		if (current?.player == player && current?.phase == Phase.ACTION) player.villagers else 0
 
 	/**
 	 * How much Debt [player] could pay off right now: on their own turn, at any time in it (the

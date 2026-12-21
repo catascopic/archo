@@ -309,6 +309,11 @@ class EventRenderer:
 				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {event["amount"]} Coffers ({event["total"]} now)"
 			case "coffersSpent":
 				return f"{INDENT}{self.subject(event["player"], "spend", "spends")} {event["amount"]} Coffers for +{self.screen.coins(event["amount"])} ({event["left"]} left)"
+			case "villagersTaken":
+				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {self.plural(event["amount"], "Villager")} ({event["total"]} now)"
+			case "villagersSpent":
+				actions = self.plural(event["amount"], "Action")
+				return f"{INDENT}{self.subject(event["player"], "spend", "spends")} {self.plural(event["amount"], "Villager")} for +{actions} ({event["left"]} left)"
 			case "debtTaken":
 				pile = f" from the {self.pile(event["from"])} pile" if event.get("from") else ""
 				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {event["amount"]} Debt{pile} ({event["total"]} now)"

@@ -87,6 +87,7 @@ import dominion.cards.Princess
 import dominion.cards.Province
 import dominion.cards.REWARDS
 import dominion.cards.Rats
+import dominion.cards.Remake
 import dominion.cards.Renown
 import dominion.cards.Silver
 import dominion.cards.SnowyVillage
@@ -980,7 +981,7 @@ class HeuristicBot(private val buyRules: BuyRules = BalancedBuyRules) : Decider 
 		/** The Boons that are worth more received in the bot's own Action phase than in its Buy phase. */
 		val BOONS_FOR_THE_ACTION_PHASE: Set<Boon> = setOf(TheFieldsGift, TheForestsGift, TheSeasGift, TheWindsGift)
 
-		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader, Altar, Forager, JunkDealer, Rats, Exorcist)
+		val MUST_TRASH: Set<CardDef> = setOf(Bishop, TradeRoute, Apprentice, Transmute, Develop, Trader, Altar, Forager, JunkDealer, Rats, Exorcist, Remake)
 
 		/** Enough non-Copper money to trash Coppers: two Golds, or three Silvers. */
 		const val MONEY_TO_KEEP = 6

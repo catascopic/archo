@@ -50,6 +50,17 @@ SET_ASIDE_BY = re.compile(r"(.*set aside) (?:with|by) (.+)")
 VOTES = {"+": True, "allow": True, "-": False, "refuse": False}
 
 
+def costs_a_villager(question: dict, ask: Ask | None) -> bool:
+	"""
+	Whether question is the Action phase's, asked with no Actions left: the server goes on asking while there are
+	Villagers to spend, and an Action played now spends one.
+	"""
+	if getattr(ask, "step", None) != "actionPhase" or question.get("villagers", 0) == 0:
+		return False
+	turn = PlayerView.from_json(question["view"]).turn
+	return turn is not None and turn.actions == 0
+
+
 def names_of(cards: Sequence[SeenCard] | None) -> list[str]:
 	return [card.name for card in cards or ()]
 
@@ -756,7 +767,9 @@ class Client:
 		asker = question.get("asker")
 		if asker is not None and f"{{card:{asker}}}" not in text:
 			text = f"{{card:{asker}}}: {text}"
-		return self.rich(text)
+		shown = self.rich(text)
+		# Out of Actions, playing one spends a Villager, which the server's prompt says: this makes it stand out.
+		return self.screen.warn(shown) if costs_a_villager(question, ask) else shown
 
 	def rich(self, text: str) -> str:
 		"""The server's rich text as this screen shows it, this player's own name marked: see Screen.rich."""
@@ -777,7 +790,7 @@ class Client:
 		"""
 		Shows the question with render, then reads lines until parse accepts one and gives the reply.
 		Commands like help can be typed at any question; after one, the question is shown again.
-		'coffers' and 'debt' are answered instead of the question, which the server then asks again. So is
+		'coffers', 'villager' and 'debt' are answered instead of the question, which the server then asks again. So is
 		'undo', which asks to go back to the last question the person answered ('undo 3': three back).
 		"""
 		view = PlayerView.from_json(question["view"])
@@ -858,6 +871,8 @@ class Client:
 						reply = self.reply(question, "endGame")
 					elif words and words[0] == "coffers":
 						reply = self.reply(question, "spendCoffers", count=self.coffers_to_spend(question, view, words[1:]))
+					elif words and words[0] in ("villager", "villagers"):
+						reply = self.reply(question, "spendVillagers", count=self.villagers_to_spend(question, view, words[1:]))
 					elif words and words[0] == "debt":
 						reply = self.reply(question, "payOffDebt", count=self.debt_to_pay_off(question, view, words[1:]))
 					else:
@@ -1369,6 +1384,25 @@ class Client:
 			raise BadInput(f"You have only {spendable} Coffers.")
 		return count
 
+	def villagers_to_spend(self, question: dict, view: PlayerView, args: list[str]) -> int:
+		"""
+		How many Villagers 'villager N' spends, checked here so a mistake is shown at once. 'villager' alone spends one.
+		It's seldom needed: playing an Action with no Actions left spends one by itself (see costs_a_villager).
+		"""
+		spendable = question.get("villagers", 0)
+		if view.players[question["player"]].villagers == 0:
+			raise BadInput("You have no Villagers.")
+		if spendable == 0:
+			raise BadInput("You can only spend Villagers in your own Action phase.")
+		count = 1 if not args else to_int(args[0]) if len(args) == 1 else None
+		if count is None:
+			raise BadInput(f"Type 'villager' and how many to spend, like 'villager 2' (you can spend {spendable}).")
+		if count < 1:
+			raise BadInput("Spend at least 1.")
+		if count > spendable:
+			raise BadInput(f"You have only {spendable} Villagers.")
+		return count
+
 	def debt_to_pay_off(self, question: dict, view: PlayerView, args: list[str]) -> int:
 		"""
 		How much Debt 'debt N' pays off with $, checked here so a mistake is shown at once. 'debt'
@@ -1437,9 +1471,10 @@ class Client:
 		if turn is None or turn.player != seat:
 			return
 		ignored = " (more +Actions ignored)" if turn.actions_ignored else ""
+		villagers = f" | Villagers {me.villagers}" if me.villagers > 0 else ""
 		coffers = f" | Coffers {me.coffers}" if me.coffers > 0 else ""
 		debt = f" | Debt {me.debt}" if me.debt > 0 else ""
-		counters = f"Actions {turn.actions}{ignored} | Buys {turn.buys} | {self.screen.cost(Cost(turn.coins, turn.potions))}{coffers}{debt}"
+		counters = f"Actions {turn.actions}{ignored}{villagers} | Buys {turn.buys} | {self.screen.cost(Cost(turn.coins, turn.potions))}{coffers}{debt}"
 		cheats = "    " + self.screen.warn("Cheats on") if self.cheats else ""
 		self.line(f"{counters}    {self.end_of_game(view)}{cheats}")
 
@@ -1535,6 +1570,8 @@ class Client:
 				self.line(f"{whose} States: {", ".join(map(self.screen.paint_state, each.states))}")
 			if each.vp_tokens > 0:
 				self.line(f"{whose} VP tokens: {each.vp_tokens}")
+			if each.villagers > 0:
+				self.line(f"{whose} Villagers: {each.villagers}")
 			if each.coffers > 0:
 				self.line(f"{whose} Coffers: {each.coffers}")
 			if each.debt > 0:
@@ -1731,6 +1768,8 @@ class Client:
 		self.line("  zones    your zones side by side (hand, in play, mats, set aside...), then everyone else's")
 		self.line("  trash    what's in the trash")
 		self.line("  coffers  on your turn, at any question: spend Coffers for +{$1} each (\"coffers 2\"; alone, 1)")
+		self.line("  villager in your Action phase, at any question: spend Villagers for +1 Action each (\"villager 2\"; alone, 1).")
+		self.line("           Playing an Action with none left spends one by itself ('villagers' too)")
 		self.line("  debt     on your turn, at any question: pay off Debt, {$1} each (\"debt 2\"; alone, all you can)")
 		self.line("  autoplay turn off answering questions for you, to be asked everything; again, back on. Lists the settings")
 		self.line("  -m       with an answer (\"2 -m\"): be asked what autoplay would answer, until a question you'd be asked anyway")

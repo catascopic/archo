@@ -1,5 +1,6 @@
 package dominion.bots
 
+import dominion.cards.ActingTroupe
 import dominion.cards.Alchemist
 import dominion.cards.Archive
 import dominion.cards.BustlingVillage
@@ -124,6 +125,7 @@ internal val NON_TERMINALS: Set<CardDef> = setOf(
 	Page, TreasureHunter, Fugitive, Champion,
 	Archive, ChariotRace, CityQuarter, Crown, Forum, Groundskeeper,
 	Encampment, Patrician, Emporium, Settlers, BustlingVillage, Villa,
+	ActingTroupe,
 )
 
 /** Actions that play another Action several times, so they need one left in hand to be worth it. */
@@ -134,6 +136,7 @@ internal val VILLAGES: Set<CardDef> = setOf(
 	Village, Festival, ShantyTown, MiningVillage, SnowyVillage, BorderVillage, Bazaar, FishingVillage, NativeVillage,
 	WorkersVillage, City, University, Crossroads, Inn, WanderingMinstrel, Fortress, BanditCamp, Madman, Necropolis,
 	DameMolly, LostCity, Port, CityQuarter, Encampment, BustlingVillage, Villa,
+	ActingTroupe, // its Villagers are spent for the Actions
 )
 
 /** What an Action does to the number of Actions a turn has left, which is what matters when buying it. */

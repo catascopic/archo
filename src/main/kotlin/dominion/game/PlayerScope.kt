@@ -520,6 +520,20 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		game.record(GameEvent.CoffersTaken(player.id, amount, player.coffers))
 	}
 
+	/** How many Villagers this player could spend right now: all of them in their own Action phase, otherwise none. */
+	val spendableVillagers: Int get() = game.villagersSpendableBy(player)
+
+	/**
+	 * "+N Villagers": puts N tokens on this player's Villagers mat, to spend for +1 Action each in
+	 * an Action phase of theirs. Like Coffers, they're the player's own, even on a turn someone else
+	 * controls (Possession), who can have them spent but doesn't take them.
+	 */
+	fun plusVillagers(amount: Int) {
+		if (amount <= 0) return
+		player.villagers += amount
+		game.record(GameEvent.VillagersTaken(player.id, amount, player.villagers))
+	}
+
 	/**
 	 * "+N Debt": takes N Debt tokens (Capital; buying a card or Event with Debt in its cost; from a
 	 * pile with Tax, [from] being that pile, for the log). While
@@ -539,6 +553,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	/** Does what this player's decider did instead of answering a question, which is then asked again. */
 	private fun doInstead(answer: Answer.Instead) = when (answer) {
 		is Answer.SpendCoffers -> spendCoffers(answer.count)
+		is Answer.SpendVillagers -> spendVillagers(answer.count)
 		is Answer.PayOffDebt -> payOffDebt(answer.count)
 		is Answer.Give -> give(answer)
 		is Answer.EndGame -> game.endByCheat(answer.by)
@@ -608,6 +623,22 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 		player.coffers -= count
 		giveBonus(Bonus.COINS, count, inLog = false) // logged as the spending, just below
 		game.record(GameEvent.CoffersSpent(player.id, count, player.coffers))
+	}
+
+	/**
+	 * Spends [count] Villager tokens for +1 Action each: a decider's [Answer.SpendVillagers], or the
+	 * Action phase's when an Action is played with none left ([Turn.actionPhase]). Only in this
+	 * player's own Action phase and no more than they have ([Game.villagersSpendableBy]), so asking
+	 * for more is a bug in the decider. It's +Actions, so after Snowy Village it gives nothing
+	 * (Snowy Village 3), though the tokens are still spent.
+	 */
+	internal fun spendVillagers(count: Int) {
+		require(count in 1..game.villagersSpendableBy(player)) {
+			"$player can't spend $count Villagers now (they may spend ${game.villagersSpendableBy(player)})"
+		}
+		player.villagers -= count
+		game.record(GameEvent.VillagersSpent(player.id, count, player.villagers))
+		giveBonus(Bonus.ACTIONS, count, inLog = false) // the spending is its log entry, just above
 	}
 
 	/**

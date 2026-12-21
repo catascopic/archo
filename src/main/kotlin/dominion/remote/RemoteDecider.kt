@@ -259,6 +259,7 @@ class RemoteDecider(
 	private suspend fun <T> receiveReply(question: ServerMessage.Question, read: (ClientMessage.Reply) -> Answer<T>): Answer<T> {
 		val id = question.id
 		val coffers = question.coffers
+		val villagers = question.villagers
 		val debt = question.debt
 		while (true) {
 			val reply = incoming.receive() as? ClientMessage.Reply ?: continue
@@ -269,6 +270,10 @@ class RemoteDecider(
 				reply is ClientMessage.SpendCoffers ->
 					if (reply.count in 1..coffers) return Answer.SpendCoffers(reply.count).also { keepNew(reply) }
 					else "You can spend 1 to $coffers Coffers now"
+				reply is ClientMessage.SpendVillagers ->
+					if (reply.count in 1..villagers) return Answer.SpendVillagers(reply.count).also { keepNew(reply) }
+					else if (villagers == 0) "You can spend Villagers only in your own Action phase"
+					else "You can spend 1 to $villagers Villagers now"
 				reply is ClientMessage.PayOffDebt ->
 					if (reply.count in 1..debt) return Answer.PayOffDebt(reply.count).also { keepNew(reply) }
 					else "You can pay off 1 to $debt Debt now"
@@ -292,6 +297,7 @@ class RemoteDecider(
 		check(reply.question == id) { "The replay went differently: question $id came where question ${reply.question} was" }
 		keep(reply)
 		if (reply is ClientMessage.SpendCoffers) return Answer.SpendCoffers(reply.count)
+		if (reply is ClientMessage.SpendVillagers) return Answer.SpendVillagers(reply.count)
 		if (reply is ClientMessage.PayOffDebt) return Answer.PayOffDebt(reply.count)
 		return try {
 			read(reply)
@@ -346,7 +352,7 @@ class RemoteDecider(
 internal fun questionMessage(game: Game, player: Player, sight: Sight, id: Int, prompt: String, ask: Ask, timeline: Int = 0) =
 	ServerMessage.Question(
 		id, player.id.index, markup(prompt), game.coffersSpendableBy(player), ask, playerView(game, sight), timeline,
-		game.debtPayableBy(player), game.asker?.name,
+		game.debtPayableBy(player), game.asker?.name, game.villagersSpendableBy(player),
 	)
 
 /**

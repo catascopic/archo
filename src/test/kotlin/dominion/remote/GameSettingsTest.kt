@@ -117,7 +117,7 @@ class GameSettingsTest {
 		assertFailsWith<BadSettings> { GameSettings(bots = bots, setup = listOf("YoungWitch:Smithy")).prepare() }  // costs $4
 		assertFailsWith<BadSettings> { GameSettings(bots = bots, cards = listOf("moat"), setup = listOf("YoungWitch:Moat")).prepare() }  // already in
 		assertFailsWith<BadSettings> { GameSettings(bots = bots, setup = listOf("Obelisk:Gardens")).prepare() }  // not an Action pile
-		assertFailsWith<BadSettings> { GameSettings(bots = bots, setup = listOf("Obelisk:Ruins")).prepare() }  // no Looter, so no Ruins
+		assertFailsWith<BadSettings> { GameSettings(bots = bots, expansions = listOf("base"), setup = listOf("Obelisk:Ruins")).prepare() }  // no Looter (the Base set has none), so no Ruins
 		assertFailsWith<BadSettings> { GameSettings(bots = bots, setup = listOf("Obelisk")).prepare() }
 		GameSettings(bots = bots, cards = listOf("marauder"), setup = listOf("Obelisk:Ruins")).prepare()
 	}

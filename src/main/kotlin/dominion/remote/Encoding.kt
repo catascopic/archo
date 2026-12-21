@@ -168,6 +168,8 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.TokensAdded -> EventData.TokensAdded(event.player.index, event.token.label, event.amount, event.pile, event.total)
 	is GameEvent.CoffersTaken -> EventData.CoffersTaken(event.player.index, event.amount, event.total)
 	is GameEvent.CoffersSpent -> EventData.CoffersSpent(event.player.index, event.amount, event.left)
+	is GameEvent.VillagersTaken -> EventData.VillagersTaken(event.player.index, event.amount, event.total)
+	is GameEvent.VillagersSpent -> EventData.VillagersSpent(event.player.index, event.amount, event.left)
 	is GameEvent.DebtTaken -> EventData.DebtTaken(event.player.index, event.amount, event.total, event.from)
 	is GameEvent.DebtPaidOff -> EventData.DebtPaidOff(event.player.index, event.amount, event.left)
 	is GameEvent.Revealed -> EventData.Revealed(event.player.index, event.cards.map(::seenCard), event.wholeHand)
@@ -223,6 +225,7 @@ internal fun playerView(game: Game, sight: Sight): PlayerView {
 				vpTokens = player.vpTokens,
 				coffers = player.coffers,
 				score = game.score(player),
+				villagers = player.villagers,
 				debt = player.debt,
 				tokens = player.extensions.shown().map(::markup),
 				boons = game.boons?.inFrontOf(player)?.map { it.name }.orEmpty(),

@@ -74,6 +74,7 @@ import dominion.cards.Province
 import dominion.cards.Rabble
 import dominion.cards.Remake
 import dominion.cards.TreasureMap
+import dominion.cards.Spices
 import dominion.cards.Rats
 import dominion.cards.Rebuild
 import dominion.cards.RoyalSeal
@@ -245,6 +246,7 @@ object BalancedBuyRules : BuyRules {
 			Idol if copiesOwned < 2 -> 12 // $2, and a Boon or a Curse for the others
 			Plunder -> 12 // a Silver that scores
 			Rocks -> 11 // a Silver that brings another
+			Spices -> 12 // a Silver with +1 Buy, and 2 Coffers when gained
 			RoyalSeal -> 11 // a Silver that can put good gains on the deck
 			Tiara, CrystalBall -> 11
 			Contraband -> 12 // $3 and +1 Buy, though the others choose what it can't buy

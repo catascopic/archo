@@ -174,6 +174,33 @@ class RemoteDeciderTest : CardTest(players = 3) {
 	}
 
 	@Test
+	fun `Villagers can be spent instead of answering in your Action phase, as many as there are`() = runBlocking {
+		alice.villagers = 2
+		val answer = async { remote.chooseCards(game, alice, trashChoice(Copper)) }
+		val question = next<ServerMessage.Question>()
+		assertEquals(2, question.villagers)
+		assertEquals(2, question.view.players[0].villagers)
+		fromClient.send(ClientMessage.SpendVillagers(question.id, 3))
+		next<ServerMessage.Rejected>()
+		fromClient.send(ClientMessage.SpendVillagers(question.id, 2))
+		assertEquals(Answer.SpendVillagers(2), answer.await())
+	}
+
+	@Test
+	fun `Villagers can't be spent outside your Action phase, though the view shows them`() = runBlocking {
+		bob.villagers = 2
+		val bobs = RemoteDecider(seat = 1, toClient, fromClient)
+		val answer = async { bobs.chooseCards(game, bob, trashChoice(Copper)) }
+		val question = next<ServerMessage.Question>()
+		assertEquals(0, question.villagers)
+		assertEquals(2, question.view.players[1].villagers)
+		fromClient.send(ClientMessage.SpendVillagers(question.id, 1))
+		next<ServerMessage.Rejected>()
+		fromClient.send(ClientMessage.Cards(question.id, emptyList()))
+		assertEquals(Answer.Chosen(emptyList()), answer.await())
+	}
+
+	@Test
 	fun `Debt can be paid off instead of answering, as much as there's Debt and $ for`() = runBlocking {
 		alice.debt = 5
 		turn.record.coins = 3

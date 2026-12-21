@@ -22,6 +22,7 @@ class ScriptedDecider : Decider {
 	private class PickAmount(val amount: Int?) : Step
 	private class Pay(val amount: Cost) : Step
 	private class Spend(val count: Int) : Step
+	private class SpendVillagers(val count: Int) : Step
 	private class PayOff(val count: Int) : Step
 	private class Give(val gift: Answer.Give) : Step
 	private class EndGame(val by: PlayerId) : Step
@@ -111,6 +112,11 @@ class ScriptedDecider : Decider {
 	 */
 	fun spendCoffers(count: Int) {
 		steps += Spend(count)
+	}
+
+	/** Instead of answering the next question, whatever it is, spend [count] Villagers. As for [spendCoffers]. */
+	fun spendVillagers(count: Int) {
+		steps += SpendVillagers(count)
 	}
 
 	/** Instead of answering the next question, whatever it is, pay off [count] Debt with $. As for [spendCoffers]. */
@@ -241,6 +247,7 @@ class ScriptedDecider : Decider {
 	private fun spending(): Answer.Instead? {
 		val instead = when (val step = steps.firstOrNull()) {
 			is Spend -> Answer.SpendCoffers(step.count)
+			is SpendVillagers -> Answer.SpendVillagers(step.count)
 			is PayOff -> Answer.PayOffDebt(step.count)
 			is Give -> step.gift
 			is EndGame -> Answer.EndGame(step.by)

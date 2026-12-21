@@ -453,6 +453,16 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	Werewolf to "In your Night phase, each other player receives the next Hex; otherwise +3 Cards.",
 	Bat to "Trash up to 2 cards from your hand; if you trashed any, exchange this for a Vampire.",
 
+	// Renaissance
+	ActingTroupe to "+4 Villagers. Trash this.",
+	Ducat to "+1 Coffers, +1 Buy. When you gain this, you can trash a Copper from your hand.",
+	Lackeys to "+2 Cards. When you gain this, +2 Villagers.",
+	Recruiter to "+2 Cards. Trash a card from your hand: +1 Villager per \$1 it costs.",
+	Sculptor to "Gain a card costing up to \$4 into your hand. If it's a Treasure, +1 Villager.",
+	SilkMerchant to "+2 Cards, +1 Buy. When you gain or trash this, +1 Coffers and +1 Villager.",
+	Spices to "\$2, +1 Buy. When you gain this, +2 Coffers.",
+	Villain to "+2 Coffers. Others with 5+ cards in hand discard one costing \$2 or more (or reveal they can't).",
+
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )
 

@@ -16,7 +16,7 @@ make_package.py makes the download to send to anyone who wants to play: a folder
 Dominion.bat, which runs it, and the same as a zip.
 
 It plays like the console game: you see the log as your player sees it, then each question,
-answered by typing, with the same commands (help, cards, supply, status, coffers, quit). The
+answered by typing, with the same commands (help, cards, supply, status, coffers, villager, quit). The
 server words the prompts, in rich text, which this client shows with the cards in it in color and the players by name;
 what the cards do is the encyclopedia's; this client words the log from the events' data (events.py), with card names
 in color, lays everything out, and checks what's typed before

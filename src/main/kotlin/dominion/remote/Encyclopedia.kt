@@ -23,6 +23,7 @@ import dominion.cards.INTRIGUE
 import dominion.cards.INTRIGUE_FIRST_EDITION
 import dominion.cards.NOCTURNE
 import dominion.cards.NOCTURNE_NON_SUPPLY
+import dominion.cards.RENAISSANCE
 import dominion.cards.PREVIEW
 import dominion.cards.PRIZES
 import dominion.cards.PROSPERITY
@@ -177,6 +178,7 @@ private val SETS = listOf(
 	SetContents("Adventures", ADVENTURES, loose = TRAVELLER_UPGRADES, events = ADVENTURES_EVENTS),
 	SetContents("Empires", EMPIRES, events = EMPIRES_EVENTS, landmarks = EMPIRES_LANDMARKS),
 	SetContents("Nocturne", NOCTURNE, loose = NOCTURNE_NON_SUPPLY, boons = BOONS, hexes = HEXES, states = STATES),
+	SetContents("Renaissance", RENAISSANCE),
 	SetContents("Preview", PREVIEW),
 )
 

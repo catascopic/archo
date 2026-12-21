@@ -173,6 +173,12 @@ sealed interface GameEvent {
 	/** [player] spent [amount] Coffers tokens for +$[amount], and has [left]. */
 	data class CoffersSpent(val player: PlayerId, val amount: Int, val left: Int) : GameEvent
 
+	/** [player] took [amount] Villager tokens, and now has [total]. */
+	data class VillagersTaken(val player: PlayerId, val amount: Int, val total: Int) : GameEvent
+
+	/** [player] spent [amount] Villager tokens for +[amount] Actions, and has [left]. */
+	data class VillagersSpent(val player: PlayerId, val amount: Int, val left: Int) : GameEvent
+
 	/**
 	 * [player] took [amount] Debt tokens, and now has [total] (Empires: bought a card with Debt in
 	 * its cost, Capital): from the [from] pile, if from one (Tax).
