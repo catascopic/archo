@@ -3,6 +3,7 @@ package dominion.cards
 import dominion.game.CardDef
 import dominion.game.CardTest
 import dominion.game.GameEvent
+import dominion.game.Phase
 import dominion.game.PlayerScope
 import dominion.game.defs
 import dominion.game.put
@@ -15,14 +16,18 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The Renaissance cards of round 1, which need only Coffers and Villagers. Alice plays them on her
- * turn. Villagers themselves are in [VillagersTest].
+ * The Renaissance Kingdom cards without Artifacts or Projects. Alice plays them on her turn.
+ * Villagers themselves are in [VillagersTest].
  *
  * Rules: each card's Card Reference entry.
  */
 class RenaissanceTest : CardTest(
 	players = 3,
-	kingdom = listOf(ActingTroupe, Ducat, Lackeys, Recruiter, Sculptor, SilkMerchant, Spices, Villain, Village, Bridge, Transmute),
+	kingdom = listOf(
+		ActingTroupe, Ducat, Lackeys, Recruiter, Sculptor, SilkMerchant, Spices, Villain,
+		Experiment, Hideout, Inventor, MountainVillage, OldWitch, Patron, Priest, Scholar, Seer,
+		Village, Bridge, Transmute, Bureaucrat, Chapel,
+	),
 ) {
 
 	// ---- Acting Troupe ----
@@ -225,5 +230,243 @@ class RenaissanceTest : CardTest(
 		play(Villain)
 		assertEquals(listOf<CardDef>(Silver), bob.discard.defs())
 		assertEquals(1, bob.script.cardChoices.single().options.size)
+	}
+
+	// ---- Experiment ----
+
+	@Test
+	fun `Experiment is +2 Cards and +1 Action, and returns to its pile`() {
+		game.put(alice.deck, Copper, Copper, Copper)
+		val pile = game.supply.pileFor(Experiment)!!.size
+		play(Experiment)
+		assertEquals(2, alice.hand.size)
+		assertEquals(2, turn.actions)
+		assertTrue(alice.inPlay.isEmpty())
+		assertEquals(pile + 1, game.supply.pileFor(Experiment)!!.size)
+	}
+
+	@Test
+	fun `Throne Room on Experiment plays it twice, though it returned the first time`() {
+		game.put(alice.deck, Copper, Copper, Copper, Copper, Copper)
+		game.put(alice.hand, Experiment)
+		val pile = game.supply.pileFor(Experiment)!!.size
+		alice.script.pick(Experiment)
+		play(ThroneRoom)
+		assertEquals(4, alice.hand.size)
+		assertEquals(3, turn.actions)
+		assertEquals(pile + 1, game.supply.pileFor(Experiment)!!.size, "returned once")
+	}
+
+	@Test
+	fun `gaining an Experiment gains another, whose own when-gain doesn't happen`() {
+		val pile = game.supply.pileFor(Experiment)!!.size
+		runBlocking { alice.gains(Experiment) }
+		assertEquals(listOf<CardDef>(Experiment, Experiment), alice.discard.defs())
+		assertEquals(pile - 2, game.supply.pileFor(Experiment)!!.size)
+	}
+
+	// ---- Hideout ----
+
+	@Test
+	fun `Hideout is +1 Card and +2 Actions, and trashing a Victory card with it gains a Curse`() {
+		game.put(alice.deck, Copper)
+		game.put(alice.hand, Estate)
+		alice.script.pick(Estate)
+		play(Hideout)
+		assertEquals(3, turn.actions)
+		assertEquals(listOf<CardDef>(Copper), alice.hand.defs())
+		assertEquals(listOf<CardDef>(Curse), alice.discard.defs())
+	}
+
+	@Test
+	fun `Hideout trashing a card that isn't a Victory card gains nothing`() {
+		game.put(alice.hand, Copper)
+		alice.script.pick(Copper)
+		play(Hideout)
+		assertTrue(alice.discard.isEmpty())
+	}
+
+	// ---- Inventor ----
+
+	@Test
+	fun `Inventor gains a card costing up to $4, then cards cost $1 less this turn`() {
+		alice.script.pick(Silver)
+		play(Inventor)
+		assertEquals(listOf<CardDef>(Silver), alice.discard.defs())
+		assertEquals(2, game.costOf(Silver).coins)
+	}
+
+	@Test
+	fun `a second Inventor gains with the first's reduction, and the reductions add up`() {
+		alice.script.pick(Silver)
+		play(Inventor)
+		alice.script.pick(Duchy) // $5, less $1
+		play(Inventor)
+		assertEquals(listOf<CardDef>(Silver, Duchy), alice.discard.defs())
+		assertEquals(1, game.costOf(Silver).coins)
+	}
+
+	// ---- Mountain Village ----
+
+	@Test
+	fun `Mountain Village takes a card of your choice from your discard pile into your hand`() {
+		game.put(alice.deck, Copper)
+		game.put(alice.discard, Estate, Gold)
+		alice.script.pick(Gold)
+		play(MountainVillage)
+		assertEquals(3, turn.actions)
+		assertEquals(listOf<CardDef>(Gold), alice.hand.defs())
+		assertEquals(listOf<CardDef>(Copper), alice.deck.defs(), "no card drawn")
+	}
+
+	@Test
+	fun `Mountain Village with an empty discard pile draws a card instead`() {
+		game.put(alice.deck, Silver)
+		play(MountainVillage)
+		assertEquals(listOf<CardDef>(Silver), alice.hand.defs())
+	}
+
+	// ---- Old Witch ----
+
+	@Test
+	fun `Old Witch is +3 Cards, and each other player gains a Curse and may trash one from their hand`() {
+		game.put(alice.deck, Copper, Copper, Copper)
+		game.put(bob.hand, Curse, Copper)
+		bob.script.pick(Curse)
+		play(OldWitch)
+		assertEquals(3, alice.hand.size)
+		assertEquals(listOf<CardDef>(Curse), bob.discard.defs())
+		assertEquals(listOf<CardDef>(Copper), bob.hand.defs())
+		assertEquals(listOf<CardDef>(Curse), carol.discard.defs())
+	}
+
+	@Test
+	fun `Old Witch's victims may trash a Curse with none left to gain, or keep it`() {
+		for (curse in game.supply.pileFor(Curse)!!.toList()) game.trash(curse)
+		game.put(bob.hand, Curse)
+		game.put(carol.hand, Curse)
+		bob.script.pick(Curse)
+		carol.script.pickNothing()
+		play(OldWitch)
+		assertTrue(bob.hand.isEmpty())
+		assertEquals(listOf<CardDef>(Curse), carol.hand.defs())
+	}
+
+	// ---- Patron ----
+
+	@Test
+	fun `Patron is +1 Villager and +$2`() {
+		play(Patron)
+		assertEquals(1, alice.villagers)
+		assertEquals(2, turn.coins)
+		assertEquals(0, alice.coffers, "playing it isn't revealing it")
+	}
+
+	@Test
+	fun `Patrons revealed in your Action phase give +1 Coffers each (Seer)`() {
+		game.put(alice.deck, Patron, Patron, Silver, Copper)
+		play(Seer)
+		assertEquals(2, alice.coffers)
+		assertEquals(listOf<CardDef>(Copper, Silver, Patron, Patron), alice.hand.defs())
+	}
+
+	@Test
+	fun `Patron revealed with your hand in another player's Action phase gives you +1 Coffers (Bureaucrat)`() {
+		game.put(bob.hand, Patron, Copper)
+		play(Bureaucrat)
+		assertEquals(1, bob.coffers)
+		assertEquals(0, alice.coffers)
+	}
+
+	@Test
+	fun `Patron revealed outside an Action phase gives nothing`() {
+		val patron = game.put(alice.hand, Patron).single()
+		turn.record.phase = Phase.BUY
+		runBlocking { PlayerScope(game, alice).reveal(patron) }
+		assertEquals(0, alice.coffers)
+	}
+
+	@Test
+	fun `Patron revealed by another player's reveal isn't yours to answer`() {
+		val patron = game.put(bob.hand, Patron).single()
+		runBlocking { PlayerScope(game, alice).reveal(patron) }
+		assertEquals(0, bob.coffers)
+		assertEquals(0, alice.coffers)
+	}
+
+	@Test
+	fun `discarding or trashing Patron isn't revealing it`() {
+		game.put(alice.hand, Patron, Patron)
+		alice.script.pick(Patron)
+		play(Chapel)
+		runBlocking { PlayerScope(game, alice).discardAll(alice.hand.toList()) }
+		assertEquals(0, alice.coffers)
+	}
+
+	// ---- Priest ----
+
+	@Test
+	fun `Priest is +$2 and trashes a card, which gives nothing, but later trashes this turn give +$2 each`() {
+		game.put(alice.hand, Copper, Estate, Estate)
+		alice.script.pick(Copper)
+		play(Priest)
+		assertEquals(2, turn.coins)
+		alice.script.pick(Estate, Estate)
+		play(Chapel)
+		assertEquals(6, turn.coins)
+	}
+
+	@Test
+	fun `Throne Room on Priest, the second play's trash gets the first's +$2, and each Priest gives its own after`() {
+		game.put(alice.hand, Priest, Copper, Copper, Estate)
+		alice.script.pick(Priest)
+		alice.script.pick(Copper)
+		alice.script.pick(Copper)
+		play(ThroneRoom)
+		assertEquals(6, turn.coins) // +$2, +$2, and +$2 for the second trash
+		alice.script.pick(Estate)
+		play(Chapel)
+		assertEquals(10, turn.coins)
+	}
+
+	@Test
+	fun `Priest with nothing to trash still gives +$2 and sets up its ability`() {
+		play(Priest)
+		assertEquals(2, turn.coins)
+		game.put(alice.hand, Estate)
+		alice.script.pick(Estate)
+		play(Chapel)
+		assertEquals(4, turn.coins)
+	}
+
+	// ---- Scholar ----
+
+	@Test
+	fun `Scholar discards your hand, then draws 7`() {
+		game.put(alice.deck, *Array(8) { Copper })
+		game.put(alice.hand, Estate, Silver)
+		play(Scholar)
+		assertEquals(7, alice.hand.size)
+		assertEquals(listOf<CardDef>(Estate, Silver), alice.discard.defs().sortedBy { it.name })
+	}
+
+	@Test
+	fun `Scholar with an empty hand still draws 7`() {
+		game.put(alice.deck, *Array(8) { Copper })
+		play(Scholar)
+		assertEquals(7, alice.hand.size)
+	}
+
+	// ---- Seer ----
+
+	@Test
+	fun `Seer draws 1, takes the revealed cards costing $2 to $4, and puts the rest back in the order chosen`() {
+		game.put(alice.deck, Copper, Gold, Transmute, Estate, Village)
+		alice.script.order(Gold, Transmute)
+		play(Seer)
+		assertEquals(2, turn.actions)
+		assertEquals(listOf<CardDef>(Village, Estate), alice.hand.defs())
+		// Transmute costs $0 and a Potion: not from $2 to $4. Gold costs $6.
+		assertEquals(listOf<CardDef>(Copper, Transmute, Gold), alice.deck.defs())
 	}
 }

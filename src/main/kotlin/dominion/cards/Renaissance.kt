@@ -2,22 +2,31 @@ package dominion.cards
 
 import dominion.game.Action
 import dominion.game.AnyCard
+import dominion.game.Card
+import dominion.game.CardPhrase
 import dominion.game.CardType
 import dominion.game.KingdomCard
 import dominion.game.KingdomPile
+import dominion.game.Occurrence
+import dominion.game.Phase
 import dominion.game.Play
 import dominion.game.PlayerScope
+import dominion.game.Purpose
+import dominion.game.Response
 import dominion.game.Tracked
 import dominion.game.Treasure
+import dominion.game.Trigger
 import dominion.game.WhenGainOrTrashThis
 import dominion.game.WhenGainThis
 import dominion.game.atLeast
 import dominion.game.attack
+import dominion.game.between
 import dominion.game.named
 
 // Renaissance (2018, with the errata since), added in rounds: see IDEAS.md, "Renaissance". Every
 // card is its current version; the set had no new edition, so there's no 1st-edition section.
-// Round 1 is Villagers, and the cards that need only Coffers and Villagers.
+// Round 1 is Villagers, and the cards that need only Coffers and Villagers; round 2, cards that
+// need little else (Patron, a reveal that other cards answer).
 
 // ---- Coffers and Villagers ----
 
@@ -119,7 +128,136 @@ object Villain : KingdomCard("Villain", 5, CardType.ATTACK), Action {
 	}
 }
 
+// ---- Cards that need little else ----
+
+/**
+ * +2 Cards, +1 Action, and return this to its pile. Played by a throne-room, the second play
+ * gives the same, though it was returned the first time: the return just doesn't happen again.
+ * When you gain it, you gain another, whose own when-gain doesn't happen (Experiment).
+ */
+object Experiment : KingdomCard("Experiment", 3), Action, WhenGainThis {
+	override suspend fun Play.effect() {
+		plusCards(2)
+		plusActions(1)
+		returnToPile(thisCard)
+	}
+
+	override suspend fun PlayerScope.whenGainThis(card: Tracked) {
+		gainWithoutItsWhenGain(Experiment)
+	}
+}
+
+/** +1 Card, +2 Actions. Trash a card from your hand, and gain a Curse if it was a Victory card. */
+object Hideout : KingdomCard("Hideout", 4), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(2)
+		val trashed = trashFromHand(AnyCard) ?: return
+		if (game.isType(trashed, CardType.VICTORY)) gain(Curse)
+	}
+}
+
+/**
+ * Gain a card costing up to $4; then cards cost $1 less for the rest of the turn. That's after
+ * the gain, so not for it nor its when-gain abilities; played again, the first play's reduction
+ * applies to the second's gain (Inventor).
+ */
+object Inventor : KingdomCard("Inventor", 4), Action {
+	override suspend fun Play.effect() {
+		gainCardCostingUpTo(4)
+		thisTurn { reduceCosts(1) }
+	}
+}
+
+/**
+ * +2 Actions. Take a card of your choice from your discard pile into your hand; with none there,
+ * +1 Card instead (Mountain Village: "if you can't").
+ */
+object MountainVillage : KingdomCard("Mountain Village", 4), Action {
+	override suspend fun Play.effect() {
+		plusActions(2)
+		val taken = chooseCard(AnyCard, discardPile, Purpose.TAKE_INTO_HAND, optional = false)
+		if (taken == null) plusCards(1) else putIntoHand(taken)
+	}
+}
+
+/**
+ * +3 Cards. Each other player gains a Curse, even with none left to gain, and may then trash a
+ * Curse from their hand (Old Witch).
+ */
+object OldWitch : KingdomCard("Old Witch", 5, CardType.ATTACK), Action {
+	override suspend fun Play.effect() {
+		plusCards(3)
+		attack {
+			gain(Curse)
+			trashFromHand(named(Curse), optional = true)
+		}
+	}
+}
+
+/**
+ * +1 Villager, +$2. When an effect makes you reveal it, in any player's Action phase (the start
+ * of a turn included), +1 Coffers: once for each Patron revealed. Discarding or trashing it,
+ * though everyone sees it, isn't revealing it (Patron).
+ */
+object Patron : KingdomCard("Patron", 4, CardType.REACTION), Action, Trigger {
+	override suspend fun Play.effect() {
+		plusVillagers(1)
+		plusCoins(2)
+	}
+
+	override fun PlayerScope.onCardsRevealed(occurrence: Occurrence.CardsRevealed, card: Card): Response? =
+		// You revealing it, and it yours: wherever it is, a zone of yours (a hand, cards set aside to reveal).
+		if (occurrence.revealer == player && card in occurrence.revealed && game.ownerOf(card) == player &&
+			game.currentTurn?.phase == Phase.ACTION
+		) {
+			// Each Patron's +1 Coffers is the same, so which goes first can't matter.
+			Response(card, mandatory = true, orderCantMatter = true) { plusCoffers(1) }
+		} else {
+			null
+		}
+}
+
+/**
+ * +$2. Trash a card from your hand. Then for the rest of the turn, each card you trash gives
+ * +$2: not the one this play trashed, which came first, but a second Priest's, yes; more than
+ * one Priest, and each gives its +$2 (Priest).
+ */
+object Priest : KingdomCard("Priest", 4), Action {
+	enum class Phrases : CardPhrase { WHEN_YOU_TRASH }
+
+	override suspend fun Play.effect() {
+		plusCoins(2)
+		trashFromHand(AnyCard)
+		thisTurn { whenTrashes(player, about = Phrases.WHEN_YOU_TRASH) { plusCoins(2) } }
+	}
+}
+
+/** Discard your hand, even an empty one, then +7 Cards (Scholar). */
+object Scholar : KingdomCard("Scholar", 5), Action {
+	override suspend fun Play.effect() {
+		discardAll(hand.toList())
+		plusCards(7)
+	}
+}
+
+/**
+ * +1 Card, +1 Action. Reveal the top 3 cards of your deck, put those costing from $2 to $4 into
+ * your hand, and the rest back in any order. A card costing $2 to $4 with a Potion or Debt in its
+ * cost isn't "from $2 to $4" (Seer: card costs).
+ */
+object Seer : KingdomCard("Seer", 5), Action {
+	override suspend fun Play.effect() {
+		plusCards(1)
+		plusActions(1)
+		val revealed = revealFromDeck(3)
+		putAllIntoHand(revealed.filter { (AnyCard costing between(2, 4)).matches(game, it) })
+		putBackInAnyOrder(revealed.toList())
+	}
+}
+
 /** The Renaissance Kingdom cards we have so far. */
 val RENAISSANCE: List<KingdomPile> = listOf(
 	ActingTroupe, Ducat, Lackeys, Recruiter, Sculptor, SilkMerchant, Spices, Villain,
+	Experiment, Hideout, Inventor, MountainVillage, OldWitch, Patron, Priest, Scholar, Seer,
 )

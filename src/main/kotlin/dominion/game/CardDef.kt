@@ -462,6 +462,9 @@ interface Trigger {
 	 */
 	fun PlayerScope.onCardDiscarded(occurrence: Occurrence.CardDiscarded, card: Card): Response? = null
 
+	/** Someone has just revealed cards, [card] perhaps among them (Patron: "when something causes you to reveal this"). */
+	fun PlayerScope.onCardsRevealed(occurrence: Occurrence.CardsRevealed, card: Card): Response? = null
+
 	/**
 	 * A turn is starting. (Durations don't need this: what they set up is asked for separately.
 	 * It's for cards that do something at the start of every turn while somewhere.)

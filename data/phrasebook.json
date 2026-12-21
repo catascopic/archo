@@ -593,6 +593,11 @@
       "SILVER_AND_GOLD": "{card:Silver} and {card:Gold} make {$1}"
     }
   },
+  "Priest": {
+    "phrases": {
+      "WHEN_YOU_TRASH": "+{$2} for each card you trash"
+    }
+  },
   "Snowy Village": {
     "phrases": {
       "NO_ACTIONS": "+Actions give nothing"

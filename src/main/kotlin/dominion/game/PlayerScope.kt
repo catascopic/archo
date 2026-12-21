@@ -706,7 +706,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	suspend fun trashFromDeck(): Card? = game.topOfDeck(player)?.also { trash(it) }
 
 	/** Reveals the top card of the deck into [into], for effects that reveal one at a time (Saboteur). */
-	fun revealNextFromDeck(into: Zone): Card? =
+	suspend fun revealNextFromDeck(into: Zone): Card? =
 		game.moveFromDeck(player, 1, into, MoveReason.PUT).singleOrNull()?.also { reveal(it) }
 
 	/**
@@ -716,7 +716,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * empty too, the dig stops with what it found. Nothing is done with the cards: the card
 	 * that dug moves them, usually [Dig.found] first and then whatever is left (`discardAll(dig)`).
 	 */
-	fun digFor(count: Int = 1, filter: (Card) -> Boolean): Dig {
+	suspend fun digFor(count: Int = 1, filter: (Card) -> Boolean): Dig {
 		val revealed = newSetAsideZone(REVEALED)
 		val found = mutableListOf<Card>()
 		while (found.size < count) {
@@ -742,7 +742,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** Reveals up to [count] cards from the top of the deck, setting them aside while they're handled. */
-	fun revealFromDeck(count: Int): Zone {
+	suspend fun revealFromDeck(count: Int): Zone {
 		val revealed = newSetAsideZone(REVEALED)
 		game.moveFromDeck(player, count, revealed, MoveReason.PUT)
 		reveal(revealed.toList())
@@ -964,18 +964,26 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 */
 	fun lessThan(card: CardDef): CostLimit = lessThan(costOf(card))
 
-	fun reveal(card: Card) = reveal(listOf(card))
+	suspend fun reveal(card: Card) = reveal(listOf(card))
 
-	fun reveal(cards: List<Card>) {
-		if (cards.isNotEmpty()) game.record(GameEvent.Revealed(player.id, cards))
+	/**
+	 * The one route for revealing: records it, then lets abilities that answer a reveal respond
+	 * (Patron), in one window for all the cards, wherever they are.
+	 */
+	suspend fun reveal(cards: List<Card>) {
+		if (cards.isEmpty()) return
+		game.record(GameEvent.Revealed(player.id, cards))
+		game.respondTo(Occurrence.CardsRevealed(player, cards))
 	}
 
 	/**
 	 * Reveals the whole hand (Bureaucrat, Cutpurse, Shanty Town). Unlike [reveal], an empty hand
 	 * is revealed too: what a hand reveal shows is what isn't in it.
 	 */
-	fun revealHand() {
-		game.record(GameEvent.Revealed(player.id, hand.toList(), wholeHand = true))
+	suspend fun revealHand() {
+		val cards = hand.toList()
+		game.record(GameEvent.Revealed(player.id, cards, wholeHand = true))
+		if (cards.isNotEmpty()) game.respondTo(Occurrence.CardsRevealed(player, cards))
 	}
 
 	// ---- Decisions ----

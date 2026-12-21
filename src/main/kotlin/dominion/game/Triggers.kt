@@ -93,6 +93,16 @@ sealed interface Occurrence {
 		override val subjects: List<Card> get() = listOf(discarded.card)
 	}
 
+	/**
+	 * [revealer] just revealed [revealed], wherever they are (from the hand, the deck, the discard
+	 * pile), because an effect told them to. They're all one reveal: what answers it (Patron) does
+	 * so once for each of its cards revealed.
+	 */
+	class CardsRevealed(val revealer: Player, val revealed: List<Card>) : Occurrence {
+		override val firstPlayer: Player get() = revealer
+		override val subjects: List<Card> get() = revealed
+	}
+
 	/** [player]'s Buy phase is starting, before any Treasure is played: what's for then happens now (Arena). */
 	class BuyPhaseStarting(val player: Player) : Occurrence {
 		override val firstPlayer: Player get() = player
@@ -361,6 +371,7 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence, inEffect: List<Abili
 				is Occurrence.CardGained -> onCardGained(occurrence, card)
 				is Occurrence.CardTrashed -> onCardTrashed(occurrence, card)
 				is Occurrence.CardDiscarded -> onCardDiscarded(occurrence, card)
+				is Occurrence.CardsRevealed -> onCardsRevealed(occurrence, card)
 				is Occurrence.TurnStarting -> onTurnStarting(occurrence, card)
 				is Occurrence.BuyPhaseEnded -> onBuyPhaseEnded(occurrence, card)
 				is Occurrence.TurnStartingFirst, is Occurrence.BuyPhaseStarting, is Occurrence.CleanUpStarting, is Occurrence.TurnEnding -> null
@@ -393,6 +404,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		is Occurrence.CardGained -> "${who(occurrence.gainer)} gained ${occurrence.gained.card.token}. $next"
 		is Occurrence.CardTrashed -> "${who(occurrence.trasher)} trashed ${names(occurrences)}. $next"
 		is Occurrence.CardDiscarded -> "${who(occurrence.discarder)} discarded ${names(occurrences)}. $next"
+		is Occurrence.CardsRevealed -> "${who(occurrence.revealer)} revealed ${occurrence.revealed.joinToString { it.token }}. $next"
 		is Occurrence.TurnStartingFirst, is Occurrence.TurnStarting -> "Start of your turn. $next"
 		is Occurrence.BuyPhaseStarting -> "Start of your Buy phase. $next"
 		is Occurrence.BuyPhaseEnded -> "End of your Buy phase. $next"
@@ -410,6 +422,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 			is Occurrence.CardGained -> it.gained.card
 			is Occurrence.CardTrashed -> it.trashed.card
 			is Occurrence.CardDiscarded -> it.discarded.card
+			is Occurrence.CardsRevealed -> it.revealed.singleOrNull()
 			is Occurrence.TurnStartingFirst, is Occurrence.TurnStarting, is Occurrence.TurnEnding, is Occurrence.TurnEnded,
 			is Occurrence.BuyPhaseStarting, is Occurrence.BuyPhaseEnded, is Occurrence.CleanUpStarting -> null
 		}
@@ -457,6 +470,7 @@ private fun occasionOf(occurrences: List<Occurrence>): Occasion {
 		is Occurrence.CardGained -> Occasion(Occasion.Kind.CARD_GAINED, by, listOf(first.gained.card.def))
 		is Occurrence.CardTrashed -> Occasion(Occasion.Kind.CARD_TRASHED, by, occurrences.flatMap { it.subjects }.map { it.def })
 		is Occurrence.CardDiscarded -> Occasion(Occasion.Kind.CARD_DISCARDED, by, occurrences.flatMap { it.subjects }.map { it.def })
+		is Occurrence.CardsRevealed -> Occasion(Occasion.Kind.CARDS_REVEALED, by, first.revealed.map { it.def })
 		is Occurrence.TurnStartingFirst, is Occurrence.TurnStarting -> Occasion(Occasion.Kind.TURN_STARTING, by)
 		is Occurrence.BuyPhaseStarting -> Occasion(Occasion.Kind.BUY_PHASE_STARTING, by)
 		is Occurrence.BuyPhaseEnded -> Occasion(Occasion.Kind.BUY_PHASE_ENDED, by)

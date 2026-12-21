@@ -626,7 +626,7 @@ sealed interface Ask {
 
 /**
  * What set off a response window, for a question in one (step "react"): [kind] is what happened
- * ("attackPlayed", "cardPlayed", "cardBought", "cardGained", "cardTrashed", "cardDiscarded", "turnStarting",
+ * ("attackPlayed", "cardPlayed", "cardBought", "cardGained", "cardTrashed", "cardDiscarded", "cardsRevealed", "turnStarting",
  * "buyPhaseStarting", "buyPhaseEnded", "cleanUpStarting", "turnEnding", "turnEnded"), [player] the seat whose
  * doing or turn it was, and [cards] what it was about: the card played, bought or gained, or the cards
  * trashed or discarded together.

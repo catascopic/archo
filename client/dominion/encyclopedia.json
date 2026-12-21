@@ -4637,6 +4637,80 @@
         "text": [
           "+2 Coffers\nEach other player with 5 or more cards in hand discards one costing {$2} or more (or reveals they can't)."
         ]
+      },
+      {
+        "name": "Experiment",
+        "cost": { "coins": 3 },
+        "types": ["Action"],
+        "text": [
+          "+2 Cards\n+1 Action\nReturn this to its pile.",
+          "When you gain this, gain another {card:Experiment} (that doesn't come with another)."
+        ]
+      },
+      {
+        "name": "Hideout",
+        "cost": { "coins": 4 },
+        "types": ["Action"],
+        "text": [
+          "+1 Card\n+2 Actions\nTrash a card from your hand. If it's a Victory card, gain a {card:Curse}."
+        ]
+      },
+      {
+        "name": "Inventor",
+        "cost": { "coins": 4 },
+        "types": ["Action"],
+        "text": [
+          "Gain a card costing up to {$4}, then cards cost {$1} less this turn."
+        ]
+      },
+      {
+        "name": "Mountain Village",
+        "cost": { "coins": 4 },
+        "types": ["Action"],
+        "text": [
+          "+2 Actions\nLook through your discard pile and put a card from it into your hand; if you can't, +1 Card."
+        ]
+      },
+      {
+        "name": "Old Witch",
+        "cost": { "coins": 5 },
+        "types": ["Action", "Attack"],
+        "text": [
+          "+3 Cards\nEach other player gains a {card:Curse} and may trash a {card:Curse} from their hand."
+        ]
+      },
+      {
+        "name": "Patron",
+        "cost": { "coins": 4 },
+        "types": ["Action", "Reaction"],
+        "text": [
+          "+1 Villager\n+{$2}",
+          "When something causes you to reveal this (using the word \"reveal\") in an Action phase, +1 Coffers."
+        ]
+      },
+      {
+        "name": "Priest",
+        "cost": { "coins": 4 },
+        "types": ["Action"],
+        "text": [
+          "+{$2}\nTrash a card from your hand. For the rest of this turn, when you trash a card, +{$2}."
+        ]
+      },
+      {
+        "name": "Scholar",
+        "cost": { "coins": 5 },
+        "types": ["Action"],
+        "text": [
+          "Discard your hand. +7 Cards."
+        ]
+      },
+      {
+        "name": "Seer",
+        "cost": { "coins": 5 },
+        "types": ["Action"],
+        "text": [
+          "+1 Card\n+1 Action\nReveal the top 3 cards of your deck. Put the ones costing from {$2} to {$4} into your hand. Put the rest back in any order."
+        ]
       }
     ]
   },

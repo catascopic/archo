@@ -3053,7 +3053,7 @@ are all in.
      terminal. The balanced bot buys Spices as a Silver with more; Ducat and Lackeys cost $2,
      and like any card under $3 it doesn't buy them.
 2. **Cards that need little else.** Scholar, Seer, Hideout, Mountain Village, Old Witch,
-   Experiment, Priest, Inventor, Patron. New:
+   Experiment, Priest, Inventor, Patron. **Done**, as planned; the notes below are as built. New:
    - Experiment's "unless gained with Experiment" is Port's `gainWithoutItsWhenGain`. It's
      returned to its pile after its instructions, as Encampment is, and the lose-track rule
      covers a throne-room playing it.
@@ -3066,6 +3066,19 @@ are all in.
      a Reaction such as Moat), which records `GameEvent.Revealed` and now also opens a window for
      a new occurrence, `CardsRevealed`. Patron answers it while any player's Action phase is on
      (2022), once for each Patron revealed. The bots need nothing new for this.
+
+   As built, a few things the plan didn't say:
+   - The reveal functions (`reveal`, `revealHand`, `revealFromDeck`, `revealNextFromDeck`,
+     `digFor`) are `suspend` now, since a window can ask questions. Every caller already was.
+   - Patron answers only for its owner's reveal of it: a reveal of another player's card, were
+     anything to do one, gives nobody Coffers.
+   - Experiment returns itself as Spoils does, straight away, not at the start of Clean-up as
+     Encampment does: "return this to its pile" is one of its instructions.
+   - A response window for a reveal says so to clients as the occasion `cardsRevealed`, a new
+     value of a string, which an older client shows like any other; so no new protocol.
+   - Bots: Experiment, Hideout, Mountain Village, Seer and Patron (whose Villager pays back its
+     Action) are non-terminals; Hideout and Mountain Village villages. Hideout and Priest play
+     only with junk to trash, as other cards that must trash do (`MUST_TRASH`).
 3. **Abilities set up for later.** Cargo Ship, Research, Improve, Scepter. New:
    - Cargo Ship is a Duration only while it holds a card. Its "once this turn, when you gain a
      card, you may set it aside" is a once-only `whenGains` for the turn (Charm's `nextTimeOnly`).

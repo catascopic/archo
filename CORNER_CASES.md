@@ -1417,6 +1417,30 @@ Possession 4.* (`VillaTest`, `VillaArenaTest`, `DonateTest`, `PossessionTest`)
   Potion doesn't qualify, nor an Estate after Bridge, while a Silver still does. A victim with none
   reveals their hand; one with fewer than 5 cards isn't asked. *Villain.*
 
+#### Renaissance's cards that need little else
+*Rules: each card's entry; Advanced timing rules: Effects are immediate.* `RenaissanceTest`.
+
+- **Throne Room on Experiment gives +4 Cards and +2 Actions**, returning it to its pile once: the
+  second play can't move it. Gaining one gains a second, whose own when-gain doesn't happen.
+  *Experiment.*
+- **Hideout gains a Curse only for a trashed Victory card.**
+- **Inventor's reduction comes after its gain**, so not for that gain; a second Inventor gains
+  with the first's reduction ($5 Duchy for "up to $4"), and the reductions add up. *Inventor.*
+- **Mountain Village draws only when the discard pile is empty**: with any card there, one is
+  taken into the hand. *Mountain Village.*
+- **Old Witch's victims may trash a Curse even with none left to gain.** *Old Witch.*
+- **Patron gives +1 Coffers for each Patron its owner is made to reveal, in any player's Action
+  phase**: from the deck (Seer), with the whole hand on another player's turn (Bureaucrat). Not
+  in the Buy phase, not when discarded or trashed, and not to whoever reveals another player's
+  card. Every reveal goes through one route, which opens a window for it (`CardsRevealed`).
+  *Patron.*
+- **Priest doesn't give +$2 for its own trash**, which comes before its ability; a second play
+  (Throne Room) gets the first's +$2 for its trash, and afterwards each card trashed gives +$2 per
+  Priest played. With nothing to trash, it still sets up the ability. *Priest.*
+- **Scholar draws 7 with an empty hand too.** *Scholar.*
+- **Seer's "costing from $2 to $4" leaves out a Potion or Debt in a cost** (Transmute, $0P). The
+  rest go back in the order chosen. *Seer: card costs.*
+
 ### What each player sees
 *Rules: Locations in the game: Open information to all players; Open information to you only;
 Discarding cards.* Which card moved, by player (`Sight`; `SightTest`), and how the log words

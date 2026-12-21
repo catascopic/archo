@@ -462,6 +462,15 @@ private val SUMMARIES: Map<CardDef, String> = mapOf(
 	SilkMerchant to "+2 Cards, +1 Buy. When you gain or trash this, +1 Coffers and +1 Villager.",
 	Spices to "\$2, +1 Buy. When you gain this, +2 Coffers.",
 	Villain to "+2 Coffers. Others with 5+ cards in hand discard one costing \$2 or more (or reveal they can't).",
+	Experiment to "+2 Cards, +1 Action. Return this to its pile. When you gain this, gain another (just the one).",
+	Hideout to "+1 Card, +2 Actions. Trash a card from your hand; if it's a Victory card, gain a Curse.",
+	Inventor to "Gain a card costing up to \$4, then cards cost \$1 less this turn.",
+	MountainVillage to "+2 Actions. Take a card from your discard pile into your hand, or +1 Card if you can't.",
+	OldWitch to "+3 Cards. Others gain a Curse, and can trash a Curse from their hand.",
+	Patron to "+1 Villager, +\$2. When you're made to reveal this in an Action phase, +1 Coffers.",
+	Priest to "+\$2. Trash a card from your hand. For the rest of this turn, +\$2 for each card you trash.",
+	Scholar to "Discard your hand. +7 Cards.",
+	Seer to "+1 Card, +1 Action. Reveal your top 3 cards; those costing \$2 to \$4 go into your hand, the rest back.",
 
 	SnowyVillage to "+1 Card, +4 Actions, +1 Buy. For the rest of this turn, any more +Actions you'd get are ignored.",
 )
