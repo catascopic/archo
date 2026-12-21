@@ -645,10 +645,14 @@ object CropRotation : Project("Crop Rotation", 6) {
 	}
 }
 
-/** During your turns, cards cost $1 less (not Events or Projects, which nothing changes). */
+/**
+ * During your turns, cards cost $1 less (not Events or Projects, which nothing changes). A Project's
+ * abilities are worked out afresh each time they're looked for, so the reduction is there only
+ * while it's its owner's turn.
+ */
 object Canal : Project("Canal", 7) {
 	override fun OngoingScope.forOwners() {
-		reduceCosts(1, onlyOnYourTurns = true)
+		if (isYourTurn()) reduceCosts(1)
 	}
 }
 

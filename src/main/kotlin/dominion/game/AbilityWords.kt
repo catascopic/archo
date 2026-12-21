@@ -13,7 +13,7 @@ private fun whatItsBehaviorDoes(ability: Ability): String? {
 	val owner = ability.owner
 	return when (val does = ability.does) {
 		AttackProtection -> "Attacks don't affect ${owner.token}"
-		is CostChange -> "${does.which.noun(plural = true)} cost \$${does.amount} less" + (does.onlyOnTurnsOf?.let { " during ${it.possessive} turns" } ?: "")
+		is CostChange -> "${does.which.noun(plural = true)} cost \$${does.amount} less"
 		is BuyBan -> "${owner.token} can't buy ${does.card.token}"
 		is CleanUpDraw -> "${owner.possessive} Clean-up draws ${does.count} cards"
 		is CleanUpExtraDraw -> "${owner.possessive} Clean-up draws ${does.count} more cards"

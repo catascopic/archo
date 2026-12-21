@@ -7,6 +7,7 @@ import dominion.game.Project
 import dominion.game.Turn
 import dominion.game.defs
 import dominion.game.put
+import dominion.game.scriptedGame
 import dominion.game.script
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -296,6 +297,13 @@ class ProjectsTest : CardTest(
 		alice.script.pickNothing()
 		play(Chapel)
 		assertEquals(listOf(Copper), alice.hand.defs())
+	}
+
+	@Test
+	fun `Canal changes no cost when no turn is being played, as after the game`() {
+		val between = scriptedGame(projects = listOf(Canal))
+		between.placeCube(Canal, between.players[0])
+		assertEquals(4, between.costOf(Smithy).coins)
 	}
 
 	@Test

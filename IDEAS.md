@@ -3216,8 +3216,10 @@ are all in.
    - Pageant and Exploration use a new timing, `atEndOfEachBuyPhase` (`AtEndOfEachBuyPhase`), the
      lasting kind of `atEndOfBuyPhase`. Pageant pays with `PlayerScope.payCoins`, and isn't asked
      with no $ left.
-   - Canal is `reduceCosts(1, onlyOnYourTurns = true)`: a `CostChange` can be for one player's turns
-     (`onlyOnTurnsOf`), and the "In effect" list says so. Projects' and Events' costs never change.
+   - Canal is `if (isYourTurn()) reduceCosts(1)`: a Project's abilities are worked out afresh each
+     time, so the reduction is there only during its owner's turns, and the "In effect" list shows it
+     only then. `isYourTurn()` is false with no turn being played (the final decks are sorted by
+     cost after the game). Projects' and Events' costs never change.
    - Sinister Plot's tokens are a player extension (`SinisterPlot.Tokens`), shown in their status.
    - Sewers skips the trash of each card it's trashing right now (`Sewers.Trashing`, a game
      extension): only that card, so a trash its trashing sets off does set Sewers off again.

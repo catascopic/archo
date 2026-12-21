@@ -88,12 +88,7 @@ sealed interface Modifier : Behavior
  * The cards [which] allows cost $[amount] less (Bridge: $1, any card; Quarry: $2, Action cards).
  * For everyone. Data, not code, so it can say what it does. See [Game.costOf].
  */
-class CostChange(
-	val amount: Int,
-	val which: CardSpec,
-	/** Only during this player's turns, if given (Canal: "during your turns"). */
-	val onlyOnTurnsOf: Player? = null,
-) : Modifier
+class CostChange(val amount: Int, val which: CardSpec) : Modifier
 
 /** Treasures make what [change] says, given the $ so far (Coppersmith). See [Game.coinValueOf]. */
 class CoinValueChange(val change: (card: Card, value: Int) -> Int) : Modifier

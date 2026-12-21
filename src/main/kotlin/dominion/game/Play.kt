@@ -292,6 +292,13 @@ class OngoingScope internal constructor(
 	private fun setUp(does: Behavior, about: CardText? = null) = add(does, about, subject)
 
 	/**
+	 * Whether it's [player]'s own turn now (Canal: "during your turns"). Only for abilities the
+	 * game works out afresh each time it looks, which can then depend on it. False when no turn
+	 * is being played, as when the final decks are sorted by cost after the game.
+	 */
+	fun isYourTurn(): Boolean = game.currentTurn?.player == player
+
+	/**
 	 * Says the abilities in [block] for [subject]: Embargo's tokens on one pile, `concerning(pile)`.
 	 * It matters only where the game works abilities out afresh each time it looks (a rule's, or
 	 * a card's while in play): there an ability is told apart from the others by its subject and
@@ -340,13 +347,10 @@ class OngoingScope internal constructor(
 	 *
 	 * [which] is a [CardSpec], not a lambda, so the reduction can say which cards it's for
 	 * ("Action cards cost $2 less"). Types are asked of the game, as with any spec.
-	 *
-	 * With [onlyOnYourTurns], it works only while it's this player's turn (Canal: "during your
-	 * turns"), though it lasts all game.
 	 */
-	fun reduceCosts(amount: Int, which: CardSpec = AnyCard, onlyOnYourTurns: Boolean = false) {
+	fun reduceCosts(amount: Int, which: CardSpec = AnyCard) {
 		require(amount >= 0) { "A cost reduction can't be negative: $amount" }
-		setUp(CostChange(amount, which, onlyOnTurnsOf = player.takeIf { onlyOnYourTurns }))
+		setUp(CostChange(amount, which))
 	}
 
 	/** You can't buy [card] (Contraband). */
