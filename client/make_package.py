@@ -5,6 +5,7 @@ later and nothing else.
 
 	Dominion/
 		Dominion.bat       runs the client from this folder (package/Dominion.bat)
+		Update.bat         updates it from the site it came from, keeping the player's settings (Dominion.bat -U)
 		README.txt         how to play (package/README.txt)
 		recommended-kingdoms.md   the wiki's Recommended Kingdoms, as the options that set each one up (copied as it is)
 		dominion_client/   the client, the encyclopedia of cards in it, and defaults.toml, every setting's default,
@@ -36,7 +37,7 @@ from dominion_client.settings import save_setting
 HERE = Path(__file__).resolve().parent
 FOLDER_NAME = "Dominion"
 # Files of the package's own, copied with Windows line endings: a batch file needs them, and Notepad shows them best.
-PACKAGE_FILES = ["Dominion.bat", "README.txt"]
+PACKAGE_FILES = ["Dominion.bat", "Update.bat", "README.txt"]
 # Files beside this script, copied as they are.
 COPIED_FILES = ["recommended-kingdoms.md"]
 

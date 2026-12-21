@@ -666,7 +666,9 @@ it left off: so the line that runs the client ends with `& exit /b`, and cmd has
 the client starts (tried in real cmd with a longer batch file put in its place). The pause for a double-clicked
 window moved into Python for that (`__main__.py`, when the batch file sets `DOMINION_PAUSE`), and `__main__.py`
 checks the Python version before importing anything that needs 3.12, for those who run it without the batch
-file. Planned: the server's protocol refusal saying its protocol as data, so the client can suggest `-U`.
+file. `Update.bat`, beside it, is `Dominion.bat -U` for a double-click, its own last line the same `call ... &
+exit /b`; double-clicked, it sets `DOMINION_PAUSE` itself, since `Dominion.bat` only knows it was double-clicked
+when it was the one clicked. Planned: the server's protocol refusal saying its protocol as data, so the client can suggest `-U`.
 
 **Done: a summary after each turn.** At the end of each turn, yours too, the Python client says
 how the cards each player has (wherever they are: "your deck" as the end of the game counts it) changed in it:
