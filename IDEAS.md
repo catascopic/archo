@@ -1478,6 +1478,28 @@ key would change; the window would still give each player their own response. Ke
 registry (a game-level `forRestOfGame` run from a `GameRule.Setup`), such an ability could end
 itself as a whole. Nothing changed yet.
 
+## Early returns in card code: to revisit
+
+Noted to come back to after Renaissance. About 120 early returns in `cards/`; Silos and Piazza are
+already `if` blocks. A possible rule:
+
+1. **Keep the early return that binds a result** (`val trashed = trashFromHand(AnyCard) ?: return`,
+   then what's done with it). It reads as the card's "if you did", and an `if` would only add a
+   null check and nesting. About 90 of them are this, with Hideout, Remodel, Throne Room and
+   Improve; so are the labelled ones in lambdas (Warrior, Swindler, Remake, Transmogrify, Jester,
+   Mountain Pass, Sewers), where `?.let` is the other way but no clearer.
+2. **Use an `if` block when the card's own words are a condition**, written as the card says it,
+   not negated: Fear (`hand.size >= 5`), Haunted Castle (`isYourTurn()`), Fortune
+   (`!doubled.yet`), Pilgrimage (`turnJourneyTokenOver()`), Mercenary (`== 2` trashed),
+   Swashbuckler (`discardPile.isNotEmpty()`), Gladiator ("if they don't" reveal a copy), Encampment
+   ("if you don't" reveal). Likewise a guard before a line or two, as Silos was: Research's second
+   return, Druid, Gear and Crypt.
+3. **Use if/else instead of returning from inside a branch**: Giant (face down +$1, face up the
+   rest) and Locusts (Copper or Estate, otherwise a cheaper card).
+
+Left as they are: a guard before a long body (Pillage, Oracle), where wrapping it indents a lot for
+little. Nothing changed yet beyond Silos and Piazza.
+
 ## Card versions
 
 **Only the current version of a card.** When errata or a new edition changed a card, we implement
