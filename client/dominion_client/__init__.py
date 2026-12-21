@@ -6,6 +6,7 @@ server that hosts several (`dominion hub`), which shows a menu of them first.
 	python -m dominion_client 192.168.1.20                   a server on another machine
 	python -m dominion_client --name Max                     as another name, for this game
 	python -m dominion_client 192.168.1.20:7000 --token T    come back to your place in a game
+	python -m dominion_client -U                             update to the newest version on the site it came from
 
 Run with no name or token, it comes back to the game dominion-rejoin.json says, if there is one (see rejoin.py);
 the first time, with no name in dominion.toml, it asks one, and keeps it there (see settings.py). Both files are
@@ -36,6 +37,7 @@ The modules, each using only ones listed before it:
 	menu         a server with several games (dominion hub): the games shown, and creating or
 	             joining one
 	rejoin       dominion-rejoin.json, which keeps the way back to a game: written once seated, removed at the end
+	update       -U: this copy brought up to the newest version on the site it came from (version.json says which)
 	connection   the connection to the server: a line of JSON each way
 	client       one player's side of a game: what comes, shown, and the questions answered
 	main         the command line, and coming back after a dropped connection

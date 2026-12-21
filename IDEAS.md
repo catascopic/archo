@@ -639,6 +639,35 @@ which line is a level's last, and without that, the corners that make box drawin
 A log printed after the game could have them. The marks are made in one function on each side, so changing
 them later is one change. A bonus line joins the one before only at the same place in the tree.
 
+**Done: the download site (`site/`).** The page players get the client from, with how to install Python,
+and the zip. It's on a Windows server of its own, not the game server's, behind a Cloudflare Tunnel, and it
+publishes itself: a Task Scheduler task runs `publish.py` every few minutes in a clone of only `client/` and
+`site/` (`--filter=blob:none --sparse`, so the server code isn't downloaded). The server pulls rather than
+GitHub pushing, so GitHub holds no key to it and nothing outside needs to reach it.
+
+A release is a tag (`client-43`), not every push: the download must never get ahead of the game server, which
+refuses a client of another protocol, so you tag when you deploy a server it should match. A release's
+download is named by its version (`Dominion-client-43-1a2b3c4.zip`), so a cache (Cloudflare caches zips) never
+serves an old one under the new name; `latest.json` says which is current, with its checksum, and isn't cached.
+The zip, then `latest.json`, then the page are each written whole and put in place, in that order, so the page
+never names a zip that isn't there. The package's `version.json` (`make_package.py --version --site`) says its
+version, protocol and site, for `-U`.
+
+**Done: `-U`/`--update` in the client** (`update.py`). It reads `latest.json` from the site `version.json`
+names, and if its version is another, downloads the zip, checks its checksum, checks every name in it stays in
+the folder, and only then writes each file over the one in the client's folder, skipping those the same as
+they were; then it stops. So `dominion.toml` and the rejoin file, not in the zip, are kept; a module a newer
+version dropped is left behind, which is harmless, and a player can always delete the folder and download it
+again. "Another", not "newer": the site is the truth, so a release taken back is followed too. A copy run from
+the repository has no `version.json`, and refuses (git updates it).
+
+`Dominion.bat` may be what's running when `-U` replaces it, and cmd reads a batch file as it goes, from where
+it left off: so the line that runs the client ends with `& exit /b`, and cmd has read all it ever will before
+the client starts (tried in real cmd with a longer batch file put in its place). The pause for a double-clicked
+window moved into Python for that (`__main__.py`, when the batch file sets `DOMINION_PAUSE`), and `__main__.py`
+checks the Python version before importing anything that needs 3.12, for those who run it without the batch
+file. Planned: the server's protocol refusal saying its protocol as data, so the client can suggest `-U`.
+
 **Done: a summary after each turn.** At the end of each turn, yours too, the Python client says
 how the cards each player has (wherever they are: "your deck" as the end of the game counts it) changed in it:
 the turn's player always, "nothing" if theirs didn't, and then anyone else whose did (a Witch's Curse).

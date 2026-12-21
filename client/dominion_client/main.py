@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import autoplay, settings as player_settings
+from . import autoplay, settings as player_settings, update
 from .client import Client, Quit
 from .connection import Connection, ConnectionLost
 from .messages import DEFAULT_PORT, PROTOCOL_VERSION
@@ -146,8 +146,14 @@ def main(
 	)
 	parser.add_argument("-t", "--token", help="the token you were given, to come back to your place in a game")
 	parser.add_argument("--no-rejoin", action="store_true", help=f"don't go back to the game {FILE_NAME} says you're in")
+	parser.add_argument(
+		"-U", "--update", action="store_true",
+		help="update this copy to the newest version on the site it came from, keeping your settings, and stop (play again after)",
+	)
 	add_display_options(parser)
 	args = parser.parse_args(argv)
+	if args.update:
+		return update.update(folder)
 	if args.name is not None:
 		try:
 			args.name = player_settings.check_name(args.name)

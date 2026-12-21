@@ -1,5 +1,6 @@
 """The client's download: make_package.py's folder runs on its own, and keeps its files in itself."""
 
+import json
 import os
 import subprocess
 import sys
@@ -9,6 +10,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from dominion_client.messages import PROTOCOL_VERSION
 from make_package import make_package
 
 
@@ -60,6 +62,16 @@ class MakingThePackage(unittest.TestCase):
 		ran = run_client(folder, cwd=folder)
 		self.assertIn("Can't connect", ran.stdout, "to localhost:1, where nothing listens")
 		self.assertEqual(1, ran.returncode)
+
+	def test_it_says_its_version_protocol_and_site(self):
+		folder, _ = make_package(self.out, version="client-43", site="https://dominion.example.com")
+		stamp = json.loads((folder / "dominion_client" / "version.json").read_text(encoding="utf-8"))
+		self.assertEqual({"version": "client-43", "protocol": PROTOCOL_VERSION, "site": "https://dominion.example.com"}, stamp)
+
+	def test_made_by_hand_it_has_no_version_or_site(self):
+		folder, _ = make_package(self.out)
+		stamp = json.loads((folder / "dominion_client" / "version.json").read_text(encoding="utf-8"))
+		self.assertEqual((None, None), (stamp["version"], stamp["site"]))
 
 
 if __name__ == "__main__":

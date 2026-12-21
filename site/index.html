@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<!-- The site's page. publish.py fills in the download: {{zip}}, {{version}}, {{size}} and {{date}}. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Archo-Dominion</title>
+<style>
+	body { max-width: 42em; margin: 1em auto; padding: 0 0.5em; }
+	img { max-width: 100%; height: auto; border: 1px solid black; }
+	/* pre { display: inline; } */
+</style>
+</head>
+<body>
+<h1>Archo-Dominion</h1>
+<p>A command-line client for playing Dominion with friends or bots.</p>
+
+<p><b><a href="{{zip}}">Download the client</a></b> (version {{version}}, {{size}})</p>
+
+<hr>
+
+<h2>1. Install Python</h2>
+<p>On Windows:</p>
+<ol>
+	<li>Go to <a href="https://www.python.org/downloads/windows/">python.org's Windows downloads</a>.</li>
+	<li>Download the <i>second</i> item, <b>Latest Python 3 Release - Python 3.15.X</b>. Don't bother with the Python Install Manager.</li>
+	<li>Run the installer.  On the <i>first screen</i> make sure you check <b>Add python.exe to PATH</b> at the bottom. Then click <b>Install Now</b></li>
+</ol>
+<p><img src="PATH.png" width="982" height="622" alt="The Python installer's first screen, with the Add python.exe to PATH checkbox at the bottom ticked and circled"></p>
+<p>On a Mac or Linux: Python 3.12 or later, from <a href="https://www.python.org/downloads/">python.org/downloads</a>.</p>
+
+<h2>2. Run the client</h2>
+<ol>
+	<li>Download the client from the link at the top, or <a href="{{zip}}">right here</a>. It will create a folder called <b>Dominion</b>.</li>
+	<li>On Windows, double-click <code>Dominion.bat</code> in the folder.<br>
+	(Cross-platform) You can also open a terminal and run <code>python -m python3 -m dominion_client</code>
+	</li>
+	
+	<li>The first time you run it, it will ask you to create a username.  Once you've connected to the game server, use the command line as instructed to create or join a game!</li>
+</ol>
+
+<h2>Updating</h2>
+<p>Open a terminal in the <code>Dominion</code> folder and run <code>Dominion.bat -U</code> (on a Mac or Linux, <code>python3 -m dominion_client -U</code>). It gets the newest version from here and puts it over the folder. Or download it again and unzip it over the old folder. Either way, your settings (<code>dominion.toml</code>) are kept.</p>
+
+<p>The folder's <code>README.txt</code> says more, and <code>recommended-kingdoms.md</code> lists kingdoms worth trying.</p>
+
+<hr>
+<p><small>Last updated {{date}}.</small></p>
+</body>
+</html>
