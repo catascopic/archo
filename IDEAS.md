@@ -3123,7 +3123,7 @@ are all in.
      are is a map on `Game` from Artifact to player. `PlayerScope.takeArtifact` moves it, from
      whoever had it, and records `GameEvent.ArtifactTaken`. Their abilities are worked out from
      who holds what, added to `Game.abilitiesInEffect` after the States'. The cards bring them as
-     a `GameRule.Artifacts`, as Fool brings Lost in the Woods.
+     a `GameRule.Artifact` each (Border Guard has two), as Fool brings Lost in the Woods.
    - Flag: "when drawing your hand, +1 Card" is `CleanUpExtraDraw` (Expedition's), for the
      holder. Key: +$1 at the start of the holder's turns (`AtStartOfEachTurnOf`). Treasure Chest:
      gain a Copper at the start of the holder's Buy phase (`BuyPhaseStarting`).

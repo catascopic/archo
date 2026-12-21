@@ -426,8 +426,8 @@ class Game(
 	/** Who has [state] now, if anyone: for one of a kind (Lost in the Woods), taken from whoever has it. */
 	fun holderOf(state: State): Player? = players.firstOrNull { state in it.states }
 
-	/** The Artifacts the game's cards may give out ([GameRule.Artifacts]), in the order the rules list them. */
-	val artifacts: List<Artifact> = rules.filterIsInstance<GameRule.Artifacts>().flatMap { it.artifacts }.distinct()
+	/** The Artifacts the game's cards may give out ([GameRule.Artifact]), in the order the rules list them. */
+	val artifacts: List<Artifact> = rules.filterIsInstance<GameRule.Artifact>().map { it.artifact }.distinct()
 
 	/** Who has each Artifact that someone has: changed only by [PlayerScope.takeArtifact]. */
 	private val artifactHolders = mutableMapOf<Artifact, Player>()
@@ -786,7 +786,7 @@ class Game(
 				is GameRule.AlsoTreasure -> CardType.TREASURE.takeIf { rule.card == card }
 				is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.PileOutsideSupply, is GameRule.ExtraKingdomPile,
 				is GameRule.SupplyPileChoice, is GameRule.BoonsSetAside, is GameRule.ShuffledSupplyPile, is GameRule.Heirloom, is GameRule.BoonDeck,
-				is GameRule.HexDeck, is GameRule.States, is GameRule.Artifacts -> null
+				is GameRule.HexDeck, is GameRule.States, is GameRule.Artifact -> null
 			}
 		}
 		if (added.isEmpty()) return card.types
@@ -1160,7 +1160,7 @@ class Game(
 				}
 				is GameRule.AlsoTreasure, is GameRule.GlobalAbilities, is GameRule.Setup, is GameRule.ShuffledSupplyPile,
 				is GameRule.SupplyPileChoice, is GameRule.BoonsSetAside, is GameRule.Heirloom, is GameRule.BoonDeck, is GameRule.HexDeck,
-				is GameRule.States, is GameRule.Artifacts -> {}
+				is GameRule.States, is GameRule.Artifact -> {}
 			}
 		}
 		return piles

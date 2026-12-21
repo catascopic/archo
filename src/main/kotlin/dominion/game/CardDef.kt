@@ -358,12 +358,15 @@ sealed interface GameRule {
 	}
 
 	/**
-	 * [artifacts] are kept available, for the game's cards to give out (Renaissance: Border Guard
-	 * brings Lantern and Horn, Flag Bearer the Flag). Nothing is set up: nobody has one until a
-	 * card gives it ([PlayerScope.takeArtifact]).
+	 * [artifact] is kept available, for the game's cards to give out (Renaissance: Flag Bearer
+	 * brings the Flag, and Border Guard brings Lantern and Horn, one rule each). Nothing is set
+	 * up: nobody has it until a card gives it ([PlayerScope.takeArtifact]).
+	 *
+	 * Inside `GameRule`, a plain `Artifact` would mean this class itself, so the Artifact it
+	 * brings is named in full.
 	 */
-	class Artifacts(val artifacts: List<Artifact>) : GameRule {
-		override fun toString() = "Artifacts"
+	class Artifact(val artifact: dominion.game.Artifact) : GameRule {
+		override fun toString() = "$artifact"
 	}
 }
 
