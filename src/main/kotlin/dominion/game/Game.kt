@@ -497,7 +497,10 @@ class Game(
 			(startingDeck ?: (List(7 - heirlooms.size) { Copper } + heirlooms + if (usesShelters) SHELTERS else List(3) { Estate }))
 				.forEach { createCard(it, player.deck) }
 			shuffleDeck(player)
-			draw(player, 5)
+			// Drawn without `draw`, which can ask a question as the discard pile is shuffled (Star
+			// Chart): there's no discard pile yet, so the top 5 are all there is to it.
+			val hand = List(minOf(5, player.deck.size)) { player.deck.top!!.also { move(it, player.hand, reason = MoveReason.DRAW) } }
+			if (hand.isNotEmpty()) record(GameEvent.Drew(player.id, hand.size))
 		}
 	}
 
@@ -549,12 +552,33 @@ class Game(
 		endedByCheat = true
 	}
 
-	/** The game ends when the Provinces run out, or the Colonies in a game with them, or [emptyPilesToEnd] Supply piles do. */
-	val isOver: Boolean
+	/** Whether the game would end: the Provinces have run out, or the Colonies in a game with them, or [emptyPilesToEnd] Supply piles have. */
+	private val endConditionsMet: Boolean
 		get() = endedByCheat ||
 			supply.pileNamed(Province.name)!!.isEmpty() ||
 			supply.pileNamed(Colony.name)?.isEmpty() == true ||
 			supply.emptyPileCount >= emptyPilesToEnd
+
+	/**
+	 * The extra round of turns after the game would have ended (Fleet), once it has begun: who has
+	 * yet to take their turn in it, in order. Null before then.
+	 */
+	private var extraRound: ArrayDeque<Player>? = null
+
+	/** Whether [player] would have a turn in an extra round after the game ends ([TurnAfterGameEnds]: Fleet). */
+	private fun hasTurnAfterGameEnds(player: Player): Boolean = modifiers<TurnAfterGameEnds>(owner = player).isNotEmpty()
+
+	/**
+	 * Whether the game is over. It ends when the end conditions are met at the end of a turn
+	 * ([endConditionsMet]); but if anyone would have a turn after it ends (Fleet), it goes on, and
+	 * then it's over once the extra round's last turn has ended, whatever the piles say by then.
+	 * Until then, what the turns set up for after them (extra turns) happens as usual.
+	 */
+	val isOver: Boolean
+		get() {
+			val round = extraRound ?: return endConditionsMet && players.none(::hasTurnAfterGameEnds)
+			return round.isEmpty() && current == null
+		}
 
 	/**
 	 * Every turn so far, in order, extra turns included, kept with what happened in it (who
@@ -565,6 +589,18 @@ class Game(
 	/** Plays the current player's turn, and any extra turns after it; then it's the next player's. */
 	suspend fun playTurn() {
 		check(!isOver) { "The game is over" }
+		if (extraRound == null && endConditionsMet) {
+			// The game would end, but some players have a turn after it (Fleet): a round of those,
+			// from the next player. Who's in it is decided now: buying Fleet in it changes nothing.
+			val round = (listOf(currentPlayer) + playersAfter(currentPlayer)).filter(::hasTurnAfterGameEnds)
+			record(GameEvent.ExtraRoundStarted(round.map { it.id }))
+			extraRound = ArrayDeque(round)
+		}
+		val round = extraRound
+		if (round != null) {
+			takeTurn(round.removeFirst(), extra = false, inExtraRound = true)
+			return
+		}
 		val player = currentPlayer
 		takeTurn(player, extra = false)
 		currentPlayer = playersAfter(player).first()
@@ -575,13 +611,13 @@ class Game(
 	 * turn). An extra turn is taken through here too, so what *it* sets up for between turns
 	 * resolves when it ends, before anything left over from the turn before.
 	 */
-	internal suspend fun takeTurn(player: Player, extra: Boolean, startedBy: Ability? = null) {
+	internal suspend fun takeTurn(player: Player, extra: Boolean, startedBy: Ability? = null, inExtraRound: Boolean = false) {
 		turnNumber += 1
 		currentPlayer = player
 		val turn = beginTurn(player, startedBy)
 		val before = cardKinds()
 		// After it begins, so abilities set up for it (Possession's control) are working.
-		record(GameEvent.TurnStarted(player.id, turnNumber, extra, controllerOf(player)?.id))
+		record(GameEvent.TurnStarted(player.id, turnNumber, extra, controllerOf(player)?.id, inExtraRound))
 		try {
 			turn.take()
 		} finally {
@@ -796,7 +832,10 @@ class Game(
 		// Inheritance: on the turns of a player whose Estate token is out, every Estate is also a
 		// Command Action. Its pile's types stay the printed ones (Rules § IV, "Split piles").
 		if (card == Estate && estatesAreActions()) return CardType.inPrintedOrder(lasting + CardType.ACTION + CardType.COMMAND)
-		return lasting
+		// What abilities add for now (Capitalism's Treasures).
+		val added = modifiers<TypeAdded>().filter { card in it.cards }.map { it.type }
+		if (added.isEmpty()) return lasting
+		return CardType.inPrintedOrder(lasting + added)
 	}
 
 	/**
@@ -902,7 +941,7 @@ class Game(
 	 * (Library) draw one at a time, so the token costs them a draw and they go on, and one whose
 	 * hand is full already doesn't draw and leaves it, as the rules say.
 	 */
-	fun draw(player: Player, count: Int = 1): List<Card> {
+	suspend fun draw(player: Player, count: Int = 1): List<Card> {
 		if (count < 1) return emptyList()
 		// The −1 Card token is removed in place of the first card, before any shuffle.
 		val token = player.extensions.get<MinusCardToken>()
@@ -1000,7 +1039,7 @@ class Game(
 	 * The bottom card of [player]'s deck, which stays where it is (Pearl Diver). If the deck is
 	 * empty, the discard pile is shuffled to form one first, as for drawing. Null if both are empty.
 	 */
-	internal fun bottomOfDeck(player: Player): Card? {
+	internal suspend fun bottomOfDeck(player: Player): Card? {
 		refillDeckIfEmpty(player)
 		return player.deck.bottom
 	}
@@ -1010,7 +1049,7 @@ class Game(
 	 * or discards it (Swindler, Sea Hag). If the deck is empty, the discard pile is shuffled to
 	 * form one first, as for drawing. Null if both are empty.
 	 */
-	internal fun topOfDeck(player: Player): Card? {
+	internal suspend fun topOfDeck(player: Player): Card? {
 		refillDeckIfEmpty(player)
 		return player.deck.top
 	}
@@ -1046,7 +1085,7 @@ class Game(
 	 * revealing and looking at cards all work this way: when the deck runs out, the discard pile
 	 * is shuffled to form a new one (cards already taken aren't included).
 	 */
-	internal fun moveFromDeck(player: Player, count: Int, to: Zone, reason: MoveReason): List<Card> {
+	internal suspend fun moveFromDeck(player: Player, count: Int, to: Zone, reason: MoveReason): List<Card> {
 		val moved = mutableListOf<Card>()
 		repeat(count) {
 			if (player.deck.isEmpty()) {
@@ -1073,7 +1112,7 @@ class Game(
 	}
 
 	/** Before taking a card from an empty deck: the discard pile is shuffled to form a new one. */
-	private fun refillDeckIfEmpty(player: Player) {
+	private suspend fun refillDeckIfEmpty(player: Player) {
 		if (player.deck.isEmpty() && !player.discard.isEmpty()) shuffleDiscardIntoDeck(player)
 	}
 
@@ -1094,30 +1133,47 @@ class Game(
 		return card
 	}
 
-	private fun shuffleDiscardIntoDeck(player: Player) {
+	private suspend fun shuffleDiscardIntoDeck(player: Player) {
 		val count = player.discard.size
+		val onTop = whenShuffling(player, player.discard.toList())
 		for (card in player.discard) {
 			player.discard.remove(card)
 			// Deck is optimized for insertion at the top
 			player.deck.insert(card, Placement.Top)
 		}
-		shuffleDeck(player)
-		record(GameEvent.Shuffled(player.id, count))
+		shuffleDeck(player, onTop)
+		record(GameEvent.Shuffled(player.id, count, onTop.size))
+	}
+
+	/**
+	 * What [player] does "when shuffling" [cards] (Star Chart), before they're shuffled: which of them
+	 * go on top afterwards, the last on top. Taking them out, shuffling the rest and putting them on
+	 * top moves nothing anyone sees: it's all inside the deck.
+	 */
+	private suspend fun whenShuffling(player: Player, cards: List<Card>): List<Card> {
+		val shuffle = Shuffle(cards)
+		respondTo(Occurrence.Shuffling(player, shuffle))
+		return shuffle.onTop.toList()
 	}
 
 	/**
 	 * Puts [cards] into [player]'s deck and shuffles it (Inn's Actions from the discard pile). It
 	 * shuffles even with no cards to add. Every card in the deck is lost track of.
 	 */
-	fun shuffleIntoDeck(player: Player, cards: List<Card>) {
+	suspend fun shuffleIntoDeck(player: Player, cards: List<Card>) {
 		moveAll(cards, player.deck)
-		shuffleDeck(player)
-		record(GameEvent.Shuffled(player.id, player.deck.size))
+		val onTop = whenShuffling(player, player.deck.toList())
+		shuffleDeck(player, onTop)
+		record(GameEvent.Shuffled(player.id, player.deck.size, onTop.size))
 	}
 
-	/** Shuffling loses track of every card in the deck. */
-	private fun shuffleDeck(player: Player) {
+	/** Shuffling loses track of every card in the deck. [onTop] go on top after, the last on top. */
+	private fun shuffleDeck(player: Player, onTop: List<Card> = emptyList()) {
 		player.deck.shuffle(random)
+		for (card in onTop) {
+			player.deck.remove(card)
+			player.deck.insert(card, Placement.Top)
+		}
 		for (card in player.deck) setLocation(card, Location(player.deck))
 	}
 

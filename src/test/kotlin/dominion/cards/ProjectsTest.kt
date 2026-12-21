@@ -1,8 +1,10 @@
 package dominion.cards
 
 import dominion.game.CardTest
+import dominion.game.CardType
 import dominion.game.GameEvent
 import dominion.game.Player
+import dominion.game.PlayerScope
 import dominion.game.Project
 import dominion.game.Turn
 import dominion.game.defs
@@ -322,5 +324,164 @@ class ProjectsTest : CardTest(
 		alice.script.pickNothing()
 		buyPhase(coins = 6)
 		assertFalse(Canal in alice.script.buyChoices.single().projects) // $7, still
+	}
+
+	// ---- Round 6: Projects that change the engine ----
+
+	@Test
+	fun `Citadel replays the first Action card played on its owner's turn, and only that one`() {
+		owns(Citadel)
+		repeat(9) { game.put(alice.deck, Copper) }
+		play(Smithy)
+		assertEquals(6, alice.hand.size)
+		play(Smithy)
+		assertEquals(9, alice.hand.size)
+	}
+
+	@Test
+	fun `Citadel replays a Throne Room played first, but not the cards it plays`() {
+		owns(Citadel)
+		repeat(12) { game.put(alice.deck, Copper) }
+		game.put(alice.hand, Smithy, Smithy)
+		alice.script.pick(Smithy) // Throne Room
+		alice.script.pick(Smithy) // Throne Room again, replayed
+		play(ThroneRoom)
+		assertEquals(12, alice.hand.size)
+		assertEquals(listOf(ThroneRoom, Smithy, Smithy), alice.inPlay.defs().sortedBy { it != ThroneRoom })
+	}
+
+	@Test
+	fun `Citadel replays a Mining Village the first play trashed, which can't trash itself again`() {
+		owns(Citadel)
+		game.put(alice.deck, Copper, Copper)
+		val actions = turn.actions
+		alice.script.yes() // trash it, the first time only
+		play(MiningVillage)
+		assertEquals(2, alice.hand.size)
+		assertEquals(actions + 4, turn.actions)
+		assertEquals(2, turn.coins)
+		assertEquals(listOf(MiningVillage), game.trash.defs())
+	}
+
+	@Test
+	fun `Citadel doesn't replay a later Action when it's bought after the first`() {
+		game.put(alice.deck, Copper, Copper, Copper, Copper)
+		play(Village)
+		owns(Citadel)
+		play(Smithy)
+		assertEquals(4, alice.hand.size)
+	}
+
+	@Test
+	fun `Citadel doesn't replay an Action its owner plays on another player's turn`() = runBlocking {
+		owns(Citadel)
+		turnOf(bob)
+		repeat(6) { game.put(alice.deck, Copper) }
+		val smithy = game.put(alice.hand, Smithy).single()
+		val before = alice.hand.size - 1
+		PlayerScope(game, alice).playNow(game.track(smithy))
+		assertEquals(before + 3, alice.hand.size)
+	}
+
+	@Test
+	fun `Innovation may play an Action card gained on its owner's turn, once a turn`() = runBlocking {
+		owns(Innovation)
+		game.put(alice.deck, Copper)
+		alice.script.yes()
+		alice.gains(Village)
+		alice.gains(Smithy)
+		assertEquals(listOf(Village), alice.inPlay.defs())
+		assertEquals(listOf(Copper), alice.hand.defs())
+		assertEquals(listOf(Smithy), alice.discard.defs())
+	}
+
+	@Test
+	fun `Innovation declined is still there for the next Action card gained, and isn't for a Treasure`() = runBlocking {
+		owns(Innovation)
+		alice.script.no()
+		alice.script.yes()
+		alice.gains(Silver)
+		alice.gains(Village)
+		alice.gains(Chapel)
+		assertEquals(listOf(Chapel), alice.inPlay.defs())
+		assertEquals(listOf(Silver, Village), alice.discard.defs())
+	}
+
+	@Test
+	fun `Innovation doesn't play an Action the card it played gains`() = runBlocking {
+		owns(Innovation)
+		alice.script.yes()
+		alice.script.pick(Village) // Workshop's gain
+		alice.gains(Workshop)
+		assertEquals(listOf(Workshop), alice.inPlay.defs())
+		assertEquals(listOf(Village), alice.discard.defs())
+	}
+
+	@Test
+	fun `Innovation does nothing on another player's turn`() = runBlocking {
+		owns(Innovation)
+		turnOf(bob)
+		alice.gains(Village)
+		assertEquals(listOf(Village), alice.discard.defs())
+	}
+
+	@Test
+	fun `Star Chart picks a card from the discard pile to go on top when shuffling`() = runBlocking {
+		owns(StarChart)
+		game.put(alice.discard, Copper, Gold, Estate, Copper)
+		alice.script.pick(Gold)
+		PlayerScope(game, alice).draw(1)
+		assertEquals(listOf(Gold), alice.hand.defs())
+		assertEquals(1, game.log.filterIsInstance<GameEvent.Shuffled>().single().keptOnTop)
+	}
+
+	@Test
+	fun `Star Chart may pick nothing`() = runBlocking {
+		owns(StarChart)
+		game.put(alice.discard, Copper, Gold)
+		alice.script.pickNothing()
+		PlayerScope(game, alice).draw(2)
+		assertEquals(setOf(Copper, Gold), alice.hand.defs().toSet())
+	}
+
+	@Test
+	fun `Star Chart works when the deck itself is shuffled, as by Inn`() = runBlocking {
+		owns(StarChart)
+		game.put(alice.deck, Gold, Copper, Copper, Estate)
+		alice.script.pick(Gold)
+		PlayerScope(game, alice).shuffleIntoDeck(emptyList())
+		assertEquals(Gold, alice.deck.top?.def)
+	}
+
+	@Test
+	fun `Star Chart isn't asked about another player's shuffle`() = runBlocking {
+		owns(StarChart)
+		game.put(bob.discard, Copper, Gold)
+		PlayerScope(game, bob).draw(1)
+		assertEquals(1, bob.hand.size)
+	}
+
+	@Test
+	fun `Capitalism makes Actions with +$ in their text Treasures during its owner's turns only`() {
+		owns(Capitalism)
+		assertTrue(game.isType(Festival, CardType.TREASURE))
+		assertTrue(game.isType(Festival, CardType.ACTION))
+		assertFalse(game.isType(Smithy, CardType.TREASURE))
+		turnOf(bob)
+		assertFalse(game.isType(Festival, CardType.TREASURE))
+	}
+
+	@Test
+	fun `Capitalism lets an Action with +$ be played in the Buy phase, using no Action`() {
+		owns(Capitalism)
+		game.put(alice.hand, Festival)
+		val actions = turn.actions
+		alice.script.pick(Festival)
+		alice.script.pickNothing()
+		buyPhase(coins = 0)
+		assertEquals(listOf(Festival), alice.inPlay.defs())
+		assertEquals(2, turn.coins)
+		assertEquals(2, turn.buys)
+		assertEquals(actions + 2, turn.actions)
 	}
 }

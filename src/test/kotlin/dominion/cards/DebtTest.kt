@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
  */
 class DebtTest : CardTest(players = 3, kingdom = listOf(Engineer, CityQuarter, Remodel, Bridge, Workshop, Militia, Village, Smithy)) {
 
-	private fun Player.takesDebt(count: Int) = PlayerScope(game, this).plusDebt(count)
+	private fun Player.takesDebt(count: Int) = runBlocking { PlayerScope(game, this@takesDebt).plusDebt(count) }
 
 	/** Alice's Buy phase with $[coins] and [buys] Buys, and no Treasures in hand: her script says what she buys. */
 	private fun buyPhase(coins: Int, buys: Int = 1) = runBlocking {

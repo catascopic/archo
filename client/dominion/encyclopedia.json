@@ -4812,6 +4812,14 @@
         ]
       },
       {
+        "name": "Star Chart",
+        "cost": { "coins": 3 },
+        "types": ["Project"],
+        "text": [
+          "When shuffling, you may pick one of the cards to go on top."
+        ]
+      },
+      {
         "name": "Exploration",
         "cost": { "coins": 4 },
         "types": ["Project"],
@@ -4849,6 +4857,22 @@
         "types": ["Project"],
         "text": [
           "When you gain an Action card, +1 Villager."
+        ]
+      },
+      {
+        "name": "Capitalism",
+        "cost": { "coins": 5 },
+        "types": ["Project"],
+        "text": [
+          "During your turns, Actions with +{$} amounts in their text are also Treasures."
+        ]
+      },
+      {
+        "name": "Fleet",
+        "cost": { "coins": 5 },
+        "types": ["Project"],
+        "text": [
+          "After the game ends, there's an extra round of turns just for players with this."
         ]
       },
       {
@@ -4892,11 +4916,27 @@
         ]
       },
       {
+        "name": "Innovation",
+        "cost": { "coins": 6 },
+        "types": ["Project"],
+        "text": [
+          "Once during each of your turns, when you gain an Action card, you may play it."
+        ]
+      },
+      {
         "name": "Canal",
         "cost": { "coins": 7 },
         "types": ["Project"],
         "text": [
           "During your turns, cards cost {$1} less."
+        ]
+      },
+      {
+        "name": "Citadel",
+        "cost": { "coins": 8 },
+        "types": ["Project"],
+        "text": [
+          "The first time you play an Action card during each of your turns, replay it afterwards."
         ]
       }
     ],

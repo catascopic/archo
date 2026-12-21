@@ -19,6 +19,11 @@ class Play internal constructor(
 	val card: Card,
 	internal val tracked: Tracked,
 	player: Player = turn.player,
+	/**
+	 * Its place among the turn's plays (see [isFirstPlayThisTurn]). Null for what plays the card's
+	 * instructions without its being played: a Duration's ability later, a Reserve called.
+	 */
+	private val placeInTurn: Int? = null,
 ) : PlayerScope(turn.game, player) {
 
 	/** The abilities this play set up that are tied to its card: its outcome, once it's done. */
@@ -37,7 +42,7 @@ class Play internal constructor(
 	 * it makes (Coppersmith). Not the same as [plusCoins], which those changes don't touch.
 	 * It isn't logged as a bonus: playing Copper says it already.
 	 */
-	fun produceCoins() {
+	suspend fun produceCoins() {
 		turn.giveBonus(Bonus.COINS, game.coinValueOf(card), this, inLog = false)
 	}
 
@@ -215,6 +220,16 @@ class Play internal constructor(
 		}
 	}
 
+	/**
+	 * Whether this is this player's first play this turn of a card [which] allows ("the first time
+	 * you play an Action card": Citadel). Its replays are later plays, and so are the cards it plays.
+	 */
+	fun isFirstPlayThisTurn(which: CardSpec): Boolean =
+		placeInTurn != null && turn.record.firstPlaceOf(player) { which.matches(game, it) } == placeInTurn
+
+	/** "Replay it": see [Turn.replay]. */
+	suspend fun replay(): PlayOutcome = turn.replay(this)
+
 	/** See [Turn.playLeavingIt]. */
 	suspend fun playLeavingIt(card: Card): PlayOutcome = turn.playLeavingIt(card, by = player)
 
@@ -296,7 +311,7 @@ class OngoingScope internal constructor(
 	 * game works out afresh each time it looks, which can then depend on it. False when no turn
 	 * is being played, as when the final decks are sorted by cost after the game.
 	 */
-	fun isYourTurn(): Boolean = game.currentTurn?.player == player
+	fun isYourTurn(): Boolean = game.isTurnOf(player)
 
 	/**
 	 * Says the abilities in [block] for [subject]: Embargo's tokens on one pile, `concerning(pile)`.
@@ -380,6 +395,20 @@ class OngoingScope internal constructor(
 
 	/** You can't buy the cards [which] allows, any by default, though you can buy Events (Mission's extra turn; Deluded: Actions). */
 	fun forbidBuyingCards(which: CardSpec = AnyCard) = setUp(CardBuyingBan(which))
+
+	/** [cards] are also of [type] (Capitalism: Treasures). See [TypeAdded]. */
+	fun addType(type: CardType, to: Set<CardDef>, about: CardText? = null) = setUp(TypeAdded(type, to), about)
+
+	/** This player has a turn in an extra round after the game would end (Fleet). See [Game.isOver]. */
+	fun takeTurnAfterGameEnds() = setUp(TurnAfterGameEnds)
+
+	/**
+	 * When this player shuffles, they do [effect] with the cards about to be shuffled, which they
+	 * may look through ([Shuffle.cards]), before they're shuffled (Star Chart). Their deck, their
+	 * discard pile or both: whatever's being shuffled.
+	 */
+	fun whenShuffling(about: CardText? = null, effect: suspend TriggerScope.(shuffle: Shuffle) -> Unit) =
+		setUp(WhenShuffles(player, effect), about)
 
 	// ---- Abilities that trigger (see [Triggered]) ----
 

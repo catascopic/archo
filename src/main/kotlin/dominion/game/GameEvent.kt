@@ -18,7 +18,15 @@ sealed interface GameEvent {
 		val extra: Boolean = false,
 		/** Who controls it, if not [player] (Possession). */
 		val controlledBy: PlayerId? = null,
+		/** A turn in the extra round after the game would have ended (Fleet): not an extra turn, but not counted for ties either. */
+		val inExtraRound: Boolean = false,
 	) : GameEvent
+
+	/**
+	 * The game would have ended, but [players] have a turn in an extra round first (Fleet's owners),
+	 * in this order: the next player's turn first.
+	 */
+	data class ExtraRoundStarted(val players: List<PlayerId>) : GameEvent
 
 	/**
 	 * [player]'s turn is over (before what happens between turns: Outpost's extra turn is a turn of
@@ -229,7 +237,7 @@ sealed interface GameEvent {
 	/** [player] put their whole deck, [count] cards, into their discard pile (Chancellor), unseen. */
 	data class DeckPutIntoDiscardPile(val player: PlayerId, val count: Int) : GameEvent
 
-	data class Shuffled(val player: PlayerId, val cardCount: Int) : GameEvent
+	data class Shuffled(val player: PlayerId, val cardCount: Int, val keptOnTop: Int = 0) : GameEvent
 
 	/** [player] took [boon] from the Boon deck: it's in front of them until they've received it. */
 	data class BoonTaken(val player: PlayerId, val boon: Boon) : GameEvent

@@ -1508,6 +1508,25 @@ and the setup in `KingdomTest` and `GameSettingsTest`.
   can still set off other when-trash abilities. It can be declined. *Sewers.*
 - **Canal lowers costs during its owner's turns only**, and not Projects' or Events' costs, which
   nothing changes. *Canal.*
+- **Citadel replays the first Action card its owner plays on their turn, after it's played**, as
+  Throne Room would: a throne-room played first is replayed, but not the cards it plays, and a card
+  played first that has moved since (a Mining Village it trashed) is replayed where it is, so it
+  can't trash itself again. What counts is the first play of the turn, so with Citadel bought after
+  playing an Action, none is replayed; and nothing is on another player's turn. *Citadel (2022).*
+- **Innovation works once a turn, on its owner's turn only, for any Action card gained**: declined,
+  it's still there for the next one, and a Treasure doesn't use it up. It's used before the card is
+  played, so what that card gains isn't played. *Innovation (2022).*
+- **Star Chart picks one of the cards being shuffled to go on top**, or none, both when the
+  discard pile is shuffled to draw and when the deck itself is (Inn). Only its owner's shuffles ask.
+  The engine shuffles only an empty deck, so the chosen card comes right after what the deck had
+  left, as the rules say. *Star Chart.*
+- **Capitalism makes Action cards with "+$" in their text also Treasures, during its owner's turns
+  only**, Teacher included; a test checks its list against the encyclopedia's text. They can then be
+  played in the Buy phase, with no Action used. *Capitalism.*
+- **Fleet: once the game would end, each player with Fleet has one more turn, in turn order from the
+  next player**, and then the game ends whatever the piles say. Extra turns already due (Outpost)
+  are taken first; one set up in the extra round's last turn isn't. Turns in the extra round don't
+  count for ties. *Fleet; Game end.*
 - **Projects are dealt with the other landscapes, 2 at most in all**, and `--projects` limits them as
   `--events` does Events; with no Projects to deal, a seed deals what it did. *Setup (Renaissance).*
 

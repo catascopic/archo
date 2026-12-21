@@ -60,11 +60,12 @@ private fun sourceLines(sources: List<ScoreSource>, colors: NameColors): List<St
 
 /**
  * Who won: the highest score, and if that's tied, whoever took the fewest turns (extra turns
- * don't count: "Winning the Game" in the rules). Players still tied share the win.
+ * don't count: "Winning the Game" in the rules; nor do those in Fleet's extra round). Players still
+ * tied share the win.
  */
 internal fun winnersOf(game: Game): List<Player> {
 	val turnsTaken = game.log.filterIsInstance<GameEvent.TurnStarted>()
-		.filter { !it.extra }
+		.filter { !it.extra && !it.inExtraRound }
 		.groupingBy { it.player }
 		.eachCount()
 	val best = game.players.maxOf { game.score(it) }

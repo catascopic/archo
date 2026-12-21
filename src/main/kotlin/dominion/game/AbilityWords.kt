@@ -21,8 +21,9 @@ private fun whatItsBehaviorDoes(ability: Ability): String? {
 		is PlayBonus -> "${owner.token} gets ${bonusText(does.bonus, does.amount)} before each ${does.which.noun(plural = false)} they play"
 		is PlayerControl -> "${does.controller.token} makes ${does.controlled.possessive} decisions"
 		is AfterTurn -> "${does.taker.token} takes an extra turn"
+		TurnAfterGameEnds -> "${owner.token} has a turn in an extra round after the game ends"
 		PlayAtStartOfTurn -> "play ${cardToken(ability.name)}"
-		is CoinValueChange, is BonusChange, is FirstPlayReplaced, is AtStartOfTurn, is AtStartOfNextTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
+		is CoinValueChange, is BonusChange, is FirstPlayReplaced, is TypeAdded, is WhenShuffles, is AtStartOfTurn, is AtStartOfNextTurn, is AtStartOfEachTurn, is AtEndOfBuyPhase, is AtStartOfCleanUp, is AtEndOfTurn,
 		is AtStartOfEachBuyPhase, is AtEndOfEachBuyPhase, is AtStartOfEachTurnOf, is AtEndOfEachTurn, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> null
 	}
 }

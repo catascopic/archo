@@ -6,6 +6,7 @@ import dominion.game.ActionCard
 import dominion.game.AnyCard
 import dominion.game.Artifact
 import dominion.game.Card
+import dominion.game.CardDef
 import dominion.game.CardPhrase
 import dominion.game.CardType
 import dominion.game.Extension
@@ -656,6 +657,105 @@ object Canal : Project("Canal", 7) {
 	}
 }
 
+/**
+ * The first time you play an Action card on each of your turns, it's played again once it has
+ * resolved (2022: "replay it afterwards", as Royal Carriage does). It's a throne-room's second play,
+ * so it happens even if the first lost track of the card: a Mining Village it trashed is replayed
+ * in the trash. The replay is a later play, and so are the cards the first play played.
+ */
+object Citadel : Project("Citadel", 8) {
+	enum class Phrases : CardPhrase { REPLAY }
+
+	override fun OngoingScope.forOwners() {
+		afterPlays(player, about = Phrases.REPLAY, condition = { isYourTurn() && isFirstPlayThisTurn(ActionCard) }) { replay() }
+	}
+}
+
+/**
+ * Once on each of your turns, when you gain an Action card, you may play it (2022: any Action
+ * gained, not only the first). Declining leaves it for the next one. It's played from wherever it
+ * was gained to, and not if something has moved it since.
+ */
+object Innovation : Project("Innovation", 6) {
+	enum class Phrases : CardPhrase { PLAY }
+
+	/** Innovation has played a card this turn. */
+	class Used : Extension
+
+	override fun OngoingScope.forOwners() {
+		whenGains(player, about = Phrases.PLAY, condition = { gained ->
+			isYourTurn() && gained.card.isAction && turn.extensions.get<Used>() == null
+		}, movesGainedCard = true) { gained ->
+			// Used before it's played: an Action the played card gains isn't played too.
+			if (mayDo(Purpose.PLAY, gained.card)) {
+				turn.extensions.getOrPut(::Used)
+				playNow(gained)
+			}
+		}
+	}
+}
+
+/**
+ * When you shuffle, you may look through the cards and pick one to go on top of them after. It
+ * works for any shuffle of yours: of the discard pile into the deck, and of the deck itself (Inn).
+ */
+object StarChart : Project("Star Chart", 3) {
+	enum class Phrases : CardPhrase { PICK }
+
+	override fun OngoingScope.forOwners() {
+		whenShuffling { shuffle ->
+			val top = chooseCard(Phrases.PICK.about(), shuffle.cards, Purpose.TOP_DECK, optional = true)
+			if (top != null) shuffle.putOnTopAfter(top)
+		}
+	}
+}
+
+/**
+ * During your turns, Action cards with +$ in their text are also Treasures, so they can be played
+ * in the Buy phase, as Crown is. Every copy is changed, anyone's and anywhere. Which cards have it
+ * is [CHANGED], checked against the encyclopedia's texts by a test.
+ */
+object Capitalism : Project("Capitalism", 5) {
+	enum class Phrases : CardPhrase { ALSO_TREASURES }
+
+	/**
+	 * The Action cards with a "+$" in their text. `by lazy` makes the set on first use: these
+	 * objects are in other files, and making it while this object is made could find one of them
+	 * not made yet.
+	 */
+	val CHANGED: Set<CardDef> by lazy {
+		setOf(
+		AbandonedMine, Amulet, Artificer, Bard, Baron, Bazaar, Bishop, Bridge, CaravanGuard, CargoShip,
+		Catapult, Chancellor, ChariotRace, Charlatan, City, Clerk, Conclave, Conspirator, Corsair,
+		Count, Courser, Courtier, Cutpurse, DameSylvia, DeathCart, Duchess, Embargo, Emporium,
+		FarmersMarket, Festival, FishingVillage, FlagBearer, Forager, FortuneTeller, Giant, Gladiator,
+		Goons, GrandMarket, Haggler, Harvest, Herbalist, Hero, HorseTraders, Improve, Ironmonger,
+		Ironworks, Jester, Joust, JunkDealer, Legionary, Lighthouse, Mandarin, Market, Mercenary,
+		Merchant, MerchantGuild, MerchantShip, Messenger, Militia, Mill, MiningVillage, Minion, Miser,
+		Moneylender, Monument, Mountebank, Mystic, Navigator, NobleBrigand, NomadCamp, Nomads, Oasis,
+		OpulentCastle, Patron, Pawn, Peasant, Peddler, PirateShip, Poacher, PoorHouse, Priest, Rogue,
+		SacredGrove, Sacrifice, Sailor, Salvager, Scavenger, SecretCave, SecretChamber, Shop, Soldier,
+		Souk, SpiceMerchant, Squire, Steward, Storeroom, SwampHag, Swindler, Teacher, Tormentor,
+		Tournament, Tracker, TradeRoute, TreasureHunter, Treasurer, Treasury, Tribute, TrustySteed,
+		Vassal, Vault, Villa, WineMerchant, Woodcutter,
+		)
+	}
+
+	override fun OngoingScope.forOwners() {
+		if (isYourTurn()) addType(CardType.TREASURE, to = CHANGED, about = Phrases.ALSO_TREASURES)
+	}
+}
+
+/**
+ * After the game would end, there's one more round of turns, for the players with this, from the
+ * next player on. See [Game.isOver].
+ */
+object Fleet : Project("Fleet", 5) {
+	override fun OngoingScope.forOwners() {
+		takeTurnAfterGameEnds()
+	}
+}
+
 /** The Renaissance Kingdom cards we have so far. */
 val RENAISSANCE: List<KingdomPile> = listOf(
 	ActingTroupe, Ducat, Lackeys, Recruiter, Sculptor, SilkMerchant, Spices, Villain,
@@ -666,8 +766,9 @@ val RENAISSANCE: List<KingdomPile> = listOf(
 
 /** The Projects we have so far, by cost, as the rules list them. */
 val RENAISSANCE_PROJECTS: List<Project> = listOf(
-	Cathedral, CityGate, Pageant, Sewers, Exploration, Fair, Silos, SinisterPlot,
-	Academy, Guildhall, Piazza, RoadNetwork, Barracks, CropRotation, Canal,
+	Cathedral, CityGate, Pageant, Sewers, StarChart, Exploration, Fair, Silos, SinisterPlot,
+	Academy, Capitalism, Fleet, Guildhall, Piazza, RoadNetwork, Barracks, CropRotation, Innovation,
+	Canal, Citadel,
 )
 
 /** The Artifacts, in the order the rules list them. */

@@ -7,7 +7,7 @@ it names. The same options work after `play` in the console that console.bat ope
 It reads the wiki's pages saved as HTML (one per expansion, in resources/recommended: each lists its
 own kingdoms and those it makes with every other expansion, so most kingdoms are on two pages and
 are listed once here) and client/dominion/encyclopedia.json, to tell the cards the engine has from those it
-doesn't yet (Renaissance, Menagerie, Allies, Plunder, Rising Sun), whose kingdoms are listed apart.
+doesn't yet (Menagerie, Allies, Plunder, Rising Sun), whose kingdoms are listed apart.
 
 Run it from the dominion folder (it needs Python 3.12):  python tools/recommended_kingdoms.py
 The folder of pages and the file to write can be given: recommended_kingdoms.py PAGES_DIR OUT.txt

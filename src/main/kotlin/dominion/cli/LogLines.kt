@@ -46,7 +46,12 @@ class LogLines(private val game: Game) {
 	fun line(event: GameEvent): String? = when (event) {
 		is GameEvent.TurnStarted -> {
 			val controlled = event.controlledBy?.let { ", controlled by ${name(it)}" } ?: ""
-			"\n=== Turn ${event.turnNumber}: ${name(event.player)}${if (event.extra) " (extra turn$controlled)" else ""} ==="
+			val kind = when {
+				event.extra -> " (extra turn$controlled)"
+				event.inExtraRound -> " (extra round)"
+				else -> ""
+			}
+			"\n=== Turn ${event.turnNumber}: ${name(event.player)}$kind ==="
 		}
 		is GameEvent.TurnEnded -> event.changes.takeIf { it.isNotEmpty() }?.joinToString("; ", prefix = "  Cards changed: ") { changed ->
 			val cards = counted("+", changed.gained) + counted("-", changed.lost) +
@@ -113,7 +118,9 @@ class LogLines(private val game: Game) {
 		}
 		is GameEvent.DeckPutIntoDiscardPile ->
 			"  ${name(event.player)} puts their deck (${count(event.count, "card")}) into their discard pile"
-		is GameEvent.Shuffled -> "  ${name(event.player)} shuffles (${count(event.cardCount, "card")})"
+		is GameEvent.Shuffled ->
+			"  ${name(event.player)} shuffles (${count(event.cardCount, "card")}" + (if (event.keptOnTop > 0) ", ${event.keptOnTop} kept on top" else "") + ")"
+		is GameEvent.ExtraRoundStarted -> "The game would end: an extra round of turns, for ${event.players.joinToString(", ") { name(it) }}"
 		is GameEvent.BoonTaken -> "  ${name(event.player)} takes ${event.boon}"
 		is GameEvent.BoonReceived -> "  ${name(event.player)} receives ${event.boon}"
 		is GameEvent.BoonDiscarded -> "  ${name(event.player)} discards ${event.boon}"

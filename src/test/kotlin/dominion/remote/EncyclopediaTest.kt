@@ -6,6 +6,7 @@ import dominion.cards.ALL_LANDMARKS
 import dominion.cards.ALL_PROJECTS
 import dominion.cards.ARTIFACTS
 import dominion.cards.BOONS
+import dominion.cards.Capitalism
 import dominion.cards.EVERY_CARD
 import dominion.cards.HEXES
 import dominion.cards.Potion
@@ -51,6 +52,16 @@ class EncyclopediaTest {
 		assertEquals(inGame, names.toSet(), "the cards in the game and in the file")
 		assertEquals(emptyList(), names.groupBy { it }.filterValues { it.size > 1 }.keys.toList(), "named twice")
 		assertEquals(emptyList(), entries.filter { it["text"]!!.jsonArray.isEmpty() }.map { it["name"]!!.jsonPrimitive.content }, "no text")
+	}
+
+	@Test
+	fun `Capitalism changes the Action cards with +$ in their text, and only those`() {
+		val cards = EVERY_CARD.associateBy { it.name }
+		val withPlusCoins = entries.filter { entry ->
+			"Action" in entry["types"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content } &&
+				entry["text"]!!.jsonArray.any { "+{\$" in it.jsonPrimitive.content }
+		}.mapNotNull { cards[it["name"]!!.jsonPrimitive.content] }
+		assertEquals(withPlusCoins.map { it.name }.sorted(), Capitalism.CHANGED.map { it.name }.sorted())
 	}
 
 	@Test

@@ -85,9 +85,18 @@ class TurnRecord internal constructor(
 		eventsBought += event
 	}
 
-	internal fun recordPlay(player: Player, card: Tracked) {
+	/** Records a play, and returns its place among the turn's plays, from 0. */
+	internal fun recordPlay(player: Player, card: Tracked): Int {
 		playLog += player to card
+		return playLog.lastIndex
 	}
+
+	/**
+	 * The place among the turn's plays of [by]'s first play of a card that [matches], as it is
+	 * now: an Estate counts as an Action while an Estate token makes it one. Null for none.
+	 */
+	internal fun firstPlaceOf(by: Player, matches: (Card) -> Boolean): Int? =
+		playLog.indexOfFirst { (player, played) -> player == by && matches(played.card) }.takeIf { it >= 0 }
 
 	/** One card gained on this turn: by whom, and in which phase ([phaseNumber]). */
 	private class Gain(val player: Player, val card: Card, val phaseNumber: Int)
@@ -172,7 +181,7 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	 * changes that can swap the kind of bonus, not just the amount.) Returns the cards a +Cards
 	 * drew, and none for the others.
 	 */
-	internal fun giveBonus(bonus: Bonus, given: Int, from: PlayerScope, inLog: Boolean = true): List<Card> {
+	internal suspend fun giveBonus(bonus: Bonus, given: Int, from: PlayerScope, inLog: Boolean = true): List<Card> {
 		val amount = if (bonus == Bonus.COINS) afterMinusCoinToken(from.player, given) else given
 		// Another player's card played on this turn (Pirate as a Reaction): their own pools are
 		// empty on someone else's turn and nothing uses them, so only +Cards does anything. And
@@ -243,14 +252,6 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	}
 
 	/**
-	 * Plays [card]: puts it into [by]'s play area (from wherever it is) and resolves it [times]
-	 * times. Every resolution shares one [Tracked] handle, so "trash this" can only work once.
-	 * Returns what each play set up for later, for a throne-room to look at.
-	 *
-	 * [by] is usually this turn's player, but not always: Pirate is played by whoever reacts
-	 * with it. Their card is discarded in this turn's Clean-up, unless something keeps it.
-	 */
-	/**
 	 * The cards [by] played this turn that are still in play, each once: none of them has left
 	 * play since it was played, even to come back (Scepter: "a card you played this turn that's
 	 * still in play"). So not a Duration played on an earlier turn, nor a card played without
@@ -259,6 +260,14 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 	fun playedAndStillInPlay(by: Player = player): List<Card> =
 		record.playHandles(by).filter { game.isTrackable(it) && it.zone === by.inPlay }.map { it.card }.distinct()
 
+	/**
+	 * Plays [card]: puts it into [by]'s play area (from wherever it is) and resolves it [times]
+	 * times. Every resolution shares one [Tracked] handle, so "trash this" can only work once.
+	 * Returns what each play set up for later, for a throne-room to look at.
+	 *
+	 * [by] is usually this turn's player, but not always: Pirate is played by whoever reacts
+	 * with it. Their card is discarded in this turn's Clean-up, unless something keeps it.
+	 */
 	suspend fun play(card: Card, times: Int = 1, by: Player = player): List<PlayOutcome> {
 		require(game.isPlayable(card)) { "${card.def} can't be played" }
 		if (game.zoneOf(card) !== by.inPlay) game.move(card, by.inPlay, reason = MoveReason.PLAY)
@@ -276,10 +285,16 @@ class Turn internal constructor(internal val game: Game, internal val record: Tu
 		return resolve(card, game.lostTrackOf(card), times = 1, leftIn = game.zoneOf(card), by).single()
 	}
 
+	/**
+	 * Resolves [play]'s card once more, as a throne-room's second play of it does: with the same
+	 * handle, wherever the card is now. So if the first play lost track of it (a Mining Village it
+	 * trashed), it's played in the trash, and its own instructions can't move it (Citadel).
+	 */
+	internal suspend fun replay(play: Play): PlayOutcome = resolve(play.card, play.tracked, times = 1, leftIn = null, play.player).single()
+
 	private suspend fun resolve(card: Card, self: Tracked, times: Int, leftIn: Zone?, by: Player): List<PlayOutcome> =
 		(1..times).map {
-			val play = Play(this, card, self, by)
-			record.recordPlay(by, self)
+			val play = Play(this, card, self, by, placeInTurn = record.recordPlay(by, self))
 			game.record(GameEvent.Played(by.id, card, leftIn))
 			// What the play makes happen, Reactions to it too, is logged under it.
 			game.loggedUnder {

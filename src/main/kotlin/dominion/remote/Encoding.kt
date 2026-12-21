@@ -107,7 +107,8 @@ private fun scoreSourceKind(kind: ScoreSource.Kind): ScoreSourceKind = when (kin
 
 /** An event, as [Sight.see] gave it for one player, as data. */
 internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
-	is GameEvent.TurnStarted -> EventData.TurnStarted(event.player.index, event.turnNumber, event.extra, event.controlledBy?.index)
+	is GameEvent.TurnStarted -> EventData.TurnStarted(event.player.index, event.turnNumber, event.extra, event.controlledBy?.index, event.inExtraRound)
+	is GameEvent.ExtraRoundStarted -> EventData.ExtraRoundStarted(event.players.map { it.index })
 	is GameEvent.TurnEnded -> EventData.TurnEnded(
 		event.player.index,
 		event.changes.map { changed ->
@@ -177,7 +178,7 @@ internal fun eventData(game: Game, event: GameEvent): EventData = when (event) {
 	is GameEvent.DebtPaidOff -> EventData.DebtPaidOff(event.player.index, event.amount, event.left)
 	is GameEvent.Revealed -> EventData.Revealed(event.player.index, event.cards.map(::seenCard), event.wholeHand)
 	is GameEvent.DeckPutIntoDiscardPile -> EventData.DeckPutIntoDiscardPile(event.player.index, event.count)
-	is GameEvent.Shuffled -> EventData.Shuffled(event.player.index, event.cardCount)
+	is GameEvent.Shuffled -> EventData.Shuffled(event.player.index, event.cardCount, event.keptOnTop)
 	is GameEvent.BoonTaken -> EventData.BoonTaken(event.player.index, event.boon.name)
 	is GameEvent.BoonReceived -> EventData.BoonReceived(event.player.index, event.boon.name)
 	is GameEvent.BoonDiscarded -> EventData.BoonDiscarded(event.player.index, event.boon.name)

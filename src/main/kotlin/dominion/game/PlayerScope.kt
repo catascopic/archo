@@ -50,22 +50,22 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * can be changed by other cards. Returns the cards drawn, for "+1 Card, revealing it" (Chariot
 	 * Race): none if the −1 Card token took the draw's place, or there was nothing to draw.
 	 */
-	fun plusCards(amount: Int): List<Card> = turn.giveBonus(Bonus.CARDS, amount, this)
+	suspend fun plusCards(amount: Int): List<Card> = turn.giveBonus(Bonus.CARDS, amount, this)
 
 	/** "+N Actions". */
-	fun plusActions(amount: Int) = giveBonus(Bonus.ACTIONS, amount)
+	suspend fun plusActions(amount: Int) = giveBonus(Bonus.ACTIONS, amount)
 
 	/** "+N Buys". */
-	fun plusBuys(amount: Int) = giveBonus(Bonus.BUYS, amount)
+	suspend fun plusBuys(amount: Int) = giveBonus(Bonus.BUYS, amount)
 
 	/** "+$N", from a play or from an ability outside one (Nomads, when gained or trashed). */
-	fun plusCoins(amount: Int) = giveBonus(Bonus.COINS, amount)
+	suspend fun plusCoins(amount: Int) = giveBonus(Bonus.COINS, amount)
 
 	/**
 	 * On whoever's turn it is, for this player: on another player's turn, only +Cards does
 	 * anything (see [Turn.giveBonus]).
 	 */
-	private fun giveBonus(bonus: Bonus, amount: Int, inLog: Boolean = true) {
+	private suspend fun giveBonus(bonus: Bonus, amount: Int, inLog: Boolean = true) {
 		turn.giveBonus(bonus, amount, this, inLog)
 	}
 
@@ -116,7 +116,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 
 	// ---- Moving cards ----
 
-	fun draw(count: Int = 1): List<Card> = game.draw(player, count)
+	suspend fun draw(count: Int = 1): List<Card> = game.draw(player, count)
 
 	/**
 	 * "Draw until you have [handSize] cards in hand" (Library, Watchtower, Jack of All Trades), until
@@ -362,7 +362,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	}
 
 	/** Shuffles [cards] into the deck: they go in, then the whole deck is shuffled, even with none (Inn). */
-	fun shuffleIntoDeck(cards: Iterable<Card>) = game.shuffleIntoDeck(player, cards.toList())
+	suspend fun shuffleIntoDeck(cards: Iterable<Card>) = game.shuffleIntoDeck(player, cards.toList())
 
 	/** Puts [card] on the bottom of the deck (Pearl Diver, putting back the card it looked at). */
 	fun putOnBottomOfDeck(card: Card): Boolean = game.move(card, deck.onBottom)
@@ -397,11 +397,11 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * meanwhile (Rules § III, "Revealing or looking at cards"): it isn't in the deck until card
 	 * code puts it somewhere, usually back.
 	 */
-	fun lookAtBottomOfDeck(): Card? =
+	suspend fun lookAtBottomOfDeck(): Card? =
 		game.bottomOfDeck(player)?.also { game.move(it, newLookingAtZone(), reason = MoveReason.PUT) }
 
 	/** Takes the top card of the deck to look at privately (Crystal Ball). See [lookAtFromDeck]. */
-	fun lookAtTopOfDeck(): Card? = lookAtFromDeck(1).singleOrNull()
+	suspend fun lookAtTopOfDeck(): Card? = lookAtFromDeck(1).singleOrNull()
 
 	/**
 	 * "+N VP": takes N Victory point tokens (Monument, Bishop). They count towards the score at
@@ -501,7 +501,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * "Take the VP from the pile": takes every [token] on [from], VP tokens as +VP and Debt tokens
 	 * as +Debt ([plusVp], [plusDebt]). Returns how many.
 	 */
-	fun takeTokens(token: CommonToken, from: SupplyPile?): Int {
+	suspend fun takeTokens(token: CommonToken, from: SupplyPile?): Int {
 		val taken = from?.extensions?.get<CommonTokensOnPile>()?.takeAll(token) ?: 0
 		when (token) {
 			CommonToken.VP -> plusVp(taken, from)
@@ -540,7 +540,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * they have any, they can't buy anything, until they pay it off. On a turn someone else controls
 	 * (Possession), that player takes them instead: "any Debt they would get, you get instead".
 	 */
-	fun plusDebt(amount: Int, from: SupplyPile? = null) {
+	suspend fun plusDebt(amount: Int, from: SupplyPile? = null) {
 		if (amount <= 0) return
 		val taker = game.controllerOf(player) ?: player
 		taker.debt += amount
@@ -551,7 +551,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	val payableDebt: Int get() = game.debtPayableBy(player)
 
 	/** Does what this player's decider did instead of answering a question, which is then asked again. */
-	private fun doInstead(answer: Answer.Instead) = when (answer) {
+	private suspend fun doInstead(answer: Answer.Instead) = when (answer) {
 		is Answer.SpendCoffers -> spendCoffers(answer.count)
 		is Answer.SpendVillagers -> spendVillagers(answer.count)
 		is Answer.PayOffDebt -> payOffDebt(answer.count)
@@ -616,7 +616,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * own question ([spendAnyCoffers]). Only on this player's own turn and no more than they have
 	 * ([Game.coffersSpendableBy]), so asking for more is a bug in the decider.
 	 */
-	private fun spendCoffers(count: Int) {
+	private suspend fun spendCoffers(count: Int) {
 		require(count in 1..game.coffersSpendableBy(player)) {
 			"$player can't spend $count Coffers now (they may spend ${game.coffersSpendableBy(player)})"
 		}
@@ -632,7 +632,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * for more is a bug in the decider. It's +Actions, so after Snowy Village it gives nothing
 	 * (Snowy Village 3), though the tokens are still spent.
 	 */
-	internal fun spendVillagers(count: Int) {
+	internal suspend fun spendVillagers(count: Int) {
 		require(count in 1..game.villagersSpendableBy(player)) {
 			"$player can't spend $count Villagers now (they may spend ${game.villagersSpendableBy(player)})"
 		}
@@ -687,7 +687,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	): List<Card> = discardAll(chooseCards(CardPick(AnyCard, hand, Purpose.DISCARD, min, max, optional, suffix = suffix, source = sourceOf(hand))))
 
 	/** Sets the top card of the deck aside in [dest] (shuffling first if needed), unseen: Native Village. */
-	fun setAsideFromDeck(dest: Zone): Card? =
+	suspend fun setAsideFromDeck(dest: Zone): Card? =
 		game.moveFromDeck(player, 1, dest, MoveReason.SET_ASIDE).singleOrNull()
 
 	/**
@@ -753,7 +753,7 @@ open class PlayerScope internal constructor(override val game: Game, val player:
 	 * Takes up to [count] cards from the top of the deck to look at privately. Everyone is told
 	 * how many ([GameEvent.LookedAt]); only this player sees which.
 	 */
-	fun lookAtFromDeck(count: Int): Zone = newLookingAtZone().also { looking ->
+	suspend fun lookAtFromDeck(count: Int): Zone = newLookingAtZone().also { looking ->
 		val moved = game.moveFromDeck(player, count, looking, MoveReason.PUT)
 		if (moved.isNotEmpty()) game.record(GameEvent.LookedAt(player.id, moved.size))
 	}

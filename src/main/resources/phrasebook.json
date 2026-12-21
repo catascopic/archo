@@ -628,6 +628,11 @@
       "PAY": "Pay {$1} for +1 Coffers?"
     }
   },
+  "Star Chart": {
+    "phrases": {
+      "PICK": "You may pick a card to go on top of your deck after shuffling"
+    }
+  },
   "Sinister Plot": {
     "options": {
       "ADD": "Add a token to {card:Sinister Plot}",
@@ -637,9 +642,24 @@
       "TOKENS": "{card:Sinister Plot}: {n|token}"
     }
   },
+  "Capitalism": {
+    "phrases": {
+      "ALSO_TREASURES": "Actions with +{$} amounts in their text are also Treasures"
+    }
+  },
   "Crop Rotation": {
     "phrases": {
       "FOR_CARDS": "for +2 Cards"
+    }
+  },
+  "Innovation": {
+    "phrases": {
+      "PLAY": "may play an Action card gained, once a turn"
+    }
+  },
+  "Citadel": {
+    "phrases": {
+      "REPLAY": "replays the first Action card played each turn"
     }
   },
   "Horn": {

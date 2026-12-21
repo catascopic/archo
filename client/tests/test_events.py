@@ -90,6 +90,22 @@ class Lines(unittest.TestCase):
 		line, = lines_of({"event": {"type": "projectBought", "player": 1, "project": "Barracks"}})
 		self.assertTrue(lines_with_all(line, "Barracks", "Ann"))
 
+	def test_a_turn_in_the_extra_round_says_so(self):
+		regular, = lines_of({"event": {"type": "turnStarted", "player": 1, "number": 30, "extra": False}})
+		in_round, = lines_of({"event": {"type": "turnStarted", "player": 1, "number": 30, "extra": False, "extraRound": True}})
+		self.assertNotEqual(regular, in_round)
+		self.assertIn("Ann", in_round)
+
+	def test_the_extra_round_starting_names_its_players(self):
+		line, = lines_of({"event": {"type": "extraRoundStarted", "players": [1, 0]}}, viewer=0)
+		self.assertIn("Ann", line)
+
+	def test_a_shuffle_that_put_cards_on_top_says_so(self):
+		plain, = lines_of({"event": {"type": "shuffled", "player": 1, "count": 9}})
+		kept, = lines_of({"event": {"type": "shuffled", "player": 1, "count": 9, "keptOnTop": 1}})
+		self.assertNotEqual(plain, kept)
+		self.assertIn("1", kept)
+
 	def test_the_boons_being_shuffled_has_a_line(self):
 		self.assertEqual(1, len(lines_of({"event": {"type": "boonsShuffled", "count": 12}})))
 

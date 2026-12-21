@@ -24,6 +24,7 @@ import dominion.game.SupplyPile
 import dominion.game.WhenBuys
 import dominion.game.WhenDiscards
 import dominion.game.WhenGains
+import dominion.game.WhenShuffles
 import dominion.game.WhenTrashed
 import dominion.game.whatItDoes
 import dominion.game.capitalized
@@ -106,6 +107,7 @@ private fun whenItWorks(ability: Ability): String {
 			else "At the end of this turn"
 		is AtEndOfEachTurn -> "At the end of each of $whose turns"
 		is AfterTurn -> "After this turn"
+		is WhenShuffles -> "Each time ${ability.owner.token} shuffles"
 		is Modifier, is WhenGains, is WhenBuys, is WhenDiscards, is WhenTrashed, is AfterPlays -> when (lifetime) {
 			Lifetime.ThisTurn -> "This turn"
 			Lifetime.UntilNextTurn -> "Until $whose next turn"

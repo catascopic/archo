@@ -14,14 +14,17 @@ import dominion.game.Event
 import dominion.game.PileToken
 import dominion.game.PileTokens
 import dominion.cards.Alms
+import dominion.cards.Citadel
 import dominion.cards.CityGate
 import dominion.cards.Expedition
 import dominion.cards.Exploration
 import dominion.cards.Fair
 import dominion.cards.Ferry
+import dominion.cards.Fleet
 import dominion.cards.Fortune
 import dominion.cards.Guildhall
 import dominion.cards.Inheritance
+import dominion.cards.Innovation
 import dominion.cards.LostArts
 import dominion.cards.Pageant
 import dominion.cards.Pathfinding
@@ -211,8 +214,8 @@ object BalancedBuyRules : BuyRules {
 	/**
 	 * The Projects that pay off every turn, best first, those that need Actions or junk only while the deck has them.
 	 * Bought instead of a Silver or a Gold while the game is far from its end, as they pay off longer then, if they cost
-	 * about as much (not Fair for Gold); and with nothing worth buying, any of them. The others need judgment this bot
-	 * doesn't have yet.
+	 * about as much (not Fair for Gold); and with nothing worth buying, any of them, and Fleet near the end. The others
+	 * (Capitalism, Star Chart) need judgment this bot doesn't have yet.
 	 */
 	override fun projectToBuy(game: Game, player: Player, projects: List<Project>, instead: CardDef?): Project? {
 		if (instead != null && (instead !in listOf(Silver, Gold) || nearEnd(game, 4))) return null
@@ -223,7 +226,9 @@ object BalancedBuyRules : BuyRules {
 		val wanted = listOf(
 			Barracks to true,
 			Canal to true,
+			Citadel to (actions >= 3),
 			Fair to true,
+			Innovation to (actions >= 3),
 			Academy to (actions >= 3),
 			Piazza to (actions >= 5),
 			Guildhall to true,
@@ -233,6 +238,7 @@ object BalancedBuyRules : BuyRules {
 			Sewers to (junk >= 6),
 			CityGate to (instead == null),
 			Pageant to (instead == null),
+			Fleet to (instead == null && nearEnd(game, 4)),
 		)
 		return wanted.firstOrNull { (project, worthIt) ->
 			worthIt && project in projects && (most == null || project.cost.coins >= most)

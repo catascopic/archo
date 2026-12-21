@@ -1,13 +1,20 @@
 package dominion.bots
 
 import dominion.cards.Barracks
+import dominion.cards.Festival
+import dominion.cards.Fleet
+import dominion.cards.Market
 import dominion.cards.Pageant
+import dominion.cards.RENAISSANCE_PROJECTS
 import dominion.cards.SinisterPlot
 import dominion.cards.Silver
+import dominion.cards.Smithy
+import dominion.cards.ThroneRoom
 import dominion.cards.Village
 import dominion.game.BuyChoice
 import dominion.game.Decider
 import dominion.game.Game
+import dominion.game.GameEvent
 import dominion.game.Purchase
 import dominion.game.Seat
 import dominion.game.chosen
@@ -16,6 +23,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Which Projects the bots buy: the balanced bot buys one early in place of a Silver or Gold; Big Money never does. */
 class ProjectBotTest {
@@ -52,5 +60,22 @@ class ProjectBotTest {
 	@Test
 	fun `Big Money buys no Projects`() {
 		assertNull(buys(6, BigMoneyBot()) as? Purchase.OfProject)
+	}
+
+	@Test
+	fun `bot games with every Project in them finish, Fleet's extra round included`() {
+		for (seed in 0..5) {
+			val game = Game(
+				listOf(Seat("A", HeuristicBot()), Seat("B", HeuristicBot()), Seat("C", HeuristicBot())),
+				kingdom = listOf(Village, Smithy, Market, Festival, ThroneRoom),
+				Random(seed),
+				projects = RENAISSANCE_PROJECTS,
+			)
+			// Fleet for one of them, as the bots buy it only late.
+			game.placeCube(Fleet, game.players[seed % 3])
+			runBlocking { game.playToEnd(turnLimit = 300) }
+			assertTrue(game.isOver, "seed $seed")
+			assertTrue(game.log.any { it is GameEvent.ExtraRoundStarted }, "seed $seed")
+		}
 	}
 }

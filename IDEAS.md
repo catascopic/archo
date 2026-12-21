@@ -3023,7 +3023,7 @@ Decided before round 1:
 Planned. The set has had no new edition, only errata, so it goes in one file, cards/Renaissance.kt,
 with the cards as they read now. The errata that change what a card does:
 - Lantern (2019): it now works on any Border Guard played, not only your own.
-- Citadel (2021): it plays the card twice instead of replaying it afterwards.
+- Citadel: its 2021 erratum (play the card twice) was undone in 2022: it replays the card afterwards.
 - Patron (2022): its +1 Coffers comes only in an Action phase, which may be another player's.
 - Exploration (2022): it counts every card gained in the Buy phase, not only the ones bought.
 - Innovation (2022): it works on any Action you gain on your turn, but only once per turn.
@@ -3266,6 +3266,34 @@ are all in.
      ends whatever the piles say. `Game.isOver` gets a phase for this. The view says so.
    - The bots don't buy Capitalism or Star Chart. They buy Citadel and Innovation as they buy
      villages, and Fleet only late.
+
+   As built, where it differs from the above:
+   - Citadel is as it reads now (2022): an `afterPlays` that replays the card (`Play.replay()`), with
+     the same handle, so a card that has moved is replayed where it is, as Throne Room's second play
+     would be. Which play is the first of the turn is its place in the turn's record of plays
+     (`Play.isFirstPlayThisTurn`): a replay is a later play, as are the cards a play plays.
+   - Innovation's "once per turn" is a turn extension (`Innovation.Used`), set before the card is
+     played.
+   - Star Chart is a triggered ability in a window of its own, `Occurrence.Shuffling`, not a hook in
+     `Game.draw`: with others like it (Avoid, Order of Astrologers) the player orders them, and under
+     Possession it's the shuffler who's asked. The window has a `Shuffle`, whose `putOnTopAfter` says
+     which card goes on top. The rest is all inside the deck, so it's seen only as `Shuffled`'s
+     `keptOnTop`, a count.
+   - So a shuffle can ask a question, and everything that can shuffle is now `suspend`: `Game.draw`,
+     `moveFromDeck` and the others that take from the deck, and the `PlayerScope` helpers that use
+     them (`plusCards`, and the bonuses, which a Sinister Plot draw or a +1 Card token can go
+     through). The starting hands are dealt without `draw`, as there's no discard pile to shuffle.
+   - Capitalism isn't a `CardDef` property: its list of cards is its own (`Capitalism.CHANGED`), and
+     a test checks it against the encyclopedia. Its ability is a modifier, `TypeAdded`, which
+     `Game.typesOf` reads; the client already shows the types a card has now (`typesNow`).
+   - Fleet is a modifier, `TurnAfterGameEnds`. When the end conditions are first met after a turn,
+     the game starts the extra round (`Game.extraRound`, recorded as `ExtraRoundStarted`), whose
+     members are fixed then, and plays their turns with `TurnStarted.inExtraRound`; `isOver` is true
+     once the round is done. Extra turns are taken as usual in between, but none after the round's
+     last turn. `winnersOf` leaves the round's turns out of the tie-breaker.
+   - Protocol 48: `turnStarted`'s `extraRound`, the `extraRoundStarted` event and `shuffled`'s
+     `keptOnTop`. The client says each in the log.
+   - With the set complete, the Recommended Kingdoms with Renaissance are playable.
 
 Decided before round 1:
 - Villagers and Coffers are counts on `Player`, not extensions: the engine itself spends them.

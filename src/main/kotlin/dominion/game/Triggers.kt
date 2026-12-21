@@ -148,6 +148,27 @@ sealed interface Occurrence {
 	class TurnEnded(val player: Player) : Occurrence {
 		override val firstPlayer: Player get() = player
 	}
+
+	/** [player] is about to shuffle [shuffle]'s cards: "when shuffling" happens now (Star Chart). */
+	class Shuffling(val player: Player, val shuffle: Shuffle) : Occurrence {
+		override val firstPlayer: Player get() = player
+	}
+}
+
+/**
+ * A shuffle about to happen, for what's done "when shuffling" (Star Chart): [cards] are the ones
+ * that will be shuffled, which their player may look through, and [putOnTopAfter] picks one to go
+ * on top of them afterwards.
+ */
+class Shuffle internal constructor(val cards: List<Card>) {
+	/** The cards to put on top after the shuffle, in the order picked: the last one picked on top. */
+	internal val onTop = mutableListOf<Card>()
+
+	/** Puts [card], one of [cards], on top of them after the shuffle, over any picked before. */
+	fun putOnTopAfter(card: Card) {
+		require(card in cards && card !in onTop) { "$card isn't one of the cards being shuffled, or is already going on top" }
+		onTop += card
+	}
 }
 
 /**
@@ -375,8 +396,9 @@ private fun PlayerScope.responsesTo(occurrence: Occurrence, inEffect: List<Abili
 				is Occurrence.TurnStarting -> onTurnStarting(occurrence, card)
 				is Occurrence.BuyPhaseEnded -> onBuyPhaseEnded(occurrence, card)
 				is Occurrence.TurnStartingFirst, is Occurrence.BuyPhaseStarting, is Occurrence.CleanUpStarting, is Occurrence.TurnEnding -> null
-				// No card responds between turns: only abilities set up for then (Outpost's).
-				is Occurrence.TurnEnded -> null
+				// No card responds between turns: only abilities set up for then (Outpost's). Nor
+				// to a shuffle: only abilities (Star Chart's).
+				is Occurrence.TurnEnded, is Occurrence.Shuffling -> null
 			}
 		}
 	}
@@ -411,6 +433,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 		is Occurrence.CleanUpStarting -> "Start of your Clean-up. Choose which ability resolves next"
 		is Occurrence.TurnEnding -> "End of your turn. Choose which ability resolves next"
 		is Occurrence.TurnEnded -> "End of your turn. Choose which ability resolves next"
+		is Occurrence.Shuffling -> "You're shuffling. $next"
 	}
 	val step = Step.React(occasionOf(occurrences))
 	// The card the choice is about, for bots: only when there's just the one.
@@ -424,7 +447,7 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 			is Occurrence.CardDiscarded -> it.discarded.card
 			is Occurrence.CardsRevealed -> it.revealed.singleOrNull()
 			is Occurrence.TurnStartingFirst, is Occurrence.TurnStarting, is Occurrence.TurnEnding, is Occurrence.TurnEnded,
-			is Occurrence.BuyPhaseStarting, is Occurrence.BuyPhaseEnded, is Occurrence.CleanUpStarting -> null
+			is Occurrence.BuyPhaseStarting, is Occurrence.BuyPhaseEnded, is Occurrence.CleanUpStarting, is Occurrence.Shuffling -> null
 		}
 	}
 	// Always options, one for each distinct thing that responds, with "None" if none must. Each is shown as whatever
@@ -477,6 +500,7 @@ private fun occasionOf(occurrences: List<Occurrence>): Occasion {
 		is Occurrence.CleanUpStarting -> Occasion(Occasion.Kind.CLEAN_UP_STARTING, by)
 		is Occurrence.TurnEnding -> Occasion(Occasion.Kind.TURN_ENDING, by)
 		is Occurrence.TurnEnded -> Occasion(Occasion.Kind.TURN_ENDED, by)
+		is Occurrence.Shuffling -> Occasion(Occasion.Kind.SHUFFLING, by)
 	}
 }
 

@@ -191,7 +191,7 @@ class PossessionTest {
 
 	@Test
 	fun `on the possessed turn Alice can have Bob pay off his own Debt`() {
-		PlayerScope(game, bob).plusDebt(2)
+		runBlocking { PlayerScope(game, bob).plusDebt(2) }
 		game.put(bob.hand, Silver)
 		alicePlays(Possession)
 		alice.script.pick(Silver)

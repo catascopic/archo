@@ -236,7 +236,13 @@ class EventRenderer:
 				if event.get("extra"):
 					controlled = f", controlled by {self.name_of(event["controlledBy"])}" if event.get("controlledBy") is not None else ""
 					extra = f" (extra turn{controlled})"
+				elif event.get("extraRound"):
+					extra = " (extra round)"
 				return f"\n=== Turn {event["number"]}: {self.name_of(event["player"])}{extra} ==="
+			case "extraRoundStarted":
+				# Fleet: the game would have ended, but these players have one more turn each first.
+				players = ", ".join("you" if seat == self.you else self.player(seat) for seat in event["players"])
+				return f"\nThe game would end, but first an extra round of turns, for {players}"
 			case "turnEnded":
 				return None  # its lines are the summary's (turn_summary)
 			case "played":
@@ -328,7 +334,10 @@ class EventRenderer:
 					f"{INDENT}{self.subject(player, "put", "puts")} {self.their(player)} deck ({count}) into {self.their(player)} discard pile"
 				)
 			case "shuffled":
-				return f"{INDENT}{self.subject(event["player"], "shuffle", "shuffles")}"
+				kept = event.get("keptOnTop", 0)
+				# Star Chart: which card went on top is the shuffler's to know, not how many.
+				on_top = f", putting {kept} card{"" if kept == 1 else "s"} on top" if kept else ""
+				return f"{INDENT}{self.subject(event["player"], "shuffle", "shuffles")}{on_top}"
 			case "boonTaken":
 				self.boons_taken.append(event["boon"])
 				return f"{INDENT}{self.subject(event["player"], "take", "takes")} {self.screen.paint_boon(event["boon"])}"

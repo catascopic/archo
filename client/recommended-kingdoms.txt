@@ -21,7 +21,7 @@ What the options mean:
     --colonies    play with Platinum and Colony
     --shelters    start with Shelters instead of Estates
 
-Only kingdoms of the current editions are here. 123 can be played now; 132 more use cards
+Only kingdoms of the current editions are here. 145 can be played now; 110 more use cards
 of expansions the game doesn't have yet, and are listed at the end with what each is missing.
 
 Dominion alone
@@ -129,6 +129,15 @@ Idle Hands
 Night Shift
     new -x -c Bandit Gardens Mine Poacher Smithy Druid Exorcist GhostTown Idol NightWatchman --setup Druid:TheEarthsGift,TheFlamesGift,TheForestsGift
 
+Dominion & Renaissance
+----------------------
+
+Capture the Flag
+    new -x -c Cellar Festival Harbinger Remodel Workshop FlagBearer Lackeys Scholar Swashbuckler Villain Barracks Pageant
+
+It Takes a Villager
+    new -x -c Market Merchant Mine Smithy Vassal ActingTroupe CargoShip Recruiter Seer Treasurer RoadNetwork
+
 Intrigue alone
 --------------
 
@@ -216,6 +225,15 @@ Impending Doom
 Shadowy Figures
     new -x -c Bridge Conspirator Mill Nobles SecretPassage Cobbler Conclave FaithfulHound Shepherd TragicHero
 
+Intrigue & Renaissance
+----------------------
+
+Clockwork Court
+    new -x -c Courtier MiningVillage Nobles Replace Steward ActingTroupe Inventor Research Scepter Scholar Fleet SinisterPlot
+
+Memento Mori
+    new -x -c Ironworks Lurker Patrol Swindler Upgrade Experiment FlagBearer Patron Recruiter SilkMerchant Citadel
+
 Seaside alone
 -------------
 
@@ -285,6 +303,15 @@ Forbidden Isle
 The New Black
     new -x -c Cobbler DenofSin GhostTown Raider SecretCave Caravan Corsair MerchantShip Sailor Tactician
 
+Seaside & Renaissance
+---------------------
+
+Digging for Treasure
+    new -x -c BorderGuard FlagBearer Inventor Sculptor Swashbuckler Astrolabe Caravan NativeVillage Salvager TreasureMap CropRotation Silos
+
+Free Shipping
+    new -x -c ActingTroupe CargoShip Lackeys Research Spices Blockade Island Outpost Smugglers Wharf Innovation
+
 Alchemy & Prosperity
 --------------------
 
@@ -332,6 +359,12 @@ Alchemy & Nocturne
 
 Nightmare Fuel
     new -x -c Alchemist Apprentice Transmute Vineyard Bard BlessedVillage Cemetery SacredGrove Skulk Tracker
+
+Alchemy & Renaissance
+---------------------
+
+Peek-a-boo
+    new -x -c Alchemist Apothecary Golem ScryingPool CargoShip Improve Lackeys Patron Sculptor SilkMerchant Cathedral
 
 Prosperity alone
 ----------------
@@ -393,6 +426,12 @@ Day at the Races
 Treasures of the Night
     new -x -c Crypt Guardian NightWatchman Raider Vampire Charlatan CrystalBall Investment Tiara WarChest --colonies
 
+Prosperity & Renaissance
+------------------------
+
+Dreamers of Dreams
+    new -x -c Charlatan Monument Vault Watchtower WorkersVillage CargoShip OldWitch Priest Scepter Scholar Academy --colonies
+
 Cornucopia & Guilds alone
 -------------------------
 
@@ -447,6 +486,15 @@ Happy Chaos
 The Endless Fair
     new -x -c Baker Carnival Fairgrounds Farmhands MerchantGuild DevilsWorkshop Exorcist Monastery Pixie Shepherd
 
+Cornucopia & Guilds & Renaissance
+---------------------------------
+
+Combo Corner
+    new -x -c Farrier Ferryman HornofPlenty Jester Stonemason Ducat Experiment Hideout Sculptor Seer Canal --setup Ferryman:MountainVillage
+
+Filling the Coffers
+    new -x -c Baker Butcher Farrier MerchantGuild Plaza Priest Recruiter Spices Swashbuckler Treasurer CityGate StarChart
+
 Hinterlands alone
 -----------------
 
@@ -492,6 +540,15 @@ Counting Sheep
 Search Party
     new -x -c Cartographer Inn Oasis Scheme Souk Cobbler Conclave Druid FaithfulHound Werewolf --setup Druid:TheMountainsGift,TheSkysGift,TheSunsGift
 
+Hinterlands & Renaissance
+-------------------------
+
+A Penny Saved
+    new -x -c Berserker BorderVillage Oasis Souk Trader Ducat Patron Scepter Seer Swashbuckler Barracks Guildhall
+
+Sweetened Deals
+    new -x -c Develop GuardDog Haggler SpiceMerchant WitchsHut FlagBearer Lackeys MountainVillage SilkMerchant Spices Silos
+
 Dark Ages alone
 ---------------
 
@@ -531,6 +588,15 @@ Grave Matters
 Rats and Bats
     new -x -c Catacombs Count Fortress Hermit Rats Changeling DevilsWorkshop SacredGrove Tracker Vampire --shelters
 
+Dark Ages & Renaissance
+-----------------------
+
+Sewer Rats
+    new -x -c Count Counterfeit Cultist Graverobber Rats FlagBearer Improve Lackeys MountainVillage Research CropRotation Sewers --shelters
+
+Stargazing
+    new -x -c Hermit Mystic Procession Sage WanderingMinstrel BorderGuard Patron Seer SilkMerchant Swashbuckler StarChart --shelters
+
 Adventures alone
 ----------------
 
@@ -558,6 +624,15 @@ Lost in the Woods
 Monster Mash
     new -x -c BridgeTroll Giant Messenger Ratcatcher Storyteller Conclave Guardian Pixie Vampire Werewolf Quest
 
+Adventures & Renaissance
+------------------------
+
+Once Upon a Time
+    new -x -c DistantLands Duplicate HauntedWoods RoyalCarriage Storyteller ActingTroupe Lackeys Priest Sculptor Spices Ferry Innovation
+
+Progress
+    new -x -c Hireling Ranger Raze SwampHag Transmogrify Experiment Improve Recruiter Seer SilkMerchant Training Piazza
+
 Empires alone
 -------------
 
@@ -576,6 +651,15 @@ Luftschloss
 Pooka Pranks
     new -x -c ChariotRace Forum Groundskeeper Sacrifice SettlersBustlingVillage FaithfulHound GhostTown Pixie Pooka Skulk Banquet
 
+Empires & Renaissance
+---------------------
+
+Exploring the City
+    new -x -c CityQuarter FarmersMarket Groundskeeper Sacrifice WildHunt CargoShip Experiment MountainVillage Priest Sculptor Exploration Battlefield
+
+Navigating the Sewers
+    new -x -c ChariotRace Enchantress GladiatorFortune PatricianEmporium Villa ActingTroupe FlagBearer Improve OldWitch Scepter Ritual Sewers
+
 Nocturne alone
 --------------
 
@@ -584,6 +668,24 @@ Dusk
 
 Midnight
     new -x -c Conclave Crypt CursedVillage DevilsWorkshop Druid Exorcist Leprechaun Pooka Raider SecretCave --setup Druid:TheFlamesGift,TheSwampsGift,TheWindsGift
+
+Nocturne & Renaissance
+----------------------
+
+Becoming a Monster
+    new -x -c DevilsWorkshop Monastery Shepherd Skulk TragicHero Experiment MountainVillage OldWitch Research Spices Exploration
+
+True Believers
+    new -x -c BlessedVillage Crypt FaithfulHound SacredGrove SecretCave BorderGuard CargoShip Scholar Sculptor Villain Cathedral Piazza
+
+Renaissance alone
+-----------------
+
+Overture
+    new -x -c ActingTroupe Experiment FlagBearer Hideout Improve Inventor Lackeys OldWitch Seer Treasurer Fair
+
+Prelude
+    new -x -c BorderGuard CargoShip Ducat MountainVillage Priest Recruiter Sculptor SilkMerchant Swashbuckler Villain Citadel StarChart
 
 Kingdoms that can't be set up
 -----------------------------
@@ -598,10 +700,6 @@ Not playable yet
 
 Kingdoms with cards of expansions that aren't in the game yet, and what each is missing.
 
-Capture the Flag (Dominion & Renaissance): Flag Bearer, Lackeys, Scholar, Swashbuckler, Villain,
-    Barracks, Pageant
-It Takes a Villager (Dominion & Renaissance): Acting Troupe, Cargo Ship, Recruiter, Seer, Treasurer,
-    Road Network
 Garden of Cats (Dominion & Menagerie): Black Cat, Displace, Sanctuary, Scrap, Toil, Way of the Mole
 Pony Express (Dominion & Menagerie): Barge, Destrier, Paddock, Stockpile, Supplies, Stampede,
     Way of the Seal
@@ -616,10 +714,6 @@ Voodoo (Dominion & Plunder): Buried Treasure, First Mate, Flagship, Gondola, Sha
 Money to Burn (Dominion & Rising Sun): Change, Craftsman, Poet, Ronin, Snake Witch, Gather, Panic
 Spring Forward (Dominion & Rising Sun): Gold Mine, Mountain Shrine, Riverboat, Root Cellar, Tanuki,
     Card for Riverboat: Market, Rapid Expansion
-Clockwork Court (Intrigue & Renaissance): Acting Troupe, Inventor, Research, Scepter, Scholar,
-    Fleet, Sinister Plot
-Memento Mori (Intrigue & Renaissance): Experiment, Flag Bearer, Patron, Recruiter, Silk Merchant,
-    Citadel
 Dog & Pony Show (Intrigue & Menagerie): Camel Train, Cavalry, Goatherd, Paddock, Sheepdog, Commerce,
     Way of the Horse
 Explosions (Intrigue & Menagerie): Animal Fair, Bounty Hunter, Coven, Hunting Lodge, Scrap,
@@ -635,10 +729,6 @@ Cold Calculation (Intrigue & Rising Sun): Craftsman, Ninja, Snake Witch, Tanuki,
     Harsh Winter
 Solving the Puzzle (Intrigue & Rising Sun): Artist, Gold Mine, Mountain Shrine, Riverboat, Ronin,
     Card for Riverboat: Upgrade, Enlightenment
-Digging for Treasure (Seaside & Renaissance): Border Guard, Flag Bearer, Inventor, Sculptor,
-    Swashbuckler, Crop Rotation, Silos
-Free Shipping (Seaside & Renaissance): Acting Troupe, Cargo Ship, Lackeys, Research, Spices,
-    Innovation
 Innsmouth (Seaside & Menagerie): Animal Fair, Barge, Coven, Groom, Sheepdog, Invest, Way of the Goat
 Ruritania (Seaside & Menagerie): Bounty Hunter, Cavalry, Falconer, Sleigh, Village Green, Alliance,
     Way of the Monkey
@@ -652,8 +742,6 @@ Invasion Fleet (Seaside & Rising Sun): Alley, Kitsune, Ninja, Rice Broker, River
     Card for Riverboat: Bazaar, Pile for Approaching Army: Blockade, Approaching Army
 Island People (Seaside & Rising Sun): Craftsman, Imperial Envoy, Rice, River Shrine, Snake Witch,
     Kintsugi, Great Leader
-Peek-a-boo (Alchemy & Renaissance): Cargo Ship, Improve, Lackeys, Patron, Sculptor, Silk Merchant,
-    Cathedral
 Class of '20 (Alchemy & Menagerie): Cavalry, Coven, Hunting Lodge, Kiln, Livery, Wayfarer, Delay,
     Way of the Owl
 Recursion (Alchemy & Allies): Barbarian, Galleria, Importer, Merchant Camp, Modify, Wizards,
@@ -664,8 +752,6 @@ Fast Track (Alchemy & Rising Sun): Fishmonger, Imperial Envoy, Riverboat, Root C
     Rustic Village, Samurai, Card for Riverboat: Apprentice, Progress
 Lazy Mischief (Alchemy & Rising Sun): Alley, Aristocrat, Change, Kitsune, Litter, Ninja,
     Receive Tribute, Biding Time
-Dreamers of Dreams (Prosperity & Renaissance): Cargo Ship, Old Witch, Priest, Scepter, Scholar,
-    Academy
 Limited Time Offer (Prosperity & Menagerie): Destrier, Displace, Fisherman, Supplies, Wayfarer,
     Desperation, Way of the Frog
 Otter Chaos (Prosperity & Menagerie): Animal Fair, Camel Train, Hunting Lodge, Mastermind, Paddock,
@@ -681,10 +767,6 @@ Autumn Harvest (Prosperity & Rising Sun): Aristocrat, Change, Imperial Envoy, Ni
     Continue, Good Harvest
 River Trade (Prosperity & Rising Sun): Craftsman, Litter, River Shrine, Riverboat, Root Cellar,
     Card for Riverboat: City, Flourishing Trade
-Combo Corner (Cornucopia & Guilds & Renaissance): Ducat, Experiment, Hideout, Sculptor, Seer,
-    Mountain Village, Canal
-Filling the Coffers (Cornucopia & Guilds & Renaissance): Priest, Recruiter, Spices, Swashbuckler,
-    Treasurer, City Gate, Star Chart
 Living in Exile (Cornucopia & Guilds & Menagerie): Gatekeeper, Hostelry, Livery, Scrap, Stockpile,
     Enclave, Way of the Mule
 Thrill of the Hunt (Cornucopia & Guilds & Menagerie): Black Cat, Bounty Hunter, Camel Train,
@@ -699,10 +781,6 @@ From the Shadows (Cornucopia & Guilds & Rising Sun): Alley, Artist, Fishmonger, 
     Gather, Rapid Expansion
 Winter Solstice (Cornucopia & Guilds & Rising Sun): Change, Daimyo, Gold Mine, Snake Witch,
     Tea House, Harsh Winter
-A Penny Saved (Hinterlands & Renaissance): Ducat, Patron, Scepter, Seer, Swashbuckler, Barracks,
-    Guildhall
-Sweetened Deals (Hinterlands & Renaissance): Flag Bearer, Lackeys, Mountain Village, Silk Merchant,
-    Spices, Silos
 Big Blue (Hinterlands & Menagerie): Black Cat, Falconer, Sheepdog, Sleigh, Village Green, Banish,
     Way of the Turtle
 Intersection (Hinterlands & Menagerie): Cardinal, Hostelry, Livery, Mastermind, Supplies,
@@ -716,10 +794,6 @@ Viking Schemes (Hinterlands & Plunder): Cabin Boy, Crew, Crucible, Frigate, Weal
 Paperwork (Hinterlands & Rising Sun): Craftsman, Imperial Envoy, River Shrine, Riverboat, Tanuki,
     Card for Riverboat: Witch's Hut, Foresight, Bureaucracy
 Swift Hands (Hinterlands & Rising Sun): Alley, Ronin, Rustic Village, Samurai, Snake Witch, Progress
-Sewer Rats (Dark Ages & Renaissance): Flag Bearer, Improve, Lackeys, Mountain Village, Research,
-    Crop Rotation, Sewers
-Stargazing (Dark Ages & Renaissance): Border Guard, Patron, Seer, Silk Merchant, Swashbuckler,
-    Star Chart
 Friendly Carnage (Dark Ages & Menagerie): Animal Fair, Cardinal, Falconer, Goatherd, Hunting Lodge,
     Ride, Way of the Camel
 Gift Horses (Dark Ages & Menagerie): Camel Train, Destrier, Displace, Paddock, Scrap, Bargain,
@@ -734,9 +808,6 @@ Distant Hordes (Dark Ages & Rising Sun): Poet, Rice, Ronin, Samurai, Snake Witch
     Pile for Approaching Army: Knights, Asceticism, Approaching Army
 Pandemic (Dark Ages & Rising Sun): Aristocrat, Fishmonger, Litter, Mountain Shrine, Rice Broker,
     Sickness
-Once Upon a Time (Adventures & Renaissance): Acting Troupe, Lackeys, Priest, Sculptor, Spices,
-    Innovation
-Progress (Adventures & Renaissance): Experiment, Improve, Recruiter, Seer, Silk Merchant, Piazza
 Horse Feathers (Adventures & Menagerie): Destrier, Displace, Falconer, Sleigh, Stockpile,
     Way of the Ox
 Sooner or Later (Adventures & Menagerie): Barge, Gatekeeper, Groom, Mastermind, Village Green, Toil
@@ -750,10 +821,6 @@ Set Sail (Adventures & Plunder): Figurine, First Mate, Fortune Hunter, Mapmaker,
 Hero's Journey (Adventures & Rising Sun): Aristocrat, Artist, Kitsune, Root Cellar, Samurai,
     Kintsugi, Biding Time
 Wanderers (Adventures & Rising Sun): Imperial Envoy, Litter, Poet, Ronin, Tanuki, Flourishing Trade
-Exploring the City (Empires & Renaissance): Cargo Ship, Experiment, Mountain Village, Priest,
-    Sculptor, Exploration
-Navigating the Sewers (Empires & Renaissance): Acting Troupe, Flag Bearer, Improve, Old Witch,
-    Scepter, Sewers
 Detours and Shortcuts (Empires & Menagerie): Camel Train, Fisherman, Gatekeeper, Sanctuary,
     transport
 No Money Down (Empires & Menagerie): Animal Fair, Cavalry, Sleigh, Stockpile, Wayfarer,
@@ -768,10 +835,6 @@ Summer Castles (Empires & Rising Sun): Aristocrat, Change, Rice, River Shrine, S
     Kind Emperor
 Swept Clean (Empires & Rising Sun): Artist, Kitsune, Mountain Shrine, Rice Broker, Root Cellar,
     Sea Trade, Divine Wind
-Becoming a Monster (Nocturne & Renaissance): Experiment, Mountain Village, Old Witch, Research,
-    Spices, Exploration
-True Believers (Nocturne & Renaissance): Border Guard, Cargo Ship, Scholar, Sculptor, Villain,
-    Cathedral, Piazza
 Animal Crackers (Nocturne & Menagerie): Black Cat, Goatherd, Groom, Hunting Lodge, Kiln, Enhance,
     Way of the Chameleon
 Seize the Night (Nocturne & Menagerie): Barge, Falconer, Hostelry, Sheepdog, Supplies,
@@ -786,27 +849,21 @@ Skeleton Isle (Nocturne & Plunder): Cutthroat, King's Cache, Longship, Pilgrim, 
 Dark Corners (Nocturne & Rising Sun): Artist, Gold Mine, Litter, River Shrine, Tanuki, Amass,
     Sickness
 Priceless Rice (Nocturne & Rising Sun): Alley, Daimyo, Rice, Samurai, Tea House, Growth
-Overture (Renaissance): Acting Troupe, Experiment, Flag Bearer, Hideout, Improve, Inventor, Lackeys,
-    Old Witch, Seer, Treasurer, Fair
-Prelude (Renaissance): Border Guard, Cargo Ship, Ducat, Mountain Village, Priest, Recruiter,
-    Sculptor, Silk Merchant, Swashbuckler, Villain, Citadel, Star Chart
-Biding Time (Renaissance & Menagerie): Cavalry, Coven, Displace, Fisherman, Goatherd, Ducat, Priest,
-    Recruiter, Scepter, Swashbuckler, Sinister Plot, Way of the Turtle
-Villager Madness (Renaissance & Menagerie): Cardinal, Groom, Kiln, Livery, Wayfarer, Border Guard,
-    Flag Bearer, Patron, Silk Merchant, Spices, Demand, Academy
+Biding Time (Renaissance & Menagerie): Cavalry, Coven, Displace, Fisherman, Goatherd,
+    Way of the Turtle
+Villager Madness (Renaissance & Menagerie): Cardinal, Groom, Kiln, Livery, Wayfarer, Demand
 Age of Scribes (Renaissance & Allies): Capital City, Galleria, Odysseys, Specialist, Underling,
-    Acting Troupe, Inventor, Old Witch, Research, Villain, Sinister Plot, Fellowship of Scribes
-Production Line (Renaissance & Allies): Courier, Importer, Modify, Townsfolk, Wizards, Experiment,
-    Mountain Village, Patron, Spices, Treasurer, Exploration, Band of Nomads
+    Fellowship of Scribes
+Production Line (Renaissance & Allies): Courier, Importer, Modify, Townsfolk, Wizards,
+    Band of Nomads
 Circle of Life (Renaissance & Plunder): Frigate, Jewelled Egg, Pickaxe, Search, Shaman,
-    Acting Troupe, Experiment, Patron, Scholar, Swashbuckler, Cathedral,
     Trait for Scholar: Inspiring
 Mirror Masters (Renaissance & Plunder): Crucible, Gondola, Quartermaster, Taskmaster, Trickster,
-    Border Guard, Cargo Ship, Flag Bearer, Seer, Spices, Mirror, Trait for Spices: Fated
-Fresh Start (Renaissance & Rising Sun): Border Guard, Cargo Ship, Inventor, Patron, Sculptor,
-    Change, Daimyo, Ninja, Poet, Tea House, Receive Tribute, Divine Wind
-Mountain of Money (Renaissance & Rising Sun): Ducat, Experiment, Hideout, Scholar, Treasurer, Alley,
-    Gold Mine, Kitsune, Rice Broker, Riverboat, Card for Riverboat: Seer, Guildhall, Bureaucracy
+    Mirror, Trait for Spices: Fated
+Fresh Start (Renaissance & Rising Sun): Change, Daimyo, Ninja, Poet, Tea House, Receive Tribute,
+    Divine Wind
+Mountain of Money (Renaissance & Rising Sun): Alley, Gold Mine, Kitsune, Rice Broker, Riverboat,
+    Card for Riverboat: Seer, Bureaucracy
 Intro to Exile (Menagerie): Black Cat, Bounty Hunter, Camel Train, Cardinal, Falconer, Mastermind,
     Sanctuary, Stockpile, Wayfarer, March, Way of the Worm
 Intro to Horses (Menagerie): Animal Fair, Barge, Destrier, Goatherd, Hostelry, Livery, Paddock,

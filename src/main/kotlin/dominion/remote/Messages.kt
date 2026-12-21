@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 47
+const val PROTOCOL_VERSION = 48
 
 /** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
 const val MAX_NAME_LENGTH = 15
@@ -646,7 +646,7 @@ sealed interface Ask {
 /**
  * What set off a response window, for a question in one (step "react"): [kind] is what happened
  * ("attackPlayed", "cardPlayed", "cardBought", "cardGained", "cardTrashed", "cardDiscarded", "cardsRevealed", "turnStarting",
- * "buyPhaseStarting", "buyPhaseEnded", "cleanUpStarting", "turnEnding", "turnEnded"), [player] the seat whose
+ * "buyPhaseStarting", "buyPhaseEnded", "cleanUpStarting", "turnEnding", "turnEnded", "shuffling"), [player] the seat whose
  * doing or turn it was, and [cards] what it was about: the card played, bought or gained, or the cards
  * trashed or discarded together.
  */
@@ -697,7 +697,19 @@ data class CardsChangedData(
 sealed interface EventData {
 	@Serializable
 	@SerialName("turnStarted")
-	data class TurnStarted(val player: Int, val number: Int, val extra: Boolean, val controlledBy: Int? = null) : EventData
+	data class TurnStarted(
+		val player: Int,
+		val number: Int,
+		val extra: Boolean,
+		val controlledBy: Int? = null,
+		/** A turn in the extra round after the game would have ended (Fleet; since protocol 48). */
+		val extraRound: Boolean = false,
+	) : EventData
+
+	/** The game would have ended, but the players in seats [players] have a turn in an extra round first, in this order (Fleet; since protocol 48). */
+	@Serializable
+	@SerialName("extraRoundStarted")
+	data class ExtraRoundStarted(val players: List<Int>) : EventData
 
 	/**
 	 * [player]'s turn is over, with how the cards each player has changed in it, for those whose did,
@@ -884,7 +896,12 @@ sealed interface EventData {
 
 	@Serializable
 	@SerialName("shuffled")
-	data class Shuffled(val player: Int, val count: Int) : EventData
+	data class Shuffled(
+		val player: Int,
+		val count: Int,
+		/** How many of them an ability put on top after (Star Chart; since protocol 48). */
+		val keptOnTop: Int = 0,
+	) : EventData
 
 	/** [player] took the Boon [boon] from the Boon deck, to receive (since protocol 32, as are the other Boon events). */
 	@Serializable

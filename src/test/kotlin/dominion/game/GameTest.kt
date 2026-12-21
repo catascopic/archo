@@ -7,6 +7,7 @@ import dominion.cards.Estate
 import dominion.cards.Gold
 import dominion.cards.Province
 import dominion.cards.Silver
+import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -62,7 +63,7 @@ class DrawTest {
 		game.createCard(Copper, alice.deck)
 		val top = game.createCard(Gold, alice.deck)
 
-		assertEquals(listOf(top), game.draw(alice))
+		assertEquals(listOf(top), runBlocking { game.draw(alice) })
 		assertEquals(listOf(Copper), alice.deck.defs())
 	}
 
@@ -74,7 +75,7 @@ class DrawTest {
 		game.createCard(Silver, alice.discard)
 		game.createCard(Silver, alice.discard)
 
-		val drawn = game.draw(alice, 2)
+		val drawn = runBlocking { game.draw(alice, 2) }
 
 		assertEquals(setOf(Gold, Silver), drawn.map { it.def }.toSet())
 		assertEquals(listOf(Silver), alice.deck.defs())
@@ -89,7 +90,7 @@ class DrawTest {
 		repeat(2) { game.createCard(Copper, alice.deck) }
 		game.createCard(Silver, alice.discard)
 
-		game.draw(alice, 2)
+		runBlocking { game.draw(alice, 2) }
 
 		assertEquals(listOf(Silver), alice.discard.defs())
 		assertTrue(game.log.none { it is GameEvent.Shuffled })
@@ -101,7 +102,7 @@ class DrawTest {
 		val alice = game.players[0]
 		game.createCard(Copper, alice.deck)
 
-		assertEquals(1, game.draw(alice, 3).size)
+		assertEquals(1, runBlocking { game.draw(alice, 3) }.size)
 	}
 }
 
@@ -241,7 +242,7 @@ class TrackingTest {
 		game.createCard(Copper, alice.discard)
 		val handle = game.track(silver)
 
-		game.draw(alice) // deck is empty, so this shuffles the discard pile into it
+		runBlocking { game.draw(alice) } // deck is empty, so this shuffles the discard pile into it
 
 		assertFalse(game.isTrackable(handle))
 	}

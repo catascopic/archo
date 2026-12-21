@@ -130,6 +130,18 @@ class PlayerControl(val controlled: Player, val controller: Player) : Modifier
 data object AttackProtection : Modifier
 
 /**
+ * [cards] are also of [type] while it lasts (Capitalism: Action cards with +$ in their text are
+ * also Treasures, during its owners' turns). The cards are named, not picked by a spec: a spec
+ * would ask the cards' types, which this changes. See [Game.typesOf].
+ */
+class TypeAdded(val type: CardType, val cards: Set<CardDef>) : Modifier
+
+/**
+ * The owner has a turn in an extra round after the game would end (Fleet). See [Game.isOver].
+ */
+data object TurnAfterGameEnds : Modifier
+
+/**
  * The first card [which] allows that [player] plays on their own turn follows [instead], not its
  * own instructions (Enchantress: an Action gives +1 Card and +1 Action). Only what playing it
  * does: the play still counts, Reactions to an Attack still happen first, and what other
@@ -395,6 +407,19 @@ class WhenBuys(
 		if (occurrence !is Occurrence.CardBought || occurrence.buyer != buyer || resolver != buyer) return null
 		if (!PlayerScope(game, buyer).condition(occurrence)) return null
 		return ability.resolvedBy(buyer, game) { effect(occurrence) }
+	}
+}
+
+/**
+ * When [player] shuffles, they do [effect] with what's being shuffled, before it's shuffled (Star
+ * Chart). See [OngoingScope.whenShuffling].
+ */
+class WhenShuffles(private val player: Player, private val effect: suspend TriggerScope.(shuffle: Shuffle) -> Unit) : Triggered {
+	override val once = false
+
+	override fun responseTo(ability: Ability, occurrence: Occurrence, resolver: Player, game: Game): Response? {
+		if (occurrence !is Occurrence.Shuffling || occurrence.player != player || resolver != player) return null
+		return ability.resolvedBy(player, game) { effect(occurrence.shuffle) }
 	}
 }
 

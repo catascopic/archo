@@ -18,7 +18,7 @@ from typing import ClassVar, Self
 # The protocol this client speaks, said in its hello: the server turns away any other.
 
 
-PROTOCOL_VERSION = 47
+PROTOCOL_VERSION = 48
 
 # The port a server listens on unless told another, and so the one an address with none means: the same as the
 # server's DEFAULT_PORT (Connection.kt).
@@ -335,8 +335,8 @@ def with_zones(cards: tuple[OfferedCard, ...], shared: ZoneRef | None) -> tuple[
 class ReactingTo(FromJson):
 	"""
 	What set off a response window: kind is what happened ("attackPlayed", "cardPlayed", "cardBought", "cardGained",
-	"cardTrashed", "cardDiscarded", "turnStarting", "buyPhaseStarting", "buyPhaseEnded", "cleanUpStarting", "turnEnding",
-	"turnEnded"), player the seat whose doing or turn it was, and cards what it was about.
+	"cardTrashed", "cardDiscarded", "cardsRevealed", "turnStarting", "buyPhaseStarting", "buyPhaseEnded", "cleanUpStarting",
+	"turnEnding", "turnEnded", "shuffling"), player the seat whose doing or turn it was, and cards what it was about.
 	"""
 
 	DESCRIPTION = "reacting to"
