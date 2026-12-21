@@ -1746,7 +1746,13 @@ Still needed:
   look new, and trigger again in a window already open (now a test). Within one subject, the
   source must still say the same abilities in the same order each time: Trade Route's rule says
   one per pile that setup put a token on, each checking in its condition whether the token is
-  still there. Since nothing keeps them, none can happen just once or end itself
+  still there. The place is counted among those of one kind (the `Behavior`'s class), so an
+  ability that comes and goes (Canal's `if (isYourTurn()) reduceCosts(1)`) shifts only those of
+  its own kind said after it: a cost change can't make a when-gain ability look new (a test).
+  A trigger said only sometimes goes after the others of its kind, or in a `concerning` of its
+  own. The other ways considered: equality by the ability's properties fails on its lambdas
+  (each look makes new ones, and two that differ only in theirs would be equal), and a key
+  named in card code, though stable, makes every ability name itself. Since nothing keeps them, none can happen just once or end itself
   (`endThisAbility`): "once" works by removing a kept ability, so for these it would quietly
   happen every time. Both fail loudly instead. And `whileInPlay` and a
   rule's `setUp` should only say which abilities there are, leaving every check to the

@@ -302,9 +302,10 @@ class OngoingScope internal constructor(
 	 * Says the abilities in [block] for [subject]: Embargo's tokens on one pile, `concerning(pile)`.
 	 * It matters only where the game works abilities out afresh each time it looks (a rule's, or
 	 * a card's while in play): there an ability is told apart from the others by its subject and
-	 * its place among that subject's, so the ones for another subject can come and go without
-	 * changing it. Without this, its place among all of them would have to stay the same, and
-	 * one more Embargo token on an earlier pile would make each later token look new.
+	 * its place among that subject's of its kind ([SameAbility]), so the ones for another subject
+	 * can come and go without changing it. Without this, its place among all of them would have to
+	 * stay the same, and one more Embargo token on an earlier pile would make each later token
+	 * look new. So it's also for a trigger said only sometimes, if others of its kind follow it.
 	 *
 	 * A play's abilities are kept, and so don't need it. Blocks inside blocks combine subjects.
 	 */

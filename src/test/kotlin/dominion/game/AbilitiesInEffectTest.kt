@@ -1,6 +1,7 @@
 package dominion.game
 
 import dominion.cards.Silver
+import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -28,6 +29,25 @@ class AbilitiesInEffectTest : CardTest(players = 2) {
 		val failure = assertFailsWith<IllegalStateException> { runBlocking { alice.gains(Silver) } }
 		assertTrue("can't be ended" in failure.message.orEmpty(), failure.message)
 		game.trash(card)
+	}
+
+	@Test
+	fun `one that comes and goes doesn't make a later one of another kind look new`() {
+		// The cost change appears as the when-gain ability resolves, in front of it. Were it
+		// counted with it, the when-gain ability would look new, and resolve again for the gain.
+		val card = game.put(alice.inPlay, CheaperWithCoffers).single()
+		runBlocking { alice.gains(Silver) }
+		assertEquals(1, alice.coffers)
+		game.trash(card)
+	}
+
+	private object CheaperWithCoffers : CardDef("Cheaper With Coffers", 0), Action {
+		override suspend fun Play.effect() {}
+
+		override fun OngoingScope.whileInPlay() {
+			if (player.coffers >= 1) reduceCosts(1)
+			whenGains(player) { plusCoffers(1) }
+		}
 	}
 
 	private object OnceWhileInPlay : CardDef("Once While In Play", 0), Action {

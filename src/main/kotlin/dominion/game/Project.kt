@@ -17,7 +17,9 @@ abstract class Project(override val name: String, coins: Int) : Landscape {
 
 	/**
 	 * The abilities it gives each of its owners, said as a State's are ([State.whileHeld]):
-	 * inside, `this` is an [OngoingScope] whose player is the owner.
+	 * inside, `this` is an [OngoingScope] whose player is the owner. They're worked out afresh
+	 * each time the game looks, so one can be said only sometimes (Canal: `if (isYourTurn())`);
+	 * a trigger said only sometimes goes after the others of its kind ([SameAbility]).
 	 */
 	open fun OngoingScope.forOwners() {}
 
