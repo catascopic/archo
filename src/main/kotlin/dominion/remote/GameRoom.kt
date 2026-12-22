@@ -82,9 +82,10 @@ internal class GameRoom(
 	/** How long an undo request waits to be decided, before it's refused. */
 	private val undoTimeout: Duration = 30.seconds,
 	/**
-	 * If there is one, the first player to join, the creator, chooses the kingdom: once everyone is
-	 * here, they send [ClientMessage.Start] to play what's dealt, or [ClientMessage.Reroll] for
-	 * another, and the game starts only then. The lobby shows the kingdom. Without it, the game starts as soon as it's full.
+	 * If there is one, the first player to join, the creator, chooses the kingdom, from when they
+	 * join: they send [ClientMessage.Start] to play what's dealt, or [ClientMessage.Reroll] for
+	 * another, while others join. The game starts once the kingdom is settled and everyone is here,
+	 * whichever comes last. The lobby shows the kingdom. Without it, the game starts as soon as it's full.
 	 */
 	private val dealing: Dealing? = null,
 ) {
@@ -121,6 +122,9 @@ internal class GameRoom(
 			everyoneHere.complete(Unit)
 		}
 	}
+
+	/** Whether the creator has settled on the kingdom dealt ([ClientMessage.Start]), in a game whose kingdom is chosen. */
+	private var kingdomSettled = false
 
 	/** The game, once it has started. */
 	private var game: Game? = null
@@ -334,7 +338,11 @@ internal class GameRoom(
 			return null
 		}
 		if (hello.token != null) {
-			val remote = remotes.firstOrNull { it.token == hello.token } ?: return refuse("No one in this game has that token")
+			val remote = remotes.firstOrNull { it.token == hello.token }
+			if (remote == null) {
+				connection.send(ServerMessage.Error("No one in this game has that token", tokenRefused = true))
+				return null
+			}
 			attach(remote, connection)
 			return remote
 		}
@@ -377,7 +385,7 @@ internal class GameRoom(
 		val game = game
 		if (game == null) {
 			sendLobby()
-			if (remotes.size == remoteSeats && dealing == null) everyoneHere.complete(Unit)
+			startIfReady()
 		} else {
 			// What the decider sent that hasn't been passed on yet is dropped: the replay covers it.
 			while (remote.outgoing.tryReceive().isSuccess) continue
@@ -407,7 +415,7 @@ internal class GameRoom(
 	private fun sendLobby() {
 		val lobby = ServerMessage.Lobby(
 			remotes.map { it.name } + bots.map { it.name }, waitingFor = remoteSeats - remotes.size,
-			setup = dealing?.info(), creator = if (dealing == null) null else remotes.firstOrNull()?.name,
+			setup = dealing?.info(), creator = if (dealing == null) null else remotes.firstOrNull()?.name, settled = kingdomSettled,
 		)
 		for (remote in remotes) remote.connection?.send(lobby)
 		report()
@@ -422,6 +430,7 @@ internal class GameRoom(
 		val reason = when {
 			dealing == null -> "The kingdom of this game isn't chosen: it starts when it's full"
 			everyoneHere.isCompleted -> "The game has started"
+			kingdomSettled -> "The kingdom is settled: the game starts once everyone is here"
 			remote !== remotes.firstOrNull() -> "Only the game's creator, ${remotes.first().name}, chooses the kingdom"
 			else -> choose()
 		}
@@ -437,12 +446,18 @@ internal class GameRoom(
 		return null
 	}
 
-	/** Starts the game, if everyone is here; gives why not, if not. */
+	/** Settles on the kingdom dealt, which starts the game if everyone is here; else they're told, and it starts once they are. */
 	private fun start(): String? {
-		val missing = remoteSeats - remotes.size
-		if (missing > 0) return "Wait for ${if (missing == 1) "1 more player" else "$missing more players"} first"
-		everyoneHere.complete(Unit)
+		kingdomSettled = true
+		if (!startIfReady()) sendLobby()
 		return null
+	}
+
+	/** Starts the game if everyone is here and there's no kingdom still to be chosen: gives whether it does. */
+	private fun startIfReady(): Boolean {
+		val ready = remotes.size == remoteSeats && (dealing == null || kingdomSettled)
+		if (ready) everyoneHere.complete(Unit)
+		return ready
 	}
 
 	/** Puts everyone in a random order, and makes each remote player's decider, for their seat. */

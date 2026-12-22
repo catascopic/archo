@@ -113,8 +113,8 @@ class GameHub(
 		val hello = connection.receiveHello() ?: return
 		val token = hello.token
 		if (token != null) {
-			val hosted = games[token.substringBefore('.').toIntOrNull()]
-			if (hosted == null) connection.send(ServerMessage.Error("No game here has that token: it may be over"))
+			val hosted = gameOf(token)
+			if (hosted == null) connection.send(noSuchToken)
 			else hosted.room.talkTo(connection, hello)
 		} else if (hello.name.isNullOrBlank()) {
 			connection.send(ServerMessage.Error("Say a name, to create or join a game, or a token to come back to one"))
@@ -129,7 +129,8 @@ class GameHub(
 	 * [connection] chooses a game, as [hello]'s name: it's sent the games, and can create one or
 	 * join one, until it's in one. Refused (settings that can't make a game, a name taken there, a
 	 * game that has started), it's told why, sent the games again, and chooses again: so a client
-	 * can show its menu whenever it's sent the games and isn't waiting for an answer.
+	 * can show its menu whenever it's sent the games and isn't waiting for an answer. A hello with a
+	 * token takes them back to a game they left, as it does at the start of a connection.
 	 */
 	private suspend fun choose(connection: Connection, hello: ClientMessage.Hello) {
 		choosing += connection
@@ -139,7 +140,12 @@ class GameHub(
 				val message = connection.receive() ?: return
 				// Out of the list while it goes into a game, so it isn't sent the list just before it's seated.
 				choosing -= connection
+				var greeting = hello // what the room is told
 				val hosted = when (message) {
+					is ClientMessage.Hello -> gameOf(message.token.orEmpty()).also { game ->
+						greeting = message
+						if (game == null) connection.send(noSuchToken)
+					}
 					is ClientMessage.CreateGame -> create(connection, message.settings, hello.name.orEmpty())
 					is ClientMessage.JoinGame -> games[message.game].also { game ->
 						if (game == null) connection.send(ServerMessage.Error("There's no game ${message.game} here"))
@@ -149,7 +155,7 @@ class GameHub(
 						null
 					}
 				}
-				if (hosted != null && hosted.room.talkTo(connection, hello)) return
+				if (hosted != null && hosted.room.talkTo(connection, greeting)) return
 				// Refused, and told why. A game it just created that turned it away (its name is a bot's)
 				// may have no one in it, so it would never be dropped as everyone left: it's dropped now.
 				if (hosted != null && message is ClientMessage.CreateGame && hosted.room.abandoned()) hosted.end()
@@ -160,6 +166,9 @@ class GameHub(
 			choosing -= connection
 		}
 	}
+
+	/** The game [token] is for: a token starts with its game's number. */
+	private fun gameOf(token: String): Hosted? = games[token.substringBefore('.').toIntOrNull()]
 
 	/** A new game with [settings], created by [by]; or null, if they can't make one, once [connection] has been told why. */
 	private fun create(connection: Connection, settings: GameSettings, by: String): Hosted? {
@@ -333,6 +342,8 @@ class GameHub(
 		for (connection in choosing) connection.send(list)
 	}
 }
+
+private val noSuchToken = ServerMessage.Error("No game here has that token: it may be over", tokenRefused = true)
 
 /** The name of a save file: `game-` and the game's number. */
 private val SAVE_FILE = Regex("""game-\d+\.json""")

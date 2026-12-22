@@ -15,5 +15,6 @@ if errorlevel 1 (
 
 rem The start script, which also switches the console to UTF-8. --show-address prints the address
 rem players join at, which is this machine's public one (the router has to forward the port to it).
-call "%~dp0build\install\dominion\bin\dominion.bat" hub --show-address %*
-exit /b %errorlevel%
+rem (goto), with no label, ends this file, and the rest of its line still runs: so Ctrl+C, which stops
+rem the hub, isn't followed by "Terminate batch job (Y/N)?". The start script does the same (build.gradle.kts).
+(goto) 2>nul & call "%~dp0build\install\dominion\bin\dominion.bat" hub --show-address %*

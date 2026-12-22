@@ -665,12 +665,15 @@ again. "Another", not "newer": the site is the truth, so a release taken back is
 the repository has no `version.json`, and refuses (git updates it).
 
 `Dominion.bat` may be what's running when `-U` replaces it, and cmd reads a batch file as it goes, from where
-it left off: so the line that runs the client ends with `& exit /b`, and cmd has read all it ever will before
-the client starts (tried in real cmd with a longer batch file put in its place). The pause for a double-clicked
+it left off: so the line that runs the client starts with `(goto) 2>nul &`. A `goto` with no label ends the batch
+file, and the rest of the line, read already, still runs (tried in real cmd with a longer batch file put in its
+place). It also gets rid of cmd's "Terminate batch job (Y/N)?" after Ctrl+C, asked only while a batch file
+is running; so `hub.bat`, `update.cmd` and the server's start script (changed in `build.gradle.kts`) do the same. As ending
+the file undoes its `cd`, the client is run by its path (`dominion\__main__.py`), not with `-m`. The pause for a double-clicked
 window moved into Python for that (`__main__.py`, when the batch file sets `DOMINION_PAUSE`), and `__main__.py`
 checks the Python version before importing anything that needs 3.12, for those who run it without the batch
-file. `Update.bat`, beside it, is `Dominion.bat -U` for a double-click, its own last line the same `call ... &
-exit /b`; double-clicked, it sets `DOMINION_PAUSE` itself, since `Dominion.bat` only knows it was double-clicked
+file. `Update.bat`, beside it, is `Dominion.bat -U` for a double-click, its own last line the same;
+double-clicked, it sets `DOMINION_PAUSE` itself, since `Dominion.bat` only knows it was double-clicked
 when it was the one clicked. Planned: the server's protocol refusal saying its protocol as data, so the client can suggest `-U`.
 
 **Done: a summary after each turn.** At the end of each turn, yours too, the Python client says
@@ -775,13 +778,16 @@ From the server (`ServerMessage`):
   after the game is over, too, which then sends the `welcome`, the events and `gameOver`, and
   closes the connection.
 - `lobby`: before the game, who has joined (bots included) and how many players it's still
-  waiting for. Sent to everyone joined whenever it changes.
+  waiting for; and in a game whose kingdom is chosen, the kingdom dealt, who chooses it, and whether
+  it's `settled`. Sent to everyone joined whenever it changes.
 - `error`: something that couldn't be used at all: a line that isn't a message, or a refused
   `hello` (wrong protocol version, no name, a name taken, an unknown token, a game already
   started), after which the connection is closed; also a line longer than 16K characters. On a hub, a refused `createGame` or
   `joinGame` (settings that can't make a game, a name taken there, a game started or gone)
   leaves the connection open, and the `games` come again, to choose from again: so a client
-  shows its menu whenever `games` come and it isn't waiting for its choice's answer.
+  shows its menu whenever `games` come and it isn't waiting for its choice's answer. With
+  `tokenRefused` (protocol 49), it's the token that's no good: the client forgets it, and on a hub says
+  hello again by name, for the menu. Any other refusal (another protocol) leaves the token for later.
 - `welcome`: protocol version, your seat, the players, the game's cards (as above), and its
   setup: the kingdom, the cards chosen for extra piles (Bane) and whether it's with Colonies.
   Also the bots' seats (`bots`, added without a new protocol version: a client that doesn't know
@@ -1020,6 +1026,16 @@ against bots), join one that's waiting, or come back to theirs. In steps:
 
 Decided along the way:
 
+- **Leaving a game goes back to the menu.** (Protocol 49.) `quit`, Ctrl+C twice, leaving the lobby and
+  the end of the game used to end the client, to be started again for another game. On a hub they now go
+  back to its menu; only leaving that (or the end of input) ends the client, or a server that can't be
+  reached. The client closes the connection and says hello again by name, so the server has nothing new
+  to do for a player who leaves, and it forgets everything of the game (`Client.start_afresh`). The
+  games it left that go on (`left_games`) are marked in the list, and `join` goes back to one: a hello with its
+  token, which the hub takes at the menu too. The rejoin file is written when the game starts, not when seated:
+  leaving the lobby gives up the place, and an unstarted game that everyone leaves is dropped, so a token for one led
+  nowhere, and the client, started again, was refused and stopped. A game hosted alone (`serve`,
+  `play`, `host`) has no menu, so leaving it ends the client as before.
 - **A game against bots can be ended for good.** (Protocol 44.) Leaving a game keeps it for
   coming back to, and the client comes back to it by itself (the rejoin file), so there had to be
   a way to be done with one. `quit`, in a game whose only person is you, asks whether to end it for
@@ -1110,9 +1126,13 @@ Decided along the way:
   only `dominion_local` could deal another kingdom, by stopping its server and starting one with a new
   seed, and scraping the kingdom from its output; a hub's game began the moment it was full. Now a game
   with `reroll` doesn't start when full: the lobby message carries the kingdom dealt (`SetupInfo`, the
-  Welcome's setup fields and the seed) and the creator, the first to join. Once everyone is here the
-  creator sends `start` or `reroll`; everyone else gets an error for either, and nobody joins a full game
-  that hasn't started. A `Dealing` (in `GameSettings.kt`) holds the `PreparedGame` as it is now: the room
+  Welcome's setup fields and the seed) and the creator, the first to join. The creator sends `start` or
+  `reroll`; everyone else gets an error for either, and nobody joins a full game that hasn't started.
+  At first they could `start` only once everyone was here, so they were shown a random kingdom and could
+  do nothing about it, while others decided from it whether to join. Since protocol 49 they're asked as
+  soon as they create the game, others joining meanwhile; `start` makes the kingdom `settled`, for good, and
+  the game starts once that's so and everyone is here, whichever comes last. If the creator leaves
+  before that, the next to have joined is asked. A `Dealing` (in `GameSettings.kt`) holds the `PreparedGame` as it is now: the room
   asks it for another, and the game, the log and the save file's header read it only when the game starts
   (the log moved to then too: its name has the seed), so an undo replays the kingdom last dealt. A fixed
   `seed` deals one kingdom, so a reroll is refused (and `serve` won't take both); the Python menu's `new`
@@ -1135,8 +1155,8 @@ Standard library only, so it's copied to another machine and run with nothing bu
 settings still to come. It was sent as one file for a while, `dominion.pyz` (a zip of the package that Python
 runs, the standard library's `zipapp`); now it's a folder, zipped (`client/make_package.py`): `Dominion.bat`,
 `README.txt` and the package, from `client/package/` and the package itself. A folder because the download is a
-zip anyway: the code can be read, and an error names a file there. `Dominion.bat` goes to its own folder and
-runs `python -m dominion` (the Python launcher, `py -3`, if it's there), after checking for Python 3.12,
+zip anyway: the code can be read, and an error names a file there. `Dominion.bat`
+runs the package beside it (`dominion\__main__.py`; the Python launcher, `py -3`, if it's there), after checking for Python 3.12,
 and waits before closing when it was double-clicked (`%CMDCMDLINE%` names it then). In the client folder,
 `python -m dominion` runs the package the same way.
 
@@ -1197,7 +1217,8 @@ notices their go has come. The first question of the game rings it too (they may
 in the lobby), unless everyone else is a bot (the welcome's `bots`), but not the first after
 coming back. A question autoplay answers doesn't ring it, and leaves it for the next one the
 person is asked. A game against bots never waits (`waiting` isn't sent for bots), so it never
-rings there.
+rings there. Before the game, it rings only for a creator still choosing the kingdom once everyone has joined, since then
+they keep everyone waiting.
 
 What the Kotlin console had and this doesn't: saving its own log file (the server saves one, as
 someone watching sees the game).

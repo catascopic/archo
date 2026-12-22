@@ -13,6 +13,7 @@ import java.net.ServerSocket
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -115,9 +116,7 @@ class GameHubTest {
 		val dealt = checkNotNull(first.setup)
 		assertEquals(10, dealt.kingdom.size)
 
-		// Not yet: someone is still to come. Another kingdom can be dealt meanwhile.
-		ann.send(ClientMessage.Start)
-		ann.skipTo<ServerMessage.Error>()
+		// Another kingdom can be dealt while someone is still to come.
 		ann.send(ClientMessage.Reroll)
 		val second = checkNotNull(ann.skipTo<ServerMessage.Lobby>().setup)
 		assertNotEquals(dealt.seed, second.seed)
@@ -147,6 +146,63 @@ class GameHubTest {
 		val (annPlayed, _) = players.map { it.await() }
 		assertEquals(third.kingdom, annPlayed.welcome.kingdom, "the game is the one last dealt")
 		assertEquals(third.extraPiles, annPlayed.welcome.extraPiles)
+	}
+
+	@Test
+	fun `a kingdom settled before everyone has joined starts the game when they have`() = withHub {
+		val ann = client()
+		ann.menu("Ann")
+		ann.send(ClientMessage.CreateGame(GameSettings(players = 2, reroll = true)))
+		ann.skipTo<ServerMessage.Seated>()
+		assertFalse(ann.skipTo<ServerMessage.Lobby>().settled)
+		ann.send(ClientMessage.Start)
+		val settled = ann.skipTo<ServerMessage.Lobby>()
+		assertTrue(settled.settled)
+		assertEquals(1, settled.waitingFor)
+		ann.send(ClientMessage.Reroll) // too late: whoever joins has seen it in the list
+		ann.skipTo<ServerMessage.Error>()
+
+		val ben = client()
+		ben.send(ClientMessage.JoinGame(ben.menu("Ben").single().id))
+		val players = listOf(ann, ben).mapIndexed { i, client -> async(Dispatchers.IO) { client.use { it.playRandomly(Random(i)) } } }
+		val (annPlayed, _) = players.map { it.await() }
+		assertEquals(checkNotNull(settled.setup).kingdom, annPlayed.welcome.kingdom)
+	}
+
+	@Test
+	fun `whoever is left chooses the kingdom if the creator leaves before settling it`() = withHub {
+		val ann = client()
+		ann.menu("Ann")
+		ann.send(ClientMessage.CreateGame(GameSettings(players = 3, reroll = true)))
+		ann.skipTo<ServerMessage.Seated>()
+		val ben = client()
+		ben.send(ClientMessage.JoinGame(ben.menu("Ben").single().id))
+		assertEquals("Ann", ben.skipTo<ServerMessage.Lobby>().creator)
+		ann.close()
+		assertEquals("Ben", ben.skipTo<ServerMessage.Lobby>().creator)
+		ben.send(ClientMessage.Start)
+		assertTrue(ben.skipTo<ServerMessage.Lobby>().settled)
+		ben.close()
+	}
+
+	@Test
+	fun `a player who left a game goes back to it from the menu with their token`() = withHub {
+		val ann = client()
+		ann.menu("Ann")
+		ann.send(ClientMessage.CreateGame(againstABot(5)))
+		val token = ann.skipTo<ServerMessage.Seated>().token
+		ann.skipTo<ServerMessage.Welcome>()
+		ann.close()
+
+		client().use { again ->
+			assertEquals(listOf("Ann"), again.menu("Ann").single().people)
+			again.send(ClientMessage.Hello(PROTOCOL_VERSION, token = "99.gone"))
+			assertTrue(again.skipTo<ServerMessage.Error>().tokenRefused)
+			again.skipTo<ServerMessage.Games>() // still at the menu
+			again.send(ClientMessage.Hello(PROTOCOL_VERSION, token = token))
+			assertEquals(token, again.skipTo<ServerMessage.Seated>().token)
+			again.playRandomly(Random(1))
+		}
 	}
 
 	@Test

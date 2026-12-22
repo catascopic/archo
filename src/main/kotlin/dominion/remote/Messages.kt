@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 
 /** The protocol's version, sent in [ClientMessage.Hello] and [ServerMessage.Welcome]. Raise it when a message changes. */
-const val PROTOCOL_VERSION = 48
+const val PROTOCOL_VERSION = 49
 
 /** The most characters a player's name can have (after its spaces at the ends are taken off): so it fits the client's columns. */
 const val MAX_NAME_LENGTH = 15
@@ -160,21 +160,25 @@ sealed interface ServerMessage {
 	/**
 	 * Before the game: who has joined so far, and how many more players it's waiting for. Sent to
 	 * each of them whenever it changes. In a game whose kingdom can be chosen ([GameSettings.reroll]),
-	 * it also has the [setup] dealt so far and the [creator], who, once everyone is here
-	 * ([waitingFor] is 0), sends [ClientMessage.Start] to play it or [ClientMessage.Reroll] for
-	 * another; the game starts only then. Both are null in a game that starts as soon as it's full.
+	 * it also has the [setup] dealt so far and the [creator], who sends [ClientMessage.Start] to play
+	 * it or [ClientMessage.Reroll] for another, whether or not everyone is here yet. Then it's
+	 * [settled] (since protocol 49), and the game starts once everyone is here ([waitingFor] is 0).
+	 * Both are null in a game that starts as soon as it's full.
 	 */
 	@Serializable
 	@SerialName("lobby")
-	data class Lobby(val players: List<String>, val waitingFor: Int, val setup: SetupInfo? = null, val creator: String? = null) : ServerMessage
+	data class Lobby(val players: List<String>, val waitingFor: Int, val setup: SetupInfo? = null, val creator: String? = null, val settled: Boolean = false) :
+		ServerMessage
 
 	/**
 	 * Something the client sent couldn't be used at all: a line that isn't a message, or a hello
 	 * that's refused (then the connection is closed). Replies that don't fit get [Rejected] instead.
+	 * [tokenRefused] (since protocol 49) says it's the hello's token that was refused, so the client
+	 * can forget it: the game is over, or gone, or was left before it started.
 	 */
 	@Serializable
 	@SerialName("error")
-	data class Error(val reason: String) : ServerMessage
+	data class Error(val reason: String, val tokenRefused: Boolean = false) : ServerMessage
 
 	/**
 	 * Sent as the game starts, and again on a resume: who the player is (their seat), who's playing,
@@ -398,15 +402,15 @@ sealed interface ClientMessage {
 	/**
 	 * In the lobby of a game whose kingdom can be chosen, from its creator only: deal another
 	 * ([ServerMessage.Lobby] comes again, with it, to everyone). Refused with [ServerMessage.Error]
-	 * for anyone else, once the game has started, and where the seed was fixed, which deals one kingdom.
+	 * for anyone else, once the kingdom is settled ([Start]), and where the seed was fixed, which deals one kingdom.
 	 */
 	@Serializable
 	@SerialName("reroll")
 	data object Reroll : ClientMessage
 
 	/**
-	 * In the lobby of a game whose kingdom can be chosen, from its creator only, once everyone is
-	 * here: play the kingdom shown. Refused with [ServerMessage.Error] while others are still to come.
+	 * In the lobby of a game whose kingdom can be chosen, from its creator only: play the kingdom
+	 * shown. The game starts now if everyone is here, or else once they are.
 	 */
 	@Serializable
 	@SerialName("start")

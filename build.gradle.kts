@@ -41,7 +41,14 @@ tasks.test {
 tasks.named<CreateStartScripts>("startScripts") {
 	doLast {
 		val echoOff = "@if \"%DEBUG%\"==\"\" @echo off"
-		windowsScript.writeText(windowsScript.readText().replaceFirst(echoOff, "$echoOff\r\nchcp 65001 >nul"))
+		// Its last line runs Java, then more of the script. Instead, `(goto)`, with no label, ends the script and
+		// the rest of the line still runs: so Ctrl+C isn't followed by "Terminate batch job (Y/N)?". Java's
+		// exit status is still the script's.
+		val runsJava = Regex("""(?m)^endlocal & ("%JAVA_EXE%".*?) & call :exitWithErrorLevel & goto exitWithErrorLevel""")
+		val script = windowsScript.readText()
+		check(echoOff in script && runsJava.containsMatchIn(script)) { "Gradle's start script has changed: see what this does to it" }
+		// `it.groupValues[1]` is the regex's first group; a lambda, so the `$`s and `\`s in it aren't read as references.
+		windowsScript.writeText(script.replaceFirst(echoOff, "$echoOff\r\nchcp 65001 >nul").replace(runsJava) { "(goto) 2>nul & ${it.groupValues[1]}" })
 	}
 }
 

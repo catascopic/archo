@@ -166,15 +166,15 @@ class GameServerTest {
 				ann.hello("Ann")
 				assertEquals(ServerMessage.Lobby(listOf("Ann", "Bot"), waitingFor = 1), ann.next<ServerMessage.Lobby>())
 
-				fun refused(hello: ClientMessage, reason: String) = client().use { other ->
+				fun refused(hello: ClientMessage, reason: String, tokenRefused: Boolean = false) = client().use { other ->
 					other.send(hello)
-					assertEquals(ServerMessage.Error(reason), other.next<ServerMessage.Error>())
+					assertEquals(ServerMessage.Error(reason, tokenRefused), other.next<ServerMessage.Error>())
 					assertNull(other.receive(), "a refused connection is closed")
 				}
 				refused(ClientMessage.Hello(99, name = "Cal"), "This server speaks protocol $PROTOCOL_VERSION, not 99")
 				refused(ClientMessage.Hello(PROTOCOL_VERSION, name = " "), "Say a name to join, or a token to come back")
 				refused(ClientMessage.Hello(PROTOCOL_VERSION, name = "A".repeat(MAX_NAME_LENGTH + 1)), nameTooLong)
-				refused(ClientMessage.Hello(PROTOCOL_VERSION, token = "made up"), "No one in this game has that token")
+				refused(ClientMessage.Hello(PROTOCOL_VERSION, token = "made up"), "No one in this game has that token", tokenRefused = true)
 				refused(ClientMessage.Hello(PROTOCOL_VERSION, name = "ann"), "ann is taken")
 				refused(ClientMessage.Hello(PROTOCOL_VERSION, name = "BOT"), "BOT is taken")
 				refused(ClientMessage.YesNo(1, yes = true), "Say hello first")
