@@ -2,6 +2,7 @@
 
 import _thread
 import json
+import queue
 import re
 import socket
 import threading
@@ -10,7 +11,7 @@ import unittest
 from dataclasses import dataclass
 
 from dominion.client import Client, costs_a_villager
-from dominion.connection import Connection
+from dominion.connection import Connection, ConnectionLost
 from dominion.main import parse_address, run
 from dominion.messages import DEFAULT_PORT, PROTOCOL_VERSION, OptionKey, PlayerView, ask_from_json
 from dominion.screen import CardBook, Screen
@@ -129,7 +130,7 @@ def shown_after(reads: list[Read], shown: str, i: int) -> str:
 	return shown[reads[i].shown_before:end]
 
 
-def session(script, typed, hello=None, can_come_back=True, reads: list[Read] | None = None):
+def session(script, typed, hello=None, can_come_back=True, reads: list[Read] | None = None, name: str | None = None):
 	"""
 	Runs the client against script, with typed as what's typed. Gives the exit status, what was
 	shown, and what the server received. KeyboardInterrupt() in typed is Ctrl+C at that prompt:
@@ -154,6 +155,7 @@ def session(script, typed, hello=None, can_come_back=True, reads: list[Read] | N
 		return line
 
 	client = Client(Screen(write=shown.append, width=120), read_line, can_come_back=can_come_back)
+	client.name = name
 	status = run(client, server.connect, hello or {"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, retry_seconds=5, wait=lambda _: None)
 	server.finish()
 	return status, "".join(shown), server.received
@@ -193,17 +195,18 @@ class ChoosingTheKingdom(unittest.TestCase):
 	def hello(self, c):
 		self.assertEqual({"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, c.receive())
 
-	def test_the_creator_is_shown_the_kingdom_once_everyone_is_here_and_deals_another_or_starts(self):
+	def test_the_creator_is_shown_the_kingdom_at_once_and_deals_another_or_settles_on_it(self):
 		def script(server):
 			c = server.accept()
 			self.hello(c)
 			c.send({"type": "seated", "name": "Max", "token": "T1"})
-			# Not everyone is here, so there's nothing to choose yet.
-			c.send({"type": "lobby", "players": ["Max"], "waitingFor": 1, "setup": dealt(1, "Moat"), "creator": "Max"})
-			c.send({"type": "lobby", "players": ["Max", "Ann"], "waitingFor": 0, "setup": dealt(1, "Moat"), "creator": "Max"})
+			c.send({"type": "lobby", "players": ["Max"], "waitingFor": 2, "setup": dealt(1, "Moat"), "creator": "Max"})
 			self.assertEqual({"type": "reroll"}, c.receive())
-			c.send({"type": "lobby", "players": ["Max", "Ann"], "waitingFor": 0, "setup": dealt(2, "Cellar"), "creator": "Max"})
+			# Someone joined before the server had their answer: they aren't asked about that kingdom again.
+			c.send({"type": "lobby", "players": ["Max", "Ann"], "waitingFor": 1, "setup": dealt(1, "Moat"), "creator": "Max"})
+			c.send({"type": "lobby", "players": ["Max", "Ann"], "waitingFor": 1, "setup": dealt(2, "Cellar"), "creator": "Max"})
 			self.assertEqual({"type": "start"}, c.receive())
+			c.send({"type": "lobby", "players": ["Max", "Ann"], "waitingFor": 1, "setup": dealt(2, "Cellar"), "creator": "Max", "settled": True})
 			c.send(WELCOME, GAME_OVER)
 			c.close()
 
@@ -225,7 +228,7 @@ class ChoosingTheKingdom(unittest.TestCase):
 		status, shown, received = session(script, [])
 		self.assertEqual(0, status)
 		self.assertEqual(1, len(lines_with(shown, "Moat")))
-		self.assertTrue(lines_with(shown, "Ann", "start"), "told who they wait for")
+		self.assertTrue(lines_with(shown, "Ann", "kingdom"), "told who they wait for")
 		self.assertEqual(["hello"], [message["type"] for message in received], "nothing sent but the hello")
 
 	def test_quitting_at_the_kingdom_leaves(self):
@@ -1444,6 +1447,21 @@ class Cheating(unittest.TestCase):
 		self.assertNotIn("cheat", shown[:reads[0].shown_before].lower(), "cheats aren't said to be on")
 
 
+class FakeLobby:
+	"""A connection that gives messages, one after another, and ends."""
+
+	def __init__(self, messages):
+		self.messages = iter(messages)
+		self.before_each = lambda: None
+
+	def receive(self):
+		self.before_each()
+		message = next(self.messages, None)
+		if message is None:
+			raise ConnectionLost("over")
+		return message
+
+
 class TheBell(unittest.TestCase):
 	"""The bell rings when the person is asked something after the game has waited for someone else."""
 
@@ -1467,6 +1485,22 @@ class TheBell(unittest.TestCase):
 		self.assertEqual(1, shown.count("\a"))
 		client.handle(self.QUESTION | {"id": 2})
 		self.assertEqual(1, shown.count("\a"), "not again: the question before was theirs too")
+
+	def lobby(self, *players, waiting, seed=1, creator="Max"):
+		return {"type": "lobby", "players": list(players), "waitingFor": waiting, "setup": dealt(seed, "Moat"), "creator": creator}
+
+	def test_while_choosing_the_kingdom_the_creator_is_told_who_joins_with_the_bell_once_everyone_is_waiting(self):
+		client, shown = self.client([])
+		client.name = "Max"
+		client.connection = connection = FakeLobby([self.lobby("Max", "Ann", waiting=1), self.lobby("Max", "Ann", "Bob", waiting=0)])
+		client.choosing_kingdom = True  # as while they type
+		told = []
+		connection.before_each = lambda: told.append("".join(shown))
+		client.keep_reading(connection, queue.Queue())
+		self.assertIn("Ann", told[1])
+		self.assertNotIn("\a", told[1], "they keep no one waiting yet")
+		self.assertIn("Bob", told[2])
+		self.assertEqual(1, told[2].count("\a"))
 
 	def test_it_doesnt_ring_with_no_wait_before(self):
 		client, shown = self.client(["1"])

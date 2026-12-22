@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import autoplay, settings as player_settings, update
-from .client import Client, Quit
+from .client import Client, LeftGame, Quit
 from .connection import Connection, ConnectionLost
 from .messages import DEFAULT_PORT, PROTOCOL_VERSION
 from .rejoin import FILE_NAME, load as load_rejoin
@@ -19,47 +19,82 @@ def run(
 	retry_seconds: float = 60, wait: Callable[[float], None] = time.sleep,
 ) -> int:
 	"""
-	Plays the game to the end, coming back in after a dropped connection, for up to retry_seconds.
-	Gives the exit status: 0 when the game is over or the player left, 1 when it couldn't go on.
+	Plays a game to the end, coming back in after a dropped connection, for up to retry_seconds. On a
+	server with several games, the end of a game, or leaving it, goes back to the server's menu, and it's
+	leaving that which ends this; so does a token the server no longer has a game for. Gives the exit
+	status: 0 when the player left, or the game is over and there's no menu, 1 when it couldn't go on.
 	Not when the client can't come back (a local game), which ends when the connection does.
 	"""
-	if "token" in hello:
-		client.token = hello["token"]
+	client.token = hello.get("token")
+	client.name = client.name or hello.get("name")
 	try:
 		connection = connect()
 	except OSError as e:
 		client.line(f"Can't connect to the server: {e}")
 		return 1
 	while True:
+		lost: ConnectionLost | None = None
 		try:
 			client.play(connection, hello)
-			connection.close()
-			return 0
 		except Quit:
-			connection.close()
 			client.line()
 			client.line(left_message(client))
 			return 0
-		except ConnectionLost as e:
-			connection.close()
-			if client.over:
+		except LeftGame:
+			client.line()
+			client.line(left_message(client, to_menu=client.has_menu))
+			if not client.has_menu:
 				return 0
-			if not client.seated or client.token is None or not client.can_come_back:
-				client.line(f"The connection ended: {e}")  # the server said why, if it refused the hello
+		except ConnectionLost as e:
+			lost = e
+		finally:
+			connection.close()
+		if lost is not None and not client.over and not client.token_refused:
+			if not (client.seated or client.at_menu) or not client.can_come_back:
+				client.line(f"The connection ended: {lost}")  # the server said why, if it refused the hello
 				return 1
 			client.line("The connection dropped. Trying to get back in...")
-			hello = {"type": "hello", "protocol": PROTOCOL_VERSION, "token": client.token}
+			hello = hello_with(client)
 			connection = reconnect(connect, retry_seconds, wait)
 			if connection is None:
-				client.line(f"Couldn't get back in. Try again later with --token {client.token}")
+				again = f" with --token {client.token}" if client.token and client.welcomed else ""
+				client.line(f"Couldn't get back in. Try again later{again}.")
 				return 1
+			continue
+		if not client.has_menu:
+			if client.token_refused:
+				client.line(f"The connection ended: {lost}")
+				return 1
+			return 0
+		client.back_to_menu()
+		hello = hello_with(client)
+		connection = reconnect(connect, retry_seconds, wait)
+		if connection is None:
+			client.line("Couldn't get back to the server's games. Try again later.")
+			return 1
 
 
-def left_message(client: Client) -> str:
-	"""What's said when the player leaves: with their token, if the game waits for them."""
+def hello_with(client: Client) -> dict:
+	"""The hello that comes back to the game the client is in, by its token, or with none, to the server's menu, by name."""
+	who = {"token": client.token} if client.token else {"name": client.name}
+	return {"type": "hello", "protocol": PROTOCOL_VERSION} | who
+
+
+def left_message(client: Client, to_menu: bool = False) -> str:
+	"""
+	What's said when the player leaves a game, or the program: with the way back to the game, if one waits for them,
+	unless they go to_menu, which says it.
+	"""
+	saved = f" (it's also in {client.rejoin_file.name}: run the client again to come back)" if client.rejoin_file is not None else ""
 	if client.token and client.can_come_back:
-		saved = f" (it's also in {client.rejoin_file.name}: run the client again to come back)" if client.rejoin_file is not None else ""
+		if not client.welcomed:
+			return "You left before the game started."
+		if to_menu:
+			return "You left the game. It waits for you."
 		return f"You left the game. It waits for you: come back with --token {client.token}{saved}"
+	if client.left_games:
+		number, token = list(client.left_games.items())[-1]
+		return f"You left. Game {number} waits for you: come back with --token {token}{saved}"
 	return "You left."
 
 
@@ -216,6 +251,7 @@ def main(
 	client = Client(Screen(args.symbols, args.colors), read_console_line, settings)
 	client.rejoin_file = rejoin_file
 	client.server_address = f"{host}:{port}"
+	client.name = args.name or mine.name  # for the menu, after a game come back to by its token
 	if saved is not None:
 		client.line(f"Coming back as {saved.name} to the game on {client.server_address} ({rejoin_file.name}).")
 	for problem in problems:

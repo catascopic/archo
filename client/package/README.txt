@@ -25,7 +25,7 @@ In a game, type help to see the commands. A few:
 	info       a short reminder of what each card on screen does (details: with every question)
 	supply     the Supply
 	undo       take back your last answer
-	quit       leave (the game waits for you)
+	quit       leave (the game waits for you), back to the server's menu if it has one
 
 Recommended kingdoms
 --------------------
@@ -41,7 +41,9 @@ add -m to that answer ("2 -m"): you're asked until a question you'd be asked any
 
 Leaving and coming back
 -----------------------
-While you're in a game, rejoin.json in this folder keeps your place: if you quit, or the
+On a server with several games, leaving a game, or finishing it, takes you back to the menu: quit
+there to stop. A game you left is marked in the list, and joining it takes you back.
+Once a game has started, rejoin.json in this folder keeps your place: if you quit, or the
 connection drops, run the client again and it takes you back. It's removed when the game is over.
 In a game against bots only, quit asks whether to end the game for good instead.
 

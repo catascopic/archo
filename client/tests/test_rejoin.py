@@ -57,8 +57,10 @@ class TheClient(unittest.TestCase):
 		self.client.rejoin_file = self.path
 		self.client.server_address = "host:7777"
 
-	def test_being_seated_writes_it(self):
+	def test_the_games_start_writes_it(self):
 		self.client.handle(SEATED)
+		self.assertFalse(self.path.exists(), "leaving the lobby gives up the place, so there's nothing to come back to")
+		self.client.handle(WELCOME)
 		self.assertEqual(Rejoin("host:7777", "Ann", "1.T"), load(self.path))
 
 	def test_the_end_of_the_game_removes_it(self):
@@ -70,8 +72,25 @@ class TheClient(unittest.TestCase):
 	def test_a_refused_token_removes_it(self):
 		save(self.path, Rejoin("host:7777", "Ann", "1.T"))
 		self.client.token = "1.T"  # sent in the hello
-		self.client.handle({"type": "error", "reason": "No game here has that token: it may be over"})
+		self.client.handle({"type": "error", "reason": "No game here has that token: it may be over", "tokenRefused": True})
 		self.assertFalse(self.path.exists())
+
+	def test_an_updated_servers_refusal_of_an_old_client_leaves_it(self):
+		save(self.path, Rejoin("host:7777", "Ann", "1.T"))
+		self.client.token = "1.T"
+		self.client.handle({"type": "error", "reason": "This server speaks protocol 99, not 1"})
+		self.assertTrue(self.path.exists(), "the game may still be there for a newer client")
+
+	def test_the_file_goes_back_to_a_game_left_earlier_when_a_later_one_is_over(self):
+		self.client.handle(SEATED)
+		self.client.handle(WELCOME)
+		self.client.back_to_menu()
+		self.client.handle(SEATED | {"token": "2.U"})
+		self.client.handle(WELCOME)
+		self.assertEqual("2.U", load(self.path).token)
+		self.client.handle(GAME_OVER)
+		self.client.back_to_menu()
+		self.assertEqual("1.T", load(self.path).token)
 
 	def test_another_refusal_leaves_it(self):
 		save(self.path, Rejoin("host:7777", "Ann", "1.T"))
@@ -82,10 +101,16 @@ class TheClient(unittest.TestCase):
 		client = Client(Screen(write=self.shown.append), lambda: None, can_come_back=False)
 		client.rejoin_file = self.path
 		client.handle(SEATED)
+		client.handle(WELCOME)
 		self.assertFalse(self.path.exists())
+
+	def test_leaving_before_the_start_promises_no_way_back(self):
+		self.client.handle(SEATED)
+		self.assertNotIn("1.T", main_module.left_message(self.client))
 
 	def test_leaving_says_the_file_has_it_too(self):
 		self.client.handle(SEATED)
+		self.client.handle(WELCOME)
 		message = main_module.left_message(self.client)
 		self.assertIn("--token 1.T", message)
 		self.assertIn(FILE_NAME, message)

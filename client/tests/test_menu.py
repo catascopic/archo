@@ -4,11 +4,13 @@ import threading
 import time
 import unittest
 
+from dominion.client import Client, Quit
 from dominion.menu import HELP, NEW_HELP, NEW_PARSER, describe_games, help_for, parse_new, read_choice
 from dominion.messages import PROTOCOL_VERSION
 from dominion.parsing import BadInput
+from dominion.screen import Screen
 
-from .fixtures import GAME_OVER, WELCOME
+from .fixtures import GAME_OVER, WELCOME, card_ask, offered, view
 from .test_sessions import reply_to, session, while_typing
 
 
@@ -21,6 +23,12 @@ def game(id_, people, seats=2, bots=(), started=False, kingdom=("Smithy", "Villa
 
 WAITING = game(1, ["Ann"])
 PLAYING = game(2, ["Ben"], seats=1, bots=["Bot"], started=True, kingdom=("Chapel", "Witch"), events=("Alms",))
+
+
+QUESTION = {
+	"type": "question", "id": 1, "player": 0, "prompt": "Trash a card", "coffers": 0,
+	"ask": card_ask([offered(1, "Copper")]), "view": view([{"id": 1, "name": "Copper"}]),
+}
 
 
 def games(*listed):
@@ -125,6 +133,13 @@ class MenuSessions(unittest.TestCase):
 	def hello(self, c):
 		self.assertEqual({"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"}, c.receive())
 
+	def menu_again(self, server, *listed):
+		"""The client comes back for the menu, by name, on a connection of its own, which is given."""
+		c = server.accept()
+		self.hello(c)
+		c.send(games(*listed))
+		return c
+
 	def test_creating_a_game_and_playing_it(self):
 		def script(server):
 			c = server.accept()
@@ -132,9 +147,9 @@ class MenuSessions(unittest.TestCase):
 			c.send(games())
 			c.receive()
 			seated_and_over(c)
-			c.close()
+			self.menu_again(server)
 
-		status, shown, received = session(script, ["new -b big"])
+		status, shown, received = session(script, ["new -b big", "quit"])
 		self.assertEqual(0, status)
 		self.assertEqual({"type": "createGame", "settings": {"bots": ["big"], "players": 1, "reroll": True}}, received[1])
 		self.assertIn("1.T", shown, "the token to come back with")
@@ -148,9 +163,9 @@ class MenuSessions(unittest.TestCase):
 			c.send({"type": "error", "reason": "Max is taken"}, games(PLAYING))
 			c.receive()
 			seated_and_over(c)
-			c.close()
+			self.menu_again(server)
 
-		typed = ["join 2", "join 5", "frob", "new -c", "1", "new"]
+		typed = ["join 2", "join 5", "frob", "new -c", "1", "new", "quit"]
 		reads = []
 		status, shown, received = session(script, typed, reads=reads)
 		self.assertEqual(0, status)
@@ -158,6 +173,7 @@ class MenuSessions(unittest.TestCase):
 			{"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"},
 			{"type": "joinGame", "game": 1},
 			{"type": "createGame", "settings": {"players": 1, "bots": ["balanced"], "reroll": True}},
+			{"type": "hello", "protocol": PROTOCOL_VERSION, "name": "Max"},
 		], received)
 		for i in range(4):
 			self.assertTrue(reply_to(reads, shown, i), f"told why not: {typed[i]}")
@@ -173,13 +189,13 @@ class MenuSessions(unittest.TestCase):
 			# Sent before the server read the choice: the client waits for its answer.
 			c.send(games(WAITING | {"people": ["Ann", "Cy"]}), games())
 			seated_and_over(c)
-			c.close()
+			self.menu_again(server)
 
 		reads = []
-		status, _, received = session(script, ["1"], reads=reads)
+		status, _, received = session(script, ["1", "quit"], reads=reads)
 		self.assertEqual(0, status)
-		self.assertEqual({"type": "joinGame", "game": 1}, received[-1])
-		self.assertEqual(1, len(reads), "not asked again")
+		self.assertEqual({"type": "joinGame", "game": 1}, received[1])
+		self.assertEqual(2, len(reads), "not asked again")
 
 	def test_games_that_change_while_typing_are_told_of_and_enter_shows_them(self):
 		typing = threading.Event()
@@ -192,7 +208,7 @@ class MenuSessions(unittest.TestCase):
 			c.send(games(WAITING))
 			c.receive()
 			seated_and_over(c)
-			c.close()
+			self.menu_again(server)
 
 		def slowly():
 			typing.set()
@@ -200,12 +216,12 @@ class MenuSessions(unittest.TestCase):
 			return ""
 
 		reads = []
-		status, shown, received = session(script, [slowly, "join 1"], reads=reads)
+		status, shown, received = session(script, [slowly, "join 1", "quit"], reads=reads)
 		self.assertEqual(0, status)
 		self.assertTrue(while_typing(reads[0], shown).strip(), "told as they typed")
 		self.assertNotIn("Ann", shown[:reads[0].typed_at])
 		self.assertIn("Ann", "\n".join(reply_to(reads, shown, 0)), "the games as they are now")
-		self.assertEqual({"type": "joinGame", "game": 1}, received[-1])
+		self.assertEqual({"type": "joinGame", "game": 1}, received[1])
 
 	def test_quitting_at_the_menu(self):
 		def script(server):
@@ -217,3 +233,96 @@ class MenuSessions(unittest.TestCase):
 		status, _, received = session(script, ["quit"])
 		self.assertEqual(0, status)
 		self.assertEqual(1, len(received))
+
+	def lobby(self, **more):
+		setup = {"kingdom": ["Moat"], "extraPiles": {}, "colonies": False, "shelters": False, "seed": 1}
+		return {"type": "lobby", "players": ["Max"], "waitingFor": 1, "setup": setup, "creator": "Max"} | more
+
+	def test_leaving_the_lobby_goes_back_to_the_menu(self):
+		for typed in ("q", KeyboardInterrupt()):
+			with self.subTest(typed=typed):
+				def script(server):
+					c = server.accept()
+					self.hello(c)
+					c.send(games())
+					c.receive()
+					c.send({"type": "seated", "name": "Max", "token": "1.T"}, self.lobby())
+					self.menu_again(server)
+
+				reads = []
+				status, shown, received = session(script, ["new 2", typed, "quit"], reads=reads)
+				self.assertEqual(0, status)
+				self.assertEqual(3, len(reads), "the menu's prompt again")
+				self.assertNotIn("1.T", shown, "no way back to a game that hadn't started")
+
+	def test_a_game_left_is_gone_back_to_from_the_menu(self):
+		def script(server):
+			c = server.accept()
+			self.hello(c)
+			c.send(games())
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "2.T"}, WELCOME, QUESTION)
+			c = self.menu_again(server, PLAYING)
+			self.assertEqual({"type": "hello", "protocol": PROTOCOL_VERSION, "token": "2.T"}, c.receive())
+			seated_and_over(c)
+			self.menu_again(server)
+
+		status, shown, _ = session(script, ["new 2", "quit", "join 2", "quit"])
+		self.assertEqual(0, status)
+
+	def test_a_game_gone_since_it_was_left_leaves_the_person_at_the_menu(self):
+		def script(server):
+			c = server.accept()
+			self.hello(c)
+			c.send(games())
+			c.receive()
+			c.send({"type": "seated", "name": "Max", "token": "2.T"}, WELCOME, QUESTION)
+			c = self.menu_again(server, PLAYING)
+			c.receive()
+			c.send({"type": "error", "reason": "No game here has that token", "tokenRefused": True}, games(PLAYING))
+			self.assertEqual("", c.file.readline(), "the second go isn't sent: it's no longer theirs")
+
+		reads = []
+		status, _, _ = session(script, ["new 2", "quit", "2", "2", "quit"], reads=reads)
+		self.assertEqual(0, status)
+		self.assertEqual(5, len(reads))
+
+	def test_a_token_whose_game_is_gone_leads_to_the_menu(self):
+		def script(server):
+			c = server.accept()
+			c.receive()
+			c.send({"type": "error", "reason": "No game here has that token", "tokenRefused": True})
+			c.close()
+			self.menu_again(server)
+
+		hello = {"type": "hello", "protocol": PROTOCOL_VERSION, "token": "1.T"}
+		status, _, received = session(script, ["quit"], hello=hello, name="Max")
+		self.assertEqual(0, status)
+		self.assertEqual("Max", received[-1]["name"])
+
+	def test_the_menu_comes_back_after_a_dropped_connection(self):
+		def script(server):
+			c = server.accept()
+			self.hello(c)
+			c.send(games())
+			c.close()
+			self.menu_again(server)
+
+		def once_dropped():
+			time.sleep(0.5)
+			return "new 2"
+
+		status, _, received = session(script, [once_dropped, "quit"])
+		self.assertEqual(0, status)
+		self.assertEqual(2, len([message for message in received if message["type"] == "hello"]))
+
+	def test_the_kingdoms_cards_are_in_their_colors(self):
+		shown = []
+		client = Client(Screen(colors=True, write=shown.append), lambda: "quit")
+		with self.assertRaises(Quit):
+			client.games = [PLAYING]  # as keep_reading does
+			client.handle(games(PLAYING))
+		painted = "".join(shown)
+		for name in ("Chapel", "Witch", "Alms"):
+			self.assertIn(client.screen.paint_thing(name), painted)
+			self.assertNotEqual(name, client.screen.paint_thing(name))

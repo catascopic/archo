@@ -6,7 +6,9 @@ typed to create one or join one, read as the message to send. Creating takes the
 
 import argparse
 import re
+from collections.abc import Collection, Mapping
 
+from .messages import PROTOCOL_VERSION
 from .parsing import BadInput, to_int, tokens
 
 
@@ -27,9 +29,9 @@ HELP = [
 	"                          --events 1, --landmarks 0..1, --projects 1, --landscapes ..2 (a number or a range)",
 	"  new -x -c ... --setup Ferryman:Fortress   exactly that kingdom, nothing left to chance (see NEW_HELP)",
 	"  new 3 -u majority       undo only if most of the people allow it (or unanimous: everyone)",
-	"  join 1                  join game 1 (or just 1)",
+	"  join 1                  join game 1 (or just 1), or go back to it if you left it",
 	"  Enter                   the games again",
-	"  quit                    leave",
+	"  quit                    leave the program (quit in a game comes back here)",
 ]
 
 
@@ -60,7 +62,7 @@ NEW_HELP = [
 	"  --no-shelters            play without them.",
 	"  --cheat                  turn cheats on, for testing: give a card, endgame.",
 	"  -h, --help               this.",
-	"Unless --seed or -x is given, once everyone has joined you see the kingdom and play it or deal another.",
+	"Unless --seed or -x is given, you see the kingdom first, and play it or deal another, while others join.",
 	"'help' says what else can be typed here.",
 ]
 
@@ -152,8 +154,11 @@ def help_for(text: str) -> list[str] | None:
 	return None
 
 
-def read_choice(text: str, games: list[dict]) -> dict:
-	"""What's typed at the menu (not Enter, help or quit), as the message to send: a new game, or one of games to join."""
+def read_choice(text: str, games: list[dict], left: Mapping[int, str] = {}) -> dict:
+	"""
+	What's typed at the menu (not Enter, help or quit), as the message to send: a new game, or one of games to join,
+	or to go back to, if it's one of those left, by number, which has its token.
+	"""
 	words = tokens(text)
 	if words[0].lower() == "new":
 		return {"type": "createGame", "settings": parse_new(words[1:])}
@@ -165,33 +170,45 @@ def read_choice(text: str, games: list[dict]) -> dict:
 	game = next((game for game in games if game["id"] == number), None)
 	if game is None:
 		raise BadInput(f"There's no game {number} here.")
+	if number in left:
+		return {"type": "hello", "protocol": PROTOCOL_VERSION, "token": left[number]}
 	if game["started"]:
 		raise BadInput(f"Game {number} has started.")
 	return {"type": "joinGame", "game": number}
 
 
-def describe_games(games: list[dict]) -> list[str]:
-	"""The games, each with who's in it, whether it's waiting for people, and its kingdom."""
+def describe_games(games: list[dict], left: Collection[int] = ()) -> list[str]:
+	"""
+	The games, each with who's in it, whether it's waiting for people, and its kingdom, in rich text, with the cards
+	marked ({card:Smithy}). Those left, by number, are the player's to go back to.
+	"""
+	def cards(names: list[str]) -> str:
+		return ", ".join(f"{{card:{name}}}" for name in names)
+
 	if not games:
 		return ["No games here yet: 'new' creates one."]
 	lines = ["Games here:"]
 	for game in games:
 		who = ", ".join(game["people"] + game.get("bots", []))
 		missing = game["seats"] - len(game["people"])
-		if game["started"]:
+		if game["id"] in left:
+			state = f"you left it: join {game["id"]} goes back"
+		elif game["started"]:
 			state = "playing"
+		elif not missing:
+			state = "full, about to start"
 		else:
 			state = f"waiting for {missing} more " + ("person" if missing == 1 else "people")
 		cheats = ", cheats on" if game.get("cheats") else ""
 		undo = game.get("undo", "free")
 		undo = "" if undo == "free" else f", undo by {undo} vote"
 		lines.append(f"  {game["id"]}) {who}: {state}{cheats}{undo}")
-		kingdom = ", ".join(game["kingdom"])
+		kingdom = cards(game["kingdom"])
 		events = game.get("events", [])
 		landmarks = game.get("landmarks", [])
 		projects = game.get("projects", [])
 		lines.append(
-			f"     {kingdom}" + (f"; Events: {", ".join(events)}" if events else "") + (f"; Landmarks: {", ".join(landmarks)}" if landmarks else "")
-			+ (f"; Projects: {", ".join(projects)}" if projects else "")
+			f"     {kingdom}" + (f"; Events: {cards(events)}" if events else "") + (f"; Landmarks: {cards(landmarks)}" if landmarks else "")
+			+ (f"; Projects: {cards(projects)}" if projects else "")
 		)
 	return lines

@@ -4,5 +4,5 @@ rem It's Dominion.bat -U, which does the work (finding Python, saying where to g
 setlocal
 rem Double-clicked, the window waits for Enter before it closes, so what the update did can be read.
 echo %CMDCMDLINE% | "%SystemRoot%\System32\find.exe" /i "%~nx0" >nul && set DOMINION_PAUSE=1
-rem On one line, and then out: the update may replace this file while it runs, as Dominion.bat says of itself.
-call "%~dp0Dominion.bat" -U & exit /b
+rem (goto) ends this file, and the rest of the line still runs: the update may replace it, as Dominion.bat says of itself.
+(goto) 2>nul & set "DOMINION_PAUSE=%DOMINION_PAUSE%" & call "%~dp0Dominion.bat" -U

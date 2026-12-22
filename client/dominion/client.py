@@ -26,7 +26,11 @@ from .supply import Slot, pick_slot, supply_numbers, supply_slots
 
 
 class Quit(Exception):
-	"""The player typed quit, or their input ended."""
+	"""The player leaves the program: they typed quit at the menu, or their input ended."""
+
+
+class LeftGame(Exception):
+	"""The player leaves the game they're in, or its lobby: back to the server's menu, if it has one (see main.run)."""
 
 
 class TakenBack(Exception):
@@ -36,7 +40,7 @@ class TakenBack(Exception):
 # How long the game's loop waits for the server at a time, before seeing whether Ctrl+C was pressed.
 WAIT_SLICE = 0.5  # seconds
 
-PAUSED = "Paused. Type undo (\"undo 3\": your last 3 answers), cards, autoplay or quit; + or - to vote on an undo; Enter goes back to the game, and Ctrl+C leaves."
+PAUSED = "Paused. Type undo (\"undo 3\": your last 3 answers), cards, autoplay or quit; + or - to vote on an undo; Enter goes back to the game, and Ctrl+C leaves the game."
 
 # Types too many cards have to say what cards from several piles have in common (see piles_title).
 COMMON_TYPES = {"Action", "Treasure", "Victory", "Night", "Duration", "Attack", "Reaction"}
@@ -104,12 +108,27 @@ class Client:
 		self.can_come_back = can_come_back
 		self.read_line = read_line
 		self.autoplay = autoplay
-		self.token: str | None = None
+		# The player's name, to say hello with at a server's menu: set by main, and by the server once they're seated.
+		self.name: str | None = None
 		# Where to keep the token to come back with (see rejoin.py), and the address of the server it's for: set by
 		# main, left unset where the person can't come back or isn't to have a file.
 		self.rejoin_file: Path | None = None
 		self.server_address = ""
+		self.details = False  # whether every question says what the cards in it do, as 'info' does (the 'details' command)
+		self.typing = False  # whether the person is typing a line: then Ctrl+C leaves
+		self.ctrl_c = False  # whether Ctrl+C was pressed while waiting for the server: see play
+		self.menu_seen = False  # whether the server has a menu, of several games, to go back to: known once it sends one
+		# The started games the person has left, on a server with a menu, by number: the token to go back to each with, the last left last.
+		self.left_games: dict[int, str] = {}
+		self.start_afresh()
+
+	def start_afresh(self) -> None:
+		"""Everything kept of one game, and of the choice of one, as it is before there is one."""
+		self.token: str | None = None
+		self.token_refused = False  # whether the server refused the token: the game is over or gone
 		self.seated = False  # on this connection
+		self.newly_seated = False  # whether they've been seated with no token of their own, so they're to be told it
+		self.at_menu = False  # whether the server has sent its games on this connection, to choose from
 		self.welcomed = False
 		self.over = False
 		self.events_shown = 0  # of the game's events, so a replay after a dropped connection doesn't show them again
@@ -127,7 +146,6 @@ class Client:
 		# has just started, with other people in it): if so, the next question they're asked rings the
 		# bell, to call them back to the game.
 		self.waited = False
-		self.details = False  # whether every question says what the cards in it do, as 'info' does (the 'details' command)
 		self.info_names: list[str] = []  # the cards in the question shown last, for 'info': set as it's shown (see show_details)
 		self.numbered: dict[int, str] = {}  # the card each number in the question shown last picks, for 'card 2': set as it's shown
 		# Answering with -m turns autoplay off until a question the person would be asked anyway ("2 -m": Ironworks a
@@ -141,8 +159,6 @@ class Client:
 		# The ids of the questions the person answered (not autoplay), in order: 'undo' goes back to the last.
 		self.answered: list[int] = []
 		self.undone_to: int | None = None  # the question an undo went back to, which the person answers, not autoplay
-		self.typing = False  # whether the person is typing a line: then Ctrl+C leaves
-		self.ctrl_c = False  # whether Ctrl+C was pressed while waiting for the server: see play
 		self.answering = False  # whether a question is being put to the person, from showing it to their answer
 		self.pausing = False  # whether the person is in the pause (see paused)
 		self.rang = False  # whether the bell has rung for the next question already, while paused (see keep_reading)
@@ -165,9 +181,12 @@ class Client:
 		self.games_shown: list[dict] | None = None
 		self.choosing = False
 		self.choice_sent = False
-		# The name the server seated this player under, and the kingdom the lobby showed last (shown again only when another is dealt).
-		self.seated_as: str | None = None
+		self.going_back: str | None = None  # the token of the game the person last chose to go back to
+		# The kingdom the lobby showed last (shown again only when another is dealt), and the one the person has
+		# answered about, if they're the one who chooses: a lobby that comes after was sent before their answer got there.
 		self.lobby_seed: int | None = None
+		self.kingdom_answered: int | None = None
+		self.choosing_kingdom = False  # whether the person is being asked about the kingdom: then they're told who joins as they do
 		# The game's Bane (Young Witch's), from the welcome, and the Supply's numbers (see supply.py), worked out once a
 		# question about the Supply needs them.
 		self.bane: str | None = None
@@ -175,6 +194,40 @@ class Client:
 
 	def line(self, text: str = "") -> None:
 		self.screen.line(text)
+
+	@property
+	def has_menu(self) -> bool:
+		"""
+		Whether leaving a game goes back to a menu: on a server with several games (whose tokens start with the
+		game's number), with a name to say hello with. Not a game hosted alone, which is all its server has.
+		"""
+		return self.can_come_back and self.name is not None and (self.menu_seen or self.game_number is not None)
+
+	@property
+	def game_number(self) -> int | None:
+		"""The number of the game the player is in, on a server with several: what its token starts with."""
+		number, dot, _ = (self.token or "").partition(".")
+		return int(number) if dot and number.isdecimal() else None
+
+	def back_to_menu(self) -> None:
+		"""
+		Done with the game, for the server's menu: forgets it, but for the way back to it if it goes on. The rejoin
+		file is then for the last game left that does.
+		"""
+		if self.game_number is not None and self.token is not None:
+			self.left_games.pop(self.game_number, None)
+			if self.welcomed and not self.over and not self.token_refused:
+				self.left_games[self.game_number] = self.token
+		self.connection = None  # so a thread still reading the old one changes nothing more
+		self.menu_seen = True
+		self.start_afresh()
+		self.screen.book = CardBook([])
+		self.keep_last_left()
+
+	def keep_last_left(self) -> None:
+		"""Makes the rejoin file the way back to the last game left that goes on, if there is one."""
+		if self.left_games:
+			self.keep_rejoin_file(list(self.left_games.values())[-1])
 
 	@property
 	def book(self) -> CardBook:
@@ -196,7 +249,7 @@ class Client:
 		person types, when nothing is lost; otherwise it notes the Ctrl+C, and this loop pauses for
 		it between waits for the server.
 		"""
-		self.seated = False
+		self.seated = self.at_menu = self.token_refused = self.choice_sent = False
 		in_main_thread = threading.current_thread() is threading.main_thread()
 		previous = signal.signal(signal.SIGINT, self.on_ctrl_c) if in_main_thread else None
 		# One for each connection: a thread still reading an old one, about to end, puts nothing here.
@@ -232,7 +285,8 @@ class Client:
 		"""
 		Reads what the server sends, on a thread of its own, and puts each message on messages, for
 		play, in order; at the end, what ended the reading (ConnectionLost when the connection is
-		closed). It shows nothing, but two things, at once, with the bell. An undo by someone else
+		closed). It shows nothing, but a few things, at once. Who joins, while
+		the person chooses the kingdom, and that the games have changed, while they choose one. And two with the bell. An undo by someone else
 		while a question is put to the person, which takes it back: they're told in red, since they
 		may be thinking about it, and asked to press Enter to leave it; what they typed goes nowhere
 		(see read), and the rest of the undo is handled in its turn (undo_done). And a question for
@@ -245,6 +299,8 @@ class Client:
 			except Exception as e:  # ConnectionLost, or a line that isn't JSON
 				messages.put(e)
 				return
+			if connection is not self.connection:
+				return  # the person has gone on to another
 			if message.get("type") == "undone":
 				self.undos_read += 1
 				self.undo_request = None  # the undo asked for is done, if one was
@@ -269,6 +325,12 @@ class Client:
 				if self.choosing and self.games != self.games_shown:
 					self.line()
 					self.screen.write("(The games here have changed: Enter shows them.) ")
+			elif message.get("type") == "lobby" and self.choosing_kingdom:
+				self.line()
+				self.line(self.here(message))
+				self.screen.write("(Enter to play this kingdom, r for another) > ")
+				if not message["waitingFor"]:
+					self.screen.bell()  # they're keeping everyone waiting now
 			elif message.get("type") == "question" and self.pausing and not self.answering and self.autoplayed(message) is None:
 				self.rang = True  # so showing it doesn't ring again
 				self.line()
@@ -368,18 +430,18 @@ class Client:
 		"""
 		'quit' during the game. In a game against bots only, the person is asked whether to end it for
 		good: then it gives the message that does ("abandon"), and the server sends the result, which
-		ends the game here too. Otherwise, or if they'd rather keep it, they leave it (Quit), to come
+		ends the game here too. Otherwise, or if they'd rather keep it, they leave it (LeftGame), to come
 		back to with their token (or the rejoin file). A game with other people goes on without them.
 		"""
 		if self.with_people or not self.can_come_back:
-			raise Quit()
+			raise LeftGame()
 		self.line("No leaves it, to come back to later.")
 		while True:
 			self.screen.write("End this game for good? (y/N) > ")
 			try:
 				text = self.read()
 			except KeyboardInterrupt:
-				raise Quit()
+				raise LeftGame()
 			if text is None:
 				raise Quit()
 			try:
@@ -389,17 +451,17 @@ class Client:
 				continue
 			if end:
 				return {"type": "abandon"}
-			raise Quit()
+			raise LeftGame()
 
 	def paused(self) -> dict | None:
 		"""
 		Ctrl+C during the game, while waiting for the server or at a question: a pause, in which the
 		person can undo, look at the cards or autoplay, or leave. Gives the undo to send, if they ask
 		for one; Enter goes back to the game. What the server sends meanwhile waits for them. Ctrl+C
-		again leaves, so a single Ctrl+C never does; before the game or after it, Ctrl+C leaves at once.
+		again leaves the game, so a single Ctrl+C never does; before the game starts, Ctrl+C leaves at once.
 		"""
 		if not self.welcomed or self.over:
-			raise Quit()
+			raise LeftGame() if self.seated else Quit()
 		self.line()
 		self.pausing = True
 		try:
@@ -414,7 +476,7 @@ class Client:
 			try:
 				text = self.read()
 			except KeyboardInterrupt:
-				raise Quit()  # Ctrl+C again
+				raise LeftGame()  # Ctrl+C again
 			if text is None:
 				raise Quit()
 			command = text.strip().lower()
@@ -447,28 +509,27 @@ class Client:
 		"""Shows message, and gives the reply to send, if it needs one. Kinds this client doesn't know are skipped."""
 		kind = message.get("type")
 		if kind == "games":
+			self.at_menu = self.menu_seen = True
 			# Not while a choice is on its way: its answer comes next, and then the games again if it was refused.
 			return None if self.choice_sent else self.choose_game()
 		elif kind == "seated":
 			self.choice_sent = False
 			self.seated = True
-			self.seated_as = message["name"]
+			self.name = message["name"]
 			if self.token is None:
-				if self.can_come_back:
-					self.line(f"You're in as {message["name"]}. If you leave or lose the connection, come back with --token {message["token"]}")
-				else:
-					self.line(f"You're in as {message["name"]}.")
+				self.newly_seated = True
+				self.line(f"You're in as {self.name}.")
 			self.token = message["token"]
-			if self.rejoin_file is not None and self.can_come_back:
-				self.keep_rejoin_file(Rejoin(self.server_address, message["name"], message["token"]))
 		elif kind == "lobby":
 			return self.lobby(message)
 		elif kind == "error":
 			self.choice_sent = False
 			self.line(f"The server says: {message["reason"]}")
-			# Refused with a token, before being seated: the game is over or gone, so the token is no good.
-			if not self.seated and self.token is not None:
-				self.remove_rejoin_file()
+			if message.get("tokenRefused"):
+				self.forget_token()
+			elif self.seated and not self.welcomed and self.kingdom_answered is not None:
+				self.kingdom_answered = None
+				return self.choose_kingdom()  # another couldn't be dealt
 		elif kind == "welcome":
 			self.welcome(message)
 		elif kind == "events":
@@ -513,10 +574,24 @@ class Client:
 			self.remove_rejoin_file()
 		return None
 
-	def keep_rejoin_file(self, rejoin: Rejoin) -> None:
-		"""Saves where to come back to; a file that can't be written (a read-only folder) only means no file."""
+	def forget_token(self) -> None:
+		"""
+		The server has no game with the token sent: this one, coming back to a game, or the last one the person
+		went back to from the menu, where they still are. So the way back to that game goes.
+		"""
+		if self.at_menu:
+			self.left_games = {number: token for number, token in self.left_games.items() if token != self.going_back}
+		else:
+			self.token_refused = True
+		self.remove_rejoin_file()
+		self.keep_last_left()
+
+	def keep_rejoin_file(self, token: str) -> None:
+		"""Saves where to come back to, if there's to be a file; one that can't be written (a read-only folder) only means no file."""
+		if self.rejoin_file is None or not self.can_come_back or self.name is None:
+			return
 		try:
-			save_rejoin(self.rejoin_file, rejoin)
+			save_rejoin(self.rejoin_file, Rejoin(self.server_address, self.name, token))
 		except OSError as e:
 			self.line(f"Couldn't write {self.rejoin_file.name} to come back with: {e}")
 			self.rejoin_file = None
@@ -531,10 +606,10 @@ class Client:
 	def lobby(self, message: dict) -> dict | None:
 		"""
 		Who's here before the game starts. In a game whose kingdom is chosen, the message has the kingdom
-		dealt (shown when it's new) and the creator: once everyone's here, they're asked whether to play it,
-		which gives the message to send, start or reroll; the others are told who they wait for.
+		dealt (shown when it's new) and the creator, who's asked whether to play it, whether or not everyone is
+		here yet: that gives the message to send, start or reroll. The others are told who they wait for. Once
+		it's settled, the game starts by itself when everyone is here.
 		"""
-		waiting = message["waitingFor"]
 		setup = message.get("setup")
 		creator = message.get("creator")
 		if setup is not None and setup["seed"] != self.lobby_seed:
@@ -548,51 +623,66 @@ class Client:
 			self.line()
 			self.show_setup(setup)
 			self.line()
-		here = f"Here: {", ".join(message["players"])}."
-		self.line(f"{here} Waiting for {waiting} more player(s)." if waiting else f"{here} Everyone's here.")
-		if setup is None or waiting:
+		self.line(self.here(message))
+		if setup is None or message.get("settled") or setup["seed"] == self.kingdom_answered:
 			return None
-		if creator != self.seated_as:
-			self.line(f"Waiting for {creator} to start the game.")
+		if creator != self.name:
+			self.line(f"{creator} is choosing the kingdom.")
 			return None
 		return self.choose_kingdom()
 
+	@staticmethod
+	def here(lobby: dict) -> str:
+		"""Who's in the lobby, and how many more the game waits for."""
+		waiting = lobby["waitingFor"]
+		return f"Here: {", ".join(lobby["players"])}. " + (f"Waiting for {waiting} more player(s) to join." if waiting else "Everyone's here.")
+
 	def choose_kingdom(self) -> dict:
-		"""Asks the creator of the game whether to play the kingdom shown: the message to send, start or reroll. Quit if they'd rather leave."""
+		"""Asks the creator of the game whether to play the kingdom shown: the message to send, start or reroll. LeftGame if they'd rather leave."""
 		while True:
-			self.line("Play this kingdom? (Enter to play it, r for another, q to quit)")
+			self.line("Play this kingdom? (Enter to play it, r for another, q to leave)")
 			self.screen.write("> ")
-			text = self.read()
+			self.choosing_kingdom = True
+			try:
+				text = self.read()
+			except KeyboardInterrupt:
+				raise LeftGame()
+			finally:
+				self.choosing_kingdom = False
 			if text is None:
 				raise Quit()
 			match text.strip().lower():
 				case "":
+					self.kingdom_answered = self.lobby_seed
 					return {"type": "start"}
 				case "r":
+					self.kingdom_answered = self.lobby_seed
 					return {"type": "reroll"}
-				case "q" | "quit":
-					raise Quit()
-			self.line("Type nothing to play it, r for another kingdom, or q to quit.")
+				case "q" | "quit" | "exit":
+					raise LeftGame()
+			self.line("Type nothing to play it, r for another kingdom, or q to leave.")
 
 	def choose_game(self) -> dict:
 		"""
 		The menu of a server with several games: shows them, and reads what's typed until it's a game
 		to create or join, which it gives, as the message to send. Enter shows the games again, as
-		they are now: if they change while the person types, they're told.
+		they are now: if they change while the person types, they're told. Leaving here leaves the program.
 		"""
 		self.show_games()
-		self.line("Type new to create a game ('help' says how), or join and a game's number to join it.")
+		self.line("Type new to create a game ('help' says how), join and a game's number to join it, or quit.")
 		while True:
 			self.screen.write("> ")
 			self.choosing = True
 			try:
 				text = self.read()
+			except KeyboardInterrupt:
+				raise Quit()
 			finally:
 				self.choosing = False
 			if text is None:
 				raise Quit()
 			command = text.strip()
-			if command.lower() in ("quit", "exit"):
+			if command.lower() in ("q", "quit", "exit"):
 				raise Quit()
 			elif (help_lines := menu.help_for(command)) is not None:
 				for line in help_lines:
@@ -601,18 +691,19 @@ class Client:
 				self.show_games()
 			else:
 				try:
-					choice = menu.read_choice(command, self.games)
+					choice = menu.read_choice(command, self.games, self.left_games)
 				except BadInput as e:
 					self.line(str(e))
 					continue
 				self.choice_sent = True
+				self.going_back = choice.get("token")
 				return choice
 
 	def show_games(self) -> None:
 		self.games_shown = self.games
 		self.line()
-		for line in menu.describe_games(self.games):
-			self.line(line)
+		for line in menu.describe_games(self.games, self.left_games):
+			self.line(self.rich(line))
 
 	def undo_requested(self, request: dict) -> dict | None:
 		"""
@@ -682,6 +773,11 @@ class Client:
 		self.with_people = any(seat != message["you"] and seat not in message.get("bots", []) for seat in range(len(self.players)))
 		if not self.welcomed:
 			self.welcomed = True
+			# Now there's a game to come back to: before it starts, leaving gives up the place.
+			if self.token is not None:
+				self.keep_rejoin_file(self.token)
+				if self.newly_seated and self.can_come_back:
+					self.line(f"If you leave or lose the connection, come back with --token {self.token}")
 			you = message["you"]
 			# The game has just started, maybe after a wait in the lobby: the first question rings the
 			# bell, unless everyone else is a bot, who never keeps anyone waiting.
@@ -691,7 +787,7 @@ class Client:
 			self.line(f"Players, in turn order: {", ".join(players)}")
 			self.show_setup(message)
 			self.line("Commands you can type at any prompt: help, info and cards (what they do), supply, status, zones, trash, undo, quit.")
-			self.line("Ctrl+C pauses, to undo or look at the cards, also while the game waits for someone else; Ctrl+C twice leaves.")
+			self.line("Ctrl+C pauses, to undo or look at the cards, also while the game waits for someone else; Ctrl+C twice leaves the game.")
 			if self.undo_rule != "free" and self.waited:  # with other people, who are asked; bots aren't
 				who = "most of the other people" if self.undo_rule == "majority" else "everyone else"
 				self.line(f"An undo has to be allowed by {who}: when someone asks, type + to allow it or - to refuse it.")
