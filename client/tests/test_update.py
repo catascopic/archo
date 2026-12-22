@@ -34,7 +34,7 @@ def zipped(folder: Path, extra: dict[str, bytes] | None = None) -> bytes:
 
 
 def latest(version: str, data: bytes, zip_name: str | None = None) -> bytes:
-	"""latest.json, as publish.py writes it, for a zip of data."""
+	"""latest.json, as the website has it, for a zip of data."""
 	return json.dumps({
 		"version": version, "zip": zip_name or f"ArchoDominion-{version}.zip", "sha256": hashlib.sha256(data).hexdigest(),
 		"size": len(data), "protocol": 0,

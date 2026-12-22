@@ -639,19 +639,22 @@ which line is a level's last, and without that, the corners that make box drawin
 A log printed after the game could have them. The marks are made in one function on each side, so changing
 them later is one change. A bonus line joins the one before only at the same place in the tree.
 
-**Done: the download site (`site/`).** The page players get the client from, with how to install Python,
-and the zip. It's on a Windows server of its own, not the game server's, behind a Cloudflare Tunnel, and it
-publishes itself: a Task Scheduler task runs `publish.py` every few minutes in a clone of only `client/` and
-`site/` (`--filter=blob:none --sparse`, so the server code isn't downloaded). The server pulls rather than
-GitHub pushing, so GitHub holds no key to it and nothing outside needs to reach it.
+**Done: the download site, in a repository of its own (`archo-site`).** The page players get the client from, with
+how to install Python, and the zip. It's on a Windows server of its own, not the game server's, behind a Cloudflare
+Tunnel. The site runs in place from its clone (`app.py`, with a Jinja page filled in on each visit), and the only
+files made are the downloads. Its `update.bat` pulls it, pulls an ordinary clone of this repository beside it, and
+runs `client/make_package.py` from there. So this repository keeps only the packager, and knows nothing of the site
+but that `-U` asks it for `latest.json`.
 
-A release is a tag (`client-43`), not every push: the download must never get ahead of the game server, which
-refuses a client of another protocol, so you tag when you deploy a server it should match. A release's
-download is named by its version (`ArchoDominion-client-43-1a2b3c4.zip`), so a cache (Cloudflare caches zips) never
-serves an old one under the new name; `latest.json` says which is current, with its checksum, and isn't cached.
-The zip, then `latest.json`, then the page are each written whole and put in place, in that order, so the page
-never names a zip that isn't there. The package's `version.json` (`make_package.py --version --site`) says its
-version, protocol and site, for `-U`.
+Running `update.bat` is the release: the download must never get ahead of the game server, which refuses a client of
+another protocol, so it's run when the server deployed matches master. A download's version is its protocol and the
+last commit that changed `client/` (`44-1a2b3c4`), so a change to the page or to the Kotlin makes no new version, and
+the version is in the zip's name, so a cache (Cloudflare caches zips) never serves an old one under the new name;
+`latest.json` says which is current, with its checksum, and isn't cached. The package's `version.json`
+(`make_package.py --version --site`) says its version, protocol and site, for `-U`.
+
+It was first in this repository (`site/`), published by a scheduled task from `client-*` tags in a sparse clone, into
+a folder a separate app served. That was too many steps and copies: a word changed on the page needed a release.
 
 **Done: `-U`/`--update` in the client** (`update.py`). It reads `latest.json` from the site `version.json`
 names, and if its version is another, downloads the zip, checks its checksum, checks every name in it stays in

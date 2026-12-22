@@ -2,7 +2,7 @@
 -U, --update: the client brought up to the version its site has published, unzipped over its own folder.
 
 The package's version.json (made by make_package.py) says which version it is and the site it's from. The site's
-latest.json (made by the site's publish.py) says the version published, its zip and the zip's checksum. If they
+latest.json (made by the website's update.py, in its own repository, archo-site) says the version published, its zip and the zip's checksum. If they
 differ, the zip is downloaded, checked, and each file in it written over the one in the client's folder: so
 whatever isn't in the zip is kept (settings.toml, the rejoin file), and a file the same as it was isn't written
 (Dominion.bat, which may be running). A copy run from the repository has no version.json, and isn't updated: git

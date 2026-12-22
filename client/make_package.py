@@ -19,9 +19,9 @@ machine: it needs the Kotlin project beside it.
 	python make_package.py --out somewhere         makes them in somewhere instead
 	python make_package.py --server host:port      and the client joins that server when its player's settings name none
 	                                               (it's put in defaults.toml)
-	python make_package.py --version client-43 --site https://dominion.example.com
+	python make_package.py --version 44-1a2b3c4 --site https://dominion.example.com
 	                                               says which version it is, and the site its newer versions are on
-	                                               (both put in version.json; the site's publish.py does this)
+	                                               (both put in version.json; the website's update.py, in archo-site, does this)
 """
 
 import argparse
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
 	parser = argparse.ArgumentParser(description="Make the client's download: the ArchoDominion folder, and ArchoDominion.zip.")
 	parser.add_argument("--out", type=Path, default=HERE / "build", help="where to make them (default: build, next to this script)")
 	parser.add_argument("--server", help="the server it joins when its player's settings name none: host or host:port")
-	parser.add_argument("--version", help="which version it is, for version.json (the release's tag)")
+	parser.add_argument("--version", help="which version it is, for version.json")
 	parser.add_argument("--site", help="the address of the site its newer versions are on, for version.json")
 	args = parser.parse_args(argv)
 	folder, archive = make_package(args.out, args.server, args.version, args.site)
