@@ -417,8 +417,10 @@ private suspend fun PlayerScope.chooseResponse(occurrences: List<Occurrence>, of
 	val mustChoose = offers.any { it.response.mandatory }
 	val next = if (mustChoose) "Choose which ability resolves next" else "Use an ability?"
 	val occurrence = occurrences.first()
+	// Not everything an Attack sets off is a Reaction: Urchin, in play, is trashed for a Mercenary.
+	val onlyReactions = offers.all { offer -> offer.response.source?.let { CardType.REACTION in game.typesOf(it) } == true }
 	val prompt = when (occurrence) {
-		is Occurrence.AttackPlayed -> "${who(occurrence.attack.player)} played ${occurrence.attack.card.token}. Reveal a Reaction?"
+		is Occurrence.AttackPlayed -> "${who(occurrence.attack.player)} played ${occurrence.attack.card.token}. ${if (onlyReactions && !mustChoose) "Reveal a Reaction?" else next}"
 		is Occurrence.CardPlayed -> "You played ${occurrence.play.card.token}. $next"
 		is Occurrence.CardBought -> "${who(occurrence.buyer)} bought ${occurrence.bought.def.token}. $next"
 		// Someone else's gain can set off your abilities too (Monkey), and so can their trashing
